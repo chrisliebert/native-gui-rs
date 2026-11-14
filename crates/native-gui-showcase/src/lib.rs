@@ -922,7 +922,7 @@ fn scene_socket_chat<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
-/// `gui_spin_control` — the spin checkbox, speed combo, and preview pane.
+/// `gui_spin_control` — the spin checkbox, speed spin box, and preview pane.
 fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, TITLE_SPIN_CONTROL, Some((440, 220)))?;
     child(ui, root, WidgetKind::Label, Some("Basic spin controls"))?;
@@ -933,12 +933,11 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("Spinning: on | Speed: 1.0x"),
     )?;
     checkbox_row(ui, root, "Spin enabled", true)?;
-    let speed = child(
-        ui,
-        root,
-        WidgetKind::ComboBox,
-        Some("1.0x|0.5x|0.25x|2.0x|4.0x"),
-    )?;
+    let speed = child(ui, root, WidgetKind::SpinBox, None)?;
+    ui.set_range(speed, 1, 10)?;
+    ui.set_step(speed, 1)?;
+    ui.set_value(speed, 1)?;
+    ui.set_size(speed, 120, 28)?;
     let preview = child(
         ui,
         root,

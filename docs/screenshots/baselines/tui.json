@@ -248,9 +248,9 @@
     },
     "demos/gui_spin_control.png": {
       "height": 384,
-      "mean_gray": 39.0,
-      "phash": "137f1b93646c1393",
-      "sha256": "ce61cb386860ac3fecfbe8ea8161757e9bc00792a5e0904954b90e6621cfe406",
+      "mean_gray": 39.1,
+      "phash": "135bdbd364641393",
+      "sha256": "409fcf53c33d0d9bfa87d823e26d6676d025ebe59f6bbbd58588b01bc7da1f1e",
       "width": 640
     },
     "demos/gui_spreadsheet.png": {

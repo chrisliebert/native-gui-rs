@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T18:30:06.053169+00:00",
+  "last_updated": "2026-11-14T18:45:43.799159+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1130,7 +1130,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_spin_control.png",
-          "size_bytes": 68126
+          "size_bytes": 71954
         },
         "linux": {
           "status": "captured",
@@ -1140,7 +1140,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_spin_control.png",
-          "size_bytes": 16710
+          "size_bytes": 23434
         },
         "tui": {
           "status": "captured",

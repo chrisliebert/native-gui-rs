@@ -499,11 +499,11 @@
       "width": 1440
     },
     "widgets/gui_spin_control.png": {
-      "height": 504,
-      "mean_gray": 243.5,
-      "phash": "b728cb8ebcbbc801",
-      "sha256": "af8f97f29cf35769d48cc2acb4e93f180717169deae2c5178adc07eb846c661b",
-      "width": 880
+      "height": 704,
+      "mean_gray": 243.8,
+      "phash": "af8f9e0cfda9c001",
+      "sha256": "94188d278940b21928458de1a06d74154cc98712a8cffb20cc073ad8de6f51e8",
+      "width": 920
     },
     "widgets/gui_spreadsheet.png": {
       "height": 904,
