@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T08:34:47.366589+00:00",
+  "last_updated": "2026-11-14T10:11:07.785878+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -552,7 +552,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_file_manager.png",
-          "size_bytes": 162229
+          "size_bytes": 161217
         },
         "linux": {
           "status": "captured",
@@ -834,7 +834,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_markdown_editor.png",
-          "size_bytes": 77409
+          "size_bytes": 81928
         },
         "tui": {
           "status": "captured",
@@ -1004,7 +1004,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_photo_gallery.png",
-          "size_bytes": 73094
+          "size_bytes": 79501
         },
         "tui": {
           "status": "captured",

@@ -45,9 +45,9 @@
     },
     "apps/gui_file_manager.png": {
       "height": 1396,
-      "mean_gray": 37.6,
-      "phash": "e0f5e0b81c0f073f",
-      "sha256": "c4af4353b119d986f5bd5ba657de341cc4925a3bab4ffb95568570364be062b3",
+      "mean_gray": 251.6,
+      "phash": "1f021f23f3f2f881",
+      "sha256": "9e537a052c792822cdc2ad379193431defd303c4e3d1378701d03e030fc76c7b",
       "width": 1600
     },
     "apps/gui_http_inspector.png": {

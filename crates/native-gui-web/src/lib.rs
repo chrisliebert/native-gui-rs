@@ -15,7 +15,7 @@ use native_gui_core::widgets::CanvasPrimitive;
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CanvasScene, CanvasSurface, Color, ContainerDirection, DataGridModel,
-    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, TreeItem, WidgetId, WidgetKind,
+    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, RichTextImage, TextRun, TreeItem, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
 };
 use native_gui_core::{Backend, Theme, ThemeOverride, TrayIconId, TrayIconSpec};
@@ -331,6 +331,8 @@ pub struct WebBackend {
     ranges: HashMap<WidgetId, (i32, i32)>,
     /// B-1448: step per widget (SpinBox).
     steps: HashMap<WidgetId, i32>,
+    rich_text_runs: HashMap<WidgetId, Vec<TextRun>>,
+    rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
     tabs_children: HashMap<WidgetId, Vec<WidgetId>>,
     tabs_headers: HashMap<WidgetId, web_sys::HtmlElement>,
     tabs_contents: HashMap<WidgetId, web_sys::HtmlElement>,
@@ -394,6 +396,8 @@ impl WebBackend {
             values: HashMap::new(),
             ranges: HashMap::new(),
             steps: HashMap::new(),
+            rich_text_runs: HashMap::new(),
+            rich_text_images: HashMap::new(),
             tabs_children: HashMap::new(),
             tabs_headers: HashMap::new(),
             tabs_contents: HashMap::new(),
@@ -2459,6 +2463,16 @@ impl Backend for WebBackend {
         if let Some(text) = &spec.text {
             self.texts.insert(spec.id, text.clone());
         }
+        if spec.kind == WidgetKind::RichText {
+            if !spec.rich_text_runs.is_empty() {
+                self.rich_text_runs
+                    .insert(spec.id, spec.rich_text_runs.clone());
+            }
+            if !spec.rich_text_images.is_empty() {
+                self.rich_text_images
+                    .insert(spec.id, spec.rich_text_images.clone());
+            }
+        }
         if let Some(checked) = spec.checked {
             if spec.kind == WidgetKind::RadioButton && checked {
                 if let Some(group_name) = self.radio_groups.get(&spec.id).cloned() {
@@ -2662,6 +2676,27 @@ impl Backend for WebBackend {
                     } else {
                         el.set_text_content(Some(text));
                     }
+                } else {
+                    el.set_text_content(Some(text));
+                }
+            } else if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::RichText) {
+                let doc = el
+                    .owner_document()
+                    .or_else(|| web_sys::window().and_then(|w| w.document()));
+                if let Some(doc) = doc {
+                    let runs = self
+                        .rich_text_runs
+                        .get(&widget_id)
+                        .cloned()
+                        .unwrap_or_default();
+                    let images = self
+                        .rich_text_images
+                        .get(&widget_id)
+                        .cloned()
+                        .unwrap_or_default();
+                    widgets_remaining::populate_rich_text_dom(
+                        &doc, &el, text, &runs, &images,
+                    )?;
                 } else {
                     el.set_text_content(Some(text));
                 }
@@ -3949,6 +3984,60 @@ impl Backend for WebBackend {
             Ok(())
         }
     }
+
+    fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::RichTextRuns,
+            "set_rich_text_runs",
+        )?;
+        self.rich_text_runs.insert(widget_id, runs.to_vec());
+        if let Some(el) = el {
+            let doc = el
+                .owner_document()
+                .or_else(|| web_sys::window().and_then(|w| w.document()));
+            if let Some(doc) = doc {
+                let text = self.texts.get(&widget_id).cloned().unwrap_or_default();
+                let images = self
+                    .rich_text_images
+                    .get(&widget_id)
+                    .cloned()
+                    .unwrap_or_default();
+                widgets_remaining::populate_rich_text_dom(&doc, &el, &text, runs, &images)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn set_rich_text_images(
+        &mut self,
+        widget_id: WidgetId,
+        images: &[RichTextImage],
+    ) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::RichTextImages,
+            "set_rich_text_images",
+        )?;
+        self.rich_text_images.insert(widget_id, images.to_vec());
+        if let Some(el) = el {
+            let doc = el
+                .owner_document()
+                .or_else(|| web_sys::window().and_then(|w| w.document()));
+            if let Some(doc) = doc {
+                let text = self.texts.get(&widget_id).cloned().unwrap_or_default();
+                let runs = self
+                    .rich_text_runs
+                    .get(&widget_id)
+                    .cloned()
+                    .unwrap_or_default();
+                widgets_remaining::populate_rich_text_dom(&doc, &el, &text, &runs, images)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Runs the Web application event loop using `request_animation_frame`.
@@ -4785,6 +4874,34 @@ mod tests {
         assert!(pieces[0].2.bold);
         assert_eq!(pieces[1].1, " world");
         assert!(!pieces[1].2.bold);
+
+        // Overlapping link and marker runs: link covers [doc](url), markers cover [ and ](url)
+        let link_text = "[doc](https://example.com)";
+        let link_runs = [
+            TextRun::new(
+                0..link_text.len(),
+                TextStyle::new()
+                    .underline(true)
+                    .fg_color(Color::rgb(11, 92, 171))
+                    .link("https://example.com"),
+            ),
+            TextRun::new(0..1, TextStyle::new().dimmed(true)),
+            TextRun::new(4..link_text.len(), TextStyle::new().dimmed(true)),
+        ];
+        let link_pieces = crate::widgets_remaining::styled_text_pieces(link_text, &link_runs);
+        assert_eq!(link_pieces.len(), 3);
+        assert_eq!(link_pieces[0].1, "[");
+        assert!(link_pieces[0].2.dimmed);
+        assert!(link_pieces[0].2.link.is_none());
+        assert!(!link_pieces[0].2.underline);
+        assert_eq!(link_pieces[1].1, "doc");
+        assert_eq!(link_pieces[1].2.link.as_deref(), Some("https://example.com"));
+        assert!(link_pieces[1].2.underline);
+        assert_eq!(link_pieces[1].2.fg_color, Some(Color::rgb(11, 92, 171)));
+        assert_eq!(link_pieces[2].1, "](https://example.com)");
+        assert!(link_pieces[2].2.dimmed);
+        assert!(link_pieces[2].2.link.is_none());
+        assert!(!link_pieces[2].2.underline);
 
         // Toolbar: every IconRole has a non-empty Unicode glyph representation.
         for role in native_gui_core::IconRole::ALL {

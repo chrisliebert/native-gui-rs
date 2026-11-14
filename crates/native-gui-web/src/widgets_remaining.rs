@@ -1263,22 +1263,38 @@ fn create_rich_text(
     set_css(&root, "box-sizing", "border-box");
 
     let text = spec.text.as_deref().unwrap_or_default();
-    if spec.rich_text_runs.is_empty() && spec.rich_text_images.is_empty() {
+    populate_rich_text_dom(
+        document,
+        &root,
+        text,
+        &spec.rich_text_runs,
+        &spec.rich_text_images,
+    )?;
+
+    Ok(root)
+}
+
+pub(crate) fn populate_rich_text_dom(
+    document: &web_sys::Document,
+    root: &web_sys::HtmlElement,
+    text: &str,
+    runs: &[TextRun],
+    images: &[RichTextImage],
+) -> GuiResult<()> {
+    root.set_text_content(None);
+    if runs.is_empty() && images.is_empty() {
         if !text.is_empty() {
             root.set_text_content(Some(text));
         }
-        return Ok(root);
+        return Ok(());
     }
 
-    let mut images = spec
-        .rich_text_images
-        .iter()
-        .collect::<Vec<&RichTextImage>>();
-    images.sort_by_key(|image| image.offset);
+    let mut sorted_images = images.iter().collect::<Vec<&RichTextImage>>();
+    sorted_images.sort_by_key(|image| image.offset);
     let mut image_index = 0usize;
-    for (start, segment, style) in styled_text_pieces(text, &spec.rich_text_runs) {
-        while image_index < images.len() && images[image_index].offset <= start {
-            append_rich_text_image(document, &root, images[image_index])?;
+    for (start, segment, style) in styled_text_pieces(text, runs) {
+        while image_index < sorted_images.len() && sorted_images[image_index].offset <= start {
+            append_rich_text_image(document, root, sorted_images[image_index])?;
             image_index += 1;
         }
         let tag = if style.link.is_some() { "a" } else { "span" };
@@ -1287,17 +1303,18 @@ fn create_rich_text(
             set_attr(&run, "href", url);
             set_attr(&run, "target", "_blank");
             set_attr(&run, "rel", "noopener noreferrer");
+            set_css(&run, "cursor", "pointer");
         }
         run.set_text_content(Some(&segment));
         apply_text_style(&run, &style);
-        append(&root, &run)?;
+        append(root, &run)?;
     }
-    while image_index < images.len() {
-        append_rich_text_image(document, &root, images[image_index])?;
+    while image_index < sorted_images.len() {
+        append_rich_text_image(document, root, sorted_images[image_index])?;
         image_index += 1;
     }
 
-    Ok(root)
+    Ok(())
 }
 
 fn append_rich_text_image(
@@ -1325,7 +1342,7 @@ fn apply_text_style(el: &web_sys::HtmlElement, style: &TextStyle) {
         set_css(el, "font-style", "italic");
     }
     let mut decorations = Vec::new();
-    if style.underline {
+    if style.underline || style.link.is_some() {
         decorations.push("underline");
     }
     if style.strikethrough {
@@ -1342,6 +1359,8 @@ fn apply_text_style(el: &web_sys::HtmlElement, style: &TextStyle) {
     }
     if let Some(color) = style.fg_color {
         set_css(el, "color", &css_hex(color));
+    } else if style.link.is_some() {
+        set_css(el, "color", "#0b5cab");
     }
     if let Some(color) = style.bg_color {
         set_css(el, "background-color", &css_hex(color));
@@ -1354,9 +1373,10 @@ fn apply_text_style(el: &web_sys::HtmlElement, style: &TextStyle) {
     }
 }
 
-/// Splits `text` into styled byte ranges. Overlapping runs resolve to the
-/// first run that covers the segment; ranges are clamped to UTF-8 char
-/// boundaries so a malformed app-side range never panics the backend.
+/// Splits `text` into styled byte ranges. Overlapping runs layer properties,
+/// with dimmed syntax markers clearing link and underline on scaffolding tokens;
+/// ranges are clamped to UTF-8 char boundaries so a malformed app-side range
+/// never panics the backend.
 pub(crate) fn styled_text_pieces(text: &str, runs: &[TextRun]) -> Vec<(usize, String, TextStyle)> {
     if text.is_empty() {
         return Vec::new();
@@ -1380,11 +1400,46 @@ pub(crate) fn styled_text_pieces(text: &str, runs: &[TextRun]) -> Vec<(usize, St
             if start >= end {
                 return None;
             }
-            let style = runs
-                .iter()
-                .find(|run| run.range.start <= start && end <= run.range.end)
-                .map(|run| run.style.clone())
-                .unwrap_or_default();
+            let mut style = TextStyle::default();
+            for run in runs {
+                if run.range.start <= start && end <= run.range.end {
+                    if run.style.bold {
+                        style.bold = true;
+                    }
+                    if run.style.italic {
+                        style.italic = true;
+                    }
+                    if run.style.underline {
+                        style.underline = true;
+                    }
+                    if run.style.strikethrough {
+                        style.strikethrough = true;
+                    }
+                    if run.style.monospace {
+                        style.monospace = true;
+                    }
+                    if let Some(scale) = run.style.scale {
+                        style.scale = Some(scale);
+                    }
+                    if let Some(fg) = run.style.fg_color {
+                        style.fg_color = Some(fg);
+                    }
+                    if let Some(bg) = run.style.bg_color {
+                        style.bg_color = Some(bg);
+                    }
+                    if run.style.link.is_some() {
+                        style.link = run.style.link.clone();
+                    }
+                    if run.style.dimmed {
+                        style.dimmed = true;
+                        style.link = None;
+                        style.underline = false;
+                    }
+                    if run.style.paragraph_indent > 0 {
+                        style.paragraph_indent = run.style.paragraph_indent;
+                    }
+                }
+            }
             Some((start, text[start..end].to_owned(), style))
         })
         .collect()

@@ -27,10 +27,12 @@
 
 use native_gui_core::{
     Backend, CalendarDate, CalendarFirstDayOfWeek, Color, ColorDialogData, ContainerDirection,
-    FileChooserMode, FontDescriptor, FontDialogData, GuiError, GuiResult, IconRole, ImageFit, Rgba, Theme,
+    FileChooserMode, FontDescriptor, FontDialogData, GuiError, GuiResult, IconRole, Rgba, TextRun, TextStyle, Theme,
     ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation,
     TreeItem, Ui, WidgetId, WidgetKind,
 };
+#[cfg(feature = "widgets-media")]
+use native_gui_core::ImageFit;
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect, CanvasScene};
 
@@ -952,12 +954,31 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// Canonical Native GUI brand mark (embedded 96px raster data URI matching the
 /// desktop `examples/assets/native_gui_mark.png` for browser/showcase lanes).
+#[cfg(feature = "widgets-media")]
 const WEB_BRAND_MARK: &str = "data:image/png;base64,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";
 /// Self-contained gallery thumbnail 1 (the browser lane cannot read the
 /// desktop asset directory, so app scenes embed small SVG data URIs).
 const WEB_THUMB_BLUE: &str = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='200'%3E%3Crect%20width='320'%20height='200'%20fill='%232b6cb0'/%3E%3Ccircle%20cx='90'%20cy='100'%20r='48'%20fill='%23f6ad55'/%3E%3Cpath%20d='M0%20200%20L120%20100%20L200%20160%20L320%2060%20L320%20200Z'%20fill='%2348bb78'/%3E%3C/svg%3E";
 /// Self-contained gallery thumbnail 2.
+#[allow(dead_code)]
 const WEB_THUMB_AMBER: &str = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='200'%3E%3Crect%20width='320'%20height='200'%20fill='%23783f1f'/%3E%3Crect%20x='24'%20y='24'%20width='272'%20height='152'%20rx='14'%20fill='%23f6e05e'/%3E%3Ccircle%20cx='238'%20cy='72'%20r='30'%20fill='%23dd6b20'/%3E%3Cpath%20d='M24%20152%20L120%2076%20L200%20136%20L296%2096%20L296%20176%20L24%20176Z'%20fill='%236b46c1'/%3E%3C/svg%3E";
+
+/// 12 deterministic photo gallery thumbnails matching `scripts/make_gallery_samples.py`
+/// across desktop lanes (c0392b..d35400).
+const GALLERY_SAMPLE_THUMBS: [&str; 12] = [
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%23c0392b'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%201%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%23e67e22'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%202%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%23f1c40f'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%203%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%232ecc71'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%204%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%231abc9c'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%205%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%233498db'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%206%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%239b59b6'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%207%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%2334495e'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%208%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%23e74c3c'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%209%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%2316a085'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%2010%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%238e44ad'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%2011%3C/text%3E%3C/svg%3E",
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='220'%3E%3Crect%20width='320'%20height='220'%20fill='%23d35400'/%3E%3Ctext%20x='160'%20y='128'%20font-family='sans-serif'%20font-size='42'%20font-weight='bold'%20fill='white'%20text-anchor='middle'%3ESample%2012%3C/text%3E%3C/svg%3E",
+];
 
 /// Creates an image preview or, without the media feature, a labeled note.
 fn image_widget<B: Backend>(
@@ -1956,6 +1977,91 @@ fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+fn markdown_editor_sample_runs() -> Vec<TextRun> {
+    let text_color = Color::rgb(31, 31, 31);
+    let marker_color = Color::rgb(130, 138, 148);
+    let quote_color = Color::rgb(107, 107, 107);
+    let link_color = Color::rgb(11, 92, 171);
+    let code_bg = Color::rgb(240, 240, 240);
+
+    let marker_style = TextStyle::new()
+        .dimmed(true)
+        .scale(0.85)
+        .fg_color(marker_color);
+
+    vec![
+        // Headings & Blocks
+        TextRun::new(
+            0..35,
+            TextStyle::new().bold(true).scale(1.75).fg_color(text_color),
+        ),
+        TextRun::new(
+            114..145,
+            TextStyle::new().bold(true).scale(1.4).fg_color(text_color),
+        ),
+        TextRun::new(
+            324..349,
+            TextStyle::new().bold(true).scale(1.2).fg_color(text_color),
+        ),
+        TextRun::new(
+            583..661,
+            TextStyle::new().paragraph_indent(1).fg_color(quote_color),
+        ),
+        // Inline formatting
+        TextRun::new(47..61, TextStyle::new().bold(true)),
+        TextRun::new(184..205, TextStyle::new().italic(true)),
+        TextRun::new(235..244, TextStyle::new().bold(true)),
+        TextRun::new(267..275, TextStyle::new().bold(true)),
+        TextRun::new(295..313, TextStyle::new().bold(true)),
+        TextRun::new(352..365, TextStyle::new().bold(true)),
+        TextRun::new(367..380, TextStyle::new().italic(true)),
+        TextRun::new(386..403, TextStyle::new().strikethrough(true)),
+        TextRun::new(413..419, TextStyle::new().monospace(true).bg_color(code_bg)),
+        TextRun::new(467..474, TextStyle::new().monospace(true).bg_color(code_bg)),
+        TextRun::new(
+            496..564,
+            TextStyle::new()
+                .underline(true)
+                .fg_color(link_color)
+                .link("https://github.com/chrisliebert/native-gui-rs"),
+        ),
+        // Markers
+        TextRun::new(0..1, marker_style.clone()),
+        TextRun::new(47..49, marker_style.clone()),
+        TextRun::new(59..61, marker_style.clone()),
+        TextRun::new(114..116, marker_style.clone()),
+        TextRun::new(184..185, marker_style.clone()),
+        TextRun::new(204..205, marker_style.clone()),
+        TextRun::new(233..234, marker_style.clone()),
+        TextRun::new(235..237, marker_style.clone()),
+        TextRun::new(242..244, marker_style.clone()),
+        TextRun::new(265..266, marker_style.clone()),
+        TextRun::new(267..269, marker_style.clone()),
+        TextRun::new(273..275, marker_style.clone()),
+        TextRun::new(293..294, marker_style.clone()),
+        TextRun::new(295..297, marker_style.clone()),
+        TextRun::new(311..313, marker_style.clone()),
+        TextRun::new(324..327, marker_style.clone()),
+        TextRun::new(350..351, marker_style.clone()),
+        TextRun::new(352..354, marker_style.clone()),
+        TextRun::new(363..365, marker_style.clone()),
+        TextRun::new(367..368, marker_style.clone()),
+        TextRun::new(379..380, marker_style.clone()),
+        TextRun::new(386..388, marker_style.clone()),
+        TextRun::new(401..403, marker_style.clone()),
+        TextRun::new(404..405, marker_style.clone()),
+        TextRun::new(413..414, marker_style.clone()),
+        TextRun::new(418..419, marker_style.clone()),
+        TextRun::new(449..450, marker_style.clone()),
+        TextRun::new(467..468, marker_style.clone()),
+        TextRun::new(473..474, marker_style.clone()),
+        TextRun::new(494..495, marker_style.clone()),
+        TextRun::new(496..497, marker_style.clone()),
+        TextRun::new(516..564, marker_style.clone()),
+        TextRun::new(583..584, marker_style),
+    ]
+}
+
 /// `gui_markdown_editor` — the sample document with live word/position stats.
 fn scene_markdown_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
@@ -1993,11 +2099,18 @@ Markdown Editor renders your Markdown *live while you type* with real native con
 ### Supported Formatting\n\n\
 - **Bold text**, *italic text*, and ~~strikethrough~~\n\
 - Inline `code` and multi-line syntax blocks\n\
-- Task lists with `- [x]` completion markers\n\n\
+- Task lists with `- [x]` completion markers\n\
+- [Documentation Links](https://github.com/chrisliebert/native-gui-rs) and image syntax\n\n\
 > \"Cross-platform without compromise: native widgets, zero webview emulation.\"";
-    let editor = child(ui, root, WidgetKind::RichText, Some(sample))?;
+    let runs = markdown_editor_sample_runs();
+    let editor = ui.create_with(WidgetKind::RichText, |spec| {
+        spec.text = Some(sample.to_owned());
+        spec.rich_text_runs = runs.clone();
+    })?;
+    ui.attach(root, editor)?;
     ui.set_flex_grow(editor, 1.0)?;
     ui.set_min_size(editor, 200, 200)?;
+    let _ = ui.set_rich_text_runs(editor, &runs);
     let status_bar = row(ui, root)?;
     ui.set_container_padding(status_bar, 4)?;
     ui.set_container_gap(status_bar, 16)?;
@@ -2006,7 +2119,7 @@ Markdown Editor renders your Markdown *live while you type* with real native con
         ui,
         status_bar,
         WidgetKind::Label,
-        Some("89 words · 646 chars"),
+        Some("89 words · 661 chars"),
     )?;
     child(ui, status_bar, WidgetKind::Label, Some("Ln 19, Col 1"))?;
     child(ui, status_bar, WidgetKind::Label, Some("Saved"))?;
@@ -2101,15 +2214,12 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_scroll(grid, false, true)?;
     ui.set_flex_grow(grid, 1.0)?;
     ui.set_container_gap(grid, 8)?;
-    for row_index in 0..2 {
+    for row_index in 0..3 {
         let tile_row = row(ui, grid)?;
         ui.set_container_gap(tile_row, 8)?;
         for col in 0..4 {
-            let source = if (row_index + col) % 2 == 0 {
-                WEB_THUMB_BLUE
-            } else {
-                WEB_THUMB_AMBER
-            };
+            let idx = row_index * 4 + col;
+            let source = GALLERY_SAMPLE_THUMBS[idx];
             image_widget(ui, tile_row, source, 148, 96)?;
         }
     }
@@ -2117,7 +2227,7 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         right,
         WidgetKind::Label,
-        Some("Ready · 8 sample photos (the Web lane does not scan live folders)"),
+        Some("Ready · 12 sample photos (matching standardized cross-platform gallery fixture)"),
     )?;
     ui.set_min_size(status, 0, 24)?;
 
@@ -2125,13 +2235,13 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(inspector, 226, 620)?;
     ui.set_container_gap(inspector, 8)?;
     child(ui, inspector, WidgetKind::Label, Some("Inspector"))?;
-    image_widget(ui, inspector, WEB_THUMB_BLUE, 200, 150)?;
-    child(ui, inspector, WidgetKind::Label, Some("beach_sunset.jpg"))?;
+    image_widget(ui, inspector, GALLERY_SAMPLE_THUMBS[0], 200, 150)?;
+    child(ui, inspector, WidgetKind::Label, Some("sample-01.png"))?;
     child(
         ui,
         inspector,
         WidgetKind::Label,
-        Some("2026-07-14 · 4032 × 3024 · 3.2 MB"),
+        Some("2026-07-14 · 320 × 220 · 4.8 KB"),
     )?;
     child(ui, inspector, WidgetKind::Label, Some("Rating"))?;
     let rating = row(ui, inspector)?;
@@ -2143,7 +2253,7 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         inspector,
         WidgetKind::Label,
-        Some("8 photos · 2 favorites · 0 hidden"),
+        Some("12 photos · 3 favorites · 0 hidden"),
     )?;
     let interval = child(
         ui,

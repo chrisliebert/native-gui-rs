@@ -665,17 +665,8 @@ foreach ($ex in $TargetExamples) {
         $samples = Join-Path $RootDir "target\capture-samples\b243-samples"
         if (Test-Path $samples) { Remove-Item -Path $samples -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $samples | Out-Null
-        for ($i = 1; $i -le 12; $i++) {
-            $sample = New-Object System.Drawing.Bitmap 320, 240
-            $g = [System.Drawing.Graphics]::FromImage($sample)
-            $g.Clear([System.Drawing.Color]::FromArgb(30 + $i * 14, 70 + $i * 6, 150 - $i * 9))
-            $font = New-Object System.Drawing.Font 'Segoe UI', 24
-            $g.DrawString(("Sample {0:d2}" -f $i), $font, [System.Drawing.Brushes]::White, 18.0, 100.0)
-            $g.Dispose()
-            $font.Dispose()
-            $sample.Save((Join-Path $samples ("sample-{0:d2}.png" -f $i)), [System.Drawing.Imaging.ImageFormat]::Png)
-            $sample.Dispose()
-        }
+        $makeSamples = Join-Path $RootDir "scripts\make_gallery_samples.py"
+        python $makeSamples $samples
         $scratchAppData = Join-Path $RootDir "target\capture-appdata"
         New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
         $envRestore['NATIVE_GUI_GALLERY_FOLDER'] = $env:NATIVE_GUI_GALLERY_FOLDER
