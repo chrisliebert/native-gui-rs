@@ -15,8 +15,15 @@ def main():
     subprocess.run(["cargo", "build", "--target", "wasm32-unknown-unknown", "-p", "native-gui-web"], cwd=ROOT, check=True)
 
     PKG.mkdir(parents=True, exist_ok=True)
-    print("Running wasm-bindgen...")
-    subprocess.run(["wasm-bindgen", str(TARGET_WASM), "--out-dir", str(PKG), "--target", "web"], cwd=ROOT, check=True)
+    wasm_bindgen = shutil.which("wasm-bindgen")
+    if not wasm_bindgen:
+        cargo_bin = Path.home() / ".cargo" / "bin" / ("wasm-bindgen.exe" if sys.platform == "win32" else "wasm-bindgen")
+        if cargo_bin.is_file():
+            wasm_bindgen = str(cargo_bin)
+        else:
+            raise FileNotFoundError("wasm-bindgen executable not found on PATH or ~/.cargo/bin")
+    print(f"Running wasm-bindgen ({wasm_bindgen})...")
+    subprocess.run([wasm_bindgen, str(TARGET_WASM), "--out-dir", str(PKG), "--target", "web"], cwd=ROOT, check=True)
 
     print("Copying index.html...")
     shutil.copy2(ROOT / "crates" / "native-gui-web" / "web" / "index.html", STAGE / "index.html")
