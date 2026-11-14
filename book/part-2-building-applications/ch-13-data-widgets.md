@@ -29,9 +29,9 @@ large data sets manageable.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Data grid on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)<br><sub>Win32 Native</sub> | [![Data grid on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)<br><sub>Cocoa AppKit</sub> | [![Data grid on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: sort buttons missing (B-1483).*<br><sub>Win32 Native</sub> | *Withheld: grid sorted with a row selected (B-1484).*<br><sub>Cocoa AppKit</sub> | [![Data grid on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 13.1: The DataGrid widget (gui_widget_data_grid) across Windows Win32, macOS Cocoa, and Linux GTK4, showing the same five task rows under ID, Task, Owner, Status and Priority columns. Only the macOS capture shows a selected row, taken after a status sort. The Windows and Linux captures show the grid at launch with no selection.*
+*Figure 13.1: The DataGrid widget at launch on Linux GTK4: five task rows under ID, Task, Owner, Status and Priority (gui_widget_data_grid). The Windows capture (sort buttons missing; B-1483) and the macOS capture (sorted, with a row selected, so a different state; B-1484) are withheld.*
 
 | Widget | Native mapping (Win32 / GTK4 / Cocoa) | Use for |
 |---|---|---|

@@ -16,6 +16,9 @@ Checks:
    ``*Figure N.1*`` and increasing monotonically (``1..K``) without duplicates or skips.
 7. Navigation chain: every chapter (``ch-*.md``) has a valid ``**Next:**`` link
    matching the adjacent entry in ``SUMMARY.md``.
+8. Comparison holds: no figure shows a capture listed in
+   ``docs/screenshots/comparison-holds.json`` (a lane whose capture shows a
+   different app state or a visible defect); such lanes print a Withheld cell.
 
 Usage:
     python scripts/check_book.py [--root book] [--pages] [--self-test]
@@ -30,6 +33,9 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from screenshot_holds import held_references, load_holds  # noqa: E402
 
 LINK_RE = re.compile(r"\]\(([^)#]+?\.md)(?:#[^)]*)?\)")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
@@ -144,6 +150,27 @@ def check_root(root: Path) -> list[str]:
     # 7. navigation chain across chapters
     issues.extend(check_navigation_chain(root))
 
+    # 8. held screenshot lanes stay out of comparison figures
+    holds_path = root.parent / "docs" / "screenshots" / "comparison-holds.json"
+    if holds_path.is_file():
+        issues.extend(check_comparison_holds(root, load_holds(holds_path)))
+
+    return issues
+
+
+def check_comparison_holds(root: Path, holds: dict) -> list[str]:
+    """Flags figures that still show a held (mismatched or defective) capture."""
+    issues: list[str] = []
+    for path in sorted(root.rglob("*.md")):
+        if "meta" in path.relative_to(root).parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for line, example, lane in held_references(text, holds):
+            entry = holds[(example, lane)]
+            issues.append(
+                f"{_rel(root, path)}:{line}: shows held capture {lane}/{example} "
+                f"({entry['backlog']}: {entry['reason']}); print a Withheld cell until it is recaptured"
+            )
     return issues
 
 
@@ -553,7 +580,33 @@ def self_test() -> int:
             print(f"SELF-TEST FAIL: expected multiple Next links in {nav_multi}")
             return 1
 
-        print("SELF-TEST PASS (16 fixture expectations met)")
+        # 5. Held comparison lanes
+        holds = {("gui_widget_theme", "windows"): {"reason": "label unreadable", "backlog": "B-1"}}
+        shown = root / "part-1-foundations" / "ch-03-held.md"
+        shown.write_text(
+            "| A | B |\n|---|---|\n| [![w](../../docs/screenshots/windows/widgets/gui_widget_theme.png)]"
+            "(../../docs/screenshots/windows/widgets/gui_widget_theme.png) | "
+            "[![l](../../docs/screenshots/linux/widgets/gui_widget_theme.png)]"
+            "(../../docs/screenshots/linux/widgets/gui_widget_theme.png) |\n",
+            encoding="utf-8",
+        )
+        held = check_comparison_holds(root, holds)
+        if len(held) != 1 or "windows/gui_widget_theme" not in held[0]:
+            print(f"SELF-TEST FAIL: expected one held-capture issue, got {held}")
+            return 1
+        shown.write_text(
+            "| A | B |\n|---|---|\n| *Withheld: label unreadable (B-1).* | "
+            "[![l](../../docs/screenshots/linux/widgets/gui_widget_theme.png)]"
+            "(../../docs/screenshots/linux/widgets/gui_widget_theme.png) |\n"
+            "Full-size link: [png](../../docs/screenshots/windows/widgets/gui_widget_theme.png)\n",
+            encoding="utf-8",
+        )
+        if check_comparison_holds(root, holds):
+            print("SELF-TEST FAIL: withheld cell or plain link flagged as a held capture")
+            return 1
+        shown.unlink()
+
+        print("SELF-TEST PASS (18 fixture expectations met)")
         return 0
 
 

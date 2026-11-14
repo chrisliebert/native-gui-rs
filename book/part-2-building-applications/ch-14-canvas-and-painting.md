@@ -224,9 +224,9 @@ match ui.vulkan_canvas_handle(canvas)? {
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/demos/gui_gpu_paint.png)](../../docs/screenshots/windows/demos/gui_gpu_paint.png)<br><sub>Win32 Vulkan</sub> | [![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/demos/gui_gpu_paint.png)](../../docs/screenshots/macos/demos/gui_gpu_paint.png)<br><sub>Cocoa Metal</sub> | [![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)](../../docs/screenshots/linux/demos/gui_gpu_paint.png)<br><sub>GTK4 Vulkan</sub> |
+| [![GPU Paint on Windows Win32](../../docs/screenshots/windows/demos/gui_gpu_paint.png)](../../docs/screenshots/windows/demos/gui_gpu_paint.png)<br><sub>Win32 (CPU fallback cube)</sub> | *Withheld: cube pose, colours and size differ (Metal shader, capture predates the fix) (B-1480).*<br><sub>Cocoa Metal</sub> | [![GPU Paint on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)](../../docs/screenshots/linux/demos/gui_gpu_paint.png)<br><sub>GTK4 (CPU fallback cube)</sub> |
 
-*Figure 14.3: GPU canvas demo comparing Vulkan (Windows, Linux) and Metal (macOS) rendering paths across distinct viewport states (gui_gpu_paint). The committed captures show aligned application titles and controls with per-backend rendering differences: Windows and Linux GTK display light viewports with Spin cube (checked) and Speed 1 controls, while macOS Cocoa renders the cube under Metal on the same light viewport, with a different pose and face colours (red, yellow and purple faces showing); static PNG captures demonstrate backend handle initialization rather than runtime GPU throughput or framerate parity.*
+*Figure 14.3: GPU Paint on Windows Win32 and Linux GTK4 (gui_gpu_paint): the CPU fallback cube, as both were built without `vulkan-demo`. Same scale; the Windows window is smaller (770 × 543 against 960 × 640 logical px), so its cube is smaller. The macOS capture is withheld: the Metal shader drew its own pose, colours and size, and the capture predates the shared-pose fix (B-1480).*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**
 Your surface-creation code matches once and owns one branch per native variant;

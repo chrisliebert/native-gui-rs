@@ -1,0 +1,443 @@
+{
+  "description": "Screenshot lanes withheld from book comparison figures and the Appendix G atlas because the capture shows a different application state or a visible defect. Remove an entry only after the lane is recaptured from a commit that fixes the cause and the row is checked side by side with the other lanes. Source PNGs are not edited.",
+  "holds": [
+    {
+      "example": "gui_artprov",
+      "lane": "windows",
+      "reason": "text overlaps throughout",
+      "backlog": "B-1486"
+    },
+    {
+      "example": "gui_background_tasks",
+      "lane": "windows",
+      "reason": "Start/Cancel buttons missing and controls cut off at the right edge",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_batch_renamer",
+      "lane": "macos",
+      "reason": "different file fixture (DSC_ files) from Windows/Linux",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_batch_renamer",
+      "lane": "tui",
+      "reason": "different file fixture (DSC_ files) from Windows/Linux",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_batch_renamer",
+      "lane": "web",
+      "reason": "different file fixture (DSC_ files) from Windows/Linux",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_calculator",
+      "lane": "windows",
+      "reason": "oversized text clips the Undo/Clear keys",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_calendar_planner",
+      "lane": "macos",
+      "reason": "different date and time state",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_calendar_planner",
+      "lane": "windows",
+      "reason": "Delete/Save buttons missing",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_controls_lab",
+      "lane": "linux",
+      "reason": "event log shows interactions the other lanes did not receive",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_controls_lab",
+      "lane": "windows",
+      "reason": "event log shows interactions the other lanes did not receive",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_csv_editor",
+      "lane": "tui",
+      "reason": "different import state (120 deals) from the desktop lanes",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_csv_editor",
+      "lane": "web",
+      "reason": "different import state (120 deals) from the desktop lanes",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_download_manager",
+      "lane": "windows",
+      "reason": "older button set (Paste URL / Open / Reveal)",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_drawing_board",
+      "lane": "tui",
+      "reason": "different starter artwork",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_drawing_board",
+      "lane": "web",
+      "reason": "different starter artwork",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_event_dispatch",
+      "lane": "macos",
+      "reason": "Click me / Enable / Alpha row missing",
+      "backlog": "B-1485"
+    },
+    {
+      "example": "gui_event_dispatch",
+      "lane": "web",
+      "reason": "labels missing",
+      "backlog": "B-1487"
+    },
+    {
+      "example": "gui_example_browser",
+      "lane": "tui",
+      "reason": "a different example is selected",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_example_browser",
+      "lane": "web",
+      "reason": "a different example is selected",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_file_manager",
+      "lane": "tui",
+      "reason": "different folder fixture and item count",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_file_manager",
+      "lane": "web",
+      "reason": "different folder fixture and item count",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_file_manager",
+      "lane": "windows",
+      "reason": "different folder fixture and item count",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_folder_watcher",
+      "lane": "windows",
+      "reason": "event list empty and Watching label missing",
+      "backlog": "B-1486"
+    },
+    {
+      "example": "gui_form_validation",
+      "lane": "windows",
+      "reason": "oversized text is truncated",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_gpu_paint",
+      "lane": "macos",
+      "reason": "cube pose, colours and size differ (Metal shader, capture predates the fix)",
+      "backlog": "B-1480"
+    },
+    {
+      "example": "gui_gpu_paint",
+      "lane": "web",
+      "reason": "Spin cube label overlaps the checkbox",
+      "backlog": "B-1480"
+    },
+    {
+      "example": "gui_http_inspector",
+      "lane": "windows",
+      "reason": "headers panel empty, URL truncated, layout crushed",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_job_runner",
+      "lane": "tui",
+      "reason": "jobs still pending; desktop lanes show the completed run",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_job_runner",
+      "lane": "web",
+      "reason": "jobs still pending; desktop lanes show the completed run",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_keyboard",
+      "lane": "macos",
+      "reason": "event log empty; Windows/Linux show focus events",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_keyboard",
+      "lane": "tui",
+      "reason": "event log empty; Windows/Linux show focus events",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_keyboard",
+      "lane": "web",
+      "reason": "header text overlaps",
+      "backlog": "B-1487"
+    },
+    {
+      "example": "gui_log_viewer",
+      "lane": "macos",
+      "reason": "list scrolled to a different position",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_log_viewer",
+      "lane": "windows",
+      "reason": "list rows overlap",
+      "backlog": "B-1486"
+    },
+    {
+      "example": "gui_markdown_editor",
+      "lane": "linux",
+      "reason": "rendered-preview mode instead of source mode",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_markdown_editor",
+      "lane": "macos",
+      "reason": "different app build (MarkPad) and rendering mode",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_multi_widget",
+      "lane": "macos",
+      "reason": "combo box has no selection",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_multi_widget",
+      "lane": "windows",
+      "reason": "oversized text; progress bar cut off",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_photo_gallery",
+      "lane": "macos",
+      "reason": "tile labels clipped",
+      "backlog": "B-1485"
+    },
+    {
+      "example": "gui_photo_gallery",
+      "lane": "windows",
+      "reason": "page 1/2 with placeholder tiles; Open Folder text overlaps",
+      "backlog": "B-1486"
+    },
+    {
+      "example": "gui_process_monitor",
+      "lane": "linux",
+      "reason": "idle with empty output; other lanes show the finished run",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_socket_chat",
+      "lane": "macos",
+      "reason": "message input missing, status truncated",
+      "backlog": "B-1485"
+    },
+    {
+      "example": "gui_spreadsheet",
+      "lane": "windows",
+      "reason": "Copy cells button, label and total rows missing; Total column truncated",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_sqlite_explorer",
+      "lane": "windows",
+      "reason": "table list and query section missing",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_taborder",
+      "lane": "windows",
+      "reason": "content cut off at the bottom",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_text_editor",
+      "lane": "macos",
+      "reason": "different app build (TextPad) and document state",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_text_editor",
+      "lane": "windows",
+      "reason": "oversized text",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_tray_icon",
+      "lane": "macos",
+      "reason": "four buttons drawn on top of each other",
+      "backlog": "B-1485"
+    },
+    {
+      "example": "gui_tray_icon",
+      "lane": "windows",
+      "reason": "reports tray unsupported while Linux shows it active",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_alert_dialog",
+      "lane": "macos",
+      "reason": "controls laid out in one row (capture predates the container-direction fix)",
+      "backlog": "B-1482"
+    },
+    {
+      "example": "gui_widget_alert_dialog",
+      "lane": "windows",
+      "reason": "controls laid out in one row (capture predates the container-direction fix)",
+      "backlog": "B-1482"
+    },
+    {
+      "example": "gui_widget_background_colors",
+      "lane": "macos",
+      "reason": "all swatches crushed into one row (capture predates the container-direction fix)",
+      "backlog": "B-1482"
+    },
+    {
+      "example": "gui_widget_background_colors",
+      "lane": "windows",
+      "reason": "all swatches crushed into one row (capture predates the container-direction fix)",
+      "backlog": "B-1482"
+    },
+    {
+      "example": "gui_widget_calendar",
+      "lane": "macos",
+      "reason": "calendar drawn small in an otherwise empty window",
+      "backlog": "B-1485"
+    },
+    {
+      "example": "gui_widget_calendar",
+      "lane": "windows",
+      "reason": "September with day 1 selected; other lanes show 3 October",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_container_scroll",
+      "lane": "macos",
+      "reason": "text area is empty",
+      "backlog": "B-1485"
+    },
+    {
+      "example": "gui_widget_data_grid",
+      "lane": "macos",
+      "reason": "grid sorted with a row selected",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_data_grid",
+      "lane": "windows",
+      "reason": "sort buttons missing",
+      "backlog": "B-1483"
+    },
+    {
+      "example": "gui_widget_image",
+      "lane": "web",
+      "reason": "different image",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_multi_select",
+      "lane": "linux",
+      "reason": "only C selected (other lanes: A and C)",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_progress_bar",
+      "lane": "macos",
+      "reason": "progress value is not the example's 80%",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_progress_bar",
+      "lane": "tui",
+      "reason": "progress value is not the example's 80%",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_progress_bar",
+      "lane": "windows",
+      "reason": "progress value is not the example's 80%",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_radio_button",
+      "lane": "linux",
+      "reason": "one option shown instead of three",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_radio_button",
+      "lane": "macos",
+      "reason": "one option shown instead of three",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_widget_separator",
+      "lane": "macos",
+      "reason": "labels laid out in one row (capture predates the container-direction fix)",
+      "backlog": "B-1482"
+    },
+    {
+      "example": "gui_widget_separator",
+      "lane": "windows",
+      "reason": "labels laid out in one row (capture predates the container-direction fix)",
+      "backlog": "B-1482"
+    },
+    {
+      "example": "gui_widget_spin_box",
+      "lane": "windows",
+      "reason": "up-down arrows drawn above the edit box",
+      "backlog": "B-1486"
+    },
+    {
+      "example": "gui_widget_split_pane",
+      "lane": "windows",
+      "reason": "panes collapsed to a thin strip",
+      "backlog": "B-1486"
+    },
+    {
+      "example": "gui_widget_theme",
+      "lane": "linux",
+      "reason": "heading not accent-coloured; low-contrast entry selection",
+      "backlog": "B-1488"
+    },
+    {
+      "example": "gui_widget_theme",
+      "lane": "windows",
+      "reason": "Checkbox label painted black on the dark surface; heading and labels clipped",
+      "backlog": "B-1481"
+    },
+    {
+      "example": "gui_wysiwyg_editor",
+      "lane": "tui",
+      "reason": "different design document",
+      "backlog": "B-1484"
+    },
+    {
+      "example": "gui_wysiwyg_editor",
+      "lane": "web",
+      "reason": "different design document",
+      "backlog": "B-1484"
+    }
+  ]
+}

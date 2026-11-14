@@ -504,9 +504,9 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Composite native controls on Windows Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)](../../docs/screenshots/windows/widgets/gui_multi_widget.png)<br><sub>Win32 Controls</sub> | [![Composite native controls on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)](../../docs/screenshots/macos/widgets/gui_multi_widget.png)<br><sub>Cocoa AppKit</sub> | [![Composite native controls on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)](../../docs/screenshots/linux/widgets/gui_multi_widget.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: oversized text; progress bar cut off (B-1483).*<br><sub>Win32 Controls</sub> | *Withheld: combo box has no selection (B-1484).*<br><sub>Cocoa AppKit</sub> | [![Composite native controls on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)](../../docs/screenshots/linux/widgets/gui_multi_widget.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 5.3: Composite native window exercising buttons, labels, text inputs, and choice widgets across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 (gui_multi_widget).*
+*Figure 5.3: Composite window with a label, button, text area, checkbox, combo box and progress bar on Linux GTK4 (gui_multi_widget). The Windows capture (oversized text, progress bar cut off; B-1483) and the macOS capture (combo box with no selection; B-1484) are withheld until recaptured.*
 
 Reading the listing against this chapter's rules:
 

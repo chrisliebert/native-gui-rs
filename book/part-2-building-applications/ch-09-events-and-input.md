@@ -30,9 +30,9 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Keyboard and IME event stream on Windows Win32](../../docs/screenshots/windows/widgets/gui_keyboard.png)](../../docs/screenshots/windows/widgets/gui_keyboard.png)<br><sub>Win32 Native</sub> | [![Keyboard and IME event stream on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_keyboard.png)](../../docs/screenshots/macos/widgets/gui_keyboard.png)<br><sub>Cocoa AppKit</sub> | [![Keyboard and IME event stream on Linux GTK4](../../docs/screenshots/linux/widgets/gui_keyboard.png)](../../docs/screenshots/linux/widgets/gui_keyboard.png)<br><sub>GTK4 Adwaita</sub> |
+| [![Keyboard and IME event stream on Windows Win32](../../docs/screenshots/windows/widgets/gui_keyboard.png)](../../docs/screenshots/windows/widgets/gui_keyboard.png)<br><sub>Win32 Native</sub> | *Withheld: event log empty; Windows/Linux show focus events (B-1484).*<br><sub>Cocoa AppKit</sub> | [![Keyboard and IME event stream on Linux GTK4](../../docs/screenshots/linux/widgets/gui_keyboard.png)](../../docs/screenshots/linux/widgets/gui_keyboard.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_keyboard).* 
+*Figure 9.1: The keyboard and IME demonstration on Windows Win32 and Linux GTK4 (gui_keyboard). The macOS capture is withheld: its event log is empty, so it shows a different state (B-1484).*
 
 `crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum of 63
 variants at the tracked version. The tables below cover the ones you will handle
@@ -282,9 +282,9 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)](../../docs/screenshots/windows/widgets/gui_taborder.png)<br><sub>Win32 Native</sub> | [![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)](../../docs/screenshots/macos/widgets/gui_taborder.png)<br><sub>Cocoa AppKit</sub> | [![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)](../../docs/screenshots/linux/widgets/gui_taborder.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: content cut off at the bottom (B-1483).*<br><sub>Win32 Native</sub> | [![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)](../../docs/screenshots/macos/widgets/gui_taborder.png)<br><sub>Cocoa AppKit</sub> | [![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)](../../docs/screenshots/linux/widgets/gui_taborder.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 9.3: Form focus traversal (gui_taborder) across Windows Win32, macOS Cocoa, and Linux GTK4. Each capture shows the disabled Legacy renderer checkbox, the non-focusable Delete button, and the focus status line. The full tab order, Full name → Email → Send release notes → Plan → Save, skips both of those controls. Only the Linux capture shows that whole line: the Windows frame cuts it at the window's bottom edge, and the macOS frame truncates it after "Full name → Email →".*
+*Figure 9.3: Form focus traversal on macOS Cocoa and Linux GTK4 (gui_taborder). Both show the disabled Legacy renderer checkbox and the non-focusable Delete button, which the tab order (Full name → Email → Send release notes → Plan → Save) skips. The Windows capture is withheld: its content is cut off at the bottom (B-1483).*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 

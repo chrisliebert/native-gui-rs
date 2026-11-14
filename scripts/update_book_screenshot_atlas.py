@@ -10,6 +10,9 @@ import sys
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from screenshot_holds import load_holds, withheld_text  # noqa: E402
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "docs" / "screenshots" / "manifest.json"
@@ -57,9 +60,15 @@ def cell_markup(
     label: str,
     technology: str,
     thumbnail_height: int = ATLAS_THUMBNAIL_HEIGHT,
+    holds: dict | None = None,
 ) -> str:
     info = entry["platforms"].get(platform, {})
     status = info.get("status", "pending")
+    hold = (holds or {}).get((entry["id"], platform))
+    if status == "captured" and hold:
+        # Different app state or a visible defect: not shown next to the
+        # other lanes until recaptured (docs/screenshots/comparison-holds.json).
+        return f"{withheld_text(hold)}<br><sub>{technology}</sub>"
     if status == "captured":
         raw_path = info.get("path")
         if not raw_path:
@@ -147,7 +156,7 @@ def extract_existing_captions(output_path: Path) -> dict[str, str]:
     )
     for m in pattern.finditer(output_path.read_text(encoding="utf-8")):
         key = m.group(1).strip()
-        body = m.group(2).strip()
+        body = re.sub(r"^Withheld until recaptured:[^.]*\.\s*", "", m.group(2).strip())
         if body:
             captions[key] = body
     return captions
@@ -158,7 +167,9 @@ def render(
     showcase_manifest: dict,
     existing_captions: dict[str, str] | None = None,
     thumbnail_height: int = ATLAS_THUMBNAIL_HEIGHT,
+    holds: dict | None = None,
 ) -> str:
+    holds = load_holds() if holds is None else holds
     entries = manifest.get("entries")
     if not isinstance(entries, list):
         raise ValueError("manifest has no entries list")
@@ -223,8 +234,12 @@ def render(
         "[`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and "
         "[`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). "
         "Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, "
-        f"and TUI Cell Grid. Captured thumbnails render at a normalized display height ({thumbnail_height}px) "
-        "and link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.",
+        "and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; in the printed book every "
+        "lane of a row sits in an identical frame at one shared scale. Cells without an image are labeled Pending Capture, Unsupported, "
+        "or Withheld. A withheld capture shows a different application state from the other lanes or a "
+        "visible defect; it is listed with its backlog row in "
+        "[`docs/screenshots/comparison-holds.json`](../../docs/screenshots/comparison-holds.json) and stays "
+        "out of the comparison until it is recaptured.",
         "",
         f"**Example-matrix snapshot:** {updated} · {len(entries)} examples · {captured} captured screenshots "
         f"(Windows {counts['windows']}/{len(entries)}, macOS {counts['macos']}/{len(entries)}, "
@@ -268,21 +283,40 @@ def render(
             lines.append("| " + " | ".join(p[1] for p in PLATFORMS) + " |")
             lines.append("|" + "|".join(":---:" for _ in PLATFORMS) + "|")
             cells = [
-                cell_markup(entry, platform, platform_label, technology, thumbnail_height=thumbnail_height)
+                cell_markup(
+                    entry,
+                    platform,
+                    platform_label,
+                    technology,
+                    thumbnail_height=thumbnail_height,
+                    holds=holds,
+                )
                 for platform, platform_label, technology in PLATFORMS
             ]
             lines.append("| " + " | ".join(cells) + " |")
-            lanes = ", ".join(p[1].replace(" · ", " ") for p in PLATFORMS)
+            held = [
+                p[1].replace(" · ", " ")
+                for p in PLATFORMS
+                if (entry["id"], p[0]) in holds
+                and entry["platforms"].get(p[0], {}).get("status") == "captured"
+            ]
+            lanes = ", ".join(
+                p[1].replace(" · ", " ")
+                for p in PLATFORMS
+                if p[1].replace(" · ", " ") not in held
+                and entry["platforms"].get(p[0], {}).get("status") == "captured"
+            ) or "no lane yet"
             lines.append("")
-            extra_note = (existing_captions or {}).get(entry["id"])
-            if extra_note:
-                lines.append(
-                    f"*Figure G.{figure}: {entry['title']} (`{entry['id']}`) across {lanes}. {extra_note}*"
-                )
+            caption = f"*Figure G.{figure}: {entry['title']} (`{entry['id']}`) across {lanes}."
+            if held:
+                # Held lanes show a different state or a defect; earlier notes
+                # that explained the differences away are dropped.
+                caption += f" Withheld until recaptured: {', '.join(held)}."
             else:
-                lines.append(
-                    f"*Figure G.{figure}: {entry['title']} (`{entry['id']}`) across {lanes}.*"
-                )
+                extra_note = (existing_captions or {}).get(entry["id"])
+                if extra_note:
+                    caption += f" {extra_note}"
+            lines.append(caption + "*")
             lines.append("")
 
     lines.extend(
@@ -321,7 +355,15 @@ def render(
                 )
                 cells.append(cell)
             lines.append("| " + " | ".join(cells) + " |")
-            lanes = ", ".join(p[1].replace(" · ", " ") for p in PLATFORMS)
+            # Name only the lanes that have a capture (B-1484: the caption
+            # listed all five lanes under rows with one image).
+            lanes = ", ".join(
+                p[1].replace(" · ", " ")
+                for p in PLATFORMS
+                if (
+                    ROOT / "docs" / "screenshots" / p[0] / "showcase" / app_id / f"{step_id}.png"
+                ).is_file()
+            ) or "no lane yet"
             # Action-state captions keep their hand-written notes too (keyed
             # `app/step`), e.g. why a lane is pending recapture (B-1393).
             step_note = (existing_captions or {}).get(f"{app_id}/{step_id}")

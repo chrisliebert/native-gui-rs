@@ -33,9 +33,9 @@ That is usually the most instructive part of any real project.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Dual-pane file manager on Windows Win32](../../docs/screenshots/windows/apps/gui_file_manager.png)](../../docs/screenshots/windows/apps/gui_file_manager.png)<br><sub>Win32 Native</sub> | [![Dual-pane file manager on macOS Cocoa](../../docs/screenshots/macos/apps/gui_file_manager.png)](../../docs/screenshots/macos/apps/gui_file_manager.png)<br><sub>Cocoa AppKit</sub> | [![Dual-pane file manager on Linux GTK4](../../docs/screenshots/linux/apps/gui_file_manager.png)](../../docs/screenshots/linux/apps/gui_file_manager.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: different folder fixture and item count (B-1484).*<br><sub>Win32 Native</sub> | [![Dual-pane file manager on macOS Cocoa](../../docs/screenshots/macos/apps/gui_file_manager.png)](../../docs/screenshots/macos/apps/gui_file_manager.png)<br><sub>Cocoa AppKit</sub> | [![Dual-pane file manager on Linux GTK4](../../docs/screenshots/linux/apps/gui_file_manager.png)](../../docs/screenshots/linux/apps/gui_file_manager.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 29.1: The File Manager case study running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_file_manager).* 
+*Figure 29.1: The File Manager case study on macOS Cocoa and Linux GTK4, both browsing the same three-item fixture (gui_file_manager). The Windows capture is withheld: it browses a different fixture folder (B-1484).*
 
 ```text
 examples/common/file_manager_core.rs      the model: Fs trait, RealFs, MockFs, FileManagerModel

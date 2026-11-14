@@ -27,9 +27,9 @@ engines (Uniscribe on Windows, Pango on Linux, Core Text on macOS) still do for 
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Theme tokens on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_theme.png)](../../docs/screenshots/windows/widgets/gui_widget_theme.png)<br><sub>Win32 Native</sub> | [![Theme tokens on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)](../../docs/screenshots/macos/widgets/gui_widget_theme.png)<br><sub>Cocoa AppKit</sub> | [![Theme tokens on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_theme.png)](../../docs/screenshots/linux/widgets/gui_widget_theme.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: Checkbox label painted black on the dark surface; heading and labels clipped (B-1481).*<br><sub>Win32 Native</sub> | [![Theme tokens on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)](../../docs/screenshots/macos/widgets/gui_widget_theme.png)<br><sub>Cocoa AppKit</sub> | *Withheld: heading not accent-coloured; low-contrast entry selection (B-1488).*<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 12.1: Theme demonstration rendered across Windows Win32, macOS Cocoa, and Linux GTK4 controls (gui_widget_theme).* 
+*Figure 12.1: Theme tokens applied to native controls on macOS Cocoa (gui_widget_theme). The Windows capture (Checkbox label painted black on the dark surface, clipped text; B-1481) and the Linux capture (heading not accent-coloured, low-contrast selection; B-1488) are withheld until recaptured.*
 
 `crates/native-gui-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
@@ -171,9 +171,9 @@ Example Browser's `apps/native-gui-examples/examples/assets/native_gui_mark.png`
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Background colors on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)<br><sub>Win32 Native</sub> | [![Background colors on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)<br><sub>Cocoa AppKit</sub> | [![Background colors on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: all swatches crushed into one row (capture predates the container-direction fix) (B-1482).*<br><sub>Win32 Native</sub> | *Withheld: all swatches crushed into one row (capture predates the container-direction fix) (B-1482).*<br><sub>Cocoa AppKit</sub> | [![Background colors on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 12.2: Dynamic background color customization across container and control hierarchy across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_background_colors).*
+*Figure 12.2: Background colours on containers and controls on Linux GTK4 (gui_widget_background_colors). The Windows and macOS captures are withheld: every swatch is crushed into one row, a container-direction bug fixed after they were taken (B-1482).*
 
 ## Stock art: the icon story
 
@@ -235,9 +235,9 @@ let icon = if art.native_icons {
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Stock art provider on Windows Win32](../../docs/screenshots/windows/widgets/gui_artprov.png)](../../docs/screenshots/windows/widgets/gui_artprov.png)<br><sub>Win32 Native</sub> | [![Stock art provider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_artprov.png)](../../docs/screenshots/macos/widgets/gui_artprov.png)<br><sub>Cocoa AppKit</sub> | [![Stock art provider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_artprov.png)](../../docs/screenshots/linux/widgets/gui_artprov.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: text overlaps throughout (B-1486).*<br><sub>Win32 Native</sub> | [![Stock art provider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_artprov.png)](../../docs/screenshots/macos/widgets/gui_artprov.png)<br><sub>Cocoa AppKit</sub> | [![Stock art provider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_artprov.png)](../../docs/screenshots/linux/widgets/gui_artprov.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_artprov).*
+*Figure 12.3: Stock art provider resolving small and large raster variants on macOS Cocoa and Linux GTK4 (gui_artprov). The Windows capture is withheld: its text overlaps (B-1486).*
 
 ### Putting icons into a UI
 

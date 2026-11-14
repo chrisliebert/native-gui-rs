@@ -385,15 +385,15 @@ normalized.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Scrollable container viewport on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)<br><sub>Win32 Native</sub> | [![Scrollable container viewport on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)<br><sub>Cocoa AppKit</sub> | [![Scrollable container viewport on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)<br><sub>GTK4 Adwaita</sub> |
+| [![Scrollable container viewport on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)<br><sub>Win32 Native</sub> | *Withheld: text area is empty (B-1485).*<br><sub>Cocoa AppKit</sub> | [![Scrollable container viewport on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 8.3: Scrollable container viewport with native scroll bars across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_container_scroll).*
+*Figure 8.3: Scrollable container with native scroll bars on Windows Win32 and Linux GTK4 (gui_widget_container_scroll). The macOS capture is withheld: its text area is empty (B-1485).*
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Split pane container on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)<br><sub>Win32 Native</sub> | [![Split pane container on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)<br><sub>Cocoa AppKit</sub> | [![Split pane container on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: panes collapsed to a thin strip (B-1486).*<br><sub>Win32 Native</sub> | [![Split pane container on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)<br><sub>Cocoa AppKit</sub> | [![Split pane container on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 8.4: Split pane layout container with draggable pane divider across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_split_pane).*
+*Figure 8.4: Split pane with a draggable divider on macOS Cocoa and Linux GTK4 (gui_widget_split_pane). The Windows capture is withheld: its panes are collapsed to a thin strip (B-1486).*
 
 ## The sync discipline
 

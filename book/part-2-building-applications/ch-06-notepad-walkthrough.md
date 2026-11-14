@@ -33,9 +33,9 @@ this library, so it is worth studying slowly.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Text Editor running on Windows Win32](../../docs/screenshots/windows/apps/gui_text_editor.png)](../../docs/screenshots/windows/apps/gui_text_editor.png)<br><sub>Win32 Native</sub> | [![Text Editor running on macOS Cocoa](../../docs/screenshots/macos/apps/gui_text_editor.png)](../../docs/screenshots/macos/apps/gui_text_editor.png)<br><sub>Cocoa AppKit</sub> | [![Text Editor running on Linux GTK4](../../docs/screenshots/linux/apps/gui_text_editor.png)](../../docs/screenshots/linux/apps/gui_text_editor.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: oversized text (B-1483).*<br><sub>Win32 Native</sub> | *Withheld: different app build (TextPad) and document state (B-1484).*<br><sub>Cocoa AppKit</sub> | [![Text Editor running on Linux GTK4](../../docs/screenshots/linux/apps/gui_text_editor.png)](../../docs/screenshots/linux/apps/gui_text_editor.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 6.1: The repository's Text Editor example running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_text_editor).* 
+*Figure 6.1: The Text Editor example on Linux GTK4 (gui_text_editor). The Windows capture (oversized text; B-1483) and the macOS capture (an older TextPad build with a different document; B-1484) are withheld until recaptured.*
 
 The repository's application examples — notepad, calculator, todo board, file
 manager, paint, photo gallery, and the WYSIWYG builder — all live in the

@@ -43,9 +43,9 @@ sequenceDiagram
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Background task progress on Windows Win32](../../docs/screenshots/windows/widgets/gui_background_tasks.png)](../../docs/screenshots/windows/widgets/gui_background_tasks.png)<br><sub>Win32 Native</sub> | [![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)](../../docs/screenshots/macos/widgets/gui_background_tasks.png)<br><sub>Cocoa AppKit</sub> | [![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)](../../docs/screenshots/linux/widgets/gui_background_tasks.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: Start/Cancel buttons missing and controls cut off at the right edge (B-1483).*<br><sub>Win32 Native</sub> | [![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)](../../docs/screenshots/macos/widgets/gui_background_tasks.png)<br><sub>Cocoa AppKit</sub> | [![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)](../../docs/screenshots/linux/widgets/gui_background_tasks.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 15.2: Background task demonstration window in idle launch state prior to starting worker tasks, with inactive progress indicators across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_background_tasks).*
+*Figure 15.2: Background task window at launch, before any task starts, on macOS Cocoa and Linux GTK4 (gui_background_tasks). The Windows capture is withheld: its Start and Cancel buttons are missing and its controls run past the right edge (B-1483).*
 
 Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
 They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
@@ -238,9 +238,9 @@ the child — remote work needs a boundary the flag can interrupt, not just a fl
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)](../../docs/screenshots/windows/widgets/gui_process_monitor.png)<br><sub>Win32 Native</sub> | [![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)](../../docs/screenshots/macos/widgets/gui_process_monitor.png)<br><sub>Cocoa AppKit</sub> | [![Process monitor on Linux GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)](../../docs/screenshots/linux/widgets/gui_process_monitor.png)<br><sub>GTK4 Adwaita</sub> |
+| [![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)](../../docs/screenshots/windows/widgets/gui_process_monitor.png)<br><sub>Win32 Native</sub> | [![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)](../../docs/screenshots/macos/widgets/gui_process_monitor.png)<br><sub>Cocoa AppKit</sub> | *Withheld: idle with empty output; other lanes show the finished run (B-1484).*<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 15.3: Process monitor interface comparison (gui_process_monitor); Windows and Cocoa captures show execution logs after process completion, whereas GTK displays the quiescent initial state before process execution.*
+*Figure 15.3: Process monitor after the sample command finishes, on Windows Win32 (cmd syntax) and macOS Cocoa (sh syntax) (gui_process_monitor). The Linux capture is withheld: it was taken before the command ran, so it shows a different state (B-1484).*
 
 ### Define and edit queued commands
 

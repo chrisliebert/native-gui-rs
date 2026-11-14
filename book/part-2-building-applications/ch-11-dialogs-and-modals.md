@@ -95,9 +95,9 @@ the moment you need an *answer*, you want the confirm flow below.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Native message dialog on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)<br><sub>Win32 Native</sub> | [![Native message dialog on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)<br><sub>Cocoa AppKit</sub> | [![Native message dialog on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: controls laid out in one row (capture predates the container-direction fix) (B-1482).*<br><sub>Win32 Native</sub> | *Withheld: controls laid out in one row (capture predates the container-direction fix) (B-1482).*<br><sub>Cocoa AppKit</sub> | [![Native message dialog on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 11.2: Alert dialog launcher interface showing trigger buttons prior to modal display across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_alert_dialog).*
+*Figure 11.2: Alert dialog launcher buttons before a dialog opens, on Linux GTK4 (gui_widget_alert_dialog). The Windows and macOS captures are withheld: they put the controls in one row, a container-direction bug fixed after they were taken (B-1482).*
 
 > **Honesty.** Because `AlertDialog` has no response channel, anything requiring a
 > Yes/No or OK/Cancel decision uses `show_confirm_dialog` (with its

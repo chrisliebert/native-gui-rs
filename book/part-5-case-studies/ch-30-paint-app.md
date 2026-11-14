@@ -27,7 +27,7 @@ invertibility without a display.
 |:---:|:---:|:---:|
 | [![Paint case study on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Paint case study on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Paint case study on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 30.1: The Paint application running across Windows Win32, macOS Cocoa, and Linux GTK4, demonstrating native toolbar controls, palette swatches, and upright raster buffer blits with high-DPI canvas integration (`gui_drawing_board`).*
+*Figure 30.1: The Paint application on Windows Win32, macOS Cocoa and Linux GTK4 (`gui_drawing_board`).*
 
 The paint application is split into four decoupled components across the repository:
 

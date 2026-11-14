@@ -34,9 +34,9 @@ layout layers under pressure.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Photo gallery lighttable on Windows Win32](../../docs/screenshots/windows/apps/gui_photo_gallery.png)](../../docs/screenshots/windows/apps/gui_photo_gallery.png)<br><sub>Win32 Native</sub> | [![Photo gallery lighttable on macOS Cocoa](../../docs/screenshots/macos/apps/gui_photo_gallery.png)](../../docs/screenshots/macos/apps/gui_photo_gallery.png)<br><sub>Cocoa AppKit</sub> | [![Photo gallery lighttable on Linux GTK4](../../docs/screenshots/linux/apps/gui_photo_gallery.png)](../../docs/screenshots/linux/apps/gui_photo_gallery.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: page 1/2 with placeholder tiles; Open Folder text overlaps (B-1486).*<br><sub>Win32 Native</sub> | *Withheld: tile labels clipped (B-1485).*<br><sub>Cocoa AppKit</sub> | [![Photo gallery lighttable on Linux GTK4](../../docs/screenshots/linux/apps/gui_photo_gallery.png)](../../docs/screenshots/linux/apps/gui_photo_gallery.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 31.1: The Photo Gallery example running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_photo_gallery).* 
+*Figure 31.1: The Photo Gallery example on Linux GTK4 (gui_photo_gallery). The Windows capture (page 1 of 2 with placeholder tiles and overlapping text; B-1486) and the macOS capture (clipped tile labels; B-1485) are withheld.*
 
 `docs/prds/prd-photo-gallery.md` defines the app the way the repository's other PRDs do —
 user stories, UX design, architecture, delivery plan — and the user stories share one

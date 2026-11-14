@@ -261,9 +261,9 @@ Controls Lab, the interactive widget preview with a live event readout:
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> |
+| *Withheld: event log shows interactions the other lanes did not receive (B-1484).*<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | *Withheld: event log shows interactions the other lanes did not receive (B-1484).*<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 25.2: The Controls Lab application across the desktop triad (gui_controls_lab); the Win32 capture demonstrates clean partition between category list, widget catalog, preview area, and inspector controls, with inspector label alignment tracked for visual fidelity.*
+*Figure 25.2: The Controls Lab application on macOS Cocoa (gui_controls_lab). The Windows and Linux captures are withheld: their event logs record interactions the macOS capture did not receive, so they show a different state (B-1484).*
 
 ## Comparing the five lanes
 
