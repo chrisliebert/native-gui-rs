@@ -6,7 +6,9 @@ use native_gui::declarative::{
     Button, Container, DeclarativeUi, Label, TextArea, Window as DeclarativeWindow,
 };
 use native_gui::{
-    AccessibleNotification, Backend, Color, GuiError, TrayIconId, Ui, WidgetId, WidgetKind,
+    AccessibleNotification, Backend, Color, DragPayload, DragPayloadKind, DragSessionId,
+    DragSourceOptions, DragTargetOptions, DropCancelReason, DropEffect, GuiError, TrayIconId, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 #[test]
@@ -38,6 +40,8 @@ fn gtk_native_contracts() {
     println!("gtk_text_editor_keeps_toolbar_pinned_b1381: passed");
     gtk_file_drop_target_contracts_b1383();
     println!("gtk_file_drop_target_contracts_b1383: passed");
+    gtk_drag_and_drop_session_contracts_b1516();
+    println!("gtk_drag_and_drop_session_contracts_b1516: passed");
     gtk_shell_layout_needs_no_min_size();
     println!("gtk_shell_layout_needs_no_min_size: passed");
     gtk_native_contract_invariants();
@@ -200,6 +204,170 @@ fn gtk_file_drop_target_contracts_b1383() {
     ui.set_file_drop_target(text_area_id, true)
         .expect("re-enable file drop target on text_area");
     assert!(ui.backend().has_file_drop_target(text_area_id));
+}
+
+/// B-1516: GTK4 native drag session lifecycle and event ordering contract.
+fn gtk_drag_and_drop_session_contracts_b1516() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new(&format!(
+        "dev.native_gui.tests.gtk_drag_session.t{}",
+        std::process::id()
+    )));
+
+    // 1. Verify capabilities reported by GtkBackend through Ui
+    let caps = ui.drag_capabilities();
+    assert!(caps.text, "GTK4 must report text drag capability");
+    assert!(caps.custom_mime, "GTK4 must report custom MIME drag capability");
+    assert!(caps.drop_feedback, "GTK4 must report drop feedback capability");
+    assert!(!caps.preview, "GTK4 preview remains false until typed image resources");
+
+    // 2. Set up widgets for drag and drop
+    let mut window_id = WidgetId(0);
+    let mut button_id = WidgetId(0);
+    let mut text_area_id = WidgetId(0);
+
+    let mut app = DeclarativeWindow::new("Drag Session Contract")
+        .bind_id(&mut window_id)
+        .size(400.0, 300.0)
+        .child(
+            Container::vertical()
+                .child(Button::new("Drag Me").bind_id(&mut button_id))
+                .child(TextArea::new("Drop Zone").bind_id(&mut text_area_id)),
+        );
+
+    ui.render(&mut app).expect("render drag contract window");
+
+    assert!(!ui.backend().has_native_drag_source(button_id));
+    assert!(!ui.backend().has_native_drop_target(text_area_id));
+
+    // Configure source options
+    let source_opts = DragSourceOptions {
+        kinds: vec![
+            DragPayloadKind::Text,
+            DragPayloadKind::Custom {
+                mime: "application/x-native-gui-sample".to_string(),
+            },
+        ],
+    };
+    ui.set_drag_source(button_id, source_opts.clone())
+        .expect("set drag source options");
+    assert!(ui.backend().has_native_drag_source(button_id));
+
+    // Configure target options
+    let target_opts = DragTargetOptions {
+        kinds: vec![DragPayloadKind::Custom {
+            mime: "application/x-native-gui-sample".to_string(),
+        }],
+        effect: DropEffect::Move,
+    };
+    ui.set_drag_target_options(text_area_id, target_opts)
+        .expect("set drag target options");
+    assert!(ui.backend().has_native_drop_target(text_area_id));
+
+    // Drain initial render events
+    while ui.poll_event().unwrap().is_some() {}
+
+    // 3. Drive drag session through GtkBackend programmatic bridge
+    let session = ui
+        .backend_mut()
+        .gtk_start_drag_session(button_id)
+        .expect("start GTK drag session");
+    assert_eq!(session, DragSessionId(1));
+
+    let entered = ui
+        .backend_mut()
+        .gtk_drag_enter(session, text_area_id, (10, 20))
+        .expect("enter target");
+    assert!(entered);
+
+    let moved = ui
+        .backend_mut()
+        .gtk_drag_move(session, text_area_id, (15, 25));
+    assert!(moved);
+
+    let dropped = ui
+        .backend_mut()
+        .gtk_drag_drop(
+            session,
+            text_area_id,
+            (20, 30),
+            DragPayload::Custom {
+                mime: "application/x-native-gui-sample".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            },
+        )
+        .expect("drop custom payload");
+    assert!(dropped);
+
+    // 4. Verify ordered lifecycle event delivery
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragSessionStarted {
+            widget_id: button_id,
+            session,
+            kinds: source_opts.kinds,
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragEntered {
+            target: text_area_id,
+            session,
+            position: (10, 20),
+            offered: vec!["application/x-native-gui-sample".to_string()],
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragMoved {
+            target: text_area_id,
+            session,
+            position: (15, 25),
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragDropped {
+            target: text_area_id,
+            session,
+            position: (20, 30),
+            payload: DragPayload::Custom {
+                mime: "application/x-native-gui-sample".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            },
+            effect: DropEffect::Move,
+        })
+    );
+    assert_eq!(ui.poll_event().unwrap(), None);
+
+    // 5. Test removal cancellation
+    let session2 = ui
+        .backend_mut()
+        .gtk_start_drag_session(button_id)
+        .expect("start second drag session");
+    assert_eq!(session2, DragSessionId(2));
+
+    ui.remove(button_id).expect("remove source widget");
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragSessionStarted {
+            widget_id: button_id,
+            session: session2,
+            kinds: vec![
+                DragPayloadKind::Text,
+                DragPayloadKind::Custom {
+                    mime: "application/x-native-gui-sample".to_string(),
+                },
+            ],
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragCancelled {
+            session: session2,
+            reason: DropCancelReason::SourceRemoved,
+        })
+    );
 }
 
 /// Dogfooding: the input-row + split-pane shell lays out on GTK with
