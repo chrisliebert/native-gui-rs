@@ -2607,8 +2607,6 @@ mod tests {
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
             WidgetKind::FileChooserDialog,
-            WidgetKind::ColorDialog,
-            WidgetKind::FontDialog,
         ];
         for kind in capabilities {
             let backend = catalog_backend(kind);
@@ -2641,8 +2639,6 @@ mod tests {
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
             WidgetKind::FileChooserDialog,
-            WidgetKind::ColorDialog,
-            WidgetKind::FontDialog,
         ] {
             let mut backend = TuiBackend::new(24, 80);
             backend
@@ -2831,6 +2827,8 @@ mod tests {
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
             WidgetKind::DatePicker,
+            WidgetKind::ColorDialog,
+            WidgetKind::FontDialog,
             WidgetKind::TreeView,
             WidgetKind::DataGrid,
             WidgetKind::Calendar,
@@ -2843,6 +2841,28 @@ mod tests {
                 "{kind:?} is a real mapping and must not render a placeholder:\n{text}"
             );
         }
+    }
+
+    #[test]
+    fn tui_color_dialog_renders_ansi_palette_grid() {
+        let backend = catalog_backend(WidgetKind::ColorDialog);
+        let text = backend.frame_text();
+        assert!(text.contains("ColorDialog"), "must have ColorDialog title:\n{text}");
+        assert!(text.contains("0:Blk"), "must render 0:Blk color cell:\n{text}");
+        assert!(text.contains("4:Blu"), "must render 4:Blu color cell:\n{text}");
+        assert!(!text.contains("unsupported on TUI lane"), "must not be placeholder:\n{text}");
+        assert!(!text.contains("[degraded capability placeholder]"), "must not have degraded banner:\n{text}");
+    }
+
+    #[test]
+    fn tui_font_dialog_renders_terminal_attributes() {
+        let backend = catalog_backend(WidgetKind::FontDialog);
+        let text = backend.frame_text();
+        assert!(text.contains("FontDialog"), "must have FontDialog title:\n{text}");
+        assert!(text.contains("Bold / Bright"), "must render Bold toggle:\n{text}");
+        assert!(text.contains("Underline"), "must render Underline toggle:\n{text}");
+        assert!(!text.contains("unsupported on TUI lane"), "must not be placeholder:\n{text}");
+        assert!(!text.contains("[degraded capability placeholder]"), "must not have degraded banner:\n{text}");
     }
 
     #[test]
