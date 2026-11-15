@@ -4903,19 +4903,11 @@ mod tests {
             );
             assert!(label.contains(reason), "label missing reason: {label}");
         }
-        for (kind, capability, reason) in [(WidgetKind::FontDialog, "FontDialog", "font dialog")] {
-            let label = crate::widgets_remaining::placeholder_label(kind)
-                .unwrap_or_else(|| panic!("{capability} must have a placeholder label"));
-            assert!(
-                label.contains(capability),
-                "label missing capability: {label}"
-            );
-            assert!(
-                label.contains("Web lane"),
-                "label missing Web lane: {label}"
-            );
-            assert!(label.contains(reason), "label missing reason: {label}");
-        }
+        // FontDialog has graduated to a real semantic affordance mapping per RFC CAP-029 (B-1488).
+        assert!(
+            crate::widgets_remaining::placeholder_label(WidgetKind::FontDialog).is_none(),
+            "FontDialog is a real affordance mapping, not a placeholder"
+        );
         #[cfg(feature = "widgets-canvas")]
         assert!(
             crate::widgets_remaining::placeholder_label(WidgetKind::Canvas).is_none(),

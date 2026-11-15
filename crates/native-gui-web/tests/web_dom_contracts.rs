@@ -749,44 +749,45 @@ fn test_wasm_browser_composite_tabs() {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen_test]
-fn test_wasm_font_dialog_placeholder_is_not_a_fake_dialog() {
+fn test_wasm_font_dialog_renders_semantic_picker_affordance() {
     let mut backend = WebBackend::new();
 
     let font_id = WidgetId(601);
     let mut font_spec = WidgetSpec::new(font_id, WidgetKind::FontDialog);
     font_spec.text = Some("Pick font...".to_string());
+    font_spec.font_dialog_data = Some(FontDialogData::new(FontDescriptor::new("system-ui", 14.0)));
     backend
         .create_widget(&font_spec)
-        .expect("FontDialog placeholder must mount");
+        .expect("FontDialog affordance must mount");
 
     let element = backend
         .element(font_id)
         .cloned()
-        .expect("FontDialog placeholder element must exist");
+        .expect("FontDialog element must exist");
     assert_eq!(element.tag_name().to_lowercase(), "div");
-    assert!(element.class_name().contains("ng-font-dialog-placeholder"));
-    assert_eq!(
-        element.get_attribute("data-degraded").as_deref(),
-        Some("true")
-    );
-    assert_eq!(
-        element.get_attribute("data-capability").as_deref(),
-        Some("FontDialog")
-    );
-    let text = element.text_content().unwrap_or_default();
-    assert!(text.contains("FontDialog"), "placeholder text was: {text}");
-    assert!(text.contains("Web lane"), "placeholder text was: {text}");
-    assert!(
-        text.contains("[degraded capability placeholder]"),
-        "placeholder text was: {text}"
-    );
-    assert!(
-        element
-            .query_selector("dialog, input, select, button, canvas")
-            .unwrap()
-            .is_none(),
-        "FontDialog placeholder must not create native-looking controls"
-    );
+    assert!(element.class_name().contains("ng-font-picker"));
+    assert!(element.class_name().contains("ng-font-dialog"));
+    assert!(!element.class_name().contains("ng-capability-placeholder"));
+    assert_eq!(element.get_attribute("data-degraded"), None);
+
+    // Verify presence of semantic font controls per RFC CAP-029
+    let family_select = element
+        .query_selector(".ng-font-family-select")
+        .unwrap()
+        .expect("family select must exist");
+    assert_eq!(family_select.tag_name().to_lowercase(), "select");
+
+    let size_input = element
+        .query_selector(".ng-font-size-input")
+        .unwrap()
+        .expect("size input must exist");
+    assert_eq!(size_input.tag_name().to_lowercase(), "input");
+
+    let weight_select = element
+        .query_selector(".ng-font-weight-select")
+        .unwrap()
+        .expect("weight select must exist");
+    assert_eq!(weight_select.tag_name().to_lowercase(), "select");
 
     backend.remove(font_id).expect("cleanup");
 }
