@@ -12,6 +12,7 @@ The format is based on Keep a Changelog.
 
 ### Added (dogfood improvements)
 
+- TUI picker standard platform affordances (RFC CAP-029 / `B-1517`): implemented 16-color ANSI block selector grid `[■]` for `ColorDialog` and terminal typographic text attribute toggles `[Bold/Italic/Underline/Dim/Reverse]` for `FontDialog` in `crates/native-gui-tui`; recaptured `docs/screenshots/tui/widgets/gui_widget_color_dialog.png` and `gui_widget_font_dialog.png` with re-blessed TUI baseline.
 - `Ui::spatial_focus_order` (`crates/native-gui-core/src/ui.rs`, `B-1490`): 2D spatial reading-order focus candidate traversal partitioning focusable widgets into visual row bands and sorting by horizontal offset, conforming to WCAG 2.1 reading order in auto-wrapping flex containers (`ContainerWrap::Wrap`).
 - `TaskToken::sleep_or_cancelled` (`crates/native-gui-core/src/async_ui.rs`, `B-1491`): cooperative interruptible sleep helper with bounded 25ms polling quantum, enabling background tasks to abort long sleeps promptly upon handle cancellation without CPU spinning.
 - Finished example-suite polish: confirmed/journaled batch renames and interrupted-batch rollback; calculator tape/memory; timed appointments and simple ICS; transfer actions; persistent HTTP collections; CSV/database/file/folder drops; editor reload/go-to-line; spreadsheet CSV; and job log/rerun actions. See `docs/example-suite-polish.md` for limits and validation.
