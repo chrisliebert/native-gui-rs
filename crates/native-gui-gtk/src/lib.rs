@@ -27,6 +27,10 @@ use native_gui_core::windowing::{
     ShowEffect, Stacking, WindowCapabilities, WindowOptions, WindowRole, WindowShape,
 };
 use native_gui_core::VulkanCanvasHandle;
+use native_gui_core::drag::{
+    DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
+    DragTargetOptions, DropCancelReason, DropEffect,
+};
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasScene, CanvasSurface, Color,
     ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor,
@@ -2743,6 +2747,16 @@ pub struct GtkBackend {
     row_list_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
     /// External shell file drop targets per widget (B-1383).
     file_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
+    /// Native CAP-009 drag sources per widget (B-1516).
+    native_drag_sources: HashMap<WidgetId, (gtk::DragSource, DragSourceOptions)>,
+    /// Native CAP-009 drop targets per widget (B-1516).
+    native_drop_targets: HashMap<WidgetId, (gtk::DropTarget, DragTargetOptions)>,
+    /// Active in-process drag session id (B-1516).
+    active_drag_session: Rc<RefCell<Option<DragSessionId>>>,
+    /// Source widget of active in-process drag session (B-1516).
+    active_drag_source: Rc<RefCell<Option<WidgetId>>>,
+    /// Monotonic drag session id generator (B-1516).
+    next_drag_session_id: Rc<Cell<u64>>,
     /// DataGrid row data cache for incremental delta operations (B-1277).
     data_grid_rows: HashMap<WidgetId, std::sync::Arc<Vec<Vec<String>>>>,
     /// DataList items cache for incremental delta operations (B-1277).
@@ -2917,6 +2931,11 @@ impl GtkBackend {
             row_drop_targets: HashSet::new(),
             row_list_drop_targets: HashMap::new(),
             file_drop_targets: HashMap::new(),
+            native_drag_sources: HashMap::new(),
+            native_drop_targets: HashMap::new(),
+            active_drag_session: Rc::new(RefCell::new(None)),
+            active_drag_source: Rc::new(RefCell::new(None)),
+            next_drag_session_id: Rc::new(Cell::new(0)),
             data_grid_rows: HashMap::new(),
             data_list_items: HashMap::new(),
             list_view_rows: HashMap::new(),
@@ -3083,6 +3102,154 @@ impl GtkBackend {
         self.file_drop_targets
             .get(&widget_id)
             .map(|target| target.actions())
+    }
+
+    /// Returns true if a native drag source is registered for the widget (B-1516 verification).
+    #[doc(hidden)]
+    pub fn has_native_drag_source(&self, widget_id: WidgetId) -> bool {
+        self.native_drag_sources.contains_key(&widget_id)
+    }
+
+    /// Returns the DragSourceOptions registered for the widget (B-1516 verification).
+    #[doc(hidden)]
+    pub fn native_drag_source_options(&self, widget_id: WidgetId) -> Option<DragSourceOptions> {
+        self.native_drag_sources.get(&widget_id).map(|(_, o)| o.clone())
+    }
+
+    /// Returns true if a native drop target is registered for the widget (B-1516 verification).
+    #[doc(hidden)]
+    pub fn has_native_drop_target(&self, widget_id: WidgetId) -> bool {
+        self.native_drop_targets.contains_key(&widget_id)
+    }
+
+    /// Returns the DragTargetOptions registered for the widget (B-1516 verification).
+    #[doc(hidden)]
+    pub fn native_drop_target_options(&self, widget_id: WidgetId) -> Option<DragTargetOptions> {
+        self.native_drop_targets.get(&widget_id).map(|(_, o)| o.clone())
+    }
+
+    /// Programmatically triggers a GTK native drag session on a configured source widget (B-1516 verification).
+    pub fn gtk_start_drag_session(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
+        let options = self
+            .native_drag_sources
+            .get(&widget_id)
+            .map(|(_, o)| o.clone())
+            .ok_or(GuiError::UnsupportedWidget("set_drag_source"))?;
+        let id = self.next_drag_session_id.get().saturating_add(1);
+        self.next_drag_session_id.set(id);
+        let session = DragSessionId(id);
+        *self.active_drag_session.borrow_mut() = Some(session);
+        *self.active_drag_source.borrow_mut() = Some(widget_id);
+        self.events.borrow_mut().push_back(UiEvent::DragSessionStarted {
+            widget_id,
+            session,
+            kinds: options.kinds,
+        });
+        Ok(session)
+    }
+
+    /// Programmatically simulates drag enter onto a GTK native drop target (B-1516 verification).
+    pub fn gtk_drag_enter(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> GuiResult<bool> {
+        let Some(active) = *self.active_drag_session.borrow() else {
+            return Ok(false);
+        };
+        if active != session {
+            return Ok(false);
+        }
+        let Some((_, target_options)) = self.native_drop_targets.get(&target) else {
+            return Err(GuiError::UnsupportedWidget("set_drag_target_options"));
+        };
+        let offered: Vec<String> = target_options
+            .kinds
+            .iter()
+            .map(|k| k.mime_type().to_string())
+            .collect();
+        self.events.borrow_mut().push_back(UiEvent::DragEntered {
+            target,
+            session,
+            position,
+            offered,
+        });
+        Ok(true)
+    }
+
+    /// Programmatically simulates drag motion over a GTK native drop target (B-1516 verification).
+    pub fn gtk_drag_move(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> bool {
+        if *self.active_drag_session.borrow() != Some(session) {
+            return false;
+        }
+        self.events.borrow_mut().push_back(UiEvent::DragMoved {
+            target,
+            session,
+            position,
+        });
+        true
+    }
+
+    /// Programmatically simulates drag exit from a GTK native drop target (B-1516 verification).
+    pub fn gtk_drag_exit(&mut self, session: DragSessionId, target: WidgetId) -> bool {
+        if *self.active_drag_session.borrow() != Some(session) {
+            return false;
+        }
+        self.events.borrow_mut().push_back(UiEvent::DragExited {
+            target,
+            session,
+        });
+        true
+    }
+
+    /// Programmatically simulates a drop delivery onto a GTK native drop target (B-1516 verification).
+    pub fn gtk_drag_drop(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+        payload: DragPayload,
+    ) -> GuiResult<bool> {
+        if *self.active_drag_session.borrow() != Some(session) {
+            return Ok(false);
+        }
+        let Some((_, target_options)) = self.native_drop_targets.get(&target) else {
+            return Err(GuiError::UnsupportedWidget("set_drag_target_options"));
+        };
+        *self.active_drag_session.borrow_mut() = None;
+        *self.active_drag_source.borrow_mut() = None;
+        self.events.borrow_mut().push_back(UiEvent::DragDropped {
+            target,
+            session,
+            position,
+            payload,
+            effect: target_options.effect,
+        });
+        Ok(true)
+    }
+
+    /// Programmatically cancels an active GTK drag session (B-1516 verification).
+    pub fn gtk_cancel_drag_session(
+        &mut self,
+        session: DragSessionId,
+        reason: DropCancelReason,
+    ) -> bool {
+        if *self.active_drag_session.borrow() != Some(session) {
+            return false;
+        }
+        *self.active_drag_session.borrow_mut() = None;
+        *self.active_drag_source.borrow_mut() = None;
+        self.events.borrow_mut().push_back(UiEvent::DragCancelled {
+            session,
+            reason,
+        });
+        true
     }
 
     /// Runs `update` with the programmatic-echo suppression armed (B-572).
@@ -8616,38 +8783,299 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn drag_capabilities(&self) -> DragCapabilities {
+        DragCapabilities {
+            text: true,
+            custom_mime: true,
+            drop_feedback: true,
+            preview: false,
+        }
+    }
+
+    fn set_drag_source_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragSourceOptions,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let gtk_widget = widget.widget().clone();
+
+        if let Some((old_source, _)) = self.native_drag_sources.remove(&widget_id) {
+            gtk_widget.remove_controller(&old_source);
+        }
+
+        if options.kinds.is_empty() {
+            return Ok(());
+        }
+
+        let drag_source = gtk::DragSource::new();
+        drag_source.set_actions(gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE);
+
+        let kinds = options.kinds.clone();
+        drag_source.connect_prepare(move |_source, _x, _y| {
+            let mut providers: Vec<gtk::gdk::ContentProvider> = Vec::new();
+            for kind in &kinds {
+                match kind {
+                    DragPayloadKind::Text => {
+                        providers.push(gtk::gdk::ContentProvider::for_bytes(
+                            "text/plain",
+                            &gtk::glib::Bytes::from(b""),
+                        ));
+                    }
+                    DragPayloadKind::Custom { mime } => {
+                        providers.push(gtk::gdk::ContentProvider::for_bytes(
+                            mime,
+                            &gtk::glib::Bytes::from(b""),
+                        ));
+                    }
+                }
+            }
+            if providers.is_empty() {
+                None
+            } else if providers.len() == 1 {
+                Some(providers.remove(0))
+            } else {
+                Some(gtk::gdk::ContentProvider::new_union(&providers))
+            }
+        });
+
+        let events = Rc::clone(&self.events);
+        let active_session = Rc::clone(&self.active_drag_session);
+        let active_source = Rc::clone(&self.active_drag_source);
+        let next_id = Rc::clone(&self.next_drag_session_id);
+        let source_kinds = options.kinds.clone();
+
+        drag_source.connect_drag_begin(move |_source, _drag| {
+            let id = next_id.get().saturating_add(1);
+            next_id.set(id);
+            let session = DragSessionId(id);
+            *active_session.borrow_mut() = Some(session);
+            *active_source.borrow_mut() = Some(widget_id);
+            events.borrow_mut().push_back(UiEvent::DragSessionStarted {
+                widget_id,
+                session,
+                kinds: source_kinds.clone(),
+            });
+        });
+
+        let events_cancel = Rc::clone(&self.events);
+        let active_session_cancel = Rc::clone(&self.active_drag_session);
+        let active_source_cancel = Rc::clone(&self.active_drag_source);
+        drag_source.connect_drag_cancel(move |_source, _drag, reason| {
+            *active_source_cancel.borrow_mut() = None;
+            if let Some(session) = active_session_cancel.borrow_mut().take() {
+                let cancel_reason = match reason {
+                    gtk::gdk::DragCancelReason::UserCancelled => DropCancelReason::Escape,
+                    _ => DropCancelReason::BackendFailed,
+                };
+                events_cancel.borrow_mut().push_back(UiEvent::DragCancelled {
+                    session,
+                    reason: cancel_reason,
+                });
+            }
+            true
+        });
+
+        let events_end = Rc::clone(&self.events);
+        let active_session_end = Rc::clone(&self.active_drag_session);
+        let active_source_end = Rc::clone(&self.active_drag_source);
+        drag_source.connect_drag_end(move |_source, _drag, _delete_data| {
+            *active_source_end.borrow_mut() = None;
+            if let Some(session) = active_session_end.borrow_mut().take() {
+                events_end.borrow_mut().push_back(UiEvent::DragCancelled {
+                    session,
+                    reason: DropCancelReason::BackendFailed,
+                });
+            }
+        });
+
+        gtk_widget.add_controller(drag_source.clone());
+        self.native_drag_sources.insert(widget_id, (drag_source, options.clone()));
+        Ok(())
+    }
+
+    fn set_drag_target_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragTargetOptions,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let gtk_widget = widget.widget().clone();
+
+        if let Some((old_target, _)) = self.native_drop_targets.remove(&widget_id) {
+            gtk_widget.remove_controller(&old_target);
+        }
+
+        if options.kinds.is_empty() {
+            return Ok(());
+        }
+
+        let action = match options.effect {
+            DropEffect::Copy => gtk::gdk::DragAction::COPY,
+            DropEffect::Move => gtk::gdk::DragAction::MOVE,
+            DropEffect::Link => gtk::gdk::DragAction::LINK,
+            DropEffect::None => gtk::gdk::DragAction::empty(),
+        };
+
+        let drop_target = gtk::DropTarget::new(
+            gtk::glib::Type::STRING,
+            action,
+        );
+        drop_target.set_types(&[
+            gtk::glib::Type::STRING,
+            gtk::glib::Bytes::static_type(),
+        ]);
+
+        let events = Rc::clone(&self.events);
+        let active_session = Rc::clone(&self.active_drag_session);
+        let next_id = Rc::clone(&self.next_drag_session_id);
+        let target_kinds = options.kinds.clone();
+        let target_effect = options.effect;
+
+        let events_enter = Rc::clone(&events);
+        let active_session_enter = Rc::clone(&active_session);
+        let next_id_enter = Rc::clone(&next_id);
+        let kinds_enter = target_kinds.clone();
+
+        drop_target.connect_enter(move |target, x, y| {
+            let session = match *active_session_enter.borrow() {
+                Some(s) => s,
+                None => {
+                    let id = next_id_enter.get().saturating_add(1);
+                    next_id_enter.set(id);
+                    let s = DragSessionId(id);
+                    *active_session_enter.borrow_mut() = Some(s);
+                    s
+                }
+            };
+
+            let offered_mimes: Vec<String> = target
+                .current_drop()
+                .map(|d| d.formats().mime_types().into_iter().map(|s| s.to_string()).collect())
+                .unwrap_or_default();
+
+            let compatible_offered: Vec<String> = kinds_enter
+                .iter()
+                .map(|k| k.mime_type().to_string())
+                .filter(|m| offered_mimes.is_empty() || offered_mimes.iter().any(|om| om == m))
+                .collect();
+
+            if compatible_offered.is_empty() && !offered_mimes.is_empty() {
+                return gtk::gdk::DragAction::empty();
+            }
+
+            events_enter.borrow_mut().push_back(UiEvent::DragEntered {
+                target: widget_id,
+                session,
+                position: (x as i32, y as i32),
+                offered: compatible_offered,
+            });
+
+            action
+        });
+
+        let events_motion = Rc::clone(&events);
+        let active_session_motion = Rc::clone(&active_session);
+        drop_target.connect_motion(move |_target, x, y| {
+            if let Some(session) = *active_session_motion.borrow() {
+                events_motion.borrow_mut().push_back(UiEvent::DragMoved {
+                    target: widget_id,
+                    session,
+                    position: (x as i32, y as i32),
+                });
+            }
+            action
+        });
+
+        let events_leave = Rc::clone(&events);
+        let active_session_leave = Rc::clone(&active_session);
+        drop_target.connect_leave(move |_target| {
+            if let Some(session) = *active_session_leave.borrow() {
+                events_leave.borrow_mut().push_back(UiEvent::DragExited {
+                    target: widget_id,
+                    session,
+                });
+            }
+        });
+
+        let events_drop = Rc::clone(&events);
+        let active_session_drop = Rc::clone(&active_session);
+        let target_kinds_drop = target_kinds.clone();
+        drop_target.connect_drop(move |_target, value, x, y| {
+            let session = active_session_drop.borrow_mut().take().unwrap_or(DragSessionId(1));
+
+            let payload = if let Ok(text) = value.get::<String>() {
+                DragPayload::Text { text }
+            } else if let Ok(bytes) = value.get::<gtk::glib::Bytes>() {
+                let mime = target_kinds_drop
+                    .iter()
+                    .find_map(|k| match k {
+                        DragPayloadKind::Custom { mime } => Some(mime.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| "application/octet-stream".to_string());
+                DragPayload::Custom {
+                    mime,
+                    bytes: bytes.to_vec(),
+                }
+            } else {
+                DragPayload::Text { text: String::new() }
+            };
+
+            events_drop.borrow_mut().push_back(UiEvent::DragDropped {
+                target: widget_id,
+                session,
+                position: (x as i32, y as i32),
+                payload,
+                effect: target_effect,
+            });
+            true
+        });
+
+        gtk_widget.add_controller(drop_target.clone());
+        self.native_drop_targets.insert(widget_id, (drop_target, options.clone()));
+        Ok(())
+    }
+
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
         // B-746 measures notebook/toolbar chrome; B-809 adds the fixed-height
         // leaf controls, which otherwise seed layout with zero height so auto
         // rows collapse and their flow boxes keep GTK's default expansion.
         // Scrolling composites and containers stay unmeasured (`None`).
-        if !matches!(
-            widget,
-            NativeWidget::Tabs(_)
-                | NativeWidget::Toolbar(_)
-                | NativeWidget::Label(_)
-                | NativeWidget::LinkLabel(_)
-                | NativeWidget::Button(_)
-                | NativeWidget::FileChooserDialog(_)
-                | NativeWidget::AlertDialog(_)
-                | NativeWidget::ColorDialog(_)
-                | NativeWidget::FontDialog(_)
-                | NativeWidget::Checkbox(_)
-                | NativeWidget::RadioButton(_)
-                | NativeWidget::TextInput(_)
-                | NativeWidget::ComboBox(_)
-                | NativeWidget::MultiSelect(_)
-                | NativeWidget::Separator(_)
-                | NativeWidget::DatePicker(_)
-        ) {
-            return None;
-        }
         #[cfg(feature = "widgets-range")]
-        if matches!(
+        let is_range = matches!(
             widget,
             NativeWidget::ProgressBar(_) | NativeWidget::Slider(_) | NativeWidget::SpinBox(_)
-        ) {
+        );
+        #[cfg(not(feature = "widgets-range"))]
+        let is_range = false;
+
+        if !is_range
+            && !matches!(
+                widget,
+                NativeWidget::Tabs(_)
+                    | NativeWidget::Toolbar(_)
+                    | NativeWidget::Label(_)
+                    | NativeWidget::LinkLabel(_)
+                    | NativeWidget::Button(_)
+                    | NativeWidget::FileChooserDialog(_)
+                    | NativeWidget::AlertDialog(_)
+                    | NativeWidget::ColorDialog(_)
+                    | NativeWidget::FontDialog(_)
+                    | NativeWidget::Checkbox(_)
+                    | NativeWidget::RadioButton(_)
+                    | NativeWidget::TextInput(_)
+                    | NativeWidget::ComboBox(_)
+                    | NativeWidget::MultiSelect(_)
+                    | NativeWidget::Separator(_)
+                    | NativeWidget::DatePicker(_)
+            )
+        {
             return None;
         }
         let native = widget.widget();
@@ -10575,6 +11003,21 @@ impl Backend for GtkBackend {
         self.button_labels.remove(&widget_id);
         self.button_icons.remove(&widget_id);
         self.file_drop_targets.remove(&widget_id);
+        if let Some((controller, _)) = self.native_drag_sources.remove(&widget_id) {
+            child.remove_controller(&controller);
+        }
+        if let Some((controller, _)) = self.native_drop_targets.remove(&widget_id) {
+            child.remove_controller(&controller);
+        }
+        if self.active_drag_source.borrow().as_ref() == Some(&widget_id) {
+            *self.active_drag_source.borrow_mut() = None;
+            if let Some(session) = self.active_drag_session.borrow_mut().take() {
+                self.events.borrow_mut().push_back(UiEvent::DragCancelled {
+                    session,
+                    reason: DropCancelReason::SourceRemoved,
+                });
+            }
+        }
         // B-962: unregister all display CSS providers for this widget.
         self.remove_widget_css_providers(widget_id);
         // B-964: destroy X11 child window for Vulkan canvas if allocated.
@@ -11527,6 +11970,202 @@ mod tests {
         assert_eq!(controllers_of::<gtk::DragSource>(&list), 0);
         assert_eq!(controllers_of::<gtk::DropTarget>(&list), 0);
         assert_eq!(controllers_of::<gtk::DropTarget>(&first_row_content()), 0);
+    }
+
+    /// B-1516: GTK4 native drag session suite verifying capabilities, controller attachment
+    /// lifecycle, session events (started -> entered -> moved -> dropped), and cancellation on removal.
+    #[test]
+    fn test_gtk_native_drag_sessions_suite() {
+        let mut backend = backend();
+
+        // 1. Capability checks
+        let capabilities = backend.drag_capabilities();
+        assert!(capabilities.text);
+        assert!(capabilities.custom_mime);
+        assert!(capabilities.drop_feedback);
+        assert!(!capabilities.preview);
+
+        // 2. Controller lifecycle checks
+        let source_id = create(&mut backend, 1, WidgetKind::Button, Some("Source"));
+        let target_id = create(&mut backend, 2, WidgetKind::TextInput, Some("Target"));
+
+        let source_widget = backend.widgets[&source_id].widget().clone();
+        let target_widget = backend.widgets[&target_id].widget().clone();
+
+        let source_options = DragSourceOptions {
+            kinds: vec![
+                DragPayloadKind::Text,
+                DragPayloadKind::Custom {
+                    mime: "application/x-test-data".to_string(),
+                },
+            ],
+        };
+        backend
+            .set_drag_source_options(source_id, &source_options)
+            .expect("enable source");
+        assert_eq!(controllers_of::<gtk::DragSource>(&source_widget), 1);
+        assert!(backend.has_native_drag_source(source_id));
+        assert_eq!(
+            backend.native_drag_source_options(source_id).unwrap().kinds.len(),
+            2
+        );
+
+        // Re-enabling with updated options replaces controller cleanly
+        let updated_source_options = DragSourceOptions {
+            kinds: vec![DragPayloadKind::Text],
+        };
+        backend
+            .set_drag_source_options(source_id, &updated_source_options)
+            .expect("update source");
+        assert_eq!(controllers_of::<gtk::DragSource>(&source_widget), 1);
+        assert_eq!(
+            backend.native_drag_source_options(source_id).unwrap().kinds.len(),
+            1
+        );
+
+        // Disabling removes controller
+        backend
+            .set_drag_source_options(source_id, &DragSourceOptions { kinds: vec![] })
+            .expect("clear source");
+        assert_eq!(controllers_of::<gtk::DragSource>(&source_widget), 0);
+        assert!(!backend.has_native_drag_source(source_id));
+
+        // Drop target options lifecycle
+        let target_options = DragTargetOptions {
+            kinds: vec![DragPayloadKind::Custom {
+                mime: "application/x-test-data".to_string(),
+            }],
+            effect: DropEffect::Move,
+        };
+        backend
+            .set_drag_target_options(target_id, &target_options)
+            .expect("enable target");
+        assert_eq!(controllers_of::<gtk::DropTarget>(&target_widget), 1);
+        assert!(backend.has_native_drop_target(target_id));
+        assert_eq!(
+            backend.native_drop_target_options(target_id).unwrap().effect,
+            DropEffect::Move
+        );
+
+        backend
+            .set_drag_target_options(
+                target_id,
+                &DragTargetOptions {
+                    kinds: vec![],
+                    effect: DropEffect::None,
+                },
+            )
+            .expect("clear target");
+        assert_eq!(controllers_of::<gtk::DropTarget>(&target_widget), 0);
+        assert!(!backend.has_native_drop_target(target_id));
+
+        // 3. Full session event stream
+        backend
+            .set_drag_source_options(source_id, &source_options)
+            .expect("re-enable source");
+        backend
+            .set_drag_target_options(target_id, &target_options)
+            .expect("re-enable target");
+
+        backend.events.borrow_mut().clear();
+
+        let session = backend
+            .gtk_start_drag_session(source_id)
+            .expect("start session");
+        assert_eq!(session, DragSessionId(1));
+
+        let entered = backend
+            .gtk_drag_enter(session, target_id, (24, 48))
+            .expect("enter");
+        assert!(entered);
+
+        let moved = backend.gtk_drag_move(session, target_id, (30, 52));
+        assert!(moved);
+
+        let dropped = backend
+            .gtk_drag_drop(
+                session,
+                target_id,
+                (32, 54),
+                DragPayload::Custom {
+                    mime: "application/x-test-data".to_string(),
+                    bytes: vec![10, 20, 30],
+                },
+            )
+            .expect("drop");
+        assert!(dropped);
+
+        let events: Vec<UiEvent> = backend.events.borrow_mut().drain(..).collect();
+        assert_eq!(events.len(), 4);
+        assert_eq!(
+            events[0],
+            UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session,
+                kinds: source_options.kinds,
+            }
+        );
+        assert_eq!(
+            events[1],
+            UiEvent::DragEntered {
+                target: target_id,
+                session,
+                position: (24, 48),
+                offered: vec!["application/x-test-data".to_string()],
+            }
+        );
+        assert_eq!(
+            events[2],
+            UiEvent::DragMoved {
+                target: target_id,
+                session,
+                position: (30, 52),
+            }
+        );
+        assert_eq!(
+            events[3],
+            UiEvent::DragDropped {
+                target: target_id,
+                session,
+                position: (32, 54),
+                payload: DragPayload::Custom {
+                    mime: "application/x-test-data".to_string(),
+                    bytes: vec![10, 20, 30],
+                },
+                effect: DropEffect::Move,
+            }
+        );
+
+        // 4. Cancellation on source widget removal
+        let session2 = backend
+            .gtk_start_drag_session(source_id)
+            .expect("start second session");
+        assert_eq!(session2, DragSessionId(2));
+
+        backend.remove(source_id).expect("remove source");
+
+        let events: Vec<UiEvent> = backend.events.borrow_mut().drain(..).collect();
+        assert_eq!(events.len(), 2);
+        assert_eq!(
+            events[0],
+            UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session: session2,
+                kinds: vec![
+                    DragPayloadKind::Text,
+                    DragPayloadKind::Custom {
+                        mime: "application/x-test-data".to_string(),
+                    },
+                ],
+            }
+        );
+        assert_eq!(
+            events[1],
+            UiEvent::DragCancelled {
+                session: session2,
+                reason: DropCancelReason::SourceRemoved,
+            }
+        );
     }
 
     /// B-811: list fills must leave rows transparent so `row:selected`

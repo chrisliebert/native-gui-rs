@@ -283,6 +283,27 @@ policy mounts the labeled placeholder through the shared `Ui` API.
   promoted by copying a Web/desktop image or by a hand-written manifest row.
 - No placeholder may be counted as native parity evidence in documentation.
 
+### 8.5 Picker capability progression path (RFC CAP-029 / B-1488)
+
+Under normative RFC `docs/decisions/cap-029-picker-capability-progression-rfc.md`,
+picker dialogs (`FontDialog` on Web; `ColorDialog`, `FontDialog`, `FileChooserDialog`
+on TUI) progress from static `[degraded capability placeholder]` frames to
+standard platform affordances:
+
+1. **Web `FontDialog`**: advances from a static degraded placeholder to a
+   semantic typography select group (`<div class="ng-font-picker">` containing
+   font-family `<select>`, size `<input type="number">`, and weight `<select>`).
+   Browser-native `<input type="file">` and `<input type="color">` remain the
+   standard controls for `FileChooserDialog` and `ColorDialog`.
+2. **TUI `ColorDialog`**: advances from a static degraded placeholder to an
+   interactive 16-color ANSI block selector grid (`[■ 0]...[■ 15]`).
+3. **TUI `FontDialog`**: advances from a static degraded placeholder to terminal
+   text rendition attribute toggles (`[X] Bold`, `[ ] Dim`, `[X] Underline`).
+4. **Transition Protocol**: Existing contract assertions verifying the literal
+   placeholder strings remain normative until each lane's implementation, unit
+   tests, and screenshot gallery baseline are migrated simultaneously in a
+   dedicated implementation wave.
+
 ## 9. Generated files are never hand-edited
 
 The following are generated outputs:
