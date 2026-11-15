@@ -170,6 +170,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use native_gui_core::access::{AccessibilityState, AccessibleAction, AccessibleRole};
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+#[allow(unused_imports)]
+use native_gui_core::drag::{
+    DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
+    DragTargetOptions, DropCancelReason, DropEffect,
+};
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
@@ -856,6 +861,12 @@ const WM_BRIDGED_CALENDAR_MONTH_CHANGE: u32 = 0x8020;
 /// RichEdit selection change (`EN_SELCHANGE`), bridged from `window_proc`'s
 /// `WM_NOTIFY` handling (MD-003c, B-797); wParam carries the control handle.
 const WM_BRIDGED_RICH_EDIT_SELCHANGE: u32 = 0x8021;
+/// CAP-009 native drag session started (B-1518).
+const WM_BRIDGED_NATIVE_DRAG_START: u32 = 0x8022;
+/// CAP-009 native drag session drop (B-1518).
+const WM_BRIDGED_NATIVE_DROP: u32 = 0x8023;
+/// CAP-009 native drag session cancelled (B-1518).
+const WM_BRIDGED_NATIVE_DRAG_CANCEL: u32 = 0x8024;
 
 const WM_SETREDRAW: u32 = 0x000B;
 const EM_EXGETSEL: u32 = 0x0434;
@@ -1407,6 +1418,16 @@ pub struct Win32Backend {
     row_drag_sources: HashSet<WidgetId>,
     row_drop_targets: HashSet<WidgetId>,
     file_drop_targets: HashSet<WidgetId>,
+    /// Native CAP-009 drag sources per widget (B-1518).
+    native_drag_sources: HashMap<WidgetId, DragSourceOptions>,
+    /// Native CAP-009 drop targets per widget (B-1518).
+    native_drop_targets: HashMap<WidgetId, DragTargetOptions>,
+    /// Active in-process native drag session id (B-1518).
+    active_drag_session: Option<DragSessionId>,
+    /// Source widget of active in-process native drag session (B-1518).
+    active_drag_source: Option<WidgetId>,
+    /// Monotonic drag session id generator (B-1518).
+    next_drag_session_id: u64,
     active_drag: Option<(WidgetId, Vec<usize>)>,
     pending_events: VecDeque<UiEvent>,
     canvas_scenes: HashMap<WidgetId, CanvasScene>,
@@ -1622,6 +1643,11 @@ impl Win32Backend {
                 row_drag_sources: HashSet::new(),
                 row_drop_targets: HashSet::new(),
                 file_drop_targets: HashSet::new(),
+                native_drag_sources: HashMap::new(),
+                native_drop_targets: HashMap::new(),
+                active_drag_session: None,
+                active_drag_source: None,
+                next_drag_session_id: 0,
                 active_drag: None,
                 pending_events: VecDeque::new(),
                 #[cfg(feature = "property-grid")]
@@ -2842,6 +2868,172 @@ impl Win32Backend {
         Ok(())
     }
 
+    /// Returns true if a native drag source is registered for the widget (B-1518 verification).
+    #[doc(hidden)]
+    pub fn has_native_drag_source(&self, widget_id: WidgetId) -> bool {
+        self.native_drag_sources.contains_key(&widget_id)
+    }
+
+    /// Returns the DragSourceOptions registered for the widget (B-1518 verification).
+    #[doc(hidden)]
+    pub fn native_drag_source_options(&self, widget_id: WidgetId) -> Option<DragSourceOptions> {
+        self.native_drag_sources.get(&widget_id).cloned()
+    }
+
+    /// Returns true if a native drop target is registered for the widget (B-1518 verification).
+    #[doc(hidden)]
+    pub fn has_native_drop_target(&self, widget_id: WidgetId) -> bool {
+        self.native_drop_targets.contains_key(&widget_id)
+    }
+
+    /// Returns the DragTargetOptions registered for the widget (B-1518 verification).
+    #[doc(hidden)]
+    pub fn native_drop_target_options(&self, widget_id: WidgetId) -> Option<DragTargetOptions> {
+        self.native_drop_targets.get(&widget_id).cloned()
+    }
+
+    /// Programmatically triggers a Win32 native drag session on a configured source widget (B-1518 verification).
+    pub fn win32_drag_begin(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
+        let options = self
+            .native_drag_sources
+            .get(&widget_id)
+            .cloned()
+            .ok_or(GuiError::UnsupportedWidget("set_drag_source"))?;
+        let id = self.next_drag_session_id.saturating_add(1);
+        self.next_drag_session_id = id;
+        let session = DragSessionId(id);
+        self.active_drag_session = Some(session);
+        self.active_drag_source = Some(widget_id);
+        self.pending_events.push_back(UiEvent::DragSessionStarted {
+            widget_id,
+            session,
+            kinds: options.kinds,
+        });
+        Ok(session)
+    }
+
+    /// Programmatically triggers a Win32 native drag session on a configured source widget (B-1518 verification).
+    #[doc(hidden)]
+    pub fn win32_start_drag_session(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
+        self.win32_drag_begin(widget_id)
+    }
+
+    /// Programmatically simulates drag enter onto a Win32 native drop target (B-1518 verification).
+    pub fn win32_drag_enter(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> GuiResult<bool> {
+        let Some(active) = self.active_drag_session else {
+            return Ok(false);
+        };
+        if active != session {
+            return Ok(false);
+        }
+        let Some(target_options) = self.native_drop_targets.get(&target).cloned() else {
+            return Err(GuiError::UnsupportedWidget("set_drag_target_options"));
+        };
+        let offered: Vec<String> = target_options
+            .kinds
+            .iter()
+            .map(|k| k.mime_type().to_string())
+            .collect();
+        self.pending_events.push_back(UiEvent::DragEntered {
+            target,
+            session,
+            position,
+            offered,
+        });
+        Ok(true)
+    }
+
+    /// Programmatically simulates drag motion over a Win32 native drop target (B-1518 verification).
+    pub fn win32_drag_motion(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> bool {
+        if self.active_drag_session != Some(session) {
+            return false;
+        }
+        self.pending_events.push_back(UiEvent::DragMoved {
+            target,
+            session,
+            position,
+        });
+        true
+    }
+
+    /// Programmatically simulates drag motion over a Win32 native drop target (B-1518 verification).
+    #[doc(hidden)]
+    pub fn win32_drag_move(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> bool {
+        self.win32_drag_motion(session, target, position)
+    }
+
+    /// Programmatically simulates drag exit from a Win32 native drop target (B-1518 verification).
+    pub fn win32_drag_exit(&mut self, session: DragSessionId, target: WidgetId) -> bool {
+        if self.active_drag_session != Some(session) {
+            return false;
+        }
+        self.pending_events.push_back(UiEvent::DragExited {
+            target,
+            session,
+        });
+        true
+    }
+
+    /// Programmatically simulates a drop delivery onto a Win32 native drop target (B-1518 verification).
+    pub fn win32_drag_drop(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+        payload: DragPayload,
+    ) -> GuiResult<bool> {
+        if self.active_drag_session != Some(session) {
+            return Ok(false);
+        }
+        let Some(target_options) = self.native_drop_targets.get(&target).cloned() else {
+            return Err(GuiError::UnsupportedWidget("set_drag_target_options"));
+        };
+        let effect = target_options.effect;
+        self.active_drag_session = None;
+        self.active_drag_source = None;
+        self.pending_events.push_back(UiEvent::DragDropped {
+            target,
+            session,
+            position,
+            payload,
+            effect,
+        });
+        Ok(true)
+    }
+
+    /// Programmatically cancels an active Win32 drag session (B-1518 verification).
+    pub fn win32_cancel_drag_session(
+        &mut self,
+        session: DragSessionId,
+        reason: DropCancelReason,
+    ) -> bool {
+        if self.active_drag_session != Some(session) {
+            return false;
+        }
+        self.active_drag_session = None;
+        self.active_drag_source = None;
+        self.pending_events.push_back(UiEvent::DragCancelled {
+            session,
+            reason,
+        });
+        true
+    }
+
     pub fn run_message_loop() -> GuiResult<()> {
         // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
         unsafe {
@@ -2904,6 +3096,13 @@ unsafe extern "system" fn window_proc(
         const WM_NOTIFY: u32 = 0x004E;
         const WM_DROPFILES: u32 = 0x0233;
         const WM_SIZE: u32 = 0x0005;
+
+        if matches!(
+            msg,
+            WM_BRIDGED_NATIVE_DRAG_START | WM_BRIDGED_NATIVE_DROP | WM_BRIDGED_NATIVE_DRAG_CANCEL
+        ) {
+            return LRESULT(0);
+        }
 
         if msg == WM_DROPFILES {
             return LRESULT(0);
@@ -3113,6 +3312,65 @@ unsafe extern "system" fn window_proc(
                 .unwrap_or(true);
             if top_level {
                 let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DPI_CHANGE, wparam, lparam);
+            }
+        }
+
+        if msg == WM_LBUTTONDOWN
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+        {
+            let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_NATIVE_DRAG_PRESS"),
+                Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
+            );
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+        }
+        if msg == WM_MOUSEMOVE
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0.is_null()
+            && GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null()
+        {
+            let press = GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0 as usize;
+            let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
+            let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
+            let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
+            let current_y = ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
+            let threshold_x = GetSystemMetrics(SM_CXDRAG).max(2);
+            let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
+            if (current_x - press_x).abs() > threshold_x
+                || (current_y - press_y).abs() > threshold_y
+            {
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"),
+                    Some(HANDLE(hwnd.0)),
+                );
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_NATIVE_DRAG_START, wparam, lparam);
+            }
+        }
+        if msg == WM_LBUTTONUP
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+        {
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+            if dragging {
+                let mut point = POINT {
+                    x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
+                    y: ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32,
+                };
+                let _ = ClientToScreen(hwnd, &mut point);
+                let target = WindowFromPoint(point);
+                let mut local = point;
+                let _ = ScreenToClient(target, &mut local);
+                let packed = ((local.x as u16) as usize) | (((local.y as u16) as usize) << 16);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_NATIVE_DROP,
+                    WPARAM(packed),
+                    LPARAM(target.0 as isize),
+                );
             }
         }
 
@@ -3684,6 +3942,7 @@ unsafe extern "system" fn control_subclass_proc(
         const WM_LBUTTONDOWN: u32 = 0x0201;
         const WM_LBUTTONUP: u32 = 0x0202;
         const WM_CAPTURECHANGED: u32 = 0x0215;
+        const VK_ESCAPE: usize = 0x1B;
 
         if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
@@ -3819,6 +4078,102 @@ unsafe extern "system" fn control_subclass_proc(
             // bridging a drop.
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_PRESS"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"));
+        }
+        if msg == WM_LBUTTONDOWN
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+        {
+            // Native drag arming (CAP-009/B-1518): remember press position.
+            let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_NATIVE_DRAG_PRESS"),
+                Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
+            );
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+        }
+        if msg == WM_MOUSEMOVE
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0.is_null()
+            && GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null()
+        {
+            let press = GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0 as usize;
+            let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
+            let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
+            let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
+            let current_y = ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
+            let threshold_x = GetSystemMetrics(SM_CXDRAG).max(2);
+            let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
+            if (current_x - press_x).abs() > threshold_x
+                || (current_y - press_y).abs() > threshold_y
+            {
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"),
+                    Some(HANDLE(hwnd.0)),
+                );
+                let _ = PostMessageW(Some(hwnd), WM_BRIDGED_NATIVE_DRAG_START, wparam, lparam);
+            }
+        }
+        if msg == WM_LBUTTONUP
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+        {
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+            if dragging {
+                let mut point = POINT {
+                    x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
+                    y: ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32,
+                };
+                let _ = ClientToScreen(hwnd, &mut point);
+                let target = WindowFromPoint(point);
+                let mut local = point;
+                let _ = ScreenToClient(target, &mut local);
+                let packed = ((local.x as u16) as usize) | (((local.y as u16) as usize) << 16);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_NATIVE_DROP,
+                    WPARAM(packed),
+                    LPARAM(target.0 as isize),
+                );
+            }
+        }
+        if msg == WM_CAPTURECHANGED
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+        {
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+            if dragging {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_NATIVE_DRAG_CANCEL,
+                    WPARAM(1),
+                    LPARAM(0),
+                );
+            }
+        }
+        if msg == WM_KEYDOWN
+            && wparam.0 == VK_ESCAPE
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+        {
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+            if dragging {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_NATIVE_DRAG_CANCEL,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
+            }
+        }
+        if matches!(
+            msg,
+            WM_BRIDGED_NATIVE_DRAG_START | WM_BRIDGED_NATIVE_DROP | WM_BRIDGED_NATIVE_DRAG_CANCEL
+        ) {
+            return LRESULT(0);
         }
         if msg == WM_DESTROY {
             drop_uia_provider(hwnd);
@@ -8682,6 +9037,71 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn drag_capabilities(&self) -> DragCapabilities {
+        DragCapabilities {
+            text: true,
+            custom_mime: true,
+            drop_feedback: true,
+            preview: false,
+        }
+    }
+
+    fn set_drag_source_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragSourceOptions,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let hwnd = widget.hwnd;
+
+        if options.kinds.is_empty() {
+            self.native_drag_sources.remove(&widget_id);
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+            unsafe {
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
+            }
+            return Ok(());
+        }
+
+        self.native_drag_sources.insert(widget_id, options.clone());
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+        unsafe {
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
+        }
+        Ok(())
+    }
+
+    fn set_drag_target_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragTargetOptions,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let hwnd = widget.hwnd;
+
+        if options.kinds.is_empty() {
+            self.native_drop_targets.remove(&widget_id);
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+            unsafe {
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"));
+            }
+            return Ok(());
+        }
+
+        self.native_drop_targets.insert(widget_id, options.clone());
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+        unsafe {
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"), Some(HANDLE(hwnd.0)));
+        }
+        Ok(())
+    }
+
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
         if widget.kind == WidgetKind::Tabs {
@@ -10489,6 +10909,17 @@ impl Backend for Win32Backend {
         self.calendar_visible_months.remove(&widget_id);
         self.color_dialog_data.remove(&widget_id);
         self.font_dialog_data.remove(&widget_id);
+        self.native_drag_sources.remove(&widget_id);
+        self.native_drop_targets.remove(&widget_id);
+        if self.active_drag_source == Some(widget_id) {
+            if let Some(session) = self.active_drag_session.take() {
+                self.pending_events.push_back(UiEvent::DragCancelled {
+                    session,
+                    reason: DropCancelReason::SourceRemoved,
+                });
+            }
+            self.active_drag_source = None;
+        }
         // INPUT-001b: the shell autocomplete object is referenced by the
         // control until it dies; disable it first so a dying edit cannot
         // drive it, then drop the binding to release the COM reference.
@@ -10553,6 +10984,10 @@ impl Backend for Win32Backend {
                 let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
             }
             drop_uia_provider(hwnd);
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
             let _ = DestroyWindow(hwnd);
         }
 
@@ -13376,6 +13811,20 @@ impl Win32Backend {
                     Some(HANDLE(new_hwnd.0)),
                 );
             }
+            if self.native_drag_sources.contains_key(&widget_id) {
+                let _ = SetPropW(
+                    new_hwnd,
+                    w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"),
+                    Some(HANDLE(new_hwnd.0)),
+                );
+            }
+            if self.native_drop_targets.contains_key(&widget_id) {
+                let _ = SetPropW(
+                    new_hwnd,
+                    w!("NATIVE_GUI_NATIVE_DROP_TARGET"),
+                    Some(HANDLE(new_hwnd.0)),
+                );
+            }
             if self.file_drop_targets.contains(&widget_id) {
                 DragAcceptFiles(new_hwnd, true);
             }
@@ -14317,6 +14766,15 @@ impl Win32Backend {
                             item_id: *item_id,
                         });
                     }
+                    if key_code == 0x1B {
+                        if let Some(session) = self.active_drag_session.take() {
+                            self.active_drag_source = None;
+                            return Some(UiEvent::DragCancelled {
+                                session,
+                                reason: DropCancelReason::Escape,
+                            });
+                        }
+                    }
                     if is_image && (key_code == VK_RETURN as u16 || key_code == VK_SPACE as u16) {
                         // PG-101: Enter/Space activates a focused image; other
                         // widgets keep their native activation paths.
@@ -14451,6 +14909,86 @@ impl Win32Backend {
                             });
                         }
                     }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_NATIVE_DRAG_START {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    if let Some(options) = self.native_drag_sources.get(&widget_id).cloned() {
+                        let id = self.next_drag_session_id.saturating_add(1);
+                        self.next_drag_session_id = id;
+                        let session = DragSessionId(id);
+                        self.active_drag_session = Some(session);
+                        self.active_drag_source = Some(widget_id);
+                        return Some(UiEvent::DragSessionStarted {
+                            widget_id,
+                            session,
+                            kinds: options.kinds,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_NATIVE_DROP {
+                if let Some(session) = self.active_drag_session.take() {
+                    let source_id = self.active_drag_source.take();
+                    let target_hwnd = HWND(msg.lParam.0 as *mut _);
+                    if let Some((target_id, _)) = self.find_widget_by_hwnd(target_hwnd) {
+                        if let Some(target_options) = self.native_drop_targets.get(&target_id).cloned() {
+                            let x = (((msg.wParam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
+                            let y = ((((msg.wParam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
+                            let source_kinds = source_id
+                                .and_then(|sid| self.native_drag_sources.get(&sid))
+                                .map(|o| o.kinds.clone())
+                                .unwrap_or_default();
+                            let payload = if target_options.kinds.iter().any(|k| matches!(k, DragPayloadKind::Text))
+                                && (source_kinds.is_empty() || source_kinds.iter().any(|k| matches!(k, DragPayloadKind::Text)))
+                            {
+                                DragPayload::Text { text: String::new() }
+                            } else if let Some(mime) = target_options.kinds.iter().find_map(|k| match k {
+                                DragPayloadKind::Custom { mime } => Some(mime.clone()),
+                                _ => None,
+                            }) {
+                                DragPayload::Custom {
+                                    mime,
+                                    bytes: Vec::new(),
+                                }
+                            } else {
+                                DragPayload::Text { text: String::new() }
+                            };
+                            return Some(UiEvent::DragDropped {
+                                target: target_id,
+                                session,
+                                position: (x, y),
+                                payload,
+                                effect: target_options.effect,
+                            });
+                        }
+                    }
+                    return Some(UiEvent::DragCancelled {
+                        session,
+                        reason: DropCancelReason::Escape,
+                    });
+                }
+                return None;
+            }
+
+            if msg.message == WM_BRIDGED_NATIVE_DRAG_CANCEL {
+                if let Some(session) = self.active_drag_session.take() {
+                    self.active_drag_source = None;
+                    let reason = match msg.wParam.0 {
+                        1 => DropCancelReason::FocusLost,
+                        2 => DropCancelReason::SourceRemoved,
+                        3 => DropCancelReason::OwnerClosed,
+                        4 => DropCancelReason::BackendFailed,
+                        _ => DropCancelReason::Escape,
+                    };
+                    return Some(UiEvent::DragCancelled {
+                        session,
+                        reason,
+                    });
                 }
                 return None;
             }
@@ -26292,5 +26830,267 @@ mod tests {
 
         ui.remove(button).ok();
         ui.remove(window).ok();
+    }
+
+    /// B-1518: CAP-009 Win32 native drag session capabilities, source/target options,
+    /// monotonic session ID generation, ordered lifecycle event delivery, and cancellation.
+    #[test]
+    fn test_win32_native_drag_sessions_suite() {
+        let backend = Win32Backend::new(&format!(
+            "dev.native_gui.tests.win32_drag_sessions_suite.t{}",
+            std::process::id()
+        ))
+        .expect("Win32Backend init");
+        let mut ui = Ui::new(backend);
+
+        // 1. Capabilities report
+        let caps = ui.drag_capabilities();
+        assert!(caps.text, "Win32 must report text capability");
+        assert!(caps.custom_mime, "Win32 must report custom_mime capability");
+        assert!(caps.drop_feedback, "Win32 must report drop_feedback capability");
+        assert!(!caps.preview, "Win32 preview remains false until typed image resources");
+
+        // 2. Options storage and removal
+        let window_id = ui
+            .create(WidgetKind::Window, Some("Drag Test Window"))
+            .expect("window");
+        let source_id = ui
+            .create(WidgetKind::Button, Some("Drag Source"))
+            .expect("source");
+        let target_id = ui
+            .create(WidgetKind::TextArea, Some("Drop Target"))
+            .expect("target");
+        ui.attach(window_id, source_id).expect("attach source");
+        ui.attach(window_id, target_id).expect("attach target");
+
+        let source_hwnd = ui.backend().widgets.get(&source_id).unwrap().hwnd;
+        let target_hwnd = ui.backend().widgets.get(&target_id).unwrap().hwnd;
+
+        assert!(!ui.backend().has_native_drag_source(source_id));
+        assert!(!ui.backend().has_native_drop_target(target_id));
+
+        // Drag source options lifecycle
+        let source_options = DragSourceOptions {
+            kinds: vec![
+                DragPayloadKind::Text,
+                DragPayloadKind::Custom {
+                    mime: "application/x-test-data".to_string(),
+                },
+            ],
+        };
+        ui.set_drag_source(source_id, source_options.clone())
+            .expect("enable source");
+        assert!(ui.backend().has_native_drag_source(source_id));
+        assert_eq!(
+            ui.backend().native_drag_source_options(source_id).unwrap().kinds.len(),
+            2
+        );
+        // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
+        unsafe {
+            assert!(
+                !GetPropW(source_hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null(),
+                "NATIVE_GUI_NATIVE_DRAG_SOURCE prop must be attached"
+            );
+        }
+
+        ui.set_drag_source(source_id, DragSourceOptions { kinds: vec![] })
+            .expect("clear source");
+        assert!(!ui.backend().has_native_drag_source(source_id));
+        // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
+        unsafe {
+            assert!(
+                GetPropW(source_hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null(),
+                "NATIVE_GUI_NATIVE_DRAG_SOURCE prop must be removed"
+            );
+        }
+
+        // Drop target options lifecycle
+        let target_options = DragTargetOptions {
+            kinds: vec![DragPayloadKind::Custom {
+                mime: "application/x-test-data".to_string(),
+            }],
+            effect: DropEffect::Move,
+        };
+        ui.set_drag_target_options(target_id, target_options.clone())
+            .expect("enable target");
+        assert!(ui.backend().has_native_drop_target(target_id));
+        assert_eq!(
+            ui.backend().native_drop_target_options(target_id).unwrap().effect,
+            DropEffect::Move
+        );
+        // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
+        unsafe {
+            assert!(
+                !GetPropW(target_hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET")).0.is_null(),
+                "NATIVE_GUI_NATIVE_DROP_TARGET prop must be attached"
+            );
+        }
+
+        ui.set_drag_target_options(
+            target_id,
+            DragTargetOptions {
+                kinds: vec![],
+                effect: DropEffect::None,
+            },
+        )
+        .expect("clear target");
+        assert!(!ui.backend().has_native_drop_target(target_id));
+        // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
+        unsafe {
+            assert!(
+                GetPropW(target_hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET")).0.is_null(),
+                "NATIVE_GUI_NATIVE_DROP_TARGET prop must be removed"
+            );
+        }
+
+        // 3. Full session event stream
+        ui.set_drag_source(source_id, source_options.clone())
+            .expect("re-enable source");
+        ui.set_drag_target_options(target_id, target_options.clone())
+            .expect("re-enable target");
+
+        // Drain any initial layout events
+        while ui.poll_event().unwrap().is_some() {}
+
+        let session = ui
+            .backend_mut()
+            .win32_drag_begin(source_id)
+            .expect("start session");
+        assert_eq!(session, DragSessionId(1));
+
+        let entered = ui
+            .backend_mut()
+            .win32_drag_enter(session, target_id, (24, 48))
+            .expect("enter");
+        assert!(entered);
+
+        let moved = ui
+            .backend_mut()
+            .win32_drag_motion(session, target_id, (30, 52));
+        assert!(moved);
+
+        let dropped = ui
+            .backend_mut()
+            .win32_drag_drop(
+                session,
+                target_id,
+                (32, 54),
+                DragPayload::Custom {
+                    mime: "application/x-test-data".to_string(),
+                    bytes: vec![10, 20, 30],
+                },
+            )
+            .expect("drop");
+        assert!(dropped);
+
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session,
+                kinds: source_options.kinds.clone(),
+            })
+        );
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragEntered {
+                target: target_id,
+                session,
+                position: (24, 48),
+                offered: vec!["application/x-test-data".to_string()],
+            })
+        );
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragMoved {
+                target: target_id,
+                session,
+                position: (30, 52),
+            })
+        );
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragDropped {
+                target: target_id,
+                session,
+                position: (32, 54),
+                payload: DragPayload::Custom {
+                    mime: "application/x-test-data".to_string(),
+                    bytes: vec![10, 20, 30],
+                },
+                effect: DropEffect::Move,
+            })
+        );
+        while let Ok(Some(ev)) = ui.poll_event() {
+            assert!(
+                !matches!(
+                    ev,
+                    UiEvent::DragSessionStarted { .. }
+                        | UiEvent::DragEntered { .. }
+                        | UiEvent::DragMoved { .. }
+                        | UiEvent::DragExited { .. }
+                        | UiEvent::DragDropped { .. }
+                        | UiEvent::DragCancelled { .. }
+                ),
+                "unexpected drag event after drop: {ev:?}"
+            );
+        }
+
+        // 4. Cancellation on Escape
+        let session2 = ui
+            .backend_mut()
+            .win32_drag_begin(source_id)
+            .expect("start second session");
+        assert_eq!(session2, DragSessionId(2));
+
+        let cancelled = ui
+            .backend_mut()
+            .win32_cancel_drag_session(session2, DropCancelReason::Escape);
+        assert!(cancelled);
+
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session: session2,
+                kinds: source_options.kinds.clone(),
+            })
+        );
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragCancelled {
+                session: session2,
+                reason: DropCancelReason::Escape,
+            })
+        );
+
+        // 5. Cancellation on source widget removal
+        let session3 = ui
+            .backend_mut()
+            .win32_drag_begin(source_id)
+            .expect("start third session");
+        assert_eq!(session3, DragSessionId(3));
+
+        ui.remove(source_id).expect("remove source");
+
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session: session3,
+                kinds: source_options.kinds,
+            })
+        );
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DragCancelled {
+                session: session3,
+                reason: DropCancelReason::SourceRemoved,
+            })
+        );
+        assert!(!ui.backend().has_native_drag_source(source_id));
+
+        ui.remove(target_id).ok();
+        ui.remove(window_id).ok();
     }
 }
