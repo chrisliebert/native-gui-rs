@@ -28,7 +28,7 @@ use native_gui_core::artprov::IconRole;
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
 use native_gui_core::menus::MenuId;
-use native_gui_core::pickers::FontDialogData;
+use native_gui_core::pickers::{FontDescriptor, FontDialogData, FontEffects, FontWeight};
 use native_gui_core::toolbar::{ToolDisplay, ToolbarItem, ToolbarOrientation};
 use native_gui_core::widgets::{
     CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color, RichTextImage, TextRun,
@@ -137,7 +137,7 @@ pub(crate) fn create_widget(
         WidgetKind::Image => create_image(document, spec),
         WidgetKind::DatePicker => create_date_picker(backend, document, spec),
         WidgetKind::SpinBox => create_spin_box(backend, document, spec),
-        WidgetKind::FontDialog => create_font_dialog_placeholder(document, spec),
+        WidgetKind::FontDialog => create_font_dialog_affordance(backend, document, spec),
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => {
@@ -160,7 +160,6 @@ pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
         WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
-        WidgetKind::FontDialog => ("FontDialog", FONT_DIALOG_REASON),
         _ => return None,
     };
     Some(capability_label(capability, reason))
@@ -191,7 +190,6 @@ pub(crate) fn tray_placeholder_label(
 const VULKAN_REASON: &str = "no WebGPU/WebGL2 surface is created by the native-gui-web lane";
 #[allow(dead_code)]
 const METAL_REASON: &str = "Metal is not a browser API";
-const FONT_DIALOG_REASON: &str = "browsers expose no native font dialog";
 const TRAY_REASON: &str = "no browser notification-area API exists";
 
 fn capability_label(capability: &str, reason: &str) -> String {
@@ -1124,40 +1122,266 @@ fn create_spin_box(
 }
 
 // ---------------------------------------------------------------------------
-// FontDialog
+// FontDialog (RFC CAP-029 / B-1488)
 // ---------------------------------------------------------------------------
-fn create_font_dialog_placeholder(
+
+fn create_font_dialog_affordance(
+    backend: &mut WebBackend,
     document: &web_sys::Document,
     spec: &WidgetSpec,
 ) -> GuiResult<web_sys::HtmlElement> {
-    let label = placeholder_label(WidgetKind::FontDialog)
-        .unwrap_or_else(|| capability_label("FontDialog", FONT_DIALOG_REASON));
-    let root = create_capability_placeholder(
-        document,
-        "FontDialog",
-        "ng-font-dialog ng-font-dialog-placeholder ng-capability-placeholder",
-        FONT_DIALOG_REASON,
-        &label,
-    )?;
-    if let Some(text) = spec.text.as_deref() {
-        let requested = html_element(document, "span", "ng-placeholder-requested")?;
-        requested.set_text_content(Some(text));
-        set_css(&requested, "font-size", "11px");
-        append(&root, &requested)?;
+    let root = html_element(document, "div", "ng-font-picker ng-font-dialog")?;
+    set_attr(&root, "role", "group");
+    set_attr(&root, "aria-label", &accessible_name(spec, "Font Selection"));
+
+    set_css(&root, "display", "inline-flex");
+    set_css(&root, "flex-direction", "column");
+    set_css(&root, "gap", "10px");
+    set_css(&root, "padding", "12px 14px");
+    set_css(&root, "background-color", "#f6f8fa");
+    set_css(&root, "border", "1px solid #d0d7de");
+    set_css(&root, "border-radius", "6px");
+    set_css(&root, "box-sizing", "border-box");
+    set_css(&root, "min-width", "260px");
+    set_css(&root, "max-width", "360px");
+
+    let initial_data = spec.font_dialog_data.clone().unwrap_or_else(|| {
+        FontDialogData::new(FontDescriptor::new("system-ui", 12.0))
+    });
+    backend.font_dialog_data.insert(spec.id, initial_data.clone());
+
+    // 1. Family Select Label & Select
+    let family_label = html_element(document, "label", "ng-font-family-label")?;
+    family_label.set_text_content(Some("Family"));
+    set_css(&family_label, "display", "flex");
+    set_css(&family_label, "flex-direction", "column");
+    set_css(&family_label, "gap", "4px");
+    set_css(&family_label, "font-size", "12px");
+    set_css(&family_label, "font-weight", "600");
+    set_css(&family_label, "color", "#57606a");
+
+    let family_select_el = html_element(document, "select", "ng-font-family-select")?;
+    set_attr(&family_select_el, "aria-label", "Font Family");
+    set_css(&family_select_el, "background-color", "#ffffff");
+    set_css(&family_select_el, "border", "1px solid #d0d7de");
+    set_css(&family_select_el, "border-radius", "6px");
+    set_css(&family_select_el, "padding", "5px 8px");
+    set_css(&family_select_el, "font-size", "13px");
+    set_css(&family_select_el, "color", "#24292f");
+    set_css(&family_select_el, "cursor", "pointer");
+
+    let standard_families = [
+        ("system-ui", "System Default (system-ui)"),
+        ("sans-serif", "Sans-Serif"),
+        ("serif", "Serif"),
+        ("monospace", "Monospace"),
+    ];
+
+    let mut matched_family = false;
+    for (val, label) in standard_families {
+        let opt = document.create_element("option").map_err(|e| {
+            GuiError::Backend(format!("create_element option failed: {:?}", e))
+        })?;
+        let _ = opt.set_attribute("value", val);
+        opt.set_text_content(Some(label));
+        if initial_data.initial.family.eq_ignore_ascii_case(val) {
+            let _ = opt.set_attribute("selected", "selected");
+            matched_family = true;
+        }
+        let _ = family_select_el.append_child(&opt);
     }
-    if let Some(data) = spec.font_dialog_data.as_ref() {
-        let initial = html_element(document, "span", "ng-placeholder-initial")?;
-        initial.set_text_content(Some(&font_dialog_initial_label(data)));
-        set_css(&initial, "font-size", "11px");
-        append(&root, &initial)?;
+
+    if !matched_family && !initial_data.initial.family.is_empty() {
+        let opt = document.create_element("option").map_err(|e| {
+            GuiError::Backend(format!("create_element option failed: {:?}", e))
+        })?;
+        let _ = opt.set_attribute("value", &initial_data.initial.family);
+        opt.set_text_content(Some(&initial_data.initial.family));
+        let _ = opt.set_attribute("selected", "selected");
+        let _ = family_select_el.append_child(&opt);
     }
+
+    append(&family_label, &family_select_el)?;
+    append(&root, &family_label)?;
+
+    // 2. Modifiers Container (Size & Weight)
+    let modifiers = html_element(document, "div", "ng-font-modifiers")?;
+    set_css(&modifiers, "display", "flex");
+    set_css(&modifiers, "gap", "12px");
+    set_css(&modifiers, "align-items", "center");
+
+    // Size Label & Input
+    let size_label = html_element(document, "label", "ng-font-size-label")?;
+    size_label.set_text_content(Some("Size"));
+    set_css(&size_label, "display", "flex");
+    set_css(&size_label, "flex-direction", "column");
+    set_css(&size_label, "gap", "4px");
+    set_css(&size_label, "font-size", "12px");
+    set_css(&size_label, "font-weight", "600");
+    set_css(&size_label, "color", "#57606a");
+
+    let size_input_el = html_element(document, "input", "ng-font-size-input")?;
+    set_attr(&size_input_el, "type", "number");
+    set_attr(&size_input_el, "min", "8");
+    set_attr(&size_input_el, "max", "72");
+    set_attr(&size_input_el, "step", "1");
+    let initial_size = initial_data.initial.size_pt.max(8.0).min(72.0);
+    set_attr(&size_input_el, "value", &format!("{:.0}", initial_size));
+    set_css(&size_input_el, "background-color", "#ffffff");
+    set_css(&size_input_el, "border", "1px solid #d0d7de");
+    set_css(&size_input_el, "border-radius", "6px");
+    set_css(&size_input_el, "padding", "5px 8px");
+    set_css(&size_input_el, "font-size", "13px");
+    set_css(&size_input_el, "color", "#24292f");
+    set_css(&size_input_el, "width", "70px");
+    set_css(&size_input_el, "box-sizing", "border-box");
+
+    append(&size_label, &size_input_el)?;
+    append(&modifiers, &size_label)?;
+
+    // Weight Label & Select
+    let weight_label = html_element(document, "label", "ng-font-weight-label")?;
+    weight_label.set_text_content(Some("Weight"));
+    set_css(&weight_label, "display", "flex");
+    set_css(&weight_label, "flex-direction", "column");
+    set_css(&weight_label, "gap", "4px");
+    set_css(&weight_label, "font-size", "12px");
+    set_css(&weight_label, "font-weight", "600");
+    set_css(&weight_label, "color", "#57606a");
+
+    let weight_select_el = html_element(document, "select", "ng-font-weight-select")?;
+    set_attr(&weight_select_el, "aria-label", "Font Weight");
+    set_css(&weight_select_el, "background-color", "#ffffff");
+    set_css(&weight_select_el, "border", "1px solid #d0d7de");
+    set_css(&weight_select_el, "border-radius", "6px");
+    set_css(&weight_select_el, "padding", "5px 8px");
+    set_css(&weight_select_el, "font-size", "13px");
+    set_css(&weight_select_el, "color", "#24292f");
+    set_css(&weight_select_el, "cursor", "pointer");
+
+    let is_bold = matches!(
+        initial_data.initial.weight,
+        FontWeight::Bold | FontWeight::Black | FontWeight::Semibold
+    );
+
+    let opt_regular = document.create_element("option").map_err(|e| {
+        GuiError::Backend(format!("create_element option failed: {:?}", e))
+    })?;
+    let _ = opt_regular.set_attribute("value", "400");
+    opt_regular.set_text_content(Some("Regular (400)"));
+    if !is_bold {
+        let _ = opt_regular.set_attribute("selected", "selected");
+    }
+    let _ = weight_select_el.append_child(&opt_regular);
+
+    let opt_bold = document.create_element("option").map_err(|e| {
+        GuiError::Backend(format!("create_element option failed: {:?}", e))
+    })?;
+    let _ = opt_bold.set_attribute("value", "700");
+    opt_bold.set_text_content(Some("Bold (700)"));
+    if is_bold {
+        let _ = opt_bold.set_attribute("selected", "selected");
+    }
+    let _ = weight_select_el.append_child(&opt_bold);
+
+    append(&weight_label, &weight_select_el)?;
+    append(&modifiers, &weight_label)?;
+
+    append(&root, &modifiers)?;
+
+    // Set attributes on root for accessibility and DOM introspection
+    set_attr(&root, "data-font-family", &initial_data.initial.family);
+    set_attr(&root, "data-font-size-pt", &format!("{:.0}", initial_size));
+    set_attr(
+        &root,
+        "data-font-effects",
+        if initial_data.show_effects { "shown" } else { "hidden" },
+    );
+
+    // Event listeners: wire changes to UiEvent::FontSelected
+    let family_select = family_select_el
+        .clone()
+        .dyn_into::<web_sys::HtmlSelectElement>()
+        .map_err(|e| GuiError::Backend(format!("dyn_into HtmlSelectElement failed: {:?}", e)))?;
+    family_select.set_value(&initial_data.initial.family);
+    let size_input = size_input_el
+        .clone()
+        .dyn_into::<web_sys::HtmlInputElement>()
+        .map_err(|e| GuiError::Backend(format!("dyn_into HtmlInputElement failed: {:?}", e)))?;
+    let weight_select = weight_select_el
+        .clone()
+        .dyn_into::<web_sys::HtmlSelectElement>()
+        .map_err(|e| GuiError::Backend(format!("dyn_into HtmlSelectElement failed: {:?}", e)))?;
+
+    let queue = Rc::clone(&backend.event_queue);
+    let widget_id = spec.id;
+
+    let emit_change = {
+        let family_sel = family_select.clone();
+        let size_inp = size_input.clone();
+        let weight_sel = weight_select.clone();
+        let q = Rc::clone(&queue);
+        move || {
+            let fam = family_sel.value();
+            let sz = size_inp
+                .value()
+                .parse::<f32>()
+                .unwrap_or(12.0)
+                .max(8.0)
+                .min(72.0);
+            let wt = if weight_sel.value() == "700" {
+                FontWeight::Bold
+            } else {
+                FontWeight::Regular
+            };
+            let desc = FontDescriptor::new(fam, sz).with_weight(wt);
+            let effects = FontEffects::default();
+            q.borrow_mut().push_back(UiEvent::FontSelected {
+                widget_id,
+                selection: Some((desc, effects)),
+            });
+        }
+    };
+
+    let emit_rc = Rc::new(emit_change);
+
+    {
+        let emit = Rc::clone(&emit_rc);
+        let closure =
+            Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(move |_e: web_sys::Event| {
+                emit();
+            }));
+        let _ = family_select_el
+            .add_event_listener_with_callback("change", closure.as_ref().unchecked_ref());
+        backend.closures.entry(spec.id).or_default().push(closure);
+    }
+
+    {
+        let emit = Rc::clone(&emit_rc);
+        let closure =
+            Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(move |_e: web_sys::Event| {
+                emit();
+            }));
+        let _ = size_input_el
+            .add_event_listener_with_callback("input", closure.as_ref().unchecked_ref());
+        backend.closures.entry(spec.id).or_default().push(closure);
+    }
+
+    {
+        let emit = Rc::clone(&emit_rc);
+        let closure =
+            Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(move |_e: web_sys::Event| {
+                emit();
+            }));
+        let _ = weight_select_el
+            .add_event_listener_with_callback("change", closure.as_ref().unchecked_ref());
+        backend.closures.entry(spec.id).or_default().push(closure);
+    }
+
     Ok(root)
 }
 
-/// Updates the visible requested-font line on a FontDialog placeholder.
-///
-/// The browser lane still creates no `<dialog>` or font form controls; this
-/// only refreshes the honest placeholder's description (B-1213).
+/// Updates the visible requested-font settings on a FontDialog affordance (RFC CAP-029).
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(crate) fn update_font_dialog_data(
     document: &web_sys::Document,
@@ -1175,24 +1399,53 @@ pub(crate) fn update_font_dialog_data(
         "data-font-effects",
         if data.show_effects { "shown" } else { "hidden" },
     );
-    let text = font_dialog_initial_label(data);
-    match root.query_selector(".ng-placeholder-initial") {
-        Ok(Some(existing)) => existing.set_text_content(Some(&text)),
-        _ => {
-            let initial = html_element(document, "span", "ng-placeholder-initial")?;
-            initial.set_text_content(Some(&text));
-            set_css(&initial, "font-size", "11px");
-            append(root, &initial)?;
+
+    // Synchronize family select
+    if let Ok(Some(el)) = root.query_selector(".ng-font-family-select") {
+        if let Ok(select) = el.dyn_into::<web_sys::HtmlSelectElement>() {
+            let mut found = false;
+            let options = select.options();
+            for i in 0..options.length() {
+                if let Some(opt) = options.item(i) {
+                    if let Ok(opt_el) = opt.dyn_into::<web_sys::HtmlOptionElement>() {
+                        if opt_el.value().eq_ignore_ascii_case(&data.initial.family) {
+                            select.set_selected_index(i as i32);
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !found && !data.initial.family.is_empty() {
+                if let Ok(opt) = document.create_element("option") {
+                    let _ = opt.set_attribute("value", &data.initial.family);
+                    opt.set_text_content(Some(&data.initial.family));
+                    let _ = select.append_child(&opt);
+                    select.set_value(&data.initial.family);
+                }
+            }
         }
     }
-    Ok(())
-}
 
-fn font_dialog_initial_label(data: &FontDialogData) -> String {
-    format!(
-        "requested initial: {} {:.0}pt",
-        data.initial.family, data.initial.size_pt
-    )
+    // Synchronize size input
+    if let Ok(Some(el)) = root.query_selector(".ng-font-size-input") {
+        if let Ok(input) = el.dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_value(&format!("{:.0}", data.initial.size_pt.max(8.0).min(72.0)));
+        }
+    }
+
+    // Synchronize weight select
+    if let Ok(Some(el)) = root.query_selector(".ng-font-weight-select") {
+        if let Ok(select) = el.dyn_into::<web_sys::HtmlSelectElement>() {
+            let is_bold = matches!(
+                data.initial.weight,
+                FontWeight::Bold | FontWeight::Black | FontWeight::Semibold
+            );
+            select.set_value(if is_bold { "700" } else { "400" });
+        }
+    }
+
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

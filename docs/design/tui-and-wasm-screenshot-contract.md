@@ -207,8 +207,8 @@ classes may render an honest labeled placeholder:
 | `MetalCanvas` | labeled placeholder; no Metal surface | labeled placeholder (Metal is not a browser API) |
 | Tray icon / notification-area icon | labeled placeholder; no OS tray exists | labeled placeholder; no browser tray exists |
 | `FileChooserDialog` (OS file picker) | labeled placeholder; headless lane has no OS picker | browser-native `<input type="file">` is a real control; use it when available, otherwise labeled placeholder |
-| `ColorDialog` (OS color picker) | labeled placeholder; no OS picker | browser-native `<input type="color">` is a real control; use it when available, otherwise labeled placeholder |
-| `FontDialog` (OS font picker) | labeled placeholder; no OS font panel | labeled placeholder; browsers expose no native font dialog |
+| `ColorDialog` (OS color picker) | 16-color ANSI block selector grid (§8.5, RFC CAP-029) | browser-native `<input type="color">` is a real control; use it when available, otherwise labeled placeholder |
+| `FontDialog` (OS font picker) | terminal typographic attribute toggles (§8.5, RFC CAP-029) | semantic typography affordance (`<div class="ng-font-picker">`, §8.5, RFC CAP-029) |
 
 All other widget kinds must have a real mapping on the lane. If a new kind
 cannot be represented, its manifest cell is `unsupported` with no PNG; it is

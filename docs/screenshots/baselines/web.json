@@ -381,9 +381,9 @@
     },
     "widgets/gui_widget_font_dialog.png": {
       "height": 220,
-      "mean_gray": 245.8,
-      "phash": "33999903d97346cd",
-      "sha256": "f8520cd8c6b532ea9441c8e53e7e196486215ce00449f1f8161072c3b3946fdf",
+      "mean_gray": 248.0,
+      "phash": "cc63380f0ea372dd",
+      "sha256": "611a119b4471477938efb10c6927a0d79331954073923a8014e0e7be2b03b475",
       "width": 420
     },
     "widgets/gui_widget_group_box.png": {
@@ -534,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-14T20:53:52Z",
+  "generated": "2026-11-15T05:32:41Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
