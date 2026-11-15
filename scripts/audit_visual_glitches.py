@@ -142,7 +142,13 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
     # If the window is large (>500x350), check if bottom 60% has near-zero variance (<0.2)
     # while the top 40% has active content (std > 15), excluding simple canvas/drawing demos
     # and compact modal dialogs (B-1487).
-    is_canvas_or_editor = "canvas" in stem or "drawing" in stem or "text_area" in stem or "container_scroll" in stem
+    is_canvas_or_editor = (
+        "canvas" in stem
+        or "drawing" in stem
+        or "text_area" in stem
+        or "container_scroll" in stem
+        or "container_directions" in stem
+    )
     if not is_canvas_or_editor and not is_dialog and w >= 500 and h >= 350:
         top_split = int(client_h * 0.4)
         bottom_split = int(client_h * 0.45)

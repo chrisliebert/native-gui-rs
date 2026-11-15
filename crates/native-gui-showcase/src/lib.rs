@@ -4676,7 +4676,7 @@ fn scene_group_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 #[cfg(feature = "widgets-media")]
 fn scene_image<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_image").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_image").unwrap(), Some((380, 260)))?;
     // The desktop example reads `examples/assets/image.png` from disk. The Web
     // shell stages only the `web/` directory, so a relative filesystem path
     // cannot load. A self-contained SVG data URI gives the capture a real
