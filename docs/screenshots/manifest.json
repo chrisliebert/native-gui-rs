@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-15T03:21:28.317940+00:00",
+  "last_updated": "2026-11-15T05:03:37.526050+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -581,7 +581,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_folder_watcher.png",
-          "size_bytes": 12990
+          "size_bytes": 12216
         },
         "macos": {
           "status": "captured",
@@ -683,7 +683,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_http_inspector.png",
-          "size_bytes": 26777
+          "size_bytes": 26475
         },
         "macos": {
           "status": "captured",
@@ -819,7 +819,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_markdown_editor.png",
-          "size_bytes": 51783
+          "size_bytes": 25551
         },
         "macos": {
           "status": "captured",
@@ -989,7 +989,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_photo_gallery.png",
-          "size_bytes": 72559
+          "size_bytes": 99566
         },
         "macos": {
           "status": "captured",
@@ -1125,7 +1125,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_spin_control.png",
-          "size_bytes": 8983
+          "size_bytes": 9225
         },
         "macos": {
           "status": "captured",
@@ -1193,7 +1193,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
-          "size_bytes": 60548
+          "size_bytes": 66132
         },
         "macos": {
           "status": "captured",
@@ -1363,7 +1363,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_alert_dialog.png",
-          "size_bytes": 5213
+          "size_bytes": 6125
         },
         "macos": {
           "status": "captured",
@@ -1397,7 +1397,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_background_colors.png",
-          "size_bytes": 10114
+          "size_bytes": 6744
         },
         "macos": {
           "status": "captured",

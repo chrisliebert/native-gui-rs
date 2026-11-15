@@ -1333,6 +1333,7 @@ pub struct Win32Backend {
     widget_parents: HashMap<WidgetId, WidgetId>,
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
+    flex_sizes: HashMap<WidgetId, (Option<i32>, Option<i32>)>,
     /// Layout size floors recorded by `set_min_size` (B-883). The automatic
     /// plan consults them as a lower bound, so a widget sized only with a
     /// minimum lays out at least that big instead of falling back to its
@@ -1586,6 +1587,7 @@ impl Win32Backend {
                 widget_parents: HashMap::new(),
                 explicit_sizes: HashMap::new(),
                 explicit_positions: HashMap::new(),
+                flex_sizes: HashMap::new(),
                 min_sizes: HashMap::new(),
                 widget_background_colors: HashMap::new(),
                 theme: None,
@@ -2238,13 +2240,25 @@ impl Win32Backend {
         let horizontal = direction == ContainerDirection::Horizontal;
 
         // DX-006b: the container's uniform flow spacing and content inset.
-        // Unset values keep the historical behaviour (default 8 px gap,
-        // no inset).
+        // Top-level windows always default to AUTO_LAYOUT_GAP. Containers with
+        // flex-expanded children along the flow axis default to 0 gap (flexbox tiling).
+        let has_flex_children = parent_kind != Some(WidgetKind::Window)
+            && children.iter().any(|cid| {
+                if let Some(&(flex_w, flex_h)) = self.flex_sizes.get(cid) {
+                    if horizontal {
+                        flex_w.is_some()
+                    } else {
+                        flex_h.is_some()
+                    }
+                } else {
+                    false
+                }
+            });
         let gap = self
             .container_gaps
             .get(&parent_id)
             .copied()
-            .unwrap_or(AUTO_LAYOUT_GAP)
+            .unwrap_or(if has_flex_children { 0 } else { AUTO_LAYOUT_GAP })
             .max(0);
         let padding = self
             .container_paddings
@@ -2277,6 +2291,17 @@ impl Win32Backend {
                 continue;
             }
             let (mut width, mut height) = self.preferred_size(child_id)?;
+            if parent_kind != Some(WidgetKind::Window) {
+                if let Some(&(flex_w, flex_h)) = self.flex_sizes.get(&child_id) {
+                    if horizontal {
+                        if let Some(w) = flex_w {
+                            width = w;
+                        }
+                    } else if let Some(h) = flex_h {
+                        height = h;
+                    }
+                }
+            }
             let (min_width, min_height) = self
                 .min_sizes
                 .get(&child_id)
@@ -2781,11 +2806,10 @@ impl Win32Backend {
         // Nested containers need their own children laid out inside the size
         // they were just given.
         for (child_id, _) in &placements {
-            let nested_container = self
-                .widgets
-                .get(child_id)
-                .is_some_and(|widget| Self::is_layout_container(widget.kind));
-            if nested_container {
+            let child_kind = self.widgets.get(child_id).map(|widget| widget.kind);
+            if child_kind == Some(WidgetKind::Tabs) {
+                let _ = self.layout_tab_pages(*child_id);
+            } else if child_kind.is_some_and(Self::is_layout_container) {
                 self.reflow_children(*child_id)?;
             }
         }
@@ -8756,6 +8780,7 @@ impl Backend for Win32Backend {
         } else {
             self.explicit_sizes.remove(&widget_id);
         }
+        self.flex_sizes.remove(&widget_id);
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
         }
@@ -8768,8 +8793,8 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         width: i32,
         height: i32,
-        _expand_width: bool,
-        _expand_height: bool,
+        expand_width: bool,
+        expand_height: bool,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -8816,6 +8841,18 @@ impl Backend for Win32Backend {
                 if height > 0 { height } else { current_height },
             )
         };
+
+        if expand_width || expand_height {
+            self.flex_sizes.insert(
+                widget_id,
+                (
+                    expand_width.then_some(applied_width),
+                    expand_height.then_some(applied_height),
+                ),
+            );
+        } else {
+            self.flex_sizes.remove(&widget_id);
+        }
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
