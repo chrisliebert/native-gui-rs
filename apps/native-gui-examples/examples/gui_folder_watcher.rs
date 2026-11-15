@@ -95,6 +95,7 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             WidgetKind::Label,
             Some(&format!("Watching: {}", self.folder.display())),
         )?;
+        ui.set_min_size(folder_label, 480, 24)?;
         ui.attach(root, folder_label)?;
 
         let log = ui.create(WidgetKind::TextArea, None)?;
