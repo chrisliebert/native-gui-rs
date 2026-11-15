@@ -7786,6 +7786,10 @@ impl Backend for Win32Backend {
         unsafe {
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
+            if matches!(kind, WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label) {
+                let _ = InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::UpdateWindow(hwnd);
+            }
         }
         if kind == WidgetKind::Label {
             if let Some(state) = self.label_states.get(&widget_id) {
@@ -8434,45 +8438,48 @@ impl Backend for Win32Backend {
     }
 
     fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+        let (hwnd, kind) = {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::SelectedIndex)?;
+            (widget.hwnd, widget.kind)
         };
-        widget.ensure_property(WidgetProperty::SelectedIndex)?;
 
         self.widget_selected_indices.insert(widget_id, index);
-        if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
+        if kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
             // B-562: the report-mode control selects through item state.
 
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
-                list_view_select_index(widget.hwnd, index);
+                list_view_select_index(hwnd, index);
             }
-        } else if matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
+        } else if matches!(kind, WidgetKind::DataList | WidgetKind::ListView) {
             const LB_SETCURSEL: u32 = 0x0186;
 
             // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
                 SendMessageW(
-                    widget.hwnd,
+                    hwnd,
                     LB_SETCURSEL,
                     Some(WPARAM(index)),
                     Some(LPARAM(0)),
                 );
             }
         }
-        if widget.kind == WidgetKind::ComboBox {
+        if kind == WidgetKind::ComboBox {
             // SAFETY: The target HWND is live on the UI thread; synchronous CB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
                 SendMessageW(
-                    widget.hwnd,
+                    hwnd,
                     CB_SETCURSEL,
                     Some(WPARAM(index)),
                     Some(LPARAM(0)),
                 );
             }
         }
-        if widget.kind == WidgetKind::Tabs {
-            let tabs_hwnd = widget.hwnd;
+        if kind == WidgetKind::Tabs {
+            let tabs_hwnd = hwnd;
 
             // SAFETY: The target HWND is live on the UI thread; synchronous TCM_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
@@ -8489,11 +8496,11 @@ impl Backend for Win32Backend {
         }
         notify_win_event(
             EVENT_OBJECT_SELECTION,
-            widget.hwnd,
+            hwnd,
             OBJID_CLIENT.0,
             (index + 1) as i32,
         );
-        uia_notify_selection_changed(widget.hwnd);
+        uia_notify_selection_changed(hwnd);
         Ok(())
     }
 
@@ -8749,7 +8756,97 @@ impl Backend for Win32Backend {
         } else {
             self.explicit_sizes.remove(&widget_id);
         }
+        if widget.kind == WidgetKind::Tabs {
+            let _ = self.layout_tab_pages(widget_id);
+        }
         self.reflow_from(widget_id)?;
+        Ok(())
+    }
+
+    fn set_layout_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: i32,
+        height: i32,
+        _expand_width: bool,
+        _expand_height: bool,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
+        if width <= 0 && height <= 0 {
+            return Ok(());
+        }
+        if self.explicit_sizes.contains_key(&widget_id) {
+            return Ok(());
+        }
+
+        let (applied_width, applied_height) = if width > 0 && height > 0 {
+            if widget.kind == WidgetKind::Window {
+                let mut rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: width,
+                    bottom: height,
+                };
+
+                // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                unsafe {
+                    let style = WINDOW_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_STYLE) as u32);
+                    let ex_style =
+                        WINDOW_EX_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_EXSTYLE) as u32);
+                    let has_menu = !GetMenu(widget.hwnd).0.is_null();
+                    let _ = AdjustWindowRectEx(&mut rect, style, has_menu, ex_style);
+                }
+                (rect.right - rect.left, rect.bottom - rect.top)
+            } else {
+                (width, height)
+            }
+        } else {
+            let mut rect = RECT::default();
+            // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+            let _ = unsafe { GetWindowRect(widget.hwnd, &mut rect) };
+            let current_width = (rect.right - rect.left).max(1);
+            let current_height = (rect.bottom - rect.top).max(1);
+            (
+                if width > 0 { width } else { current_width },
+                if height > 0 { height } else { current_height },
+            )
+        };
+
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+        unsafe {
+            SetWindowPos(
+                widget.hwnd,
+                Some(HWND(null_mut())),
+                0,
+                0,
+                applied_width,
+                applied_height,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+
+        if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
+            state.width = applied_width;
+            let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
+            let rendered_w = to_wide(&rendered);
+            // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
+            unsafe {
+                SetWindowTextW(widget.hwnd, PCWSTR(rendered_w.as_ptr()))
+                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+            }
+            self.label_states.insert(widget_id, state);
+        }
+
+        if widget.kind == WidgetKind::Tabs {
+            let _ = self.layout_tab_pages(widget_id);
+        }
+
         Ok(())
     }
 
@@ -9537,6 +9634,33 @@ impl Backend for Win32Backend {
             self.explicit_positions.remove(&widget_id);
         }
         self.reflow_from(widget_id)?;
+        Ok(())
+    }
+
+    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
+        if self.explicit_positions.contains_key(&widget_id) {
+            return Ok(());
+        }
+
+        // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
+        unsafe {
+            SetWindowPos(
+                widget.hwnd,
+                Some(HWND(null_mut())),
+                x,
+                y,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
         Ok(())
     }
 
@@ -13586,8 +13710,8 @@ impl Win32Backend {
     /// Positions every page of a tab control inside its display area (below
     /// the tab strip). `Tabs` is not an automatic layout container, so pages
     /// are placed here instead of by `reflow_children`.
-    fn layout_tab_pages(&self, tabs_id: WidgetId) -> GuiResult<()> {
-        let Some(pages) = self.tab_pages.get(&tabs_id) else {
+    fn layout_tab_pages(&mut self, tabs_id: WidgetId) -> GuiResult<()> {
+        let Some(pages) = self.tab_pages.get(&tabs_id).cloned() else {
             return Ok(());
         };
         let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) else {
@@ -13609,7 +13733,7 @@ impl Win32Backend {
         let height = (client.bottom - inset - 2).max(1);
 
         for page_id in pages {
-            if let Some(widget) = self.widgets.get(page_id) {
+            if let Some(widget) = self.widgets.get(&page_id) {
                 // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
                 unsafe {
                     let _ = SetWindowPos(
@@ -13623,6 +13747,7 @@ impl Win32Backend {
                     );
                 }
             }
+            let _ = self.reflow_children(page_id);
         }
         Ok(())
     }
