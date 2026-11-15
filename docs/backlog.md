@@ -9241,3 +9241,32 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - `cargo test --test functional_flow`: 63 passed, 0 failed.
   - `git diff --check`: clean (0 whitespace/formatting errors).
 - **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable items remaining on Linux ($D_{\text{Linux}} = \emptyset$). Working tree clean.
+
+## Concurrent workstream dispatch (2026-11-14, Wave 196) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Linux Ubuntu aarch64 (`Linux yogacl 7.0.0-38-generic #38-Ubuntu SMP PREEMPT_DYNAMIC aarch64`, GTK4 4.22.4, Xvfb). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions:** clean working tree; clean backlog (`python scripts/check_backlog.py` 69 rows checked, 0 issues); repo hygiene matrix 30/30 PASS (`python scripts/check_all.py`).
+- **Rolling Drain Execution & Backlog Refresh:**
+  - Audited full live backlog table: 69 active rows evaluated across 16 open non-done items (0 claimed, 0 in-flight).
+  - Verified host dispatchability across all 16 remaining open backlog rows:
+    - 7 Windows Win32 host-gated items (`B-1493`, `B-1495`, `B-1496`, `B-1498`, `B-1503`, `B-1506`, `B-1508`) awaiting Windows runner execution via `scripts\capture_windows_screenshots.ps1` and `crates/native-gui-win32`.
+    - 2 Web & headless browser host-gated items (`B-1428`, `B-1486`) awaiting Node 22+, `wasm-bindgen`, and headless browser harness.
+    - 2 Benchmark hardware observer rig items (`B-777`, `B-1236`) awaiting dedicated benchmark rig with real display path and optical timing instrumentation.
+    - 2 Architecture hold / drag tracker items (`B-575`, `B-1047`) awaiting cross-backend native drag protocol landing.
+    - 1 Widget family slicing item (`B-1023`) held per B-823 lean plan rev 3.
+    - 1 Operator checkpoint item (`B-1148`) held for go-live Phase 1 monorepo split sign-off.
+    - 1 Normative contract RFC item (`B-1488`) held for capability degradation progression RFC revision to `docs/design/tui-and-wasm-screenshot-contract.md §8`.
+  - Confirmed 0 host-dispatchable items remaining on this Linux host ($D_{\text{Linux}} = \emptyset$). Zero rows are ready or scope-waiting for this host.
+- **Verification Gates (Repo-Wide & Platform Suite):**
+  - `python scripts/check_backlog.py`: 69 rows checked, 0 issue(s), 0 warning(s); archive 1372 rows (1356 done, 16 gated), 0 issue(s).
+  - `python scripts/check_all.py`: 30/30 check(s) passed cleanly.
+  - `python scripts/check_book.py`: 0 issue(s).
+  - `python scripts/audit_visual_glitches.py --lane linux`: 77 captures scanned, 0 glitches.
+  - `python scripts/visual_regression.py --lanes linux`: 77 compared, 77 passed, 0 failures.
+  - `python scripts/update_screenshot_gallery.py --verify`: PASS.
+  - `python scripts/update_book_screenshot_atlas.py --check`: PASS.
+  - `cargo test -p native-gui-mock`: 26 passed total (lib, animated_image, modal_loops, windowed_datagrid, doc-test).
+  - `cargo test -p native-gui-core --lib`: 451 passed, 0 failed.
+  - `cargo test --test functional_flow`: 63 passed, 0 failed.
+  - `git diff --check`: clean (0 whitespace/formatting errors).
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable items remaining on Linux ($D_{\text{Linux}} = \emptyset$). Working tree clean.
