@@ -110,7 +110,9 @@ pub enum WidgetKind {
     Image,
     DatePicker,
     LinkLabel,
+    #[cfg(feature = "widgets-data")]
     ListView,
+    #[cfg(feature = "widgets-data")]
     TreeView,
     SplitPane,
     FileChooserDialog,
@@ -128,7 +130,9 @@ pub enum WidgetKind {
     ComboBox,
     #[cfg(feature = "widgets-range")]
     ProgressBar,
+    #[cfg(feature = "widgets-data")]
     DataList,
+    #[cfg(feature = "widgets-data")]
     DataGrid,
     #[cfg(feature = "widgets-canvas")]
     Canvas,
@@ -174,7 +178,9 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Image,
     WidgetKind::DatePicker,
     WidgetKind::LinkLabel,
+    #[cfg(feature = "widgets-data")]
     WidgetKind::ListView,
+    #[cfg(feature = "widgets-data")]
     WidgetKind::TreeView,
     WidgetKind::SplitPane,
     WidgetKind::FileChooserDialog,
@@ -191,7 +197,9 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::ComboBox,
     #[cfg(feature = "widgets-range")]
     WidgetKind::ProgressBar,
+    #[cfg(feature = "widgets-data")]
     WidgetKind::DataList,
+    #[cfg(feature = "widgets-data")]
     WidgetKind::DataGrid,
     #[cfg(feature = "widgets-canvas")]
     WidgetKind::Canvas,
@@ -441,60 +449,98 @@ impl WidgetProperty {
             }
             #[cfg(not(feature = "widgets-range"))]
             WidgetProperty::Range | WidgetProperty::Step => &[],
-            #[cfg(feature = "widgets-choice")]
+            #[cfg(all(feature = "widgets-choice", feature = "widgets-data"))]
             WidgetProperty::SelectedIndex => &[
                 WidgetKind::Tabs,
                 WidgetKind::ComboBox,
                 WidgetKind::DataList,
                 WidgetKind::ListView,
             ],
-            #[cfg(not(feature = "widgets-choice"))]
+            #[cfg(all(feature = "widgets-choice", not(feature = "widgets-data")))]
+            WidgetProperty::SelectedIndex => &[
+                WidgetKind::Tabs,
+                WidgetKind::ComboBox,
+            ],
+            #[cfg(all(not(feature = "widgets-choice"), feature = "widgets-data"))]
             WidgetProperty::SelectedIndex => &[
                 WidgetKind::Tabs,
                 WidgetKind::DataList,
                 WidgetKind::ListView,
             ],
+            #[cfg(all(not(feature = "widgets-choice"), not(feature = "widgets-data")))]
+            WidgetProperty::SelectedIndex => &[
+                WidgetKind::Tabs,
+            ],
             WidgetProperty::TabItems => &[WidgetKind::Tabs],
-            #[cfg(feature = "widgets-choice")]
+            #[cfg(all(feature = "widgets-choice", feature = "widgets-data"))]
             WidgetProperty::SelectedIndices => &[
                 WidgetKind::ListView,
                 WidgetKind::DataList,
                 WidgetKind::TreeView,
                 WidgetKind::MultiSelect,
             ],
-            #[cfg(not(feature = "widgets-choice"))]
+            #[cfg(all(feature = "widgets-choice", not(feature = "widgets-data")))]
+            WidgetProperty::SelectedIndices => &[
+                WidgetKind::MultiSelect,
+            ],
+            #[cfg(all(not(feature = "widgets-choice"), feature = "widgets-data"))]
             WidgetProperty::SelectedIndices => &[
                 WidgetKind::ListView,
                 WidgetKind::DataList,
                 WidgetKind::TreeView,
             ],
+            #[cfg(all(not(feature = "widgets-choice"), not(feature = "widgets-data")))]
+            WidgetProperty::SelectedIndices => &[],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::RowDrag => &[
                 WidgetKind::ListView,
                 WidgetKind::DataList,
                 WidgetKind::DataGrid,
                 WidgetKind::TreeView,
             ],
-            #[cfg(feature = "widgets-choice")]
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::RowDrag => &[],
+            #[cfg(all(feature = "widgets-choice", feature = "widgets-data"))]
             WidgetProperty::DataListItems => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
                 WidgetKind::MultiSelect,
             ],
-            #[cfg(not(feature = "widgets-choice"))]
+            #[cfg(all(feature = "widgets-choice", not(feature = "widgets-data")))]
+            WidgetProperty::DataListItems => &[
+                WidgetKind::MultiSelect,
+            ],
+            #[cfg(all(not(feature = "widgets-choice"), feature = "widgets-data"))]
             WidgetProperty::DataListItems => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
             ],
+            #[cfg(all(not(feature = "widgets-choice"), not(feature = "widgets-data")))]
+            WidgetProperty::DataListItems => &[],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::ListViewColumns | WidgetProperty::ListViewRows => {
                 &[WidgetKind::ListView]
             }
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::ListViewColumns | WidgetProperty::ListViewRows => &[],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::DataGridRows
             | WidgetProperty::DataGridModel
             | WidgetProperty::DataGridRowHeight
             | WidgetProperty::DataGridColWidth
             | WidgetProperty::DataGridFrozenPanes
             | WidgetProperty::DataGridSelection => &[WidgetKind::DataGrid],
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::DataGridRows
+            | WidgetProperty::DataGridModel
+            | WidgetProperty::DataGridRowHeight
+            | WidgetProperty::DataGridColWidth
+            | WidgetProperty::DataGridFrozenPanes
+            | WidgetProperty::DataGridSelection => &[],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::TreeItems => &[WidgetKind::TreeView],
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::TreeItems => &[],
             WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
             #[cfg(feature = "widgets-media")]
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
@@ -540,6 +586,7 @@ impl WidgetProperty {
             WidgetProperty::DrawDemoCube => &[WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas],
             #[cfg(not(feature = "widgets-canvas"))]
             WidgetProperty::DrawDemoCube => &[],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
@@ -548,17 +595,29 @@ impl WidgetProperty {
                 WidgetKind::TextArea,
                 WidgetKind::Label,
             ],
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
+                WidgetKind::TextInput,
+                WidgetKind::TextArea,
+                WidgetKind::Label,
+            ],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::KeyedRows | WidgetProperty::VisibleAnchor => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
                 WidgetKind::DataGrid,
             ],
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::KeyedRows | WidgetProperty::VisibleAnchor => &[],
+            #[cfg(feature = "widgets-data")]
             WidgetProperty::ClearSelection => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
                 WidgetKind::DataGrid,
                 WidgetKind::TreeView,
             ],
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::ClearSelection => &[],
             WidgetProperty::CalendarDates
             | WidgetProperty::CalendarBounds
             | WidgetProperty::CalendarFirstDayOfWeek
@@ -3030,7 +3089,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Image,
         WidgetKind::DatePicker,
         WidgetKind::LinkLabel,
+        #[cfg(feature = "widgets-data")]
         WidgetKind::ListView,
+        #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView,
         WidgetKind::SplitPane,
         WidgetKind::FileChooserDialog,
@@ -3045,7 +3106,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::ComboBox,
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar,
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataList,
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataGrid,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas,
@@ -3128,6 +3191,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn widget_spec_builder_sets_data_items() {
         let list_spec = WidgetSpec::new(WidgetId(10), WidgetKind::DataList)
             .with_data_list_items(vec!["A".to_owned(), "B".to_owned()]);
@@ -3163,6 +3227,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn widget_spec_builder_sets_list_columns_and_rows() {
         let spec = WidgetSpec::new(WidgetId(12), WidgetKind::ListView)
             .with_list_columns(vec![ColumnSpec::new("Name"), ColumnSpec::new("Size")])
@@ -3294,7 +3359,9 @@ mod tests {
         assert!(list.contains(&WidgetKind::Image));
         assert!(list.contains(&WidgetKind::DatePicker));
         assert!(list.contains(&WidgetKind::LinkLabel));
+        #[cfg(feature = "widgets-data")]
         assert!(list.contains(&WidgetKind::ListView));
+        #[cfg(feature = "widgets-data")]
         assert!(list.contains(&WidgetKind::TreeView));
         assert!(list.contains(&WidgetKind::SplitPane));
         assert!(list.contains(&WidgetKind::FileChooserDialog));
@@ -3308,7 +3375,9 @@ mod tests {
         assert!(list.contains(&WidgetKind::ComboBox));
         #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::ProgressBar));
+        #[cfg(feature = "widgets-data")]
         assert!(list.contains(&WidgetKind::DataList));
+        #[cfg(feature = "widgets-data")]
         assert!(list.contains(&WidgetKind::DataGrid));
         #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::Canvas));

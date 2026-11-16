@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "widgets-range", feature = "widgets-choice"))]
+    #[cfg(all(feature = "widgets-range", feature = "widgets-choice", feature = "widgets-data"))]
     fn writers_write_once_then_skip_unchanged_values() {
         let (mut ui, mut bindings) = fixture();
         let window = ui.create(WidgetKind::Window, Some("W")).unwrap();
@@ -254,6 +254,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn rows_compare_by_content_not_identity() {
         let (mut ui, mut bindings) = fixture();
         let list = ui.create(WidgetKind::DataList, None).unwrap();
@@ -269,6 +270,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn clear_forces_a_full_rewrite_and_resets_counters() {
         let (mut ui, mut bindings) = fixture();
         let label = ui.create(WidgetKind::Label, Some("")).unwrap();
