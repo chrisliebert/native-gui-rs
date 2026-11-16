@@ -7341,10 +7341,10 @@ impl MacosBackend {
     /// shadow. A verification hook for native contract tests (B-654);
     /// `None` for other widgets.
     #[doc(hidden)]
+    #[allow(unused_unsafe)]
     pub fn native_has_boundary(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match entry.kind {
                 #[cfg(feature = "widgets-data")]
@@ -7381,13 +7381,14 @@ impl MacosBackend {
     #[doc(hidden)]
     pub fn native_link_styled(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         #[cfg(feature = "widgets-text")]
         {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
         }
         #[cfg(not(feature = "widgets-text"))]
         {
+            let _ = entry;
             None
         }
     }
@@ -7823,7 +7824,6 @@ impl MacosBackend {
             return;
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -9923,6 +9923,7 @@ impl MacosBackend {
     }
 
     /// Inserts committed text through the target control's editing path (`insertText:`).
+    #[allow(unused_unsafe)]
     pub fn insert_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         if text.contains('\0') {
             return Err(GuiError::Backend(
@@ -9934,7 +9935,6 @@ impl MacosBackend {
             (entry.view, entry.kind)
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 #[cfg(feature = "widgets-text")]
@@ -11391,7 +11391,6 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -11509,6 +11508,7 @@ impl Backend for MacosBackend {
         }
     }
 
+    #[allow(unused_unsafe)]
     fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
@@ -11521,7 +11521,6 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::TextSelection)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 #[cfg(feature = "widgets-text")]
@@ -11801,7 +11800,6 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::Step)?;
         #[cfg(feature = "widgets-range")]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 WidgetKind::Slider => {
@@ -11826,7 +11824,6 @@ impl Backend for MacosBackend {
         let _ = (view, index);
         #[cfg(any(feature = "widgets-choice", feature = "widgets-containers", feature = "widgets-data"))]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 #[cfg(feature = "widgets-choice")]
@@ -14273,7 +14270,6 @@ impl Backend for MacosBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        #[allow(unused_unsafe)]
         unsafe {
             match entry.kind {
                 WidgetKind::TextInput | WidgetKind::Label => {
