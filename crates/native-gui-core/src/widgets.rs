@@ -113,6 +113,7 @@ pub enum WidgetKind {
     Image,
     #[cfg(feature = "widgets-pickers")]
     DatePicker,
+    #[cfg(feature = "widgets-text")]
     LinkLabel,
     #[cfg(feature = "widgets-data")]
     ListView,
@@ -124,7 +125,9 @@ pub enum WidgetKind {
     FileChooserDialog,
     #[cfg(feature = "widgets-containers")]
     AlertDialog,
+    #[cfg(feature = "widgets-text")]
     TextInput,
+    #[cfg(feature = "widgets-text")]
     TextArea,
     #[cfg(feature = "widgets-canvas")]
     VulkanCanvas,
@@ -159,6 +162,7 @@ pub enum WidgetKind {
     #[cfg(feature = "widgets-pickers")]
     Calendar,
     /// Editable text widget with styled runs (MD-003a, B-795).
+    #[cfg(feature = "widgets-text")]
     RichText,
     /// Multiple selection choice list or dropdown.
     #[cfg(feature = "widgets-choice")]
