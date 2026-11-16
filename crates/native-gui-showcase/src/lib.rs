@@ -791,7 +791,10 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(entries, 390, 210)?;
     #[cfg(feature = "widgets-data")]
     ui.set_selected_index(entries, 15)?;
+    #[cfg(feature = "widgets-chrome")]
     let preview = child(ui, root, WidgetKind::GroupBox, Some("Preview"))?;
+    #[cfg(not(feature = "widgets-chrome"))]
+    let preview = child(ui, root, WidgetKind::Container, Some("Preview"))?;
     ui.set_position(preview, 20, 285)?;
     ui.set_size(preview, 620, 165)?;
     let preview_button = child(ui, preview, WidgetKind::Button, Some("Preview text"))?;
@@ -2404,7 +2407,10 @@ fn scene_preferences<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_preferences").unwrap(), Some((640, 540)))?;
     ui.set_container_padding(root, 20)?;
     ui.set_container_gap(root, 10)?;
+    #[cfg(feature = "widgets-chrome")]
     let tabs = child(ui, root, WidgetKind::Tabs, None)?;
+    #[cfg(not(feature = "widgets-chrome"))]
+    let tabs = child(ui, root, WidgetKind::Container, None)?;
     ui.set_min_size(tabs, 600, 300)?;
     ui.set_flex_grow(tabs, 1.0)?;
     let general = column(ui, tabs)?;
@@ -3227,7 +3233,10 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 92, 30)?;
     }
+    #[cfg(feature = "widgets-chrome")]
     let tabs = child(ui, root, WidgetKind::Tabs, None)?;
+    #[cfg(not(feature = "widgets-chrome"))]
+    let tabs = child(ui, root, WidgetKind::Container, None)?;
     ui.set_min_size(tabs, 0, 120)?;
     let design_page = column(ui, tabs)?;
     let split = row(ui, design_page)?;
@@ -4183,7 +4192,10 @@ fn scene_multi_state_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_multi_state_tabs").unwrap(),
         Some((560, 320)),
     )?;
+    #[cfg(feature = "widgets-chrome")]
     let tabs = child(ui, root, WidgetKind::Tabs, None)?;
+    #[cfg(not(feature = "widgets-chrome"))]
+    let tabs = child(ui, root, WidgetKind::Container, None)?;
     ui.set_min_size(tabs, 520, 260)?;
     let general = column(ui, tabs)?;
     child(
@@ -4486,6 +4498,7 @@ fn scene_dialog_confirm<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+    #[cfg(feature = "widgets-chrome")]
     use native_gui_core::AlertLevel;
     let (window, container) = frame(
         ui,
@@ -4493,15 +4506,28 @@ fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some((420, 200)),
     )?;
     ui.set_container_gap(container, 10)?;
-    let info = ui.create(WidgetKind::AlertDialog, Some("This is an info message"))?;
-    let warning = ui.create(WidgetKind::AlertDialog, Some("This is a warning message"))?;
-    let error = ui.create(WidgetKind::AlertDialog, Some("This is an error message"))?;
-    ui.set_alert_level(info, AlertLevel::Info)?;
-    ui.set_alert_level(warning, AlertLevel::Warning)?;
-    ui.set_alert_level(error, AlertLevel::Error)?;
-    attach(ui, container, info)?;
-    attach(ui, container, warning)?;
-    attach(ui, container, error)?;
+    #[cfg(feature = "widgets-chrome")]
+    {
+        let info = ui.create(WidgetKind::AlertDialog, Some("This is an info message"))?;
+        let warning = ui.create(WidgetKind::AlertDialog, Some("This is a warning message"))?;
+        let error = ui.create(WidgetKind::AlertDialog, Some("This is an error message"))?;
+        ui.set_alert_level(info, AlertLevel::Info)?;
+        ui.set_alert_level(warning, AlertLevel::Warning)?;
+        ui.set_alert_level(error, AlertLevel::Error)?;
+        attach(ui, container, info)?;
+        attach(ui, container, warning)?;
+        attach(ui, container, error)?;
+    }
+    #[cfg(not(feature = "widgets-chrome"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[AlertDialog widget requires the widgets-chrome feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -4901,7 +4927,10 @@ fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 fn scene_group_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_group_box").unwrap())?;
     ui.set_size(window, 380, 180)?;
+    #[cfg(feature = "widgets-chrome")]
     let group = ui.create(WidgetKind::GroupBox, Some("Settings"))?;
+    #[cfg(not(feature = "widgets-chrome"))]
+    let group = ui.create(WidgetKind::Container, Some("Settings"))?;
     ui.set_container_direction(group, ContainerDirection::Vertical)?;
     #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable feature"))?;
@@ -5114,10 +5143,13 @@ fn scene_separator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some((400, 160)),
     )?;
     let top = ui.create(WidgetKind::Label, Some("Above"))?;
-    let separator = ui.create(WidgetKind::Separator, None)?;
-    let bottom = ui.create(WidgetKind::Label, Some("Below"))?;
     attach(ui, container, top)?;
-    attach(ui, container, separator)?;
+    #[cfg(feature = "widgets-chrome")]
+    {
+        let separator = ui.create(WidgetKind::Separator, None)?;
+        attach(ui, container, separator)?;
+    }
+    let bottom = ui.create(WidgetKind::Label, Some("Below"))?;
     attach(ui, container, bottom)?;
     Ok(window)
 }
@@ -5182,20 +5214,33 @@ fn scene_split_pane<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_split_pane").unwrap(),
         Some((480, 280)),
     )?;
-    let split = ui.create(WidgetKind::SplitPane, None)?;
-    attach(ui, container, split)?;
-    ui.set_flex_grow(container, 1.0)?;
-    ui.set_min_size(split, 480, 240)?;
-    ui.set_flex_grow(split, 1.0)?;
-    ui.set_container_direction(split, ContainerDirection::Horizontal)?;
-    let left = ui.create(WidgetKind::Label, Some("Left pane"))?;
-    let right = ui.create(WidgetKind::Label, Some("Right pane"))?;
-    attach(ui, split, left)?;
-    attach(ui, split, right)?;
-    ui.set_flex_grow(left, 1.0)?;
-    ui.set_flex_grow(right, 1.0)?;
-    ui.set_background_color(left, Color::rgb(232, 244, 255))?;
-    ui.set_background_color(right, Color::rgb(246, 239, 255))?;
+    #[cfg(feature = "widgets-chrome")]
+    {
+        let split = ui.create(WidgetKind::SplitPane, None)?;
+        attach(ui, container, split)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_min_size(split, 480, 240)?;
+        ui.set_flex_grow(split, 1.0)?;
+        ui.set_container_direction(split, ContainerDirection::Horizontal)?;
+        let left = ui.create(WidgetKind::Label, Some("Left pane"))?;
+        let right = ui.create(WidgetKind::Label, Some("Right pane"))?;
+        attach(ui, split, left)?;
+        attach(ui, split, right)?;
+        ui.set_flex_grow(left, 1.0)?;
+        ui.set_flex_grow(right, 1.0)?;
+        ui.set_background_color(left, Color::rgb(232, 244, 255))?;
+        ui.set_background_color(right, Color::rgb(246, 239, 255))?;
+    }
+    #[cfg(not(feature = "widgets-chrome"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[SplitPane widget requires the widgets-chrome feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -5205,20 +5250,33 @@ fn scene_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_padding(container, 16)?;
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
-    let tabs = ui.create(WidgetKind::Tabs, None)?;
-    let tab_one = ui.create(WidgetKind::Label, Some("Tab one content"))?;
-    let tab_two = ui.create(WidgetKind::Label, Some("Tab two content"))?;
     attach(ui, window, container)?;
-    attach(ui, container, tabs)?;
     ui.set_flex_grow(container, 1.0)?;
-    attach(ui, tabs, tab_one)?;
-    attach(ui, tabs, tab_two)?;
-    ui.set_min_size(tabs, 480, 240)?;
-    ui.set_flex_grow(tabs, 1.0)?;
-    ui.set_background_color(tab_one, Color::rgb(232, 244, 255))?;
-    ui.set_background_color(tab_two, Color::rgb(246, 239, 255))?;
-    ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])?;
-    ui.set_selected_index(tabs, 0)?;
+    #[cfg(feature = "widgets-chrome")]
+    {
+        let tabs = ui.create(WidgetKind::Tabs, None)?;
+        let tab_one = ui.create(WidgetKind::Label, Some("Tab one content"))?;
+        let tab_two = ui.create(WidgetKind::Label, Some("Tab two content"))?;
+        attach(ui, container, tabs)?;
+        attach(ui, tabs, tab_one)?;
+        attach(ui, tabs, tab_two)?;
+        ui.set_min_size(tabs, 480, 240)?;
+        ui.set_flex_grow(tabs, 1.0)?;
+        ui.set_background_color(tab_one, Color::rgb(232, 244, 255))?;
+        ui.set_background_color(tab_two, Color::rgb(246, 239, 255))?;
+        ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])?;
+        ui.set_selected_index(tabs, 0)?;
+    }
+    #[cfg(not(feature = "widgets-chrome"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[Tabs widget requires the widgets-chrome feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
