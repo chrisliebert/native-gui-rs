@@ -557,7 +557,9 @@ impl MockBackend {
             WidgetKind::Button => ((text_w + 24).max(64), 32),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (text_w + 24, 24),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => (160, 32),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea | WidgetKind::RichText => (240, 96),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => (120, 32),
@@ -2203,9 +2205,19 @@ impl Backend for MockBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let supported = match operation {
-            Operation::Click => matches!(spec.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+            Operation::Click => {
+                #[cfg(feature = "widgets-text")]
+                let is_link = spec.kind == WidgetKind::LinkLabel;
+                #[cfg(not(feature = "widgets-text"))]
+                let is_link = false;
+                spec.kind == WidgetKind::Button || is_link
+            }
             Operation::TypeText => {
-                matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                #[cfg(feature = "widgets-text")]
+                let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                #[cfg(not(feature = "widgets-text"))]
+                let is_text = false;
+                is_text
             }
             #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
@@ -2233,7 +2245,11 @@ impl Backend for MockBackend {
     fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         match self.e2e_capability(widget_id, crate::e2e::Operation::Click)? {
             crate::e2e::Capability::Supported { .. } => {
-                if self.created[&widget_id].kind == WidgetKind::LinkLabel {
+                #[cfg(feature = "widgets-text")]
+                let is_link = self.created[&widget_id].kind == WidgetKind::LinkLabel;
+                #[cfg(not(feature = "widgets-text"))]
+                let is_link = false;
+                if is_link {
                     let url = self.created[&widget_id]
                         .link_url
                         .clone()
@@ -3864,7 +3880,9 @@ impl Backend for MockBackend {
             .unwrap_or_else(|| match spec.kind {
                 WidgetKind::Window => (800, 600),
                 WidgetKind::Button => (100, 32),
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput => (160, 28),
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea | WidgetKind::RichText => (240, 120),
                 WidgetKind::Label => (120, 24),
                 #[cfg(feature = "widgets-range")]
@@ -3935,10 +3953,14 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        Ok(matches!(
+        #[cfg(feature = "widgets-text")]
+        let is_text = matches!(
             spec.kind,
             WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
-        ))
+        );
+        #[cfg(not(feature = "widgets-text"))]
+        let is_text = false;
+        Ok(is_text)
     }
 
     fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
@@ -4153,19 +4175,22 @@ mod tests {
         let mut backend = MockBackend::default();
 
         // 1. Text input & text area: set_text is silent
-        let text_input = WidgetId(101);
-        backend
-            .create_widget(&WidgetSpec::new(text_input, WidgetKind::TextInput))
-            .unwrap();
-        backend.set_text(text_input, "initial").unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-text")]
+        {
+            let text_input = WidgetId(101);
+            backend
+                .create_widget(&WidgetSpec::new(text_input, WidgetKind::TextInput))
+                .unwrap();
+            backend.set_text(text_input, "initial").unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
 
-        let text_area = WidgetId(102);
-        backend
-            .create_widget(&WidgetSpec::new(text_area, WidgetKind::TextArea))
-            .unwrap();
-        backend.set_text(text_area, "multiline content").unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+            let text_area = WidgetId(102);
+            backend
+                .create_widget(&WidgetSpec::new(text_area, WidgetKind::TextArea))
+                .unwrap();
+            backend.set_text(text_area, "multiline content").unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         // 2. Numeric / value widgets: set_value is silent
         #[cfg(feature = "widgets-range")]
@@ -4249,12 +4274,15 @@ mod tests {
             assert_eq!(backend.poll_event().unwrap(), None);
         }
 
-        let link = WidgetId(502);
-        backend
-            .create_widget(&WidgetSpec::new(link, WidgetKind::LinkLabel))
-            .unwrap();
-        backend.set_link_url(link, "https://example.com").unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-text")]
+        {
+            let link = WidgetId(502);
+            backend
+                .create_widget(&WidgetSpec::new(link, WidgetKind::LinkLabel))
+                .unwrap();
+            backend.set_link_url(link, "https://example.com").unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
     }
 
     #[test]
@@ -4275,10 +4303,10 @@ mod tests {
         let input1 = WidgetId(602);
         let input2 = WidgetId(603);
         backend
-            .create_widget(&WidgetSpec::new(input1, WidgetKind::TextInput))
+            .create_widget(&WidgetSpec::new(input1, WidgetKind::Button))
             .unwrap();
         backend
-            .create_widget(&WidgetSpec::new(input2, WidgetKind::TextInput))
+            .create_widget(&WidgetSpec::new(input2, WidgetKind::Button))
             .unwrap();
 
         backend.set_focus(input1).unwrap();

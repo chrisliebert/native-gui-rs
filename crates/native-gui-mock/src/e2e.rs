@@ -249,13 +249,18 @@ impl MockBackend {
             WidgetKind::Container
                 | WidgetKind::ListView
                 | WidgetKind::TreeView
-                | WidgetKind::TextArea
                 | WidgetKind::DataGrid
         ) {
             let row_offset = (delta_y.round() as i32).max(0) as usize;
             self.scroll_anchors.insert(widget_id, row_offset);
             Ok(())
         } else {
+            #[cfg(feature = "widgets-text")]
+            if spec.kind == WidgetKind::TextArea {
+                let row_offset = (delta_y.round() as i32).max(0) as usize;
+                self.scroll_anchors.insert(widget_id, row_offset);
+                return Ok(());
+            }
             Err(GuiError::UnsupportedWidget("e2e.scroll"))
         }
     }
@@ -795,7 +800,9 @@ impl RasterCanvas<'_> {
         } else {
             match spec.kind {
                 WidgetKind::Button => [66, 133, 244, 255],
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::LinkLabel => [240, 244, 255, 255],
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput | WidgetKind::TextArea => [255, 255, 255, 255],
                 #[cfg(feature = "widgets-choice")]
                 WidgetKind::Checkbox | WidgetKind::RadioButton => [245, 245, 245, 255],
@@ -815,6 +822,7 @@ impl RasterCanvas<'_> {
 
         let border_color = match spec.kind {
             WidgetKind::Button => [40, 100, 200, 255],
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput | WidgetKind::TextArea => [180, 184, 192, 255],
             _ => [170, 175, 185, 255],
         };
@@ -837,6 +845,7 @@ impl RasterCanvas<'_> {
         if let Some(text) = &spec.text {
             let text_color = match spec.kind {
                 WidgetKind::Button => [255, 255, 255, 255],
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::LinkLabel => [25, 103, 210, 255],
                 _ => [40, 44, 52, 255],
             };
@@ -956,16 +965,31 @@ impl<B: E2eBackend, H> Driver<B, H> {
         let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
         if is_mock {
             let supported = match operation {
-                Operation::Click => matches!(spec.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+                Operation::Click => {
+                    #[cfg(feature = "widgets-text")]
+                    let is_link = spec.kind == WidgetKind::LinkLabel;
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_link = false;
+                    spec.kind == WidgetKind::Button || is_link
+                }
                 Operation::TypeText => {
-                    matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                    #[cfg(feature = "widgets-text")]
+                    let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_text = false;
+                    is_text
                 }
                 Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
                 Operation::Text => true,
                 Operation::Press => {
-                    matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                    #[cfg(feature = "widgets-text")]
+                    let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_text = false;
+                    is_text
                 }
                 Operation::Select => match spec.kind {
+                    #[cfg(feature = "widgets-text")]
                     WidgetKind::TextInput | WidgetKind::TextArea => true,
                     #[cfg(feature = "widgets-containers")]
                     WidgetKind::Tabs => true,
@@ -992,7 +1016,9 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     }
                 }
                 Operation::Scroll => match spec.kind {
-                    WidgetKind::Container | WidgetKind::TextArea => true,
+                    WidgetKind::Container => true,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextArea => true,
                     #[cfg(feature = "widgets-data")]
                     WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => true,
                     _ => false,
