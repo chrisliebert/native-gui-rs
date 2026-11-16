@@ -110,16 +110,20 @@ use windows::Win32::UI::Controls::{
     HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, MCM_GETCURSEL, MCM_SETCURSEL,
     MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE, MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMHDR,
     NMSELCHANGE, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
-    ODT_BUTTON, ODT_STATIC, TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN,
+    ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN,
     TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN,
-    TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS,
+    TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS,
     TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
     TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TCIF_TEXT, TCITEMW, TCM_DELETEITEM,
     TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW,
-    TCN_SELCHANGE, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
+    TCN_SELCHANGE, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
     TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
-    UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS,
-    UDS_SETBUDDYINT, UPDOWN_CLASSW,
+};
+#[cfg(feature = "widgets-range")]
+use windows::Win32::UI::Controls::{
+    TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBS_HORZ, TRACKBAR_CLASSW, UDM_SETBUDDY,
+    UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT,
+    UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
@@ -152,9 +156,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
-    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON, BS_GROUPBOX,
+    BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON, BS_GROUPBOX,
     BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
-    ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
+    ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
     GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES,
     IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
     MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
@@ -167,6 +171,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_ALERT,
 };
+#[cfg(feature = "widgets-range")]
+use windows::Win32::UI::WindowsAndMessaging::ES_NUMBER;
 
 use native_gui_core::access::{AccessibilityState, AccessibleAction, AccessibleRole};
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
@@ -214,6 +220,7 @@ const TAB_STRIP_FALLBACK_INSET: i32 = 26;
 /// `CBS_DROPDOWNLIST` from the Win32 combo-box style set: a closed selection
 /// box with a drop-down arrow. The default `CBS_SIMPLE` style shown by a bare
 /// `COMBOBOX` window permanently expands the option list below the control.
+#[cfg(feature = "widgets-choice")]
 const CBS_DROPDOWNLIST: u32 = 0x0003;
 
 /// `CBS_DROPDOWN` from the Win32 combo-box style set: an editable text box
@@ -222,8 +229,10 @@ const CBS_DROPDOWNLIST: u32 = 0x0003;
 const CBS_DROPDOWN: u32 = 0x0002;
 
 /// `CB_SETCURSEL` selects an item without sending `CBN_SELCHANGE`.
+#[cfg(feature = "widgets-choice")]
 const CB_SETCURSEL: u32 = 0x014E;
 
+#[cfg(feature = "widgets-range")]
 fn parse_progress_percent(spec: &WidgetSpec) -> i32 {
     let Some(text) = &spec.text else {
         return 0;
@@ -251,6 +260,7 @@ fn parse_progress_percent(spec: &WidgetSpec) -> i32 {
     0
 }
 
+#[cfg(feature = "widgets-choice")]
 fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
     if let Some(text) = &spec.text {
         let items: Vec<String> = text
@@ -651,11 +661,13 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
 const SS_NOPREFIX: u32 = 0x0000_0080;
 
 fn is_button_class_control(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-choice")]
+    if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
-            | WidgetKind::Checkbox
-            | WidgetKind::RadioButton
             | WidgetKind::GroupBox
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
@@ -776,8 +788,11 @@ fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
         .join("\n")
 }
 
+#[cfg(feature = "widgets-choice")]
 const BM_GETCHECK: u32 = 0x00F0;
+#[cfg(feature = "widgets-choice")]
 const BST_UNCHECKED: usize = 0;
+#[cfg(feature = "widgets-choice")]
 const BST_CHECKED: usize = 1;
 /// `SS_ETCHEDHORZ`: horizontal etched rule used for separators.
 const SS_ETCHEDHORZ: WINDOW_STYLE = WINDOW_STYLE(0x0000_0010);
@@ -2139,6 +2154,7 @@ impl Win32Backend {
         match kind {
             WidgetKind::Window => (640, 480),
             WidgetKind::Button => (96, 40),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton => (180, 28),
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => (240, 32),
@@ -2163,8 +2179,11 @@ impl Win32Backend {
             WidgetKind::RichText => (320, 160),
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => (640, 480),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => (160, 28),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => (200, 32),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::MultiSelect => (200, 120),
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => (240, 24),
@@ -2209,6 +2228,7 @@ impl Win32Backend {
         let (pad_x, pad_y) = match widget.kind {
             WidgetKind::Label | WidgetKind::LinkLabel | WidgetKind::AlertDialog => (10, 10),
             WidgetKind::Button | WidgetKind::FileChooserDialog => (30, 18),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (30, 10),
             _ => return (width, height),
         };
@@ -6688,39 +6708,52 @@ impl Backend for Win32Backend {
     }
 
     fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
-        const BST_CHECKED: isize = 1;
-        if let Ok(handle) = Backend::native_handle(self, widget_id) {
-            let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
-            // SAFETY: `hwnd` is the live native handle of a check-state widget this backend registered on the UI thread, and `BM_GETCHECK` is a synchronous read whose input and output are scalars.
-            unsafe {
-                let state = SendMessageW(hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
-                return Ok(Some(state.0 == BST_CHECKED));
+        #[cfg(feature = "widgets-choice")]
+        {
+            use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+            use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
+            const BST_CHECKED: isize = 1;
+            if let Ok(handle) = Backend::native_handle(self, widget_id) {
+                let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
+                // SAFETY: `hwnd` is the live native handle of a check-state widget this backend registered on the UI thread, and `BM_GETCHECK` is a synchronous read whose input and output are scalars.
+                unsafe {
+                    let state = SendMessageW(hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                    return Ok(Some(state.0 == BST_CHECKED));
+                }
             }
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = widget_id;
         }
         Ok(None)
     }
 
     fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_CLICK, BM_SETCHECK};
+        use windows::Win32::UI::WindowsAndMessaging::BM_CLICK;
+        #[cfg(feature = "widgets-choice")]
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_SETCHECK};
+        #[cfg(not(feature = "widgets-choice"))]
+        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+        #[cfg(feature = "widgets-choice")]
         const BST_CHECKED: usize = 1;
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             // SAFETY: `hwnd` is the live native handle of the widget looked up in `self.widgets` just below; the button messages are synchronous and send scalar values only, and any `BM_CLICK` notification they raise re-enters this backend through its own pump.
             unsafe {
-                if let Some(spec) = self.widgets.get(&widget_id) {
-                    if spec.kind == WidgetKind::Checkbox {
+                if let Some(_spec) = self.widgets.get(&widget_id) {
+                    #[cfg(feature = "widgets-choice")]
+                    if _spec.kind == WidgetKind::Checkbox {
                         SendMessageW(
                             hwnd,
                             BM_SETCHECK,
                             Some(WPARAM(BST_CHECKED)),
                             Some(LPARAM(0)),
                         );
-                    } else {
-                        SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
+                        return Ok(true);
                     }
+                    SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
                     return Ok(true);
                 }
             }
@@ -6882,6 +6915,7 @@ impl Backend for Win32Backend {
                         button_height,
                     )
                 }
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::RadioButton => (
                     w!("BUTTON"),
                     WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_AUTORADIOBUTTON as u32),
@@ -7069,6 +7103,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::Checkbox => (
                     w!("BUTTON"),
                     WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_AUTOCHECKBOX as u32),
@@ -7078,6 +7113,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => (
                     w!("COMBOBOX"),
                     WS_CHILD
@@ -7091,6 +7127,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::MultiSelect => {
                     const LBS_MULTIPLESEL: u32 = 0x0008;
                     (
@@ -7333,9 +7370,11 @@ impl Backend for Win32Backend {
                 self.container_paddings.insert(spec.id, padding.max(0));
             }
 
+            #[cfg(feature = "widgets-choice")]
             if spec.kind == WidgetKind::ComboBox {
                 populate_combo_box(hwnd, spec);
             }
+            #[cfg(feature = "widgets-choice")]
             if spec.kind == WidgetKind::MultiSelect {
                 let items = combo_box_options(spec);
                 set_data_list_items(hwnd, &items);
@@ -8674,22 +8713,31 @@ impl Backend for Win32Backend {
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::Checked)?;
+        #[cfg(feature = "widgets-choice")]
+        {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::Checked)?;
 
-        // SAFETY: The target HWND is live on the UI thread; synchronous BM_SETCHECK parameters obey that control message's ABI and pointed-to inputs remain live through the call.
-        unsafe {
-            let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
-            SendMessageW(
-                widget.hwnd,
-                BM_SETCHECK,
-                Some(WPARAM(state)),
-                Some(LPARAM(0)),
-            );
+            // SAFETY: The target HWND is live on the UI thread; synchronous BM_SETCHECK parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+            unsafe {
+                use windows::Win32::UI::WindowsAndMessaging::BM_SETCHECK;
+                let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
+                SendMessageW(
+                    widget.hwnd,
+                    BM_SETCHECK,
+                    Some(WPARAM(state)),
+                    Some(LPARAM(0)),
+                );
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = (widget_id, checked);
+            Err(GuiError::UnsupportedWidget("set_checked"))
+        }
     }
 
     fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
@@ -8734,6 +8782,7 @@ impl Backend for Win32Backend {
                 }
                 // Keep the stepper's position in sync so its arrows continue
                 // from the programmatic value.
+                #[cfg(feature = "widgets-range")]
                 if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
                     // SAFETY: The target HWND is live on the UI thread; synchronous UDM_SETPOS32 parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe {
@@ -8775,6 +8824,7 @@ impl Backend for Win32Backend {
                 );
             },
             _ => {
+                #[cfg(feature = "widgets-range")]
                 if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
                     // SAFETY: The target HWND is live on the UI thread; synchronous UDM_SETRANGE32 parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe {
@@ -8846,6 +8896,7 @@ impl Backend for Win32Backend {
                 );
             }
         }
+        #[cfg(feature = "widgets-choice")]
         if kind == WidgetKind::ComboBox {
             // SAFETY: The target HWND is live on the UI thread; synchronous CB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
@@ -9338,36 +9389,44 @@ impl Backend for Win32Backend {
     }
 
     fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if widget.kind != WidgetKind::ComboBox {
-            return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
-        }
-        let hwnd = widget.hwnd;
-
-        // SAFETY: The combo HWND is live on the UI thread; CB_RESETCONTENT, CB_ADDSTRING, and CB_SETCURSEL follow Win32 ABI and wide string pointers remain valid for the duration of the synchronous call.
-        unsafe {
-            const CB_RESETCONTENT: u32 = 0x014B;
-            const CB_ADDSTRING: u32 = 0x0143;
-            const CB_SETCURSEL: u32 = 0x014E;
-
-            let _ = SendMessageW(hwnd, CB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
-            for item in items {
-                let item_w = to_wide(item);
-                let _ = SendMessageW(
-                    hwnd,
-                    CB_ADDSTRING,
-                    Some(WPARAM(0)),
-                    Some(LPARAM(item_w.as_ptr() as isize)),
-                );
+        #[cfg(feature = "widgets-choice")]
+        {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            if widget.kind != WidgetKind::ComboBox {
+                return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
             }
-            if !items.is_empty() {
-                let _ = SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
+            let hwnd = widget.hwnd;
+
+            // SAFETY: The combo HWND is live on the UI thread; CB_RESETCONTENT, CB_ADDSTRING, and CB_SETCURSEL follow Win32 ABI and wide string pointers remain valid for the duration of the synchronous call.
+            unsafe {
+                const CB_RESETCONTENT: u32 = 0x014B;
+                const CB_ADDSTRING: u32 = 0x0143;
+                const CB_SETCURSEL: u32 = 0x014E;
+
+                let _ = SendMessageW(hwnd, CB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
+                for item in items {
+                    let item_w = to_wide(item);
+                    let _ = SendMessageW(
+                        hwnd,
+                        CB_ADDSTRING,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(item_w.as_ptr() as isize)),
+                    );
+                }
+                if !items.is_empty() {
+                    let _ = SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
+                }
+                let _ = InvalidateRect(Some(hwnd), None, true);
             }
-            let _ = InvalidateRect(Some(hwnd), None, true);
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = (widget_id, items);
+            Err(GuiError::UnsupportedWidget("set_combo_box_items"))
+        }
     }
 
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
@@ -9461,10 +9520,26 @@ impl Backend for Win32Backend {
                     mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
                 }
             }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => {
+                const LB_SETSEL: u32 = 0x0185;
+                const LB_SETCURSEL: u32 = 0x0186;
+                let hwnd = widget.hwnd;
+
+                // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+                unsafe {
+                    SendMessageW(
+                        hwnd,
+                        LB_SETCURSEL,
+                        Some(WPARAM(usize::MAX)),
+                        Some(LPARAM(0)),
+                    );
+                    SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                }
+            }
             WidgetKind::DataList
             | WidgetKind::ListView
-            | WidgetKind::TreeView
-            | WidgetKind::MultiSelect => {
+            | WidgetKind::TreeView => {
                 const LB_SETSEL: u32 = 0x0185;
                 const LB_SETCURSEL: u32 = 0x0186;
                 let hwnd = widget.hwnd;
@@ -10669,6 +10744,7 @@ impl Backend for Win32Backend {
         // A `SpinBox`'s stepper is a separate sibling control created while
         // the edit still lived under the top-level window; move it to the
         // edit's real parent and re-anchor it to the edit's right edge.
+        #[cfg(feature = "widgets-range")]
         if let Some(buddy) = self.spin_buddies.get(&child).copied() {
             let edit_hwnd = self.widgets.get(&child).map(|widget| widget.hwnd);
             let parent_hwnd = self.widgets.get(&parent).map(|widget| widget.hwnd);
@@ -12588,6 +12664,7 @@ unsafe fn tab_strip_inset(tab_hwnd: HWND) -> i32 {
     }
 }
 
+#[cfg(feature = "widgets-choice")]
 unsafe fn populate_combo_box(hwnd: HWND, spec: &WidgetSpec) {
     // SAFETY: The combo HWND is live; each UTF-16 item buffer remains allocated until the synchronous CB_ADDSTRING message returns.
     unsafe {
@@ -12607,6 +12684,7 @@ unsafe fn populate_combo_box(hwnd: HWND, spec: &WidgetSpec) {
     }
 }
 
+#[cfg(feature = "widgets-range")]
 unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
     // SAFETY: The progress HWND is live and the value is clamped to its configured range before the synchronous progress-bar message.
     unsafe {
@@ -12625,6 +12703,7 @@ unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
 
 /// Packs two 16-bit limits into the `LONG` layout expected by the trackbar
 /// range and up-down range messages.
+#[cfg(feature = "widgets-range")]
 fn makelong(low: i32, high: i32) -> isize {
     ((low & 0xFFFF) as isize) | (((high & 0xFFFF) as isize) << 16)
 }
@@ -12632,6 +12711,7 @@ fn makelong(low: i32, high: i32) -> isize {
 /// Creates the `msctls_updown32` stepper that belongs to a `SpinBox` edit:
 /// right-aligned to its buddy, driving the buddy text with the current
 /// position (`UDS_SETBUDDYINT`) and keeping arrow-key stepping enabled.
+#[cfg(feature = "widgets-range")]
 unsafe fn create_spin_buddy(
     edit: HWND,
     parent: HWND,
@@ -13182,6 +13262,10 @@ unsafe fn read_color_prop(hwnd: HWND, name: PCWSTR) -> Option<COLORREF> {
 /// Widget kinds that paint text with the control font and therefore follow
 /// theme typography and foreground colors.
 fn theme_text_kind(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-choice")]
+    if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
@@ -13189,8 +13273,6 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
             | WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::RichText
-            | WidgetKind::Checkbox
-            | WidgetKind::RadioButton
             | WidgetKind::GroupBox
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
@@ -13205,11 +13287,14 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
 /// the stored font into its DC (B-500). The `Canvas` window paints no text
 /// and the owner-drawn Toolbar places its own.
 fn default_font_kind(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-choice")]
+    if matches!(kind, WidgetKind::ComboBox) {
+        return true;
+    }
     theme_text_kind(kind)
         || matches!(
             kind,
-            WidgetKind::ComboBox
-                | WidgetKind::DataList
+            WidgetKind::DataList
                 | WidgetKind::ListView
                 | WidgetKind::TreeView
                 | WidgetKind::DataGrid
@@ -13935,6 +14020,7 @@ impl Win32Backend {
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
                 }
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => {
                     let is_dark = theme.mode == ThemeMode::Dark;
                     apply_control_window_theme(hwnd, is_dark);
@@ -13943,10 +14029,52 @@ impl Win32Backend {
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
                 }
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::MultiSelect => {
+                    const LVM_SETBKCOLOR: u32 = 0x1001;
+                    const LVM_SETTEXTCOLOR: u32 = 0x1024;
+                    const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
+                    const LVM_GETHEADER: u32 = 0x101F;
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_control_window_theme(hwnd, is_dark);
+                    if is_list_view_control(hwnd) {
+                        let header = HWND(
+                            SendMessageW(hwnd, LVM_GETHEADER, Some(WPARAM(0)), Some(LPARAM(0))).0
+                                as *mut _,
+                        );
+                        if !header.0.is_null() {
+                            apply_control_window_theme(header, is_dark);
+                        }
+                        let surface = colorref(theme.colors.surface);
+                        let text = colorref(theme.colors.text);
+                        let _ = SendMessageW(
+                            hwnd,
+                            LVM_SETBKCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(surface.0 as isize)),
+                        );
+                        let _ = SendMessageW(
+                            hwnd,
+                            LVM_SETTEXTCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(text.0 as isize)),
+                        );
+                        let _ = SendMessageW(
+                            hwnd,
+                            LVM_SETTEXTBKCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(surface.0 as isize)),
+                        );
+                    }
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.surface)?;
+                    }
+                    attach_foreground_color(hwnd, theme.colors.text);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
                 WidgetKind::DataList
                 | WidgetKind::ListView
-                | WidgetKind::TreeView
-                | WidgetKind::MultiSelect => {
+                | WidgetKind::TreeView => {
                     const LVM_SETBKCOLOR: u32 = 0x1001;
                     const LVM_SETTEXTCOLOR: u32 = 0x1024;
                     const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
@@ -14285,7 +14413,9 @@ impl Win32Backend {
             const WM_DESTROY: u32 = 0x0002;
             const WM_SIZE: u32 = 0x0005;
             const BN_CLICKED: u16 = 0;
+            #[cfg(feature = "widgets-choice")]
             const CBN_SELCHANGE: u16 = 1;
+            #[cfg(feature = "widgets-choice")]
             const CBN_EDITCHANGE: u16 = 5;
             const LBN_SELCHANGE: u16 = 1;
             const LBN_DBLCLK: u16 = 3;
@@ -14571,18 +14701,20 @@ impl Win32Backend {
             if msg.message == WM_BRIDGED_HSCROLL {
                 // Trackbar scrolls are bridged from `window_proc`; lParam keeps
                 // the trackbar handle so the slider widget can be resolved.
-                const TBM_GETPOS: u32 = 0x0400;
-                let source_hwnd = HWND(msg.lParam.0 as *mut _);
-                if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
-                    #[cfg(feature = "widgets-range")]
-                    if native.kind == WidgetKind::Slider {
-                        let value =
-                            SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0)))
-                                .0 as i32;
-                        self.widget_values.insert(widget_id, value);
-                        notify_win_event(EVENT_OBJECT_VALUECHANGE, source_hwnd, OBJID_CLIENT.0, 0);
-                        uia_notify_value_changed(source_hwnd, None, value);
-                        return Some(UiEvent::ValueChanged { widget_id, value });
+                #[cfg(feature = "widgets-range")]
+                {
+                    const TBM_GETPOS: u32 = 0x0400;
+                    let source_hwnd = HWND(msg.lParam.0 as *mut _);
+                    if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
+                        if native.kind == WidgetKind::Slider {
+                            let value =
+                                SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0)))
+                                    .0 as i32;
+                            self.widget_values.insert(widget_id, value);
+                            notify_win_event(EVENT_OBJECT_VALUECHANGE, source_hwnd, OBJID_CLIENT.0, 0);
+                            uia_notify_value_changed(source_hwnd, None, value);
+                            return Some(UiEvent::ValueChanged { widget_id, value });
+                        }
                     }
                 }
                 return None;
@@ -15189,6 +15321,7 @@ impl Win32Backend {
                         selection: processed,
                     })
                 }
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::Checkbox if notification_code == BN_CLICKED => {
                     let state =
                         SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -15197,6 +15330,7 @@ impl Win32Backend {
                         checked: state.0 == BST_CHECKED as isize,
                     })
                 }
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::RadioButton if notification_code == BN_CLICKED => {
                     let state =
                         SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -15226,6 +15360,7 @@ impl Win32Backend {
                 }
                 #[cfg(feature = "widgets-canvas")]
                 WidgetKind::VulkanCanvas => None,
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
                     const CB_GETCURSEL: u32 = 0x0147;
                     let index =
@@ -15244,6 +15379,7 @@ impl Win32Backend {
                         index: (index >= 0).then_some(index as usize),
                     })
                 }
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox if notification_code == CBN_EDITCHANGE => {
                     Some(UiEvent::TextChanged {
                         widget_id,
@@ -15279,10 +15415,32 @@ impl Win32Backend {
                     let (_, index) = list_box_selection(source_hwnd);
                     Some(UiEvent::Activated { widget_id, index })
                 }
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::MultiSelect if notification_code == LBN_SELCHANGE => {
+                    notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, 0);
+                    uia_notify_selection_changed(source_hwnd);
+                    const LBS_MULTIPLESEL: u32 = 0x0008;
+                    let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
+                    let multi_select = if is_list_view_control(source_hwnd) {
+                        style & LVS_SINGLESEL == 0
+                    } else {
+                        style & LBS_MULTIPLESEL != 0
+                    };
+                    if multi_select {
+                        let indices = list_box_selected_indices(source_hwnd);
+                        Some(UiEvent::MultiSelectionChanged { widget_id, indices })
+                    } else {
+                        let (selected, index) = list_box_selection(source_hwnd);
+                        Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        })
+                    }
+                }
                 WidgetKind::DataList
                 | WidgetKind::ListView
                 | WidgetKind::TreeView
-                | WidgetKind::MultiSelect
                     if notification_code == LBN_SELCHANGE =>
                 {
                     notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, 0);

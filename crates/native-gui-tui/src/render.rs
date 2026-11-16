@@ -474,12 +474,16 @@ impl<'c, 'a> Painter<'c, 'a> {
                 (width.saturating_add(1).max(6), height.max(3))
             }
             WidgetKind::Separator => (10, 1),
-            WidgetKind::TextInput => (24, 1),
+            WidgetKind::TextInput => (240 / 10, 1),
             WidgetKind::TextArea => (28, 6),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox
             | WidgetKind::RadioButton
-            | WidgetKind::ComboBox
-            | WidgetKind::DatePicker => {
+            | WidgetKind::ComboBox => {
+                let text = spec.text.as_deref().unwrap_or("");
+                (text.chars().count().max(6) + 16, 1)
+            }
+            WidgetKind::DatePicker => {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
             }
@@ -515,7 +519,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     rows.max(1).saturating_add(2),
                 )
             }
-            WidgetKind::DataList | WidgetKind::MultiSelect => {
+            WidgetKind::DataList => {
                 let mut rows: Vec<String> = spec.data_list_items.clone();
                 if rows.is_empty() {
                     if let Some(ref text) = spec.text {
@@ -532,12 +536,27 @@ impl<'c, 'a> Painter<'c, 'a> {
                     .map(|row| row.chars().count())
                     .max()
                     .unwrap_or(0);
-                let extra_pad = if spec.kind == WidgetKind::MultiSelect {
-                    5
-                } else {
-                    2
-                };
-                (width.max(8).saturating_add(extra_pad), rows.len().max(1))
+                (width.max(8).saturating_add(2), rows.len().max(1))
+            }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => {
+                let mut rows: Vec<String> = spec.data_list_items.clone();
+                if rows.is_empty() {
+                    if let Some(ref text) = spec.text {
+                        rows = text
+                            .split('|')
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_owned)
+                            .collect();
+                    }
+                }
+                let width = rows
+                    .iter()
+                    .map(|row| row.chars().count())
+                    .max()
+                    .unwrap_or(0);
+                (width.max(8).saturating_add(5), rows.len().max(1))
             }
             WidgetKind::TreeView => {
                 let mut rows: Vec<String> = spec

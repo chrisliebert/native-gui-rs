@@ -438,7 +438,7 @@ pub fn install_signal_handlers() {}
 /// RAII guard that leaves alternate screen and restores console mode on drop (B-1474).
 pub struct TerminalModeGuard {
     #[cfg(windows)]
-    orig_mode: Option<u32>,
+    _orig_mode: Option<u32>,
 }
 
 #[cfg(unix)]
@@ -481,11 +481,11 @@ pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
             unsafe { SetConsoleMode(handle, raw_mode) };
             TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
             return Ok(TerminalModeGuard {
-                orig_mode: Some(orig_mode),
+                _orig_mode: Some(orig_mode),
             });
         }
         TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
-        Ok(TerminalModeGuard { orig_mode: None })
+        Ok(TerminalModeGuard { _orig_mode: None })
     }
 
     #[cfg(unix)]

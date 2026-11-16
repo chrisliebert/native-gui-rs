@@ -91,6 +91,7 @@ mod standalone_stubs {
             WidgetKind::Container,
             WidgetKind::Label,
             WidgetKind::Button,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton,
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
@@ -112,7 +113,9 @@ mod standalone_stubs {
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
@@ -172,9 +175,6 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => false,
         WidgetKind::Button
-        | WidgetKind::Checkbox
-        | WidgetKind::RadioButton
-        | WidgetKind::ComboBox
         | WidgetKind::TextInput
         | WidgetKind::TextArea
         | WidgetKind::ListView
@@ -189,7 +189,11 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
         | WidgetKind::Calendar
-        | WidgetKind::RichText
+        | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-choice")]
+        WidgetKind::Checkbox
+        | WidgetKind::RadioButton
+        | WidgetKind::ComboBox
         | WidgetKind::MultiSelect => true,
         #[cfg(feature = "widgets-range")]
         WidgetKind::Slider | WidgetKind::SpinBox => true,
@@ -1859,6 +1863,7 @@ mod tests {
             (WidgetKind::Container, false),
             (WidgetKind::Label, false),
             (WidgetKind::Button, true),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::RadioButton, true),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::Slider, true),
@@ -1880,7 +1885,9 @@ mod tests {
             (WidgetKind::TextArea, true),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, false),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::Checkbox, true),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::ComboBox, true),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::ProgressBar, false),
@@ -1892,6 +1899,7 @@ mod tests {
             (WidgetKind::FontDialog, true),
             (WidgetKind::Toolbar, false),
             (WidgetKind::Calendar, true),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::MultiSelect, true),
         ];
 

@@ -30,6 +30,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Container => basic::draw_container(painter, spec, rect),
         WidgetKind::Label => basic::draw_label(painter, spec, rect),
         WidgetKind::Button => basic::draw_button(painter, spec, rect),
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::RadioButton => choice::draw_radio_button(painter, spec, rect),
         #[cfg(feature = "widgets-range")]
         WidgetKind::Slider => range::draw_slider(painter, spec, rect),
@@ -53,11 +54,15 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::VulkanCanvas => canvas::draw_vulkan_canvas(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => canvas::draw_metal_canvas(painter, spec, rect),
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox => choice::draw_checkbox(painter, spec, rect),
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::ComboBox => choice::draw_combo_box(painter, spec, rect),
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => range::draw_progress_bar(painter, spec, rect),
-        WidgetKind::DataList | WidgetKind::MultiSelect => data::draw_data_list(painter, spec, rect),
+        WidgetKind::DataList => data::draw_data_list(painter, spec, rect),
+        #[cfg(feature = "widgets-choice")]
+        WidgetKind::MultiSelect => data::draw_data_list(painter, spec, rect),
         WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
@@ -80,6 +85,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Container => "Container",
         WidgetKind::Label => "Label",
         WidgetKind::Button => "Button",
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::RadioButton => "RadioButton",
         #[cfg(feature = "widgets-range")]
         WidgetKind::Slider => "Slider",
@@ -103,11 +109,14 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::VulkanCanvas => "VulkanCanvas",
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => "MetalCanvas",
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox => "Checkbox",
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::ComboBox => "ComboBox",
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::MultiSelect => "MultiSelect",
         WidgetKind::DataGrid => "DataGrid",
         #[cfg(feature = "widgets-canvas")]

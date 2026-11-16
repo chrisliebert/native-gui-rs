@@ -22,6 +22,7 @@ native-gui-core = { workspace = true }
 widgets-media = ["native-gui-core/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-range = ["native-gui-core/widgets-range"]
+widgets-choice = ["native-gui-core/widgets-choice"]
 
 [dev-dependencies]
 native-gui-mock = { workspace = true, default-features = true }

@@ -1737,9 +1737,9 @@ impl<B: Backend> Ui<B> {
         }
         let is_intrinsic_leaf = match kind {
             WidgetKind::Button
-            | WidgetKind::Checkbox
-            | WidgetKind::RadioButton
             | WidgetKind::DatePicker => true,
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::Checkbox | WidgetKind::RadioButton => true,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => true,
             _ => false,
@@ -3496,6 +3496,7 @@ impl<B: Backend> Ui<B> {
     /// replacing the legacy `create(WidgetKind::ComboBox, Some("A|B|C"))`
     /// form (still accepted, but deprecated in the docs). Works on every lane.
     /// The first option is selected.
+    #[cfg(feature = "widgets-choice")]
     pub fn create_combo_box<S: AsRef<str>>(&mut self, items: &[S]) -> GuiResult<WidgetId> {
         let items = Self::validate_choice_items(items)?;
         self.create(WidgetKind::ComboBox, Some(&items.join("|")))
@@ -3508,31 +3509,42 @@ impl<B: Backend> Ui<B> {
     /// first option, silently. `MultiSelect`, `DataList` and `ListView`
     /// forward to [`Self::set_data_list_items`].
     pub fn set_items<S: AsRef<str>>(&mut self, widget_id: WidgetId, items: &[S]) -> GuiResult<()> {
+        #[cfg(feature = "widgets-choice")]
         let kind = self.widget_spec(widget_id)?.kind;
-        if kind != WidgetKind::ComboBox {
-            let items: Vec<String> = if kind == WidgetKind::MultiSelect {
-                Self::validate_choice_items(items)?
-            } else {
-                items.iter().map(|item| item.as_ref().to_owned()).collect()
+        #[cfg(not(feature = "widgets-choice"))]
+        let _ = self.widget_spec(widget_id)?;
+
+        #[cfg(feature = "widgets-choice")]
+        if kind == WidgetKind::ComboBox {
+            let items = Self::validate_choice_items(items)?;
+            self.backend.set_combo_box_items(widget_id, &items)?;
+            let previous = self
+                .widgets
+                .get(&widget_id)
+                .and_then(|spec| spec.selected_index);
+            let selected = match previous {
+                Some(index) if index < items.len() => Some(index),
+                _ if items.is_empty() => None,
+                _ => Some(0),
             };
-            return self.set_data_list_items(widget_id, &items);
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.text = Some(items.join("|"));
+                spec.selected_index = selected;
+            }
+            return Ok(());
         }
-        let items = Self::validate_choice_items(items)?;
-        self.backend.set_combo_box_items(widget_id, &items)?;
-        let previous = self
-            .widgets
-            .get(&widget_id)
-            .and_then(|spec| spec.selected_index);
-        let selected = match previous {
-            Some(index) if index < items.len() => Some(index),
-            _ if items.is_empty() => None,
-            _ => Some(0),
+
+        #[cfg(feature = "widgets-choice")]
+        let is_multi_select = kind == WidgetKind::MultiSelect;
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_multi_select = false;
+
+        let items: Vec<String> = if is_multi_select {
+            Self::validate_choice_items(items)?
+        } else {
+            items.iter().map(|item| item.as_ref().to_owned()).collect()
         };
-        if let Some(spec) = self.widgets.get_mut(&widget_id) {
-            spec.text = Some(items.join("|"));
-            spec.selected_index = selected;
-        }
-        Ok(())
+        self.set_data_list_items(widget_id, &items)
     }
 
     /// The options of a choice widget: a `ComboBox`/`MultiSelect`'s options
@@ -3541,6 +3553,7 @@ impl<B: Backend> Ui<B> {
     pub fn items(&self, widget_id: WidgetId) -> GuiResult<Vec<String>> {
         let spec = self.widget_spec(widget_id)?;
         Ok(match spec.kind {
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox | WidgetKind::MultiSelect if spec.data_list_items.is_empty() => {
                 spec.text
                     .as_deref()
@@ -5303,9 +5316,9 @@ impl<B: Backend> Ui<B> {
             let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| {
                 match spec.kind {
                     WidgetKind::Button
-                    | WidgetKind::Checkbox
-                    | WidgetKind::RadioButton
                     | WidgetKind::DatePicker => true,
+                    #[cfg(feature = "widgets-choice")]
+                    WidgetKind::Checkbox | WidgetKind::RadioButton => true,
                     #[cfg(feature = "widgets-range")]
                     WidgetKind::SpinBox => true,
                     _ => false,
@@ -10286,6 +10299,7 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let kinds = [
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton,
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
@@ -10638,6 +10652,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn set_checked_updates_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11331,8 +11346,8 @@ mod tests {
             .expect("button");
         let group = ui.create(WidgetKind::Container, None).expect("container");
         let nested = ui
-            .create(WidgetKind::Checkbox, Some("Nested"))
-            .expect("checkbox");
+            .create(WidgetKind::TextInput, Some("Nested"))
+            .expect("text_input");
         let last = ui.create(WidgetKind::Button, Some("Last")).expect("button");
         ui.attach(window, first).expect("attach first");
         ui.attach(window, group).expect("attach group");
@@ -12650,6 +12665,18 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "widgets-choice"))]
+    fn choice_setters_return_unsupported_when_choice_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_checked(label, true).unwrap_err(),
+            GuiError::UnsupportedWidget("set_checked")
+        );
+    }
+
+    #[test]
     #[cfg(feature = "async")]
     fn concurrent_task_posts_are_applied_exactly_once_and_in_order() {
         use crate::async_ui::TaskSendError;
@@ -13409,6 +13436,7 @@ mod tests {
     /// (the TUI / Win32 Preferences "Restore last session" and "Check for
     /// updates" overprint).
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn tabs_pages_fill_the_tabs_box_and_keep_their_rows_apart() {
         for with_min in [true, false] {
             let mut ui = Ui::new(MockBackend::with_natural_sizes());

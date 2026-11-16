@@ -3,9 +3,12 @@
 use native_gui_core::{LabelAlignment, WidgetSpec};
 
 use crate::grid::CellStyle;
-use crate::render::{fit, Painter, Rect, MUTED_FG};
+#[cfg(feature = "widgets-choice")]
+use crate::render::fit;
+use crate::render::{Painter, Rect, MUTED_FG};
 
 /// Draws a `Checkbox` as `[x] label`.
+#[cfg(feature = "widgets-choice")]
 pub(crate) fn draw_checkbox(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -19,6 +22,7 @@ pub(crate) fn draw_checkbox(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, re
 }
 
 /// Draws a `RadioButton` as `(o) label`.
+#[cfg(feature = "widgets-choice")]
 pub(crate) fn draw_radio_button(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -32,6 +36,7 @@ pub(crate) fn draw_radio_button(painter: &mut Painter<'_, '_>, spec: &WidgetSpec
 }
 
 /// Draws a `ComboBox` as `[selected v]`.
+#[cfg(feature = "widgets-choice")]
 pub(crate) fn draw_combo_box(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -131,6 +136,7 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
 /// a cell too narrow for the label keeps the bare `[x]` / `(o)` instead of
 /// an ellipsized `[..` that hides whether the control is checked (B-1406;
 /// the shared showcase pairs a 22 px checkbox with its own text label).
+#[cfg(feature = "widgets-choice")]
 fn mark_and_text(mark: &str, text: &str, width: usize) -> String {
     let mark_width = mark.chars().count();
     if text.is_empty() || width <= mark_width + 1 {
@@ -140,6 +146,7 @@ fn mark_and_text(mark: &str, text: &str, width: usize) -> String {
 }
 
 /// Vertical center row for a one-line control.
+#[cfg(feature = "widgets-choice")]
 fn middle_row(rect: Rect) -> usize {
     rect.height.saturating_sub(1) / 2
 }

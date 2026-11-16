@@ -1484,7 +1484,7 @@ fn test_wasm_browser_combo_box_and_group_box_content() {
     backend.remove(group).expect("remove group");
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "widgets-choice"))]
 #[wasm_bindgen_test]
 fn test_wasm_browser_dom_multi_select() {
     let mut backend = WebBackend::new();
@@ -1524,7 +1524,7 @@ fn test_wasm_browser_dom_multi_select() {
     assert_eq!(backend.multi_selected_indices(multi_id), None);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "widgets-choice"))]
 #[test]
 fn test_host_checkbox_and_radio_button_contracts() {
     let mut backend = WebBackend::new();
@@ -1554,7 +1554,7 @@ fn test_host_checkbox_and_radio_button_contracts() {
     assert_eq!(backend.native_read_checked(label).unwrap(), None);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "widgets-choice"))]
 #[test]
 fn test_host_radio_button_mutual_exclusion_in_group() {
     let mut backend = WebBackend::new();
@@ -1599,7 +1599,7 @@ fn test_host_radio_button_mutual_exclusion_in_group() {
     assert_eq!(backend.is_checked(r3), Some(true));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "widgets-choice"))]
 #[test]
 fn test_host_radio_button_independent_groups() {
     let mut backend = WebBackend::new();
@@ -1630,7 +1630,7 @@ fn test_host_radio_button_independent_groups() {
     assert_eq!(backend.is_checked(g1_r1), Some(true));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "widgets-choice"))]
 #[test]
 fn test_host_radio_button_container_scoping_and_removal() {
     let mut backend = WebBackend::new();

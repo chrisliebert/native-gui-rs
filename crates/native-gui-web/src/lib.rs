@@ -318,6 +318,7 @@ pub struct WebBackend {
     /// B-1213: last theme applied through `set_theme`/`set_theme_mode`.
     theme: Option<Theme>,
     /// Widgets displaying the built-in demo cube (VulkanCanvas).
+    #[allow(dead_code)]
     demo_cubes: HashSet<WidgetId>,
     /// B-1312: checked state tracking for Checkbox and RadioButton.
     checked_states: HashMap<WidgetId, bool>,
@@ -487,6 +488,7 @@ impl WebBackend {
     }
 
     /// Resolves the effective HTML/DOM radio group name from a widget specification or metadata (B-1319).
+    #[cfg(feature = "widgets-choice")]
     pub fn resolve_radio_group_name(
         widget_id: WidgetId,
         parent_id: Option<WidgetId>,
@@ -522,11 +524,13 @@ impl WebBackend {
     }
 
     /// Registers a radio button widget for simulated test execution without browser DOM (B-1319).
+    #[cfg(feature = "widgets-choice")]
     pub fn register_test_radio(&mut self, widget_id: WidgetId, group_name: Option<&str>) {
         self.register_test_radio_scoped(widget_id, None, group_name);
     }
 
     /// Registers a radio button widget with optional container parent scoping for simulated test execution (B-1319).
+    #[cfg(feature = "widgets-choice")]
     pub fn register_test_radio_scoped(
         &mut self,
         widget_id: WidgetId,
@@ -1497,15 +1501,9 @@ impl Backend for WebBackend {
             | WidgetKind::Button
             | WidgetKind::TextInput
             | WidgetKind::TextArea
-            | WidgetKind::Checkbox
-            | WidgetKind::RadioButton
-            | WidgetKind::Slider
-            | WidgetKind::ProgressBar
             | WidgetKind::GroupBox
             | WidgetKind::Separator
             | WidgetKind::LinkLabel
-            | WidgetKind::ComboBox
-            | WidgetKind::MultiSelect
             | WidgetKind::ListView
             | WidgetKind::DataList
             | WidgetKind::Tabs
@@ -1518,9 +1516,15 @@ impl Backend for WebBackend {
             | WidgetKind::Calendar
             | WidgetKind::Toolbar
             | WidgetKind::DatePicker
-            | WidgetKind::SpinBox
             | WidgetKind::FontDialog
             | WidgetKind::RichText => {}
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::ComboBox
+            | WidgetKind::MultiSelect => {}
+            #[cfg(feature = "widgets-range")]
+            WidgetKind::Slider | WidgetKind::ProgressBar | WidgetKind::SpinBox => {}
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {}
             #[cfg(feature = "widgets-media")]
@@ -1729,6 +1733,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => {
                 let label_el = document.create_element("label").map_err(|e| {
                     GuiError::Backend(format!("create_element label failed: {:?}", e))
@@ -1784,6 +1789,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton => {
                 let label_el = document.create_element("label").map_err(|e| {
                     GuiError::Backend(format!("create_element label failed: {:?}", e))
@@ -1850,6 +1856,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => {
                 let el = document.create_element("input").map_err(|e| {
                     GuiError::Backend(format!("create_element slider failed: {:?}", e))
@@ -1889,6 +1896,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => {
                 let el = document.create_element("progress").map_err(|e| {
                     GuiError::Backend(format!("create_element progress failed: {:?}", e))
@@ -2018,6 +2026,7 @@ impl Backend for WebBackend {
                 self.closures.entry(spec.id).or_default().push(closure);
                 html_el
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => {
                 let el = document.create_element("select").map_err(|e| {
                     GuiError::Backend(format!("create_element select failed: {:?}", e))
@@ -2077,22 +2086,14 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
-            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::MultiSelect => {
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => {
                 let el = document.create_element("select").map_err(|e| {
                     GuiError::Backend(format!("create_element select failed: {:?}", e))
                 })?;
-                let class_name = if spec.kind == WidgetKind::ListView {
-                    "ng-list-view"
-                } else if spec.kind == WidgetKind::MultiSelect {
-                    "ng-multi-select"
-                } else {
-                    "ng-data-list"
-                };
-                el.set_class_name(class_name);
+                el.set_class_name("ng-multi-select");
                 let _ = el.set_attribute("size", "8");
-                if spec.kind == WidgetKind::MultiSelect {
-                    let _ = el.set_attribute("multiple", "");
-                }
+                let _ = el.set_attribute("multiple", "");
                 let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
@@ -2119,55 +2120,102 @@ impl Backend for WebBackend {
                 }
                 self.list_items.insert(spec.id, items);
                 if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
-                    if spec.kind == WidgetKind::MultiSelect {
-                        let options = select.options();
-                        for i in 0..options.length() {
-                            if let Some(opt_node) = options.item(i) {
-                                if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
-                                    opt.set_selected(spec.selected_indices.contains(&(i as usize)));
-                                }
+                    let options = select.options();
+                    for i in 0..options.length() {
+                        if let Some(opt_node) = options.item(i) {
+                            if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                                opt.set_selected(spec.selected_indices.contains(&(i as usize)));
                             }
                         }
-                        self.multi_selected_indices.insert(spec.id, spec.selected_indices.clone());
-                    } else if let Some(idx) = spec.selected_index {
+                    }
+                    self.multi_selected_indices.insert(spec.id, spec.selected_indices.clone());
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let select_clone = select.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let mut indices = Vec::new();
+                            let options = select_clone.options();
+                            for i in 0..options.length() {
+                                if let Some(opt_node) = options.item(i) {
+                                    if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                                        if opt.selected() {
+                                            indices.push(i as usize);
+                                        }
+                                    }
+                                }
+                            }
+                            queue.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                                widget_id,
+                                indices,
+                            });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::ListView | WidgetKind::DataList => {
+                let el = document.create_element("select").map_err(|e| {
+                    GuiError::Backend(format!("create_element select failed: {:?}", e))
+                })?;
+                let class_name = if spec.kind == WidgetKind::ListView {
+                    "ng-list-view"
+                } else {
+                    "ng-data-list"
+                };
+                el.set_class_name(class_name);
+                let _ = el.set_attribute("size", "8");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("box-sizing", "border-box");
+                let _ = style.set_property("overflow-y", "auto");
+                let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                    spec.data_list_items.clone()
+                } else if let Some(ref text) = spec.text {
+                    text.split('|')
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                for item in &items {
+                    let opt = document.create_element("option").map_err(|e| {
+                        GuiError::Backend(format!("create_element option failed: {:?}", e))
+                    })?;
+                    let _ = opt.set_attribute("value", item);
+                    opt.set_text_content(Some(item));
+                    let _ = html_el.append_child(&opt);
+                }
+                self.list_items.insert(spec.id, items);
+                if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                    if let Some(idx) = spec.selected_index {
                         select.set_selected_index(idx as i32);
                         self.selected_indices.insert(spec.id, idx);
                     }
                     let queue = Rc::clone(&self.event_queue);
                     let widget_id = spec.id;
                     let select_clone = select.clone();
-                    let is_multi = spec.kind == WidgetKind::MultiSelect;
                     let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
                         move |_e: web_sys::Event| {
-                            if is_multi {
-                                let mut indices = Vec::new();
-                                let options = select_clone.options();
-                                for i in 0..options.length() {
-                                    if let Some(opt_node) = options.item(i) {
-                                        if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
-                                            if opt.selected() {
-                                                indices.push(i as usize);
-                                            }
-                                        }
-                                    }
-                                }
-                                queue.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                                    widget_id,
-                                    indices,
-                                });
+                            let idx = select_clone.selected_index();
+                            let (index, selected) = if idx >= 0 {
+                                (Some(idx as usize), Some(select_clone.value()))
                             } else {
-                                let idx = select_clone.selected_index();
-                                let (index, selected) = if idx >= 0 {
-                                    (Some(idx as usize), Some(select_clone.value()))
-                                } else {
-                                    (None, None)
-                                };
-                                queue.borrow_mut().push_back(UiEvent::SelectionChanged {
-                                    widget_id,
-                                    selected,
-                                    index,
-                                });
-                            }
+                                (None, None)
+                            };
+                            queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected,
+                                index,
+                            });
                         },
                     ));
                     let _ = html_el.add_event_listener_with_callback(
@@ -2525,9 +2573,10 @@ impl Backend for WebBackend {
             | WidgetKind::Calendar
             | WidgetKind::Toolbar
             | WidgetKind::DatePicker
-            | WidgetKind::SpinBox
             | WidgetKind::FontDialog
             | WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-range")]
+            WidgetKind::SpinBox => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => {
                 widgets_remaining::create_widget(self, &document, spec)?
@@ -2572,6 +2621,7 @@ impl Backend for WebBackend {
             }
         }
         if let Some(checked) = spec.checked {
+            #[cfg(feature = "widgets-choice")]
             if spec.kind == WidgetKind::RadioButton && checked {
                 if let Some(group_name) = self.radio_groups.get(&spec.id).cloned() {
                     if let Some(siblings) = self.group_members.get(&group_name).cloned() {
@@ -2753,10 +2803,15 @@ impl Backend for WebBackend {
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let el = self.element_or_test_guard(widget_id)?;
         if let Some(el) = el {
-            if matches!(
+            #[cfg(feature = "widgets-choice")]
+            let is_choice = matches!(
                 self.widget_kinds.get(&widget_id),
                 Some(WidgetKind::Checkbox | WidgetKind::RadioButton)
-            ) {
+            );
+            #[cfg(not(feature = "widgets-choice"))]
+            let is_choice = false;
+
+            if is_choice {
                 if let Ok(Some(span_el)) = el.query_selector("span") {
                     span_el.set_text_content(Some(text));
                 } else {
@@ -2834,82 +2889,98 @@ impl Backend for WebBackend {
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        let el = self.element_or_test_guard(widget_id)?.cloned();
-        let kind = self
-            .widget_kinds
-            .get(&widget_id)
-            .copied()
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
-            return Err(GuiError::UnsupportedWidget("set_checked"));
-        }
-        if kind == WidgetKind::RadioButton && checked {
-            if let Some(group_name) = self.radio_groups.get(&widget_id).cloned() {
-                let siblings = self
-                    .group_members
-                    .get(&group_name)
-                    .cloned()
-                    .unwrap_or_default();
-                for sibling_id in siblings {
-                    if sibling_id != widget_id {
-                        self.checked_states.insert(sibling_id, false);
-                        if let Some(s_el) = self.elements.get(&sibling_id) {
-                            if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
-                            {
-                                input.set_checked(false);
-                            } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
-                                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>()
+        #[cfg(feature = "widgets-choice")]
+        {
+            let el = self.element_or_test_guard(widget_id)?.cloned();
+            let kind = self
+                .widget_kinds
+                .get(&widget_id)
+                .copied()
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+                return Err(GuiError::UnsupportedWidget("set_checked"));
+            }
+            if kind == WidgetKind::RadioButton && checked {
+                if let Some(group_name) = self.radio_groups.get(&widget_id).cloned() {
+                    let siblings = self
+                        .group_members
+                        .get(&group_name)
+                        .cloned()
+                        .unwrap_or_default();
+                    for sibling_id in siblings {
+                        if sibling_id != widget_id {
+                            self.checked_states.insert(sibling_id, false);
+                            if let Some(s_el) = self.elements.get(&sibling_id) {
+                                if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
                                 {
                                     input.set_checked(false);
+                                } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
+                                    if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>()
+                                    {
+                                        input.set_checked(false);
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-        if let Some(ref el) = el {
-            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-                input.set_checked(checked);
-            } else if let Ok(Some(input_el)) = el.query_selector("input") {
-                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+            if let Some(ref el) = el {
+                if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
                     input.set_checked(checked);
+                } else if let Ok(Some(input_el)) = el.query_selector("input") {
+                    if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                        input.set_checked(checked);
+                    } else {
+                        return Err(GuiError::UnsupportedWidget("set_checked"));
+                    }
                 } else {
                     return Err(GuiError::UnsupportedWidget("set_checked"));
                 }
-            } else {
-                return Err(GuiError::UnsupportedWidget("set_checked"));
             }
+            self.checked_states.insert(widget_id, checked);
+            Ok(())
         }
-        self.checked_states.insert(widget_id, checked);
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = (widget_id, checked);
+            Err(GuiError::UnsupportedWidget("set_checked"))
+        }
     }
 
     fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
-        let kind = self
-            .widget_kinds
-            .get(&widget_id)
-            .copied()
-            .or_else(|| self.elements.get(&widget_id).map(|_| WidgetKind::Checkbox));
-        let Some(kind) = kind else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
-            return Ok(None);
-        }
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(feature = "widgets-choice")]
         {
-            if let Some(el) = self.elements.get(&widget_id) {
-                if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-                    return Ok(Some(input.checked()));
-                } else if let Ok(Some(input_el)) = el.query_selector("input") {
-                    if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+            let kind = self
+                .widget_kinds
+                .get(&widget_id)
+                .copied()
+                .or_else(|| self.elements.get(&widget_id).map(|_| WidgetKind::Checkbox));
+            let Some(kind) = kind else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+                return Ok(None);
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                if let Some(el) = self.elements.get(&widget_id) {
+                    if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
                         return Ok(Some(input.checked()));
+                    } else if let Ok(Some(input_el)) = el.query_selector("input") {
+                        if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                            return Ok(Some(input.checked()));
+                        }
                     }
                 }
             }
+            Ok(self.checked_states.get(&widget_id).copied())
         }
-        Ok(self.checked_states.get(&widget_id).copied())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = widget_id;
+            Ok(None)
+        }
     }
 
     fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
@@ -3055,6 +3126,7 @@ impl Backend for WebBackend {
             let _ = style.set_property("width", &format!("{}px", width));
             let _ = style.set_property("height", &format!("{}px", height));
             let _ = style.set_property("box-sizing", "border-box");
+            #[cfg(feature = "widgets-media")]
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Image) {
                 let min_h = style.get_property_value("min-height").unwrap_or_default();
                 if !min_h.is_empty() && min_h != "160px" {
@@ -3230,6 +3302,7 @@ impl Backend for WebBackend {
         if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
             return Some((72, 30));
         }
+        #[cfg(feature = "widgets-range")]
         if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::SpinBox) {
             return Some((140, 32));
         }
@@ -5357,6 +5430,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn web_backend_checkbox_and_radio_button_contracts() {
         let mut backend = WebBackend::new();
 
@@ -5411,6 +5485,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn web_backend_radio_button_mutual_exclusion_in_group() {
         let mut backend = WebBackend::new();
 
@@ -5455,6 +5530,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn web_backend_radio_button_independent_groups() {
         let mut backend = WebBackend::new();
 
@@ -5487,6 +5563,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn web_backend_radio_button_container_scoping_and_removal() {
         let mut backend = WebBackend::new();
 

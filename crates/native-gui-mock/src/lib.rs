@@ -553,9 +553,11 @@ impl MockBackend {
             WidgetKind::Window | WidgetKind::Container | WidgetKind::SplitPane => return None,
             WidgetKind::Label => (text_w.max(8), 20),
             WidgetKind::Button => ((text_w + 24).max(64), 32),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (text_w + 24, 24),
             WidgetKind::TextInput => (160, 32),
             WidgetKind::TextArea | WidgetKind::RichText => (240, 96),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => (120, 32),
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
@@ -2201,7 +2203,10 @@ impl Backend for MockBackend {
             Operation::TypeText => {
                 matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
             }
+            #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+            #[cfg(not(feature = "widgets-choice"))]
+            Operation::Check | Operation::Checked => false,
             Operation::Text => true,
             _ => false,
         };
@@ -2246,13 +2251,16 @@ impl Backend for MockBackend {
 
     #[cfg(feature = "e2e")]
     fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        if self
+        #[cfg(feature = "widgets-choice")]
+        let is_checkbox = self
             .created
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .kind
-            != WidgetKind::Checkbox
-        {
+            .kind == WidgetKind::Checkbox;
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_checkbox = false;
+
+        if !is_checkbox {
             return Err(GuiError::UnsupportedWidget("e2e.check"));
         }
         self.e2e_mock_check(widget_id, checked)
@@ -2275,7 +2283,12 @@ impl Backend for MockBackend {
             .created
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if spec.kind != WidgetKind::Checkbox {
+        #[cfg(feature = "widgets-choice")]
+        let is_checkbox = spec.kind == WidgetKind::Checkbox;
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_checkbox = false;
+
+        if !is_checkbox {
             return Err(GuiError::UnsupportedWidget("e2e.checked"));
         }
         Ok(spec.checked.unwrap_or(false))
@@ -2717,20 +2730,26 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let Some(spec) = self.created.get_mut(&widget_id) else {
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+        let Some(_spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::ComboBox {
+        #[cfg(feature = "widgets-choice")]
+        if _spec.kind != WidgetKind::ComboBox {
             return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
         }
-        spec.text = Some(items.join("|"));
-        spec.selected_index = match spec.selected_index {
-            Some(index) if index < items.len() => Some(index),
-            _ if items.is_empty() => None,
-            _ => Some(0),
-        };
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
+        #[cfg(feature = "widgets-choice")]
+        {
+            _spec.text = Some(_items.join("|"));
+            _spec.selected_index = match _spec.selected_index {
+                Some(index) if index < _items.len() => Some(index),
+                _ if _items.is_empty() => None,
+                _ => Some(0),
+            };
+            Ok(())
+        }
     }
 
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
@@ -3828,6 +3847,7 @@ impl Backend for MockBackend {
                 WidgetKind::Label => (120, 24),
                 #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider | WidgetKind::ProgressBar => (150, 24),
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
                 _ => (120, 32),
             });
@@ -3879,10 +3899,14 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        Ok(matches!(
+        #[cfg(feature = "widgets-choice")]
+        let is_clickable = matches!(
             spec.kind,
             WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton
-        ))
+        );
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_clickable = matches!(spec.kind, WidgetKind::Button);
+        Ok(is_clickable)
     }
 
     fn native_type_text(&self, widget_id: WidgetId, _text: &str) -> GuiResult<bool> {
@@ -4147,27 +4171,33 @@ mod tests {
         }
 
         // 3. Checkbox and radio: set_checked is silent
-        let checkbox = WidgetId(301);
-        backend
-            .create_widget(&WidgetSpec::new(checkbox, WidgetKind::Checkbox))
-            .unwrap();
-        backend.set_checked(checkbox, true).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-choice")]
+        {
+            let checkbox = WidgetId(301);
+            backend
+                .create_widget(&WidgetSpec::new(checkbox, WidgetKind::Checkbox))
+                .unwrap();
+            backend.set_checked(checkbox, true).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
 
-        let radio = WidgetId(302);
-        backend
-            .create_widget(&WidgetSpec::new(radio, WidgetKind::RadioButton))
-            .unwrap();
-        backend.set_checked(radio, true).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+            let radio = WidgetId(302);
+            backend
+                .create_widget(&WidgetSpec::new(radio, WidgetKind::RadioButton))
+                .unwrap();
+            backend.set_checked(radio, true).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         // 4. Selection widgets: set_selected_index & set_selected_indices are silent
-        let combo = WidgetId(401);
-        backend
-            .create_widget(&WidgetSpec::new(combo, WidgetKind::ComboBox))
-            .unwrap();
-        backend.set_selected_index(combo, 2).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-choice")]
+        {
+            let combo = WidgetId(401);
+            backend
+                .create_widget(&WidgetSpec::new(combo, WidgetKind::ComboBox))
+                .unwrap();
+            backend.set_selected_index(combo, 2).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         let datalist = WidgetId(402);
         backend

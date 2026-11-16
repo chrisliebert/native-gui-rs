@@ -2,7 +2,9 @@
 
 use std::collections::HashSet;
 
-use native_gui_core::{LabelAlignment, WidgetKind, WidgetSpec};
+use native_gui_core::{LabelAlignment, WidgetSpec};
+#[cfg(feature = "widgets-choice")]
+use native_gui_core::WidgetKind;
 
 use crate::render::{fit, px_to_cols, Painter, Rect, MUTED_FG};
 
@@ -221,13 +223,17 @@ fn draw_rows(
         } else {
             style
         };
+        #[cfg(feature = "widgets-choice")]
+        let is_multi = spec.kind == WidgetKind::MultiSelect;
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_multi = false;
         let marker = if is_selected {
-            if spec.kind == WidgetKind::MultiSelect {
+            if is_multi {
                 "[*]"
             } else {
                 ">"
             }
-        } else if spec.kind == WidgetKind::MultiSelect {
+        } else if is_multi {
             "[ ]"
         } else {
             " "

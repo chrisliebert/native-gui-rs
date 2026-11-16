@@ -97,6 +97,7 @@ pub enum WidgetKind {
     Container,
     Label,
     Button,
+    #[cfg(feature = "widgets-choice")]
     RadioButton,
     #[cfg(feature = "widgets-range")]
     Slider,
@@ -121,7 +122,9 @@ pub enum WidgetKind {
     #[cfg(feature = "widgets-canvas")]
     /// Native Apple Metal rendering surface backed by `CAMetalLayer` on macOS.
     MetalCanvas,
+    #[cfg(feature = "widgets-choice")]
     Checkbox,
+    #[cfg(feature = "widgets-choice")]
     ComboBox,
     #[cfg(feature = "widgets-range")]
     ProgressBar,
@@ -144,6 +147,7 @@ pub enum WidgetKind {
     /// Editable text widget with styled runs (MD-003a, B-795).
     RichText,
     /// Multiple selection choice list or dropdown.
+    #[cfg(feature = "widgets-choice")]
     MultiSelect,
 }
 
@@ -157,6 +161,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Container,
     WidgetKind::Label,
     WidgetKind::Button,
+    #[cfg(feature = "widgets-choice")]
     WidgetKind::RadioButton,
     #[cfg(feature = "widgets-range")]
     WidgetKind::Slider,
@@ -180,7 +185,9 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::VulkanCanvas,
     #[cfg(feature = "widgets-canvas")]
     WidgetKind::MetalCanvas,
+    #[cfg(feature = "widgets-choice")]
     WidgetKind::Checkbox,
+    #[cfg(feature = "widgets-choice")]
     WidgetKind::ComboBox,
     #[cfg(feature = "widgets-range")]
     WidgetKind::ProgressBar,
@@ -193,6 +200,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Toolbar,
     WidgetKind::Calendar,
     WidgetKind::RichText,
+    #[cfg(feature = "widgets-choice")]
     WidgetKind::MultiSelect,
 ];
 
@@ -415,7 +423,10 @@ impl WidgetProperty {
     /// `Ui::set_*` guard and backend kind guard.
     pub const fn applicable_kinds(self) -> &'static [WidgetKind] {
         match self {
+            #[cfg(feature = "widgets-choice")]
             WidgetProperty::Checked => &[WidgetKind::Checkbox, WidgetKind::RadioButton],
+            #[cfg(not(feature = "widgets-choice"))]
+            WidgetProperty::Checked => &[],
             #[cfg(feature = "widgets-range")]
             WidgetProperty::Value => &[
                 WidgetKind::Slider,
@@ -430,18 +441,32 @@ impl WidgetProperty {
             }
             #[cfg(not(feature = "widgets-range"))]
             WidgetProperty::Range | WidgetProperty::Step => &[],
+            #[cfg(feature = "widgets-choice")]
             WidgetProperty::SelectedIndex => &[
                 WidgetKind::Tabs,
                 WidgetKind::ComboBox,
                 WidgetKind::DataList,
                 WidgetKind::ListView,
             ],
+            #[cfg(not(feature = "widgets-choice"))]
+            WidgetProperty::SelectedIndex => &[
+                WidgetKind::Tabs,
+                WidgetKind::DataList,
+                WidgetKind::ListView,
+            ],
             WidgetProperty::TabItems => &[WidgetKind::Tabs],
+            #[cfg(feature = "widgets-choice")]
             WidgetProperty::SelectedIndices => &[
                 WidgetKind::ListView,
                 WidgetKind::DataList,
                 WidgetKind::TreeView,
                 WidgetKind::MultiSelect,
+            ],
+            #[cfg(not(feature = "widgets-choice"))]
+            WidgetProperty::SelectedIndices => &[
+                WidgetKind::ListView,
+                WidgetKind::DataList,
+                WidgetKind::TreeView,
             ],
             WidgetProperty::RowDrag => &[
                 WidgetKind::ListView,
@@ -449,10 +474,16 @@ impl WidgetProperty {
                 WidgetKind::DataGrid,
                 WidgetKind::TreeView,
             ],
+            #[cfg(feature = "widgets-choice")]
             WidgetProperty::DataListItems => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
                 WidgetKind::MultiSelect,
+            ],
+            #[cfg(not(feature = "widgets-choice"))]
+            WidgetProperty::DataListItems => &[
+                WidgetKind::DataList,
+                WidgetKind::ListView,
             ],
             WidgetProperty::ListViewColumns | WidgetProperty::ListViewRows => {
                 &[WidgetKind::ListView]
@@ -2986,6 +3017,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Container,
         WidgetKind::Label,
         WidgetKind::Button,
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::RadioButton,
         #[cfg(feature = "widgets-range")]
         WidgetKind::Slider,
@@ -3007,7 +3039,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::TextArea,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas,
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox,
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::ComboBox,
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar,
@@ -3019,6 +3053,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::FontDialog,
         WidgetKind::Toolbar,
         WidgetKind::Calendar,
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::MultiSelect,
     ]
 }
@@ -3246,6 +3281,7 @@ mod tests {
         let list = abstractable_widget_types();
         assert!(list.contains(&WidgetKind::Window));
         assert!(list.contains(&WidgetKind::Button));
+        #[cfg(feature = "widgets-choice")]
         assert!(list.contains(&WidgetKind::RadioButton));
         #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::Slider));
@@ -3266,7 +3302,10 @@ mod tests {
         assert!(list.contains(&WidgetKind::TextArea));
         #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::VulkanCanvas));
+        #[cfg(feature = "widgets-choice")]
         assert!(list.contains(&WidgetKind::Checkbox));
+        #[cfg(feature = "widgets-choice")]
+        assert!(list.contains(&WidgetKind::ComboBox));
         #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::ProgressBar));
         assert!(list.contains(&WidgetKind::DataList));
@@ -3277,6 +3316,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::FontDialog));
         assert!(list.contains(&WidgetKind::Toolbar));
         assert!(list.contains(&WidgetKind::Calendar));
+        #[cfg(feature = "widgets-choice")]
         assert!(list.contains(&WidgetKind::MultiSelect));
         let mut expected_len = 26;
         if cfg!(feature = "widgets-media") {
@@ -3640,9 +3680,11 @@ mod tests {
                 property,
                 WidgetProperty::Value | WidgetProperty::Range | WidgetProperty::Step
             );
+            let choice_property = matches!(property, WidgetProperty::Checked);
             if (cfg!(feature = "widgets-media") || !image_property)
                 && (cfg!(feature = "widgets-canvas") || !canvas_property)
                 && (cfg!(feature = "widgets-range") || !range_property)
+                && (cfg!(feature = "widgets-choice") || !choice_property)
             {
                 assert!(
                     !row.is_empty(),
@@ -3709,6 +3751,12 @@ mod tests {
                 !WidgetProperty::Value.supports(*kind)
                     && !WidgetProperty::Range.supports(*kind)
                     && !WidgetProperty::Step.supports(*kind)
+            }));
+        }
+
+        if !cfg!(feature = "widgets-choice") {
+            assert!(ALL_KINDS.iter().all(|kind| {
+                !WidgetProperty::Checked.supports(*kind)
             }));
         }
     }

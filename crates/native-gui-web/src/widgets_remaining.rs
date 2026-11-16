@@ -136,6 +136,7 @@ pub(crate) fn create_widget(
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => create_image(document, spec),
         WidgetKind::DatePicker => create_date_picker(backend, document, spec),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => create_spin_box(backend, document, spec),
         WidgetKind::FontDialog => create_font_dialog_affordance(backend, document, spec),
         WidgetKind::RichText => create_rich_text(document, spec),
@@ -154,15 +155,22 @@ pub(crate) fn create_widget(
 ///
 /// The label always contains the capability name *and* the literal lane name
 /// (`Web`), as required by the screenshot contract §8.1.
+#[cfg(any(feature = "widgets-canvas", test))]
 pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
-    let (capability, reason) = match kind {
-        #[cfg(feature = "widgets-canvas")]
-        WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
-        #[cfg(feature = "widgets-canvas")]
-        WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
-        _ => return None,
-    };
-    Some(capability_label(capability, reason))
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let (capability, reason) = match kind {
+            WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
+            WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
+            _ => return None,
+        };
+        Some(capability_label(capability, reason))
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let _ = kind;
+        None
+    }
 }
 
 /// Label shown for a tray request, which is an application-level service and
@@ -1083,6 +1091,7 @@ fn create_date_picker(
 // SpinBox
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "widgets-range")]
 fn create_spin_box(
     backend: &mut WebBackend,
     document: &web_sys::Document,
@@ -1739,6 +1748,7 @@ fn create_gpu_placeholder(
 /// The visible text names the capability and the literal `Web` lane. No
 /// `<canvas>`, `<dialog>`, form control, or other native-looking surface is
 /// created by this helper.
+#[cfg(feature = "widgets-canvas")]
 fn create_capability_placeholder(
     document: &web_sys::Document,
     capability: &str,
