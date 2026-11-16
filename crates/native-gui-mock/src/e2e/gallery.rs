@@ -265,6 +265,7 @@ pub fn capture_scenario_font_picker() -> GuiResult<CaptureImage> {
 }
 
 /// Scenario 6: Form Validation Error State
+#[cfg(feature = "widgets-text")]
 pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(
@@ -314,6 +315,11 @@ pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(window))
+}
+
+#[cfg(not(feature = "widgets-text"))]
+pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("TextInput"))
 }
 
 #[cfg(not(all(feature = "widgets-containers", feature = "widgets-choice")))]

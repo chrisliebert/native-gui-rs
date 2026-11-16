@@ -1044,18 +1044,29 @@ impl<B: E2eBackend, H> Driver<B, H> {
         if self.backend_name() == "win32" {
             let supported = match operation {
                 Operation::Click => spec.kind == WidgetKind::Button,
-                Operation::Text => matches!(
-                    spec.kind,
-                    WidgetKind::Button
-                        | WidgetKind::Label
-                        | WidgetKind::TextInput
-                        | WidgetKind::TextArea
-                        | WidgetKind::Checkbox
-                        | WidgetKind::Window
-                ),
+                Operation::Text => {
+                    #[cfg(feature = "widgets-text")]
+                    let is_text = matches!(
+                        spec.kind,
+                        WidgetKind::TextInput | WidgetKind::TextArea
+                    );
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_text = false;
+                    matches!(
+                        spec.kind,
+                        WidgetKind::Button
+                            | WidgetKind::Label
+                            | WidgetKind::Checkbox
+                            | WidgetKind::Window
+                    ) || is_text
+                }
                 Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
                 Operation::TypeText => {
-                    matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                    #[cfg(feature = "widgets-text")]
+                    let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_text = false;
+                    is_text
                 }
                 Operation::Close => spec.kind == WidgetKind::Window,
                 Operation::SetValue => {
@@ -1505,8 +1516,12 @@ impl<B: E2eBackend, H> Driver<B, H> {
             WidgetKind::GroupBox
             | WidgetKind::SplitPane
             | WidgetKind::Tabs => (320, 200),
-            WidgetKind::Button | WidgetKind::LinkLabel => (100, 32),
+            WidgetKind::Button => (100, 32),
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::LinkLabel => (100, 32),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => (160, 28),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => (240, 120),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
@@ -2820,6 +2835,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn typing_inserts_at_the_unicode_character_selection_and_dispatches_event() {
         let mut ui = Ui::new(MockBackend::default());
         let input = ui
@@ -3013,6 +3029,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn press_dispatches_key_events_in_order() {
         let mut ui = Ui::new(MockBackend::default());
         let input = ui.create(WidgetKind::TextInput, Some("test")).unwrap();
@@ -3073,6 +3090,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-data"))]
     fn select_and_select_text_update_model_and_dispatch_selection_event() {
         let mut ui = Ui::new(MockBackend::default());
         let combo = ui.create(WidgetKind::DataList, None).unwrap();
@@ -3940,6 +3958,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn dump_widget_tree_formatting() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();

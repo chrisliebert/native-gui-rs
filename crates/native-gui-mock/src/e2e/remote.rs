@@ -982,7 +982,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "serde")]
+    #[cfg(all(feature = "serde", feature = "widgets-text"))]
     fn remote_driver_click_and_fill() {
         let mut ui = Ui::new(MockBackend::default());
         let win = ui.create(WidgetKind::Window, Some("Form Window")).unwrap();
