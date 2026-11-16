@@ -831,6 +831,12 @@ AI tooling is employed to accelerate mechanical and repetitive tasks—such as e
 
 MIT © `native-gui` contributors.
 
+### Contributors
+
+- [Chris Liebert](https://github.com/chrisliebert)
+
+Other contributions are welcome! Contributions of all kinds—bug fixes, new widgets, tests, and documentation—are warmly welcomed. Please see [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+
 ---
 
 ## Additional Docs
