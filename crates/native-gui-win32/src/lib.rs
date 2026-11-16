@@ -8973,6 +8973,7 @@ impl Backend for Win32Backend {
         };
 
         self.widget_selected_indices.insert(widget_id, index);
+        let _ = kind;
         #[cfg(feature = "widgets-data")]
         if kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
             // B-562: the report-mode control selects through item state.
@@ -14960,12 +14961,12 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-chrome")]
             if msg.message == WM_BRIDGED_TAB_SELECT {
                 // `SysTabControl32` selection changes are bridged from
                 // `window_proc`'s `WM_NOTIFY`; wParam carries the tab handle.
                 let tab_hwnd = HWND(msg.wParam.0 as *mut _);
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(tab_hwnd) {
-                    #[cfg(feature = "widgets-chrome")]
                     if native.kind == WidgetKind::Tabs {
                         let index =
                             SendMessageW(tab_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)))
