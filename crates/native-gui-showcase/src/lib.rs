@@ -2441,15 +2441,18 @@ fn scene_preferences<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_padding(advanced, 10)?;
     ui.set_container_gap(advanced, 10)?;
     checkbox_row(ui, advanced, "Show advanced settings", false)?;
-    ui.set_tab_items(
-        tabs,
-        &[
-            "General".to_owned(),
-            "Editor".to_owned(),
-            "Advanced".to_owned(),
-        ],
-    )?;
-    ui.set_selected_index(tabs, 0)?;
+    #[cfg(feature = "widgets-chrome")]
+    {
+        ui.set_tab_items(
+            tabs,
+            &[
+                "General".to_owned(),
+                "Editor".to_owned(),
+                "Advanced".to_owned(),
+            ],
+        )?;
+        ui.set_selected_index(tabs, 0)?;
+    }
     let footer = row(ui, root)?;
     ui.set_container_gap(footer, 10)?;
     for (label, width) in [("Save", 120), ("Reset defaults", 150), ("Revert", 120)] {
@@ -3379,6 +3382,7 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Button,
         Some("Toggle Checked"),
     )?;
+    #[cfg(feature = "widgets-chrome")]
     ui.set_tab_items(tabs, &["design.native-gui-design.json".to_owned()])?;
     let status = child(ui, root, WidgetKind::Label, Some("Ready"))?;
     ui.set_min_size(status, 0, 22)?;
@@ -4232,15 +4236,18 @@ fn scene_multi_state_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_range(slider, 64, 2048)?;
         ui.set_value(slider, 512)?;
     }
-    ui.set_tab_items(
-        tabs,
-        &[
-            "General".to_owned(),
-            "Network & Proxy".to_owned(),
-            "Advanced Diagnostics (Active)".to_owned(),
-        ],
-    )?;
-    ui.set_selected_index(tabs, 2)?;
+    #[cfg(feature = "widgets-chrome")]
+    {
+        ui.set_tab_items(
+            tabs,
+            &[
+                "General".to_owned(),
+                "Network & Proxy".to_owned(),
+                "Advanced Diagnostics (Active)".to_owned(),
+            ],
+        )?;
+        ui.set_selected_index(tabs, 2)?;
+    }
     Ok(window)
 }
 
