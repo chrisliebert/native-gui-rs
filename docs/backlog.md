@@ -9518,3 +9518,21 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - All host-dispatchable items completed.
   - Remaining 5 items in backlog are legitimately held or gated: `B-777` & `B-1236` (hardware observer benchmark rig), `B-575` (CAP-009 parent epic), `B-1047` (Cocoa drag slice host-gated on Mac), `B-1148` (go-live monorepo split operator checkpoint).
   - Wave 207 drained to zero dispatchable items.
+
+## Concurrent workstream dispatch (2026-11-16, Wave 208) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Windows 11 ARM64 (`aarch64-pc-windows-msvc`, cargo/rustc 1.94.1, Python 3.13). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and working tree:** clean working tree (`git status` clean); backlog hygiene clean (`python scripts/check_backlog.py` 0 issues, 0 warnings); full test suites passing (Mock nextest 938/938, Win32 nextest 947/947, all walkthrough tests passed, B-741 latency invariant at 38.56 ms); hygiene 26/26 checks passed.
+- **Candidate Set Evaluation & Host Dispatchability:**
+  - Audited full live backlog table: 41 active rows (36 done, 5 open).
+  - Evaluated candidate dispatch set $D = \emptyset$: zero host-dispatchable items remain open on this Windows host.
+  - Confirmed all 5 remaining open rows are legitimately held or off-host gated:
+    - `B-777` (P2): BENCH-008 competitive report & regression maintenance (hardware observer benchmark rig gated).
+    - `B-575` (P2): CAP-009 drag-and-drop completion contract parent epic (Phase 1 Core/Mock, Phase 2 GTK4 B-1516, Win32 B-1518 landed; child B-1047 pending on macOS).
+    - `B-1047` (P2): CAP-009 Phase 2 native drag sessions Cocoa AppKit slice (host-gated on macOS for live AppKit drag sessions and runtime verification).
+    - `B-1148` (P1): go-live Phase 1 monorepo split quarantine (operator checkpoint requiring owner approval).
+    - `B-1236` (P2): BENCH-019 calibrated input-to-photon and frame-pacing KPIs (hardware gated on dedicated display + photodiode observer rig).
+- **Quiescence Re-Confirmed:**
+  - Zero active subagent lanes running or waiting.
+  - Zero unconfirmed launches or partial uncommitted edits.
+  - Backlog verified fully drained of all host-dispatchable work items.
