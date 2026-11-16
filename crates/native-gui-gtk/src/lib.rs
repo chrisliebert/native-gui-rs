@@ -33,11 +33,12 @@ use native_gui_core::drag::{
 };
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasScene, CanvasSurface, Color,
-    ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor,
-    FontDialogData, FontWeight, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap,
-    MenuId, MenuItemId, Rgba, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode, FontDialogData,
+    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, TrayIconId,
+    TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
+#[cfg(feature = "widgets-pickers")]
+use native_gui_core::{FontDescriptor, FontWeight, Rgba};
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect};
 
@@ -110,6 +111,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
 /// Parses an ISO `YYYY-MM-DD` date into its parts, mirroring the Win32
 /// backend's parser (`windows_win32.rs::parse_iso_date`) so both lanes
 /// accept the same input for `set_date_value` (B-351).
+#[cfg(feature = "widgets-pickers")]
 fn parse_iso_date(iso_date: &str) -> Option<(i32, u32, u32)> {
     let mut parts = iso_date.split('-');
     let year = parts.next()?.trim().parse::<i32>().ok()?;
@@ -122,6 +124,7 @@ fn parse_iso_date(iso_date: &str) -> Option<(i32, u32, u32)> {
 }
 
 /// Formats a calendar's selected day as the shared ISO `YYYY-MM-DD` string.
+#[cfg(feature = "widgets-pickers")]
 fn iso_date_from_calendar(calendar: &gtk::Calendar) -> String {
     let date = calendar.date();
     format!(
@@ -132,6 +135,7 @@ fn iso_date_from_calendar(calendar: &gtk::Calendar) -> String {
     )
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn gtk_datetime_from_calendar_date(
     date: native_gui_core::widgets::CalendarDate,
 ) -> GuiResult<gtk::glib::DateTime> {
@@ -2896,6 +2900,7 @@ pub struct GtkBackend {
     close_guards: Rc<RefCell<HashSet<WidgetId>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     /// Picker mode per file chooser, read at dialog time (PG-103).
+    #[allow(dead_code)]
     file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
     color_dialog_data: Rc<RefCell<HashMap<WidgetId, ColorDialogData>>>,
     font_dialog_data: Rc<RefCell<HashMap<WidgetId, FontDialogData>>>,
@@ -3934,6 +3939,7 @@ impl GtkBackend {
             NativeWidget::AlertDialog(_) => {
                 capture_gtk_widget_rgba(native.widget())
             }
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::FileChooserDialog(_) => {
                 capture_gtk_widget_rgba(native.widget())
             }
@@ -5583,6 +5589,7 @@ fn char_offset_from_byte_offset(text: &str, byte_offset: usize) -> usize {
     text[..boundary].chars().count()
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn rgba_to_gdk(rgba: Rgba) -> gtk::gdk::RGBA {
     gtk::gdk::RGBA::new(
         rgba.r as f32 / 255.0,
@@ -5592,6 +5599,7 @@ fn rgba_to_gdk(rgba: Rgba) -> gtk::gdk::RGBA {
     )
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn gdk_to_rgba(rgba: &gtk::gdk::RGBA) -> Rgba {
     Rgba::new(
         (rgba.red() * 255.0).round().clamp(0.0, 255.0) as u8,
@@ -5601,6 +5609,7 @@ fn gdk_to_rgba(rgba: &gtk::gdk::RGBA) -> Rgba {
     )
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn font_descriptor_to_pango(desc: &FontDescriptor) -> gtk::pango::FontDescription {
     let mut pango_desc = gtk::pango::FontDescription::new();
     pango_desc.set_family(&desc.family);
@@ -5623,6 +5632,7 @@ fn font_descriptor_to_pango(desc: &FontDescriptor) -> gtk::pango::FontDescriptio
     pango_desc
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn pango_to_font_descriptor(desc: &gtk::pango::FontDescription) -> FontDescriptor {
     let family = desc
         .family()
@@ -6048,6 +6058,7 @@ impl Backend for GtkBackend {
 
                 NativeWidget::Image(picture)
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => {
                 let calendar = gtk::Calendar::new();
                 let popover = gtk::Popover::new();
@@ -6173,6 +6184,7 @@ impl Backend for GtkBackend {
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
                 NativeWidget::TreeView(NativeDataList::unscrolled(list))
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => {
                 let label = spec
                     .text
@@ -7088,6 +7100,7 @@ impl Backend for GtkBackend {
                 self.canvas_surfaces.insert(spec.id, surface_cell);
                 NativeWidget::Canvas(area)
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => {
                 let label = spec
                     .text
@@ -7179,6 +7192,7 @@ impl Backend for GtkBackend {
 
                 NativeWidget::ColorDialog(button)
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => {
                 let label = spec
                     .text
@@ -7285,6 +7299,7 @@ impl Backend for GtkBackend {
                     syncing: Rc::new(Cell::new(false)),
                 })
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => {
                 let cal = gtk::Calendar::new();
                 let (width, height) = spec.size.unwrap_or((280, 200));
@@ -7481,18 +7496,29 @@ impl Backend for GtkBackend {
             self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
         }
         if let Some(role) = spec.icon {
-            if matches!(
-                spec.kind,
-                WidgetKind::Button
-                    | WidgetKind::FileChooserDialog
-                    | WidgetKind::ColorDialog
-                    | WidgetKind::FontDialog
-            ) {
+            let icon_capable = spec.kind == WidgetKind::Button
+                || {
+                    #[cfg(feature = "widgets-pickers")]
+                    {
+                        matches!(
+                            spec.kind,
+                            WidgetKind::FileChooserDialog
+                                | WidgetKind::ColorDialog
+                                | WidgetKind::FontDialog
+                        )
+                    }
+                    #[cfg(not(feature = "widgets-pickers"))]
+                    {
+                        false
+                    }
+                };
+            if icon_capable {
                 // ARTPROV-UI-005 (B-586): a declarative icon applies after
                 // registration like the other creation-time spec fields.
                 self.set_icon(spec.id, Some(role))?;
             }
         }
+        #[cfg(feature = "widgets-pickers")]
         if spec.kind == WidgetKind::ColorDialog {
             if let Some(ref data) = spec.color_dialog_data {
                 self.color_dialog_data
@@ -7500,6 +7526,7 @@ impl Backend for GtkBackend {
                     .insert(spec.id, data.clone());
             }
         }
+        #[cfg(feature = "widgets-pickers")]
         if spec.kind == WidgetKind::FontDialog {
             if let Some(ref data) = spec.font_dialog_data {
                 self.font_dialog_data
@@ -8122,13 +8149,22 @@ impl Backend for GtkBackend {
         // ARTPROV-UI-005 (B-586): an icon-capable button owns a composed
         // child, so the label update rebuilds the presentation from the
         // recorded halves instead of replacing the icon child.
-        let icon_capable = matches!(
-            widget,
-            NativeWidget::Button(_)
-                | NativeWidget::FileChooserDialog(_)
-                | NativeWidget::ColorDialog(_)
-                | NativeWidget::FontDialog(_)
-        );
+        let icon_capable = matches!(widget, NativeWidget::Button(_))
+            || {
+                #[cfg(feature = "widgets-pickers")]
+                {
+                    matches!(
+                        widget,
+                        NativeWidget::FileChooserDialog(_)
+                            | NativeWidget::ColorDialog(_)
+                            | NativeWidget::FontDialog(_)
+                    )
+                }
+                #[cfg(not(feature = "widgets-pickers"))]
+                {
+                    false
+                }
+            };
         if icon_capable {
             self.button_labels.insert(widget_id, text.to_owned());
             return self.refresh_button_presentation(widget_id);
@@ -8139,6 +8175,7 @@ impl Backend for GtkBackend {
             NativeWidget::Label(value) => value.set_label(text),
             #[cfg(feature = "widgets-choice")]
             NativeWidget::RadioButton(value) => value.set_label(Some(text)),
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::DatePicker(value) => value.button.set_label(text),
             NativeWidget::LinkLabel(value) => value.set_label(text),
             #[cfg(feature = "widgets-containers")]
@@ -8170,8 +8207,11 @@ impl Backend for GtkBackend {
                 frame.set_label(Some(text));
             }
             // Icon-capable buttons returned above (ARTPROV-UI-005).
-            NativeWidget::Button(_)
-            | NativeWidget::FileChooserDialog(_)
+            NativeWidget::Button(_) => {
+                unreachable!("icon-capable buttons recompose above")
+            }
+            #[cfg(feature = "widgets-pickers")]
+            NativeWidget::FileChooserDialog(_)
             | NativeWidget::ColorDialog(_)
             | NativeWidget::FontDialog(_) => {
                 unreachable!("icon-capable buttons recompose above")
@@ -8181,8 +8221,11 @@ impl Backend for GtkBackend {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             NativeWidget::Container(_)
-            | NativeWidget::Toolbar(_)
-            | NativeWidget::Calendar(_) => {
+            | NativeWidget::Toolbar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            #[cfg(feature = "widgets-pickers")]
+            NativeWidget::Calendar(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-containers")]
@@ -9297,20 +9340,34 @@ impl Backend for GtkBackend {
         #[cfg(not(feature = "widgets-containers"))]
         let is_container = false;
 
+        let is_picker = {
+            #[cfg(feature = "widgets-pickers")]
+            {
+                matches!(
+                    widget,
+                    NativeWidget::FileChooserDialog(_)
+                        | NativeWidget::ColorDialog(_)
+                        | NativeWidget::FontDialog(_)
+                        | NativeWidget::DatePicker(_)
+                )
+            }
+            #[cfg(not(feature = "widgets-pickers"))]
+            {
+                false
+            }
+        };
+
         if !is_range
             && !is_choice
             && !is_container
+            && !is_picker
             && !matches!(
                 widget,
                 NativeWidget::Toolbar(_)
                     | NativeWidget::Label(_)
                     | NativeWidget::LinkLabel(_)
                     | NativeWidget::Button(_)
-                    | NativeWidget::FileChooserDialog(_)
-                    | NativeWidget::ColorDialog(_)
-                    | NativeWidget::FontDialog(_)
                     | NativeWidget::TextInput(_)
-                    | NativeWidget::DatePicker(_)
             )
         {
             return None;
@@ -10554,19 +10611,28 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::FileChooserMode)?;
 
-        if !matches!(widget, NativeWidget::FileChooserDialog(_)) {
-            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
-        }
+        #[cfg(feature = "widgets-pickers")]
+        {
+            if !matches!(widget, NativeWidget::FileChooserDialog(_)) {
+                return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+            }
 
-        self.file_chooser_modes.borrow_mut().insert(widget_id, mode);
-        Ok(())
+            self.file_chooser_modes.borrow_mut().insert(widget_id, mode);
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-pickers"))]
+        {
+            let _ = mode;
+            Err(GuiError::UnsupportedWidget("set_file_chooser_mode"))
+        }
     }
 
     fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
         match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Button(_)) => {}
+            #[cfg(feature = "widgets-pickers")]
             Some(
-                NativeWidget::Button(_)
-                | NativeWidget::FileChooserDialog(_)
+                NativeWidget::FileChooserDialog(_)
                 | NativeWidget::ColorDialog(_)
                 | NativeWidget::FontDialog(_),
             ) => {}
@@ -10593,13 +10659,21 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::ColorDialogData)?;
-        if !matches!(widget, NativeWidget::ColorDialog(_)) {
-            return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
+        #[cfg(feature = "widgets-pickers")]
+        {
+            if !matches!(widget, NativeWidget::ColorDialog(_)) {
+                return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
+            }
+            self.color_dialog_data
+                .borrow_mut()
+                .insert(widget_id, data.clone());
+            Ok(())
         }
-        self.color_dialog_data
-            .borrow_mut()
-            .insert(widget_id, data.clone());
-        Ok(())
+        #[cfg(not(feature = "widgets-pickers"))]
+        {
+            let _ = data;
+            Err(GuiError::UnsupportedWidget("set_color_dialog_data"))
+        }
     }
 
     fn set_font_dialog_data(
@@ -10611,13 +10685,21 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::FontDialogData)?;
-        if !matches!(widget, NativeWidget::FontDialog(_)) {
-            return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
+        #[cfg(feature = "widgets-pickers")]
+        {
+            if !matches!(widget, NativeWidget::FontDialog(_)) {
+                return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
+            }
+            self.font_dialog_data
+                .borrow_mut()
+                .insert(widget_id, data.clone());
+            Ok(())
         }
-        self.font_dialog_data
-            .borrow_mut()
-            .insert(widget_id, data.clone());
-        Ok(())
+        #[cfg(not(feature = "widgets-pickers"))]
+        {
+            let _ = data;
+            Err(GuiError::UnsupportedWidget("set_font_dialog_data"))
+        }
     }
 
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
@@ -10627,6 +10709,7 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::DateValue)?;
 
+        #[cfg(feature = "widgets-pickers")]
         if let NativeWidget::DatePicker(picker) = widget {
             // B-351: validate like the Win32 lane instead of writing raw
             // text, then move the calendar; the label is set first so the
@@ -10653,6 +10736,7 @@ impl Backend for GtkBackend {
             return Ok(());
         }
 
+        let _ = iso_date;
         Err(GuiError::UnsupportedWidget("set_date_value"))
     }
 
@@ -10665,18 +10749,26 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::CalendarDates)?;
-        let NativeWidget::Calendar(calendar) = widget else {
-            return Err(GuiError::UnsupportedWidget("calendar"));
-        };
-        let [date] = dates else {
-            return Err(GuiError::UnsupportedCapability(
-                "calendar_single_date_selection".to_owned(),
-            ));
-        };
-        let native_date = gtk_datetime_from_calendar_date(*date)?;
-        calendar.last_selected_date.set(*date);
-        calendar.calendar.select_day(&native_date);
-        Ok(())
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let NativeWidget::Calendar(calendar) = widget else {
+                return Err(GuiError::UnsupportedWidget("calendar"));
+            };
+            let [date] = dates else {
+                return Err(GuiError::UnsupportedCapability(
+                    "calendar_single_date_selection".to_owned(),
+                ));
+            };
+            let native_date = gtk_datetime_from_calendar_date(*date)?;
+            calendar.last_selected_date.set(*date);
+            calendar.calendar.select_day(&native_date);
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-pickers"))]
+        {
+            let _ = dates;
+            Err(GuiError::UnsupportedWidget("calendar"))
+        }
     }
 
     fn set_calendar_bounds(
@@ -11439,8 +11531,12 @@ impl Backend for GtkBackend {
         };
 
         match widget {
-            NativeWidget::Button(button)
-            | NativeWidget::FileChooserDialog(button)
+            NativeWidget::Button(button) => {
+                button.emit_clicked();
+                Ok(())
+            }
+            #[cfg(feature = "widgets-pickers")]
+            NativeWidget::FileChooserDialog(button)
             | NativeWidget::ColorDialog(button)
             | NativeWidget::FontDialog(button) => {
                 button.emit_clicked();
@@ -13798,6 +13894,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn calendar_selection_is_single_date_and_reports_selected_dates() {
         let mut backend = backend();
         let widget_id = create(&mut backend, 70, WidgetKind::Calendar, None);
@@ -13855,6 +13952,7 @@ mod tests {
     /// value is a typed error, and only a calendar selection reports
     /// `DateChanged` (never unvalidated partial text).
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn date_picker_maps_to_a_calendar_popover_and_reports_validated_dates() {
         use gtk::prelude::*;
 
@@ -14145,15 +14243,16 @@ mod tests {
             assert_eq!(view.label().as_deref(), Some("Save all"));
         }
 
-        // File chooser buttons share the mapping; other kinds are refused.
-        let chooser = create(
-            &mut backend,
-            94,
-            WidgetKind::FileChooserDialog,
-            Some("Open File..."),
-        );
-        backend.set_icon(chooser, Some(IconRole::Open)).unwrap();
+        #[cfg(feature = "widgets-pickers")]
         {
+            // File chooser buttons share the mapping; other kinds are refused.
+            let chooser = create(
+                &mut backend,
+                94,
+                WidgetKind::FileChooserDialog,
+                Some("Open File..."),
+            );
+            backend.set_icon(chooser, Some(IconRole::Open)).unwrap();
             let NativeWidget::FileChooserDialog(view) = backend.widgets.get(&chooser).unwrap()
             else {
                 panic!("chooser");
@@ -17738,6 +17837,7 @@ mod tests {
 
     /// B-1316: verify GTK4 `ColorDialog` widget creation and data setter contract.
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn gtk_backend_color_dialog_contract() {
         let mut backend = backend();
         let missing_id = WidgetId(999);
@@ -17779,6 +17879,7 @@ mod tests {
 
     /// B-1316: verify GTK4 `FontDialog` widget creation and data setter contract.
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn gtk_backend_font_dialog_contract() {
         let mut backend = backend();
         let missing_id = WidgetId(999);
