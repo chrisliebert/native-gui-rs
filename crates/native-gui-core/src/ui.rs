@@ -3569,6 +3569,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets items for a data list widget.
+    #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         // Store only after the lane accepts the write, so a refusal leaves the
         // shared model and the native record in agreement (BUG-004).
@@ -3581,6 +3582,11 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
+    pub fn set_data_list_items(&mut self, _widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_list_items"))
+    }
+
     /// Replaces the column headers of a columned list (WINWIDGET-012).
     ///
     /// Validates the widget kind through the shared applicability table
@@ -3590,6 +3596,7 @@ impl<B: Backend> Ui<B> {
     /// [`Self::set_data_list_items`]. A lane without a columned mapping
     /// reports the typed `UnsupportedCapability("list_view_columns")`
     /// refusal (native mappings are B-528 follow-ups).
+    #[cfg(feature = "widgets-data")]
     pub fn set_list_columns(
         &mut self,
         widget_id: WidgetId,
@@ -3607,12 +3614,22 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_list_columns(
+        &mut self,
+        _widget_id: WidgetId,
+        _columns: &[ColumnSpec],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_list_columns"))
+    }
+
     /// Replaces the row cells of a columned list (WINWIDGET-012).
     ///
     /// Row `r`, cell `c` renders column `c`'s header with the text
     /// `rows[r][c]`; missing trailing cells render empty and cells beyond
     /// the column count are ignored. Shares the kind guard and the lane
     /// capability refusal with [`Self::set_list_columns`].
+    #[cfg(feature = "widgets-data")]
     pub fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ListViewRows)?;
         let previous = spec.list_rows.clone();
@@ -3624,6 +3641,11 @@ impl<B: Backend> Ui<B> {
             return Err(error);
         }
         Ok(())
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_list_rows(&mut self, _widget_id: WidgetId, _rows: &[Vec<String>]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_list_rows"))
     }
 
     /// Applies a keyed row update to a row widget (DX-009).
@@ -3650,6 +3672,7 @@ impl<B: Backend> Ui<B> {
     /// setters in between resets the baseline, so the next keyed apply
     /// reports everything it writes as inserted. `TreeView` keeps its flat
     /// indented-row contract for this cut.
+    #[cfg(feature = "widgets-data")]
     pub fn set_rows_keyed(&mut self, widget_id: WidgetId, rows: &[RowSet]) -> GuiResult<RowDelta> {
         let plain_selected_index = self
             .require_property(widget_id, WidgetProperty::KeyedRows)?
@@ -3858,6 +3881,11 @@ impl<B: Backend> Ui<B> {
         Ok(delta)
     }
 
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_rows_keyed(&mut self, _widget_id: WidgetId, _rows: &[RowSet]) -> GuiResult<RowDelta> {
+        Err(GuiError::UnsupportedWidget("set_rows_keyed"))
+    }
+
     /// Clears the selection of a row widget (DX-009).
     ///
     /// Clears the shared index and multi-selection state, drops the keyed
@@ -3955,6 +3983,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets row-major cell values for a data grid widget.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -4159,6 +4188,105 @@ impl<B: Backend> Ui<B> {
             return Err(error);
         }
         Ok(())
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_rows(
+        &mut self,
+        _widget_id: WidgetId,
+        _rows: &[Vec<String>],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_columns(
+        &mut self,
+        _widget_id: WidgetId,
+        _columns: &[ColumnSpec],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_columns"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_data_rows(
+        &mut self,
+        _widget_id: WidgetId,
+        _rows: &[Vec<String>],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_data_rows"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn data_grid_columns(&self, _widget_id: WidgetId) -> &[ColumnSpec] {
+        &[]
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn data_grid_data_row(&self, _widget_id: WidgetId, _raw_row: usize) -> Option<usize> {
+        None
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn select_data_grid_row(
+        &mut self,
+        _widget_id: WidgetId,
+        _data_row: Option<usize>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("select_data_grid_row"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_model(
+        &mut self,
+        _widget_id: WidgetId,
+        _model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_row_height(
+        &mut self,
+        _widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_col_width(
+        &mut self,
+        _widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_frozen_panes(
+        &mut self,
+        _widget_id: WidgetId,
+        _rows: usize,
+        _cols: usize,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_data_grid_selection(
+        &mut self,
+        _widget_id: WidgetId,
+        _selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    pub fn set_tree_items(&mut self, _widget_id: WidgetId, _items: &[TreeItem]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_tree_items"))
     }
 
     /// Sets the current scene for a canvas widget.

@@ -62,7 +62,9 @@ mod standalone_stubs {
         Image,
         DatePicker,
         LinkLabel,
+        #[cfg(feature = "widgets-data")]
         ListView,
+        #[cfg(feature = "widgets-data")]
         TreeView,
         SplitPane,
         FileChooserDialog,
@@ -75,7 +77,9 @@ mod standalone_stubs {
         ComboBox,
         #[cfg(feature = "widgets-range")]
         ProgressBar,
+        #[cfg(feature = "widgets-data")]
         DataList,
+        #[cfg(feature = "widgets-data")]
         DataGrid,
         #[cfg(feature = "widgets-canvas")]
         Canvas,
@@ -104,7 +108,9 @@ mod standalone_stubs {
             WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
             WidgetKind::SplitPane,
             WidgetKind::FileChooserDialog,
@@ -119,7 +125,9 @@ mod standalone_stubs {
             WidgetKind::ComboBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas,
@@ -177,10 +185,6 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         WidgetKind::Button
         | WidgetKind::TextInput
         | WidgetKind::TextArea
-        | WidgetKind::ListView
-        | WidgetKind::TreeView
-        | WidgetKind::DataList
-        | WidgetKind::DataGrid
         | WidgetKind::Tabs
         | WidgetKind::DatePicker
         | WidgetKind::LinkLabel
@@ -190,6 +194,11 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::FontDialog
         | WidgetKind::Calendar
         | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-data")]
+        WidgetKind::ListView
+        | WidgetKind::TreeView
+        | WidgetKind::DataList
+        | WidgetKind::DataGrid => true,
         #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox
         | WidgetKind::RadioButton
@@ -1876,7 +1885,9 @@ mod tests {
             (WidgetKind::Image, false),
             (WidgetKind::DatePicker, true),
             (WidgetKind::LinkLabel, true),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::ListView, true),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::TreeView, true),
             (WidgetKind::SplitPane, false),
             (WidgetKind::FileChooserDialog, true),
@@ -1891,7 +1902,9 @@ mod tests {
             (WidgetKind::ComboBox, true),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::ProgressBar, false),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::DataList, true),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::DataGrid, true),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::Canvas, true),

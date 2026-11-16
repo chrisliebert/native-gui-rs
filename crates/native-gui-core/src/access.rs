@@ -72,7 +72,9 @@ impl AccessibleRole {
             WidgetKind::Image => Self::Image,
             WidgetKind::DatePicker => Self::DatePicker,
             WidgetKind::LinkLabel => Self::Link,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => Self::List,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => Self::Tree,
             WidgetKind::SplitPane => Self::SplitPane,
             WidgetKind::FileChooserDialog => Self::Dialog,
@@ -87,7 +89,9 @@ impl AccessibleRole {
             WidgetKind::ComboBox => Self::ComboBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => Self::ProgressBar,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList => Self::List,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => Self::Table,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => Self::Canvas,
@@ -264,7 +268,9 @@ mod tests {
             (WidgetKind::Image, AccessibleRole::Image),
             (WidgetKind::DatePicker, AccessibleRole::DatePicker),
             (WidgetKind::LinkLabel, AccessibleRole::Link),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::ListView, AccessibleRole::List),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::TreeView, AccessibleRole::Tree),
             (WidgetKind::SplitPane, AccessibleRole::SplitPane),
             (WidgetKind::FileChooserDialog, AccessibleRole::Dialog),
@@ -279,7 +285,9 @@ mod tests {
             (WidgetKind::ComboBox, AccessibleRole::ComboBox),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::ProgressBar, AccessibleRole::ProgressBar),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::DataList, AccessibleRole::List),
+            #[cfg(feature = "widgets-data")]
             (WidgetKind::DataGrid, AccessibleRole::Table),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::Canvas, AccessibleRole::Canvas),
@@ -381,6 +389,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn accessibility_spec_defaults_track_the_widget_kind() {
         let spec = AccessibilitySpec::for_kind(WidgetKind::DataGrid);
         assert_eq!(spec.role, AccessibleRole::Table);

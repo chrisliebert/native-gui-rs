@@ -736,14 +736,18 @@ impl LinkLabel {
     }
 }
 
+#[cfg(feature = "widgets-data")]
 pub struct ListView;
+#[cfg(feature = "widgets-data")]
 impl ListView {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::ListView)
     }
 }
 
+#[cfg(feature = "widgets-data")]
 pub struct TreeView;
+#[cfg(feature = "widgets-data")]
 impl TreeView {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::TreeView)
@@ -804,14 +808,18 @@ impl ProgressBar {
     }
 }
 
+#[cfg(feature = "widgets-data")]
 pub struct DataList;
+#[cfg(feature = "widgets-data")]
 impl DataList {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::DataList)
     }
 }
 
+#[cfg(feature = "widgets-data")]
 pub struct DataGrid;
+#[cfg(feature = "widgets-data")]
 impl DataGrid {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::DataGrid)
@@ -1286,6 +1294,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn declarative_container_stretches_nested_rows_across_their_parent() {
         let mut ui = Ui::new(crate::test_support::MockBackend::default());
         let mut column_id = WidgetId(0);
@@ -1345,7 +1354,9 @@ mod tests {
             Image::new().kind,
             DatePicker::new().kind,
             LinkLabel::new("").kind,
+            #[cfg(feature = "widgets-data")]
             ListView::new().kind,
+            #[cfg(feature = "widgets-data")]
             TreeView::new().kind,
             SplitPane::new().kind,
             FileChooserDialog::new("").kind,
@@ -1358,7 +1369,9 @@ mod tests {
             ComboBox::new("").kind,
             #[cfg(feature = "widgets-range")]
             ProgressBar::new().kind,
+            #[cfg(feature = "widgets-data")]
             DataList::new().kind,
+            #[cfg(feature = "widgets-data")]
             DataGrid::new().kind,
         ];
 
@@ -1380,7 +1393,9 @@ mod tests {
             WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
             WidgetKind::SplitPane,
             WidgetKind::FileChooserDialog,
@@ -1395,7 +1410,9 @@ mod tests {
             WidgetKind::ComboBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
         ];
 
