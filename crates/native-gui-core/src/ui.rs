@@ -2753,7 +2753,14 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::TextArea | WidgetKind::RichText) {
+        #[cfg(feature = "widgets-text")]
+        let is_text = matches!(spec.kind, WidgetKind::TextArea | WidgetKind::RichText);
+        #[cfg(not(feature = "widgets-text"))]
+        let is_text = {
+            let _ = spec;
+            false
+        };
+        if !is_text {
             return Err(GuiError::UnsupportedWidget("set_spell_check"));
         }
         self.backend.set_spell_check(widget_id, enabled)
@@ -4394,7 +4401,11 @@ impl<B: Backend> Ui<B> {
             WidgetKind::DataList | WidgetKind::ListView => spec.data_list_items.join("\n"),
             #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
-            WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::Label => {
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::TextInput | WidgetKind::TextArea => {
+                spec.text.clone().unwrap_or_default()
+            }
+            WidgetKind::Label => {
                 spec.text.clone().unwrap_or_default()
             }
             _ => return Err(GuiError::UnsupportedWidget("copy_to_clipboard")),
@@ -4431,7 +4442,11 @@ impl<B: Backend> Ui<B> {
                 let rows = parse_data_grid_rows(&clipboard);
                 self.set_data_grid_rows(widget_id, &rows)
             }
-            WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::Label => {
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::TextInput | WidgetKind::TextArea => {
+                self.set_text(widget_id, &clipboard)
+            }
+            WidgetKind::Label => {
                 self.set_text(widget_id, &clipboard)
             }
             _ => Err(GuiError::UnsupportedWidget("paste_from_clipboard")),
@@ -7402,10 +7417,14 @@ impl<B: Backend> Ui<B> {
             UiEvent::TextChanged { widget_id, text }
             | UiEvent::TextSubmitted { widget_id, text } => {
                 if let Some(spec) = self.widgets.get_mut(widget_id) {
-                    if matches!(
+                    #[cfg(feature = "widgets-text")]
+                    let is_text_input = matches!(
                         spec.kind,
                         WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
-                    ) {
+                    );
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_text_input = false;
+                    if is_text_input {
                         spec.text = Some(text.clone());
                     }
                 }
@@ -7897,6 +7916,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn set_text_updates_text_area() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -7915,6 +7935,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn set_text_and_placeholder_reject_embedded_nul_without_mutating_spec() {
         let mut ui = Ui::new(MockBackend::default());
         let input = ui
@@ -8878,6 +8899,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn computed_layout_expansion_tracks_percent_flex_and_stretch() {
         use crate::layout::{Dimension, Size};
 
@@ -10478,6 +10500,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn clipboard_round_trips_text_widgets_and_labels() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10531,6 +10554,7 @@ mod tests {
             WidgetKind::Image,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
@@ -10591,6 +10615,7 @@ mod tests {
     /// FS-312: text selection is mirrored in the spec and forwarded to the
     /// backend, and non-text kinds are rejected with the operation name.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn set_text_selection_records_on_text_controls_only() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10850,9 +10875,11 @@ mod tests {
         ui.set_date_value(date, "2026-03-06")
             .expect("date value set");
 
+        #[cfg(feature = "widgets-text")]
         let link = ui
             .create(WidgetKind::LinkLabel, Some("Open docs"))
             .expect("link label should be created");
+        #[cfg(feature = "widgets-text")]
         ui.set_link_url(link, "https://example.com")
             .expect("link url set");
 
@@ -10881,6 +10908,7 @@ mod tests {
             ui.widget(date).and_then(|spec| spec.date_value.as_deref()),
             Some("2026-03-06")
         );
+        #[cfg(feature = "widgets-text")]
         assert_eq!(
             ui.widget(link).and_then(|spec| spec.link_url.as_deref()),
             Some("https://example.com")
@@ -11475,7 +11503,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-containers")]
+    #[cfg(all(feature = "widgets-containers", feature = "widgets-text"))]
     fn dynamic_accessible_updates_are_forwarded_to_the_backend() {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui
@@ -11545,6 +11573,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn focus_traversal_visits_focusable_widgets_in_creation_order() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11576,6 +11605,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn focus_traversal_skips_disabled_widgets_and_their_children() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -12973,6 +13003,42 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "widgets-text"))]
+    fn text_setters_return_unsupported_when_text_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_link_url(label, "https://example.com").unwrap_err(),
+            GuiError::UnsupportedWidget("set_link_url")
+        );
+        assert_eq!(
+            ui.set_placeholder_text(label, "placeholder").unwrap_err(),
+            GuiError::UnsupportedWidget("set_placeholder_text")
+        );
+        assert_eq!(
+            ui.set_text_selection(label, 0, 5).unwrap_err(),
+            GuiError::UnsupportedWidget("set_text_selection")
+        );
+        assert_eq!(
+            ui.set_text_completion_items(label, &["one".to_string()]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_text_completion_items")
+        );
+        assert_eq!(
+            ui.set_spell_check(label, true).unwrap_err(),
+            GuiError::UnsupportedWidget("set_spell_check")
+        );
+        assert_eq!(
+            ui.set_rich_text_runs(label, &[]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_rich_text_runs")
+        );
+        assert_eq!(
+            ui.set_rich_text_images(label, &[]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_rich_text_images")
+        );
+    }
+
+    #[test]
     #[cfg(feature = "async")]
     fn concurrent_task_posts_are_applied_exactly_once_and_in_order() {
         use crate::async_ui::TaskSendError;
@@ -13127,6 +13193,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn set_text_completion_items_records_on_text_inputs_only() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -14482,6 +14549,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn test_b1453_poll_and_wait_event_mirror_user_text_into_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
