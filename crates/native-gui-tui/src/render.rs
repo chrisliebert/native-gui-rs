@@ -484,7 +484,9 @@ impl<'c, 'a> Painter<'c, 'a> {
             }
             #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => (10, 1),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => (240 / 10, 1),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => (28, 6),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox
@@ -505,6 +507,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 let text = spec.text.as_deref().unwrap_or("");
                 let url = spec.link_url.as_deref().unwrap_or("");
@@ -647,6 +650,7 @@ impl<'c, 'a> Painter<'c, 'a> {
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => (48, 10),
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => (24, 8),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => {
                 let lines = text_lines(spec.text.as_deref().unwrap_or(""));
                 let width = lines

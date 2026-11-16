@@ -311,13 +311,16 @@ impl TuiBackend {
                 if matches!(spec.kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
                     return true;
                 }
+                #[cfg(feature = "widgets-text")]
                 if matches!(
                     spec.kind,
-                    WidgetKind::Button
-                        | WidgetKind::TextInput
+                    WidgetKind::TextInput
                         | WidgetKind::TextArea
                         | WidgetKind::LinkLabel
                 ) {
+                    return true;
+                }
+                if matches!(spec.kind, WidgetKind::Button) {
                     return true;
                 }
                 #[cfg(feature = "widgets-data")]
@@ -426,6 +429,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-text")]
                         WidgetKind::LinkLabel => {
                             let ev = UiEvent::LinkActivated {
                                 widget_id: focused,
@@ -445,6 +449,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-text")]
                         WidgetKind::TextInput => {
                             let ev = UiEvent::TextSubmitted {
                                 widget_id: focused,
@@ -479,6 +484,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-text")]
                         WidgetKind::TextInput | WidgetKind::TextArea => {
                             let text = spec.text.get_or_insert_with(String::new);
                             text.push(' ');
@@ -497,19 +503,23 @@ impl TuiBackend {
                 }
             }
             TerminalKey::Char(c) => {
-                if let Some(focused) = self.focused_widget {
-                    let spec = self.spec_mut(focused)?;
-                    if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
-                        let text = spec.text.get_or_insert_with(String::new);
-                        text.push(c);
-                        let text_copy = text.clone();
-                        let ev = UiEvent::TextChanged {
-                            widget_id: focused,
-                            text: text_copy,
-                        };
-                        self.events.push_back(ev.clone());
-                        Ok(Some(ev))
-                    } else if (c == 'q' || c == 'Q') && !self.roots.is_empty() {
+                if let Some(_focused) = self.focused_widget {
+                    #[cfg(feature = "widgets-text")]
+                    {
+                        let spec = self.spec_mut(_focused)?;
+                        if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+                            let text = spec.text.get_or_insert_with(String::new);
+                            text.push(c);
+                            let text_copy = text.clone();
+                            let ev = UiEvent::TextChanged {
+                                widget_id: _focused,
+                                text: text_copy,
+                            };
+                            self.events.push_back(ev.clone());
+                            return Ok(Some(ev));
+                        }
+                    }
+                    if (c == 'q' || c == 'Q') && !self.roots.is_empty() {
                         let root = self.roots[0];
                         let ev = UiEvent::WindowClosed { widget_id: root };
                         self.events.push_back(ev.clone());
@@ -527,21 +537,23 @@ impl TuiBackend {
                 }
             }
             TerminalKey::Backspace => {
-                if let Some(focused) = self.focused_widget {
-                    let spec = self.spec_mut(focused)?;
-                    if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
-                        let text = spec.text.get_or_insert_with(String::new);
-                        text.pop();
-                        let text_copy = text.clone();
-                        let ev = UiEvent::TextChanged {
-                            widget_id: focused,
-                            text: text_copy,
-                        };
-                        self.events.push_back(ev.clone());
-                        Ok(Some(ev))
-                    } else {
-                        Ok(None)
+                if let Some(_focused) = self.focused_widget {
+                    #[cfg(feature = "widgets-text")]
+                    {
+                        let spec = self.spec_mut(_focused)?;
+                        if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+                            let text = spec.text.get_or_insert_with(String::new);
+                            text.pop();
+                            let text_copy = text.clone();
+                            let ev = UiEvent::TextChanged {
+                                widget_id: _focused,
+                                text: text_copy,
+                            };
+                            self.events.push_back(ev.clone());
+                            return Ok(Some(ev));
+                        }
                     }
+                    Ok(None)
                 } else {
                     Ok(None)
                 }
@@ -2349,10 +2361,16 @@ impl Backend for TuiBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let supported = match operation {
+            #[cfg(feature = "widgets-text")]
             Operation::Click => matches!(spec.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+            #[cfg(not(feature = "widgets-text"))]
+            Operation::Click => matches!(spec.kind, WidgetKind::Button),
+            #[cfg(feature = "widgets-text")]
             Operation::TypeText => {
                 matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
             }
+            #[cfg(not(feature = "widgets-text"))]
+            Operation::TypeText => false,
             #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
             #[cfg(not(feature = "widgets-choice"))]
@@ -2395,6 +2413,7 @@ impl Backend for TuiBackend {
                     .widgets
                     .get(&widget_id)
                     .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+                #[cfg(feature = "widgets-text")]
                 let event = if spec.kind == WidgetKind::LinkLabel {
                     UiEvent::LinkActivated {
                         widget_id,
@@ -2403,6 +2422,8 @@ impl Backend for TuiBackend {
                 } else {
                     UiEvent::Clicked { widget_id }
                 };
+                #[cfg(not(feature = "widgets-text"))]
+                let event = UiEvent::Clicked { widget_id };
                 self.events.push_back(event);
                 Ok(())
             }
@@ -2656,9 +2677,11 @@ mod tests {
     use native_gui_core::{CanvasPrimitive, CanvasScene};
     #[cfg(feature = "widgets-data")]
     use native_gui_core::ColumnSpec;
-    use native_gui_core::{
-        FontDescriptor, MenuId, MenuItemId, Rgba, TextStyle, ThemeMode, ToolId,
-    };
+    #[cfg(feature = "widgets-pickers")]
+    use native_gui_core::{FontDescriptor, Rgba};
+    use native_gui_core::{MenuId, MenuItemId, ThemeMode, ToolId};
+    #[cfg(feature = "widgets-text")]
+    use native_gui_core::TextStyle;
     #[cfg(feature = "widgets-data")]
     use std::sync::Arc;
 
@@ -2775,6 +2798,7 @@ mod tests {
             WidgetKind::VulkanCanvas,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog,
         ];
         for kind in capabilities {
@@ -2807,6 +2831,7 @@ mod tests {
             WidgetKind::VulkanCanvas,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog,
         ] {
             let mut backend = TuiBackend::new(24, 80);
@@ -2995,15 +3020,20 @@ mod tests {
         for kind in [
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog,
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
             #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar,
             WidgetKind::Toolbar,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText,
         ] {
             let text = catalog_backend(kind).frame_text();
@@ -3015,6 +3045,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn tui_color_dialog_renders_ansi_palette_grid() {
         let backend = catalog_backend(WidgetKind::ColorDialog);
         let text = backend.frame_text();
@@ -3026,6 +3057,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn tui_font_dialog_renders_terminal_attributes() {
         let backend = catalog_backend(WidgetKind::FontDialog);
         let text = backend.frame_text();
@@ -3161,7 +3193,9 @@ mod tests {
             WidgetKind::Tabs => spec.tab_items = vec!["One".to_owned(), "Two".to_owned()],
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => spec.image_source = Some("icon.png".to_owned()),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => spec.date_value = Some("2026-10-18".to_owned()),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 spec.text = Some("Docs".to_owned());
                 spec.link_url = Some("https://example.com".to_owned());
@@ -3178,13 +3212,16 @@ mod tests {
             }
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => {}
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => {}
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => spec.text = Some("Something happened".to_owned()),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => {
                 spec.text = Some("input text".to_owned());
                 spec.placeholder_text = Some("type here".to_owned());
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => spec.text = Some("area text".to_owned()),
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => {}
@@ -3231,9 +3268,11 @@ mod tests {
                 });
                 spec.canvas_scene = Some(scene);
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => {
                 spec.color_dialog_data = Some(ColorDialogData::new(Rgba::new(10, 20, 30, 255)));
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => {
                 spec.font_dialog_data =
                     Some(FontDialogData::new(FontDescriptor::new("Inter", 12.0)));
@@ -3245,9 +3284,11 @@ mod tests {
                     native_gui_core::ToolbarItem::tool(ToolId(2), "Stop"),
                 ];
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => {
                 spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 18)];
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => {
                 spec.text = Some("Rich text".to_owned());
                 spec.rich_text_runs = vec![TextRun::new(
@@ -3310,7 +3351,9 @@ mod tests {
             WidgetKind::Tabs => "One",
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => "icon.png",
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => "2026-10-18",
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => "https://example.com",
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => "Alice",
@@ -3318,10 +3361,13 @@ mod tests {
             WidgetKind::TreeView => "Root",
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => "left pane",
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => "FileChooserDialog",
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => "Something happened",
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => "input text",
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => "area text",
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => "VulkanCanvas",
@@ -3339,10 +3385,14 @@ mod tests {
             WidgetKind::DataGrid => "Alice",
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => "canvas text",
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => "ColorDialog",
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => "FontDialog",
             WidgetKind::Toolbar => "Run",
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => "October",
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => "Rich text",
             _ => "TUI Catalog",
         }
@@ -3430,6 +3480,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn focus_and_focusable_requests_succeed_without_queueing_events() {
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui
@@ -3732,6 +3783,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "full")]
     fn no_shared_scene_overprints_siblings_in_the_80x24_capture() {
         // r6b review: after the B-1408 viewport clamp the shared layout
         // compressed siblings below one cell, and the painter floored them
@@ -3816,6 +3868,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "full")]
     fn shared_app_scenes_show_the_desktop_menu_bar() {
         // r6b review: every TUI capture of an app with a desktop menu bar
         // lost it, because the shared scenes attached no menu.
