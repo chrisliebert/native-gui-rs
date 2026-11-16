@@ -13,18 +13,12 @@ use native_gui_core::widgets::{WidgetId, WidgetKind};
 
 /// Returns `true` if `kind` represents a standard dialog widget.
 pub fn is_dialog(kind: WidgetKind) -> bool {
-    matches!(
-        kind,
-        WidgetKind::AlertDialog
-            | WidgetKind::FileChooserDialog
-            | WidgetKind::ColorDialog
-            | WidgetKind::FontDialog
-    )
+    kind.is_dialog()
 }
 
 /// Returns `true` if `kind` represents a top-level surface (window or dialog).
 pub fn is_window_or_dialog(kind: WidgetKind) -> bool {
-    kind == WidgetKind::Window || is_dialog(kind)
+    kind.is_window_like()
 }
 
 /// A handle to a live dialog or secondary window during an E2E test session.
@@ -46,6 +40,7 @@ impl DialogHandle {
     }
 
     /// Creates a dialog handle representing a programmatic confirm dialog with a token.
+    #[cfg(feature = "widgets-chrome")]
     pub fn for_token(widget_id: WidgetId, token: u64) -> Self {
         Self {
             widget_id,
@@ -225,7 +220,28 @@ impl DialogHandle {
                     }
                 }
             }
-            WidgetKind::AlertDialog | WidgetKind::FileChooserDialog | WidgetKind::Window => {
+            #[cfg(feature = "widgets-chrome")]
+            WidgetKind::AlertDialog => {
+                // Look for positive confirmation buttons
+                let confirm_labels = [
+                    "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
+                ];
+                let mut clicked = false;
+                for label in &confirm_labels {
+                    let btn_loc = Locator::text(*label).child_of(Locator::id(self.widget_id));
+                    if let Ok(Some(btn)) = driver.find(&btn_loc) {
+                        btn.click(driver)?;
+                        clicked = true;
+                        break;
+                    }
+                }
+                if !clicked {
+                    driver.ui_mut().events.push_back(UiEvent::CloseRequested {
+                        widget_id: self.widget_id,
+                    });
+                }
+            }
+            WidgetKind::FileChooserDialog | WidgetKind::Window => {
                 // Look for positive confirmation buttons
                 let confirm_labels = [
                     "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",

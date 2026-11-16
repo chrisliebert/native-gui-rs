@@ -965,18 +965,19 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 Operation::Press => {
                     matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
                 }
-                Operation::Select => matches!(
-                    spec.kind,
-                    WidgetKind::ComboBox
-                        | WidgetKind::ListView
-                        | WidgetKind::TreeView
-                        | WidgetKind::Tabs
-                        | WidgetKind::DataList
-                        | WidgetKind::DataGrid
-                        | WidgetKind::MultiSelect
-                        | WidgetKind::TextInput
-                        | WidgetKind::TextArea
-                ),
+                Operation::Select => match spec.kind {
+                    WidgetKind::TextInput | WidgetKind::TextArea => true,
+                    #[cfg(feature = "widgets-chrome")]
+                    WidgetKind::Tabs => true,
+                    #[cfg(feature = "widgets-choice")]
+                    WidgetKind::ComboBox | WidgetKind::MultiSelect => true,
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::ListView
+                    | WidgetKind::TreeView
+                    | WidgetKind::DataList
+                    | WidgetKind::DataGrid => true,
+                    _ => false,
+                },
                 Operation::SetValue => {
                     #[cfg(feature = "widgets-range")]
                     {
@@ -990,23 +991,14 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         false
                     }
                 }
-                Operation::Scroll => matches!(
-                    spec.kind,
-                    WidgetKind::Container
-                        | WidgetKind::ListView
-                        | WidgetKind::TreeView
-                        | WidgetKind::TextArea
-                        | WidgetKind::DataGrid
-                ),
+                Operation::Scroll => match spec.kind {
+                    WidgetKind::Container | WidgetKind::TextArea => true,
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => true,
+                    _ => false,
+                },
                 Operation::DragTo | Operation::Screenshot => true,
-                Operation::Close => matches!(
-                    spec.kind,
-                    WidgetKind::Window
-                        | WidgetKind::AlertDialog
-                        | WidgetKind::FileChooserDialog
-                        | WidgetKind::ColorDialog
-                        | WidgetKind::FontDialog
-                ),
+                Operation::Close => spec.kind.is_window_like(),
             };
             return Ok(if supported {
                 Capability::Supported {
@@ -1312,15 +1304,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     .widget(window_id)
                     .ok_or(GuiError::WidgetNotFound(window_id.0))?
                     .clone();
-                if win_spec.kind != WidgetKind::Window
-                    && !matches!(
-                        win_spec.kind,
-                        WidgetKind::AlertDialog
-                            | WidgetKind::FileChooserDialog
-                            | WidgetKind::ColorDialog
-                            | WidgetKind::FontDialog
-                    )
-                {
+                if !win_spec.kind.is_window_like() {
                     return Err(GuiError::UnsupportedWidget("e2e.screenshot.window"));
                 }
                 if !self.ui.is_visible(window_id) {
@@ -1370,17 +1354,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 let visible_windows: Vec<WidgetSpec> = self
                     .ui
                     .e2e_widget_specs()
-                    .filter(|s| {
-                        (s.kind == WidgetKind::Window
-                            || matches!(
-                                s.kind,
-                                WidgetKind::AlertDialog
-                                    | WidgetKind::FileChooserDialog
-                                    | WidgetKind::ColorDialog
-                                    | WidgetKind::FontDialog
-                            ))
-                            && self.ui.is_visible(s.id)
-                    })
+                    .filter(|s| s.kind.is_window_like() && self.ui.is_visible(s.id))
                     .cloned()
                     .collect();
 
@@ -1494,24 +1468,33 @@ impl<B: E2eBackend, H> Driver<B, H> {
         }
         match spec.kind {
             WidgetKind::Window => (800, 600),
-            WidgetKind::AlertDialog
-            | WidgetKind::FileChooserDialog
+            #[cfg(feature = "widgets-chrome")]
+            WidgetKind::AlertDialog => (420, 240),
+            WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => (420, 240),
-            WidgetKind::Container
-            | WidgetKind::GroupBox
+            WidgetKind::Container => (320, 200),
+            #[cfg(feature = "widgets-chrome")]
+            WidgetKind::GroupBox
             | WidgetKind::SplitPane
             | WidgetKind::Tabs => (320, 200),
             WidgetKind::Button | WidgetKind::LinkLabel => (100, 32),
             WidgetKind::TextInput => (160, 28),
             WidgetKind::TextArea => (240, 120),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => (80, 24),
+            #[cfg(all(feature = "widgets-choice", feature = "widgets-data"))]
             WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::MultiSelect => (140, 28),
+            #[cfg(all(feature = "widgets-choice", not(feature = "widgets-data")))]
+            WidgetKind::ComboBox | WidgetKind::MultiSelect => (140, 28),
+            #[cfg(all(not(feature = "widgets-choice"), feature = "widgets-data"))]
+            WidgetKind::DataList => (140, 28),
             WidgetKind::Label => (100, 20),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => (220, 160),
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas | WidgetKind::VulkanCanvas => (300, 200),
@@ -3532,6 +3515,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-chrome")]
     fn dialog_and_secondary_window_automation_on_mock() {
         let mut ui = Ui::new(MockBackend::default());
         let main_win = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();
