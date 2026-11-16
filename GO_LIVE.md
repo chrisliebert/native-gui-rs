@@ -10,10 +10,14 @@ This document tracks final steps before making the `native-gui-rs` repository pu
 - [ ] Confirm branch protection on `main` (if desired)
 
 ## Content Polish
+- [x] Scan for secrets, personal notes, or internal-only files (none found)
+- [x] Removed internal notes (`memories/`, `.copilot-tracking/`)
+- [x] Removed development scripts from `scratch/`
+- [x] Added `scratch/`, `memories/`, `.copilot-tracking/` to `.gitignore`
+- [ ] Remove remaining binary screenshot diffs under `scratch/gallery_diff/` (optional; already gitignored)
 - [ ] Review README for clarity and first-impression quality
 - [ ] Ensure all screenshot links resolve
 - [ ] Confirm LICENSE is accurate and excludes the commercial book
-- [ ] Scan for secrets, personal notes, or internal-only files
 - [ ] Verify CONTRIBUTING.md and issue/PR templates are ready
 
 ## After Public
