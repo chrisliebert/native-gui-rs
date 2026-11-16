@@ -3,11 +3,11 @@
 #[cfg(any(feature = "widgets-choice", feature = "widgets-containers"))]
 use native_gui_core::{LabelAlignment, WidgetSpec};
 
-#[cfg(feature = "widgets-choice")]
+#[cfg(any(feature = "widgets-choice", feature = "widgets-containers"))]
 use crate::grid::CellStyle;
 #[cfg(feature = "widgets-choice")]
 use crate::render::fit;
-#[cfg(feature = "widgets-choice")]
+#[cfg(any(feature = "widgets-choice", feature = "widgets-containers"))]
 use crate::render::MUTED_FG;
 #[cfg(any(feature = "widgets-choice", feature = "widgets-containers"))]
 use crate::render::{Painter, Rect};
