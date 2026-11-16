@@ -14,6 +14,7 @@ use crate::render::{Painter, Rect, MUTED_FG};
 ///
 /// The first line always reads `<capability> - unsupported on TUI lane`, so a
 /// capture can never be mistaken for native-capability evidence.
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) fn draw_capability_placeholder(
     painter: &mut Painter<'_, '_>,
     spec: &WidgetSpec,

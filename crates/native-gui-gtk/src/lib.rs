@@ -2541,16 +2541,20 @@ enum NativeWidget {
     Tabs(gtk::Notebook),
     #[cfg(feature = "widgets-media")]
     Image(gtk::Picture),
+    #[cfg(feature = "widgets-pickers")]
     DatePicker(NativeDatePicker),
     LinkLabel(gtk::LinkButton),
     #[cfg(feature = "widgets-data")]
     ListView(NativeDataList),
     #[cfg(feature = "widgets-data")]
     TreeView(NativeDataList),
+    #[cfg(feature = "widgets-pickers")]
     FileChooserDialog(gtk::Button),
     #[cfg(feature = "widgets-containers")]
     AlertDialog(gtk::Button),
+    #[cfg(feature = "widgets-pickers")]
     ColorDialog(gtk::Button),
+    #[cfg(feature = "widgets-pickers")]
     FontDialog(gtk::Button),
     TextInput(gtk::Entry),
     TextArea(NativeTextArea),
@@ -2572,6 +2576,7 @@ enum NativeWidget {
     #[cfg(feature = "widgets-canvas")]
     Canvas(gtk::DrawingArea),
     Toolbar(NativeToolbar),
+    #[cfg(feature = "widgets-pickers")]
     Calendar(NativeCalendar),
 }
 
@@ -2628,11 +2633,13 @@ fn menu_accelerator(shortcut: Option<&str>) -> GuiResult<Option<String>> {
 /// date (with its dropdown arrow) and opens a popover `GtkCalendar`, the
 /// roadmap's "date chooser/calendar control" mapping - the Win32 lane's
 /// `SysDateTimePick32` counterpart.
+#[cfg(feature = "widgets-pickers")]
 struct NativeDatePicker {
     button: gtk::MenuButton,
     calendar: gtk::Calendar,
 }
 
+#[cfg(feature = "widgets-pickers")]
 struct NativeCalendar {
     calendar: gtk::Calendar,
     last_selected_date: Rc<Cell<native_gui_core::widgets::CalendarDate>>,
@@ -2678,16 +2685,20 @@ impl NativeWidget {
             NativeWidget::Tabs(_) => WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             NativeWidget::Image(_) => WidgetKind::Image,
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::DatePicker(_) => WidgetKind::DatePicker,
             NativeWidget::LinkLabel(_) => WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(_) => WidgetKind::ListView,
             #[cfg(feature = "widgets-data")]
             NativeWidget::TreeView(_) => WidgetKind::TreeView,
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::FileChooserDialog(_) => WidgetKind::FileChooserDialog,
             #[cfg(feature = "widgets-containers")]
             NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::ColorDialog(_) => WidgetKind::ColorDialog,
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::FontDialog(_) => WidgetKind::FontDialog,
             NativeWidget::TextInput(_) => WidgetKind::TextInput,
             NativeWidget::TextArea(_) => WidgetKind::TextArea,
@@ -2709,6 +2720,7 @@ impl NativeWidget {
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::Canvas(_) => WidgetKind::Canvas,
             NativeWidget::Toolbar(_) => WidgetKind::Toolbar,
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::Calendar(_) => WidgetKind::Calendar,
         }
     }
@@ -2762,6 +2774,7 @@ impl NativeWidget {
             NativeWidget::Tabs(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-media")]
             NativeWidget::Image(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::DatePicker(value) => value.button.upcast_ref(),
             NativeWidget::LinkLabel(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-data")]
@@ -2772,6 +2785,7 @@ impl NativeWidget {
             NativeWidget::ListView(value) | NativeWidget::TreeView(value) => {
                 value.list.upcast_ref()
             }
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::FileChooserDialog(value)
             | NativeWidget::ColorDialog(value)
             | NativeWidget::FontDialog(value) => value.upcast_ref(),
@@ -2800,6 +2814,7 @@ impl NativeWidget {
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::Canvas(value) => value.upcast_ref(),
             NativeWidget::Toolbar(value) => value.root.upcast_ref(),
+            #[cfg(feature = "widgets-pickers")]
             NativeWidget::Calendar(value) => value.calendar.upcast_ref(),
         }
     }
@@ -3105,9 +3120,10 @@ impl GtkBackend {
     /// B-483 toolbar contract.
     fn refresh_button_presentation(&self, widget_id: WidgetId) -> GuiResult<()> {
         let button = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Button(button)) => button,
+            #[cfg(feature = "widgets-pickers")]
             Some(
-                NativeWidget::Button(button)
-                | NativeWidget::FileChooserDialog(button)
+                NativeWidget::FileChooserDialog(button)
                 | NativeWidget::ColorDialog(button)
                 | NativeWidget::FontDialog(button),
             ) => button,

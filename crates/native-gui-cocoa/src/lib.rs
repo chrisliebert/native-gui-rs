@@ -461,7 +461,9 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Tabs => (400, 240),
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => (200, 200),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker => (160, 24),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => (280, 200),
         WidgetKind::LinkLabel => (200, 20),
         #[cfg(feature = "widgets-containers")]
@@ -474,6 +476,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::TreeView => (240, 220),
         #[cfg(feature = "widgets-data")]
         WidgetKind::DataGrid => (400, 200),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
             (220, 36)
         }
@@ -803,17 +806,26 @@ fn is_control(kind: WidgetKind) -> bool {
     if kind == WidgetKind::AlertDialog {
         return true;
     }
-    matches!(
+    if matches!(
         kind,
         WidgetKind::Button
             | WidgetKind::Label
             | WidgetKind::TextInput
-            | WidgetKind::DatePicker
+    ) {
+        return true;
+    }
+    #[cfg(feature = "widgets-pickers")]
+    if matches!(
+        kind,
+        WidgetKind::DatePicker
             | WidgetKind::Calendar
             | WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
-    )
+    ) {
+        return true;
+    }
+    false
 }
 
 /// Rejects `property` when `kind` is outside its shared applicability row
@@ -6419,6 +6431,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => {
                 // The click runs an `NSOpenPanel` using the widget's current mode
                 // (PG-103); the result is pushed as `SelectionChanged`.
@@ -6430,6 +6443,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog | WidgetKind::FontDialog => {
                 // The click opens the shared colour/font panel for this widget.
                 let kind = if spec.kind == WidgetKind::ColorDialog {
@@ -6450,6 +6464,8 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-pickers")]
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => {
                 if let Some(date) = calendar_date_from_picker(view) {
                     CALENDAR_VISIBLE_MONTHS.with(|months| {
@@ -8035,8 +8051,16 @@ impl MacosBackend {
             }
             WidgetKind::Label
             | WidgetKind::LinkLabel
-            | WidgetKind::Button
-            | WidgetKind::ColorDialog
+            | WidgetKind::Button => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::ColorDialog
             | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog => {
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -9588,6 +9612,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 image_view
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => {
                 let picker: id = msg_send![class!(NSDatePicker), alloc];
                 let picker: id = msg_send![picker, initWithFrame: rect];
@@ -9634,6 +9659,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 });
                 button
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => {
@@ -9700,6 +9726,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 });
                 view
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => {
                 if spec.calendar_selection_mode != CalendarSelectionMode::Single {
                     return Err(GuiError::UnsupportedCapability(
@@ -9807,15 +9834,28 @@ impl MacosBackend {
                 #[cfg(not(feature = "widgets-containers"))]
                 { false }
             };
+            let is_picker_click = {
+                #[cfg(feature = "widgets-pickers")]
+                {
+                    matches!(
+                        entry.kind,
+                        WidgetKind::FileChooserDialog
+                            | WidgetKind::ColorDialog
+                            | WidgetKind::FontDialog
+                    )
+                }
+                #[cfg(not(feature = "widgets-pickers"))]
+                {
+                    false
+                }
+            };
             if !is_choice_click
                 && !is_alert
+                && !is_picker_click
                 && !matches!(
                     entry.kind,
                     WidgetKind::Button
                         | WidgetKind::LinkLabel
-                        | WidgetKind::FileChooserDialog
-                        | WidgetKind::ColorDialog
-                        | WidgetKind::FontDialog
                 )
             {
                 return Err(GuiError::UnsupportedWidget("perform_click"));
@@ -11322,8 +11362,13 @@ impl Backend for MacosBackend {
                         }
                     });
                 }
-                WidgetKind::Button
-                | WidgetKind::FileChooserDialog
+                WidgetKind::Button => {
+                    let label = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: label];
+                    release_object(label);
+                }
+                #[cfg(feature = "widgets-pickers")]
+                WidgetKind::FileChooserDialog
                 | WidgetKind::ColorDialog
                 | WidgetKind::FontDialog => {
                     let label = make_nsstring(text);
@@ -13535,14 +13580,25 @@ impl Backend for MacosBackend {
             #[cfg(not(feature = "widgets-containers"))]
             { false }
         };
+        let is_picker_activate = {
+            #[cfg(feature = "widgets-pickers")]
+            {
+                matches!(
+                    kind,
+                    WidgetKind::FileChooserDialog
+                        | WidgetKind::ColorDialog
+                        | WidgetKind::FontDialog
+                )
+            }
+            #[cfg(not(feature = "widgets-pickers"))]
+            { false }
+        };
         if !is_choice_activate
             && !is_alert
+            && !is_picker_activate
             && !matches!(
                 kind,
                 WidgetKind::Button
-                    | WidgetKind::FileChooserDialog
-                    | WidgetKind::ColorDialog
-                    | WidgetKind::FontDialog
             )
         {
             return Err(GuiError::UnsupportedWidget("activate"));
@@ -14327,15 +14383,21 @@ mod tests {
             WidgetKind::SpinBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
         ] {
             assert_eq!(
@@ -15746,6 +15808,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn color_and_font_dialogs_create_as_trigger_buttons() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
@@ -16076,6 +16139,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn cocoa_contract_typed_error_stubs_b914() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");

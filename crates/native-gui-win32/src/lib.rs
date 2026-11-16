@@ -12,9 +12,11 @@ use std::ptr::null_mut;
 use windows::core::{s, w, IUnknown, IUnknownImpl, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
-    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, SYSTEMTIME,
+    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE,
     S_FALSE, S_OK, VARIANT_FALSE, VARIANT_TRUE, WIN32_ERROR, WPARAM,
 };
+#[cfg(feature = "widgets-pickers")]
+use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS,
     DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -97,6 +99,7 @@ use windows::Win32::UI::Accessibility::{
     UiaDisconnectProvider, UiaRaiseAutomationEvent, UiaRaiseAutomationPropertyChangedEvent,
     UiaRaiseNotificationEvent, UiaRect, UIA_EVENT_ID,
 };
+#[cfg(feature = "widgets-pickers")]
 use windows::Win32::UI::Controls::Dialogs::{
     ChooseColorW, ChooseFontW, GetOpenFileNameW, GetSaveFileNameW, CC_FULLOPEN, CC_RGBINIT,
     CF_EFFECTS, CF_INITTOLOGFONTSTRUCT, CF_SCREENFONTS, CHOOSECOLORW, CHOOSEFONTW, OFN_EXPLORER,
@@ -105,11 +108,9 @@ use windows::Win32::UI::Controls::Dialogs::{
 use windows::Win32::UI::Controls::{
     ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
     BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
-    BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME,
-    DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDTR_MAX, GDTR_MIN, GDT_VALID,
-    HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, MCM_GETCURSEL, MCM_SETCURSEL,
-    MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE, MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMHDR,
-    NMSELCHANGE, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
+    BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
+    HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR,
+    NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
     ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN,
     TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN,
     TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS,
@@ -117,6 +118,12 @@ use windows::Win32::UI::Controls::{
     TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW,
     TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
     TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+};
+#[cfg(feature = "widgets-pickers")]
+use windows::Win32::UI::Controls::{
+    DATETIMEPICK_CLASSW, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
+    DTS_SHORTDATEFORMAT, GDTR_MAX, GDTR_MIN, GDT_VALID, MCM_GETCURSEL, MCM_SETCURSEL,
+    MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE, MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMSELCHANGE,
 };
 #[cfg(feature = "widgets-containers")]
 use windows::Win32::UI::Controls::{
@@ -206,11 +213,13 @@ use native_gui_core::CanvasPrimitive;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData, ColumnSpec,
-    ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, FontWeight,
-    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason, Rgba,
+    ContainerDirection, FileChooserMode, FontDialogData,
+    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason,
     RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
     TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
+#[cfg(feature = "widgets-pickers")]
+use native_gui_core::{FontDescriptor, FontEffects, FontWeight, Rgba};
 
 mod timer;
 mod tray;
@@ -847,6 +856,7 @@ const WM_BRIDGED_HSCROLL: u32 = 0x800D;
 const WM_BRIDGED_TAB_SELECT: u32 = 0x800E;
 /// Date-picker value change (`DTN_DATETIMECHANGE`), bridged the same way;
 /// wParam carries the picker handle.
+#[cfg(feature = "widgets-pickers")]
 const WM_BRIDGED_DATE_CHANGE: u32 = 0x800F;
 /// Native focus transitions (`WM_SETFOCUS`/`WM_KILLFOCUS`), bridged from the
 /// window procedures so the pump emits `UiEvent::FocusChanged` (B-224).
@@ -897,7 +907,9 @@ const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
 /// message target and builds `DragStarted` from its current selection.
 const WM_BRIDGED_DRAG_START: u32 = 0x801D;
 const WM_BRIDGED_GRID_CELLS: u32 = 0x801E;
+#[cfg(feature = "widgets-pickers")]
 const WM_BRIDGED_CALENDAR_SELECT: u32 = 0x801F;
+#[cfg(feature = "widgets-pickers")]
 const WM_BRIDGED_CALENDAR_MONTH_CHANGE: u32 = 0x8020;
 /// RichEdit selection change (`EN_SELCHANGE`), bridged from `window_proc`'s
 /// `WM_NOTIFY` handling (MD-003c, B-797); wParam carries the control handle.
@@ -3304,6 +3316,7 @@ unsafe extern "system" fn window_proc(
                 );
                 return LRESULT(0);
             }
+            #[cfg(feature = "widgets-pickers")]
             if header.code == DTN_DATETIMECHANGE {
                 let _ = PostMessageW(
                     Some(hwnd),
@@ -3313,6 +3326,7 @@ unsafe extern "system" fn window_proc(
                 );
                 return LRESULT(0);
             }
+            #[cfg(feature = "widgets-pickers")]
             if header.code == MCN_SELECT {
                 let sel = &*(lparam.0 as *const NMSELCHANGE);
                 let packed = ((sel.stSelStart.wYear as usize) << 16)
@@ -3326,6 +3340,7 @@ unsafe extern "system" fn window_proc(
                 );
                 return LRESULT(0);
             }
+            #[cfg(feature = "widgets-pickers")]
             if header.code == MCN_SELCHANGE {
                 let sel = &*(lparam.0 as *const NMSELCHANGE);
                 let packed = ((sel.stSelStart.wYear as usize) << 16)
@@ -8223,20 +8238,20 @@ impl Backend for Win32Backend {
     fn set_color_dialog_data(
         &mut self,
         widget_id: WidgetId,
-        data: &ColorDialogData,
+        _data: &ColorDialogData,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         #[cfg(feature = "widgets-pickers")]
-        if widget.kind != WidgetKind::ColorDialog {
+        if _widget.kind != WidgetKind::ColorDialog {
             return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
         }
         #[cfg(not(feature = "widgets-pickers"))]
         return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
         #[cfg(feature = "widgets-pickers")]
         {
-            self.color_dialog_data.insert(widget_id, data.clone());
+            self.color_dialog_data.insert(widget_id, _data.clone());
             Ok(())
         }
     }
@@ -8244,20 +8259,20 @@ impl Backend for Win32Backend {
     fn set_font_dialog_data(
         &mut self,
         widget_id: WidgetId,
-        data: &FontDialogData,
+        _data: &FontDialogData,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         #[cfg(feature = "widgets-pickers")]
-        if widget.kind != WidgetKind::FontDialog {
+        if _widget.kind != WidgetKind::FontDialog {
             return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
         }
         #[cfg(not(feature = "widgets-pickers"))]
         return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
         #[cfg(feature = "widgets-pickers")]
         {
-            self.font_dialog_data.insert(widget_id, data.clone());
+            self.font_dialog_data.insert(widget_id, _data.clone());
             Ok(())
         }
     }
@@ -10655,22 +10670,25 @@ impl Backend for Win32Backend {
     fn set_file_chooser_mode(
         &mut self,
         widget_id: WidgetId,
-        mode: FileChooserMode,
+        _mode: FileChooserMode,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::FileChooserMode)?;
+        _widget.ensure_property(WidgetProperty::FileChooserMode)?;
 
-        let hwnd = widget.hwnd;
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let hwnd = _widget.hwnd;
 
-        // SAFETY: The live HWND's NATIVE_GUI_FILE_CHOOSER_MODE property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
-        unsafe {
-            let _ = SetPropW(
-                hwnd,
-                w!("NATIVE_GUI_FILE_CHOOSER_MODE"),
-                Some(HANDLE(file_chooser_mode_code(mode) as usize as *mut _)),
-            );
+            // SAFETY: The live HWND's NATIVE_GUI_FILE_CHOOSER_MODE property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
+            unsafe {
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_FILE_CHOOSER_MODE"),
+                    Some(HANDLE(file_chooser_mode_code(_mode) as usize as *mut _)),
+                );
+            }
         }
         Ok(())
     }
@@ -10779,81 +10797,96 @@ impl Backend for Win32Backend {
     fn set_calendar_selected_dates(
         &mut self,
         widget_id: WidgetId,
-        dates: &[CalendarDate],
+        _dates: &[CalendarDate],
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::CalendarDates)?;
-        if dates.is_empty() {
-            return Err(GuiError::UnsupportedCapability(
-                "calendar_empty_selection".to_owned(),
-            ));
+        _widget.ensure_property(WidgetProperty::CalendarDates)?;
+        #[cfg(feature = "widgets-pickers")]
+        {
+            if _dates.is_empty() {
+                return Err(GuiError::UnsupportedCapability(
+                    "calendar_empty_selection".to_owned(),
+                ));
+            }
+            if _dates.len() > 1 {
+                return Err(GuiError::UnsupportedCapability(
+                    "calendar_multiple_selection".to_owned(),
+                ));
+            }
+            let date = _dates[0];
+            apply_calendar_date(_widget.hwnd, date)?;
+            self.calendar_visible_months
+                .insert(widget_id, (date.year, date.month));
         }
-        if dates.len() > 1 {
-            return Err(GuiError::UnsupportedCapability(
-                "calendar_multiple_selection".to_owned(),
-            ));
-        }
-        let date = dates[0];
-        apply_calendar_date(widget.hwnd, date)?;
-        self.calendar_visible_months
-            .insert(widget_id, (date.year, date.month));
         Ok(())
     }
 
     fn set_calendar_bounds(
         &mut self,
         widget_id: WidgetId,
-        min_date: Option<CalendarDate>,
-        max_date: Option<CalendarDate>,
+        _min_date: Option<CalendarDate>,
+        _max_date: Option<CalendarDate>,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::CalendarBounds)?;
-        apply_calendar_bounds(widget.hwnd, min_date, max_date)
+        _widget.ensure_property(WidgetProperty::CalendarBounds)?;
+        #[cfg(feature = "widgets-pickers")]
+        return apply_calendar_bounds(_widget.hwnd, _min_date, _max_date);
+        #[cfg(not(feature = "widgets-pickers"))]
+        Ok(())
     }
 
     fn set_calendar_first_day_of_week(
         &mut self,
         widget_id: WidgetId,
-        first_day: CalendarFirstDayOfWeek,
+        _first_day: CalendarFirstDayOfWeek,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::CalendarFirstDayOfWeek)?;
-        apply_calendar_first_day_of_week(widget.hwnd, first_day)
+        _widget.ensure_property(WidgetProperty::CalendarFirstDayOfWeek)?;
+        #[cfg(feature = "widgets-pickers")]
+        return apply_calendar_first_day_of_week(_widget.hwnd, _first_day);
+        #[cfg(not(feature = "widgets-pickers"))]
+        Ok(())
     }
 
     fn set_calendar_selection_mode(
         &mut self,
         widget_id: WidgetId,
-        mode: CalendarSelectionMode,
+        _mode: CalendarSelectionMode,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::CalendarSelectionMode)?;
-        if mode == CalendarSelectionMode::Single {
+        _widget.ensure_property(WidgetProperty::CalendarSelectionMode)?;
+        #[cfg(feature = "widgets-pickers")]
+        if _mode == CalendarSelectionMode::Single {
             Ok(())
         } else {
             Err(GuiError::UnsupportedCapability(
                 "calendar_selection_mode".to_owned(),
             ))
         }
+        #[cfg(not(feature = "widgets-pickers"))]
+        Ok(())
     }
 
-    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+    fn set_date_value(&mut self, widget_id: WidgetId, _iso_date: &str) -> GuiResult<()> {
+        let Some(_widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::DateValue)?;
+        _widget.ensure_property(WidgetProperty::DateValue)?;
 
-        let picker_hwnd = widget.hwnd;
-        apply_iso_date(picker_hwnd, iso_date)?;
-        self.date_values.insert(widget_id, iso_date.to_owned());
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let picker_hwnd = _widget.hwnd;
+            apply_iso_date(picker_hwnd, _iso_date)?;
+            self.date_values.insert(widget_id, _iso_date.to_owned());
+        }
         Ok(())
     }
 
@@ -12217,6 +12250,7 @@ impl Backend for Win32Backend {
 }
 
 /// Parses an ISO `YYYY-MM-DD` date into the native `SYSTEMTIME` layout.
+#[cfg(feature = "widgets-pickers")]
 fn parse_iso_date(iso_date: &str) -> Option<SYSTEMTIME> {
     let mut parts = iso_date.split('-');
     let year = parts.next()?.trim().parse::<u16>().ok()?;
@@ -12236,6 +12270,7 @@ fn parse_iso_date(iso_date: &str) -> Option<SYSTEMTIME> {
 
 /// Applies an ISO date to a date picker; malformed input is a typed error
 /// instead of a silent no-op.
+#[cfg(feature = "widgets-pickers")]
 fn apply_iso_date(picker_hwnd: HWND, iso_date: &str) -> GuiResult<()> {
     let Some(date) = parse_iso_date(iso_date) else {
         return Err(GuiError::Backend(format!(
@@ -12256,6 +12291,7 @@ fn apply_iso_date(picker_hwnd: HWND, iso_date: &str) -> GuiResult<()> {
 }
 
 /// Reads a date picker's current value as an ISO `YYYY-MM-DD` string.
+#[cfg(feature = "widgets-pickers")]
 unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
     // SAFETY: The read_iso_date helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
     unsafe {
@@ -12278,6 +12314,7 @@ unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn systemtime_from_calendar_date(date: CalendarDate) -> SYSTEMTIME {
     SYSTEMTIME {
         wYear: date.year as u16,
@@ -12288,6 +12325,7 @@ fn systemtime_from_calendar_date(date: CalendarDate) -> SYSTEMTIME {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn calendar_date_from_systemtime(st: &SYSTEMTIME) -> Option<CalendarDate> {
     if st.wYear == 0 || st.wMonth == 0 || st.wDay == 0 {
         return None;
@@ -12300,6 +12338,7 @@ fn calendar_date_from_systemtime(st: &SYSTEMTIME) -> Option<CalendarDate> {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn apply_calendar_date(calendar_hwnd: HWND, date: CalendarDate) -> GuiResult<()> {
     if !date.is_valid() {
         return Err(GuiError::Backend(format!(
@@ -12323,6 +12362,7 @@ fn apply_calendar_date(calendar_hwnd: HWND, date: CalendarDate) -> GuiResult<()>
     Ok(())
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn read_calendar_date(calendar_hwnd: HWND) -> Option<CalendarDate> {
     let mut st = SYSTEMTIME::default();
     // SAFETY: The target HWND is live on the UI thread; synchronous MCM_GETCURSEL writes only to the initialized output structure supplied here, which remains live until return.
@@ -12341,6 +12381,7 @@ unsafe fn read_calendar_date(calendar_hwnd: HWND) -> Option<CalendarDate> {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn apply_calendar_bounds(
     calendar_hwnd: HWND,
     min_date: Option<CalendarDate>,
@@ -12392,6 +12433,7 @@ fn apply_calendar_bounds(
     Ok(())
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn apply_calendar_first_day_of_week(
     calendar_hwnd: HWND,
     first_day: CalendarFirstDayOfWeek,
@@ -13571,6 +13613,13 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     if kind == WidgetKind::GroupBox {
         return true;
     }
+    #[cfg(feature = "widgets-pickers")]
+    if matches!(
+        kind,
+        WidgetKind::ColorDialog | WidgetKind::FontDialog | WidgetKind::FileChooserDialog
+    ) {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
@@ -13578,12 +13627,6 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
             | WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::RichText
-            #[cfg(feature = "widgets-pickers")]
-            | WidgetKind::ColorDialog
-            #[cfg(feature = "widgets-pickers")]
-            | WidgetKind::FontDialog
-            #[cfg(feature = "widgets-pickers")]
-            | WidgetKind::FileChooserDialog
     )
 }
 
@@ -15624,6 +15667,7 @@ impl Win32Backend {
                 WidgetKind::Button if notification_code == BN_CLICKED => {
                     Some(UiEvent::Clicked { widget_id })
                 }
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
                     let mode = file_chooser_mode_from_code(
                         GetPropW(source_hwnd, w!("NATIVE_GUI_FILE_CHOOSER_MODE")).0 as usize,
@@ -15645,6 +15689,7 @@ impl Win32Backend {
                     show_alert_dialog(source_hwnd, &window_text(source_hwnd), level);
                     None
                 }
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::ColorDialog if notification_code == BN_CLICKED => {
                     let initial = self
                         .color_dialog_data
@@ -15661,6 +15706,7 @@ impl Win32Backend {
                         color: selected,
                     })
                 }
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::FontDialog if notification_code == BN_CLICKED => {
                     let font_data = self.font_dialog_data.get(&widget_id).cloned();
                     let initial = font_data.as_ref().map(|d| &d.initial);
@@ -17005,6 +17051,7 @@ fn utf16_units_for_chars(text: &str, chars: usize) -> usize {
     text.chars().take(chars).map(char::len_utf16).sum()
 }
 
+#[cfg(any(feature = "widgets-containers", feature = "widgets-pickers"))]
 unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -17019,6 +17066,7 @@ unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
 }
 
 /// Encodes a `FileChooserMode` for the `NATIVE_GUI_FILE_CHOOSER_MODE` property.
+#[cfg(feature = "widgets-pickers")]
 fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
     match mode {
         FileChooserMode::OpenFile => 0,
@@ -17028,6 +17076,7 @@ fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
 }
 
 /// Decodes an `NATIVE_GUI_FILE_CHOOSER_MODE` value (unknown -> `OpenFile`).
+#[cfg(feature = "widgets-pickers")]
 fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
     match code {
         1 => FileChooserMode::PickFolder,
@@ -17038,6 +17087,7 @@ fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
 
 /// Which native dialog the click path opens; a tiny seam so the mode-to-branch
 /// mapping is testable without opening a modal dialog.
+#[cfg(feature = "widgets-pickers")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FilePicker {
     OpenFile,
@@ -17045,6 +17095,7 @@ enum FilePicker {
     SaveFile,
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
     match mode {
         FileChooserMode::OpenFile => FilePicker::OpenFile,
@@ -17053,6 +17104,7 @@ fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_file_with_dialog(owner_hint: HWND, mode: FileChooserMode) -> Option<String> {
     // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
     unsafe {
@@ -17064,6 +17116,7 @@ unsafe fn choose_file_with_dialog(owner_hint: HWND, mode: FileChooserMode) -> Op
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_save_file(owner_hint: HWND) -> Option<String> {
     // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
     unsafe {
@@ -17099,6 +17152,7 @@ unsafe fn choose_save_file(owner_hint: HWND) -> Option<String> {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_open_file(owner_hint: HWND) -> Option<String> {
     // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
     unsafe {
@@ -17136,6 +17190,7 @@ unsafe fn choose_open_file(owner_hint: HWND) -> Option<String> {
 /// apartment, so initialization is attempted once per call and the classic
 /// style is used when it fails (for example in a console host that already
 /// owns a different apartment).
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_folder(owner_hint: HWND) -> Option<String> {
     // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
     unsafe {
@@ -17211,8 +17266,10 @@ unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) 
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 static mut WIN32_CUSTOM_COLORS: [COLORREF; 16] = [COLORREF(0); 16];
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_color_with_dialog(owner_hint: HWND, initial: Option<Rgba>) -> Option<Rgba> {
     // SAFETY: The dialog owner is null or a live HWND and CHOOSECOLORW stays allocated until the synchronous dialog returns.
     unsafe {
@@ -17242,6 +17299,7 @@ unsafe fn choose_color_with_dialog(owner_hint: HWND, initial: Option<Rgba>) -> O
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_font_with_dialog(
     owner_hint: HWND,
     initial: Option<&FontDescriptor>,
@@ -23624,6 +23682,7 @@ mod tests {
     /// `DTM_SETSYSTEMTIME`, rejects malformed input with a typed error, and a
     /// `DTN_DATETIMECHANGE` notification reaches the pump as `DateChanged`.
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn date_picker_round_trips_iso_dates() {
         let _guard = native_test_guard();
         const WM_NOTIFY: u32 = 0x004E;
@@ -23811,20 +23870,25 @@ mod tests {
         let edit = ui
             .create(WidgetKind::TextInput, None)
             .expect("edit should be created");
-        let color_btn = ui
-            .create(WidgetKind::ColorDialog, Some("Pick color…"))
-            .expect("color dialog button should be created");
-        let font_btn = ui
-            .create(WidgetKind::FontDialog, Some("Pick font…"))
-            .expect("font dialog button should be created");
-        let file_btn = ui
-            .create(WidgetKind::FileChooserDialog, Some("Choose file…"))
-            .expect("file chooser button should be created");
+        let mut widgets_to_check = vec![button, edit];
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let color_btn = ui
+                .create(WidgetKind::ColorDialog, Some("Pick color…"))
+                .expect("color dialog button should be created");
+            let font_btn = ui
+                .create(WidgetKind::FontDialog, Some("Pick font…"))
+                .expect("font dialog button should be created");
+            let file_btn = ui
+                .create(WidgetKind::FileChooserDialog, Some("Choose file…"))
+                .expect("file chooser button should be created");
+            ui.attach(window, color_btn).expect("attach color button");
+            ui.attach(window, font_btn).expect("attach font button");
+            ui.attach(window, file_btn).expect("attach file button");
+            widgets_to_check.extend([color_btn, font_btn, file_btn]);
+        }
         ui.attach(window, button).expect("attach button");
         ui.attach(window, edit).expect("attach edit");
-        ui.attach(window, color_btn).expect("attach color button");
-        ui.attach(window, font_btn).expect("attach font button");
-        ui.attach(window, file_btn).expect("attach file button");
         ui.show(window).expect("show should succeed");
 
         // Controls created outside a dialog template inherit the classic
@@ -23832,7 +23896,7 @@ mod tests {
         let expected =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe { message_logfont() };
-        for widget in [button, edit, color_btn, font_btn, file_btn] {
+        for widget in widgets_to_check {
             let hwnd = ui.backend().widgets.get(&widget).expect("widget").hwnd;
             let font =
             // SAFETY: The target HWND is live on the UI thread; synchronous WM_GETFONT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
@@ -25083,6 +25147,7 @@ mod tests {
     /// the window property the click path reads, and the branch selector, and
     /// non-chooser kinds are rejected with the typed guard.
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn file_chooser_mode_round_trips_and_selects_the_folder_picker() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiFileChooserSmoke").expect("backend");
@@ -26957,18 +27022,21 @@ mod tests {
         );
 
         // File chooser buttons are the second icon-capable kind.
-        let chooser = ui
-            .create(WidgetKind::FileChooserDialog, Some("Open File..."))
-            .expect("chooser should be created");
-        ui.attach(window, chooser).expect("attach chooser");
-        ui.set_icon(chooser, Some(IconRole::Open))
-            .expect("chooser icons apply");
-        let chooser_hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
-        assert_ne!(
-            attached(chooser_hwnd),
-            0,
-            "file chooser buttons carry the icon too"
-        );
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let chooser = ui
+                .create(WidgetKind::FileChooserDialog, Some("Open File..."))
+                .expect("chooser should be created");
+            ui.attach(window, chooser).expect("attach chooser");
+            ui.set_icon(chooser, Some(IconRole::Open))
+                .expect("chooser icons apply");
+            let chooser_hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
+            assert_ne!(
+                attached(chooser_hwnd),
+                0,
+                "file chooser buttons carry the icon too"
+            );
+        }
 
         // The remaining kind is refused with the shared operation name.
         let label = ui

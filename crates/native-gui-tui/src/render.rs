@@ -493,6 +493,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
@@ -615,6 +616,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     height.max(1).saturating_add(2),
                 )
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => (22, 9),
             WidgetKind::Toolbar => {
                 let width = spec
@@ -635,6 +637,7 @@ impl<'c, 'a> Painter<'c, 'a> {
             }
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (28, 7),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
                 (48, 7)
             }
