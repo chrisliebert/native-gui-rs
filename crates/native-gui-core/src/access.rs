@@ -73,6 +73,7 @@ impl AccessibleRole {
             WidgetKind::Tabs => Self::TabList,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => Self::Image,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => Self::DatePicker,
             WidgetKind::LinkLabel => Self::Link,
             #[cfg(feature = "widgets-data")]
@@ -81,6 +82,7 @@ impl AccessibleRole {
             WidgetKind::TreeView => Self::Tree,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => Self::SplitPane,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => Self::Dialog,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => Self::Alert,
@@ -100,9 +102,12 @@ impl AccessibleRole {
             WidgetKind::DataGrid => Self::Table,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => Self::Canvas,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => Self::Dialog,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => Self::Dialog,
             WidgetKind::Toolbar => Self::Toolbar,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => Self::DatePicker,
             WidgetKind::RichText => Self::TextArea,
             #[cfg(feature = "widgets-choice")]
@@ -274,6 +279,7 @@ mod tests {
             (WidgetKind::Tabs, AccessibleRole::TabList),
             #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, AccessibleRole::Image),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::DatePicker, AccessibleRole::DatePicker),
             (WidgetKind::LinkLabel, AccessibleRole::Link),
             #[cfg(feature = "widgets-data")]
@@ -282,6 +288,7 @@ mod tests {
             (WidgetKind::TreeView, AccessibleRole::Tree),
             #[cfg(feature = "widgets-containers")]
             (WidgetKind::SplitPane, AccessibleRole::SplitPane),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::FileChooserDialog, AccessibleRole::Dialog),
             #[cfg(feature = "widgets-containers")]
             (WidgetKind::AlertDialog, AccessibleRole::Alert),
@@ -301,9 +308,12 @@ mod tests {
             (WidgetKind::DataGrid, AccessibleRole::Table),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::Canvas, AccessibleRole::Canvas),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::ColorDialog, AccessibleRole::Dialog),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::FontDialog, AccessibleRole::Dialog),
             (WidgetKind::Toolbar, AccessibleRole::Toolbar),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::Calendar, AccessibleRole::DatePicker),
             #[cfg(feature = "widgets-choice")]
             (WidgetKind::MultiSelect, AccessibleRole::List),

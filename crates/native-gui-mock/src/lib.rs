@@ -3423,7 +3423,7 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let kind = spec.kind;
-        let dialog_data = spec.font_dialog_data.clone();
+        #[cfg(feature = "widgets-pickers")]
         if kind == WidgetKind::ColorDialog {
             // Scripted outcome; nothing injected means the user cancelled.
             let result = self.color_dialog_results.remove(&widget_id).unwrap_or(None);
@@ -3436,7 +3436,9 @@ impl Backend for MockBackend {
             });
             return Ok(());
         }
+        #[cfg(feature = "widgets-pickers")]
         if kind == WidgetKind::FontDialog {
+            let dialog_data = spec.font_dialog_data.clone();
             let result = self.font_dialog_results.remove(&widget_id).unwrap_or(None);
             if let Some((descriptor, effects)) = result {
                 // The shared clamp runs where the answer is produced, so the
@@ -4237,12 +4239,15 @@ mod tests {
             assert_eq!(backend.poll_event().unwrap(), None);
         }
 
-        let date_picker = WidgetId(501);
-        backend
-            .create_widget(&WidgetSpec::new(date_picker, WidgetKind::DatePicker))
-            .unwrap();
-        backend.set_date_value(date_picker, "2026-10-08").unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let date_picker = WidgetId(501);
+            backend
+                .create_widget(&WidgetSpec::new(date_picker, WidgetKind::DatePicker))
+                .unwrap();
+            backend.set_date_value(date_picker, "2026-10-08").unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         let link = WidgetId(502);
         backend

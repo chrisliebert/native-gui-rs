@@ -967,6 +967,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn dialog_capture_is_distinct_from_the_viewport() {
         let root = temp_root("dialog");
         let mut registry = registry(&root);

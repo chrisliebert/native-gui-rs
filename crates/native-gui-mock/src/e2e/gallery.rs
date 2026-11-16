@@ -64,6 +64,7 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
             description: "Modal confirmation prompt for unsaved changes with Save, Don't Save, and Cancel options.",
             widget_doc: "reference/widget-reference.md#alertdialog",
         },
+        #[cfg(feature = "widgets-pickers")]
         GalleryScenarioSpec {
             id: "gui_widget_file_chooser_dialog",
             title: "FileChooserDialog",
@@ -71,6 +72,7 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
             description: "Native file open and save dialog with directory navigation and file-type filters.",
             widget_doc: "reference/widget-reference.md#filechooserdialog",
         },
+        #[cfg(feature = "widgets-pickers")]
         GalleryScenarioSpec {
             id: "gui_widget_color_dialog",
             title: "ColorPickerDialog",
@@ -78,6 +80,7 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
             description: "Color picker dialog featuring custom palette swatches, RGB channel controls, and live color preview.",
             widget_doc: "reference/widget-reference.md#color-dialog",
         },
+        #[cfg(feature = "widgets-pickers")]
         GalleryScenarioSpec {
             id: "gui_widget_font_dialog",
             title: "FontPickerDialog",
@@ -185,6 +188,7 @@ pub fn capture_scenario_confirm_dialog() -> GuiResult<CaptureImage> {
 }
 
 /// Scenario 3: File Chooser Dialog
+#[cfg(feature = "widgets-pickers")]
 pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Open Project File"))?;
@@ -206,7 +210,13 @@ pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
     driver.screenshot(CaptureTarget::Window(chooser))
 }
 
+#[cfg(not(feature = "widgets-pickers"))]
+pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("FileChooserDialog"))
+}
+
 /// Scenario 4: Color Picker Dialog
+#[cfg(feature = "widgets-pickers")]
 pub fn capture_scenario_color_picker() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Palette Selection"))?;
@@ -226,7 +236,13 @@ pub fn capture_scenario_color_picker() -> GuiResult<CaptureImage> {
     driver.screenshot(CaptureTarget::Window(color_dialog))
 }
 
+#[cfg(not(feature = "widgets-pickers"))]
+pub fn capture_scenario_color_picker() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("ColorDialog"))
+}
+
 /// Scenario 5: Font Picker Dialog
+#[cfg(feature = "widgets-pickers")]
 pub fn capture_scenario_font_picker() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Typography Settings"))?;
@@ -241,6 +257,11 @@ pub fn capture_scenario_font_picker() -> GuiResult<CaptureImage> {
     let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(font_dialog))
+}
+
+#[cfg(not(feature = "widgets-pickers"))]
+pub fn capture_scenario_font_picker() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("FontDialog"))
 }
 
 /// Scenario 6: Form Validation Error State

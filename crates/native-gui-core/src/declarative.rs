@@ -650,7 +650,9 @@ impl TextArea {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 pub struct FileChooserDialog;
+#[cfg(feature = "widgets-pickers")]
 impl FileChooserDialog {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::FileChooserDialog).text(text)
@@ -736,7 +738,9 @@ impl Image {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 pub struct DatePicker;
+#[cfg(feature = "widgets-pickers")]
 impl DatePicker {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::DatePicker)
@@ -1374,6 +1378,7 @@ mod tests {
             Tabs::new().kind,
             #[cfg(feature = "widgets-media")]
             Image::new().kind,
+            #[cfg(feature = "widgets-pickers")]
             DatePicker::new().kind,
             LinkLabel::new("").kind,
             #[cfg(feature = "widgets-data")]
@@ -1382,6 +1387,7 @@ mod tests {
             TreeView::new().kind,
             #[cfg(feature = "widgets-containers")]
             SplitPane::new().kind,
+            #[cfg(feature = "widgets-pickers")]
             FileChooserDialog::new("").kind,
             #[cfg(feature = "widgets-containers")]
             AlertDialog::new("").kind,
@@ -1418,6 +1424,7 @@ mod tests {
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
@@ -1426,6 +1433,7 @@ mod tests {
             WidgetKind::TreeView,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
