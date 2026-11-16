@@ -188,12 +188,14 @@ impl LogViewerApp {
             return Ok(());
         };
 
+        let t_entries = std::time::Instant::now();
         let visible_ids = self.model.visible_ids().to_vec();
         let entries: Vec<_> = visible_ids
             .iter()
             .filter_map(|id| self.model.rows().iter().find(|entry| entry.id == *id))
             .collect();
         let mut display_errors = 0usize;
+        let t_loop = std::time::Instant::now();
         for (i, entry) in entries.iter().enumerate() {
             let label = severity_label(entry.severity);
             let first_line = entry.text.lines().next().unwrap_or("");
@@ -229,6 +231,7 @@ impl LogViewerApp {
                 let row = child(ui, c.rows, WidgetKind::Container, &row_name)?;
                 ui.set_container_direction(row, ContainerDirection::Horizontal)?;
                 ui.set_container_gap(row, 8)?;
+                ui.set_size(row, 918, 30)?;
 
                 let severity_indicator =
                     child(ui, row, WidgetKind::Container, &format!("{label} severity"))?;
@@ -259,11 +262,17 @@ impl LogViewerApp {
             }
         }
 
+        let elapsed_loop = t_loop.elapsed();
+        let t_hide = std::time::Instant::now();
         for row_item in self.row_widgets.iter_mut().skip(entries.len()) {
             if row_item.visible {
                 ui.hide(row_item.row)?;
                 row_item.visible = false;
             }
+        }
+        let elapsed_hide = t_hide.elapsed();
+        if entries.len() < 100 {
+            eprintln!("[DIAG] entries={:?}, loop={:?}, hide={:?}", t_entries.elapsed(), elapsed_loop, elapsed_hide);
         }
 
         // Update detail view if an entry is selected
