@@ -2521,7 +2521,9 @@ struct GtkTimer {
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
+    #[cfg(feature = "widgets-chrome")]
     GroupBox(NativeContainer),
+    #[cfg(feature = "widgets-chrome")]
     SplitPane(gtk::Paned),
     Label(gtk::Label),
     Button(gtk::Button),
@@ -2531,7 +2533,9 @@ enum NativeWidget {
     Slider(gtk::Scale),
     #[cfg(feature = "widgets-range")]
     SpinBox(gtk::SpinButton),
+    #[cfg(feature = "widgets-chrome")]
     Separator(gtk::Separator),
+    #[cfg(feature = "widgets-chrome")]
     Tabs(gtk::Notebook),
     #[cfg(feature = "widgets-media")]
     Image(gtk::Picture),
@@ -2542,6 +2546,7 @@ enum NativeWidget {
     #[cfg(feature = "widgets-data")]
     TreeView(NativeDataList),
     FileChooserDialog(gtk::Button),
+    #[cfg(feature = "widgets-chrome")]
     AlertDialog(gtk::Button),
     ColorDialog(gtk::Button),
     FontDialog(gtk::Button),
@@ -2653,7 +2658,9 @@ impl NativeWidget {
         match self {
             NativeWidget::Window(_) => WidgetKind::Window,
             NativeWidget::Container(_) => WidgetKind::Container,
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::GroupBox(_) => WidgetKind::GroupBox,
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::SplitPane(_) => WidgetKind::SplitPane,
             NativeWidget::Label(_) => WidgetKind::Label,
             NativeWidget::Button(_) => WidgetKind::Button,
@@ -2663,7 +2670,9 @@ impl NativeWidget {
             NativeWidget::Slider(_) => WidgetKind::Slider,
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(_) => WidgetKind::SpinBox,
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::Separator(_) => WidgetKind::Separator,
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::Tabs(_) => WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             NativeWidget::Image(_) => WidgetKind::Image,
@@ -2674,6 +2683,7 @@ impl NativeWidget {
             #[cfg(feature = "widgets-data")]
             NativeWidget::TreeView(_) => WidgetKind::TreeView,
             NativeWidget::FileChooserDialog(_) => WidgetKind::FileChooserDialog,
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
             NativeWidget::ColorDialog(_) => WidgetKind::ColorDialog,
             NativeWidget::FontDialog(_) => WidgetKind::FontDialog,
@@ -2714,7 +2724,9 @@ impl NativeWidget {
         match self {
             NativeWidget::Window(value) => value.upcast_ref(),
             NativeWidget::Container(value) => value.scroller.upcast_ref(),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::GroupBox(value) => value.scroller.upcast_ref(),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::SplitPane(value) => value.upcast_ref(),
             NativeWidget::Label(value) => value.upcast_ref(),
             NativeWidget::Button(value) => value.upcast_ref(),
@@ -2724,7 +2736,9 @@ impl NativeWidget {
             NativeWidget::Slider(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::Separator(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::Tabs(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-media")]
             NativeWidget::Image(value) => value.upcast_ref(),
@@ -2739,6 +2753,7 @@ impl NativeWidget {
                 value.list.upcast_ref()
             }
             NativeWidget::FileChooserDialog(value)
+            #[cfg(feature = "widgets-chrome")]
             | NativeWidget::AlertDialog(value)
             | NativeWidget::ColorDialog(value)
             | NativeWidget::FontDialog(value) => value.upcast_ref(),
