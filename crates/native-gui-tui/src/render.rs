@@ -299,6 +299,7 @@ impl<'c, 'a> Painter<'c, 'a> {
     }
 
     /// Draws one child widget inside `rect`.
+    #[cfg_attr(not(feature = "widgets-chrome"), allow(dead_code))]
     pub(crate) fn draw_child(&mut self, child_id: WidgetId, rect: Rect) {
         if rect.is_empty() || self.ctx.hidden.contains(&child_id) {
             return;
