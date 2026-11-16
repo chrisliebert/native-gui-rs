@@ -435,10 +435,12 @@ impl<'c, 'a> Painter<'c, 'a> {
         match spec.kind {
             WidgetKind::Window => (self.grid.cols().max(1), self.grid.rows().max(1)),
             WidgetKind::Container => self.flow_children_size(spec),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::GroupBox => {
                 let (width, height) = self.flow_children_size(spec);
                 (width.saturating_add(2), height.max(1).saturating_add(2))
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Tabs => {
                 let strip = spec
                     .tab_items
@@ -463,6 +465,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 }
                 (strip.max(max_child_w), max_child_h.max(1).saturating_add(2))
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::SplitPane => {
                 let mut width = 0usize;
                 let mut height = 0usize;
@@ -478,6 +481,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 }
                 (width.saturating_add(1).max(6), height.max(3))
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Separator => (10, 1),
             WidgetKind::TextInput => (240 / 10, 1),
             WidgetKind::TextArea => (28, 6),
@@ -628,6 +632,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     };
                 (width.max(8), height.max(1))
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::AlertDialog => (28, 7),
             WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
                 (48, 7)
