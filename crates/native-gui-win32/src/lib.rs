@@ -162,6 +162,7 @@ use windows::Win32::UI::Shell::{
     SIID_DOCNOASSOC, SIID_ERROR, SIID_FIND, SIID_FOLDER, SIID_HELP, SIID_INFO, SIID_SETTINGS,
     SIID_WARNING,
 };
+#[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
     DestroyIcon, DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect,
@@ -184,11 +185,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 #[cfg(feature = "widgets-containers")]
+#[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_GROUPBOX, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
 };
 #[cfg(any(feature = "widgets-range", feature = "widgets-containers"))]
 use windows::Win32::UI::WindowsAndMessaging::WS_CLIPSIBLINGS;
+#[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_ALERT,
 };
@@ -551,6 +554,7 @@ fn from_multiline_text(text: &str) -> String {
 /// of the system message font plus the marker property the `WM_CTLCOLORSTATIC`
 /// answer uses to paint the label in link blue, and a subclass that shows the
 /// hand cursor on hover.
+#[cfg(feature = "widgets-text")]
 unsafe fn apply_link_style(hwnd: HWND) {
     // SAFETY: The link HWND is a live child control; font/original-procedure handles are stored in its private properties until teardown, and the replacement uses the system WNDPROC ABI.
     unsafe {
@@ -588,6 +592,7 @@ unsafe fn apply_link_style(hwnd: HWND) {
 
 /// Cursor behavior for a `LinkLabel` static: show the hand cursor on hover;
 /// every other message passes through to the control's original procedure.
+#[cfg(feature = "widgets-text")]
 unsafe extern "system" fn link_static_proc(
     hwnd: HWND,
     msg: u32,
@@ -836,8 +841,10 @@ const SS_ETCHEDHORZ: WINDOW_STYLE = WINDOW_STYLE(0x0000_0010);
 const SS_OWNERDRAW: WINDOW_STYLE = WINDOW_STYLE(0x0000_000D);
 /// `SS_NOTIFY`: static labels with this style send `STN_CLICKED` to their
 /// parent, which is how a `LinkLabel` reports activation on Win32.
+#[allow(dead_code)]
 const SS_NOTIFY: u32 = 0x0100;
 const WM_BRIDGED_COMMAND: u32 = 0x8001;
+#[allow(dead_code)]
 const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
 const WM_BRIDGED_DROP: u32 = 0x8003;
 const WM_BRIDGED_GRID_SELECT: u32 = 0x8004;
@@ -926,14 +933,18 @@ const EM_EXGETSEL: u32 = 0x0434;
 const EM_EXSETSEL: u32 = 0x0437;
 const EM_SETCHARFORMAT: u32 = 0x0444;
 const EM_SETPARAFORMAT: u32 = 0x0447;
+#[allow(dead_code)]
 const EM_SETBKGNDCOLOR: u32 = 0x0443;
 #[allow(dead_code)]
 const EM_SETEVENTMASK: u32 = 0x0445;
 const SCF_SELECTION: u32 = 0x0001;
 #[allow(dead_code)]
 const SCF_ALL: u32 = 0x0004;
+#[allow(dead_code)]
 const ENM_CHANGE: isize = 0x0001;
+#[allow(dead_code)]
 const ENM_SELCHANGE: isize = 0x0008_0000;
+#[allow(dead_code)]
 const ENM_LINK: isize = 0x0400_0000;
 const EN_SELCHANGE: u32 = 0x0702;
 
@@ -1006,6 +1017,7 @@ struct PARAFORMAT {
     rgxTabs: [i32; 32],
 }
 
+#[allow(dead_code)]
 fn ensure_msftedit_loaded() -> bool {
     use std::sync::atomic::{AtomicBool, Ordering};
     static LOADED: AtomicBool = AtomicBool::new(false);
@@ -1244,7 +1256,8 @@ unsafe fn data_grid_cell_at(
 ) -> (usize, usize) {
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
         // Scroll positions first: the cached-metrics borrow then spans only
         // pure math, never a native call that could re-enter (B-872).
@@ -1287,7 +1300,8 @@ unsafe fn grid_state_or_create(
 ) -> GuiResult<*mut DataGridState> {
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
         };
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -1317,7 +1331,8 @@ unsafe fn grid_state_or_create(
 #[cfg(feature = "widgets-data")]
 fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &DataGridState) {
     use windows::Win32::UI::Controls::SetScrollInfo;
-    use windows::Win32::UI::WindowsAndMessaging::{
+    #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_RANGE,
     };
     let dpi = data_grid_window_dpi(hwnd);
@@ -2214,6 +2229,7 @@ impl Win32Backend {
             WidgetKind::DatePicker => (160, 32),
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => (240, 200),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => (220, 28),
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => (360, 220),
@@ -2226,8 +2242,11 @@ impl Win32Backend {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (180, 40),
             WidgetKind::Label => (120, 28),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => (240, 32),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => (320, 160),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => (320, 160),
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => (640, 480),
@@ -2285,7 +2304,10 @@ impl Win32Backend {
         let (pad_x, pad_y) = match widget.kind {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (10, 10),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::Label | WidgetKind::LinkLabel => (10, 10),
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetKind::Label => (10, 10),
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::Button | WidgetKind::FileChooserDialog => (30, 18),
             #[cfg(not(feature = "widgets-pickers"))]
@@ -5555,7 +5577,8 @@ fn uia_window_rect(hwnd: HWND) -> UiaRect {
 unsafe fn grid_state_ptr(hwnd: HWND) -> Option<*mut DataGridState> {
     // SAFETY: GWLP_USERDATA is the Box<DataGridState> installed for this live grid HWND; the pointer is null-checked and borrowed only on the owning UI thread.
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         (!ptr.is_null()).then_some(ptr)
     }
@@ -5636,7 +5659,8 @@ unsafe fn grid_row_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
 unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
     // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
 
         let ptr = grid_state_ptr(hwnd)?;
         let state = &*ptr;
@@ -5694,7 +5718,8 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
     // SAFETY: The COM provider keeps pattern objects alive by reference counting while returning the requested interface.
     unsafe {
         use windows::Win32::UI::Controls::SetScrollPos;
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL,
         };
 
@@ -6801,7 +6826,8 @@ impl Backend for Win32Backend {
 
     fn native_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             // SAFETY: `hwnd` is the live native handle of a widget this backend registered on the UI thread, and both messages are synchronous with the output buffer owned by this call and outliving the `WM_GETTEXT` that fills it.
@@ -6827,7 +6853,8 @@ impl Backend for Win32Backend {
         #[cfg(feature = "widgets-choice")]
         {
             use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-            use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
             const BST_CHECKED: isize = 1;
             if let Ok(handle) = Backend::native_handle(self, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -6849,7 +6876,8 @@ impl Backend for Win32Backend {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::BM_CLICK;
         #[cfg(feature = "widgets-choice")]
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_SETCHECK};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_SETCHECK};
         #[cfg(not(feature = "widgets-choice"))]
         use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
         #[cfg(feature = "widgets-choice")]
@@ -6900,7 +6928,8 @@ impl Backend for Win32Backend {
 
     fn native_close(&self, widget_id: WidgetId) -> GuiResult<bool> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             // SAFETY: `hwnd` is the live native handle of a window this backend created on the UI thread, and `WM_CLOSE` is a synchronous message that carries no pointers.
@@ -6939,7 +6968,11 @@ impl Backend for Win32Backend {
 
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let display_text = spec.text.clone().unwrap_or_default();
-        let text_owned = if spec.kind == WidgetKind::TextArea || spec.kind == WidgetKind::RichText {
+        #[cfg(feature = "widgets-text")]
+        let is_multiline_text = spec.kind == WidgetKind::TextArea || spec.kind == WidgetKind::RichText;
+        #[cfg(not(feature = "widgets-text"))]
+        let is_multiline_text = false;
+        let text_owned = if is_multiline_text {
             to_multiline_text(&display_text)
         } else if is_button_class_control(spec.kind) {
             escape_mnemonic_ampersands(&display_text)
@@ -7110,6 +7143,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::LinkLabel => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(SS_NOTIFY),
@@ -7173,6 +7207,7 @@ impl Backend for Win32Backend {
                         button_height,
                     )
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput => (
                     w!("EDIT"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
@@ -7182,6 +7217,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea => (
                     w!("EDIT"),
                     WS_CHILD
@@ -7196,6 +7232,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::RichText => {
                     let class_name = if ensure_msftedit_loaded() {
                         w!("RichEdit50W")
@@ -7402,6 +7439,7 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::Window {
                 self.last_window_hwnd = Some(hwnd);
             }
+            #[cfg(feature = "widgets-text")]
             if spec.kind == WidgetKind::LinkLabel {
                 apply_link_style(hwnd);
             }
@@ -7643,6 +7681,7 @@ impl Backend for Win32Backend {
                     .insert(spec.id, spec.data_list_items.clone());
             }
 
+            #[cfg(feature = "widgets-text")]
             if spec.kind == WidgetKind::TextInput {
                 install_text_input_subclass(hwnd);
                 // INPUT-001b: a declarative completion list binds exactly as
@@ -7683,6 +7722,7 @@ impl Backend for Win32Backend {
                 self.set_background_color(spec.id, color)?;
             }
 
+            #[cfg(feature = "widgets-text")]
             if spec.kind == WidgetKind::RichText {
                 // EM_SETEVENTMASK enables EN_CHANGE, EN_SELCHANGE, and EN_LINK notifications from the RichEdit control.
                 let _ = SendMessageW(
@@ -7752,6 +7792,7 @@ impl Backend for Win32Backend {
             if let Some(link_url) = &spec.link_url {
                 self.link_urls.insert(spec.id, link_url.clone());
             }
+            #[cfg(feature = "widgets-text")]
             if spec.kind == WidgetKind::LinkLabel {
                 self.link_texts
                     .insert(spec.id, spec.text.clone().unwrap_or_default());
@@ -7802,7 +7843,8 @@ impl Backend for Win32Backend {
     ) -> GuiResult<()> {
         // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
             let parent_handle = self.menus.get(&parent_id).copied().ok_or_else(|| {
                 GuiError::Backend(format!("Parent menu not found: {}", parent_id.0))
             })?;
@@ -8003,7 +8045,8 @@ impl Backend for Win32Backend {
     }
 
     fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             EnableMenuItem, MF_BYCOMMAND, MF_DISABLED, MF_ENABLED, MF_GRAYED,
         };
 
@@ -8049,7 +8092,8 @@ impl Backend for Win32Backend {
     }
 
     fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
-        use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRING};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRING};
 
         let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
             return Err(GuiError::Backend(format!(
@@ -8091,7 +8135,8 @@ impl Backend for Win32Backend {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
-        use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STRING};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STRING};
 
         reject_embedded_nul(text)?;
         if let Some(shortcut_val) = shortcut {
@@ -8138,7 +8183,8 @@ impl Backend for Win32Backend {
     }
 
     fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
-        use windows::Win32::UI::WindowsAndMessaging::{DeleteMenu, MF_BYCOMMAND};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{DeleteMenu, MF_BYCOMMAND};
 
         let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
             return Err(GuiError::Backend(format!(
@@ -8165,7 +8211,8 @@ impl Backend for Win32Backend {
     }
 
     fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             DestroyMenu, RemoveMenu, MF_BYCOMMAND, MF_POPUP,
         };
 
@@ -8320,7 +8367,9 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
         let kind = widget.kind;
         let text = match kind {
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea | WidgetKind::RichText => to_multiline_text(text),
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 // Keep the plain label so an unconfigured link still reports
                 // something when activated.
@@ -8364,7 +8413,11 @@ impl Backend for Win32Backend {
         unsafe {
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
-            if matches!(kind, WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label) {
+            #[cfg(feature = "widgets-text")]
+            let needs_invalidate = matches!(kind, WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label);
+            #[cfg(not(feature = "widgets-text"))]
+            let needs_invalidate = kind == WidgetKind::Label;
+            if needs_invalidate {
                 let _ = InvalidateRect(Some(hwnd), None, true);
                 let _ = windows::Win32::Graphics::Gdi::UpdateWindow(hwnd);
             }
@@ -8456,30 +8509,38 @@ impl Backend for Win32Backend {
             .widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if widget.kind != WidgetKind::RichText {
-            return Err(GuiError::UnsupportedWidget("text_selection"));
+        #[cfg(feature = "widgets-text")]
+        {
+            if widget.kind != WidgetKind::RichText {
+                return Err(GuiError::UnsupportedWidget("text_selection"));
+            }
+            let mut range = CHARRANGE { cpMin: 0, cpMax: 0 };
+            // SAFETY: The RichEdit HWND is live; EM_EXGETSEL writes this stack CHARRANGE synchronously; copied text outlives the conversion.
+            let text = unsafe {
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    EM_EXGETSEL,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut range as *mut _ as isize)),
+                );
+                from_multiline_text(&window_text(widget.hwnd))
+            };
+            let chars_at = |offset: i32| {
+                let mut units = 0;
+                text.chars()
+                    .take_while(|ch| {
+                        units += ch.len_utf16();
+                        units <= offset.max(0) as usize
+                    })
+                    .count()
+            };
+            Ok((chars_at(range.cpMin), chars_at(range.cpMax)))
         }
-        let mut range = CHARRANGE { cpMin: 0, cpMax: 0 };
-        // SAFETY: The RichEdit HWND is live; EM_EXGETSEL writes this stack CHARRANGE synchronously; copied text outlives the conversion.
-        let text = unsafe {
-            let _ = SendMessageW(
-                widget.hwnd,
-                EM_EXGETSEL,
-                Some(WPARAM(0)),
-                Some(LPARAM(&mut range as *mut _ as isize)),
-            );
-            from_multiline_text(&window_text(widget.hwnd))
-        };
-        let chars_at = |offset: i32| {
-            let mut units = 0;
-            text.chars()
-                .take_while(|ch| {
-                    units += ch.len_utf16();
-                    units <= offset.max(0) as usize
-                })
-                .count()
-        };
-        Ok((chars_at(range.cpMin), chars_at(range.cpMax)))
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = widget;
+            Err(GuiError::UnsupportedWidget("text_selection"))
+        }
     }
 
     fn set_text_selection(
@@ -8497,6 +8558,7 @@ impl Backend for Win32Backend {
         // shared contract counts characters, so convert before applying:
         // a plain pass-through would be off by one per surrogate pair
         // (FS-312).
+        #[cfg(feature = "widgets-text")]
         if widget.kind == WidgetKind::RichText {
             const EM_SCROLLCARET: u32 = 0x00B7;
             // RichEdit positions count paragraph breaks as one unit, matching
@@ -8549,39 +8611,47 @@ impl Backend for Win32Backend {
     }
 
     fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
-        const EM_SETLANGOPTIONS: u32 = 0x0478;
-        const EM_GETLANGOPTIONS: u32 = 0x0479;
-        const IMF_SPELLCHECKING: isize = 0x0800;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         // Plain EDIT controls (TextArea) have no checker; RichEdit 8
         // (msftedit, Windows 8+) provides one through IMF_SPELLCHECKING.
-        if widget.kind != WidgetKind::RichText {
-            return Err(GuiError::UnsupportedCapability("spell_check".to_owned()));
+        #[cfg(feature = "widgets-text")]
+        {
+            const EM_SETLANGOPTIONS: u32 = 0x0478;
+            const EM_GETLANGOPTIONS: u32 = 0x0479;
+            const IMF_SPELLCHECKING: isize = 0x0800;
+            if widget.kind != WidgetKind::RichText {
+                return Err(GuiError::UnsupportedCapability("spell_check".to_owned()));
+            }
+            // SAFETY: The RichEdit HWND is live on the UI thread; both messages take integer arguments only.
+            unsafe {
+                let current = SendMessageW(
+                    widget.hwnd,
+                    EM_GETLANGOPTIONS,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(0)),
+                )
+                .0;
+                let next = if enabled {
+                    current | IMF_SPELLCHECKING
+                } else {
+                    current & !IMF_SPELLCHECKING
+                };
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    EM_SETLANGOPTIONS,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(next)),
+                );
+            }
+            Ok(())
         }
-        // SAFETY: The RichEdit HWND is live on the UI thread; both messages take integer arguments only.
-        unsafe {
-            let current = SendMessageW(
-                widget.hwnd,
-                EM_GETLANGOPTIONS,
-                Some(WPARAM(0)),
-                Some(LPARAM(0)),
-            )
-            .0;
-            let next = if enabled {
-                current | IMF_SPELLCHECKING
-            } else {
-                current & !IMF_SPELLCHECKING
-            };
-            let _ = SendMessageW(
-                widget.hwnd,
-                EM_SETLANGOPTIONS,
-                Some(WPARAM(0)),
-                Some(LPARAM(next)),
-            );
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (widget, enabled);
+            Err(GuiError::UnsupportedCapability("spell_check".to_owned()))
         }
-        Ok(())
     }
 
     fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
@@ -9818,7 +9888,8 @@ impl Backend for Win32Backend {
 
                 // SAFETY: The visible_anchor_index helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
                 unsafe {
-                    use windows::Win32::UI::WindowsAndMessaging::{
+                    #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
                         GetWindowLongPtrW, GWLP_USERDATA,
                     };
                     let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -9893,7 +9964,8 @@ impl Backend for Win32Backend {
                 // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
                 unsafe {
                     use windows::Win32::UI::Controls::SetScrollInfo;
-                    use windows::Win32::UI::WindowsAndMessaging::{
+                    #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
                         GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
                     };
                     let state = grid_state_or_create(hwnd)?;
@@ -10199,7 +10271,8 @@ impl Backend for Win32Backend {
 
         // SAFETY: The HWND property is removed before its Box pointer is reconstructed, so this backend-owned allocation is reclaimed exactly once.
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
                 GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
             };
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -10340,7 +10413,8 @@ impl Backend for Win32Backend {
 
         // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
                 let state = &mut *ptr;
@@ -10374,7 +10448,8 @@ impl Backend for Win32Backend {
 
         // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
                 let state = &mut *ptr;
@@ -10506,6 +10581,7 @@ impl Backend for Win32Backend {
             // Store the brush on the window so the shared `window_proc` can
             // answer WM_CTLCOLOR* without any backend state.
             attach_background_brush(hwnd, color)?;
+            #[cfg(feature = "widgets-text")]
             if kind == WidgetKind::RichText {
                 let bg_cr = colorref(color);
                 let _ = SendMessageW(
@@ -11593,6 +11669,7 @@ impl Backend for Win32Backend {
             return Ok(());
         }
 
+        #[cfg(feature = "widgets-text")]
         if widget.kind == WidgetKind::LinkLabel {
             // Statics have no `BM_CLICK`; queue the same event a real
             // activation produces.
@@ -13180,7 +13257,8 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
 unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
         GetScrollPos(hwnd, SB_VERT)
     }
 }
@@ -13620,14 +13698,20 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     ) {
         return true;
     }
+    #[cfg(feature = "widgets-text")]
+    let is_text = matches!(
+        kind,
+        WidgetKind::TextInput
+            | WidgetKind::TextArea
+            | WidgetKind::RichText
+    );
+    #[cfg(not(feature = "widgets-text"))]
+    let is_text = false;
     matches!(
         kind,
         WidgetKind::Button
             | WidgetKind::Label
-            | WidgetKind::TextInput
-            | WidgetKind::TextArea
-            | WidgetKind::RichText
-    )
+    ) || is_text
 }
 
 /// Widget kinds that receive the system message font at creation: the
@@ -14374,6 +14458,7 @@ impl Win32Backend {
                     }
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput | WidgetKind::TextArea => {
                     let is_dark = theme.mode == ThemeMode::Dark;
                     apply_control_window_theme(hwnd, is_dark);
@@ -14816,6 +14901,7 @@ impl Win32Backend {
             const LBN_SELCHANGE: u16 = 1;
             #[cfg(feature = "widgets-data")]
             const LBN_DBLCLK: u16 = 3;
+            #[allow(dead_code)]
             const EN_CHANGE: u16 = 0x0300;
             const WM_TIMER: u32 = 0x0113;
             const WM_SHOWWINDOW: u32 = 0x0018;
@@ -14918,6 +15004,7 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-text")]
             if msg.message == WM_BRIDGED_TEXT_SUBMIT {
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
                     if native.kind == WidgetKind::TextInput {
@@ -15224,6 +15311,7 @@ impl Win32Backend {
                 WM_BRIDGED_POINTER_DOWN | WM_BRIDGED_POINTER_MOVE | WM_BRIDGED_POINTER_UP
             ) {
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+                let _ = &native;
                 #[cfg(feature = "widgets-canvas")]
                 let is_canvas = native.kind == WidgetKind::Canvas;
                 #[cfg(not(feature = "widgets-canvas"))]
@@ -15259,6 +15347,7 @@ impl Win32Backend {
                 // bridged message is posted from the focused widget's procedure,
                 // so `msg.hwnd` is the widget that owns the stroke.
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+                let _ = &native;
                 #[cfg(feature = "widgets-media")]
                 let is_image = native.kind == WidgetKind::Image;
                 #[cfg(not(feature = "widgets-media"))]
@@ -15287,8 +15376,12 @@ impl Win32Backend {
                         alt,
                         shift,
                     };
+                    #[cfg(feature = "widgets-text")]
+                    let is_text_widget = matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                    #[cfg(not(feature = "widgets-text"))]
+                    let is_text_widget = false;
                     let text_editing_stroke =
-                        matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                        is_text_widget
                             && is_text_editing_stroke(key_code, ctrl, alt);
                     let claimed = if text_editing_stroke {
                         None
@@ -15747,12 +15840,14 @@ impl Win32Backend {
                         checked: state.0 == BST_CHECKED as isize,
                     })
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput if notification_code == EN_CHANGE => {
                     Some(UiEvent::TextChanged {
                         widget_id,
                         text: window_text(source_hwnd),
                     })
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea if notification_code == EN_CHANGE => {
                     Some(UiEvent::TextChanged {
                         widget_id,
@@ -15794,6 +15889,7 @@ impl Win32Backend {
                         text: window_text(source_hwnd),
                     })
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::LinkLabel if notification_code == BN_CLICKED => {
                     let url = self
                         .link_urls
@@ -15893,26 +15989,34 @@ impl Win32Backend {
 
     /// Sets the placeholder / hint cue banner on a text input control (B-806).
     pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
-        const EM_SETCUEBANNER: u32 = 0x1501;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::TextInput {
-            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+        #[cfg(feature = "widgets-text")]
+        {
+            const EM_SETCUEBANNER: u32 = 0x1501;
+            if widget.kind != WidgetKind::TextInput {
+                return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+            }
+            // EM_SETCUEBANNER is a NUL-terminated wide string; reject before encode.
+            reject_embedded_nul(text)?;
+            let wide = to_wide(text);
+            // SAFETY: The edit HWND is live on the UI thread; synchronous EM_SETCUEBANNER parameters obey that control message's ABI and the null-terminated wide string remains valid through the call.
+            unsafe {
+                SendMessageW(
+                    widget.hwnd,
+                    EM_SETCUEBANNER,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(wide.as_ptr() as isize)),
+                );
+            }
+            Ok(())
         }
-        // EM_SETCUEBANNER is a NUL-terminated wide string; reject before encode.
-        reject_embedded_nul(text)?;
-        let wide = to_wide(text);
-        // SAFETY: The edit HWND is live on the UI thread; synchronous EM_SETCUEBANNER parameters obey that control message's ABI and the null-terminated wide string remains valid through the call.
-        unsafe {
-            SendMessageW(
-                widget.hwnd,
-                EM_SETCUEBANNER,
-                Some(WPARAM(1)),
-                Some(LPARAM(wide.as_ptr() as isize)),
-            );
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (widget, text);
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
         }
-        Ok(())
     }
 
     /// Captures any registered widget (window, control, or container) in-process to top-down RGBA pixels.
@@ -16803,6 +16907,7 @@ impl IEnumString_Impl for CompletionEnumerator_Impl {
 
 /// Subclasses a text input so pressing Enter emits `TextSubmitted` through
 /// `WM_BRIDGED_TEXT_SUBMIT` while all other messages pass through untouched.
+#[cfg(feature = "widgets-text")]
 unsafe fn install_text_input_subclass(hwnd: HWND) {
     // SAFETY: hwnd is a live edit control on the UI thread; its current WNDPROC is saved in NATIVE_GUI_ORIG_PROC before installing the ABI-compatible text-input callback.
     unsafe {
@@ -16820,6 +16925,7 @@ unsafe fn install_text_input_subclass(hwnd: HWND) {
     }
 }
 
+#[cfg(feature = "widgets-text")]
 unsafe extern "system" fn edit_subclass_proc(
     hwnd: HWND,
     msg: u32,
@@ -17388,7 +17494,8 @@ unsafe extern "system" fn data_grid_window_proc(
         // Sent by the system to every child window after its top-level parent
         // moved to a monitor with a different DPI (B-872).
         const WM_DPICHANGED_AFTERPARENT: u32 = 0x02E3;
-        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         if msg == WM_DPICHANGED_AFTERPARENT {
             // B-872: the cached metrics were scaled for the old DPI, so drop
@@ -17448,7 +17555,8 @@ unsafe extern "system" fn data_grid_window_proc(
             }
 
             use windows::Win32::UI::Controls::SetScrollInfo;
-            use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
             let mut si = SCROLLINFO {
                 cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
                 fMask: SIF_PAGE,
@@ -17463,7 +17571,8 @@ unsafe extern "system" fn data_grid_window_proc(
 
         if msg == WM_VSCROLL || msg == WM_HSCROLL {
             use windows::Win32::UI::Controls::SetScrollInfo;
-            use windows::Win32::UI::WindowsAndMessaging::{
+            #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
                 GetScrollInfo, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP,
                 SB_THUMBTRACK, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
             };
@@ -17542,7 +17651,8 @@ unsafe extern "system" fn data_grid_window_proc(
                 let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
                 let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
 
-                use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                 let scroll_x = GetScrollPos(hwnd, SB_HORZ);
                 let scroll_y = GetScrollPos(hwnd, SB_VERT);
 
@@ -17893,7 +18003,8 @@ unsafe extern "system" fn data_grid_window_proc(
                 {
                     // The editor overlays the painted cell, so its geometry uses
                     // the same effective metrics as the paint pass (B-501).
-                    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                    #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                     // The metrics borrow is confined to this block: editor
                     // creation below assigns `active_editor`, and a live `Ref`
                     // would keep the whole state borrowed (B-872).
@@ -17927,7 +18038,8 @@ unsafe extern "system" fn data_grid_window_proc(
                     let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
 
                     use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-                    use windows::Win32::UI::WindowsAndMessaging::{
+                    #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
                         CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
                         WS_CHILD, WS_VISIBLE,
                     };
@@ -19181,7 +19293,8 @@ mod tests {
     /// apply preserves the grid's scroll position.
     #[test]
     fn keyed_grid_clear_anchor_and_scroll() {
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_VERT, SCROLLINFO, SIF_POS,
         };
 
@@ -20839,7 +20952,8 @@ mod tests {
             IUIAutomationSelectionItemPattern, IUIAutomationSelectionPattern, TreeScope_Children,
             UIA_ScrollItemPatternId, UIA_SelectionItemPatternId, UIA_SelectionPatternId,
         };
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
 
         let _guard = native_test_guard();
         let initialized =
@@ -21810,7 +21924,8 @@ mod tests {
     /// scroll geometry through the real control's scrolled ranges.
     #[test]
     fn data_grid_metric_overrides_drive_scroll_geometry() {
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_HORZ, SB_VERT, SCROLLINFO, SIF_RANGE,
         };
 
@@ -22091,7 +22206,8 @@ mod tests {
     /// probes return the same cell.
     #[test]
     fn data_grid_cached_metrics_track_mutations() {
-        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         let _guard = native_test_guard();
         const WM_LBUTTONDOWN: u32 = 0x0201;
@@ -22477,7 +22593,8 @@ mod tests {
     #[test]
     fn data_grid_rows_install_the_paint_model() {
         let _guard = native_test_guard();
-        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         let backend = Win32Backend::new("NativeGuiDataGridRowsSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -22534,7 +22651,8 @@ mod tests {
     #[test]
     fn focus_moves_between_standard_controls_and_reports_events() {
         let _guard = native_test_guard();
-        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         let backend = Win32Backend::new("NativeGuiFocusSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -22616,6 +22734,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn clipboard_bitmap_and_rich_text_selection_round_trip() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("MarkdownClipboardTest").expect("backend");
@@ -22853,6 +22972,7 @@ mod tests {
     /// accelerator must not claim them while a text control has focus, and
     /// the same stroke still reaches the accelerator from other widgets.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_editing_strokes_stay_with_the_focused_text_control() {
         let _guard = native_test_guard();
         const WM_KEYDOWN: u32 = 0x0100;
@@ -22936,6 +23056,7 @@ mod tests {
     /// FS-312: `set_text_selection` positions the native selection, counting
     /// characters so non-BMP text stays aligned with the shared contract.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn set_text_selection_positions_the_native_caret() {
         let _guard = native_test_guard();
         const EM_GETSEL: u32 = 0x00B0;
@@ -23097,6 +23218,7 @@ mod tests {
     /// records it, and the real message sequence (`WM_IME_COMPOSITION` with
     /// `GCS_RESULTSTR`, then `WM_IME_ENDCOMPOSITION`) drives the bridge.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn ime_commit_result_reports_char_before_composition_end() {
         let _guard = native_test_guard();
         const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
@@ -23180,6 +23302,7 @@ mod tests {
     /// exactly one `Char` through the `WM_CHAR` path, and a later IME commit
     /// adds its own single `Char` carrying the result string.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn ime_commit_bridge_keeps_direct_typing_to_one_char() {
         let _guard = native_test_guard();
         const WM_KEYDOWN: u32 = 0x0100;
@@ -23774,6 +23897,7 @@ mod tests {
     /// breaks as CRLF (so the control renders real lines), `set_text`
     /// normalizes LF too, and `EN_CHANGE` reports text back with `\n`.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_area_preserves_line_breaks() {
         let _guard = native_test_guard();
         const WM_COMMAND: u32 = 0x0111;
@@ -23867,10 +23991,16 @@ mod tests {
         let button = ui
             .create(WidgetKind::Button, Some("Continue"))
             .expect("button should be created");
-        let edit = ui
-            .create(WidgetKind::TextInput, None)
-            .expect("edit should be created");
-        let mut widgets_to_check = vec![button, edit];
+        ui.attach(window, button).expect("attach button");
+        let mut widgets_to_check = vec![button];
+        #[cfg(feature = "widgets-text")]
+        {
+            let edit = ui
+                .create(WidgetKind::TextInput, None)
+                .expect("edit should be created");
+            ui.attach(window, edit).expect("attach edit");
+            widgets_to_check.push(edit);
+        }
         #[cfg(feature = "widgets-pickers")]
         {
             let color_btn = ui
@@ -23887,8 +24017,6 @@ mod tests {
             ui.attach(window, file_btn).expect("attach file button");
             widgets_to_check.extend([color_btn, font_btn, file_btn]);
         }
-        ui.attach(window, button).expect("attach button");
-        ui.attach(window, edit).expect("attach edit");
         ui.show(window).expect("show should succeed");
 
         // Controls created outside a dialog template inherit the classic
@@ -24395,7 +24523,8 @@ mod tests {
             GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_CONTEXT_UNAWARE,
         };
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_HORZ, SB_VERT, SCROLLBAR_CONSTANTS, SCROLLINFO, SIF_RANGE,
         };
 
@@ -24577,7 +24706,8 @@ mod tests {
             GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_CONTEXT_UNAWARE,
         };
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_VERT, SCROLLINFO, SIF_RANGE,
         };
 
@@ -24843,6 +24973,7 @@ mod tests {
     /// refuses other kinds with the shared table's typed error, and releases
     /// everything on removal.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_input_completion_binds_the_shell_autocomplete() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiCompletionSmoke").expect("backend");
@@ -25021,6 +25152,7 @@ mod tests {
     /// `Ui::activate` behaves like a real click despite statics ignoring
     /// `BM_CLICK`.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn link_label_activates_with_url() {
         let _guard = native_test_guard();
         const WM_COMMAND: u32 = 0x0111;
@@ -25259,7 +25391,8 @@ mod tests {
     #[cfg(feature = "widgets-media")]
     fn image_click_activate_and_keyboard_events() {
         let _guard = native_test_guard();
-        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         const WM_COMMAND: u32 = 0x0111;
         const WM_KEYDOWN: u32 = 0x0100;
@@ -25391,7 +25524,8 @@ mod tests {
     #[test]
     fn menu_shortcuts_render_by_menu_level() {
         let _guard = native_test_guard();
-        use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
 
         let backend = Win32Backend::new("NativeGuiMenuSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -25509,7 +25643,8 @@ mod tests {
     #[test]
     fn menu_item_enable_state_round_trips() {
         let _guard = native_test_guard();
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetMenuState, MF_BYCOMMAND, MF_DISABLED, MF_GRAYED,
         };
 
@@ -25575,7 +25710,8 @@ mod tests {
     #[test]
     fn dynamic_menu_items_rebuild_the_native_bar() {
         let _guard = native_test_guard();
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             GetMenuItemCount, GetMenuStringW, GetSubMenu, MF_BYPOSITION,
         };
 
@@ -25657,7 +25793,8 @@ mod tests {
     fn canvas_paint_evidence_captures_show_replace_invalidate_resize() {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::UpdateWindow;
-        use windows::Win32::UI::WindowsAndMessaging::{
+        #[allow(unused_imports)]
+use windows::Win32::UI::WindowsAndMessaging::{
             SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
         };
 
@@ -26184,6 +26321,7 @@ mod tests {
     /// overrides win over the theme and survive a mode switch, clearing falls
     /// back to the theme, and padding reports the typed capability error.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn theme_applies_colors_fonts_and_survives_mode_switch() {
         let _guard = native_test_guard();
         const WM_GETFONT: u32 = 0x0031;
@@ -27196,7 +27334,7 @@ mod tests {
     /// text, focus, selection, and system alerts) and trigger UI Automation bridge
     /// updates while maintaining the shared `AccessibleNotification` contract.
     #[test]
-    #[cfg(feature = "widgets-range")]
+    #[cfg(all(feature = "widgets-range", feature = "widgets-text"))]
     fn win32_dynamic_accessibility_notifications_contract() {
         let _guard = native_test_guard();
         let initialized =
@@ -27324,6 +27462,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn win32_rich_text_images_smoke() {
         let backend = Win32Backend::new("NativeGuiRichTextImagesSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -27465,7 +27604,7 @@ mod tests {
             .create(WidgetKind::Button, Some("Drag Source"))
             .expect("source");
         let target_id = ui
-            .create(WidgetKind::TextArea, Some("Drop Target"))
+            .create(WidgetKind::Label, Some("Drop Target"))
             .expect("target");
         ui.attach(window_id, source_id).expect("attach source");
         ui.attach(window_id, target_id).expect("attach target");
