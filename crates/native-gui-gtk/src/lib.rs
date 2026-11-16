@@ -449,6 +449,7 @@ fn accessibility_announcements_supported(widget: &gtk::Widget) -> bool {
     context.is_some_and(|context| context.type_().name() != "GtkTestATContext")
 }
 
+#[cfg(feature = "widgets-range")]
 fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
     let Some(text) = &spec.text else {
         return 0.0;
@@ -476,6 +477,7 @@ fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
     0.0
 }
 
+#[cfg(feature = "widgets-choice")]
 fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
     if let Some(text) = &spec.text {
         let items: Vec<String> = text
@@ -1828,11 +1830,13 @@ fn window_content_allocation(window: &gtk::ApplicationWindow) -> (i32, i32) {
 
 /// Default native extents for unsized controls whose GTK natural size is
 /// degenerate (B-750, B-969).
+#[cfg(feature = "widgets-range")]
 const DEFAULT_SLIDER_TRACK_WIDTH: i32 = 160;
 const DEFAULT_SPLIT_PANE_SIZE: (i32, i32) = (320, 160);
 /// Win32 creates every `ProgressBar` at its `default_widget_size` (240x24);
 /// a bare `GtkProgressBar` measures a 4 px natural height, so an unsized bar
 /// rendered as a degenerate strip pinned to the window edge (B-969).
+#[cfg(feature = "widgets-range")]
 const DEFAULT_PROGRESS_BAR_SIZE: (i32, i32) = (240, 24);
 
 /// Widget kinds that fill their parent box's cross axis, mirroring the Win32
@@ -2494,8 +2498,11 @@ enum NativeWidget {
     SplitPane(gtk::Paned),
     Label(gtk::Label),
     Button(gtk::Button),
+    #[cfg(feature = "widgets-choice")]
     RadioButton(gtk::CheckButton),
+    #[cfg(feature = "widgets-range")]
     Slider(gtk::Scale),
+    #[cfg(feature = "widgets-range")]
     SpinBox(gtk::SpinButton),
     Separator(gtk::Separator),
     Tabs(gtk::Notebook),
@@ -2514,9 +2521,13 @@ enum NativeWidget {
     RichText(NativeTextArea),
     #[cfg(feature = "widgets-canvas")]
     VulkanCanvas(NativeVulkanCanvas),
+    #[cfg(feature = "widgets-choice")]
     Checkbox(gtk::CheckButton),
+    #[cfg(feature = "widgets-choice")]
     ComboBox(gtk::DropDown),
+    #[cfg(feature = "widgets-choice")]
     MultiSelect(gtk::ListBox),
+    #[cfg(feature = "widgets-range")]
     ProgressBar(gtk::ProgressBar),
     DataList(NativeDataList),
     DataGrid(NativeDataGrid),
@@ -2615,8 +2626,11 @@ impl NativeWidget {
             NativeWidget::SplitPane(_) => WidgetKind::SplitPane,
             NativeWidget::Label(_) => WidgetKind::Label,
             NativeWidget::Button(_) => WidgetKind::Button,
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::RadioButton(_) => WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(_) => WidgetKind::Slider,
+            #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(_) => WidgetKind::SpinBox,
             NativeWidget::Separator(_) => WidgetKind::Separator,
             NativeWidget::Tabs(_) => WidgetKind::Tabs,
@@ -2635,9 +2649,13 @@ impl NativeWidget {
             NativeWidget::RichText(_) => WidgetKind::RichText,
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::VulkanCanvas(_) => WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::Checkbox(_) => WidgetKind::Checkbox,
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::ComboBox(_) => WidgetKind::ComboBox,
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::MultiSelect(_) => WidgetKind::MultiSelect,
+            #[cfg(feature = "widgets-range")]
             NativeWidget::ProgressBar(_) => WidgetKind::ProgressBar,
             NativeWidget::DataList(_) => WidgetKind::DataList,
             NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
@@ -2665,8 +2683,11 @@ impl NativeWidget {
             NativeWidget::SplitPane(value) => value.upcast_ref(),
             NativeWidget::Label(value) => value.upcast_ref(),
             NativeWidget::Button(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::RadioButton(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(value) => value.upcast_ref(),
             NativeWidget::Separator(value) => value.upcast_ref(),
             NativeWidget::Tabs(value) => value.upcast_ref(),
@@ -2690,9 +2711,13 @@ impl NativeWidget {
             }
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::Checkbox(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::ComboBox(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::MultiSelect(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-range")]
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
             NativeWidget::DataList(value) if value.scrolling => value.scroller.upcast_ref(),
             NativeWidget::DataList(value) => value.list.upcast_ref(),
@@ -5762,6 +5787,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::Button(button)
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton => {
                 let label = spec.text.clone().unwrap_or_else(|| "Option".to_owned());
                 let radio = gtk::CheckButton::with_label(&label);
@@ -5782,6 +5808,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::RadioButton(radio)
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => {
                 let (min, max) = spec.range.unwrap_or((0, 100));
                 let step = spec.step.unwrap_or(1).max(1);
@@ -5807,6 +5834,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::Slider(slider)
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => {
                 let (min, max) = spec.range.unwrap_or((0, 100));
                 let step = spec.step.unwrap_or(1).max(1);
@@ -6354,6 +6382,7 @@ impl Backend for GtkBackend {
                     demo_cube,
                 })
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => {
                 let label = spec.text.clone().unwrap_or_else(|| "Checkbox".to_owned());
                 let check = gtk::CheckButton::with_label(&label);
@@ -6371,6 +6400,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::Checkbox(check)
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => {
                 // GTK 4.10 deprecates `ComboBoxText`; `DropDown` backed by a
                 // `StringList` is the replacement and keeps the same
@@ -6400,6 +6430,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::ComboBox(combo_box)
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::MultiSelect => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Multiple);
@@ -7736,31 +7767,41 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let Some(NativeWidget::ComboBox(combo_box)) = self.widgets.get(&widget_id) else {
-            return match self.widgets.get(&widget_id) {
-                None => Err(GuiError::WidgetNotFound(widget_id.0)),
-                Some(_) => Err(GuiError::UnsupportedWidget("set_combo_box_items")),
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+        #[cfg(feature = "widgets-choice")]
+        {
+            let Some(NativeWidget::ComboBox(combo_box)) = self.widgets.get(&widget_id) else {
+                return match self.widgets.get(&widget_id) {
+                    None => Err(GuiError::WidgetNotFound(widget_id.0)),
+                    Some(_) => Err(GuiError::UnsupportedWidget("set_combo_box_items")),
+                };
             };
-        };
-        let combo_box = combo_box.clone();
-        let previous = combo_box.selected();
-        let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-        let model = gtk::StringList::new(&refs);
-        // Swapping the model re-selects natively; the shared contract keeps
-        // the index when still valid, silently (no SelectionChanged echo).
-        self.without_echo(|| {
-            combo_box.set_model(Some(&model));
-            let keep = previous != gtk::INVALID_LIST_POSITION && (previous as usize) < items.len();
-            combo_box.set_selected(if keep {
-                previous
-            } else if items.is_empty() {
-                gtk::INVALID_LIST_POSITION
-            } else {
-                0
+            let combo_box = combo_box.clone();
+            let previous = combo_box.selected();
+            let refs: Vec<&str> = _items.iter().map(String::as_str).collect();
+            let model = gtk::StringList::new(&refs);
+            // Swapping the model re-selects natively; the shared contract keeps
+            // the index when still valid, silently (no SelectionChanged echo).
+            self.without_echo(|| {
+                combo_box.set_model(Some(&model));
+                let keep = previous != gtk::INVALID_LIST_POSITION && (previous as usize) < _items.len();
+                combo_box.set_selected(if keep {
+                    previous
+                } else if _items.is_empty() {
+                    gtk::INVALID_LIST_POSITION
+                } else {
+                    0
+                });
             });
-        });
-        Ok(())
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            if !self.widgets.contains_key(&widget_id) {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            }
+            Err(GuiError::UnsupportedWidget("set_combo_box_items"))
+        }
     }
 
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
@@ -7974,6 +8015,7 @@ impl Backend for GtkBackend {
         match widget {
             NativeWidget::Window(value) => value.set_title(Some(text)),
             NativeWidget::Label(value) => value.set_label(text),
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::RadioButton(value) => value.set_label(Some(text)),
             NativeWidget::DatePicker(value) => value.button.set_label(text),
             NativeWidget::LinkLabel(value) => value.set_label(text),
@@ -7995,6 +8037,7 @@ impl Backend for GtkBackend {
                     self.without_echo(|| buffer.set_text(text));
                 }
             }
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
             NativeWidget::GroupBox(value) => {
                 let Some(frame) = &value.label_frame else {
@@ -8009,9 +8052,11 @@ impl Backend for GtkBackend {
             | NativeWidget::FontDialog(_) => {
                 unreachable!("icon-capable buttons recompose above")
             }
-            NativeWidget::ComboBox(_)
-            | NativeWidget::MultiSelect(_)
-            | NativeWidget::Container(_)
+            #[cfg(feature = "widgets-choice")]
+            NativeWidget::ComboBox(_) | NativeWidget::MultiSelect(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            NativeWidget::Container(_)
             | NativeWidget::SplitPane(_)
             | NativeWidget::Separator(_)
             | NativeWidget::Tabs(_)
@@ -8255,29 +8300,33 @@ impl Backend for GtkBackend {
         match notification {
             AccessibleNotification::ValueChanged => {
                 widget.ensure_property(WidgetProperty::Value)?;
-                let (value, text) = match widget {
-                    #[cfg(feature = "widgets-range")]
-                    NativeWidget::Slider(slider) => {
-                        let value = slider.value();
-                        (value, value.round().to_string())
-                    }
-                    #[cfg(feature = "widgets-range")]
-                    NativeWidget::SpinBox(spin) => {
-                        let value = spin.value();
-                        (value, value.round().to_string())
-                    }
-                    #[cfg(feature = "widgets-range")]
-                    NativeWidget::ProgressBar(progress) => {
-                        let value = progress.fraction();
-                        (value, format!("{:.0}%", value * 100.0))
-                    }
-                    _ => return Err(GuiError::UnsupportedWidget("accessible value update")),
-                };
-                widget.widget().update_property(&[
-                    gtk::accessible::Property::ValueNow(value),
-                    gtk::accessible::Property::ValueText(&text),
-                ]);
-                announce_accessibility_update(widget.widget(), &text);
+                #[cfg(feature = "widgets-range")]
+                {
+                    let (value, text) = match widget {
+                        NativeWidget::Slider(slider) => {
+                            let value = slider.value();
+                            (value, value.round().to_string())
+                        }
+                        NativeWidget::SpinBox(spin) => {
+                            let value = spin.value();
+                            (value, value.round().to_string())
+                        }
+                        NativeWidget::ProgressBar(progress) => {
+                            let value = progress.fraction();
+                            (value, format!("{:.0}%", value * 100.0))
+                        }
+                        _ => return Err(GuiError::UnsupportedWidget("accessible value update")),
+                    };
+                    widget.widget().update_property(&[
+                        gtk::accessible::Property::ValueNow(value),
+                        gtk::accessible::Property::ValueText(&text),
+                    ]);
+                    announce_accessibility_update(widget.widget(), &text);
+                }
+                #[cfg(not(feature = "widgets-range"))]
+                {
+                    return Err(GuiError::UnsupportedWidget("accessible value update"));
+                }
             }
             AccessibleNotification::TextChanged => {
                 let text = match widget {
@@ -8306,7 +8355,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+    fn set_checked(&mut self, widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8314,22 +8363,24 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::Checked)?;
 
         match widget {
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::Checkbox(value) => {
                 // B-572: silent like Mock/Win32 - only user toggles report.
-                self.without_echo(|| value.set_active(checked));
+                self.without_echo(|| value.set_active(_checked));
                 Ok(())
             }
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::RadioButton(value) => {
                 // The suppressed window also covers the group sibling GTK
                 // deactivates as part of the same write.
-                self.without_echo(|| value.set_active(checked));
+                self.without_echo(|| value.set_active(_checked));
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_checked")),
         }
     }
 
-    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+    fn set_value(&mut self, widget_id: WidgetId, _value: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8339,17 +8390,17 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
-                slider.set_value(value as f64);
+                slider.set_value(_value as f64);
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
-                spin.set_value(value as f64);
+                spin.set_value(_value as f64);
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::ProgressBar(progress) => {
-                let fraction = (value as f64 / 100.0).clamp(0.0, 1.0);
+                let fraction = (_value as f64 / 100.0).clamp(0.0, 1.0);
                 progress.set_fraction(fraction);
                 Ok(())
             }
@@ -8357,7 +8408,7 @@ impl Backend for GtkBackend {
         }
     }
 
-    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+    fn set_range(&mut self, widget_id: WidgetId, _min: i32, _max: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8367,19 +8418,19 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
-                slider.set_range(min as f64, max as f64);
+                slider.set_range(_min as f64, _max as f64);
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
-                spin.set_range(min as f64, max as f64);
+                spin.set_range(_min as f64, _max as f64);
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_range")),
         }
     }
 
-    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+    fn set_step(&mut self, widget_id: WidgetId, _step: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -8389,12 +8440,12 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
-                slider.set_increments(step as f64, step as f64);
+                slider.set_increments(_step as f64, _step as f64);
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
-                spin.set_increments(step as f64, step as f64);
+                spin.set_increments(_step as f64, _step as f64);
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_step")),
@@ -8413,6 +8464,7 @@ impl Backend for GtkBackend {
                 notebook.set_current_page(Some(index as u32));
                 Ok(())
             }
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::ComboBox(combo_box) => {
                 // B-572: the drop-down bridge reports user picks; the
                 // backend's own write stays silent like Mock/Win32.
@@ -8426,8 +8478,14 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::ListView(NativeDataList { list, .. })
-            | NativeWidget::TreeView(NativeDataList { list, .. })
-            | NativeWidget::MultiSelect(list) => {
+            | NativeWidget::TreeView(NativeDataList { list, .. }) => {
+                if let Some(row) = list.row_at_index(index as i32) {
+                    list.select_row(Some(&row));
+                }
+                Ok(())
+            }
+            #[cfg(feature = "widgets-choice")]
+            NativeWidget::MultiSelect(list) => {
                 if let Some(row) = list.row_at_index(index as i32) {
                     list.select_row(Some(&row));
                 }
@@ -8486,8 +8544,22 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::ListView(NativeDataList { list, .. })
-            | NativeWidget::TreeView(NativeDataList { list, .. })
-            | NativeWidget::MultiSelect(list) => {
+            | NativeWidget::TreeView(NativeDataList { list, .. }) => {
+                self.without_echo(|| {
+                    if !indices.is_empty() {
+                        list.set_selection_mode(gtk::SelectionMode::Multiple);
+                    }
+                    list.unselect_all();
+                    for index in indices {
+                        if let Some(row) = list.row_at_index(*index as i32) {
+                            list.select_row(Some(&row));
+                        }
+                    }
+                });
+                Ok(())
+            }
+            #[cfg(feature = "widgets-choice")]
+            NativeWidget::MultiSelect(list) => {
                 self.without_echo(|| {
                     if !indices.is_empty() {
                         list.set_selection_mode(gtk::SelectionMode::Multiple);
@@ -9055,7 +9127,19 @@ impl Backend for GtkBackend {
         #[cfg(not(feature = "widgets-range"))]
         let is_range = false;
 
+        #[cfg(feature = "widgets-choice")]
+        let is_choice = matches!(
+            widget,
+            NativeWidget::Checkbox(_)
+                | NativeWidget::RadioButton(_)
+                | NativeWidget::ComboBox(_)
+                | NativeWidget::MultiSelect(_)
+        );
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_choice = false;
+
         if !is_range
+            && !is_choice
             && !matches!(
                 widget,
                 NativeWidget::Tabs(_)
@@ -9067,11 +9151,7 @@ impl Backend for GtkBackend {
                     | NativeWidget::AlertDialog(_)
                     | NativeWidget::ColorDialog(_)
                     | NativeWidget::FontDialog(_)
-                    | NativeWidget::Checkbox(_)
-                    | NativeWidget::RadioButton(_)
                     | NativeWidget::TextInput(_)
-                    | NativeWidget::ComboBox(_)
-                    | NativeWidget::MultiSelect(_)
                     | NativeWidget::Separator(_)
                     | NativeWidget::DatePicker(_)
             )
@@ -9318,6 +9398,7 @@ impl Backend for GtkBackend {
         let list = match widget {
             NativeWidget::DataList(data_list) => &data_list.list,
             NativeWidget::ListView(data_list) => &data_list.list,
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::MultiSelect(list) => list,
             _ => return Err(GuiError::UnsupportedWidget("set_data_list_items")),
         };
@@ -10791,10 +10872,13 @@ impl Backend for GtkBackend {
             }
         };
         let child_native = child_widget.widget().clone();
+        #[cfg(feature = "widgets-choice")]
         let child_radio = match child_widget {
             NativeWidget::RadioButton(radio) => Some(radio.clone()),
             _ => None,
         };
+        #[cfg(not(feature = "widgets-choice"))]
+        let child_radio: Option<gtk::CheckButton> = None;
         let flow_root = matches!(
             child_widget,
             NativeWidget::Container(_) | NativeWidget::GroupBox(_)
@@ -11116,7 +11200,10 @@ impl Backend for GtkBackend {
                 widget,
                 NativeWidget::TextInput(_) | NativeWidget::TextArea(_) | NativeWidget::RichText(_)
             ),
+            #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => matches!(widget, NativeWidget::Checkbox(_)),
+            #[cfg(not(feature = "widgets-choice"))]
+            Operation::Check | Operation::Checked => false,
             Operation::Text => matches!(
                 widget,
                 NativeWidget::Button(_)
@@ -11198,14 +11285,22 @@ impl Backend for GtkBackend {
     }
 
     #[cfg(feature = "e2e")]
-    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        let NativeWidget::Checkbox(check) = self.e2e_ready_widget(widget_id)? else {
-            return Err(GuiError::UnsupportedWidget("e2e.check"));
-        };
-        if check.is_active() != checked {
-            check.set_active(checked);
+    fn e2e_check(&mut self, widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
+        #[cfg(feature = "widgets-choice")]
+        {
+            let NativeWidget::Checkbox(check) = self.e2e_ready_widget(widget_id)? else {
+                return Err(GuiError::UnsupportedWidget("e2e.check"));
+            };
+            if check.is_active() != _checked {
+                check.set_active(_checked);
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = self.e2e_ready_widget(widget_id)?;
+            Err(GuiError::UnsupportedWidget("e2e.check"))
+        }
     }
 
     #[cfg(feature = "e2e")]
@@ -11229,13 +11324,19 @@ impl Backend for GtkBackend {
 
     #[cfg(feature = "e2e")]
     fn e2e_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
-        match self
+        let widget = self
             .widgets
             .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-        {
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[cfg(feature = "widgets-choice")]
+        match widget {
             NativeWidget::Checkbox(check) => Ok(check.is_active()),
             _ => Err(GuiError::UnsupportedWidget("e2e.checked")),
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = widget;
+            Err(GuiError::UnsupportedWidget("e2e.checked"))
         }
     }
 
@@ -11483,15 +11584,25 @@ impl Backend for GtkBackend {
     }
 
     fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
-        use gtk::prelude::*;
-        let Some(native) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        match native {
-            NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => {
-                Ok(Some(chk.is_active()))
+        #[cfg(feature = "widgets-choice")]
+        {
+            use gtk::prelude::*;
+            let Some(native) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            match native {
+                NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => {
+                    Ok(Some(chk.is_active()))
+                }
+                _ => Ok(None),
             }
-            _ => Ok(None),
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            if !self.widgets.contains_key(&widget_id) {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            }
+            Ok(None)
         }
     }
 
@@ -11505,6 +11616,7 @@ impl Backend for GtkBackend {
                 btn.emit_clicked();
                 Ok(true)
             }
+            #[cfg(feature = "widgets-choice")]
             NativeWidget::Checkbox(chk) | NativeWidget::RadioButton(chk) => {
                 chk.set_active(!chk.is_active());
                 Ok(true)
@@ -13307,6 +13419,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn checkbox_checked_state_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 5, WidgetKind::Checkbox, Some("Check"));
@@ -13318,6 +13431,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn radio_checked_state_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 6, WidgetKind::RadioButton, Some("Radio"));
@@ -13335,6 +13449,7 @@ mod tests {
     /// and even a lone radio renders a circle instead of the checkbox square
     /// the Linux captures showed.
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn radio_buttons_group_per_parent_and_render_radios() {
         use gtk::prelude::*;
 
@@ -14245,6 +14360,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn checkbox_signal_emits_toggled() {
         let mut backend = backend();
         let id = create(&mut backend, 13, WidgetKind::Checkbox, Some("Check"));
@@ -14301,6 +14417,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn combo_box_items_replace_the_model_silently() {
         use gtk::prelude::*;
 
@@ -14497,6 +14614,7 @@ mod tests {
     /// programmatic echo behind B-473's interval-combo noise is gone, in
     /// line with the Mock/Win32 recorders.
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn combo_box_selection_reports_through_drop_down() {
         let mut backend = backend();
         let combo = create(
@@ -14536,6 +14654,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn multi_select_reports_multiple_selection_changed() {
         let mut backend = backend();
         let multi = create(
@@ -14596,41 +14715,44 @@ mod tests {
             assert_eq!(selected, vec![0, 2], "the programmatic write lands");
         }
 
-        // Checkbox: the programmatic write is silent.
-        let check = create(&mut backend, 72, WidgetKind::Checkbox, Some("Check"));
-        backend.set_checked(check, true).unwrap();
-        assert!(
-            events(&mut backend).is_empty(),
-            "set_checked must not echo Toggled"
-        );
+        #[cfg(feature = "widgets-choice")]
         {
-            let NativeWidget::Checkbox(native) = backend.widgets.get(&check).unwrap() else {
-                panic!()
-            };
-            assert!(native.is_active(), "the programmatic write lands");
-        }
+            // Checkbox: the programmatic write is silent.
+            let check = create(&mut backend, 72, WidgetKind::Checkbox, Some("Check"));
+            backend.set_checked(check, true).unwrap();
+            assert!(
+                events(&mut backend).is_empty(),
+                "set_checked must not echo Toggled"
+            );
+            {
+                let NativeWidget::Checkbox(native) = backend.widgets.get(&check).unwrap() else {
+                    panic!()
+                };
+                assert!(native.is_active(), "the programmatic write lands");
+            }
 
-        // Radio pair: switching the group's checked member deactivates the
-        // sibling as part of the same programmatic write - still silent.
-        let first = create(&mut backend, 73, WidgetKind::RadioButton, Some("First"));
-        let second = create(&mut backend, 74, WidgetKind::RadioButton, Some("Second"));
-        backend.add_child(window, first).unwrap();
-        backend.add_child(window, second).unwrap();
-        backend.set_checked(first, true).unwrap();
-        assert!(
-            events(&mut backend).is_empty(),
-            "the radio switch must not echo Toggled"
-        );
-        backend.set_checked(second, true).unwrap();
-        assert!(
-            events(&mut backend).is_empty(),
-            "the deactivated sibling must not echo Toggled either"
-        );
-        {
-            let NativeWidget::RadioButton(native) = backend.widgets.get(&first).unwrap() else {
-                panic!()
-            };
-            assert!(!native.is_active(), "the sibling switch lands");
+            // Radio pair: switching the group's checked member deactivates the
+            // sibling as part of the same programmatic write - still silent.
+            let first = create(&mut backend, 73, WidgetKind::RadioButton, Some("First"));
+            let second = create(&mut backend, 74, WidgetKind::RadioButton, Some("Second"));
+            backend.add_child(window, first).unwrap();
+            backend.add_child(window, second).unwrap();
+            backend.set_checked(first, true).unwrap();
+            assert!(
+                events(&mut backend).is_empty(),
+                "the radio switch must not echo Toggled"
+            );
+            backend.set_checked(second, true).unwrap();
+            assert!(
+                events(&mut backend).is_empty(),
+                "the deactivated sibling must not echo Toggled either"
+            );
+            {
+                let NativeWidget::RadioButton(native) = backend.widgets.get(&first).unwrap() else {
+                    panic!()
+                };
+                assert!(!native.is_active(), "the sibling switch lands");
+            }
         }
     }
 
