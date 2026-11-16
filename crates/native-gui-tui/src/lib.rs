@@ -1774,9 +1774,9 @@ impl Backend for TuiBackend {
     }
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
-        let spec = self.widgets.get(&widget_id)?;
+        let _spec = self.widgets.get(&widget_id)?;
         #[cfg(feature = "widgets-chrome")]
-        if spec.kind == WidgetKind::Tabs {
+        if _spec.kind == WidgetKind::Tabs {
             // Tab strip height in TUI is 2 cells (strip row + border) = 32px (B-657, B-1408)
             return Some((
                 (self.cols as i32).saturating_mul(CELL_WIDTH_PX as i32),
@@ -3153,8 +3153,11 @@ mod tests {
                 spec.value = Some(42);
                 spec.range = Some((0, 100));
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Separator => {}
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::GroupBox => spec.text = Some("Group".to_owned()),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Tabs => spec.tab_items = vec!["One".to_owned(), "Two".to_owned()],
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => spec.image_source = Some("icon.png".to_owned()),
@@ -3173,8 +3176,10 @@ mod tests {
                 spec.tree_items = vec![native_gui_core::TreeItem::new("Root")
                     .with_child(native_gui_core::TreeItem::new("Child"))];
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::SplitPane => {}
             WidgetKind::FileChooserDialog => {}
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::AlertDialog => spec.text = Some("Something happened".to_owned()),
             WidgetKind::TextInput => {
                 spec.text = Some("input text".to_owned());
@@ -3259,26 +3264,29 @@ mod tests {
     }
 
     fn attach_composite_children(backend: &mut TuiBackend, kind: WidgetKind) {
-        match kind {
-            WidgetKind::Container | WidgetKind::GroupBox => {
-                let child = WidgetId(20);
+        #[cfg(feature = "widgets-chrome")]
+        let is_group = kind == WidgetKind::GroupBox;
+        #[cfg(not(feature = "widgets-chrome"))]
+        let is_group = false;
+
+        if kind == WidgetKind::Container || is_group {
+            let child = WidgetId(20);
+            backend
+                .create_widget(
+                    &WidgetSpec::new(child, WidgetKind::Label).with_text("container child"),
+                )
+                .expect("container child");
+            backend.add_child(SUBJECT, child).expect("attach child");
+        }
+        #[cfg(feature = "widgets-chrome")]
+        if kind == WidgetKind::SplitPane {
+            for (index, text) in [(20u64, "left pane"), (21, "right pane")] {
+                let child = WidgetId(index);
                 backend
-                    .create_widget(
-                        &WidgetSpec::new(child, WidgetKind::Label).with_text("container child"),
-                    )
-                    .expect("container child");
-                backend.add_child(SUBJECT, child).expect("attach child");
+                    .create_widget(&WidgetSpec::new(child, WidgetKind::Label).with_text(text))
+                    .expect("pane child");
+                backend.add_child(SUBJECT, child).expect("attach pane");
             }
-            WidgetKind::SplitPane => {
-                for (index, text) in [(20u64, "left pane"), (21, "right pane")] {
-                    let child = WidgetId(index);
-                    backend
-                        .create_widget(&WidgetSpec::new(child, WidgetKind::Label).with_text(text))
-                        .expect("pane child");
-                    backend.add_child(SUBJECT, child).expect("attach pane");
-                }
-            }
-            _ => {}
         }
     }
 
@@ -3294,8 +3302,11 @@ mod tests {
             WidgetKind::Slider => "Volume",
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => "42",
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Separator => "---",
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::GroupBox => "container child",
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Tabs => "One",
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => "icon.png",
@@ -3305,8 +3316,10 @@ mod tests {
             WidgetKind::ListView => "Alice",
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => "Root",
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::SplitPane => "left pane",
             WidgetKind::FileChooserDialog => "FileChooserDialog",
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::AlertDialog => "Something happened",
             WidgetKind::TextInput => "input text",
             WidgetKind::TextArea => "area text",
@@ -3523,62 +3536,68 @@ mod tests {
         }
 
         // 3. Tabs displays active page content
-        let mut ui = Ui::new(TuiBackend::default());
-        let window = ui.create(WidgetKind::Window, Some("Tabs Window")).unwrap();
-        let container = ui.create(WidgetKind::Container, None).unwrap();
-        let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
-        let tab_one = ui
-            .create(WidgetKind::Label, Some("Tab one content"))
-            .unwrap();
-        let tab_two = ui
-            .create(WidgetKind::Label, Some("Tab two content"))
-            .unwrap();
-        ui.attach(window, container).unwrap();
-        ui.attach(container, tabs).unwrap();
-        ui.attach(tabs, tab_one).unwrap();
-        ui.attach(tabs, tab_two).unwrap();
-        ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
-            .unwrap();
-        ui.set_selected_index(tabs, 0).unwrap();
-        ui.set_min_size(tabs, 480, 240).unwrap();
-        ui.set_flex_grow(tabs, 1.0).unwrap();
-        ui.set_layout_root(window).unwrap();
-        ui.set_size(window, 520, 300).unwrap();
-        ui.show(window).unwrap();
-        ui.compute_layout_if_dirty();
-        let text = ui.backend_mut().render().text();
-        assert!(
-            text.contains("Tab one content"),
-            "Tabs must contain active tab one content: {text}"
-        );
-        assert!(
-            !text.contains("Tab two content"),
-            "Tabs must NOT contain inactive tab two content: {text}"
-        );
+        #[cfg(feature = "widgets-chrome")]
+        {
+            let mut ui = Ui::new(TuiBackend::default());
+            let window = ui.create(WidgetKind::Window, Some("Tabs Window")).unwrap();
+            let container = ui.create(WidgetKind::Container, None).unwrap();
+            let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+            let tab_one = ui
+                .create(WidgetKind::Label, Some("Tab one content"))
+                .unwrap();
+            let tab_two = ui
+                .create(WidgetKind::Label, Some("Tab two content"))
+                .unwrap();
+            ui.attach(window, container).unwrap();
+            ui.attach(container, tabs).unwrap();
+            ui.attach(tabs, tab_one).unwrap();
+            ui.attach(tabs, tab_two).unwrap();
+            ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
+                .unwrap();
+            ui.set_selected_index(tabs, 0).unwrap();
+            ui.set_min_size(tabs, 480, 240).unwrap();
+            ui.set_flex_grow(tabs, 1.0).unwrap();
+            ui.set_layout_root(window).unwrap();
+            ui.set_size(window, 520, 300).unwrap();
+            ui.show(window).unwrap();
+            ui.compute_layout_if_dirty();
+            let text = ui.backend_mut().render().text();
+            assert!(
+                text.contains("Tab one content"),
+                "Tabs must contain active tab one content: {text}"
+            );
+            assert!(
+                !text.contains("Tab two content"),
+                "Tabs must NOT contain inactive tab two content: {text}"
+            );
+        }
 
         // 4. GroupBox displays child checkbox with label
-        let mut ui = Ui::new(TuiBackend::default());
-        let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
-        let container = ui.create(WidgetKind::Container, None).unwrap();
-        let group_box = ui.create(WidgetKind::GroupBox, Some("Settings")).unwrap();
-        let checkbox = ui
-            .create(WidgetKind::Checkbox, Some("Enable feature"))
-            .unwrap();
-        ui.attach(window, container).unwrap();
-        ui.attach(container, group_box).unwrap();
-        ui.attach(group_box, checkbox).unwrap();
-        ui.set_layout_root(window).unwrap();
-        ui.show(window).unwrap();
-        ui.compute_layout_if_dirty();
-        let text = ui.backend_mut().render().text();
-        assert!(
-            text.contains("Settings"),
-            "GroupBox must contain Settings: {text}"
-        );
-        assert!(
-            text.contains("[ ] Enable feature"),
-            "GroupBox must contain checkbox label: {text}"
-        );
+        #[cfg(all(feature = "widgets-chrome", feature = "widgets-choice"))]
+        {
+            let mut ui = Ui::new(TuiBackend::default());
+            let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+            let container = ui.create(WidgetKind::Container, None).unwrap();
+            let group_box = ui.create(WidgetKind::GroupBox, Some("Settings")).unwrap();
+            let checkbox = ui
+                .create(WidgetKind::Checkbox, Some("Enable feature"))
+                .unwrap();
+            ui.attach(window, container).unwrap();
+            ui.attach(container, group_box).unwrap();
+            ui.attach(group_box, checkbox).unwrap();
+            ui.set_layout_root(window).unwrap();
+            ui.show(window).unwrap();
+            ui.compute_layout_if_dirty();
+            let text = ui.backend_mut().render().text();
+            assert!(
+                text.contains("Settings"),
+                "GroupBox must contain Settings: {text}"
+            );
+            assert!(
+                text.contains("[ ] Enable feature"),
+                "GroupBox must contain checkbox label: {text}"
+            );
+        }
 
         // 5. MultiSelect displays options with [*] and [ ] selection markers (B-1371)
         let mut ui = Ui::new(TuiBackend::default());

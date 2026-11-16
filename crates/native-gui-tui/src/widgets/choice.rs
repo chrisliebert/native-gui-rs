@@ -68,6 +68,7 @@ pub(crate) fn draw_combo_box(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
 }
 
 /// Draws a `Tabs` strip and the selected page body.
+#[cfg(feature = "widgets-chrome")]
 pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
