@@ -643,7 +643,9 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
     }
 }
 
+#[cfg(feature = "widgets-text")]
 pub struct TextArea;
+#[cfg(feature = "widgets-text")]
 impl TextArea {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::TextArea).text(text)
@@ -659,7 +661,9 @@ impl FileChooserDialog {
     }
 }
 
+#[cfg(feature = "widgets-text")]
 pub struct TextInput;
+#[cfg(feature = "widgets-text")]
 impl TextInput {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::TextInput).text(text)
@@ -747,7 +751,9 @@ impl DatePicker {
     }
 }
 
+#[cfg(feature = "widgets-text")]
 pub struct LinkLabel;
+#[cfg(feature = "widgets-text")]
 impl LinkLabel {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::LinkLabel).text(text)
@@ -1380,6 +1386,7 @@ mod tests {
             Image::new().kind,
             #[cfg(feature = "widgets-pickers")]
             DatePicker::new().kind,
+            #[cfg(feature = "widgets-text")]
             LinkLabel::new("").kind,
             #[cfg(feature = "widgets-data")]
             ListView::new().kind,
@@ -1391,7 +1398,9 @@ mod tests {
             FileChooserDialog::new("").kind,
             #[cfg(feature = "widgets-containers")]
             AlertDialog::new("").kind,
+            #[cfg(feature = "widgets-text")]
             TextInput::new("").kind,
+            #[cfg(feature = "widgets-text")]
             TextArea::new("").kind,
             #[cfg(feature = "widgets-canvas")]
             VulkanCanvas::new().kind,
@@ -1426,6 +1435,7 @@ mod tests {
             WidgetKind::Image,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
@@ -1437,7 +1447,9 @@ mod tests {
             WidgetKind::FileChooserDialog,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
@@ -1462,11 +1474,13 @@ mod tests {
     }
 
     /// Regression test: `TextArea` must build a `TextArea`, not a `TextInput`.
+    #[cfg(feature = "widgets-text")]
     #[test]
     fn text_area_builder_uses_text_area_kind() {
         assert_eq!(TextArea::new("").kind, WidgetKind::TextArea);
     }
 
+    #[cfg(all(feature = "widgets-text", feature = "widgets-range"))]
     #[test]
     fn ui_macro_builds_attaches_and_binds_a_tree() {
         use crate::test_support::MockBackend;

@@ -65,6 +65,7 @@ mod standalone_stubs {
         Image,
         #[cfg(feature = "widgets-pickers")]
         DatePicker,
+        #[cfg(feature = "widgets-text")]
         LinkLabel,
         #[cfg(feature = "widgets-data")]
         ListView,
@@ -76,7 +77,9 @@ mod standalone_stubs {
         FileChooserDialog,
         #[cfg(feature = "widgets-containers")]
         AlertDialog,
+        #[cfg(feature = "widgets-text")]
         TextInput,
+        #[cfg(feature = "widgets-text")]
         TextArea,
         #[cfg(feature = "widgets-canvas")]
         VulkanCanvas,
@@ -205,8 +208,9 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => false,
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => false,
-        WidgetKind::Button
-        | WidgetKind::TextInput
+        WidgetKind::Button => true,
+        #[cfg(feature = "widgets-text")]
+        WidgetKind::TextInput
         | WidgetKind::TextArea
         | WidgetKind::LinkLabel
         | WidgetKind::RichText => true,
@@ -1913,6 +1917,7 @@ mod tests {
             (WidgetKind::Image, false),
             #[cfg(feature = "widgets-pickers")]
             (WidgetKind::DatePicker, true),
+            #[cfg(feature = "widgets-text")]
             (WidgetKind::LinkLabel, true),
             #[cfg(feature = "widgets-data")]
             (WidgetKind::ListView, true),
@@ -1924,7 +1929,9 @@ mod tests {
             (WidgetKind::FileChooserDialog, true),
             #[cfg(feature = "widgets-containers")]
             (WidgetKind::AlertDialog, true),
+            #[cfg(feature = "widgets-text")]
             (WidgetKind::TextInput, true),
+            #[cfg(feature = "widgets-text")]
             (WidgetKind::TextArea, true),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, false),
