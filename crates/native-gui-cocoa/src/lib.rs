@@ -292,7 +292,9 @@ use native_gui_core::widgets::{CanvasPrimitive, CanvasRect};
 use native_gui_core::windowing::{Stacking, WindowCapabilities, WindowOptions};
 
 /// `NSButtonType` values used by checkbox/radio buttons.
+#[cfg(feature = "widgets-choice")]
 const NS_BUTTON_TYPE_SWITCH: u64 = 3;
+#[cfg(feature = "widgets-choice")]
 const NS_BUTTON_TYPE_RADIO: u64 = 4;
 /// `NSControlStateValue` values.
 const NS_CONTROL_STATE_OFF: i64 = 0;
@@ -438,6 +440,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Button => (100, 32),
         WidgetKind::Label => (200, 20),
         WidgetKind::TextInput => (240, 24),
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox | WidgetKind::RadioButton => (140, 24),
         #[cfg(feature = "widgets-range")]
         WidgetKind::Slider => (240, 24),
@@ -448,6 +451,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => (240, 20),
         WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
+        #[cfg(feature = "widgets-choice")]
         WidgetKind::ComboBox => (240, 24),
         WidgetKind::Tabs => (400, 240),
         #[cfg(feature = "widgets-media")]
@@ -456,7 +460,9 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Calendar => (280, 200),
         WidgetKind::LinkLabel => (200, 20),
         WidgetKind::SplitPane => (400, 300),
-        WidgetKind::ListView | WidgetKind::DataList | WidgetKind::MultiSelect => (240, 200),
+        WidgetKind::ListView | WidgetKind::DataList => (240, 200),
+        #[cfg(feature = "widgets-choice")]
+        WidgetKind::MultiSelect => (240, 200),
         WidgetKind::TreeView => (240, 220),
         WidgetKind::DataGrid => (400, 200),
         WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
@@ -508,6 +514,10 @@ fn is_flow_parent(kind: WidgetKind) -> bool {
 /// Children that stretch across the parent's cross axis unless sized
 /// explicitly (GTK box / Win32 flow parity).
 fn fills_cross_axis(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-choice")]
+    if kind == WidgetKind::MultiSelect {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Container
@@ -518,7 +528,6 @@ fn fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::DataList
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
-            | WidgetKind::MultiSelect
             | WidgetKind::Separator
     )
 }
@@ -759,14 +768,15 @@ fn is_control(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
         return true;
     }
+    #[cfg(feature = "widgets-choice")]
+    if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
-            | WidgetKind::Checkbox
-            | WidgetKind::RadioButton
             | WidgetKind::Label
             | WidgetKind::TextInput
-            | WidgetKind::ComboBox
             | WidgetKind::DatePicker
             | WidgetKind::Calendar
             | WidgetKind::FileChooserDialog
@@ -2086,12 +2096,15 @@ unsafe fn make_ns_color(color: Color) -> id {
 /// Widget kinds whose AppKit view exposes `setTextColor:`/`setFont:` for the
 /// theme (CAP-004b).
 fn theme_text_kind(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-choice")]
+    if kind == WidgetKind::ComboBox {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Label
             | WidgetKind::TextInput
             | WidgetKind::TextArea
-            | WidgetKind::ComboBox
             | WidgetKind::RichText
     )
 }
@@ -6243,11 +6256,14 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         let _: () = msg_send![table, setRowHeight: TABLE_ROW_HEIGHT];
         let _: () = msg_send![table, setAllowsEmptySelection: YES];
         // B-1437: MultiSelect defaults to multiple selection even when initially empty.
+        #[cfg(feature = "widgets-choice")]
         let allows_multiple = if spec.kind == WidgetKind::MultiSelect {
             YES
         } else {
             NO
         };
+        #[cfg(not(feature = "widgets-choice"))]
+        let allows_multiple = NO;
         let _: () = msg_send![table, setAllowsMultipleSelection: allows_multiple];
         // The table tracks the scroll view's content size.
         let _: () = msg_send![table, setAutoresizingMask: 18u64];
@@ -6348,6 +6364,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => {
                 let target =
                     make_action_target(ACTION_KIND_TOGGLED, spec.id.0, view as usize as u64);
@@ -6448,8 +6465,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             WidgetKind::ListView
             | WidgetKind::TreeView
             | WidgetKind::DataList
-            | WidgetKind::DataGrid
-            | WidgetKind::MultiSelect => {
+            | WidgetKind::DataGrid => {
                 // The bridge is the table's data source and delegate (both weak
                 // AppKit references) and its double-click target, so it must be
                 // retained by the widget entry.
@@ -6469,6 +6485,23 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 if spec.kind == WidgetKind::TreeView {
                     let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
                 }
+                Ok(Some(bridge))
+            }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => {
+                let table: id = msg_send![view, documentView];
+                if table == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: collection view has no table view".to_owned(),
+                    ));
+                }
+                let bridge = make_table_bridge(spec.id);
+                let _: () = msg_send![table, setDataSource: bridge];
+                let _: () = msg_send![table, setDelegate: bridge];
+                let _: () = msg_send![table, setTarget: bridge];
+                let _: () = msg_send![table, setAction: sel!(nativeGuiHandleClick:)];
+                let _: () = msg_send![table, setDoubleAction: sel!(nativeGuiHandleActivation:)];
+                let _: () = msg_send![table, reloadData];
                 Ok(Some(bridge))
             }
             WidgetKind::RichText => {
@@ -6491,6 +6524,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
 }
 
 /// Replaces the object values of an `NSComboBox`.
+#[cfg(feature = "widgets-choice")]
 unsafe fn populate_combo_items(combo: id, items: &[String]) {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
@@ -7245,8 +7279,12 @@ impl MacosBackend {
                 | WidgetKind::DataList
                 | WidgetKind::DataGrid
                 | WidgetKind::TreeView
-                | WidgetKind::MultiSelect
                 | WidgetKind::TextArea => {
+                    let border: u64 = msg_send![entry.view, borderType];
+                    Some(border == NS_BEZEL_BORDER)
+                }
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::MultiSelect => {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
                 }
@@ -7905,12 +7943,19 @@ impl MacosBackend {
             WidgetKind::Label
             | WidgetKind::LinkLabel
             | WidgetKind::Button
-            | WidgetKind::Checkbox
-            | WidgetKind::RadioButton
             | WidgetKind::AlertDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::Checkbox | WidgetKind::RadioButton => {
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
                 (
@@ -9158,6 +9203,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let uninit: id = msg_send![class!(NSView), alloc];
                 msg_send![uninit, initWithFrame: rect]
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
                 let uninit: id = msg_send![class!(NSButton), alloc];
                 let button: id = msg_send![uninit, initWithFrame: rect];
@@ -9187,6 +9233,35 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     let _: () = msg_send![button, setState: state];
                 }
                 if spec.kind == WidgetKind::Button && spec.label_alignment != LabelAlignment::Center
+                {
+                    let alignment_val: i64 = match spec.label_alignment {
+                        LabelAlignment::Left => 0,
+                        LabelAlignment::Right => 1,
+                        LabelAlignment::Center => 2,
+                    };
+                    let _: () = msg_send![button, setAlignment: alignment_val];
+                }
+                button
+            }
+            #[cfg(not(feature = "widgets-choice"))]
+            WidgetKind::Button => {
+                let uninit: id = msg_send![class!(NSButton), alloc];
+                let button: id = msg_send![uninit, initWithFrame: rect];
+                let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
+                if let Some(text) = &spec.text {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![button, setTitle: title];
+                    release_object(title);
+                }
+                if let Some(checked) = spec.checked {
+                    let state = if checked {
+                        NS_CONTROL_STATE_ON
+                    } else {
+                        NS_CONTROL_STATE_OFF
+                    };
+                    let _: () = msg_send![button, setState: state];
+                }
+                if spec.label_alignment != LabelAlignment::Center
                 {
                     let alignment_val: i64 = match spec.label_alignment {
                         LabelAlignment::Left => 0,
@@ -9325,6 +9400,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 release_object(text); // the scroll view retains its document view
                 scroll
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => {
                 let combo: id = msg_send![class!(NSComboBox), alloc];
                 let combo: id = msg_send![combo, initWithFrame: rect];
@@ -9553,8 +9629,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::ListView
             | WidgetKind::TreeView
             | WidgetKind::DataList
-            | WidgetKind::DataGrid
-            | WidgetKind::MultiSelect => create_collection_view(spec, rect),
+            | WidgetKind::DataGrid => create_collection_view(spec, rect),
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => create_collection_view(spec, rect),
             // `WidgetKind` is `#[non_exhaustive]`: a kind added by a future
             // release (or one this backend does not render) degrades to a plain
             // AppKit view rather than guessing at a control.
@@ -9587,17 +9664,21 @@ impl MacosBackend {
     pub fn perform_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let view = {
             let entry = self.native(widget_id)?;
-            if !matches!(
-                entry.kind,
-                WidgetKind::Button
-                    | WidgetKind::Checkbox
-                    | WidgetKind::RadioButton
-                    | WidgetKind::LinkLabel
-                    | WidgetKind::FileChooserDialog
-                    | WidgetKind::AlertDialog
-                    | WidgetKind::ColorDialog
-                    | WidgetKind::FontDialog
-            ) {
+            #[cfg(feature = "widgets-choice")]
+            let is_choice_click = matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
+            #[cfg(not(feature = "widgets-choice"))]
+            let is_choice_click = false;
+            if !is_choice_click
+                && !matches!(
+                    entry.kind,
+                    WidgetKind::Button
+                        | WidgetKind::LinkLabel
+                        | WidgetKind::FileChooserDialog
+                        | WidgetKind::AlertDialog
+                        | WidgetKind::ColorDialog
+                        | WidgetKind::FontDialog
+                )
+            {
                 return Err(GuiError::UnsupportedWidget("perform_click"));
             }
             entry.view
@@ -11080,8 +11161,6 @@ impl Backend for MacosBackend {
                 }
                 WidgetKind::LinkLabel => apply_link_title(view, text),
                 WidgetKind::Button
-                | WidgetKind::Checkbox
-                | WidgetKind::RadioButton
                 | WidgetKind::FileChooserDialog
                 | WidgetKind::AlertDialog
                 | WidgetKind::ColorDialog
@@ -11098,11 +11177,18 @@ impl Backend for MacosBackend {
                         });
                     }
                 }
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::Checkbox | WidgetKind::RadioButton => {
+                    let label = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: label];
+                    release_object(label);
+                }
                 WidgetKind::Label | WidgetKind::TextInput => {
                     let value = make_nsstring(text);
                     let _: () = msg_send![view, setStringValue: value];
                     release_object(value);
                 }
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => {
                     if text.contains('|') {
                         let items: Vec<String> = text.split('|').map(|s| s.to_string()).collect();
@@ -11444,6 +11530,7 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => {
                     let count: i64 = msg_send![view, numberOfItems];
                     if (index as i64) < count {
@@ -11463,7 +11550,16 @@ impl Backend for MacosBackend {
                         let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
                     }
                 }
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    let table =
+                        collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+                    let index_set = make_index_set(&[index]);
+                    let _: () =
+                        msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                    let _: () = msg_send![table, scrollRowToVisible: index as i64];
+                }
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::MultiSelect => {
                     let table =
                         collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
                     let index_set = make_index_set(&[index]);
@@ -11653,33 +11749,41 @@ impl Backend for MacosBackend {
         Some(self.leaf_size(entry))
     }
 
-    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
         let native = self.native(widget_id)?;
-        if native.kind != WidgetKind::ComboBox {
-            return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
-        }
-        let view = native.view;
-        // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
-        unsafe {
-            let prev_index: i64 = msg_send![view, indexOfSelectedItem];
-            populate_combo_items(view, items);
-            if !items.is_empty() {
-                let target_index = if prev_index >= 0 && (prev_index as usize) < items.len() {
-                    prev_index as usize
-                } else {
-                    0
-                };
-                let _: () = msg_send![view, selectItemAtIndex: target_index as i64];
-                let value = make_nsstring(&items[target_index]);
-                let _: () = msg_send![view, setStringValue: value];
-                release_object(value);
-            } else {
-                let empty = make_nsstring("");
-                let _: () = msg_send![view, setStringValue: empty];
-                release_object(empty);
+        #[cfg(feature = "widgets-choice")]
+        {
+            if native.kind != WidgetKind::ComboBox {
+                return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
             }
+            let view = native.view;
+            // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+            unsafe {
+                let prev_index: i64 = msg_send![view, indexOfSelectedItem];
+                populate_combo_items(view, _items);
+                if !_items.is_empty() {
+                    let target_index = if prev_index >= 0 && (prev_index as usize) < _items.len() {
+                        prev_index as usize
+                    } else {
+                        0
+                    };
+                    let _: () = msg_send![view, selectItemAtIndex: target_index as i64];
+                    let value = make_nsstring(&_items[target_index]);
+                    let _: () = msg_send![view, setStringValue: value];
+                    release_object(value);
+                } else {
+                    let empty = make_nsstring("");
+                    let _: () = msg_send![view, setStringValue: empty];
+                    release_object(empty);
+                }
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = native;
+            Err(GuiError::UnsupportedWidget("set_combo_box_items"))
+        }
     }
 
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
@@ -11830,7 +11934,11 @@ impl Backend for MacosBackend {
             WidgetKind::DataGrid => {
                 ensure_property(kind, WidgetProperty::DataGridRows)?;
             }
-            WidgetKind::DataList | WidgetKind::MultiSelect => {
+            WidgetKind::DataList => {
+                ensure_property(kind, WidgetProperty::DataListItems)?;
+            }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => {
                 ensure_property(kind, WidgetProperty::DataListItems)?;
             }
             WidgetKind::ListView => {
@@ -13223,16 +13331,20 @@ impl Backend for MacosBackend {
             push_bridged_event(UiEvent::Clicked { widget_id });
             return Ok(());
         }
-        if !matches!(
-            kind,
-            WidgetKind::Button
-                | WidgetKind::Checkbox
-                | WidgetKind::RadioButton
-                | WidgetKind::FileChooserDialog
-                | WidgetKind::AlertDialog
-                | WidgetKind::ColorDialog
-                | WidgetKind::FontDialog
-        ) {
+        #[cfg(feature = "widgets-choice")]
+        let is_choice_activate = matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_choice_activate = false;
+        if !is_choice_activate
+            && !matches!(
+                kind,
+                WidgetKind::Button
+                    | WidgetKind::FileChooserDialog
+                    | WidgetKind::AlertDialog
+                    | WidgetKind::ColorDialog
+                    | WidgetKind::FontDialog
+            )
+        {
             return Err(GuiError::UnsupportedWidget("activate"));
         }
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -13698,17 +13810,25 @@ impl Backend for MacosBackend {
             Operation::TypeText => {
                 matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea)
             }
+            #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => entry.kind == WidgetKind::Checkbox,
-            Operation::Text => matches!(
-                entry.kind,
-                WidgetKind::Button
-                    | WidgetKind::TextInput
-                    | WidgetKind::TextArea
-                    | WidgetKind::Label
-                    | WidgetKind::Checkbox
-                    | WidgetKind::RadioButton
-                    | WidgetKind::Window
-            ),
+            #[cfg(not(feature = "widgets-choice"))]
+            Operation::Check | Operation::Checked => false,
+            Operation::Text => {
+                #[cfg(feature = "widgets-choice")]
+                let is_choice = matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
+                #[cfg(not(feature = "widgets-choice"))]
+                let is_choice = false;
+                is_choice
+                    || matches!(
+                        entry.kind,
+                        WidgetKind::Button
+                            | WidgetKind::TextInput
+                            | WidgetKind::TextArea
+                            | WidgetKind::Label
+                            | WidgetKind::Window
+                    )
+            }
             Operation::Press => {
                 #[cfg(feature = "widgets-media")]
                 let is_media = entry.kind == WidgetKind::Image;
@@ -13755,27 +13875,35 @@ impl Backend for MacosBackend {
     }
 
     #[cfg(feature = "e2e")]
-    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+    fn e2e_check(&mut self, widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
         let entry = self.e2e_ready_widget(widget_id)?;
-        if entry.kind != WidgetKind::Checkbox {
-            return Err(GuiError::UnsupportedWidget("e2e.check"));
-        }
-        let view = entry.view;
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            let current_state: i64 = msg_send![view, state];
-            let is_checked = current_state == NS_CONTROL_STATE_ON;
-            if is_checked != checked {
-                let _: () = msg_send![view, performClick: nil];
-                let state = if checked {
-                    NS_CONTROL_STATE_ON
-                } else {
-                    NS_CONTROL_STATE_OFF
-                };
-                let _: () = msg_send![view, setState: state];
+        #[cfg(feature = "widgets-choice")]
+        {
+            if entry.kind != WidgetKind::Checkbox {
+                return Err(GuiError::UnsupportedWidget("e2e.check"));
             }
+            let view = entry.view;
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let current_state: i64 = msg_send![view, state];
+                let is_checked = current_state == NS_CONTROL_STATE_ON;
+                if is_checked != _checked {
+                    let _: () = msg_send![view, performClick: nil];
+                    let state = if _checked {
+                        NS_CONTROL_STATE_ON
+                    } else {
+                        NS_CONTROL_STATE_OFF
+                    };
+                    let _: () = msg_send![view, setState: state];
+                }
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = entry;
+            Err(GuiError::UnsupportedWidget("e2e.check"))
+        }
     }
 
     #[cfg(feature = "e2e")]
@@ -13800,9 +13928,13 @@ impl Backend for MacosBackend {
                     Ok(nsstring_to_string(str_obj))
                 }
                 WidgetKind::Button
-                | WidgetKind::Checkbox
-                | WidgetKind::RadioButton
                 | WidgetKind::Window => {
+                    let str_obj: id = msg_send![entry.view, title];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::Checkbox
+                | WidgetKind::RadioButton => {
                     let str_obj: id = msg_send![entry.view, title];
                     Ok(nsstring_to_string(str_obj))
                 }
@@ -13817,13 +13949,21 @@ impl Backend for MacosBackend {
             .widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if entry.kind != WidgetKind::Checkbox {
-            return Err(GuiError::UnsupportedWidget("e2e.checked"));
+        #[cfg(feature = "widgets-choice")]
+        {
+            if entry.kind != WidgetKind::Checkbox {
+                return Err(GuiError::UnsupportedWidget("e2e.checked"));
+            }
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let state: i64 = msg_send![entry.view, state];
+                Ok(state == NS_CONTROL_STATE_ON)
+            }
         }
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            let state: i64 = msg_send![entry.view, state];
-            Ok(state == NS_CONTROL_STATE_ON)
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = entry;
+            Err(GuiError::UnsupportedWidget("e2e.checked"))
         }
     }
 
@@ -13977,7 +14117,9 @@ mod tests {
             WidgetKind::Window,
             WidgetKind::Button,
             WidgetKind::Label,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton,
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
@@ -13990,6 +14132,7 @@ mod tests {
             WidgetKind::DatePicker,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
             WidgetKind::SplitPane,
             WidgetKind::FileChooserDialog,
@@ -14472,6 +14615,7 @@ mod tests {
             WidgetKind::Window,
             WidgetKind::Container,
             WidgetKind::Button,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
             WidgetKind::Tabs,
             WidgetKind::SplitPane,

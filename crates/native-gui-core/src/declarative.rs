@@ -656,14 +656,18 @@ impl TextInput {
     }
 }
 
+#[cfg(feature = "widgets-choice")]
 pub struct Checkbox;
+#[cfg(feature = "widgets-choice")]
 impl Checkbox {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::Checkbox).text(text)
     }
 }
 
+#[cfg(feature = "widgets-choice")]
 pub struct RadioButton;
+#[cfg(feature = "widgets-choice")]
 impl RadioButton {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::RadioButton).text(text)
@@ -773,14 +777,18 @@ impl VulkanCanvas {
     }
 }
 
+#[cfg(feature = "widgets-choice")]
 pub struct ComboBox;
+#[cfg(feature = "widgets-choice")]
 impl ComboBox {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::ComboBox).text(text)
     }
 }
 
+#[cfg(feature = "widgets-choice")]
 pub struct MultiSelect;
+#[cfg(feature = "widgets-choice")]
 impl MultiSelect {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::MultiSelect).text(text)
@@ -1323,7 +1331,9 @@ mod tests {
             Container::vertical().kind,
             Label::new("").kind,
             Button::new("").kind,
+            #[cfg(feature = "widgets-choice")]
             Checkbox::new("").kind,
+            #[cfg(feature = "widgets-choice")]
             RadioButton::new("").kind,
             #[cfg(feature = "widgets-range")]
             Slider::new().kind,
@@ -1344,6 +1354,7 @@ mod tests {
             TextArea::new("").kind,
             #[cfg(feature = "widgets-canvas")]
             VulkanCanvas::new().kind,
+            #[cfg(feature = "widgets-choice")]
             ComboBox::new("").kind,
             #[cfg(feature = "widgets-range")]
             ProgressBar::new().kind,
@@ -1356,6 +1367,7 @@ mod tests {
             WidgetKind::Container,
             WidgetKind::Label,
             WidgetKind::Button,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton,
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
@@ -1377,7 +1389,9 @@ mod tests {
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,

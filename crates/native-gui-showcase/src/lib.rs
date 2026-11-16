@@ -567,9 +567,21 @@ pub fn checkbox_row<B: Backend>(
 ) -> GuiResult<(WidgetId, WidgetId)> {
     let row_id = row(ui, parent)?;
     ui.set_container_gap(row_id, 6)?;
-    let check = child(ui, row_id, WidgetKind::Checkbox, Some(text))?;
-    ui.set_size(check, 22, 22)?;
-    ui.set_checked(check, checked)?;
+    #[cfg(feature = "widgets-choice")]
+    let check = {
+        let check = child(ui, row_id, WidgetKind::Checkbox, Some(text))?;
+        ui.set_size(check, 22, 22)?;
+        ui.set_checked(check, checked)?;
+        check
+    };
+    #[cfg(not(feature = "widgets-choice"))]
+    let check = {
+        let _ = checked;
+        let mark = if checked { "[x]" } else { "[ ]" };
+        let check = child(ui, row_id, WidgetKind::Label, Some(mark))?;
+        ui.set_size(check, 22, 22)?;
+        check
+    };
     let label = child(ui, row_id, WidgetKind::Label, Some(text))?;
     ui.set_min_size(label, 0, 20)?;
     Ok((row_id, check))
@@ -942,7 +954,7 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_size(speed, 120, 28)?;
         speed
     };
-    #[cfg(not(feature = "widgets-range"))]
+    #[cfg(all(not(feature = "widgets-range"), feature = "widgets-choice"))]
     let speed = {
         let speed = child(
             ui,
@@ -951,6 +963,12 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             Some("1.0x|0.5x|0.25x|2.0x|4.0x"),
         )?;
         ui.set_selected_index(speed, 0)?;
+        ui.set_size(speed, 120, 28)?;
+        speed
+    };
+    #[cfg(all(not(feature = "widgets-range"), not(feature = "widgets-choice")))]
+    let speed = {
+        let speed = child(ui, root, WidgetKind::Label, Some("Speed: 1.0x"))?;
         ui.set_size(speed, 120, 28)?;
         speed
     };
@@ -1747,14 +1765,24 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_flex_grow(root, 1.0)?;
     let bar = row(ui, root)?;
-    let method = child(
-        ui,
-        bar,
-        WidgetKind::ComboBox,
-        Some("GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS"),
-    )?;
-    ui.set_min_size(method, 100, 32)?;
-    ui.set_selected_index(method, 0)?;
+    #[cfg(feature = "widgets-choice")]
+    let _method = {
+        let method = child(
+            ui,
+            bar,
+            WidgetKind::ComboBox,
+            Some("GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS"),
+        )?;
+        ui.set_min_size(method, 100, 32)?;
+        ui.set_selected_index(method, 0)?;
+        method
+    };
+    #[cfg(not(feature = "widgets-choice"))]
+    let _method = {
+        let method = child(ui, bar, WidgetKind::Label, Some("GET"))?;
+        ui.set_min_size(method, 100, 32)?;
+        method
+    };
     let url = child(
         ui,
         bar,
@@ -2213,22 +2241,32 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let search = child(ui, controls, WidgetKind::TextInput, Some("Search photos"))?;
     ui.set_min_size(search, 260, 32)?;
     ui.set_flex_grow(search, 1.0)?;
-    let filter = child(
-        ui,
-        controls,
-        WidgetKind::ComboBox,
-        Some("All photos|Favorites|Rated 4+|Recent"),
-    )?;
-    ui.set_size(filter, 160, 32)?;
-    ui.set_selected_index(filter, 0)?;
-    let sort = child(
-        ui,
-        controls,
-        WidgetKind::ComboBox,
-        Some("Name|Date|Rating|Size"),
-    )?;
-    ui.set_size(sort, 140, 32)?;
-    ui.set_selected_index(sort, 0)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        let filter = child(
+            ui,
+            controls,
+            WidgetKind::ComboBox,
+            Some("All photos|Favorites|Rated 4+|Recent"),
+        )?;
+        ui.set_size(filter, 160, 32)?;
+        ui.set_selected_index(filter, 0)?;
+        let sort = child(
+            ui,
+            controls,
+            WidgetKind::ComboBox,
+            Some("Name|Date|Rating|Size"),
+        )?;
+        ui.set_size(sort, 140, 32)?;
+        ui.set_selected_index(sort, 0)?;
+    }
+    #[cfg(not(feature = "widgets-choice"))]
+    {
+        let filter = child(ui, controls, WidgetKind::Label, Some("All photos"))?;
+        ui.set_size(filter, 160, 32)?;
+        let sort = child(ui, controls, WidgetKind::Label, Some("Name"))?;
+        ui.set_size(sort, 140, 32)?;
+    }
     let grid = column(ui, right)?;
     ui.set_container_scroll(grid, false, true)?;
     ui.set_flex_grow(grid, 1.0)?;
@@ -2274,14 +2312,22 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("12 photos · 3 favorites · 0 hidden"),
     )?;
-    let interval = child(
-        ui,
-        inspector,
-        WidgetKind::ComboBox,
-        Some("3 seconds|5 seconds|10 seconds"),
-    )?;
-    ui.set_size(interval, 200, 28)?;
-    ui.set_selected_index(interval, 0)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        let interval = child(
+            ui,
+            inspector,
+            WidgetKind::ComboBox,
+            Some("3 seconds|5 seconds|10 seconds"),
+        )?;
+        ui.set_size(interval, 200, 28)?;
+        ui.set_selected_index(interval, 0)?;
+    }
+    #[cfg(not(feature = "widgets-choice"))]
+    {
+        let interval = child(ui, inspector, WidgetKind::Label, Some("3 seconds"))?;
+        ui.set_size(interval, 200, 28)?;
+    }
     checkbox_row(ui, inspector, "Loop slideshow", true)?;
     let viewer_controls = row(ui, inspector)?;
     ui.set_container_gap(viewer_controls, 6)?;
@@ -3233,7 +3279,9 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let label = ui.create(WidgetKind::Label, Some("All abstract widgets"))?;
     let button = ui.create(WidgetKind::Button, Some("Button"))?;
     let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
+    #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
+    #[cfg(feature = "widgets-choice")]
     let combo_box = ui.create(WidgetKind::ComboBox, None)?;
     #[cfg(feature = "widgets-range")]
     let progress_bar = ui.create(WidgetKind::ProgressBar, None)?;
@@ -3243,10 +3291,13 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, container, label)?;
     attach(ui, container, button)?;
     attach(ui, container, text_area)?;
+    #[cfg(feature = "widgets-choice")]
     attach(ui, container, checkbox)?;
+    #[cfg(feature = "widgets-choice")]
     attach(ui, container, combo_box)?;
     #[cfg(feature = "widgets-range")]
     attach(ui, container, progress_bar)?;
+    #[cfg(feature = "widgets-choice")]
     ui.set_checked(checkbox, true)?;
     Ok(window)
 }
@@ -3670,10 +3721,13 @@ fn scene_event_dispatch<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let controls = row(ui, root)?;
     let button = child(ui, controls, WidgetKind::Button, Some("Click me"))?;
     ui.set_size(button, 110, 32)?;
-    let checkbox = child(ui, controls, WidgetKind::Checkbox, Some("Enable"))?;
-    ui.set_size(checkbox, 140, 32)?;
-    let combo = child(ui, controls, WidgetKind::ComboBox, Some("Alpha|Beta|Gamma"))?;
-    ui.set_size(combo, 220, 32)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        let checkbox = child(ui, controls, WidgetKind::Checkbox, Some("Enable"))?;
+        ui.set_size(checkbox, 140, 32)?;
+        let combo = child(ui, controls, WidgetKind::ComboBox, Some("Alpha|Beta|Gamma"))?;
+        ui.set_size(combo, 220, 32)?;
+    }
     Ok(window)
 }
 
@@ -4338,7 +4392,9 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let label = ui.create(WidgetKind::Label, Some("Label"))?;
     let button = ui.create(WidgetKind::Button, Some("Button"))?;
     let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
+    #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
+    #[cfg(feature = "widgets-choice")]
     let combo = ui.create(WidgetKind::ComboBox, Some("Red|Green|Blue"))?;
     #[cfg(feature = "widgets-range")]
     let progress = ui.create(WidgetKind::ProgressBar, Some("65"))?;
@@ -4347,7 +4403,9 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, container, label)?;
     attach(ui, container, button)?;
     attach(ui, container, text_area)?;
+    #[cfg(feature = "widgets-choice")]
     attach(ui, container, checkbox)?;
+    #[cfg(feature = "widgets-choice")]
     attach(ui, container, combo)?;
     #[cfg(feature = "widgets-range")]
     attach(ui, container, progress)?;
@@ -4358,7 +4416,9 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_background_color(label, Color::rgb(54, 78, 111))?;
     ui.set_background_color(button, Color::rgb(60, 122, 91))?;
     ui.set_background_color(text_area, Color::rgb(92, 72, 145))?;
+    #[cfg(feature = "widgets-choice")]
     ui.set_background_color(checkbox, Color::rgb(140, 88, 58))?;
+    #[cfg(feature = "widgets-choice")]
     ui.set_background_color(combo, Color::rgb(99, 109, 125))?;
     #[cfg(feature = "widgets-range")]
     ui.set_background_color(progress, Color::rgb(152, 97, 126))?;
@@ -4406,9 +4466,22 @@ fn scene_checkbox<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_checkbox").unwrap(),
         Some((360, 140)),
     )?;
-    let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable option"))?;
-    ui.set_checked(checkbox, true)?;
-    attach(ui, container, checkbox)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable option"))?;
+        ui.set_checked(checkbox, true)?;
+        attach(ui, container, checkbox)?;
+    }
+    #[cfg(not(feature = "widgets-choice"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[Checkbox widget requires the widgets-choice feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -4451,9 +4524,22 @@ fn scene_combo_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_combo_box").unwrap(),
         Some((360, 140)),
     )?;
-    let combo = ui.create(WidgetKind::ComboBox, Some("Option A|Option B|Option C"))?;
-    ui.set_selected_index(combo, 0)?;
-    attach(ui, container, combo)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        let combo = ui.create(WidgetKind::ComboBox, Some("Option A|Option B|Option C"))?;
+        ui.set_selected_index(combo, 0)?;
+        attach(ui, container, combo)?;
+    }
+    #[cfg(not(feature = "widgets-choice"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[ComboBox widget requires the widgets-choice feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -4666,7 +4752,10 @@ fn scene_group_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(window, 380, 180)?;
     let group = ui.create(WidgetKind::GroupBox, Some("Settings"))?;
     ui.set_container_direction(group, ContainerDirection::Vertical)?;
+    #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable feature"))?;
+    #[cfg(not(feature = "widgets-choice"))]
+    let checkbox = ui.create(WidgetKind::Label, Some("Feature enabled"))?;
     ui.set_min_size(group, 320, 120)?;
     ui.set_flex_grow(group, 1.0)?;
     attach(ui, window, group)?;
@@ -4763,23 +4852,37 @@ fn scene_multi_select<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let container = container(ui, ContainerDirection::Vertical)?;
     ui.set_container_padding(container, 16)?;
     ui.set_container_gap(container, 12)?;
-    let options = vec![
-        "Option A".to_string(),
-        "Option B".to_string(),
-        "Option C".to_string(),
-        "Option D".to_string(),
-    ];
-    let multi_select = ui.create_with(WidgetKind::MultiSelect, |spec| {
-        spec.text = Some("Option A|Option B|Option C|Option D".to_string());
-        spec.data_list_items = options;
-        spec.selected_indices = vec![0, 2];
-    })?;
-    ui.set_min_size(multi_select, 300, 130)?;
-    ui.set_flex_grow(multi_select, 1.0)?;
-    let status_label = ui.create(WidgetKind::Label, Some("Selected: Option A, Option C"))?;
-    attach(ui, window, container)?;
-    attach(ui, container, multi_select)?;
-    attach(ui, container, status_label)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        let options = vec![
+            "Option A".to_string(),
+            "Option B".to_string(),
+            "Option C".to_string(),
+            "Option D".to_string(),
+        ];
+        let multi_select = ui.create_with(WidgetKind::MultiSelect, |spec| {
+            spec.text = Some("Option A|Option B|Option C|Option D".to_string());
+            spec.data_list_items = options;
+            spec.selected_indices = vec![0, 2];
+        })?;
+        ui.set_min_size(multi_select, 300, 130)?;
+        ui.set_flex_grow(multi_select, 1.0)?;
+        let status_label = ui.create(WidgetKind::Label, Some("Selected: Option A, Option C"))?;
+        attach(ui, window, container)?;
+        attach(ui, container, multi_select)?;
+        attach(ui, container, status_label)?;
+    }
+    #[cfg(not(feature = "widgets-choice"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[MultiSelect widget requires the widgets-choice feature]"),
+        )?;
+        attach(ui, window, container)?;
+        attach(ui, container, placeholder)?;
+    }
     ui.set_size(window, 380, 240)?;
     Ok(window)
 }
@@ -4814,14 +4917,27 @@ fn scene_radio_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_radio_button").unwrap(),
         Some((360, 180)),
     )?;
-    ui.set_container_gap(container, 8)?;
-    let radio1 = ui.create(WidgetKind::RadioButton, Some("Option A"))?;
-    let radio2 = ui.create(WidgetKind::RadioButton, Some("Option B"))?;
-    let radio3 = ui.create(WidgetKind::RadioButton, Some("Option C"))?;
-    ui.set_checked(radio1, true)?;
-    attach(ui, container, radio1)?;
-    attach(ui, container, radio2)?;
-    attach(ui, container, radio3)?;
+    #[cfg(feature = "widgets-choice")]
+    {
+        ui.set_container_gap(container, 8)?;
+        let radio1 = ui.create(WidgetKind::RadioButton, Some("Option A"))?;
+        let radio2 = ui.create(WidgetKind::RadioButton, Some("Option B"))?;
+        let radio3 = ui.create(WidgetKind::RadioButton, Some("Option C"))?;
+        ui.set_checked(radio1, true)?;
+        attach(ui, container, radio1)?;
+        attach(ui, container, radio2)?;
+        attach(ui, container, radio3)?;
+    }
+    #[cfg(not(feature = "widgets-choice"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[RadioButton widget requires the widgets-choice feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -5076,7 +5192,9 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     let input = ui.create(WidgetKind::TextInput, Some("Themed text input"))?;
     let area = ui.create(WidgetKind::TextArea, Some("Multiline themed text area"))?;
+    #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
+    #[cfg(feature = "widgets-choice")]
     let combo = ui.create(WidgetKind::ComboBox, Some("Red|Green|Blue"))?;
     #[cfg(feature = "widgets-range")]
     let progress = ui.create(WidgetKind::ProgressBar, Some("70"))?;
@@ -5091,7 +5209,9 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, root, body)?;
     attach(ui, root, input)?;
     attach(ui, root, area)?;
+    #[cfg(feature = "widgets-choice")]
     attach(ui, root, checkbox)?;
+    #[cfg(feature = "widgets-choice")]
     attach(ui, root, combo)?;
     #[cfg(feature = "widgets-range")]
     attach(ui, root, progress)?;

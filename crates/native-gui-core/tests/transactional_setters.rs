@@ -607,6 +607,7 @@ fn test_tx_set_text_selection() {
 // ---------------------------------------------------------------------------
 
 #[test]
+#[cfg(feature = "widgets-choice")]
 fn test_tx_set_checked() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::Checkbox, Some("agree")).unwrap();
@@ -620,6 +621,7 @@ fn test_tx_set_checked() {
 }
 
 #[test]
+#[cfg(feature = "widgets-range")]
 fn test_tx_set_value() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::Slider, None).unwrap();
@@ -633,6 +635,7 @@ fn test_tx_set_value() {
 }
 
 #[test]
+#[cfg(feature = "widgets-range")]
 fn test_tx_set_range() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::Slider, None).unwrap();
@@ -646,6 +649,7 @@ fn test_tx_set_range() {
 }
 
 #[test]
+#[cfg(feature = "widgets-range")]
 fn test_tx_set_step() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::Slider, None).unwrap();
@@ -661,7 +665,7 @@ fn test_tx_set_step() {
 #[test]
 fn test_tx_set_selected_index() {
     let mut ui = Ui::new(RefusingBackend::default());
-    let id = ui.create(WidgetKind::ComboBox, None).unwrap();
+    let id = ui.create(WidgetKind::Tabs, None).unwrap();
     ui.set_selected_index(id, 1).unwrap();
     assert_eq!(ui.widget(id).unwrap().selected_index, Some(1));
 

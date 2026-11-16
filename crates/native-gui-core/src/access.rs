@@ -59,6 +59,7 @@ impl AccessibleRole {
             WidgetKind::Container => Self::Container,
             WidgetKind::Label => Self::Label,
             WidgetKind::Button => Self::Button,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton => Self::RadioButton,
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => Self::Slider,
@@ -80,7 +81,9 @@ impl AccessibleRole {
             WidgetKind::TextArea => Self::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => Self::Canvas,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => Self::CheckBox,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => Self::ComboBox,
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => Self::ProgressBar,
@@ -93,6 +96,7 @@ impl AccessibleRole {
             WidgetKind::Toolbar => Self::Toolbar,
             WidgetKind::Calendar => Self::DatePicker,
             WidgetKind::RichText => Self::TextArea,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::MultiSelect => Self::List,
         }
     }
@@ -247,6 +251,7 @@ mod tests {
             (WidgetKind::Container, AccessibleRole::Container),
             (WidgetKind::Label, AccessibleRole::Label),
             (WidgetKind::Button, AccessibleRole::Button),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::RadioButton, AccessibleRole::RadioButton),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::Slider, AccessibleRole::Slider),
@@ -268,7 +273,9 @@ mod tests {
             (WidgetKind::TextArea, AccessibleRole::TextArea),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, AccessibleRole::Canvas),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::Checkbox, AccessibleRole::CheckBox),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::ComboBox, AccessibleRole::ComboBox),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::ProgressBar, AccessibleRole::ProgressBar),
@@ -280,6 +287,7 @@ mod tests {
             (WidgetKind::FontDialog, AccessibleRole::Dialog),
             (WidgetKind::Toolbar, AccessibleRole::Toolbar),
             (WidgetKind::Calendar, AccessibleRole::DatePicker),
+            #[cfg(feature = "widgets-choice")]
             (WidgetKind::MultiSelect, AccessibleRole::List),
         ];
 
@@ -357,7 +365,7 @@ mod tests {
 
     #[test]
     fn state_projection_reflects_widget_spec() {
-        let mut spec = WidgetSpec::new(WidgetId(1), WidgetKind::Checkbox);
+        let mut spec = WidgetSpec::new(WidgetId(1), WidgetKind::Button);
         let state = AccessibilityState::of(&spec);
         assert!(state.enabled);
         assert_eq!(state.checked, None);

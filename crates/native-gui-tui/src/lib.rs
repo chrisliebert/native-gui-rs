@@ -305,15 +305,16 @@ impl TuiBackend {
                 if matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
                     return true;
                 }
+                #[cfg(feature = "widgets-choice")]
+                if matches!(spec.kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
+                    return true;
+                }
                 matches!(
                     spec.kind,
                     WidgetKind::Button
-                        | WidgetKind::Checkbox
-                        | WidgetKind::RadioButton
                         | WidgetKind::TextInput
                         | WidgetKind::TextArea
                         | WidgetKind::LinkLabel
-                        | WidgetKind::ComboBox
                         | WidgetKind::DataGrid
                         | WidgetKind::DataList
                         | WidgetKind::ListView
@@ -422,6 +423,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-choice")]
                         WidgetKind::Checkbox => {
                             let next = !spec.checked.unwrap_or(false);
                             spec.checked = Some(next);
@@ -450,6 +452,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-choice")]
                         WidgetKind::Checkbox => {
                             let next = !spec.checked.unwrap_or(false);
                             spec.checked = Some(next);
@@ -566,6 +569,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-choice")]
                         WidgetKind::ComboBox => {
                             let items: Vec<String> = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.clone()
@@ -590,7 +594,33 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
-                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                        #[cfg(feature = "widgets-choice")]
+                        WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = cur.saturating_sub(1);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
                             } else if !spec.list_rows.is_empty() {
@@ -657,6 +687,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-choice")]
                         WidgetKind::ComboBox => {
                             let items: Vec<String> = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.clone()
@@ -681,7 +712,33 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
-                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                        #[cfg(feature = "widgets-choice")]
+                        WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = (cur + 1).min(count - 1);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
                             } else if !spec.list_rows.is_empty() {
@@ -744,6 +801,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-choice")]
                         WidgetKind::ComboBox => {
                             spec.selected_index = Some(0);
                             let text = spec.data_list_items.first().cloned()
@@ -752,7 +810,16 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
-                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                        #[cfg(feature = "widgets-choice")]
+                        WidgetKind::MultiSelect => {
+                            spec.selected_index = Some(0);
+                            let text = spec.data_list_items.first().cloned()
+                                .or_else(|| spec.list_rows.first().and_then(|r| r.first().cloned()));
+                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(0) };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView => {
                             spec.selected_index = Some(0);
                             let text = spec.data_list_items.first().cloned()
                                 .or_else(|| spec.list_rows.first().and_then(|r| r.first().cloned()));
@@ -784,6 +851,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-choice")]
                         WidgetKind::ComboBox => {
                             let items: Vec<String> = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.clone()
@@ -802,7 +870,28 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
-                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                        #[cfg(feature = "widgets-choice")]
+                        WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let last = count - 1;
+                                spec.selected_index = Some(last);
+                                let text = spec.data_list_items.get(last).cloned()
+                                    .or_else(|| spec.list_rows.get(last).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(last) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
                             } else if !spec.list_rows.is_empty() {
@@ -855,7 +944,29 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
-                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                        WidgetKind::DataList | WidgetKind::ListView => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = cur.saturating_sub(5);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        #[cfg(feature = "widgets-choice")]
+                        WidgetKind::MultiSelect => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
                             } else if !spec.list_rows.is_empty() {
@@ -898,7 +1009,29 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
-                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                        WidgetKind::DataList | WidgetKind::ListView => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = (cur + 5).min(count - 1);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        #[cfg(feature = "widgets-choice")]
+                        WidgetKind::MultiSelect => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
                             } else if !spec.list_rows.is_empty() {
@@ -2198,7 +2331,10 @@ impl Backend for TuiBackend {
             Operation::TypeText => {
                 matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea)
             }
+            #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+            #[cfg(not(feature = "widgets-choice"))]
+            Operation::Check | Operation::Checked => false,
             Operation::Text => true,
             Operation::Screenshot => true,
             // The Backend contract exposes no select/set-value/close hook.
@@ -2333,10 +2469,18 @@ impl Backend for TuiBackend {
             .widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if spec.kind != WidgetKind::Checkbox {
-            return Err(GuiError::UnsupportedWidget("e2e.checked"));
+        #[cfg(feature = "widgets-choice")]
+        {
+            if spec.kind != WidgetKind::Checkbox {
+                return Err(GuiError::UnsupportedWidget("e2e.checked"));
+            }
+            Ok(spec.checked.unwrap_or(false))
         }
-        Ok(spec.checked.unwrap_or(false))
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = spec;
+            Err(GuiError::UnsupportedWidget("e2e.checked"))
+        }
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
@@ -2962,6 +3106,7 @@ mod tests {
             WidgetKind::Container => {}
             WidgetKind::Label => spec.text = Some("Sample label".to_owned()),
             WidgetKind::Button => spec.text = Some("Run".to_owned()),
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton => {
                 spec.text = Some("Choice".to_owned());
                 spec.checked = Some(true);
@@ -3008,10 +3153,12 @@ mod tests {
             WidgetKind::VulkanCanvas => {}
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => {}
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => {
                 spec.text = Some("Enabled".to_owned());
                 spec.checked = Some(true);
             }
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => {
                 spec.data_list_items = vec!["Choice".to_owned(), "Other".to_owned()];
                 spec.selected_index = Some(0);
@@ -3021,7 +3168,11 @@ mod tests {
                 spec.value = Some(50);
                 spec.range = Some((0, 100));
             }
-            WidgetKind::DataList | WidgetKind::MultiSelect => {
+            WidgetKind::DataList => {
+                spec.data_list_items = vec!["Alpha".to_owned(), "Beta".to_owned()];
+            }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::MultiSelect => {
                 spec.data_list_items = vec!["Alpha".to_owned(), "Beta".to_owned()];
             }
             WidgetKind::DataGrid => {
@@ -3103,6 +3254,7 @@ mod tests {
             WidgetKind::Container => "container child",
             WidgetKind::Label => "Sample label",
             WidgetKind::Button => "Run",
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton => "Choice",
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => "Volume",
@@ -3126,7 +3278,9 @@ mod tests {
             WidgetKind::VulkanCanvas => "VulkanCanvas",
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => "MetalCanvas",
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => "[x]",
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox => "Choice",
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => "50%",
@@ -3283,6 +3437,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn gallery_058_tui_shared_model_content_rendered() {
         // 1. ComboBox displays selected option name
         let mut ui = Ui::new(TuiBackend::default());
@@ -3537,6 +3692,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn multi_select_dropdown_layout_fits_within_24_rows() {
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui
@@ -3689,7 +3845,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-range")]
+    #[cfg(all(feature = "widgets-range", feature = "widgets-choice"))]
     fn test_b1474_interactive_arrows_home_end_page_navigation() {
         let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
         let win = ui.create(WidgetKind::Window, Some("Win")).expect("win");
