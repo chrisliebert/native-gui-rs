@@ -815,6 +815,7 @@ const BST_UNCHECKED: usize = 0;
 #[cfg(feature = "widgets-choice")]
 const BST_CHECKED: usize = 1;
 /// `SS_ETCHEDHORZ`: horizontal etched rule used for separators.
+#[cfg(feature = "widgets-chrome")]
 const SS_ETCHEDHORZ: WINDOW_STYLE = WINDOW_STYLE(0x0000_0010);
 /// `SS_OWNERDRAW`: image statics paint through the parent's `WM_DRAWITEM`
 /// so the bitmap can be scaled to fit instead of being clipped at 1:1.
@@ -838,6 +839,7 @@ const WM_BRIDGED_GRID_EDIT_CANCELED: u32 = 0x800C;
 const WM_BRIDGED_HSCROLL: u32 = 0x800D;
 /// `SysTabControl32` selection change (`TCN_SELCHANGE`), bridged from
 /// `window_proc`'s `WM_NOTIFY` handling; wParam carries the tab handle.
+#[cfg(feature = "widgets-chrome")]
 const WM_BRIDGED_TAB_SELECT: u32 = 0x800E;
 /// Date-picker value change (`DTN_DATETIMECHANGE`), bridged the same way;
 /// wParam carries the picker handle.
@@ -1171,6 +1173,7 @@ impl GridMetrics {
 /// B-555: maps the portable 0..=100 `split_ratio` percentage onto the pixel
 /// position of the split pane's divider for its own main-axis extent (GTK
 /// `split_position` parity, B-546).
+#[cfg(feature = "widgets-chrome")]
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
 }
@@ -2570,6 +2573,7 @@ impl Win32Backend {
         // combined size (plus gaps) exceeds the space the parent assigned,
         // staying at >= 1 px each. Anchored children are never resized.
         if let Some((available_width, available_height)) = inner_available {
+            #[allow(unused_mut)]
             let mut main_available = if horizontal {
                 available_width
             } else {
@@ -3269,6 +3273,7 @@ unsafe extern "system" fn window_proc(
                     }
                 }
             }
+            #[cfg(feature = "widgets-chrome")]
             if header.code == TCN_SELCHANGE {
                 let _ = PostMessageW(
                     Some(hwnd),
@@ -3687,9 +3692,14 @@ unsafe extern "system" fn window_proc(
                 } else if class_name.eq_ignore_ascii_case("button") {
                     let button_type =
                         (GetWindowLongW(child, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
-                    button_type == BS_AUTOCHECKBOX as u32
-                        || button_type == BS_AUTORADIOBUTTON as u32
-                        || button_type == BS_GROUPBOX as u32
+                    #[allow(unused_mut)]
+                    let mut is_match = button_type == BS_AUTOCHECKBOX as u32
+                        || button_type == BS_AUTORADIOBUTTON as u32;
+                    #[cfg(feature = "widgets-chrome")]
+                    {
+                        is_match = is_match || button_type == BS_GROUPBOX as u32;
+                    }
+                    is_match
                 } else {
                     false
                 };
@@ -9049,6 +9059,7 @@ impl Backend for Win32Backend {
         // attached later are picked up by `register_tab_page`.
 
         // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
+        #[cfg(feature = "widgets-chrome")]
         unsafe {
             let count = SendMessageW(
                 tabs_hwnd,
@@ -9073,6 +9084,8 @@ impl Backend for Win32Backend {
                 );
             }
         }
+        #[cfg(not(feature = "widgets-chrome"))]
+        let _ = tabs_hwnd;
         Ok(())
     }
 
@@ -11312,56 +11325,59 @@ impl Backend for Win32Backend {
 
         // A removed tab page leaves a stale header behind unless the strip
         // item is deleted; renumber it and land the selection on a real page.
-        let mut removed_page: Option<(WidgetId, usize)> = None;
-        for (tabs_id, pages) in self.tab_pages.iter_mut() {
-            if let Some(position) = pages.iter().position(|&page| page == widget_id) {
-                pages.remove(position);
-                removed_page = Some((*tabs_id, position));
-                break;
-            }
-        }
-        if let Some((tabs_id, position)) = removed_page {
-            // Keep the page-label list index-aligned with the strip: item
-            // texts shift down when `TCM_DELETEITEM` removes an item (B-349).
-            if let Some(labels) = self.tab_items.get_mut(&tabs_id) {
-                if position < labels.len() {
-                    labels.remove(position);
+        #[cfg(feature = "widgets-chrome")]
+        {
+            let mut removed_page: Option<(WidgetId, usize)> = None;
+            for (tabs_id, pages) in self.tab_pages.iter_mut() {
+                if let Some(position) = pages.iter().position(|&page| page == widget_id) {
+                    pages.remove(position);
+                    removed_page = Some((*tabs_id, position));
+                    break;
                 }
             }
-            if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
-                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-                unsafe {
-                    let _ = SendMessageW(
-                        tab_hwnd,
-                        TCM_DELETEITEM,
-                        Some(WPARAM(position)),
-                        Some(LPARAM(0)),
-                    );
+            if let Some((tabs_id, position)) = removed_page {
+                // Keep the page-label list index-aligned with the strip: item
+                // texts shift down when `TCM_DELETEITEM` removes an item (B-349).
+                if let Some(labels) = self.tab_items.get_mut(&tabs_id) {
+                    if position < labels.len() {
+                        labels.remove(position);
+                    }
                 }
-            }
-            let page_count = self.tab_pages.get(&tabs_id).map_or(0, Vec::len);
-            let selected = self
-                .widget_selected_indices
-                .get(&tabs_id)
-                .copied()
-                .unwrap_or(0)
-                .min(page_count.saturating_sub(1));
-            self.widget_selected_indices.insert(tabs_id, selected);
-            if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
-                // SAFETY: The target HWND is live on the UI thread; synchronous TCM_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
-                unsafe {
-                    let _ = SendMessageW(
-                        tab_hwnd,
-                        TCM_SETCURSEL,
-                        Some(WPARAM(selected)),
-                        Some(LPARAM(0)),
-                    );
+                if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
+                    // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+                    unsafe {
+                        let _ = SendMessageW(
+                            tab_hwnd,
+                            TCM_DELETEITEM,
+                            Some(WPARAM(position)),
+                            Some(LPARAM(0)),
+                        );
+                    }
                 }
+                let page_count = self.tab_pages.get(&tabs_id).map_or(0, Vec::len);
+                let selected = self
+                    .widget_selected_indices
+                    .get(&tabs_id)
+                    .copied()
+                    .unwrap_or(0)
+                    .min(page_count.saturating_sub(1));
+                self.widget_selected_indices.insert(tabs_id, selected);
+                if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
+                    // SAFETY: The target HWND is live on the UI thread; synchronous TCM_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+                    unsafe {
+                        let _ = SendMessageW(
+                            tab_hwnd,
+                            TCM_SETCURSEL,
+                            Some(WPARAM(selected)),
+                            Some(LPARAM(0)),
+                        );
+                    }
+                }
+                self.apply_tab_selection(tabs_id, selected);
+            } else {
+                self.tab_pages.remove(&widget_id);
+                self.tab_items.remove(&widget_id);
             }
-            self.apply_tab_selection(tabs_id, selected);
-        } else {
-            self.tab_pages.remove(&widget_id);
-            self.tab_items.remove(&widget_id);
         }
 
         self.split_ratios.remove(&widget_id);
@@ -14567,6 +14583,7 @@ impl Win32Backend {
     }
 
     #[cfg(not(feature = "widgets-chrome"))]
+    #[allow(dead_code)]
     fn register_tab_page(&mut self, _tabs_id: WidgetId, _page: WidgetId) -> GuiResult<()> {
         Ok(())
     }
@@ -14597,6 +14614,7 @@ impl Win32Backend {
     }
 
     #[cfg(not(feature = "widgets-chrome"))]
+    #[allow(dead_code)]
     fn apply_tab_selection(&self, _tabs_id: WidgetId, _index: usize) {}
 
     /// Positions every page of a tab control inside its display area (below
@@ -14646,6 +14664,7 @@ impl Win32Backend {
     }
 
     #[cfg(not(feature = "widgets-chrome"))]
+    #[allow(dead_code)]
     fn layout_tab_pages(&mut self, _tabs_id: WidgetId) -> GuiResult<()> {
         Ok(())
     }
@@ -18682,6 +18701,7 @@ mod tests {
     /// lane maps it onto the pane's own main-axis extent exactly like the GTK
     /// lane (B-546).
     #[test]
+    #[cfg(feature = "widgets-chrome")]
     fn split_position_maps_the_percentage_onto_the_extent() {
         assert_eq!(split_position(30, 600), 180);
         assert_eq!(split_position(0, 860), 0);
