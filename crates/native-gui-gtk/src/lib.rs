@@ -1520,6 +1520,7 @@ fn apply_widget_background_color(
     if let Some(provider) = bg_providers.get(&widget_id) {
         provider.load_from_string(&css);
         widget.add_css_class(&class);
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = native {
             area.view.add_css_class(&class);
         }
@@ -1542,6 +1543,7 @@ fn apply_widget_background_color(
     );
 
     widget.add_css_class(&class);
+    #[cfg(feature = "widgets-text")]
     if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = native {
         area.view.add_css_class(&class);
     }
@@ -1874,9 +1876,9 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
         return true;
     }
     match kind {
-        WidgetKind::Container
-        | WidgetKind::TextArea
-        | WidgetKind::RichText => true,
+        WidgetKind::Container => true,
+        #[cfg(feature = "widgets-text")]
+        WidgetKind::TextArea | WidgetKind::RichText => true,
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView
         | WidgetKind::DataList
@@ -2509,6 +2511,7 @@ impl NativeDataList {
 /// Web (`<textarea>`) encapsulate scrolling inside the multi-line editor so
 /// natural text height does not balloon the parent layout container or cause
 /// outer container scrollbars to scroll the application toolbar and status bar off-screen.
+#[cfg(feature = "widgets-text")]
 #[derive(Clone)]
 struct NativeTextArea {
     scroller: gtk::ScrolledWindow,
@@ -2547,6 +2550,7 @@ enum NativeWidget {
     Image(gtk::Picture),
     #[cfg(feature = "widgets-pickers")]
     DatePicker(NativeDatePicker),
+    #[cfg(feature = "widgets-text")]
     LinkLabel(gtk::LinkButton),
     #[cfg(feature = "widgets-data")]
     ListView(NativeDataList),
@@ -2560,8 +2564,11 @@ enum NativeWidget {
     ColorDialog(gtk::Button),
     #[cfg(feature = "widgets-pickers")]
     FontDialog(gtk::Button),
+    #[cfg(feature = "widgets-text")]
     TextInput(gtk::Entry),
+    #[cfg(feature = "widgets-text")]
     TextArea(NativeTextArea),
+    #[cfg(feature = "widgets-text")]
     RichText(NativeTextArea),
     #[cfg(feature = "widgets-canvas")]
     VulkanCanvas(NativeVulkanCanvas),
@@ -2691,6 +2698,7 @@ impl NativeWidget {
             NativeWidget::Image(_) => WidgetKind::Image,
             #[cfg(feature = "widgets-pickers")]
             NativeWidget::DatePicker(_) => WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-text")]
             NativeWidget::LinkLabel(_) => WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(_) => WidgetKind::ListView,
@@ -2704,8 +2712,11 @@ impl NativeWidget {
             NativeWidget::ColorDialog(_) => WidgetKind::ColorDialog,
             #[cfg(feature = "widgets-pickers")]
             NativeWidget::FontDialog(_) => WidgetKind::FontDialog,
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(_) => WidgetKind::TextInput,
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(_) => WidgetKind::TextArea,
+            #[cfg(feature = "widgets-text")]
             NativeWidget::RichText(_) => WidgetKind::RichText,
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::VulkanCanvas(_) => WidgetKind::VulkanCanvas,
@@ -2780,6 +2791,7 @@ impl NativeWidget {
             NativeWidget::Image(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-pickers")]
             NativeWidget::DatePicker(value) => value.button.upcast_ref(),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::LinkLabel(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(value) | NativeWidget::TreeView(value) if value.scrolling => {
@@ -2795,7 +2807,9 @@ impl NativeWidget {
             | NativeWidget::FontDialog(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-containers")]
             NativeWidget::AlertDialog(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 value.scroller.upcast_ref()
             }
@@ -3383,6 +3397,7 @@ impl GtkBackend {
     /// widget echoing the write back - which Mock/Win32 do not record as
     /// events, so the backend's own writes run suppressed and any change
     /// the user makes afterwards still reports.
+    #[allow(dead_code)]
     fn without_echo(&self, update: impl FnOnce()) {
         self.echo_suppression.set(self.echo_suppression.get() + 1);
         update();
@@ -3858,11 +3873,20 @@ impl GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let NativeWidget::TextInput(entry) = widget else {
-            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
-        };
-        entry.set_placeholder_text(if text.is_empty() { None } else { Some(text) });
-        Ok(())
+        #[cfg(feature = "widgets-text")]
+        {
+            let NativeWidget::TextInput(entry) = widget else {
+                return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+            };
+            entry.set_placeholder_text(if text.is_empty() { None } else { Some(text) });
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = widget;
+            let _ = text;
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
+        }
     }
 
     /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
@@ -3872,9 +3896,11 @@ impl GtkBackend {
         };
         widget.ensure_property(WidgetProperty::Monospace)?;
         match widget {
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(area) | NativeWidget::RichText(area) => {
                 area.view.set_monospace(monospace);
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(entry) => {
                 if monospace {
                     entry.add_css_class("monospace");
@@ -4977,6 +5003,7 @@ fn tray_bytes_to_pixmap(bytes: &[u8]) -> GuiResult<(i32, i32, Vec<u8>)> {
 /// sources), so the controller list exposes GTK's own context. The backend
 /// only observes that context instead of installing a second one, which would
 /// fight over the platform IME.
+#[allow(dead_code)]
 fn find_text_control_im_context(widget: &gtk::Widget) -> Option<gtk::IMContext> {
     // `gtk::prelude` re-exports the glib/gdk traits, but `ListModelExt`
     // (for `n_items`/`item`) lives in the gio prelude.
@@ -5062,6 +5089,7 @@ fn bridge_im_context_events(
 /// backend report the settled value once; emitting the transient intermediate
 /// state made the GTK lane inconsistent with every other lane, so per-iteration
 /// bursts coalesce into one event carrying the final text.
+#[allow(dead_code)]
 fn bridge_text_changes(
     widget_id: WidgetId,
     events: &Rc<RefCell<VecDeque<UiEvent>>>,
@@ -5092,7 +5120,7 @@ fn bridge_text_changes(
 /// the roadmap fixes (`docs/widget-expansion-roadmap.md`, "TextInput
 /// completion") and allows the deprecation here. The shared model stays
 /// untouched: this module only owns the native wiring.
-#[allow(deprecated)]
+#[allow(deprecated, dead_code)]
 mod text_completion {
     use super::*;
     use gtk::glib::SignalHandlerId;
@@ -5318,6 +5346,7 @@ fn apply_gtk_label_wrap(label: &gtk::Label, wrap: LabelWrap) {
 /// blank. A synchronous `GdkTexture` load plus `set_can_shrink(false)` pins
 /// the natural size before the first allocation and surfaces unreadable
 /// files as a typed error instead of a silent empty widget.
+#[allow(dead_code)]
 fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
     let texture = gtk::gdk::Texture::from_filename(source)
         .map_err(|error| GuiError::Backend(format!("failed to load image {source}: {error}")))?;
@@ -5415,6 +5444,7 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<
     })
 }
 
+#[allow(dead_code)]
 /// Derives a deterministic tag table key for a [`native_gui_core::TextStyle`].
 fn tag_name_for_style(style: &native_gui_core::TextStyle) -> String {
     let fg_str = match &style.fg_color {
@@ -5446,6 +5476,7 @@ fn tag_name_for_style(style: &native_gui_core::TextStyle) -> String {
     )
 }
 
+#[allow(dead_code)]
 /// Creates a new `gtk::TextTag` configured with the visual style of a [`native_gui_core::TextStyle`].
 fn create_tag_for_style(name: &str, style: &native_gui_core::TextStyle) -> gtk::TextTag {
     let tag = gtk::TextTag::new(Some(name));
@@ -5509,6 +5540,7 @@ fn create_tag_for_style(name: &str, style: &native_gui_core::TextStyle) -> gtk::
 /// Removes existing style tags from the text buffer without altering
 /// text or caret position, then applies the requested tags by byte or
 /// char offset.
+#[cfg(feature = "widgets-text")]
 fn apply_rich_text_runs(view: &gtk::TextView, runs: &[native_gui_core::TextRun]) -> GuiResult<()> {
     let buffer = view.buffer();
     let (start_bound, end_bound) = buffer.bounds();
@@ -5578,6 +5610,7 @@ fn apply_rich_text_runs(view: &gtk::TextView, runs: &[native_gui_core::TextRun])
     Ok(())
 }
 
+#[allow(dead_code)]
 fn char_offset_from_byte_offset(text: &str, byte_offset: usize) -> usize {
     if byte_offset >= text.len() {
         return text.chars().count();
@@ -5688,6 +5721,7 @@ impl Backend for GtkBackend {
         // B-572: the selection/toggle bridges share the backend's
         // programmatic-echo counter, so every write path is covered.
         let echo_suppression = Rc::clone(&self.echo_suppression);
+        let _ = &echo_suppression;
         let native = match spec.kind {
             WidgetKind::Window => {
                 // PERF-005b/B-540: a window for an unregistered application
@@ -6107,6 +6141,7 @@ impl Backend for GtkBackend {
                 }
                 NativeWidget::DatePicker(NativeDatePicker { button, calendar })
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 let label = spec.text.clone().unwrap_or_else(|| "Open link".to_owned());
                 let url = spec
@@ -6326,6 +6361,7 @@ impl Backend for GtkBackend {
 
                 NativeWidget::AlertDialog(button)
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => {
                 let entry = gtk::Entry::new();
                 if let Some(text) = &spec.text {
@@ -6365,6 +6401,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::TextInput(entry)
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => {
                 let text_area = gtk::TextView::new();
                 text_area.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -6403,6 +6440,7 @@ impl Backend for GtkBackend {
                     view: text_area,
                 })
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => {
                 let text_view = gtk::TextView::new();
                 text_view.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -7448,12 +7486,15 @@ impl Backend for GtkBackend {
                     &events,
                 );
                 keys.set_im_context(Some(im_context.upcast_ref::<gtk::IMContext>()));
-            } else if matches!(
-                spec.kind,
-                WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
-            ) {
-                if let Some(im_context) = find_text_control_im_context(native.widget()) {
-                    bridge_im_context_events(&im_context, spec.id, &events);
+            } else {
+                #[cfg(feature = "widgets-text")]
+                if matches!(
+                    spec.kind,
+                    WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                ) {
+                    if let Some(im_context) = find_text_control_im_context(native.widget()) {
+                        bridge_im_context_events(&im_context, spec.id, &events);
+                    }
                 }
             }
             let key_events = Rc::clone(&events);
@@ -7534,11 +7575,13 @@ impl Backend for GtkBackend {
                     .insert(spec.id, data.clone());
             }
         }
+        #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
             // INPUT-001a (B-532): a declarative completion list applies after
             // registration like the other creation-time spec fields.
             let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
         }
+        #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::RichText && !spec.rich_text_runs.is_empty() {
             let _ = self.set_rich_text_runs(spec.id, &spec.rich_text_runs);
         }
@@ -8177,6 +8220,7 @@ impl Backend for GtkBackend {
             NativeWidget::RadioButton(value) => value.set_label(Some(text)),
             #[cfg(feature = "widgets-pickers")]
             NativeWidget::DatePicker(value) => value.button.set_label(text),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::LinkLabel(value) => value.set_label(text),
             #[cfg(feature = "widgets-containers")]
             NativeWidget::AlertDialog(value) => value.set_label(text),
@@ -8185,11 +8229,13 @@ impl Backend for GtkBackend {
             // insert each keystroke at the start ("fish" -> "hsif").
             // B-585: programmatic writes are silent (no `TextChanged` echo);
             // the `changed` handlers skip while `echo_suppression` is held.
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(value) => {
                 if value.text() != text {
                     self.without_echo(|| value.set_text(text));
                 }
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.view.buffer();
                 let (start, end) = buffer.bounds();
@@ -8315,7 +8361,9 @@ impl Backend for GtkBackend {
             .widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[allow(unreachable_patterns)]
         match widget {
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(value) => {
                 let (start, end) = value
                     .selection_bounds()
@@ -8325,6 +8373,7 @@ impl Backend for GtkBackend {
                     start.max(end).max(0) as usize,
                 ))
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.view.buffer();
                 let (start, end) = buffer.selection_bounds().map_or_else(
@@ -8343,8 +8392,8 @@ impl Backend for GtkBackend {
     fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
-        start: usize,
-        end: usize,
+        _start: usize,
+        _end: usize,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -8352,24 +8401,27 @@ impl Backend for GtkBackend {
 
         // GTK positions selections in characters, matching the shared
         // contract, so the offsets apply directly (FS-312).
+        #[allow(unreachable_patterns)]
         match widget {
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(value) => {
-                value.select_region(start as i32, end as i32);
+                value.select_region(_start as i32, _end as i32);
+                Ok(())
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.view.buffer();
-                let start_iter = buffer.iter_at_offset(start as i32);
-                let end_iter = buffer.iter_at_offset(end as i32);
+                let start_iter = buffer.iter_at_offset(_start as i32);
+                let end_iter = buffer.iter_at_offset(_end as i32);
                 buffer.select_range(&start_iter, &end_iter);
                 // Keep a programmatic jump (find, go to line) on screen.
                 value
                     .view
                     .scroll_to_mark(&buffer.get_insert(), 0.1, false, 0.0, 0.0);
+                Ok(())
             }
-            _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
+            _ => Err(GuiError::UnsupportedWidget("set_text_selection")),
         }
-
-        Ok(())
     }
 
     #[allow(deprecated)] // `GtkEntryCompletion` is deprecated since 4.10 (B-532 note above).
@@ -8381,26 +8433,35 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let NativeWidget::TextInput(entry) = widget else {
-            return Err(GuiError::UnsupportedWidget("set_text_completion_items"));
-        };
-        let entry = entry.clone();
+        #[cfg(feature = "widgets-text")]
+        {
+            let NativeWidget::TextInput(entry) = widget else {
+                return Err(GuiError::UnsupportedWidget("set_text_completion_items"));
+            };
+            let entry = entry.clone();
 
-        // Replace (or clear) the previous wiring first: the old `changed`,
-        // key, and focus handlers are disconnected so a re-set list cannot
-        // stack handlers and double-report events.
-        if let Some(previous) = self.completions.remove(&widget_id) {
-            previous.detach(&entry);
-        }
-        if items.is_empty() {
-            // An empty list means completion is off (shared contract).
-            return Ok(());
-        }
+            // Replace (or clear) the previous wiring first: the old `changed`,
+            // key, and focus handlers are disconnected so a re-set list cannot
+            // stack handlers and double-report events.
+            if let Some(previous) = self.completions.remove(&widget_id) {
+                previous.detach(&entry);
+            }
+            if items.is_empty() {
+                // An empty list means completion is off (shared contract).
+                return Ok(());
+            }
 
-        let native = text_completion::build(&entry, widget_id, items, &self.events);
-        entry.set_completion(Some(&native.completion));
-        self.completions.insert(widget_id, native);
-        Ok(())
+            let native = text_completion::build(&entry, widget_id, items, &self.events);
+            entry.set_completion(Some(&native.completion));
+            self.completions.insert(widget_id, native);
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = widget;
+            let _ = items;
+            Err(GuiError::UnsupportedWidget("set_text_completion_items"))
+        }
     }
 
     fn set_rich_text_runs(
@@ -8411,12 +8472,21 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let view = match widget {
-            NativeWidget::RichText(view) | NativeWidget::TextArea(view) => &view.view,
-            _ => return Err(GuiError::UnsupportedWidget("set_rich_text_runs")),
-        };
-        apply_rich_text_runs(view, runs)?;
-        Ok(())
+        #[cfg(feature = "widgets-text")]
+        {
+            let view = match widget {
+                NativeWidget::RichText(view) | NativeWidget::TextArea(view) => &view.view,
+                _ => return Err(GuiError::UnsupportedWidget("set_rich_text_runs")),
+            };
+            apply_rich_text_runs(view, runs)?;
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = widget;
+            let _ = runs;
+            Err(GuiError::UnsupportedWidget("set_rich_text_runs"))
+        }
     }
 
     fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -8435,6 +8505,7 @@ impl Backend for GtkBackend {
         widget
             .widget()
             .update_property(&[gtk::accessible::Property::Label(name)]);
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             area.view
                 .update_property(&[gtk::accessible::Property::Label(name)]);
@@ -8454,6 +8525,7 @@ impl Backend for GtkBackend {
         widget
             .widget()
             .update_property(&[gtk::accessible::Property::Description(description)]);
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             area.view
                 .update_property(&[gtk::accessible::Property::Description(description)]);
@@ -8502,8 +8574,10 @@ impl Backend for GtkBackend {
                 }
             }
             AccessibleNotification::TextChanged => {
-                let text = match widget {
+                let text: Option<gtk::glib::GString> = match widget {
+                    #[cfg(feature = "widgets-text")]
                     NativeWidget::TextInput(entry) => Some(entry.text()),
+                    #[cfg(feature = "widgets-text")]
                     NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
                         let buffer = view.view.buffer();
                         let (start, end) = buffer.bounds();
@@ -8899,26 +8973,35 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let view = match widget {
-            NativeWidget::RichText(view) => &view.view,
-            _ => return Err(GuiError::UnsupportedWidget("set_rich_text_images")),
-        };
+        #[cfg(feature = "widgets-text")]
+        {
+            let view = match widget {
+                NativeWidget::RichText(view) => &view.view,
+                _ => return Err(GuiError::UnsupportedWidget("set_rich_text_images")),
+            };
 
-        let buffer = view.buffer();
-        for img in images {
-            let total_chars = buffer.char_count() as usize;
-            let offset = img.offset.min(total_chars) as i32;
-            let mut iter = buffer.iter_at_offset(offset);
-            let anchor = buffer.create_child_anchor(&mut iter);
-            let picture = gtk::Picture::new();
-            let _ = load_image_texture(&picture, &img.source);
-            if let Some(max_w) = img.max_width {
-                picture.set_content_fit(gtk::ContentFit::Contain);
-                picture.set_width_request(max_w as i32);
+            let buffer = view.buffer();
+            for img in images {
+                let total_chars = buffer.char_count() as usize;
+                let offset = img.offset.min(total_chars) as i32;
+                let mut iter = buffer.iter_at_offset(offset);
+                let anchor = buffer.create_child_anchor(&mut iter);
+                let picture = gtk::Picture::new();
+                let _ = load_image_texture(&picture, &img.source);
+                if let Some(max_w) = img.max_width {
+                    picture.set_content_fit(gtk::ContentFit::Contain);
+                    picture.set_width_request(max_w as i32);
+                }
+                view.add_child_at_anchor(&picture, &anchor);
             }
-            view.add_child_at_anchor(&picture, &anchor);
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = widget;
+            let _ = images;
+            Err(GuiError::UnsupportedWidget("set_rich_text_images"))
+        }
     }
 
     fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
@@ -8931,7 +9014,8 @@ impl Backend for GtkBackend {
         }
         if enabled {
             let events = Rc::clone(&self.events);
-            let maybe_text_view = match widget {
+            let maybe_text_view: Option<gtk::TextView> = match widget {
+                #[cfg(feature = "widgets-text")]
                 NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => Some(tv.view.clone()),
                 _ => None,
             };
@@ -9357,17 +9441,30 @@ impl Backend for GtkBackend {
             }
         };
 
+        let is_text = {
+            #[cfg(feature = "widgets-text")]
+            {
+                matches!(
+                    widget,
+                    NativeWidget::LinkLabel(_) | NativeWidget::TextInput(_)
+                )
+            }
+            #[cfg(not(feature = "widgets-text"))]
+            {
+                false
+            }
+        };
+
         if !is_range
             && !is_choice
             && !is_container
             && !is_picker
+            && !is_text
             && !matches!(
                 widget,
                 NativeWidget::Toolbar(_)
                     | NativeWidget::Label(_)
-                    | NativeWidget::LinkLabel(_)
                     | NativeWidget::Button(_)
-                    | NativeWidget::TextInput(_)
             )
         {
             return None;
@@ -10353,6 +10450,7 @@ impl Backend for GtkBackend {
         if let Some(provider) = self.theme_override_providers.get(&(widget_id, role)) {
             provider.load_from_string(&css);
             widget.widget().add_css_class(&class);
+            #[cfg(feature = "widgets-text")]
             if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
                 area.view.add_css_class(&class);
             }
@@ -10372,6 +10470,7 @@ impl Backend for GtkBackend {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
         widget.widget().add_css_class(&class);
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             area.view.add_css_class(&class);
         }
@@ -10404,6 +10503,7 @@ impl Backend for GtkBackend {
             widget
                 .widget()
                 .remove_css_class(&class_name);
+            #[cfg(feature = "widgets-text")]
             if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
                 area.view.remove_css_class(&class_name);
             }
@@ -10822,15 +10922,16 @@ impl Backend for GtkBackend {
         }
     }
 
-    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+    fn set_link_url(&mut self, widget_id: WidgetId, _url: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
         widget.ensure_property(WidgetProperty::LinkUrl)?;
 
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::LinkLabel(link) = widget {
-            link.set_uri(url);
+            link.set_uri(_url);
             return Ok(());
         }
 
@@ -11504,9 +11605,14 @@ impl Backend for GtkBackend {
         // GTK moves focus only to focusable widgets that are mapped; the
         // resulting focus-in/out signals surface as `UiEvent::FocusChanged`
         // through the `GtkEventControllerFocus` installed at creation.
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             let _ = area.view.grab_focus();
         } else {
+            let _ = widget.widget().grab_focus();
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
             let _ = widget.widget().grab_focus();
         }
         Ok(())
@@ -11519,6 +11625,7 @@ impl Backend for GtkBackend {
 
         use gtk::prelude::*;
         widget.widget().set_can_focus(focusable);
+        #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             area.view.set_can_focus(focusable);
         }
@@ -11547,6 +11654,7 @@ impl Backend for GtkBackend {
                 button.emit_clicked();
                 Ok(())
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::LinkLabel(link) => {
                 link.emit_clicked();
                 Ok(())
@@ -11568,21 +11676,41 @@ impl Backend for GtkBackend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let supported = match operation {
             Operation::Click => matches!(widget, NativeWidget::Button(_)),
-            Operation::TypeText => matches!(
-                widget,
-                NativeWidget::TextInput(_) | NativeWidget::TextArea(_) | NativeWidget::RichText(_)
-            ),
+            Operation::TypeText => {
+                #[cfg(feature = "widgets-text")]
+                {
+                    matches!(
+                        widget,
+                        NativeWidget::TextInput(_) | NativeWidget::TextArea(_) | NativeWidget::RichText(_)
+                    )
+                }
+                #[cfg(not(feature = "widgets-text"))]
+                {
+                    false
+                }
+            }
             #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => matches!(widget, NativeWidget::Checkbox(_)),
             #[cfg(not(feature = "widgets-choice"))]
             Operation::Check | Operation::Checked => false,
-            Operation::Text => matches!(
-                widget,
-                NativeWidget::Button(_)
-                    | NativeWidget::TextInput(_)
-                    | NativeWidget::TextArea(_)
-                    | NativeWidget::RichText(_)
-            ),
+            Operation::Text => {
+                let is_text = {
+                    #[cfg(feature = "widgets-text")]
+                    {
+                        matches!(
+                            widget,
+                            NativeWidget::TextInput(_)
+                                | NativeWidget::TextArea(_)
+                                | NativeWidget::RichText(_)
+                        )
+                    }
+                    #[cfg(not(feature = "widgets-text"))]
+                    {
+                        false
+                    }
+                };
+                matches!(widget, NativeWidget::Button(_)) || is_text
+            }
             _ => false,
         };
         Ok(if supported {
@@ -11618,7 +11746,9 @@ impl Backend for GtkBackend {
             ));
         }
         let widget = self.e2e_ready_widget(widget_id)?;
+        #[allow(unreachable_patterns)]
         match widget {
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(entry) => {
                 if !entry.is_editable() {
                     return Err(GuiError::Backend(
@@ -11639,6 +11769,7 @@ impl Backend for GtkBackend {
                 entry.set_position(position);
                 Ok(())
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(area) | NativeWidget::RichText(area) => {
                 let view = &area.view;
                 if !view.is_editable() || !view.grab_focus() {
@@ -11677,12 +11808,15 @@ impl Backend for GtkBackend {
 
     #[cfg(feature = "e2e")]
     fn e2e_text(&self, widget_id: WidgetId) -> GuiResult<String> {
+        #[allow(unreachable_patterns)]
         match self
             .widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
         {
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(entry) => Ok(entry.text().to_string()),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
                 let buffer = view.view.buffer();
                 Ok(buffer
@@ -11939,10 +12073,13 @@ impl Backend for GtkBackend {
         let Some(native) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        #[allow(unreachable_patterns)]
         match native {
             NativeWidget::Button(btn) => Ok(btn.label().map(|s| s.to_string())),
             NativeWidget::Label(lbl) => Ok(Some(lbl.text().to_string())),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(entry) => Ok(Some(entry.text().to_string())),
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
                 let buf = tv.view.buffer();
                 Ok(Some(
@@ -11997,18 +12134,22 @@ impl Backend for GtkBackend {
         }
     }
 
-    fn native_type_text(&self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
+    fn native_type_text(&self, widget_id: WidgetId, _text: &str) -> GuiResult<bool> {
+        #[allow(unused_imports)]
         use gtk::prelude::*;
         let Some(native) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        #[allow(unreachable_patterns)]
         match native {
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextInput(entry) => {
-                entry.set_text(text);
+                entry.set_text(_text);
                 Ok(true)
             }
+            #[cfg(feature = "widgets-text")]
             NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
-                tv.view.buffer().set_text(text);
+                tv.view.buffer().set_text(_text);
                 Ok(true)
             }
             _ => Ok(false),
