@@ -114,10 +114,14 @@ use windows::Win32::UI::Controls::{
     TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN,
     TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS,
     TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
-    TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TCIF_TEXT, TCITEMW, TCM_DELETEITEM,
-    TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW,
-    TCN_SELCHANGE, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
-    TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW,
+    TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
+    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+};
+#[cfg(feature = "widgets-chrome")]
+use windows::Win32::UI::Controls::{
+    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
+    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
 };
 #[cfg(feature = "widgets-range")]
 use windows::Win32::UI::Controls::{
@@ -160,18 +164,24 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
-    BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON, BS_GROUPBOX,
+    BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON,
     BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
     ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
     GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES,
-    IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
-    MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
+    IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONQUESTION,
+    MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
     PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM,
-    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL,
+    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL,
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
+#[cfg(feature = "widgets-chrome")]
+use windows::Win32::UI::WindowsAndMessaging::{
+    BS_GROUPBOX, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
+};
+#[cfg(any(feature = "widgets-range", feature = "widgets-chrome"))]
+use windows::Win32::UI::WindowsAndMessaging::WS_CLIPSIBLINGS;
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_ALERT,
 };
@@ -215,10 +225,12 @@ const AUTO_LAYOUT_GAP: i32 = 8;
 
 /// Vertical space reserved for a group box caption so that auto-stacked
 /// children start below the title band drawn on the frame's top edge.
+#[cfg(feature = "widgets-chrome")]
 const GROUPBOX_TITLE_INSET: i32 = 18;
 
 /// Fallback top inset for tab pages while the tab strip has no measurable
 /// items yet; `tab_strip_inset` measures the real strip when it can.
+#[cfg(feature = "widgets-chrome")]
 const TAB_STRIP_FALLBACK_INSET: i32 = 26;
 
 /// `CBS_DROPDOWNLIST` from the Win32 combo-box style set: a closed selection
@@ -669,10 +681,13 @@ fn is_button_class_control(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
         return true;
     }
+    #[cfg(feature = "widgets-chrome")]
+    if kind == WidgetKind::GroupBox {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
-            | WidgetKind::GroupBox
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog
@@ -2168,8 +2183,11 @@ impl Win32Backend {
             WidgetKind::Slider => (240, 32),
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => (120, 32),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Separator => (240, 8),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::GroupBox => (280, 180),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Tabs => (320, 220),
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => (200, 140),
@@ -2180,8 +2198,10 @@ impl Win32Backend {
             WidgetKind::ListView => (360, 220),
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => (360, 220),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::SplitPane => (360, 240),
             WidgetKind::FileChooserDialog => (220, 36),
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::AlertDialog => (180, 40),
             WidgetKind::Label => (120, 28),
             WidgetKind::TextInput => (240, 32),
@@ -2226,10 +2246,11 @@ impl Win32Backend {
 
     /// Widget kinds that lay out their children automatically.
     fn is_layout_container(kind: WidgetKind) -> bool {
-        matches!(
-            kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        )
+        #[cfg(feature = "widgets-chrome")]
+        if matches!(kind, WidgetKind::GroupBox | WidgetKind::SplitPane) {
+            return true;
+        }
+        matches!(kind, WidgetKind::Container)
     }
 
     /// Natural size of a control: the kind's default size, grown to fit the
@@ -2238,7 +2259,9 @@ impl Win32Backend {
     fn leaf_size(&self, widget: &NativeWidget) -> (i32, i32) {
         let (mut width, mut height) = Self::default_widget_size(widget.kind);
         let (pad_x, pad_y) = match widget.kind {
-            WidgetKind::Label | WidgetKind::LinkLabel | WidgetKind::AlertDialog => (10, 10),
+            #[cfg(feature = "widgets-chrome")]
+            WidgetKind::AlertDialog => (10, 10),
+            WidgetKind::Label | WidgetKind::LinkLabel => (10, 10),
             WidgetKind::Button | WidgetKind::FileChooserDialog => (30, 18),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (30, 10),
@@ -2289,11 +2312,11 @@ impl Win32Backend {
             .copied()
             .unwrap_or_else(|| {
                 // Defensive default mirroring `create_widget` (GTK parity).
+                #[cfg(feature = "widgets-chrome")]
                 if parent_kind == Some(WidgetKind::SplitPane) {
-                    ContainerDirection::Horizontal
-                } else {
-                    ContainerDirection::Vertical
+                    return ContainerDirection::Horizontal;
                 }
+                ContainerDirection::Vertical
             });
         let horizontal = direction == ContainerDirection::Horizontal;
 
@@ -2449,11 +2472,11 @@ impl Win32Backend {
         // at placement made the container record a smaller content size, and
         // the next pass' fit then shrank an explicit-sized sibling.
         {
-            let mut cursor_main = if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
-                GROUPBOX_TITLE_INSET + padding
-            } else {
-                padding
-            };
+            let mut cursor_main = padding;
+            #[cfg(feature = "widgets-chrome")]
+            if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
+                cursor_main += GROUPBOX_TITLE_INSET;
+            }
             let anchored_starts: Vec<i32> = planned
                 .iter()
                 .filter_map(|child| child.anchored)
@@ -2494,6 +2517,7 @@ impl Win32Backend {
         // floor standing in for `GtkPaned`'s clamp to the children's minimum
         // requests. Panes with anchored children or another child count keep
         // the plain flow rules.
+        #[cfg(feature = "widgets-chrome")]
         if parent_kind == Some(WidgetKind::SplitPane) && planned.len() == 2 {
             let flow: Vec<usize> = planned
                 .iter()
@@ -2551,6 +2575,7 @@ impl Win32Backend {
             } else {
                 available_height
             };
+            #[cfg(feature = "widgets-chrome")]
             if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
                 main_available -= GROUPBOX_TITLE_INSET;
             }
@@ -2656,7 +2681,17 @@ impl Win32Backend {
                         && self
                             .widgets
                             .get(&child.id)
-                            .is_some_and(|widget| widget.kind == WidgetKind::SplitPane)
+                            .is_some_and(|widget| {
+                                #[cfg(feature = "widgets-chrome")]
+                                {
+                                    widget.kind == WidgetKind::SplitPane
+                                }
+                                #[cfg(not(feature = "widgets-chrome"))]
+                                {
+                                    let _ = widget;
+                                    false
+                                }
+                            })
                 });
                 let target = split_index.or_else(|| {
                     // A container with exactly one child stretches it to fill
@@ -2730,11 +2765,11 @@ impl Win32Backend {
         let mut cursor_x = padding;
         // Group boxes draw their caption on the frame's top edge; start the
         // children below that band so nothing overlaps the title.
-        let mut cursor_y = if parent_kind == Some(WidgetKind::GroupBox) {
-            GROUPBOX_TITLE_INSET + padding
-        } else {
-            padding
-        };
+        let mut cursor_y = padding;
+        #[cfg(feature = "widgets-chrome")]
+        if parent_kind == Some(WidgetKind::GroupBox) {
+            cursor_y += GROUPBOX_TITLE_INSET;
+        }
         let mut content_width = 0;
         let mut content_height = 0;
         let mut placements = Vec::with_capacity(planned.len());
@@ -2824,6 +2859,7 @@ impl Win32Backend {
         }
 
         // B-1318: emit SplitPaneMoved when a SplitPane is laid out or resized (matching GTK and Cocoa parity).
+        #[cfg(feature = "widgets-chrome")]
         if parent.kind == WidgetKind::SplitPane && !placements.is_empty() {
             let direction = self
                 .container_directions
@@ -2868,9 +2904,14 @@ impl Win32Backend {
         // they were just given.
         for (child_id, _) in &placements {
             let child_kind = self.widgets.get(child_id).map(|widget| widget.kind);
+            #[cfg(feature = "widgets-chrome")]
             if child_kind == Some(WidgetKind::Tabs) {
                 let _ = self.layout_tab_pages(*child_id);
             } else if child_kind.is_some_and(Self::is_layout_container) {
+                self.reflow_children(*child_id)?;
+            }
+            #[cfg(not(feature = "widgets-chrome"))]
+            if child_kind.is_some_and(Self::is_layout_container) {
                 self.reflow_children(*child_id)?;
             }
         }
@@ -3839,9 +3880,13 @@ fn backend_owned_window(kind: WidgetKind) -> bool {
     if kind == WidgetKind::DataGrid {
         return true;
     }
+    #[cfg(feature = "widgets-chrome")]
+    if kind == WidgetKind::SplitPane {
+        return true;
+    }
     matches!(
         kind,
-        WidgetKind::Window | WidgetKind::Container | WidgetKind::SplitPane
+        WidgetKind::Window | WidgetKind::Container
     )
 }
 
@@ -6899,6 +6944,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-chrome")]
                 WidgetKind::GroupBox => (
                     w!("BUTTON"),
                     WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_GROUPBOX as u32),
@@ -6908,6 +6954,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-chrome")]
                 WidgetKind::SplitPane => (
                     PCWSTR(self.class_name.as_ptr()),
                     WS_CHILD | WS_VISIBLE,
@@ -6983,6 +7030,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-chrome")]
                 WidgetKind::Separator => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | SS_ETCHEDHORZ,
@@ -6992,6 +7040,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-chrome")]
                 WidgetKind::Tabs => (
                     w!("SysTabControl32"),
                     WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP,
@@ -7072,6 +7121,7 @@ impl Backend for Win32Backend {
                         button_height,
                     )
                 }
+                #[cfg(feature = "widgets-chrome")]
                 WidgetKind::AlertDialog => {
                     let (button_width, button_height) = spec.size.unwrap_or((180, 40));
                     (
@@ -7378,6 +7428,7 @@ impl Backend for Win32Backend {
                 );
             }
 
+            #[cfg(feature = "widgets-chrome")]
             if matches!(spec.kind, WidgetKind::GroupBox | WidgetKind::SplitPane) {
                 // Split panes default to side-by-side panes (GTK parity: the
                 // GTK backend maps a missing direction to Horizontal); group
@@ -7393,6 +7444,7 @@ impl Backend for Win32Backend {
                 );
             }
 
+            #[cfg(feature = "widgets-chrome")]
             if spec.kind == WidgetKind::SplitPane {
                 if let Some(ratio) = spec.split_ratio {
                     // Creation-time metadata (there is no ratio setter yet),
@@ -7599,6 +7651,7 @@ impl Backend for Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-chrome")]
             if spec.kind == WidgetKind::AlertDialog {
                 self.alert_levels
                     .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
@@ -7652,6 +7705,7 @@ impl Backend for Win32Backend {
                 self.link_texts
                     .insert(spec.id, spec.text.clone().unwrap_or_default());
             }
+            #[cfg(feature = "widgets-chrome")]
             if spec.kind == WidgetKind::Tabs {
                 // Labels supplied in the creation spec drive the strip as
                 // pages attach; `set_tab_items` updates the same list.
@@ -8952,6 +9006,7 @@ impl Backend for Win32Backend {
                 );
             }
         }
+        #[cfg(feature = "widgets-chrome")]
         if kind == WidgetKind::Tabs {
             let tabs_hwnd = hwnd;
 
@@ -9200,6 +9255,7 @@ impl Backend for Win32Backend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
+        #[cfg(feature = "widgets-chrome")]
         if widget.kind == WidgetKind::Tabs {
             // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             let inset = unsafe { tab_strip_inset(widget.hwnd) };
@@ -9297,6 +9353,7 @@ impl Backend for Win32Backend {
             self.explicit_sizes.remove(&widget_id);
         }
         self.flex_sizes.remove(&widget_id);
+        #[cfg(feature = "widgets-chrome")]
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
         }
@@ -9396,6 +9453,7 @@ impl Backend for Win32Backend {
             self.label_states.insert(widget_id, state);
         }
 
+        #[cfg(feature = "widgets-chrome")]
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
         }
@@ -10881,7 +10939,16 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(child.0));
         };
 
-        let parent_is_tabs = parent_widget.kind == WidgetKind::Tabs;
+        let parent_is_tabs = {
+            #[cfg(feature = "widgets-chrome")]
+            {
+                parent_widget.kind == WidgetKind::Tabs
+            }
+            #[cfg(not(feature = "widgets-chrome"))]
+            {
+                false
+            }
+        };
 
         // SAFETY: The add_child helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe {
@@ -12815,6 +12882,7 @@ unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
 /// Bottom edge of a tab control's tab strip in client coordinates, used to
 /// keep page content clear of the headers; falls back to a fixed inset while
 /// the control has no measurable items yet.
+#[cfg(feature = "widgets-chrome")]
 unsafe fn tab_strip_inset(tab_hwnd: HWND) -> i32 {
     // SAFETY: The tab HWND is live and TCM_GETITEMRECT writes to initialized local RECT storage for this synchronous query.
     unsafe {
@@ -13444,6 +13512,10 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
         return true;
     }
+    #[cfg(feature = "widgets-chrome")]
+    if kind == WidgetKind::GroupBox {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
@@ -13451,7 +13523,6 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
             | WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::RichText
-            | WidgetKind::GroupBox
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog
@@ -14187,7 +14258,15 @@ impl Win32Backend {
                     apply_immersive_dark_title_bar(hwnd, theme.mode == ThemeMode::Dark);
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
-                WidgetKind::Container | WidgetKind::SplitPane => {
+                #[cfg(feature = "widgets-chrome")]
+                WidgetKind::SplitPane => {
+                    // Respect explicit background color overrides if already set (B-1286).
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.background)?;
+                    }
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                WidgetKind::Container => {
                     // Respect explicit background color overrides if already set (B-1286).
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.background)?;
@@ -14439,6 +14518,7 @@ impl Win32Backend {
     /// without a label keep the generic placeholder, matching the GTK
     /// notebook), then re-applies the active page so visibility and geometry
     /// follow the new item.
+    #[cfg(feature = "widgets-chrome")]
     fn register_tab_page(&mut self, tabs_id: WidgetId, page: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&page) {
             return Err(GuiError::WidgetNotFound(page.0));
@@ -14485,9 +14565,15 @@ impl Win32Backend {
         self.layout_tab_pages(tabs_id)
     }
 
+    #[cfg(not(feature = "widgets-chrome"))]
+    fn register_tab_page(&mut self, _tabs_id: WidgetId, _page: WidgetId) -> GuiResult<()> {
+        Ok(())
+    }
+
     /// Shows only the page at `index`; tab pages are child windows of the tab
     /// control, so page visibility is owned here rather than by the `Ui`
     /// layer (GTK's notebook behaves the same way).
+    #[cfg(feature = "widgets-chrome")]
     fn apply_tab_selection(&self, tabs_id: WidgetId, index: usize) {
         let Some(pages) = self.tab_pages.get(&tabs_id) else {
             return;
@@ -14509,9 +14595,13 @@ impl Win32Backend {
         }
     }
 
+    #[cfg(not(feature = "widgets-chrome"))]
+    fn apply_tab_selection(&self, _tabs_id: WidgetId, _index: usize) {}
+
     /// Positions every page of a tab control inside its display area (below
     /// the tab strip). `Tabs` is not an automatic layout container, so pages
     /// are placed here instead of by `reflow_children`.
+    #[cfg(feature = "widgets-chrome")]
     fn layout_tab_pages(&mut self, tabs_id: WidgetId) -> GuiResult<()> {
         let Some(pages) = self.tab_pages.get(&tabs_id).cloned() else {
             return Ok(());
@@ -14554,6 +14644,11 @@ impl Win32Backend {
         Ok(())
     }
 
+    #[cfg(not(feature = "widgets-chrome"))]
+    fn layout_tab_pages(&mut self, _tabs_id: WidgetId) -> GuiResult<()> {
+        Ok(())
+    }
+
     /// Whether `widget_id` is a page hosted by a `Tabs` control. Such pages
     /// are positioned and sized exclusively by `layout_tab_pages` inside the
     /// control's display area, so the shared layout's computed geometry
@@ -14561,10 +14656,18 @@ impl Win32Backend {
     /// widget is always one of its registered pages, so the parent lookup is
     /// exact and O(1).
     fn is_tab_page(&self, widget_id: WidgetId) -> bool {
-        self.widget_parents
-            .get(&widget_id)
-            .and_then(|parent| self.widgets.get(parent))
-            .is_some_and(|parent| parent.kind == WidgetKind::Tabs)
+        #[cfg(feature = "widgets-chrome")]
+        {
+            self.widget_parents
+                .get(&widget_id)
+                .and_then(|parent| self.widgets.get(parent))
+                .is_some_and(|parent| parent.kind == WidgetKind::Tabs)
+        }
+        #[cfg(not(feature = "widgets-chrome"))]
+        {
+            let _ = widget_id;
+            false
+        }
     }
 
     /// Joins one `WM_CHAR` UTF-16 code unit into portable text: surrogate
@@ -14862,6 +14965,7 @@ impl Win32Backend {
                 // `window_proc`'s `WM_NOTIFY`; wParam carries the tab handle.
                 let tab_hwnd = HWND(msg.wParam.0 as *mut _);
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(tab_hwnd) {
+                    #[cfg(feature = "widgets-chrome")]
                     if native.kind == WidgetKind::Tabs {
                         let index =
                             SendMessageW(tab_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)))
@@ -15467,6 +15571,7 @@ impl Win32Backend {
                         index: None,
                     })
                 }
+                #[cfg(feature = "widgets-chrome")]
                 WidgetKind::AlertDialog if notification_code == BN_CLICKED => {
                     let level = self
                         .alert_levels
@@ -17010,6 +17115,7 @@ unsafe fn choose_folder(owner_hint: HWND) -> Option<String> {
     }
 }
 
+#[cfg(feature = "widgets-chrome")]
 unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) {
     // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
     unsafe {
@@ -18368,6 +18474,7 @@ mod tests {
     /// nested rows pack inside their assigned box, and overflowing children
     /// shrink to fit instead of spilling past the client edge.
     #[test]
+    #[cfg(all(feature = "widgets-chrome", feature = "widgets-data"))]
     fn auto_layout_packs_nested_containers_inside_their_boxes() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiLayoutSmoke").expect("backend");
@@ -18588,6 +18695,7 @@ mod tests {
     /// panes still partition the pane with the flow gap, and ratio 100 clamps
     /// so the trailing pane keeps the engine's 1 px floor.
     #[test]
+    #[cfg(all(feature = "widgets-chrome", feature = "widgets-data"))]
     fn split_pane_ratio_sets_the_first_pane_share() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiSplitRatioSmoke").expect("backend");
@@ -18685,6 +18793,7 @@ mod tests {
 
     /// B-1318: `SplitPane` emits `UiEvent::SplitPaneMoved` when laid out or resized.
     #[test]
+    #[cfg(feature = "widgets-chrome")]
     fn test_win32_split_pane_moved_event() {
         let _guard = native_test_guard();
         let mut backend = Win32Backend::new("NativeGuiSplitMovedSmoke").expect("backend");
@@ -21240,7 +21349,11 @@ mod tests {
     /// auto-sized anchored leaf (the folder tree) must stay inside the box
     /// its parent assigned.
     #[test]
-    #[cfg(feature = "widgets-range")]
+    #[cfg(all(
+        feature = "widgets-chrome",
+        feature = "widgets-range",
+        feature = "widgets-data"
+    ))]
     fn file_manager_shell_layout_keeps_anchored_rows_apart() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiFmProbe").expect("backend");
@@ -23044,6 +23157,7 @@ mod tests {
     /// and a `TCN_SELCHANGE` notification reaches the pump as
     /// `UiEvent::SelectionChanged` while flipping page visibility.
     #[test]
+    #[cfg(feature = "widgets-chrome")]
     fn tab_strip_tracks_pages_and_selection() {
         let _guard = native_test_guard();
         use windows::Win32::UI::Controls::TCM_GETITEMW;
@@ -23224,6 +23338,7 @@ mod tests {
     /// attach - even after a shared `compute_layout` pass such as a window
     /// resize performs for a registered layout root.
     #[test]
+    #[cfg(feature = "widgets-chrome")]
     fn tabs_labels_and_pages_survive_layout_pass() {
         let _guard = native_test_guard();
         use windows::Win32::UI::Controls::TCM_GETITEMW;
@@ -23354,6 +23469,7 @@ mod tests {
     /// `set_tab_items` before the pages attach are picked up as each page is
     /// registered, and the pages still clear the strip after a layout pass.
     #[test]
+    #[cfg(feature = "widgets-chrome")]
     fn tabs_labels_before_pages_attach_survive_layout_pass() {
         let _guard = native_test_guard();
         use windows::Win32::UI::Controls::TCM_GETITEMW;
