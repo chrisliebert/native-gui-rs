@@ -18,6 +18,7 @@ mod pickers;
 mod placeholder;
 #[cfg(feature = "widgets-range")]
 mod range;
+#[cfg(feature = "widgets-text")]
 mod text;
 
 use native_gui_core::{WidgetKind, WidgetSpec};
@@ -47,6 +48,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Image => image::draw_image(painter, spec, rect),
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker => pickers::draw_date_picker(painter, spec, rect),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::LinkLabel => text::draw_link_label(painter, spec, rect),
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView => data::draw_list_view(painter, spec, rect),
@@ -58,7 +60,9 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::FileChooserDialog => pickers::draw_file_chooser(painter, spec, rect),
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => containers::draw_alert_dialog(painter, spec, rect),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextInput => text::draw_text_input(painter, spec, rect),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextArea => text::draw_text_area(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas => canvas::draw_vulkan_canvas(painter, spec, rect),
@@ -85,6 +89,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Toolbar => containers::draw_toolbar(painter, spec, rect),
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => containers::draw_calendar(painter, spec, rect),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::RichText => text::draw_rich_text(painter, spec, rect),
         _ => basic::draw_placeholder(painter, spec, rect),
     }
@@ -116,6 +121,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Image => "Image",
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker => "DatePicker",
+        #[cfg(feature = "widgets-text")]
         WidgetKind::LinkLabel => "LinkLabel",
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView => "ListView",
@@ -127,7 +133,9 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::FileChooserDialog => "FileChooserDialog",
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => "AlertDialog",
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextInput => "TextInput",
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextArea => "TextArea",
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas => "VulkanCanvas",
@@ -154,6 +162,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Toolbar => "Toolbar",
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => "Calendar",
+        #[cfg(feature = "widgets-text")]
         WidgetKind::RichText => "RichText",
         _ => "Unknown",
     }

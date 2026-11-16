@@ -637,6 +637,58 @@ pub fn checkbox_row<B: Backend>(
     Ok((row_id, check))
 }
 
+/// Creates an unattached TextInput or degrades to a Label when `widgets-text` is disabled.
+pub fn create_text_input<B: Backend>(
+    ui: &mut Ui<B>,
+    text: Option<&str>,
+) -> GuiResult<WidgetId> {
+    #[cfg(feature = "widgets-text")]
+    {
+        ui.create(WidgetKind::TextInput, text)
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        ui.create(WidgetKind::Label, text)
+    }
+}
+
+/// Creates an unattached TextArea or degrades to a Label when `widgets-text` is disabled.
+pub fn create_text_area<B: Backend>(
+    ui: &mut Ui<B>,
+    text: Option<&str>,
+) -> GuiResult<WidgetId> {
+    #[cfg(feature = "widgets-text")]
+    {
+        ui.create(WidgetKind::TextArea, text)
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        ui.create(WidgetKind::Label, text)
+    }
+}
+
+/// Creates a text input under `parent`, or degrades to a label when `widgets-text` is disabled.
+pub fn text_input<B: Backend>(
+    ui: &mut Ui<B>,
+    parent: WidgetId,
+    text: Option<&str>,
+) -> GuiResult<WidgetId> {
+    let id = create_text_input(ui, text)?;
+    attach(ui, parent, id)?;
+    Ok(id)
+}
+
+/// Creates a multi-line text area under `parent`, or degrades to a label when `widgets-text` is disabled.
+pub fn text_area<B: Backend>(
+    ui: &mut Ui<B>,
+    parent: WidgetId,
+    text: Option<&str>,
+) -> GuiResult<WidgetId> {
+    let id = create_text_area(ui, text)?;
+    attach(ui, parent, id)?;
+    Ok(id)
+}
+
 // ---------------------------------------------------------------------------
 // Application builders
 // ---------------------------------------------------------------------------
@@ -669,10 +721,9 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Selected basenames: one per line, numbering uses this order"),
     )?;
-    let selection = child(
+    let selection = text_area(
         ui,
         root,
-        WidgetKind::TextArea,
         Some(
             "DSC_4821_RAW.cr2\nDSC_4822_RAW.cr2\nDSC_4823_RAW.cr2\nDSC_4824_RAW.cr2\nDSC_4825_RAW.cr2\nDSC_4826_RAW.cr2",
         ),
@@ -689,7 +740,7 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let field_row = row(ui, root)?;
         let name = child(ui, field_row, WidgetKind::Label, Some(label))?;
         ui.set_size(name, 150, 24)?;
-        let input = child(ui, field_row, WidgetKind::TextInput, Some(value))?;
+        let input = text_input(ui, field_row, Some(value))?;
         ui.set_min_size(input, 520, 26)?;
         ui.set_flex_grow(input, 1.0)?;
     }
@@ -786,7 +837,7 @@ fn scene_calculator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_controls_lab` — catalog, live preview, and inspector.
 fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, TITLE_CONTROLS_LAB, Some((960, 680)))?;
-    let search = child(ui, root, WidgetKind::TextInput, Some(""))?;
+    let search = text_input(ui, root, Some(""))?;
     ui.set_position(search, 20, 20)?;
     ui.set_size(search, 860, 28)?;
     let categories = list(
@@ -852,9 +903,9 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let text_label = child(ui, root, WidgetKind::Label, Some("Preview text:"))?;
     ui.set_position(text_label, 660, 38)?;
     ui.set_size(text_label, 220, 18)?;
-    let text_input = child(ui, root, WidgetKind::TextInput, Some("Preview text"))?;
-    ui.set_position(text_input, 660, 60)?;
-    ui.set_size(text_input, 220, 28)?;
+    let text_field = text_input(ui, root, Some("Preview text"))?;
+    ui.set_position(text_field, 660, 60)?;
+    ui.set_size(text_field, 220, 28)?;
     #[cfg(feature = "widgets-range")]
     {
         let slider = child(ui, root, WidgetKind::Slider, None)?;
@@ -908,11 +959,7 @@ fn scene_process_monitor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_gap(command_row, 8)?;
     let command_label = child(ui, command_row, WidgetKind::Label, Some("Command:"))?;
     ui.set_size(command_label, 80, 24)?;
-    let command = child(
-        ui,
-        command_row,
-        WidgetKind::TextInput,
-        Some("echo line one; sleep 1; echo line two; sleep 1; echo done; echo warning from stderr 1>&2"),
+    let command = text_input(ui, command_row, Some("echo line one; sleep 1; echo line two; sleep 1; echo done; echo warning from stderr 1>&2"),
     )?;
     ui.set_min_size(command, 360, 28)?;
     ui.set_flex_grow(command, 1.0)?;
@@ -943,7 +990,7 @@ out |    Compiling native-gui-mock v1.0.0\n\
 out |    Compiling Native GUI v1.0.0\n\
 out |     Finished dev [unoptimized + debuginfo] target(s) in 1.24s\n\
 out | build finished successfully";
-    let log = child(ui, log_panel, WidgetKind::TextArea, Some(sample))?;
+    let log = text_area(ui, log_panel, Some(sample))?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(0xFF, 0xFF, 0xFF))?;
     Ok(window)
@@ -977,7 +1024,7 @@ fn scene_socket_chat<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(transcript, 480, 320)?;
     ui.set_flex_grow(transcript, 1.0)?;
     let input_row = row(ui, root)?;
-    let input = child(ui, input_row, WidgetKind::TextInput, Some(""))?;
+    let input = text_input(ui, input_row, Some(""))?;
     ui.set_min_size(input, 320, 28)?;
     ui.set_flex_grow(input, 1.0)?;
     let send = child(ui, input_row, WidgetKind::Button, Some("Send"))?;
@@ -1035,11 +1082,7 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_size(speed, 120, 28)?;
         speed
     };
-    let preview = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some("Preview\n\nResize this window: controls keep their natural height while this preview pane grows."),
+    let preview = text_area(ui, root, Some("Preview\n\nResize this window: controls keep their natural height while this preview pane grows."),
     )?;
     ui.set_min_size(preview, 320, 120)?;
     ui.set_flex_grow(preview, 1.0)?;
@@ -1141,7 +1184,7 @@ fn scene_csv_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
     let filters = row(ui, root)?;
     ui.set_container_gap(filters, 8)?;
-    let filter_input = child(ui, filters, WidgetKind::TextInput, Some(""))?;
+    let filter_input = text_input(ui, filters, Some(""))?;
     ui.set_min_size(filter_input, 180, 32)?;
     ui.set_flex_grow(filter_input, 1.0)?;
     for (label, width) in [
@@ -1303,7 +1346,7 @@ fn scene_csv_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
     let inspector_row = row(ui, root)?;
     ui.set_container_gap(inspector_row, 8)?;
-    let inspector = child(ui, inspector_row, WidgetKind::TextInput, Some(""))?;
+    let inspector = text_input(ui, inspector_row, Some(""))?;
     ui.set_min_size(inspector, 200, 32)?;
     ui.set_flex_grow(inspector, 1.0)?;
     for (label, width) in [
@@ -1676,7 +1719,7 @@ fn scene_example_browser<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_gap(sidebar, 10)?;
     ui.set_background_color(sidebar, Color::rgb(22, 27, 34))?;
     child(ui, sidebar, WidgetKind::Label, Some("Search"))?;
-    let search = child(ui, sidebar, WidgetKind::TextInput, Some(""))?;
+    let search = text_input(ui, sidebar, Some(""))?;
     ui.set_size(search, 336, 32)?;
     let chips = row(ui, sidebar)?;
     ui.set_container_gap(chips, 6)?;
@@ -1778,10 +1821,10 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 76, 30)?;
     }
-    let path = child(ui, toolbar, WidgetKind::TextInput, Some("/home/demo"))?;
+    let path = text_input(ui, toolbar, Some("/home/demo"))?;
     ui.set_min_size(path, 300, 30)?;
     ui.set_flex_grow(path, 0.8)?;
-    let filter = child(ui, toolbar, WidgetKind::TextInput, Some("Filter…"))?;
+    let filter = text_input(ui, toolbar, Some("Filter…"))?;
     ui.set_min_size(filter, 120, 30)?;
     ui.set_flex_grow(filter, 0.2)?;
 
@@ -1899,11 +1942,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_min_size(method, 100, 32)?;
         method
     };
-    let url = child(
-        ui,
-        bar,
-        WidgetKind::TextInput,
-        Some("http://127.0.0.1:8080/get"),
+    let url = text_input(ui, bar, Some("http://127.0.0.1:8080/get"),
     )?;
     ui.set_flex_grow(url, 1.0)?;
     ui.set_min_size(url, 380, 32)?;
@@ -1934,9 +1973,9 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("REQUEST — Headers (active tab)"),
     )?;
     let header_row = row(ui, root)?;
-    let name = child(ui, header_row, WidgetKind::TextInput, Some(""))?;
+    let name = text_input(ui, header_row, Some(""))?;
     ui.set_min_size(name, 180, 28)?;
-    let value = child(ui, header_row, WidgetKind::TextInput, Some(""))?;
+    let value = text_input(ui, header_row, Some(""))?;
     ui.set_min_size(value, 280, 28)?;
     ui.set_flex_grow(value, 1.0)?;
     for label in ["Add Header", "Clear"] {
@@ -1946,11 +1985,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let headers = list(ui, root, &["Accept: application/json"])?;
     ui.set_min_size(headers, 840, 110)?;
     child(ui, root, WidgetKind::Label, Some("Request body"))?;
-    let body = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some("{\"name\": \"test\", \"active\": true}"),
+    let body = text_area(ui, root, Some("{\"name\": \"test\", \"active\": true}"),
     )?;
     ui.set_size(body, 856, 80)?;
     child(ui, root, WidgetKind::Label, Some("Collections"))?;
@@ -1965,7 +2000,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(collections, 856, 70)?;
 
     child(ui, root, WidgetKind::Label, Some("RESPONSE — Pretty"))?;
-    let response = child(ui, root, WidgetKind::TextArea, Some("(No response yet)"))?;
+    let response = text_area(ui, root, Some("(No response yet)"))?;
     ui.set_flex_grow(response, 1.0)?;
     ui.set_min_size(response, 856, 120)?;
     Ok(window)
@@ -2025,7 +2060,7 @@ fn scene_job_runner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_container_gap(field_row, 6)?;
         let name = child(ui, field_row, WidgetKind::Label, Some(label))?;
         ui.set_size(name, 150, 26)?;
-        let input = child(ui, field_row, WidgetKind::TextInput, Some(value))?;
+        let input = text_input(ui, field_row, Some(value))?;
         ui.set_flex_grow(input, 1.0)?;
     }
     let editor = row(ui, left)?;
@@ -2060,7 +2095,7 @@ fn scene_job_runner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Status: [⏳ PENDING] | Elapsed: 0.0s"),
     )?;
-    let log = child(ui, right, WidgetKind::TextArea, Some(""))?;
+    let log = text_area(ui, right, Some(""))?;
     ui.set_min_size(log, 380, 370)?;
     ui.set_flex_grow(log, 1.0)?;
     child(ui, root, WidgetKind::Label, Some("Ready."))?;
@@ -2107,7 +2142,7 @@ fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, filters, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 76, 32)?;
     }
-    let filter_input = child(ui, filters, WidgetKind::TextInput, Some(""))?;
+    let filter_input = text_input(ui, filters, Some(""))?;
     ui.set_size(filter_input, 260, 32)?;
     child(ui, root, WidgetKind::Label, Some("LIVE LOG"))?;
     let rows = list(
@@ -2134,11 +2169,7 @@ fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     child(ui, detail_header, WidgetKind::Label, Some("ENTRY DETAILS"))?;
     let copy = child(ui, detail_header, WidgetKind::Button, Some("Copy"))?;
     ui.set_size(copy, 104, 30)?;
-    let detail = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some("seq=1  epoch=1  level=INFO\n[INFO] Cluster manager initialized on leader node 10.0.1.15:9090"),
+    let detail = text_area(ui, root, Some("seq=1  epoch=1  level=INFO\n[INFO] Cluster manager initialized on leader node 10.0.1.15:9090"),
     )?;
     ui.set_size(detail, 936, 140)?;
     child(
@@ -2276,10 +2307,13 @@ Markdown Editor renders your Markdown *live while you type* with real native con
 - [Documentation Links](https://github.com/chrisliebert/native-gui-rs) and image syntax\n\n\
 > \"Cross-platform without compromise: native widgets, zero webview emulation.\"";
     let runs = markdown_editor_sample_runs();
+    #[cfg(feature = "widgets-text")]
     let editor = ui.create_with(WidgetKind::RichText, |spec| {
         spec.text = Some(sample.to_owned());
         spec.rich_text_runs = runs.clone();
     })?;
+    #[cfg(not(feature = "widgets-text"))]
+    let editor = ui.create(WidgetKind::Label, Some(sample))?;
     ui.attach(root, editor)?;
     ui.set_flex_grow(editor, 1.0)?;
     ui.set_min_size(editor, 200, 200)?;
@@ -2378,7 +2412,7 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
     let controls = row(ui, right)?;
     ui.set_container_gap(controls, 8)?;
-    let search = child(ui, controls, WidgetKind::TextInput, Some("Search photos"))?;
+    let search = text_input(ui, controls, Some("Search photos"))?;
     ui.set_min_size(search, 260, 32)?;
     ui.set_flex_grow(search, 1.0)?;
     #[cfg(feature = "widgets-choice")]
@@ -2626,11 +2660,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, modes, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 115, 28)?;
     }
-    let schema = child(
-        ui,
-        left,
-        WidgetKind::TextArea,
-        Some("Table: users\nColumns (6):\n  [0] id : INTEGER (PRIMARY KEY, NOT NULL)\n  [1] username : TEXT (NOT NULL)\n  [2] email : TEXT\n  [3] role : TEXT (customer)\n  [4] avatar : BLOB\n  [5] created_at : TEXT\nReferenced By:\n  orders.user_id -> id\nRow count: 24"),
+    let schema = text_area(ui, left, Some("Table: users\nColumns (6):\n  [0] id : INTEGER (PRIMARY KEY, NOT NULL)\n  [1] username : TEXT (NOT NULL)\n  [2] email : TEXT\n  [3] role : TEXT (customer)\n  [4] avatar : BLOB\n  [5] created_at : TEXT\nReferenced By:\n  orders.user_id -> id\nRow count: 24"),
     )?;
     let _ = ui.set_monospace(schema, true);
     ui.set_position(schema, 0, 204)?;
@@ -2649,11 +2679,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_flex_grow(right, 0.72)?;
     ui.set_container_gap(right, 6)?;
     child(ui, right, WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
-    let query = child(
-        ui,
-        right,
-        WidgetKind::TextArea,
-        Some("SELECT * FROM users;"),
+    let query = text_area(ui, right, Some("SELECT * FROM users;"),
     )?;
     let _ = ui.set_monospace(query, true);
     ui.set_min_size(query, 520, 70)?;
@@ -3046,11 +3072,7 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_flex_grow(right, 0.45)?;
     ui.set_container_gap(right, 6)?;
     child(ui, right, WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
-    let query = child(
-        ui,
-        right,
-        WidgetKind::TextArea,
-        Some("SELECT * FROM users;"),
+    let query = text_area(ui, right, Some("SELECT * FROM users;"),
     )?;
     let _ = ui.set_monospace(query, true);
     ui.set_min_size(query, 480, 70)?;
@@ -3165,7 +3187,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 - **Windows** — real Win32 controls via `windows-rs`\n\
 - **Linux** — real GTK4 controls via `gtk4-rs`\n\
 - **macOS** — real Cocoa controls via the AppKit bridge";
-    let area = child(ui, root, WidgetKind::TextArea, Some(readme))?;
+    let area = text_area(ui, root, Some(readme))?;
     ui.set_size(area, 584, 360)?;
     ui.set_flex_grow(area, 1.0)?;
     let status = child(
@@ -3201,7 +3223,7 @@ fn scene_todo_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let add_row = row(ui, root)?;
     ui.set_min_size(add_row, 0, 36)?;
     ui.set_container_gap(add_row, 12)?;
-    let input = child(ui, add_row, WidgetKind::TextInput, Some(""))?;
+    let input = text_input(ui, add_row, Some(""))?;
     ui.set_flex_grow(input, 1.0)?;
     let add = child(ui, add_row, WidgetKind::Button, Some("Add Task"))?;
     ui.set_size(add, 110, 32)?;
@@ -3270,14 +3292,10 @@ fn scene_wizard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(details, 0, 300)?;
     ui.set_flex_grow(details, 1.0)?;
     child(ui, details, WidgetKind::Label, Some("Name"))?;
-    let name = child(ui, details, WidgetKind::TextInput, Some("Jane Doe"))?;
+    let name = text_input(ui, details, Some("Jane Doe"))?;
     ui.set_min_size(name, 320, 28)?;
     child(ui, details, WidgetKind::Label, Some("Email"))?;
-    let email = child(
-        ui,
-        details,
-        WidgetKind::TextInput,
-        Some("jane.doe@example.com"),
+    let email = text_input(ui, details, Some("jane.doe@example.com"),
     )?;
     ui.set_min_size(email, 320, 28)?;
     let nav = row(ui, root)?;
@@ -3441,7 +3459,7 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Select a node in the widget tree"),
     )?;
-    let inspector_input = child(ui, center, WidgetKind::TextInput, Some(""))?;
+    let inspector_input = text_input(ui, center, Some(""))?;
     ui.set_min_size(inspector_input, 300, 28)?;
     let inspector_actions = row(ui, center)?;
     ui.set_container_gap(inspector_actions, 8)?;
@@ -3471,7 +3489,7 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     let label = ui.create(WidgetKind::Label, Some("All abstract widgets"))?;
     let button = ui.create(WidgetKind::Button, Some("Button"))?;
-    let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
+    let text_area = create_text_area(ui, Some("Text area\nmultiline"))?;
     #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
     #[cfg(feature = "widgets-choice")]
@@ -3515,7 +3533,7 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let name_label = child(ui, root, WidgetKind::Label, Some("User name"))?;
     ui.set_position(name_label, 20, 48)?;
     ui.set_min_size(name_label, 120, 20)?;
-    let name_input = child(ui, root, WidgetKind::TextInput, Some("Ada Lovelace"))?;
+    let name_input = text_input(ui, root, Some("Ada Lovelace"))?;
     ui.set_position(name_input, 150, 46)?;
     ui.set_min_size(name_input, 320, 26)?;
 
@@ -3745,11 +3763,7 @@ fn scene_background_tasks<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(history, 304, 120)?;
     ui.set_flex_grow(history, 0.6)?;
 
-    let log = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some("Select a job and press Start."),
+    let log = text_area(ui, root, Some("Select a job and press Start."),
     )?;
     ui.set_position(log, 16, 324)?;
     ui.set_min_size(log, 620, 122)?;
@@ -3775,17 +3789,17 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
     #[cfg(not(feature = "widgets-pickers"))]
     {
-        let date = child(ui, root, WidgetKind::TextInput, Some("2026-09-15"))?;
+        let date = text_input(ui, root, Some("2026-09-15"))?;
         ui.set_position(date, 20, 20)?;
         ui.set_size(date, 160, 28)?;
         ui.set_min_size(date, 160, 28)?;
     }
 
-    let title = child(ui, root, WidgetKind::TextInput, Some("Appointment title"))?;
+    let title = text_input(ui, root, Some("Appointment title"))?;
     ui.set_position(title, 200, 20)?;
     ui.set_size(title, 400, 28)?;
     ui.set_min_size(title, 400, 28)?;
-    let notes = child(ui, root, WidgetKind::TextInput, Some("Notes"))?;
+    let notes = text_input(ui, root, Some("Notes"))?;
     ui.set_position(notes, 20, 60)?;
     ui.set_size(notes, 580, 28)?;
     ui.set_min_size(notes, 580, 28)?;
@@ -3833,11 +3847,7 @@ fn scene_declarative_demo<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let button = child(ui, root, WidgetKind::Button, Some("Increment Counter"))?;
     ui.set_size(button, 200, 36)?;
     child(ui, root, WidgetKind::Label, Some("Counter: 0"))?;
-    let area = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some(
+    let area = text_area(ui, root, Some(
             "Resizable declarative content area\nThe button and labels keep natural height; this pane grows with the window.",
         ),
     )?;
@@ -3857,11 +3867,7 @@ fn scene_download_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let url_row = row(ui, root)?;
     let url_label = child(ui, url_row, WidgetKind::Label, Some("URL:"))?;
     ui.set_size(url_label, 60, 22)?;
-    let url_input = child(
-        ui,
-        url_row,
-        WidgetKind::TextInput,
-        Some("http://127.0.0.1:8080/payload-1.bin"),
+    let url_input = text_input(ui, url_row, Some("http://127.0.0.1:8080/payload-1.bin"),
     )?;
     ui.set_min_size(url_input, 320, 28)?;
     ui.set_flex_grow(url_input, 1.0)?;
@@ -3916,11 +3922,7 @@ fn scene_event_dispatch<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_container_padding(root, 18)?;
     ui.set_container_gap(root, 12)?;
-    let input = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some("type here\nsecond line"),
+    let input = text_area(ui, root, Some("type here\nsecond line"),
     )?;
     ui.set_flex_grow(input, 1.0)?;
     let controls = row(ui, root)?;
@@ -3950,7 +3952,7 @@ fn scene_folder_watcher<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Watching: target/folder-watcher-demo"),
     )?;
-    let log = child(ui, root, WidgetKind::TextArea, None)?;
+    let log = text_area(ui, root, None)?;
     ui.set_min_size(log, 480, 260)?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(245, 248, 252))?;
@@ -3975,7 +3977,7 @@ fn scene_form_validation<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("[!] Error: Please correct 2 highlighted issues before submitting."),
     )?;
     child(ui, root, WidgetKind::Label, Some("User Name: *"))?;
-    child(ui, root, WidgetKind::TextInput, Some("usr"))?;
+    text_input(ui, root, Some("usr"))?;
     child(
         ui,
         root,
@@ -3983,7 +3985,7 @@ fn scene_form_validation<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("x Name must be at least 4 characters long"),
     )?;
     child(ui, root, WidgetKind::Label, Some("Email Address: *"))?;
-    child(ui, root, WidgetKind::TextInput, Some("developer@"))?;
+    text_input(ui, root, Some("developer@"))?;
     child(
         ui,
         root,
@@ -4057,9 +4059,10 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let message_label = child(ui, root, WidgetKind::Label, Some("Message"))?;
     ui.set_position(message_label, 20, 52)?;
     ui.set_size(message_label, 100, 20)?;
-    let input = child(ui, root, WidgetKind::TextInput, Some(""))?;
+    let input = text_input(ui, root, Some(""))?;
     ui.set_position(input, 130, 50)?;
     ui.set_size(input, 440, 26)?;
+    #[cfg(feature = "widgets-text")]
     ui.set_placeholder_text(input, "Type message here...")?;
     let clear = child(ui, root, WidgetKind::Button, Some("Clear log"))?;
     ui.set_position(clear, 600, 48)?;
@@ -4109,11 +4112,7 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(log, 760, 110)?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(245, 248, 252))?;
-    let detail = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some(
+    let detail = text_area(ui, root, Some(
             "Resizable event detail panel\nType in the message field: the compact list above keeps the newest events, while this flexible pane proves the keyboard demo owns the extra window space.",
         ),
     )?;
@@ -4166,11 +4165,7 @@ fn scene_menu_example<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 6)?;
-    let area = child(
-        ui,
-        root,
-        WidgetKind::TextArea,
-        Some(
+    let area = text_area(ui, root, Some(
             "Menu structure\n\nHelp\n  About  (Ctrl+A)\n  Help Topics  (Ctrl+Shift+H)\n\nFile\n  Quit  (Ctrl+Q)",
         ),
     )?;
@@ -4203,7 +4198,8 @@ fn scene_multi_select_dropdown<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId
     // 1. Primary input row
     let input_row = row(ui, root)?;
     ui.set_container_gap(input_row, 4)?;
-    let search_input = child(ui, input_row, WidgetKind::TextInput, Some(""))?;
+    let search_input = text_input(ui, input_row, Some(""))?;
+    #[cfg(feature = "widgets-text")]
     ui.set_placeholder_text(search_input, "Type options (e.g. Zig, Go)...")?;
     ui.set_size(search_input, 280, 28)?;
     ui.set_flex_grow(search_input, 1.0)?;
@@ -4226,7 +4222,8 @@ fn scene_multi_select_dropdown<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId
     ui.set_container_gap(search_row, 4)?;
     let find_lbl = child(ui, search_row, WidgetKind::Label, Some("Find:"))?;
     ui.set_size(find_lbl, 40, 24)?;
-    let filter_input = child(ui, search_row, WidgetKind::TextInput, Some(""))?;
+    let filter_input = text_input(ui, search_row, Some(""))?;
+    #[cfg(feature = "widgets-text")]
     ui.set_placeholder_text(filter_input, "Type to filter list...")?;
     ui.set_size(filter_input, 260, 24)?;
     ui.set_flex_grow(filter_input, 1.0)?;
@@ -4420,13 +4417,13 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let name_label = child(ui, root, WidgetKind::Label, Some("Full name"))?;
     ui.set_position(name_label, 20, 52)?;
     ui.set_min_size(name_label, 110, 20)?;
-    let name = child(ui, root, WidgetKind::TextInput, Some("Ada Lovelace"))?;
+    let name = text_input(ui, root, Some("Ada Lovelace"))?;
     ui.set_position(name, 140, 50)?;
     ui.set_min_size(name, 280, 26)?;
     let email_label = child(ui, root, WidgetKind::Label, Some("Email"))?;
     ui.set_position(email_label, 20, 88)?;
     ui.set_min_size(email_label, 110, 20)?;
-    let email = child(ui, root, WidgetKind::TextInput, Some("ada@example.com"))?;
+    let email = text_input(ui, root, Some("ada@example.com"))?;
     ui.set_position(email, 140, 86)?;
     ui.set_min_size(email, 280, 26)?;
     let (newsletter_row, _) = checkbox_row(ui, root, "Send release notes", true)?;
@@ -4631,7 +4628,7 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     let label = ui.create(WidgetKind::Label, Some("Label"))?;
     let button = ui.create(WidgetKind::Button, Some("Button"))?;
-    let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
+    let text_area = create_text_area(ui, Some("Text area\nmultiline"))?;
     #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
     #[cfg(feature = "widgets-choice")]
@@ -4853,9 +4850,7 @@ fn scene_container_scroll<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(scrollable, 640, 360)?;
     ui.set_flex_grow(scrollable, 1.0)?;
     ui.set_container_scroll(scrollable, true, true)?;
-    let large_entry = ui.create(
-        WidgetKind::TextArea,
-        Some("This oversized text area demonstrates vertical and horizontal scrolling inside the container.\n\nLine 2: more content\nLine 3: even more content\nLine 4: keep scrolling..."),
+    let large_entry = create_text_area(ui, Some("This oversized text area demonstrates vertical and horizontal scrolling inside the container.\n\nLine 2: more content\nLine 3: even more content\nLine 4: keep scrolling..."),
     )?;
     ui.set_size(large_entry, 1200, 900)?;
     attach(ui, window, root)?;
@@ -4881,7 +4876,7 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
         spec.toolbar_items = data_grid_toolbar_items();
     })?;
-    let filter = ui.create(WidgetKind::TextInput, None)?;
+    let filter = create_text_input(ui, None)?;
     attach(ui, window, container)?;
     attach(ui, container, toolbar_row)?;
     attach(ui, toolbar_row, filter)?;
@@ -5074,9 +5069,22 @@ fn scene_link_label<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_link_label").unwrap(),
         Some((360, 140)),
     )?;
-    let link = ui.create(WidgetKind::LinkLabel, Some("Open project docs"))?;
-    ui.set_link_url(link, "https://example.com/docs")?;
-    attach(ui, container, link)?;
+    #[cfg(feature = "widgets-text")]
+    {
+        let link = ui.create(WidgetKind::LinkLabel, Some("Open project docs"))?;
+        ui.set_link_url(link, "https://example.com/docs")?;
+        attach(ui, container, link)?;
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[LinkLabel widget requires the widgets-text feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -5383,20 +5391,36 @@ fn scene_text_area<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_padding(container, 16)?;
     ui.set_flex_grow(container, 1.0)?;
-    let text_area = ui.create(
-        WidgetKind::TextArea,
-        Some("Type multiple lines here...\nLine 2\nLine 3"),
-    )?;
-    ui.set_min_size(text_area, 480, 220)?;
-    ui.set_flex_grow(text_area, 1.0)?;
     attach(ui, window, container)?;
-    attach(ui, container, text_area)?;
+    #[cfg(feature = "widgets-text")]
+    {
+        let text_area = ui.create(
+            WidgetKind::TextArea,
+            Some("Type multiple lines here...\nLine 2\nLine 3"),
+        )?;
+        ui.set_min_size(text_area, 480, 220)?;
+        ui.set_flex_grow(text_area, 1.0)?;
+        attach(ui, container, text_area)?;
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[TextArea widget requires the widgets-text feature]"),
+        )?;
+        ui.set_min_size(placeholder, 480, 220)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
 fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     // Mirrors apps/native-gui-examples/examples/gui_widget_text_input.rs
     // (CompletionDemo::build): same title, sizes, labels, and event-log shell.
+    #[cfg(feature = "widgets-text")]
     const COMMANDS: [&str; 30] = [
         "add",
         "attach",
@@ -5429,6 +5453,7 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         "undo",
         "zoom",
     ];
+    #[cfg(feature = "widgets-text")]
     const GUARD_IDLE: &str =
         "IME guard: idle — while a composition starts, Enter/Escape stay with the composition.";
     let window = window(ui, title_for("gui_widget_text_input").unwrap())?;
@@ -5438,64 +5463,77 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
     attach(ui, window, root)?;
-    let intro = ui.create(
-        WidgetKind::Label,
-        Some(
-            "Type a command prefix — the field suggests matching commands. Up/Down selects, Enter commits, Escape dismisses.",
-        ),
-    )?;
-    attach(ui, root, intro)?;
-    ui.set_min_size(intro, 0, 44)?;
-    let input = ui.create(WidgetKind::TextInput, Some(""))?;
-    attach(ui, root, input)?;
-    ui.set_min_size(input, 360, 28)?;
-    let items: Vec<String> = COMMANDS
-        .iter()
-        .map(|command| (*command).to_owned())
-        .collect();
-    let completion_available = match ui.set_text_completion_items(input, &items) {
-        Ok(()) => true,
-        Err(native_gui_core::GuiError::UnsupportedCapability(ref cap))
-            if cap == "text_completion" =>
-        {
-            false
-        }
-        Err(error) => return Err(error),
-    };
-    let status = ui.create(
-        WidgetKind::Label,
-        Some("Value \"\" — 30 commands configured; type a prefix to filter"),
-    )?;
-    attach(ui, root, status)?;
-    let contract = ui.create(
-        WidgetKind::Label,
-        Some(
-            "A commit is a notification, not a model write: the accepted text is applied by the app through Ui::set_text.",
-        ),
-    )?;
-    attach(ui, root, contract)?;
-    let log_label = ui.create(WidgetKind::Label, Some("Event log:"))?;
-    attach(ui, root, log_label)?;
-    let log_msg = if completion_available {
-        "ready     completion attached with 30 commands"
-    } else {
-        "ready     completion popup unavailable on this backend; the field stays usable"
-    };
-    let log = ui.create(WidgetKind::TextArea, Some(log_msg))?;
-    attach(ui, root, log)?;
-    ui.set_min_size(log, 480, 260)?;
-    ui.set_flex_grow(log, 1.0)?;
-    let row = ui.create(WidgetKind::Container, None)?;
-    ui.set_container_direction(row, ContainerDirection::Horizontal)?;
-    ui.set_container_gap(row, 10)?;
-    attach(ui, root, row)?;
-    let reset = ui.create(WidgetKind::Button, Some("Reset field"))?;
-    attach(ui, row, reset)?;
-    let focus = ui.create(WidgetKind::Button, Some("Focus input"))?;
-    attach(ui, row, focus)?;
-    let guard = ui.create(WidgetKind::Label, Some(GUARD_IDLE))?;
-    attach(ui, root, guard)?;
-    ui.set_min_size(guard, 0, 44)?;
+    #[cfg(feature = "widgets-text")]
+    {
+        let intro = ui.create(
+            WidgetKind::Label,
+            Some(
+                "Type a command prefix — the field suggests matching commands. Up/Down selects, Enter commits, Escape dismisses.",
+            ),
+        )?;
+        attach(ui, root, intro)?;
+        ui.set_min_size(intro, 0, 44)?;
+        let input = ui.create(WidgetKind::TextInput, Some(""))?;
+        attach(ui, root, input)?;
+        ui.set_min_size(input, 360, 28)?;
+        let items: Vec<String> = COMMANDS
+            .iter()
+            .map(|command| (*command).to_owned())
+            .collect();
+        let completion_available = match ui.set_text_completion_items(input, &items) {
+            Ok(()) => true,
+            Err(native_gui_core::GuiError::UnsupportedCapability(ref cap))
+                if cap == "text_completion" =>
+            {
+                false
+            }
+            Err(error) => return Err(error),
+        };
+        let status = ui.create(
+            WidgetKind::Label,
+            Some("Value \"\" — 30 commands configured; type a prefix to filter"),
+        )?;
+        attach(ui, root, status)?;
+        let contract = ui.create(
+            WidgetKind::Label,
+            Some(
+                "A commit is a notification, not a model write: the accepted text is applied by the app through Ui::set_text.",
+            ),
+        )?;
+        attach(ui, root, contract)?;
+        let log_label = ui.create(WidgetKind::Label, Some("Event log:"))?;
+        attach(ui, root, log_label)?;
+        let log_msg = if completion_available {
+            "ready     completion attached with 30 commands"
+        } else {
+            "ready     completion popup unavailable on this backend; the field stays usable"
+        };
+        let log = ui.create(WidgetKind::TextArea, Some(log_msg))?;
+        attach(ui, root, log)?;
+        ui.set_min_size(log, 480, 260)?;
+        ui.set_flex_grow(log, 1.0)?;
+        let row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(row, 10)?;
+        attach(ui, root, row)?;
+        let reset = ui.create(WidgetKind::Button, Some("Reset field"))?;
+        attach(ui, row, reset)?;
+        let focus = ui.create(WidgetKind::Button, Some("Focus input"))?;
+        attach(ui, row, focus)?;
+        let guard = ui.create(WidgetKind::Label, Some(GUARD_IDLE))?;
+        attach(ui, root, guard)?;
+        ui.set_min_size(guard, 0, 44)?;
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        let placeholder = child(
+            ui,
+            root,
+            WidgetKind::Label,
+            Some("[TextInput widget requires the widgets-text feature]"),
+        )?;
+        attach(ui, root, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -5511,7 +5549,9 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Body text follows the theme foreground color."),
     )?;
+    #[cfg(feature = "widgets-text")]
     let input = ui.create(WidgetKind::TextInput, Some("Themed text input"))?;
+    #[cfg(feature = "widgets-text")]
     let area = ui.create(WidgetKind::TextArea, Some("Multiline themed text area"))?;
     #[cfg(feature = "widgets-choice")]
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
@@ -5528,7 +5568,9 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, root, status)?;
     attach(ui, root, heading)?;
     attach(ui, root, body)?;
+    #[cfg(feature = "widgets-text")]
     attach(ui, root, input)?;
+    #[cfg(feature = "widgets-text")]
     attach(ui, root, area)?;
     #[cfg(feature = "widgets-choice")]
     attach(ui, root, checkbox)?;
@@ -5538,9 +5580,12 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, root, progress)?;
     attach(ui, root, panel)?;
     attach(ui, root, toggle)?;
-    ui.set_min_size(input, 280, 32)?;
-    ui.set_min_size(area, 280, 120)?;
-    ui.set_flex_grow(area, 1.0)?;
+    #[cfg(feature = "widgets-text")]
+    {
+        ui.set_min_size(input, 280, 32)?;
+        ui.set_min_size(area, 280, 120)?;
+        ui.set_flex_grow(area, 1.0)?;
+    }
     ui.set_min_size(panel, 0, 40)?;
     ui.set_theme_override(body, ThemeOverride::Foreground(Theme::dark().colors.accent))?;
     ui.set_theme_override(heading, ThemeOverride::FontSize(20.0))?;
