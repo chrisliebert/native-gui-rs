@@ -1,11 +1,16 @@
 //! Choice-family renderers: Checkbox, RadioButton, ComboBox, and Tabs.
 
+#[cfg(any(feature = "widgets-choice", feature = "widgets-chrome"))]
 use native_gui_core::{LabelAlignment, WidgetSpec};
 
+#[cfg(feature = "widgets-choice")]
 use crate::grid::CellStyle;
 #[cfg(feature = "widgets-choice")]
 use crate::render::fit;
-use crate::render::{Painter, Rect, MUTED_FG};
+#[cfg(feature = "widgets-choice")]
+use crate::render::MUTED_FG;
+#[cfg(any(feature = "widgets-choice", feature = "widgets-chrome"))]
+use crate::render::{Painter, Rect};
 
 /// Draws a `Checkbox` as `[x] label`.
 #[cfg(feature = "widgets-choice")]
