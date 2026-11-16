@@ -31,8 +31,10 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::tray::{TrayIconId, TrayIconSpec};
+#[cfg(feature = "widgets-data")]
+use crate::widgets::diff_rows;
 use crate::widgets::{
-    diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
+    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
     ClipboardImage, Color, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
     GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
     RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
@@ -4005,6 +4007,7 @@ impl<B: Backend> Ui<B> {
     ///
     /// Non-breaking: grids that never call this keep the raw
     /// [`Self::set_data_grid_rows`] behaviour.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_columns(
         &mut self,
         widget_id: WidgetId,
@@ -4036,6 +4039,7 @@ impl<B: Backend> Ui<B> {
 
     /// Sets a `DataGrid`'s data rows (0-based), rendering the header from
     /// [`Self::set_data_grid_columns`] above them when columns are declared.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_data_rows(
         &mut self,
         widget_id: WidgetId,
@@ -4054,6 +4058,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// The declared columns of a `DataGrid` (empty when none).
+    #[cfg(feature = "widgets-data")]
     pub fn data_grid_columns(&self, widget_id: WidgetId) -> &[ColumnSpec] {
         self.data_grid_columns
             .get(&widget_id)
@@ -4065,6 +4070,7 @@ impl<B: Backend> Ui<B> {
     /// `GridCellClicked`, `GridSelectionChanged` or `Activated`) to a 0-based
     /// data row: `None` for the header row. Without declared columns the raw
     /// row is returned unchanged.
+    #[cfg(feature = "widgets-data")]
     pub fn data_grid_data_row(&self, widget_id: WidgetId, raw_row: usize) -> Option<usize> {
         if self.data_grid_columns.contains_key(&widget_id) {
             raw_row.checked_sub(1)
@@ -4076,6 +4082,7 @@ impl<B: Backend> Ui<B> {
     /// Highlights one whole data row (0-based; header-aware) or clears the
     /// highlight with `None` - the one-call form of building a
     /// `(row, col)` list for [`Self::set_data_grid_selection`].
+    #[cfg(feature = "widgets-data")]
     pub fn select_data_grid_row(
         &mut self,
         widget_id: WidgetId,
@@ -4101,6 +4108,7 @@ impl<B: Backend> Ui<B> {
 
     /// Installs an already-shared row matrix on the spec and the backend
     /// (B-870), skipping the second copy a `&[Vec<String>]` round-trip costs.
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_rows_shared(
         &mut self,
         widget_id: WidgetId,
@@ -4119,6 +4127,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets a virtual data model for a data grid widget.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
@@ -4130,6 +4139,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets the height of a specific row in a data grid widget.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_row_height(
         &mut self,
         widget_id: WidgetId,
@@ -4143,6 +4153,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets the width of a specific column in a data grid widget.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
@@ -4155,6 +4166,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets the number of frozen rows and columns in a data grid widget.
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_frozen_panes(
         &mut self,
         widget_id: WidgetId,
@@ -4167,6 +4179,7 @@ impl<B: Backend> Ui<B> {
             .set_data_grid_frozen_panes(widget_id, rows, cols)
     }
 
+    #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_selection(
         &mut self,
         widget_id: WidgetId,
@@ -4177,6 +4190,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets hierarchical items for a tree view widget.
+    #[cfg(feature = "widgets-data")]
     pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::TreeItems)?;
         let previous = spec.tree_items.clone();
@@ -4365,7 +4379,9 @@ impl<B: Backend> Ui<B> {
         spec.ensure_property(WidgetProperty::CopyToClipboard)?;
 
         let content = match spec.kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList | WidgetKind::ListView => spec.data_list_items.join("\n"),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
             WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::Label => {
                 spec.text.clone().unwrap_or_default()
@@ -4394,10 +4410,12 @@ impl<B: Backend> Ui<B> {
         let kind = spec.kind;
 
         match kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList | WidgetKind::ListView => {
                 let items = parse_data_list_items(&clipboard);
                 self.set_data_list_items(widget_id, &items)
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 let rows = parse_data_grid_rows(&clipboard);
                 self.set_data_grid_rows(widget_id, &rows)
@@ -7736,6 +7754,7 @@ impl<B: Backend> Ui<B> {
     }
 }
 
+#[cfg(feature = "widgets-data")]
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
     rows.iter()
         .map(|row| row.join("\t"))
@@ -7743,6 +7762,7 @@ fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
         .join("\n")
 }
 
+#[cfg(feature = "widgets-data")]
 fn parse_data_list_items(content: &str) -> Vec<String> {
     content
         .lines()
@@ -7752,6 +7772,7 @@ fn parse_data_list_items(content: &str) -> Vec<String> {
         .collect()
 }
 
+#[cfg(feature = "widgets-data")]
 fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
     content
         .lines()
