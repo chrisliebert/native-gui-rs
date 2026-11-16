@@ -54,19 +54,9 @@ OVERLAY_DIR = "private/go-live/overlays"
 
 # Phase 1: everything that must leave the public surface, and where it goes in the monorepo.
 PRIVATE_MOVES = (
-    ("book", "private/book"),
     ("docs/defense", "private/defense"),
-    ("docs/business", "private/business"),
     ("docs/marketing", "private/marketing"),
-    ("docs/customer-validation.md", "private/business/customer-validation.md"),
     ("blog", "private/blog"),
-    ("scripts/check_book.py", "private/scripts/check_book.py"),
-    ("scripts/check_book_samples.py", "private/scripts/check_book_samples.py"),
-    ("scripts/check_book_samples_test.py", "private/scripts/check_book_samples_test.py"),
-    ("scripts/generate_audiobook.py", "private/scripts/generate_audiobook.py"),
-    ("scripts/generate_audiobook_test.py", "private/scripts/generate_audiobook_test.py"),
-    ("scripts/analyze_audiobook.py", "private/scripts/analyze_audiobook.py"),
-    ("scripts/analyze_audiobook_test.py", "private/scripts/analyze_audiobook_test.py"),
 )
 
 LAB_ONLY_SKILLS = ("phd-review", "dev-cycle", "dispatch-wave", "gallery-review", "go-live")
@@ -529,7 +519,7 @@ def self_test() -> int:
         (root / "docs/backlog.md").write_text("| B-001 | dissertation |\n")
         (root / "README.md").write_text("Run the dev-cycle skill; see docs/backlog.md.\n")
         (root / ".github/workflows").mkdir(parents=True)
-        (root / ".github/workflows/ci.yml").write_text("run: python3 scripts/check_book.py\n")
+        (root / ".github/workflows/ci.yml").write_text("run: test docs/defense/\n")
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
 
@@ -544,7 +534,7 @@ def self_test() -> int:
 
         q = phase_quarantine(root, files)
         expect(q[0]["ok"] is False and "docs/defense" in q[0]["files"], "quarantine should flag docs/defense")
-        expect(q[1]["ok"] is False, "CI reference to check_book.py should be flagged")
+        expect(q[1]["ok"] is False, "CI reference to docs/defense should be flagged")
 
         export_map = {"repos": {
             "native-gui": ["crates/", "README.md", "docs/guide.md", ".github/"],

@@ -104,7 +104,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` is evaluated below across all four 
 
 ## 6. Documentation & Developer Experience Posture
 
-- **The Native Contract**: Comprehensive mdBook documentation in `book/` covering architecture, internals, and platform deep dives.
+- **The Native Contract**: Comprehensive documentation maintained in the dedicated documentation repository `the-native-contract` covering architecture, internals, and platform deep dives.
 - **Developer Recipes**: Task-oriented guides in `docs/guides/` covering bootstrapping, event routing, dialogs, theming, and window state persistence.
 - **Claim-to-Evidence Ledger**: Strict verification mapping in `docs/quality/claim-evidence-ledger.md` validated by `scripts/check_claims.py`.
 

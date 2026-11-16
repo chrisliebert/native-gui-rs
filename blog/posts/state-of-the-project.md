@@ -92,14 +92,9 @@ Key testing policies:
 2. **Win32 test serialization:** To eliminate window station collisions during parallel test execution, native Win32 tests acquire a module-wide synchronization guard (`native_test_guard`), allowing headless tests to run in parallel while Win32 native tests run deterministically.
 3. **Automated visual regression diffing:** Visual regression baselines and CI enforcement (B-429 / B-329) are active. `scripts/visual_regression.py` enforces 64-bit pHash-DCT and exact dimension baselines in CI against committed PNG baselines.
 
-### The Book: A Living Specification
+### The Architectural Specification
 
-Alongside the code, we maintain *The Native Contract*, a 35-chapter technical book (~73,000 words). It details architectural decisions, pitfall guides, and complete case studies (a file manager, photo viewer, paint application, CSV editor, and visual UI designer).
-
-The manuscript is tested by automated tooling:
-- `scripts/check_book.py` verifies cross-references, image links, table structures, and page metrics.
-- `scripts/check_book_samples.py` validates code listings against repository code.
-- `book/meta/SOURCES.md` maps chapters to source files, flagging chapters for updates whenever underlying code changes.
+Alongside the code, the architectural specification (*The Native Contract*) is maintained in its dedicated repository, detailing architectural decisions, pitfall guides, and complete case studies (a file manager, photo viewer, paint application, CSV editor, and visual UI designer).
 
 ### Safety: Strict FFI Quarantine
 
@@ -136,7 +131,7 @@ Evaluate `native-gui` through its concrete verification artifacts:
 
 1. **Inspect the Testing Matrix:** Read [`docs/quality/testing-matrix.md`](../../docs/quality/testing-matrix.md) to review our L0 through L4 verification taxonomy across all platforms.
 2. **Review the Benchmarks:** Examine [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) and [`docs/benchmarks/benchmark-results.md`](../../docs/benchmarks/benchmark-results.md) for hardware protocols, reproduction commands, and memory disambiguation.
-3. **Read the Architecture:** Browse [*The Native Contract*](../../book/README.md) to inspect our design decisions, error handling conventions, and platform boundary contracts.
+3. **Read the Architecture:** Browse [`docs/architecture/`](../../docs/architecture/) to inspect our design decisions, error handling conventions, and platform boundary contracts.
 4. **Try the Starter Template:** Clone the repository and inspect `starter-template/`, which demonstrates the minimal setup required for a production binary.
 
 To verify the library on your own machine:

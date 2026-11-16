@@ -24,4 +24,4 @@ SOFTWARE.
 
 ### Exclusions from MIT License
 
-The technical book "The Native Contract" (located in the `book/` directory) is a commercial, proprietary publication and is NOT licensed under this MIT License. All rights to the book are reserved by Chris Liebert. This MIT License applies solely to the Native GUI software, crates, tools, examples, and library API documentation.
+The separately published technical book "The Native Contract" is a commercial, proprietary publication and is NOT licensed under this MIT License. All rights to the book are reserved by Chris Liebert. This MIT License applies solely to the Native GUI software, crates, tools, examples, and library API documentation in this repository.

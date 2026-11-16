@@ -151,4 +151,4 @@ Run the example headlessly on any platform using the Mock backend:
 cargo run -p native-gui-examples --example gui_widget_button
 ```
 
-To create a new project, copy the `starter-template/` directory, which provides a turnkey `main.rs` using `app::run` with automatic fallback to `MockBackend` when building without native OS flags. For an architectural deep-dive, read *The Native Contract* in the `book/` directory of the repository, or consult the practical guides in `docs/guides/tutorial.md` and `docs/guides/cookbook.md`.
+To create a new project, copy the `starter-template/` directory, which provides a turnkey `main.rs` using `app::run` with automatic fallback to `MockBackend` when building without native OS flags. For practical walk-throughs, consult the guides in `docs/guides/tutorial.md` and `docs/guides/cookbook.md`.

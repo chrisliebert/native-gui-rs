@@ -163,7 +163,7 @@ data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
 `check_examples_win32`, `check_tests_win32`, `e2e_lib_tests`,
 `e2e_reference_suites`, `e2e_examples_check`, `gtk_lib_check`,
 `gtk_examples_check`, `gtk_e2e_contract`, `cocoa_cross_check`, `clippy`,
-`fmt_check`, `mcp_tests`, `mcp_stdio_smoke`, `book_check`, `book_samples_check`,
+`fmt_check`, `mcp_tests`, `mcp_stdio_smoke`,
 `backlog_check`, `example_coverage`, `dx_metrics`, `hygiene_all`, and `gallery_verify` — plus
 two dynamic families that are validated against the checkout before they
 resolve: `example_run:<mock_name>` (the example file must exist) and
@@ -218,8 +218,7 @@ runnable lane. Shared example cores and facade/app integration tests also
 add `check_tests_win32`. Retired repository-root `src/`, `examples/` and
 `tests/` paths do not dispatch crate/app lanes or act as fallback resources.
 `docs/backlog.md` adds
-`backlog_check`; `docs/screenshots/` adds `gallery_verify`; `book/` adds
-`book_check`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
+`backlog_check`; `docs/screenshots/` adds `gallery_verify`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
 stdio smoke test); the skill trees
 (`.agents/skills/`, `.github/skills/`) add the `script_test:check_skill_parity`
 lane; `AGENTS.md` and `.github/agents/`/`.github/instructions/` add

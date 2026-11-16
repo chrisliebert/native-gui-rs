@@ -67,8 +67,7 @@ executable skill, state detector, and affected supporting documents in the same 
 **Planning baseline (2026-10-05):** Phase 1 was not started at document creation. This is
 historical context, not live status; detect the current state with the script before
 acting. At that baseline, no `private/` directory existed;
-`book/`, `docs/defense/`, `docs/business/`, `docs/marketing/`, `blog/`, and the
-book/audiobook scripts are all still at the repo root. The `go-live` skill's Phase 1
+`docs/defense/`, `docs/marketing/`, and `blog/` were at the repo root. The `go-live` skill's Phase 1
 runbook is the first executable chunk.
 
 ## How to drive this
