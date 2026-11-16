@@ -1500,10 +1500,11 @@ impl Backend for WebBackend {
             | WidgetKind::Container
             | WidgetKind::Label
             | WidgetKind::Button
-            | WidgetKind::TextInput
+            | WidgetKind::Toolbar => {}
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::LinkLabel
-            | WidgetKind::Toolbar
             | WidgetKind::RichText => {}
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog
@@ -1668,6 +1669,7 @@ impl Backend for WebBackend {
                 self.closures.entry(spec.id).or_default().push(closure);
                 html_el
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => {
                 let el = document.create_element("input").map_err(|e| {
                     GuiError::Backend(format!("create_element input failed: {:?}", e))
@@ -1703,6 +1705,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => {
                 let el = document.create_element("textarea").map_err(|e| {
                     GuiError::Backend(format!("create_element textarea failed: {:?}", e))
@@ -1999,6 +2002,7 @@ impl Backend for WebBackend {
                 let _ = style.set_property("box-sizing", "border-box");
                 html_el
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 let el = document
                     .create_element("a")
@@ -2589,6 +2593,7 @@ impl Backend for WebBackend {
             WidgetKind::DatePicker => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => widgets_remaining::create_widget(self, &document, spec)?,
@@ -2625,6 +2630,7 @@ impl Backend for WebBackend {
         if let Some(text) = &spec.text {
             self.texts.insert(spec.id, text.clone());
         }
+        #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::RichText {
             if !spec.rich_text_runs.is_empty() {
                 self.rich_text_runs
@@ -2833,6 +2839,11 @@ impl Backend for WebBackend {
             #[cfg(not(feature = "widgets-containers"))]
             let is_group_box = false;
 
+            #[cfg(feature = "widgets-text")]
+            let is_rich_text = self.widget_kinds.get(&widget_id) == Some(&WidgetKind::RichText);
+            #[cfg(not(feature = "widgets-text"))]
+            let is_rich_text = false;
+
             if is_choice {
                 if let Ok(Some(span_el)) = el.query_selector("span") {
                     span_el.set_text_content(Some(text));
@@ -2854,26 +2865,29 @@ impl Backend for WebBackend {
                 } else {
                     el.set_text_content(Some(text));
                 }
-            } else if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::RichText) {
-                let doc = el
-                    .owner_document()
-                    .or_else(|| web_sys::window().and_then(|w| w.document()));
-                if let Some(doc) = doc {
-                    let runs = self
-                        .rich_text_runs
-                        .get(&widget_id)
-                        .cloned()
-                        .unwrap_or_default();
-                    let images = self
-                        .rich_text_images
-                        .get(&widget_id)
-                        .cloned()
-                        .unwrap_or_default();
-                    widgets_remaining::populate_rich_text_dom(
-                        &doc, &el, text, &runs, &images,
-                    )?;
-                } else {
-                    el.set_text_content(Some(text));
+            } else if is_rich_text {
+                #[cfg(feature = "widgets-text")]
+                {
+                    let doc = el
+                        .owner_document()
+                        .or_else(|| web_sys::window().and_then(|w| w.document()));
+                    if let Some(doc) = doc {
+                        let runs = self
+                            .rich_text_runs
+                            .get(&widget_id)
+                            .cloned()
+                            .unwrap_or_default();
+                        let images = self
+                            .rich_text_images
+                            .get(&widget_id)
+                            .cloned()
+                            .unwrap_or_default();
+                        widgets_remaining::populate_rich_text_dom(
+                            &doc, &el, text, &runs, &images,
+                        )?;
+                    } else {
+                        el.set_text_content(Some(text));
+                    }
                 }
             } else {
                 el.set_text_content(Some(text));
@@ -4422,12 +4436,21 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
     let _ = ui.backend_mut().set_container_gap(input_row, 10);
     let _ = ui.attach(main_cont, input_row);
 
+    #[cfg(feature = "widgets-text")]
     let text_in = ui
         .create(
             WidgetKind::TextInput,
             Some("Type to test reactive two-way binding"),
         )
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    #[cfg(not(feature = "widgets-text"))]
+    let text_in = ui
+        .create(
+            WidgetKind::Label,
+            Some("Type to test reactive two-way binding"),
+        )
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    #[cfg(feature = "widgets-text")]
     let _ = ui
         .backend_mut()
         .set_placeholder_text(text_in, "Type your query here...");
@@ -4948,7 +4971,9 @@ mod tests {
             WidgetKind::Container,
             WidgetKind::Button,
             WidgetKind::Label,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
             WidgetKind::Checkbox,
             WidgetKind::RadioButton,
@@ -4958,6 +4983,7 @@ mod tests {
             WidgetKind::GroupBox,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel,
             WidgetKind::ComboBox,
             WidgetKind::ListView,
@@ -4980,6 +5006,7 @@ mod tests {
             WidgetKind::DatePicker,
             WidgetKind::SpinBox,
             WidgetKind::FontDialog,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText,
             // The GPU kinds are honest labeled placeholders, never fake
             // surfaces, but they are recognized kinds (not UnsupportedWidget).
@@ -5280,12 +5307,15 @@ mod tests {
         }
 
         // 3. LinkLabel
-        let link_id = WidgetId(203);
-        backend.register_test_widget(link_id, WidgetKind::LinkLabel);
-        backend
-            .set_link_url(link_id, "https://example.com")
-            .unwrap();
-        assert_eq!(backend.link_url(link_id), Some("https://example.com"));
+        #[cfg(feature = "widgets-text")]
+        {
+            let link_id = WidgetId(203);
+            backend.register_test_widget(link_id, WidgetKind::LinkLabel);
+            backend
+                .set_link_url(link_id, "https://example.com")
+                .unwrap();
+            assert_eq!(backend.link_url(link_id), Some("https://example.com"));
+        }
 
         // 4. AlertDialog
         #[cfg(feature = "widgets-containers")]
