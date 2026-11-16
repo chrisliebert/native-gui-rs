@@ -7,3 +7,8 @@ dist/
 /examples
 .venv
 crates/native-gui-web/web/pkg/native_gui_web_bg.wasm
+
+# Development artifacts and internal notes (do not publish)
+scratch/
+memories/
+.copilot-tracking/
