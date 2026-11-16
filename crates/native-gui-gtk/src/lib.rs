@@ -1462,6 +1462,7 @@ fn stroke_claims_accelerator(
     false
 }
 
+#[cfg(feature = "widgets-chrome")]
 fn gtk_alert_title(level: AlertLevel) -> &'static str {
     match level {
         AlertLevel::Info => "Information",
@@ -1846,6 +1847,7 @@ fn window_content_allocation(window: &gtk::ApplicationWindow) -> (i32, i32) {
 /// degenerate (B-750, B-969).
 #[cfg(feature = "widgets-range")]
 const DEFAULT_SLIDER_TRACK_WIDTH: i32 = 160;
+#[cfg(feature = "widgets-chrome")]
 const DEFAULT_SPLIT_PANE_SIZE: (i32, i32) = (320, 160);
 /// Win32 creates every `ProgressBar` at its `default_widget_size` (240x24);
 /// a bare `GtkProgressBar` measures a 4 px natural height, so an unsized bar
@@ -2865,6 +2867,7 @@ pub struct GtkBackend {
     list_view_rows: HashMap<WidgetId, Vec<Vec<String>>>,
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
+    #[cfg_attr(not(feature = "widgets-chrome"), allow(dead_code))]
     tab_items: HashMap<WidgetId, Vec<String>>,
     /// Label wrapping modes, retained so later geometry updates cannot
     /// silently replace an application's requested mode.
