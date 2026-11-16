@@ -563,6 +563,7 @@ impl MockBackend {
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => (96, 32),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid
             | WidgetKind::DataList
             | WidgetKind::ListView
@@ -2816,6 +2817,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-data")]
     fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
         let spec = self
             .created
@@ -2844,6 +2846,11 @@ impl Backend for MockBackend {
         Ok(top.saturating_add(visible_rows) >= row_count)
     }
 
+    #[cfg(not(feature = "widgets-data"))]
+    fn rows_end_visible(&self, _widget_id: WidgetId) -> GuiResult<bool> {
+        Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
+
     fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -2853,6 +2860,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-data")]
     fn apply_row_delta(
         &mut self,
         widget_id: WidgetId,
@@ -2888,6 +2896,15 @@ impl Backend for MockBackend {
         *self.row_writes.entry(widget_id).or_insert(0) += 1;
         self.applied_row_ops.push((widget_id, ops.to_vec()));
         Ok(())
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn apply_row_delta(
+        &mut self,
+        _widget_id: WidgetId,
+        _ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("apply_row_delta"))
     }
 
     fn set_data_grid_rows(

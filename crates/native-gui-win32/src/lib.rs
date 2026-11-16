@@ -127,11 +127,15 @@ use windows::Win32::UI::Controls::{
 };
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
-    LVIR_BOUNDS, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT,
-    LVM_GETITEMRECT, LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_GETTOPINDEX, LVM_HITTEST,
-    LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SCROLL, LVM_SETEXTENDEDLISTVIEWSTYLE, LVM_SETITEMSTATE,
+    LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT,
+    LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_HITTEST,
+    LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETEXTENDEDLISTVIEWSTYLE,
     LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT, LVS_REPORT,
     LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
+};
+#[cfg(feature = "widgets-data")]
+use windows::Win32::UI::Controls::{
+    LVIR_BOUNDS, LVIS_FOCUSED, LVM_GETITEMRECT, LVM_GETTOPINDEX, LVM_SCROLL, LVM_SETITEMSTATE,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -781,6 +785,7 @@ fn render_label_text(hwnd: HWND, text: &str, width: i32, wrap: LabelWrap) -> Gui
     })
 }
 
+#[cfg(feature = "widgets-data")]
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
     rows.iter()
         .map(|row| row.join("\t"))
@@ -1242,6 +1247,7 @@ fn data_grid_axis_cell(pos: i32, scroll: i32, tops: &[i32], frozen: usize) -> us
 /// Installs a metrics-only grid state when none exists yet, so metric
 /// setters called before rows/models are never silently dropped
 /// (GALLERY-012, B-362).
+#[cfg(feature = "widgets-data")]
 unsafe fn grid_state_or_create(
     hwnd: windows::Win32::Foundation::HWND,
 ) -> GuiResult<*mut DataGridState> {
@@ -1274,6 +1280,7 @@ unsafe fn grid_state_or_create(
 
 /// Keeps the grid's scroll ranges in sync with its effective per-row/col
 /// metrics (GALLERY-012, B-362).
+#[cfg(feature = "widgets-data")]
 fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &DataGridState) {
     use windows::Win32::UI::Controls::SetScrollInfo;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -1340,6 +1347,7 @@ pub struct Win32Backend {
     /// unchanged apply is free and a changed one swaps the owner-drawn
     /// grid's storage without resetting its scroll or selection. Shared with
     /// the manager's spec as one `Arc` allocation (B-870).
+    #[allow(dead_code)]
     data_grid_rows: HashMap<WidgetId, std::sync::Arc<Vec<Vec<String>>>>,
     /// Columns applied to a columned `ListView` (WINWIDGET-012a, B-562),
     /// kept so a control-mode swap or a column replacement re-applies them.
@@ -2168,7 +2176,9 @@ impl Win32Backend {
             WidgetKind::DatePicker => (160, 32),
             WidgetKind::Calendar => (240, 200),
             WidgetKind::LinkLabel => (220, 28),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => (360, 220),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => (360, 220),
             WidgetKind::SplitPane => (360, 240),
             WidgetKind::FileChooserDialog => (220, 36),
@@ -2187,7 +2197,9 @@ impl Win32Backend {
             WidgetKind::MultiSelect => (200, 120),
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => (240, 24),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList => (320, 200),
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => (420, 240),
             WidgetKind::Container => (0, 0),
             #[cfg(feature = "widgets-canvas")]
@@ -2363,6 +2375,7 @@ impl Win32Backend {
                 .get(&child_id)
                 .copied()
                 .filter(|&(x, y)| x != 0 || y != 0);
+            #[cfg(feature = "widgets-data")]
             let fills_cross_axis = Self::is_layout_container(widget.kind)
                 || matches!(
                     widget.kind,
@@ -2371,6 +2384,8 @@ impl Win32Backend {
                         | WidgetKind::DataGrid
                         | WidgetKind::TreeView
                 );
+            #[cfg(not(feature = "widgets-data"))]
+            let fills_cross_axis = Self::is_layout_container(widget.kind);
             if anchored.is_none() {
                 if let Some((available_width, available_height)) = inner_available {
                     // Match GTK Box behavior: flow children without an
@@ -3820,9 +3835,13 @@ fn backend_owned_window(kind: WidgetKind) -> bool {
     if kind == WidgetKind::Canvas {
         return true;
     }
+    #[cfg(feature = "widgets-data")]
+    if kind == WidgetKind::DataGrid {
+        return true;
+    }
     matches!(
         kind,
-        WidgetKind::Window | WidgetKind::Container | WidgetKind::SplitPane | WidgetKind::DataGrid
+        WidgetKind::Window | WidgetKind::Container | WidgetKind::SplitPane
     )
 }
 
@@ -5974,10 +5993,25 @@ impl NativeGuiUiaGridRow {
 
     /// The grid element provider this row hangs from.
     fn grid_root_provider(&self) -> NativeGuiUiaProvider {
+        #[cfg(feature = "widgets-data")]
+        let fallback = fallback_snapshot(WidgetKind::DataGrid);
+        #[cfg(not(feature = "widgets-data"))]
+        let fallback = A11ySnapshot {
+            name: None,
+            description: None,
+            role: AccessibleRole::Table,
+            state: AccessibilityState {
+                enabled: true,
+                checked: None,
+                selected: false,
+            },
+            default_action: None,
+            id: None,
+        };
         let snapshot =
         // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { read_a11y_snapshot(self.handle()) }
-            .unwrap_or_else(|| fallback_snapshot(WidgetKind::DataGrid));
+            .unwrap_or(fallback);
         NativeGuiUiaProvider::from_snapshot(snapshot, self.handle())
     }
 
@@ -6998,6 +7032,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView => (
                     w!("LISTBOX"),
                     WS_CHILD
@@ -7011,6 +7046,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::TreeView => (
                     w!("LISTBOX"),
                     WS_CHILD
@@ -7155,6 +7191,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataList => (
                     w!("LISTBOX"),
                     WS_CHILD
@@ -7168,6 +7205,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataGrid => (
                     w!("NativeGuiDataGrid"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_HSCROLL,
@@ -7496,6 +7534,7 @@ impl Backend for Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::DataList {
                 set_data_list_items(hwnd, &spec.data_list_items);
                 // B-568: remember the applied items so the next setter call
@@ -7513,12 +7552,14 @@ impl Backend for Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::ListView {
                 set_data_list_items(hwnd, &spec.data_list_items);
                 self.data_list_items
                     .insert(spec.id, spec.data_list_items.clone());
             }
 
+            #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::DataGrid && !spec.data_grid_rows.is_empty() {
                 // Legacy rows support is now mapped to setting a SimpleDataGridModel
                 let model = Box::new(native_gui_core::widgets::SimpleDataGridModel {
@@ -7527,6 +7568,7 @@ impl Backend for Win32Backend {
                 self.set_data_grid_model(spec.id, model)?;
             }
 
+            #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::TreeView {
                 let rows = tree_rows(spec);
                 set_data_list_items(hwnd, &rows);
@@ -7619,6 +7661,7 @@ impl Backend for Win32Backend {
                 let _ = self.set_file_drop_target(spec.id, true);
             }
 
+            #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::ListView && !spec.list_columns.is_empty() {
                 // WINWIDGET-012a (B-562): a declaratively columned list opens
                 // on the report-mode control; the swap carries the creation
@@ -8876,6 +8919,7 @@ impl Backend for Win32Backend {
         };
 
         self.widget_selected_indices.insert(widget_id, index);
+        #[cfg(feature = "widgets-data")]
         if kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
             // B-562: the report-mode control selects through item state.
 
@@ -8982,6 +9026,7 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::SelectedIndices)?;
 
+        #[cfg(feature = "widgets-data")]
         if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
             // B-562: multi-select drops `LVS_SINGLESEL` on the report view
             // (the list-box path toggles `LBS_MULTIPLESEL` instead).
@@ -9505,12 +9550,15 @@ impl Backend for Win32Backend {
     }
 
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::ClearSelection)?;
 
         match widget.kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 // B-562: the report view clears item state for every item.
                 let hwnd = widget.hwnd;
@@ -9537,6 +9585,7 @@ impl Backend for Win32Backend {
                     SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
                 }
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList
             | WidgetKind::ListView
             | WidgetKind::TreeView => {
@@ -9558,6 +9607,8 @@ impl Backend for Win32Backend {
                     SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
                 }
             }
+            #[cfg(feature = "widgets-data")]
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 let hwnd = widget.hwnd;
 
@@ -9573,14 +9624,24 @@ impl Backend for Win32Backend {
         }
         self.widget_selected_indices.remove(&widget_id);
         Ok(())
+    
+        }
+        #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
+        {
+            let _ = (widget_id,);
+            Err(GuiError::UnsupportedWidget("clear_selection"))
+        }
     }
 
     fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
         match widget.kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 // B-562: the report view's topmost visible item.
                 let hwnd = widget.hwnd;
@@ -9604,6 +9665,8 @@ impl Backend for Win32Backend {
                 }
                 Ok(Some(top as usize))
             }
+            #[cfg(feature = "widgets-data")]
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList | WidgetKind::ListView => {
                 const LB_GETCOUNT: u32 = 0x018B;
                 const LB_GETTOPINDEX: u32 = 0x018E;
@@ -9624,6 +9687,7 @@ impl Backend for Win32Backend {
                 }
                 Ok(Some(top as usize))
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 let hwnd = widget.hwnd;
 
@@ -9655,14 +9719,24 @@ impl Backend for Win32Backend {
             }
             _ => Ok(None),
         }
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id,);
+            Err(GuiError::UnsupportedWidget("visible_anchor_index"))
+        }
     }
 
     fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
         match widget.kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 // B-562: the report view scrolls through `LVM_SCROLL`.
                 let hwnd = widget.hwnd;
@@ -9673,6 +9747,7 @@ impl Backend for Win32Backend {
                 }
                 Ok(())
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList | WidgetKind::ListView => {
                 const LB_SETTOPINDEX: u32 = 0x0197;
 
@@ -9721,13 +9796,23 @@ impl Backend for Win32Backend {
             }
             _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
         }
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, index);
+            Err(GuiError::UnsupportedWidget("scroll_to_row"))
+        }
     }
 
     fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         match widget.kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
                 const LVM_GETITEMCOUNT: u32 = 0x1004;
                 const LVM_GETITEMRECT: u32 = 0x100E;
@@ -9791,6 +9876,7 @@ impl Backend for Win32Backend {
                     Ok(row.bottom > client.top && row.top < client.bottom)
                 }
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 // SAFETY: grid_state_ptr retrieves backend-owned state for the live HWND.
                 let row_count = unsafe {
@@ -9807,6 +9893,13 @@ impl Backend for Win32Backend {
             }
             _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
         }
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id,);
+            Err(GuiError::UnsupportedCapability("rows_end_visible".to_owned()))
+        }
     }
 
     fn apply_row_delta(
@@ -9814,18 +9907,25 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         ops: &[native_gui_core::widgets::RowOp],
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         let (hwnd, kind) = {
             let Some(widget) = self.widgets.get(&widget_id) else {
                 return Err(GuiError::WidgetNotFound(widget_id.0));
             };
             match widget.kind {
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataGrid => {
                     widget.ensure_property(WidgetProperty::DataGridRows)?;
                 }
-                WidgetKind::DataList => {
+                #[cfg(feature = "widgets-data")]
+                #[cfg(feature = "widgets-data")]
+            WidgetKind::DataList => {
                     widget.ensure_property(WidgetProperty::DataListItems)?;
                 }
-                WidgetKind::ListView => {
+                #[cfg(feature = "widgets-data")]
+                #[cfg(feature = "widgets-data")]
+            WidgetKind::ListView => {
                     if self.columned_list_views.contains(&widget_id) {
                         widget.ensure_property(WidgetProperty::ListViewRows)?;
                     } else {
@@ -9838,6 +9938,7 @@ impl Backend for Win32Backend {
         };
 
         match kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 if let Some(applied) = self.data_grid_rows.get(&widget_id).cloned() {
                     let mut rows = (*applied).clone();
@@ -9891,6 +9992,13 @@ impl Backend for Win32Backend {
             }
             _ => Err(GuiError::UnsupportedWidget("apply_row_delta")),
         }
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, ops);
+            Err(GuiError::UnsupportedWidget("apply_row_delta"))
+        }
     }
 
     fn set_data_grid_rows(
@@ -9898,6 +10006,8 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         rows: std::sync::Arc<Vec<Vec<String>>>,
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -9935,6 +10045,13 @@ impl Backend for Win32Backend {
         // allocation, B-870); the fast path above still compares contents.
         self.data_grid_rows.insert(widget_id, rows);
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, rows);
+            Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+        }
     }
 
     fn set_data_grid_model(
@@ -9942,6 +10059,8 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         model: Box<dyn native_gui_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         self.widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
@@ -9995,6 +10114,13 @@ impl Backend for Win32Backend {
         }
 
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, model);
+            Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+        }
     }
 
     fn set_data_grid_row_height(
@@ -10003,6 +10129,8 @@ impl Backend for Win32Backend {
         row: usize,
         height: i32,
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -10024,6 +10152,13 @@ impl Backend for Win32Backend {
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, row, height);
+            Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+        }
     }
 
     fn set_data_grid_col_width(
@@ -10032,6 +10167,8 @@ impl Backend for Win32Backend {
         col: usize,
         width: i32,
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -10053,6 +10190,13 @@ impl Backend for Win32Backend {
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, col, width);
+            Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+        }
     }
 
     fn set_data_grid_frozen_panes(
@@ -10061,6 +10205,8 @@ impl Backend for Win32Backend {
         rows: usize,
         cols: usize,
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         self.widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
@@ -10079,6 +10225,13 @@ impl Backend for Win32Backend {
             }
         }
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, rows, cols);
+            Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+        }
     }
 
     fn set_data_grid_selection(
@@ -10086,6 +10239,8 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         selection: &[(usize, usize)],
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         self.widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
@@ -10107,6 +10262,13 @@ impl Backend for Win32Backend {
             }
         }
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, selection);
+            Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+        }
     }
 
     fn set_tree_items(
@@ -10114,6 +10276,8 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         items: &[native_gui_core::TreeItem],
     ) -> GuiResult<()> {
+        #[cfg(feature = "widgets-data")]
+        {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -10128,6 +10292,13 @@ impl Backend for Win32Backend {
         }
         self.data_list_items.insert(widget_id, rows);
         Ok(())
+    
+        }
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, items);
+            Err(GuiError::UnsupportedWidget("set_tree_items"))
+        }
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
@@ -10272,7 +10443,11 @@ impl Backend for Win32Backend {
                 // The custom-painted grid follows theme typography too, so
                 // its explicit size override is supported (B-500); every
                 // other non-text kind keeps the typed refusal.
-                if !theme_text_kind(kind) && kind != WidgetKind::DataGrid {
+                #[cfg(feature = "widgets-data")]
+                let is_data_grid = kind == WidgetKind::DataGrid;
+                #[cfg(not(feature = "widgets-data"))]
+                let is_data_grid = false;
+                if !theme_text_kind(kind) && !is_data_grid {
                     return Err(GuiError::UnsupportedWidget("set_theme_override"));
                 }
                 self.apply_widget_font(widget_id, hwnd, size)?;
@@ -12750,6 +12925,7 @@ unsafe fn create_spin_buddy(
     }
 }
 
+#[cfg(feature = "widgets-data")]
 fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
     if !spec.tree_items.is_empty() {
         let mut rows = Vec::new();
@@ -12835,6 +13011,7 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
 }
 
 /// Vertical scroll offset of an owner-drawn grid in device pixels (B-568).
+#[cfg(feature = "widgets-data")]
 unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
@@ -12843,6 +13020,7 @@ unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
     }
 }
 
+#[cfg(feature = "widgets-data")]
 unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core::Result<()> {
     // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
     unsafe {
@@ -13291,14 +13469,17 @@ fn default_font_kind(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::ComboBox) {
         return true;
     }
+    #[cfg(feature = "widgets-data")]
+    if matches!(
+        kind,
+        WidgetKind::DataList
+            | WidgetKind::ListView
+            | WidgetKind::TreeView
+            | WidgetKind::DataGrid
+    ) {
+        return true;
+    }
     theme_text_kind(kind)
-        || matches!(
-            kind,
-            WidgetKind::DataList
-                | WidgetKind::ListView
-                | WidgetKind::TreeView
-                | WidgetKind::DataGrid
-        )
 }
 
 /// Reading DPI of the monitor hosting `hwnd` (96 floor), the scale both the
@@ -13974,6 +14155,7 @@ impl Win32Backend {
                 }
             }
         }
+        #[cfg(feature = "widgets-data")]
         self.apply_widget_theme(widget_id, WidgetKind::ListView, new_hwnd)?;
         Ok(())
     }
@@ -14072,6 +14254,7 @@ impl Win32Backend {
                     attach_foreground_color(hwnd, theme.colors.text);
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataList
                 | WidgetKind::ListView
                 | WidgetKind::TreeView => {
@@ -14116,6 +14299,7 @@ impl Win32Backend {
                     attach_foreground_color(hwnd, theme.colors.text);
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataGrid => {
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.background)?;
@@ -14142,7 +14326,11 @@ impl Win32Backend {
             }
         }
 
-        if theme_text_kind(kind) || kind == WidgetKind::DataGrid {
+        #[cfg(feature = "widgets-data")]
+        let is_grid = kind == WidgetKind::DataGrid;
+        #[cfg(not(feature = "widgets-data"))]
+        let is_grid = false;
+        if theme_text_kind(kind) || is_grid {
             // The custom-painted grid cannot take the font through
             // `WM_SETFONT`, but it follows theme typography through the
             // stored-font prop its paint selects into the DC (B-500).
@@ -14417,7 +14605,9 @@ impl Win32Backend {
             const CBN_SELCHANGE: u16 = 1;
             #[cfg(feature = "widgets-choice")]
             const CBN_EDITCHANGE: u16 = 5;
+            #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
             const LBN_SELCHANGE: u16 = 1;
+            #[cfg(feature = "widgets-data")]
             const LBN_DBLCLK: u16 = 3;
             const EN_CHANGE: u16 = 0x0300;
             const WM_TIMER: u32 = 0x0113;
@@ -14720,6 +14910,7 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-data")]
             if msg.message == WM_BRIDGED_GRID_SELECT
                 || msg.message == WM_BRIDGED_GRID_CELLS
                 || msg.message == WM_BRIDGED_GRID_ACTIVATE
@@ -14729,6 +14920,7 @@ impl Win32Backend {
                 if let Some((widget_id, kind)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let index = Some(msg.wParam.0);
                     if msg.message == WM_BRIDGED_GRID_SELECT {
+                        #[cfg(feature = "widgets-data")]
                         if kind.kind == WidgetKind::DataGrid {
                             let ptr = windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
                                 msg.hwnd,
@@ -14793,6 +14985,7 @@ impl Win32Backend {
                     }
                     if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
                         let mut new_value = String::new();
+                        #[cfg(feature = "widgets-data")]
                         if kind.kind == WidgetKind::DataGrid {
                             let ptr = windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
                                 msg.hwnd,
@@ -15406,6 +15599,7 @@ impl Win32Backend {
                     widget_id,
                     index: None,
                 }),
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                     if notification_code == LBN_DBLCLK =>
                 {
@@ -15438,6 +15632,7 @@ impl Win32Backend {
                         })
                     }
                 }
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataList
                 | WidgetKind::ListView
                 | WidgetKind::TreeView
@@ -16064,6 +16259,7 @@ unsafe fn list_view_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize>
 
 /// Drops a report-mode list view's selection and focus from every item
 /// (B-562); `LVM_SETITEMSTATE` with `iItem == -1` applies to all items.
+#[cfg(feature = "widgets-data")]
 unsafe fn list_view_clear_selection(hwnd: HWND) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -16083,6 +16279,7 @@ unsafe fn list_view_clear_selection(hwnd: HWND) {
 }
 
 /// Selects one item (and focuses it) in a report-mode list view (B-562).
+#[cfg(feature = "widgets-data")]
 unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -16114,6 +16311,7 @@ unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
 }
 
 /// Selects several items in a report-mode list view (B-562).
+#[cfg(feature = "widgets-data")]
 unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -16147,6 +16345,7 @@ unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
 /// (B-562): the item bands are uniform enough that scrolling by the
 /// difference of the two items' rects lands the target at the top, and
 /// `LVM_SCROLL` clamps at the ends.
+#[cfg(feature = "widgets-data")]
 unsafe fn list_view_scroll_to_index(hwnd: HWND, index: usize) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -16582,6 +16781,7 @@ unsafe fn edit_line_at(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
 }
 
 /// Reads the text of a multiline EDIT line (first column of a DataGrid row).
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 unsafe fn edit_line_text(hwnd: HWND, line: usize) -> String {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
