@@ -121,6 +121,7 @@ mod standalone_stubs {
             WidgetKind::Image,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
@@ -132,7 +133,9 @@ mod standalone_stubs {
             WidgetKind::FileChooserDialog,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,

@@ -195,6 +195,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Image,
     #[cfg(feature = "widgets-pickers")]
     WidgetKind::DatePicker,
+    #[cfg(feature = "widgets-text")]
     WidgetKind::LinkLabel,
     #[cfg(feature = "widgets-data")]
     WidgetKind::ListView,
@@ -206,7 +207,9 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::FileChooserDialog,
     #[cfg(feature = "widgets-containers")]
     WidgetKind::AlertDialog,
+    #[cfg(feature = "widgets-text")]
     WidgetKind::TextInput,
+    #[cfg(feature = "widgets-text")]
     WidgetKind::TextArea,
     #[cfg(feature = "widgets-canvas")]
     WidgetKind::VulkanCanvas,
@@ -231,6 +234,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Toolbar,
     #[cfg(feature = "widgets-pickers")]
     WidgetKind::Calendar,
+    #[cfg(feature = "widgets-text")]
     WidgetKind::RichText,
     #[cfg(feature = "widgets-choice")]
     WidgetKind::MultiSelect,
@@ -591,13 +595,22 @@ impl WidgetProperty {
             WidgetProperty::DateValue => &[WidgetKind::DatePicker],
             #[cfg(not(feature = "widgets-pickers"))]
             WidgetProperty::DateValue => &[],
+            #[cfg(feature = "widgets-text")]
             WidgetProperty::LinkUrl => &[WidgetKind::LinkLabel],
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::LinkUrl => &[],
+            #[cfg(feature = "widgets-text")]
             WidgetProperty::TextSelection => &[
                 WidgetKind::TextInput,
                 WidgetKind::TextArea,
                 WidgetKind::RichText,
             ],
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::TextSelection => &[],
+            #[cfg(feature = "widgets-text")]
             WidgetProperty::TextCompletion => &[WidgetKind::TextInput],
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::TextCompletion => &[],
             WidgetProperty::ContainerDirection
             | WidgetProperty::ContainerWrap
             | WidgetProperty::ContainerScroll => {
@@ -633,21 +646,22 @@ impl WidgetProperty {
             WidgetProperty::DrawDemoCube => &[WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas],
             #[cfg(not(feature = "widgets-canvas"))]
             WidgetProperty::DrawDemoCube => &[],
-            #[cfg(feature = "widgets-data")]
-            WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
-                WidgetKind::DataList,
-                WidgetKind::ListView,
-                WidgetKind::DataGrid,
-                WidgetKind::TextInput,
-                WidgetKind::TextArea,
-                WidgetKind::Label,
-            ],
-            #[cfg(not(feature = "widgets-data"))]
-            WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
-                WidgetKind::TextInput,
-                WidgetKind::TextArea,
-                WidgetKind::Label,
-            ],
+            WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => {
+                const KINDS: &[WidgetKind] = &[
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::DataList,
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::ListView,
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::DataGrid,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextInput,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextArea,
+                    WidgetKind::Label,
+                ];
+                KINDS
+            }
             #[cfg(feature = "widgets-data")]
             WidgetProperty::KeyedRows | WidgetProperty::VisibleAnchor => &[
                 WidgetKind::DataList,
@@ -677,16 +691,28 @@ impl WidgetProperty {
             | WidgetProperty::CalendarSelectionMode => &[],
             WidgetProperty::LabelAlignment => &[WidgetKind::Label, WidgetKind::Button],
             WidgetProperty::LabelWrap => &[WidgetKind::Label],
+            #[cfg(feature = "widgets-text")]
             WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => {
                 &[WidgetKind::RichText]
             }
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => &[],
+            #[cfg(feature = "widgets-text")]
             WidgetProperty::PlaceholderText => &[WidgetKind::TextInput],
-            WidgetProperty::Monospace => &[
-                WidgetKind::TextArea,
-                WidgetKind::TextInput,
-                WidgetKind::Label,
-                WidgetKind::RichText,
-            ],
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::PlaceholderText => &[],
+            WidgetProperty::Monospace => {
+                const KINDS: &[WidgetKind] = &[
+                    WidgetKind::Label,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextArea,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextInput,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::RichText,
+                ];
+                KINDS
+            },
             #[cfg(feature = "widgets-canvas")]
             WidgetProperty::MetalHandle => &[WidgetKind::MetalCanvas],
             #[cfg(not(feature = "widgets-canvas"))]
@@ -3158,6 +3184,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Image,
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker,
+        #[cfg(feature = "widgets-text")]
         WidgetKind::LinkLabel,
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView,
@@ -3169,7 +3196,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::FileChooserDialog,
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog,
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextInput,
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextArea,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas,
@@ -3438,6 +3467,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::Image));
         #[cfg(feature = "widgets-pickers")]
         assert!(list.contains(&WidgetKind::DatePicker));
+        #[cfg(feature = "widgets-text")]
         assert!(list.contains(&WidgetKind::LinkLabel));
         #[cfg(feature = "widgets-data")]
         assert!(list.contains(&WidgetKind::ListView));
@@ -3449,6 +3479,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::FileChooserDialog));
         #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::AlertDialog));
+        #[cfg(feature = "widgets-text")]
         assert!(list.contains(&WidgetKind::TextArea));
         #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::VulkanCanvas));
@@ -3652,6 +3683,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn rich_text_runs_and_style_widget_spec() {
         let style = TextStyle::new()
             .bold(true)
@@ -3708,6 +3740,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn rich_text_images_widget_spec() {
         let img = RichTextImage::new(10, "assets/diagram.png", Some(640));
         assert_eq!(img.offset, 10);
