@@ -323,6 +323,7 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
 
 /// B-546: maps the portable 0..=100 `split_ratio` percentage onto the pixel
 /// position `GtkPaned` expects for an allocated extent.
+#[cfg(feature = "widgets-chrome")]
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
 }
@@ -8568,8 +8569,10 @@ impl Backend for GtkBackend {
         };
 
         widget.ensure_property(WidgetProperty::SelectedIndex)?;
+        let _ = index;
 
         match widget {
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::Tabs(notebook) => {
                 notebook.set_current_page(Some(index as u32));
                 Ok(())
@@ -8614,22 +8617,31 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::TabItems)?;
 
+        #[cfg(feature = "widgets-chrome")]
         let Some(notebook) = (match widget {
             NativeWidget::Tabs(notebook) => Some(notebook.clone()),
             _ => None,
         }) else {
             return Err(GuiError::UnsupportedWidget("set_tab_items"));
         };
+        #[cfg(not(feature = "widgets-chrome"))]
+        {
+            let _ = (widget, items);
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        }
 
-        self.tab_items.insert(widget_id, items.to_vec());
-        for index in 0..notebook.n_pages() {
-            if let Some(label) = items.get(index as usize) {
-                if let Some(page) = notebook.nth_page(Some(index)) {
-                    notebook.set_tab_label_text(&page, label);
+        #[cfg(feature = "widgets-chrome")]
+        {
+            self.tab_items.insert(widget_id, items.to_vec());
+            for index in 0..notebook.n_pages() {
+                if let Some(label) = items.get(index as usize) {
+                    if let Some(page) = notebook.nth_page(Some(index)) {
+                        notebook.set_tab_label_text(&page, label);
+                    }
                 }
             }
+            Ok(())
         }
-        Ok(())
     }
 
     #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
@@ -9258,21 +9270,27 @@ impl Backend for GtkBackend {
         #[cfg(not(feature = "widgets-choice"))]
         let is_choice = false;
 
+        #[cfg(feature = "widgets-chrome")]
+        let is_chrome = matches!(
+            widget,
+            NativeWidget::Tabs(_) | NativeWidget::AlertDialog(_) | NativeWidget::Separator(_)
+        );
+        #[cfg(not(feature = "widgets-chrome"))]
+        let is_chrome = false;
+
         if !is_range
             && !is_choice
+            && !is_chrome
             && !matches!(
                 widget,
-                NativeWidget::Tabs(_)
-                    | NativeWidget::Toolbar(_)
+                NativeWidget::Toolbar(_)
                     | NativeWidget::Label(_)
                     | NativeWidget::LinkLabel(_)
                     | NativeWidget::Button(_)
                     | NativeWidget::FileChooserDialog(_)
-                    | NativeWidget::AlertDialog(_)
                     | NativeWidget::ColorDialog(_)
                     | NativeWidget::FontDialog(_)
                     | NativeWidget::TextInput(_)
-                    | NativeWidget::Separator(_)
                     | NativeWidget::DatePicker(_)
             )
         {
@@ -9299,7 +9317,7 @@ impl Backend for GtkBackend {
         // natural size, and must not expand, so fixed-size panes stay rigid
         // instead of absorbing spare pixels. Manual containers default to true
         // so they wrap their content and expand to absorb available layout space.
-        if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
+        if let Some(container) = widget.as_container() {
             container.scroller.set_propagate_natural_width(false);
             container.scroller.set_propagate_natural_height(false);
             container.scroller.set_hexpand(false);
@@ -9395,7 +9413,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
+        if let Some(container) = widget.as_container() {
             container.scroller.set_propagate_natural_width(false);
             container.scroller.set_propagate_natural_height(false);
             // Never propagates child minima even when natural-size propagation
@@ -10460,7 +10478,12 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::AlertLevel)?;
 
-        if !matches!(widget, NativeWidget::AlertDialog(_)) {
+        #[cfg(feature = "widgets-chrome")]
+        let is_alert_dialog = matches!(widget, NativeWidget::AlertDialog(_));
+        #[cfg(not(feature = "widgets-chrome"))]
+        let is_alert_dialog = false;
+
+        if !is_alert_dialog {
             return Err(GuiError::UnsupportedWidget("set_alert_level"));
         }
 
@@ -10714,23 +10737,22 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
-        match widget {
-            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                container
-                    .content
-                    .set_orientation(gtk_orientation(direction));
-                // B-567: a direction flip changes which axis is the cross
-                // axis, so the child alignment follows the new orientation.
-                let content = container.content.clone();
-                self.reflow_box_children_cross_alignment(&content);
-                Ok(())
-            }
-            NativeWidget::SplitPane(pane) => {
-                pane.set_orientation(gtk_orientation(direction));
-                Ok(())
-            }
-            _ => Err(GuiError::UnsupportedWidget("set_container_direction")),
+        if let Some(container) = widget.as_container() {
+            container
+                .content
+                .set_orientation(gtk_orientation(direction));
+            // B-567: a direction flip changes which axis is the cross
+            // axis, so the child alignment follows the new orientation.
+            let content = container.content.clone();
+            self.reflow_box_children_cross_alignment(&content);
+            return Ok(());
         }
+        #[cfg(feature = "widgets-chrome")]
+        if let NativeWidget::SplitPane(pane) = widget {
+            pane.set_orientation(gtk_orientation(direction));
+            return Ok(());
+        }
+        Err(GuiError::UnsupportedWidget("set_container_direction"))
     }
 
     fn set_container_scroll(
@@ -10745,12 +10767,11 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::ContainerScroll)?;
 
-        match widget {
-            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                set_container_scroll_policy(container, vertical, horizontal);
-                Ok(())
-            }
-            _ => Err(GuiError::UnsupportedWidget("set_container_scroll")),
+        if let Some(container) = widget.as_container() {
+            set_container_scroll_policy(container, vertical, horizontal);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_container_scroll"))
         }
     }
 
@@ -10761,14 +10782,13 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::ContainerGap)?;
 
-        match widget {
-            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                // GTK boxes space their children with a single `spacing`
-                // value; the uniform gap maps onto it directly.
-                container.content.set_spacing(gap.max(0));
-                Ok(())
-            }
-            _ => Err(GuiError::UnsupportedWidget("set_container_gap")),
+        if let Some(container) = widget.as_container() {
+            // GTK boxes space their children with a single `spacing`
+            // value; the uniform gap maps onto it directly.
+            container.content.set_spacing(gap.max(0));
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_container_gap"))
         }
     }
 
@@ -10780,11 +10800,10 @@ impl Backend for GtkBackend {
 
             widget.ensure_property(WidgetProperty::ContainerPadding)?;
 
-            match widget {
-                NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                    container.content.clone()
-                }
-                _ => return Err(GuiError::UnsupportedWidget("set_container_padding")),
+            if let Some(container) = widget.as_container() {
+                container.content.clone()
+            } else {
+                return Err(GuiError::UnsupportedWidget("set_container_padding"));
             }
         };
 
@@ -10798,10 +10817,10 @@ impl Backend for GtkBackend {
 
     fn apply_flow_padding(&mut self, widget_id: WidgetId, padding: [i32; 4]) -> GuiResult<()> {
         let content = match self.widgets.get(&widget_id) {
-            Some(NativeWidget::Container(container) | NativeWidget::GroupBox(container)) => {
-                container.content.clone()
-            }
-            Some(_) => return Err(GuiError::UnsupportedWidget("apply_flow_padding")),
+            Some(w) => match w.as_container() {
+                Some(container) => container.content.clone(),
+                None => return Err(GuiError::UnsupportedWidget("apply_flow_padding")),
+            },
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
         let class = format!("native-gui-flow-pad-{}", widget_id.0);
@@ -11088,15 +11107,19 @@ impl Backend for GtkBackend {
         enum Attach {
             Window(gtk::ApplicationWindow),
             Container(gtk::Box),
+            #[cfg(feature = "widgets-chrome")]
             Tabs(gtk::Notebook),
+            #[cfg(feature = "widgets-chrome")]
             Split(gtk::Paned),
         }
         let attach = match parent_widget {
             NativeWidget::Window(window) => Attach::Window(window.clone()),
-            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                Attach::Container(container.content.clone())
+            w if w.as_container().is_some() => {
+                Attach::Container(w.as_container().unwrap().content.clone())
             }
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::Tabs(notebook) => Attach::Tabs(notebook.clone()),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::SplitPane(paned) => Attach::Split(paned.clone()),
             _ => {
                 return Err(GuiError::InvalidParentChild {
@@ -11113,14 +11136,10 @@ impl Backend for GtkBackend {
         };
         #[cfg(not(feature = "widgets-choice"))]
         let child_radio: Option<gtk::CheckButton> = None;
-        let flow_root = matches!(
-            child_widget,
-            NativeWidget::Container(_) | NativeWidget::GroupBox(_)
-        ) && !self.widget_positions.contains_key(&child);
+        let flow_root = child_widget.as_container().is_some()
+            && !self.widget_positions.contains_key(&child);
         if matches!(&attach, Attach::Window(_)) {
-            if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) =
-                child_widget
-            {
+            if let Some(container) = child_widget.as_container() {
                 container.scroller.set_propagate_natural_width(false);
                 container.scroller.set_propagate_natural_height(false);
                 container.scroller.set_hexpand(true);
@@ -11190,6 +11209,7 @@ impl Backend for GtkBackend {
                     apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
                 }
             }
+            #[cfg(feature = "widgets-chrome")]
             Attach::Tabs(notebook) => {
                 let position = notebook.n_pages() as usize;
                 let label = self
@@ -11201,12 +11221,11 @@ impl Backend for GtkBackend {
                 let tab_label = gtk::Label::new(Some(label));
                 notebook.append_page(&child_native, Some(&tab_label));
             }
+            #[cfg(feature = "widgets-chrome")]
             Attach::Split(paned) => {
                 if paned.start_child().is_none() {
                     child_native.add_css_class("navigation-sidebar");
-                    if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) =
-                        &child_widget
-                    {
+                    if let Some(container) = child_widget.as_container() {
                         container.content.add_css_class("navigation-sidebar");
                     }
                     paned.set_start_child(Some(&child_native));
@@ -11403,9 +11422,13 @@ impl Backend for GtkBackend {
         match widget {
             NativeWidget::Button(button)
             | NativeWidget::FileChooserDialog(button)
-            | NativeWidget::AlertDialog(button)
             | NativeWidget::ColorDialog(button)
             | NativeWidget::FontDialog(button) => {
+                button.emit_clicked();
+                Ok(())
+            }
+            #[cfg(feature = "widgets-chrome")]
+            NativeWidget::AlertDialog(button) => {
                 button.emit_clicked();
                 Ok(())
             }
@@ -14007,6 +14030,7 @@ mod tests {
 
     /// B-411: GroupBox captions are updatable so the WYSIWYG preview can
     /// project GroupBox text portably (Win32/Cocoa already did).
+    #[cfg(feature = "widgets-chrome")]
     #[test]
     fn group_box_text_updates_frame_label() {
         use gtk::prelude::*;
@@ -14506,6 +14530,7 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "widgets-chrome")]
     #[test]
     fn split_pane_direction_propagates() {
         let mut backend = backend();
@@ -14519,6 +14544,7 @@ mod tests {
         assert_eq!(pane.orientation(), gtk::Orientation::Vertical);
     }
 
+    #[cfg(feature = "widgets-chrome")]
     #[test]
     fn split_position_maps_the_percentage_onto_the_extent() {
         assert_eq!(split_position(30, 600), 180);
@@ -14532,6 +14558,7 @@ mod tests {
     /// used to apply it as a raw pixel offset, so an unset ratio opened the
     /// divider at 50 px and collapsed the first pane; the ratio must land as
     /// a share of the paned's real allocation instead.
+    #[cfg(feature = "widgets-chrome")]
     #[test]
     fn split_pane_ratio_lands_at_a_percentage_of_the_allocation() {
         let mut backend = backend();
@@ -14806,6 +14833,7 @@ mod tests {
     /// B-469: the `AlertDialog` widget's click path opens the modern
     /// `gtk::AlertDialog` toplevel (the GTK 4.10 replacement for the
     /// deprecated `MessageDialog`).
+    #[cfg(feature = "widgets-chrome")]
     #[test]
     fn alert_dialog_click_opens_the_modern_dialog_window() {
         let mut backend = backend();
@@ -15017,15 +15045,18 @@ mod tests {
             );
         }
 
-        let split = create(&mut backend, 61, WidgetKind::SplitPane, None);
-        assert!(matches!(
-            backend.set_container_gap(split, 4),
-            Err(GuiError::UnsupportedWidget("set_container_gap"))
-        ));
-        assert!(matches!(
-            backend.set_container_padding(split, 4),
-            Err(GuiError::UnsupportedWidget("set_container_padding"))
-        ));
+        #[cfg(feature = "widgets-chrome")]
+        {
+            let split = create(&mut backend, 61, WidgetKind::SplitPane, None);
+            assert!(matches!(
+                backend.set_container_gap(split, 4),
+                Err(GuiError::UnsupportedWidget("set_container_gap"))
+            ));
+            assert!(matches!(
+                backend.set_container_padding(split, 4),
+                Err(GuiError::UnsupportedWidget("set_container_padding"))
+            ));
+        }
     }
 
     /// B-469: `show_confirm_dialog` maps the modern `gtk::AlertDialog`'s
@@ -16134,6 +16165,7 @@ mod tests {
         assert_eq!(tree_native.parent().as_ref(), Some(content.upcast_ref()));
     }
 
+    #[cfg(all(feature = "widgets-data", feature = "widgets-chrome"))]
     #[test]
     fn computed_data_list_layout_enables_scrolling_in_supported_parents() {
         let mut backend = backend();
@@ -16200,6 +16232,7 @@ mod tests {
         }
     }
 
+    #[cfg(all(feature = "widgets-data", feature = "widgets-chrome"))]
     #[test]
     fn shell_chrome_measurement_matches_native_minima_without_measuring_scrollers() {
         let mut backend = backend();
@@ -16637,6 +16670,7 @@ mod tests {
     }
 
     /// B-750: an unsized SplitPane in the window layer shows both labeled panes.
+    #[cfg(feature = "widgets-chrome")]
     #[test]
     fn unsized_split_pane_shows_both_panes() {
         let mut ui = native_gui_core::Ui::new(backend());
@@ -16852,6 +16886,7 @@ mod tests {
     /// - Label defaults to `xalign == 0.0` and `halign == Start`.
     /// - Non-expanding buttons in a vertical box do not stretch to the full container width.
     /// - SplitPane start child receives `navigation-sidebar` styling.
+    #[cfg(all(feature = "widgets-data", feature = "widgets-chrome"))]
     #[test]
     fn wysiwyg_shell_polish_contracts_b791() {
         use gtk::prelude::*;
