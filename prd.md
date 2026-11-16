@@ -94,7 +94,7 @@ The core widget model in `crates/native-gui-core/src/widgets.rs` defines **34 di
 - **Data widgets** (`widgets-data`): `ListView` (columned headers), `TreeView` (hierarchical nodes), `DataList`, `DataGrid` (multi-column tables with sortable headers and cell selection).
 - **Media widgets** (`widgets-media`): `Image` (asset and memory buffer rendering).
 - **Canvas & Graphics** (`widgets-canvas`): `Canvas` (portable 2D immediate/retained drawing), `VulkanCanvas` (platform-native Vulkan host handle), `MetalCanvas` (`CAMetalLayer` surface for Apple Metal).
-- **Containers & Chrome** (`widgets-containers` / `widgets-chrome`): `Window`, `Container` (vertical/horizontal flex, auto-wrapping), `Separator`, `GroupBox` (titled frame), `Tabs`, `SplitPane` (interactive draggable divider with `SplitPaneMoved` events), `Toolbar` (stable tool IDs, checkable/radio tools, dropdowns).
+- **Containers** (`widgets-containers`): `Window`, `Container` (vertical/horizontal flex, auto-wrapping), `Separator`, `GroupBox` (titled frame), `Tabs`, `SplitPane` (interactive draggable divider with `SplitPaneMoved` events), `Toolbar` (stable tool IDs, checkable/radio tools, dropdowns).
 - **Pickers & Dialogs** (`widgets-pickers`): `DatePicker`, `Calendar` (portable month grid), `FileChooserDialog`, `AlertDialog` (info/warning/error severity), `ColorDialog` (portable color picker), `FontDialog` (portable font picker).
 - **Advanced Controls** (`advanced-controls` / `property-grid`): `PropertyGrid` (hierarchical property inspection), `StyledText`, `WebView` (embedded browser surface).
 - **System Integrations**: `TrayIcon` (system notification area / FreeDesktop StatusNotifierItem / AppKit status item), `StockIcon` / `IconRole` (platform stock art provider).
@@ -125,7 +125,7 @@ The abstraction layer supports six first-party backends:
 
 ### 4.5 Widget-family feature slicing (Priority: P1, B-1023)
 
-- Fine-grained Cargo features allow compiling out unneeded widget families: `widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers` (`widgets-chrome`), `widgets-pickers`.
+- Fine-grained Cargo features allow compiling out unneeded widget families: `widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers`, `widgets-pickers`.
 - Unreached widget variants and backend match arms are excluded by the compiler, enabling stripped release binaries under 0.9 MB.
 - Invocations of compiled-out widget variants return typed `GuiError::UnsupportedWidget` errors.
 
