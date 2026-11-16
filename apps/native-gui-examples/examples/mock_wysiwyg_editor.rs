@@ -910,7 +910,7 @@ fn main() {
     assert!(templates::tutorial_step(6).is_none());
     let _ = std::fs::remove_dir_all(&template_home);
 
-    // 29. Editor localization (PLAN-010 / B-301): every chrome string resolves
+    // 29. Editor localization (PLAN-010 / B-301): every shell string resolves
     // from the shipped catalog in both locales, a switch re-renders live
     // widget text, the choice persists under app-data, RTL locales isolate
     // dynamic values, and unknown locales fall back instead of failing.

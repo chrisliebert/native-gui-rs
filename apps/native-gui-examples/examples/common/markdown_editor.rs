@@ -884,13 +884,13 @@ impl MarkPad {
             ui.set_text(widgets.editor, self.doc.text())?;
             ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
             self.push_selection(ui);
-            self.sync_chrome(ui)?;
+            self.sync_shell(ui)?;
         }
         Ok(())
     }
 
     /// Updates window title, status bar labels, and toolbar checked state.
-    pub fn sync_chrome<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+    pub fn sync_shell<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         if let Some(widgets) = &self.widgets {
             // Window title with dirty bullet
             ui.set_text(widgets.window, &self.doc.title())?;
@@ -996,7 +996,7 @@ impl MarkPad {
             Err(e) => {
                 let err_msg = format!("Failed to open {}: {e}", path.display());
                 self.status_message = Some(err_msg);
-                self.sync_chrome(ui)
+                self.sync_shell(ui)
             }
         }
     }
@@ -1037,12 +1037,12 @@ impl MarkPad {
                     self.status_message = Some(format!("Saved {}", path.display()));
                 }
                 self.after_save(ui);
-                self.sync_chrome(ui)
+                self.sync_shell(ui)
             }
             Err(e) => {
                 let err_msg = format!("Save failed: {e}");
                 self.status_message = Some(err_msg);
-                self.sync_chrome(ui)
+                self.sync_shell(ui)
             }
         }
     }
@@ -1058,12 +1058,12 @@ impl MarkPad {
                 }
                 self.status_message = Some(format!("Saved as {}", path.display()));
                 self.after_save(ui);
-                self.sync_chrome(ui)
+                self.sync_shell(ui)
             }
             Err(e) => {
                 let err_msg = format!("Save As failed: {e}");
                 self.status_message = Some(err_msg);
-                self.sync_chrome(ui)
+                self.sync_shell(ui)
             }
         }
     }
@@ -1117,7 +1117,7 @@ impl MarkPad {
         self.doc.insert_link(url);
         self.status_message = Some("Inserted link".to_owned());
         self.sync_editor_and_runs(ui)?;
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn insert_image<B: Backend>(
@@ -1129,7 +1129,7 @@ impl MarkPad {
         self.doc.insert_image(alt, path);
         self.status_message = Some("Inserted image".to_owned());
         self.sync_editor_and_runs(ui)?;
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn insert_table<B: Backend>(
@@ -1141,14 +1141,14 @@ impl MarkPad {
         self.doc.insert_table(cols, rows);
         self.status_message = Some(format!("Inserted {cols}x{rows} table"));
         self.sync_editor_and_runs(ui)?;
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn insert_rule<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         self.doc.insert_rule();
         self.status_message = Some("Inserted horizontal rule".to_owned());
         self.sync_editor_and_runs(ui)?;
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn undo<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1173,7 +1173,7 @@ impl MarkPad {
         };
         self.status_message = Some(format!("Switched theme to {:?}", new_mode));
         self.set_theme_mode(ui, new_mode)?;
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn set_theme_mode<B: Backend>(&mut self, ui: &mut Ui<B>, mode: ThemeMode) -> GuiResult<()> {
@@ -1229,7 +1229,7 @@ impl MarkPad {
         if let Some(widgets) = &self.widgets {
             ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
         }
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     fn session<B: Backend>(&mut self, ui: &Ui<B>) -> &mut CaretSession {
@@ -1306,7 +1306,7 @@ impl MarkPad {
             "hidden"
         };
         self.set_status(format!("Outline {shown}"));
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     /// Moves the caret to outline row `index`.
@@ -1323,7 +1323,7 @@ impl MarkPad {
                 .map_or_else(String::new, |e| e.title.clone());
             self.set_status(format!("Jumped to “{title}” (line {line})"));
         }
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn show_find<B: Backend>(&mut self, ui: &mut Ui<B>, replace: bool) -> GuiResult<()> {
@@ -1344,7 +1344,7 @@ impl MarkPad {
             widgets.find_input
         });
         self.set_status(if replace { "Replace" } else { "Find" });
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn hide_find<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1373,7 +1373,7 @@ impl MarkPad {
             }
             None => self.set_status(format!("No matches for “{needle}”")),
         }
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn replace_one<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1401,7 +1401,7 @@ impl MarkPad {
         let plural = if count == 1 { "" } else { "es" };
         self.set_status(format!("Replaced {count} match{plural}"));
         if count == 0 {
-            return self.sync_chrome(ui);
+            return self.sync_shell(ui);
         }
         self.sync_editor_and_runs(ui)
     }
@@ -1414,7 +1414,7 @@ impl MarkPad {
         }
         let lines = self.doc.line_count();
         self.set_status(format!("Go to line (1–{lines})"));
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn hide_goto<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1430,14 +1430,14 @@ impl MarkPad {
     pub fn go_to_line<B: Backend>(&mut self, ui: &mut Ui<B>, input: &str) -> GuiResult<()> {
         let Ok(line) = input.trim().parse::<usize>() else {
             self.set_status(format!("“{}” is not a line number", input.trim()));
-            return self.sync_chrome(ui);
+            return self.sync_shell(ui);
         };
         self.doc.go_to_line(line);
         self.push_selection(ui);
         let line = self.doc.stats().line;
         self.set_status(format!("Line {line}"));
         self.hide_goto(ui)?;
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn indent_list<B: Backend>(&mut self, ui: &mut Ui<B>, outdent: bool) -> GuiResult<()> {
@@ -1450,7 +1450,7 @@ impl MarkPad {
             self.sync_editor_and_runs(ui)
         } else {
             self.set_status("Indent and outdent apply to list items");
-            self.sync_chrome(ui)
+            self.sync_shell(ui)
         }
     }
 
@@ -1463,14 +1463,14 @@ impl MarkPad {
     ) -> GuiResult<()> {
         if !self.doc.caret_in_table() {
             self.set_status("Place the caret in a table first");
-            return self.sync_chrome(ui);
+            return self.sync_shell(ui);
         }
         if command(&mut self.doc) {
             self.set_status(what.to_owned());
             self.sync_editor_and_runs(ui)
         } else {
             self.set_status(format!("Can't {} here", what.to_lowercase()));
-            self.sync_chrome(ui)
+            self.sync_shell(ui)
         }
     }
 
@@ -1484,7 +1484,7 @@ impl MarkPad {
             ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
         }
         self.set_status(format!("Zoom {:.0}%", self.zoom * 100.0));
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn toggle_spell_check<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1506,7 +1506,7 @@ impl MarkPad {
             }
             Err(error) => return Err(error),
         }
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn toggle_autosave<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1519,7 +1519,7 @@ impl MarkPad {
         } else {
             "Autosave off"
         });
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     fn document_title(&self) -> String {
@@ -1553,7 +1553,7 @@ impl MarkPad {
             Err(e) => format!("Export failed: {e}"),
         };
         self.set_status(message);
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     /// Asks where to export (native save dialog when the lane has one,
@@ -1618,7 +1618,7 @@ impl MarkPad {
             Err(e) => format!("Print failed: {e}"),
         };
         self.set_status(message);
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     pub fn copy_as_html<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
@@ -1633,7 +1633,7 @@ impl MarkPad {
             Err(e) => format!("Copy as HTML failed: {e}"),
         };
         self.set_status(message);
-        self.sync_chrome(ui)
+        self.sync_shell(ui)
     }
 
     /// Saves a clipboard image as a PNG beside the document (or in the app
@@ -1665,7 +1665,7 @@ impl MarkPad {
         };
         if let Err(e) = write_image() {
             self.set_status(format!("Couldn't save the pasted image: {e}"));
-            self.sync_chrome(ui)?;
+            self.sync_shell(ui)?;
             return Ok(true);
         }
         let alt = path
@@ -1693,7 +1693,7 @@ impl MarkPad {
         }
         if !self.paste_image(ui)? {
             self.set_status("Nothing to paste");
-            self.sync_chrome(ui)?;
+            self.sync_shell(ui)?;
         }
         Ok(())
     }
@@ -1715,7 +1715,7 @@ impl MarkPad {
             }
             Err(e) => {
                 self.set_status(format!("Reload failed: {e}"));
-                self.sync_chrome(ui)
+                self.sync_shell(ui)
             }
         }
     }
@@ -1742,7 +1742,7 @@ impl MarkPad {
     /// typing has paused.
     pub fn on_watch_tick<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         if self.read_native_selection(ui) {
-            self.sync_chrome(ui)?;
+            self.sync_shell(ui)?;
         }
         let Some(path) = self.doc.path().map(Path::to_path_buf) else {
             return Ok(());
@@ -1772,7 +1772,7 @@ impl MarkPad {
                 Err(e) => format!("Autosave failed: {e}"),
             };
             self.set_status(message);
-            self.sync_chrome(ui)?;
+            self.sync_shell(ui)?;
         }
         Ok(())
     }
@@ -2240,7 +2240,7 @@ impl<B: Backend> App<B> for MarkPad {
                     self.status_message = Some(
                         "Kept your edits; autosave is off. Save explicitly to overwrite the disk copy".to_owned(),
                     );
-                    self.sync_chrome(ui)?;
+                    self.sync_shell(ui)?;
                 }
             }
             UiEvent::FileDialogResponse { token, paths }
@@ -2301,7 +2301,7 @@ impl<B: Backend> App<B> for MarkPad {
                     } else if item_id == menus.item_paste_image {
                         if !self.paste_image(ui)? {
                             self.status_message = Some("The clipboard has no image".to_owned());
-                            self.sync_chrome(ui)?;
+                            self.sync_shell(ui)?;
                         }
                     } else if item_id == menus.item_copy_html {
                         self.copy_as_html(ui)?;
@@ -2384,7 +2384,7 @@ impl<B: Backend> App<B> for MarkPad {
                     } else if item_id == menus.item_select_all {
                         let len = self.doc.text().len();
                         self.doc.set_selection(0..len);
-                        self.sync_chrome(ui)?;
+                        self.sync_shell(ui)?;
                     } else if item_id == menus.item_bold {
                         self.toggle_bold(ui)?;
                     } else if item_id == menus.item_italic {
@@ -2416,11 +2416,11 @@ impl<B: Backend> App<B> for MarkPad {
                         }
                     } else if item_id == menus.item_word_wrap {
                         self.toggle_word_wrap();
-                        self.sync_chrome(ui)?;
+                        self.sync_shell(ui)?;
                     } else if item_id == menus.item_about {
                         self.status_message =
                             Some("Markdown Editor v1.0 — Live Markdown Word Processor".to_owned());
-                        self.sync_chrome(ui)?;
+                        self.sync_shell(ui)?;
                     }
                 }
             }

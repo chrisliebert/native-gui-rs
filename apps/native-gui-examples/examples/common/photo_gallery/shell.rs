@@ -3,7 +3,7 @@
 //! The native shells (`gui_photo_gallery`) forward every user intent - menu
 //! items, toolbar buttons, sidebar collections, the page list, search and
 //! filter controls - through [`ShellState::apply`]. The state layer owns the
-//! folder root, the paging math and the chrome text (title, status line, page
+//! folder root, the paging math and the shell text (title, status line, page
 //! label, page rows) so the whole command surface is testable without a
 //! display, per AGENTS.md.
 //!
@@ -40,7 +40,7 @@ pub const TILE_GAP: u32 = 6;
 /// at the default window size).
 pub const DEFAULT_TILES_PER_PAGE: usize = GRID_COLUMNS * GRID_ROWS;
 
-/// One user intent from the shell chrome.
+/// One user intent from the shell controls.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ShellCommand {
     /// Open a folder from the file chooser or a sidebar place.
@@ -892,7 +892,7 @@ impl ShellState {
     }
 
     /// The sidebar, toolbar, controls, and inspector hide during playback.
-    pub fn chrome_visible(&self) -> bool {
+    pub fn controls_visible(&self) -> bool {
         !self.slideshow_playing()
     }
 
@@ -1912,7 +1912,7 @@ mod tests {
         assert!(state.slideshow_playing());
         assert_eq!(state.slideshow_interval(), 5);
         assert_eq!(state.slideshow_indicator().as_deref(), Some("▶ 5 s"));
-        assert!(!state.chrome_visible(), "chrome hides during playback");
+        assert!(!state.controls_visible(), "controls hide during playback");
 
         assert_eq!(state.tick_slideshow(&ratings), SlideTick::Advanced(1));
         assert_eq!(state.viewer_position(&ratings), Some((2, 10)));
@@ -1921,7 +1921,7 @@ mod tests {
             "stepping works while playing"
         );
         assert!(!state.slideshow_playing(), "navigation pauses playback");
-        assert!(state.chrome_visible());
+        assert!(state.controls_visible());
 
         state.set_slideshow_loop(false);
         state.viewer_jump(&ratings, true);

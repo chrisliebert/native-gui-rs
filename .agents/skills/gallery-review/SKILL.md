@@ -76,9 +76,9 @@ Open captures across the gallery. Do not look only at desktop OS frames: inspect
 | **Button / Label Wrapping & Descender Clipping** | Action buttons (e.g. "Don't Save" in `gui_dialog_confirm`) wrapping text into two lines (`Don't\nSave`) with font descenders ('g', 'p', 'y', 'q') sliced off or colliding with button padding/borders. Single-line labels prematurely truncating or wrapping due to crushed widths. | **High / Layout Glitch**: Distorts dialog geometry and impairs readability. |
 | **Aspect Ratio Distortion & Image Stretching** | Thumbnails, gallery cards, or screenshot frames forced into unnatural aspect ratios, vertically or horizontally stretched or squashed (e.g. wide 360×140 dialogs/controls forced into 140×180 squares, vertically stretched text glyphs, non-square checkboxes, oval radio dots, or missing `height: auto !important` / `object-fit: contain` in matrix tables or book stylesheets). | **High / Visual Glitch**: Severely distorts native GUI proportions, text rendering, and control geometries. |
 | **Deficient / Non-Demonstrative Examples** | An example app that fails to demonstrate the widget's fundamental purpose: a RadioButton example with only 1 radio button (impossible to demonstrate mutual exclusion!); a SplitPane with empty panes; a ComboBox with only 1 option; a Tabs example with only 1 tab. | **Medium / Quality Defect**: Example code does not adequately test or document the control. |
-| **Cross-Lane Scale, Crop & Viewport Discrepancies** | Widget screenshots captured as giant 1280x800 blank viewports with tiny widgets lost in the corner vs tight window crops; uncropped desktop chrome; or clipped widgets cut off by viewport edge. | **Medium / Visual Defect**: Broken visual consistency across gallery columns. |
+| **Cross-Lane Scale, Crop & Viewport Discrepancies** | Widget screenshots captured as giant 1280x800 blank viewports with tiny widgets lost in the corner vs tight window crops; uncropped desktop decorations; or clipped widgets cut off by viewport edge. | **Medium / Visual Defect**: Broken visual consistency across gallery columns. |
 | **Coordinate & Alignment Inversions** | Widgets positioned or aligned inconsistently across platforms due to inverted coordinate systems (e.g. Cocoa coordinate origin `isFlipped = false` placing widgets at bottom-left when Win32, GTK, and Web align top-left or centered). | **High / Parity Bug**: Inverted vertical coordinates distort cross-platform layouts. |
-| **Blank / Uniform** | Single-color image, missing window chrome, unpainted client area. | **Critical / Broken**: Capture failed or window never painted. |
+| **Blank / Uniform** | Single-color image, missing window decorations, unpainted client area. | **Critical / Broken**: Capture failed or window never painted. |
 | **Contamination** | Editor, terminal, desktop wallpaper, or wrong window captured instead of the example app. | **Critical / Broken**: Capture tooling failure. |
 | **Dead Zone** | Window frame (caption buttons) ends well before the image edge — the crop is larger than the app window. | **High / Tooling Defect**: Window-finding or crop bounding failure. |
 | **Layout Gutter** | Window is full size but content occupies only a strip or corner; the rest (60%+) is an unpainted monochromatic desert. | **High / Layout Bug**: Container failed to expand, flex-grow missing, or constraints collapsed. |
@@ -110,7 +110,7 @@ Compare identical examples across all 5 lanes: `docs/screenshots/windows/`, `doc
 | Dimension | True Platform Difference (Native HIG / OS Convention) | Layout Glitch / Parity Bug (Defect to Log & Fix) |
 |---|---|---|
 | **Control Shape & Borders** | macOS pill-shaped buttons (`NSRoundedBezelStyle`), Win32 rectangular Fluent/classic buttons, GTK rounded-corner flat buttons, Web CSS border-radius, TUI bracketed buttons `[ Save ]`. | Button crushed to 0px width/height, button label wrapped/truncated while window has excess space, missing button border leading to unclickable invisible zone. |
-| **Window Chrome & Menus** | macOS window traffic lights (top-left) + global app menu bar; Win32/GTK top-right caption buttons + in-window menu bar; Web in-page header; TUI ASCII top border banner. | Menu bar overlapping window client area, title bar clipped, window failing to resize children on maximize/restore. |
+| **Window Decorations & Menus** | macOS window traffic lights (top-left) + global app menu bar; Win32/GTK top-right caption buttons + in-window menu bar; Web in-page header; TUI ASCII top border banner. | Menu bar overlapping window client area, title bar clipped, window failing to resize children on maximize/restore. |
 | **Typography & Metrics** | San Francisco (macOS) vs Segoe UI (Windows) vs Cantarell/DejaVu (Linux) native font metrics, anti-aliasing styles, and baseline alignments; TUI monospace cell grid. | Font descenders cut off ('g', 'p', 'y', 'q' sliced at baseline), label line height truncated, text clipping horizontally when auto-wrap is expected. |
 | **Selection & Affordances** | macOS blue/accent pill selection highlight, Win32 solid rectangular highlight, GTK Adwaita selection; native disclosure triangles vs plus/minus glyphs; Web browser accent color. | Checkbox missing check mark when checked, RadioButton missing selected dot, ComboBox missing dropdown arrow, SpinBox missing stepper buttons, TreeView rows overlapping or failing to indent. |
 | **Web & TUI Affordances vs Placeholders** | Web using standard semantic HTML elements (`<select multiple>`, `<input type="number">`, `<canvas>`); TUI using Unicode box drawing (`│`, `─`, `┌`, `┐`, `▼`, `▲`) and half-blocks. | Rendering a dashed `[degraded capability placeholder]` or "unsupported on lane" on Web or TUI when the underlying platform can render an equivalent semantic control or ASCII fallback. |
@@ -140,10 +140,10 @@ cargo build --features windows-backend --example <ex>
 powershell -ExecutionPolicy Bypass -File scripts\capture_windows_screenshots.ps1 -Example <ex> -SkipBuild -OutputDir 'target\screenshot-review'
 ```
 
-### Web Scratch Capture (Any Host with Node.js & Chrome)
+### Web Scratch Capture (Any Host with Node.js & Headless Browser)
 ```powershell
 python scripts/prepare_web_stage.py
-# Verify or inspect in headless Chrome via target/web-stage or test script
+# Verify or inspect in headless browser via target/web-stage or test script
 ```
 
 ### TUI Scratch Capture (Any Host)

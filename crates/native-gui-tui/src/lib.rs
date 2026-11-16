@@ -1191,7 +1191,7 @@ impl TuiBackend {
     }
 
     /// Pixel size of the area a window of `width` x `height` px leaves for
-    /// its children after the frame chrome this lane paints: one border cell
+    /// its children after the frame border this lane paints: one border cell
     /// on each side (the title sits in the top border), one row for an
     /// attached menu bar, one for a context-menu hint, and the footer rows
     /// visible tray placeholders reserve.
@@ -1199,19 +1199,19 @@ impl TuiBackend {
         let tray_rows = self.visible_tray_placeholders().len().saturating_mul(2);
         let cols = render::px_to_cols(width).min(self.cols);
         let rows = render::px_to_rows(height).min(self.rows.saturating_sub(tray_rows));
-        let mut chrome_rows = 2;
+        let mut border_rows = 2;
         if self
             .window_menus
             .get(&window_id)
             .is_some_and(|menus| !menus.is_empty())
         {
-            chrome_rows += 1;
+            border_rows += 1;
         }
         if self.subtree_has_context_menu(window_id) {
-            chrome_rows += 1;
+            border_rows += 1;
         }
         let content_cols = cols.saturating_sub(2);
-        let content_rows = rows.saturating_sub(chrome_rows);
+        let content_rows = rows.saturating_sub(border_rows);
         (
             (content_cols as i32).saturating_mul(CELL_WIDTH_PX as i32),
             (content_rows as i32).saturating_mul(CELL_HEIGHT_PX as i32),

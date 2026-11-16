@@ -121,7 +121,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 2. **Format by toolbar:** select text, click **B** → `**…**` wraps the selection, the text renders bold, markers dim, selection is preserved around the content.
 3. **Drop an image:** drag `diagram.png` from the file manager onto a paragraph → `\![diagram](diagram.png)` is inserted at the drop point and (MD-005) the image renders inline.
 4. **Drop a link:** drag a URL from a browser → `<https://…>` (or `\[selection](https://…)` when text is selected).
-5. **Theme switch:** View ▸ Dark → chrome and document colours swap; the document text is untouched.
+5. **Theme switch:** View ▸ Dark → shell and document colours swap; the document text is untouched.
 
 ### 5.3 Live-preview editing specification
 
@@ -193,7 +193,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 ### 6.7 GH-079 — Themes (P1)
 
-- **Acceptance criteria:** light, dark, and follow-system modes recolour chrome and document styles; screenshots exist for both.
+- **Acceptance criteria:** light, dark, and follow-system modes recolour shell and document styles; screenshots exist for both.
 
 ### 6.8 GH-080 — Headless proof (P0)
 

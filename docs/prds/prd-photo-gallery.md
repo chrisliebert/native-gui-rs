@@ -13,7 +13,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`), 
 
 ### 1.2 Product summary
 
-This epic delivers a third flagship application example for `native-gui`: a **photo gallery / lighttable** that turns any folder of images into a fast, beautiful, keyboard-first browsing experience. The user opens a folder, watches thumbnails stream in without ever blocking the window, selects and rates photos, opens a distraction-free viewer, and runs a slideshow — all on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn chrome.
+This epic delivers a third flagship application example for `native-gui`: a **photo gallery / lighttable** that turns any folder of images into a fast, beautiful, keyboard-first browsing experience. The user opens a folder, watches thumbnails stream in without ever blocking the window, selects and rates photos, opens a distraction-free viewer, and runs a slideshow — all on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn controls.
 
 The application is built exclusively on the shared, backend-agnostic API (`WidgetKind`, `Ui::set_*`, `UiEvent`, menus) plus a small, doc-first set of library additions that photo browsing genuinely needs:
 
@@ -55,7 +55,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 - No face recognition, auto-tagging, or ML; ratings and favorites are manual.
 - No RAW/HEIC support in v1 (decode depends on the `image` crate's baseline formats); HEIC is an explicit follow-up candidate.
 - No webview, HTML/CSS, or custom-drawn widget set; native controls only.
-- No true fullscreen / kiosk mode; the slideshow runs in the existing window with chrome hidden (window-state and fullscreen capabilities are separate roadmap items).
+- No true fullscreen / kiosk mode; the slideshow runs in the existing window with shell controls hidden (window-state and fullscreen capabilities are separate roadmap items).
 - No packaged installer; the app ships as a cargo example.
 - No macOS-specific work in this epic beyond the standard Cocoa parity lanes for the new library APIs.
 
@@ -104,7 +104,7 @@ There is no authentication model. The application inherits the operating system 
   - Photos that failed to load show an in-viewer error panel with the reason while prev/next remain functional.
 - **Slideshow** (Priority: P1)
   - Play/pause (`Space`), interval selection (2 / 5 / 10 s), loop toggle; starts from the current photo; stops at the end with "End of album — Space to replay" when loop is off; `Esc` exits the slideshow first, then closes the viewer.
-  - Chrome (sidebar, inspector, toolbar) hides while playing; the status line still shows `▶ 5s`.
+  - Shell controls (sidebar, inspector, toolbar) hide while playing; the status line still shows `▶ 5s`.
 - **Ratings and favorites** (Priority: P1)
   - 0–5 rating and a favorite toggle, available in the inspector and via digit/`F` keys in the grid and viewer.
   - Stored immediately in a versioned JSON file under `Ui::app_data_dir()` with atomic writes; entries for missing files are pruned on load.
@@ -125,9 +125,9 @@ There is no authentication model. The application inherits the operating system 
   - Full keyboard map (section 5.6): arrows, Home/End, PageUp/PageDown, Enter, Space, Esc, 0–5, `F`, `Ctrl+O`, `Ctrl+F`, `F5`, `Tab`/`Shift+Tab`.
   - Menus expose the same actions with accelerator labels and shortcut hints in tooltips.
 - **Native fidelity, theming, and accessibility** (Priority: P1)
-  - Native menus, native folder chooser, native alerts; no custom chrome.
+  - Native menus, native folder chooser, native alerts; no custom shell.
   - Accessible names on tiles, viewer, and controls (B-204+ contract); visible native focus; tooltips that explain the action and its key.
-  - Chrome follows the system/native theme where available; only the viewer backdrop is intentionally dark.
+  - Shell follows the system/native theme where available; only the viewer backdrop is intentionally dark.
 - **Lightweight organize actions** (Priority: P2)
   - Open in the system viewer (`open`), reveal in the file manager, and optional delete-to-trash (`trash`) behind a native confirm dialog.
 - **Headless Mock and testable core** (Priority: P0)
@@ -137,7 +137,7 @@ There is no authentication model. The application inherits the operating system 
 
 ### 5.1 Layout
 
-Three panes plus chrome, sized for a 1100×750 default window:
+Three panes plus shell controls, sized for a 1100×750 default window:
 
 ```
 ┌ menu bar ───────────────────────────────────────────────────────────────┐
@@ -312,7 +312,7 @@ Acceptance criteria:
 
 - `Space` toggles play/pause; the interval is selectable (2 / 5 / 10 s) and can loop.
 - Playback starts at the current photo; with loop off it stops on the last photo with a clear "replay" hint; with loop on it wraps to the first.
-- Chrome hides while playing; the status line shows `▶ 5s`; any navigation key pauses playback first.
+- Shell controls hide while playing; the status line shows `▶ 5s`; any navigation key pauses playback first.
 - Mock tests drive a fake clock and assert the exact advance sequence, including pause, resume, interval change, and end-of-album behavior.
 - `Esc` exits the slideshow, then closes the viewer on the next press.
 
@@ -401,9 +401,9 @@ Tasks: PG-110, PG-111, PG-112, PG-114.
 
 Acceptance criteria:
 
-- Menus, folder chooser, alerts, and focus rings are native on GTK and Win32; there is no custom-drawn chrome or webview.
+- Menus, folder chooser, alerts, and focus rings are native on GTK and Win32; there is no custom-drawn shell or webview.
 - Tiles, viewer, and controls expose accessible names/descriptions (per the B-204 model) that update with rating/favorite state.
-- Chrome follows the native/system theme; only the viewer backdrop is intentionally dark.
+- Shell follows the native/system theme; only the viewer backdrop is intentionally dark.
 - Tooltips explain actions and their shortcuts on the toolbar, tiles, and viewer controls.
 
 Tasks: PG-112, PG-113 (consumes B-204+, B-229–B-232 where available).

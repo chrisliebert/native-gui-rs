@@ -5,10 +5,10 @@
 //! collections, search/filter/sort controls, the page list, and the status
 //! bar forward every intent through `photo_gallery::shell` (the
 //! backend-agnostic command layer), which owns the model mutations and the
-//! chrome text. The paged thumbnail grid landed with B-315, the inspector
+//! shell text. The paged thumbnail grid landed with B-315, the inspector
 //! pane (preview, metadata, rating/favorite controls, filter counts) with
 //! B-316, and the full-area viewer plus slideshow (PG-113, keyboard map,
-//! chrome hiding, bounded polling ticks) with B-241. `NATIVE_GUI_GALLERY_SELF_DEMO`
+//! controls hiding, bounded polling ticks) with B-241. `NATIVE_GUI_GALLERY_SELF_DEMO`
 //! (`viewer` or `slideshow`) opens that pane at startup for capture tooling,
 //! and `NATIVE_GUI_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
 //! never scan (or leak) the machine's personal `Pictures` folder.
@@ -237,7 +237,7 @@ fn main() {
     /// Viewer backdrop (PRD 5.4: near-black regardless of theme).
     const VIEWER_BACKDROP: Color = Color::rgb(0x10, 0x10, 0x12);
 
-    /// Re-renders the chrome text from the shell state.
+    /// Re-renders the shell text from the shell state.
     fn refresh_shell<B: Backend>(
         ui: &mut Ui<B>,
         state: &ShellState,
@@ -429,7 +429,7 @@ fn main() {
     }
 
     /// Renders the full-area viewer (PG-113): swaps the grid for the viewer
-    /// pane, hides the chrome during playback, binds the viewed photo,
+    /// pane, hides the controls during playback, binds the viewed photo,
     /// applies the fit, and shows the hint/error labels. Returns true when
     /// the backend cannot apply the requested 1:1 fit so the host can return
     /// to fit (GTK has no `ImageFit::None`).
@@ -452,9 +452,9 @@ fn main() {
         } else {
             ui.show(pane.grid)
         };
-        let chrome = state.chrome_visible();
+        let controls = state.controls_visible();
         for widget in [pane.sidebar, pane.toolbar, pane.controls, pane.inspector] {
-            let _ = if chrome {
+            let _ = if controls {
                 ui.show(widget)
             } else {
                 ui.hide(widget)

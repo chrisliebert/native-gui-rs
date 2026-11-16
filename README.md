@@ -34,7 +34,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 It provides one shared desktop widget API backed by each platform's native controls:
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs` (`user32.dll` / `comctl32.dll`)
-- 🍎 **macOS** — real Cocoa / AppKit controls via modern `objc2` with Apple Silicon support, Metal graphics surface, and native window chrome (see [macOS platform docs](docs/platforms/macos.md))
+- 🍎 **macOS** — real Cocoa / AppKit controls via modern `objc2` with Apple Silicon support, Metal graphics surface, and native window decorations (see [macOS platform docs](docs/platforms/macos.md))
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs` with Vulkan surface support (Wayland and X11)
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
 - 🌐 **Web** — WebAssembly / HTML5 DOM backend (`native-gui-web`)

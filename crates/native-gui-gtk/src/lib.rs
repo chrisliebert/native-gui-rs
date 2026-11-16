@@ -1715,7 +1715,7 @@ fn theme_css(theme: &Theme) -> String {
             ".frame, scrolledwindow.frame {{ border: 1px solid {border}; }}\n",
             ".boxed-list {{ background-color: {surface}; border: 1px solid {border}; border-radius: 6px; }}\n",
             ".navigation-sidebar {{ background-color: {surface}; color: {text}; }}\n",
-            // B-812: chrome the base GTK theme paints itself (menubar,
+            // B-812: decorations the base GTK theme paints itself (menubar,
             // popover menus, toolbar box) must follow the tokens too, or a
             // light desktop theme leaves themed text on a light background.
             "menubar, .toolbar {{ background-color: {background}; background-image: none; color: {text}; }}\n",
@@ -9250,7 +9250,7 @@ impl Backend for GtkBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
-        // B-746 measures notebook/toolbar chrome; B-809 adds the fixed-height
+        // B-746 measures notebook/toolbar decorations; B-809 adds the fixed-height
         // leaf controls, which otherwise seed layout with zero height so auto
         // rows collapse and their flow boxes keep GTK's default expansion.
         // Scrolling composites and containers stay unmeasured (`None`).
@@ -9274,16 +9274,16 @@ impl Backend for GtkBackend {
         let is_choice = false;
 
         #[cfg(feature = "widgets-containers")]
-        let is_chrome = matches!(
+        let is_container = matches!(
             widget,
             NativeWidget::Tabs(_) | NativeWidget::AlertDialog(_) | NativeWidget::Separator(_)
         );
         #[cfg(not(feature = "widgets-containers"))]
-        let is_chrome = false;
+        let is_container = false;
 
         if !is_range
             && !is_choice
-            && !is_chrome
+            && !is_container
             && !matches!(
                 widget,
                 NativeWidget::Toolbar(_)
@@ -16237,7 +16237,7 @@ mod tests {
 
     #[cfg(all(feature = "widgets-data", feature = "widgets-containers"))]
     #[test]
-    fn shell_chrome_measurement_matches_native_minima_without_measuring_scrollers() {
+    fn shell_decorations_measurement_matches_native_minima_without_measuring_scrollers() {
         let mut backend = backend();
         let tabs = create(&mut backend, 270, WidgetKind::Tabs, None);
         let page = create(&mut backend, 271, WidgetKind::Container, Some("Untitled"));

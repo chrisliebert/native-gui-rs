@@ -55,7 +55,7 @@
 - **Analyze captures for layout glitches**: inspect for clipped descenders, crushed widget bounds (0px width/height), container collapse, dead-zone gutters, and missing child widgets.
 - **Cross-platform comparison**: compare captures against peer platforms in `docs/screenshots/<platform>/` (Win32, GTK4, Cocoa).
 - **Distinguish platform differences from bugs**:
-  - *True Platform Difference*: Native OS design language, HIG compliance, system font baselines (San Francisco vs Segoe UI vs Cantarell), window chrome (traffic lights vs caption buttons, global menu bar vs in-window menu bar), and native control affordances (macOS pill buttons, Win32 flat borders, GTK Adwaita curves). Preserve native fidelity.
+  - *True Platform Difference*: Native OS design language, HIG compliance, system font baselines (San Francisco vs Segoe UI vs Cantarell), window decorations (traffic lights vs caption buttons, global menu bar vs in-window menu bar), and native control affordances (macOS pill buttons, Win32 flat borders, GTK Adwaita curves). Preserve native fidelity.
   - *Layout Glitch / Parity Bug*: Flexbox/container collapse, clipped descenders, missing native affordances (no dropdown arrow, missing radio dot), 0px element collapse, coordinate flips, unpainted gutters.
 - **Action**: Log any layout glitch or parity bug as an evidence-backed row in `docs/backlog.md` with screenshot paths and root causes; implement and fix when dispatchable on the active host.
 - Gallery `--verify`, `visual_regression.py` PASS, and audit zeros are coverage metadata, not visual proof. Open the changed frames at actual size, before and after.

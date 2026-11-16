@@ -1,7 +1,7 @@
 //! Backend-agnostic paint shell state and command mapping (PA-101e / B-305).
 //!
 //! `gui_paint` used to drive everything inline: shortcut letters, save-path
-//! decisions, chrome text, and the surface-refresh policy all lived in the
+//! decisions, shell text, and the surface-refresh policy all lived in the
 //! event loop. This module lifts those decisions into pure functions so the
 //! native shell stays thin (AGENTS.md) and the whole command surface is
 //! testable headlessly — `mock_paint` runs the flows on the Mock side and the
@@ -298,7 +298,7 @@ pub fn apply_brush_delta(doc: &mut PaintDocument, delta: i32) -> u32 {
 }
 
 /// Window title and status line for the current document state.
-pub fn chrome_texts(doc: &PaintDocument) -> (String, String) {
+pub fn shell_texts(doc: &PaintDocument) -> (String, String) {
     let name = doc
         .path()
         .and_then(|path| path.file_name())
@@ -319,7 +319,7 @@ pub fn chrome_texts(doc: &PaintDocument) -> (String, String) {
 
 /// Status line including the pointer position over the canvas image.
 pub fn status_with_pointer(doc: &PaintDocument, x: i32, y: i32) -> String {
-    let (_, status) = chrome_texts(doc);
+    let (_, status) = shell_texts(doc);
     format!("{status} · pos {x},{y}")
 }
 
@@ -332,7 +332,7 @@ pub fn refresh_after_pointer_down(outcome: StrokeOutcome) -> bool {
 
 /// Whether a key action changes pixels (undo/redo and cancelled strokes)
 /// and therefore needs a surface refresh; tool and brush changes only touch
-/// the chrome.
+/// the shell.
 pub fn refresh_after_key_action(action: KeyAction) -> bool {
     matches!(
         action,
@@ -636,9 +636,9 @@ mod tests {
     }
 
     #[test]
-    fn chrome_text_tracks_name_dirty_state_and_tool() {
+    fn shell_text_tracks_name_dirty_state_and_tool() {
         let mut doc = PaintDocument::new(64, 48).expect("doc");
-        let (title, status) = chrome_texts(&doc);
+        let (title, status) = shell_texts(&doc);
         assert_eq!(title, "Drawing Board — Untitled");
         assert_eq!(status, "64×48 · Pencil · Untitled · saved");
 
@@ -647,16 +647,16 @@ mod tests {
         doc.begin_stroke(2, 2);
         doc.stroke_to(10, 10);
         doc.end_stroke().expect("line commits");
-        let (title, status) = chrome_texts(&doc);
+        let (title, status) = shell_texts(&doc);
         assert_eq!(title, "Drawing Board — Untitled *");
         assert!(status.ends_with("· modified"), "{status}");
         assert!(status.contains("Line"), "{status}");
 
-        let path = temp_path("chrome.png");
+        let path = temp_path("drawing.png");
         doc.save_png(&path).expect("save");
         assert!(!doc.dirty());
-        let (title, _) = chrome_texts(&doc);
-        assert!(title.contains("chrome.png"), "{title}");
+        let (title, _) = shell_texts(&doc);
+        assert!(title.contains("drawing.png"), "{title}");
         assert_eq!(
             status_with_pointer(&doc, 5, 7).split(" · ").last(),
             Some("pos 5,7")

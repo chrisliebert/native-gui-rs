@@ -97,9 +97,9 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
             )
         )
 
-    # Exclude title bar / window decoration chrome (top 30px)
-    chrome_y = min(32, int(h * 0.15))
-    client_lum = lum[chrome_y:, :]
+    # Exclude title bar / window decoration frame (top 30px)
+    frame_y = min(32, int(h * 0.15))
+    client_lum = lum[frame_y:, :]
     if client_lum.size == 0:
         return findings
 

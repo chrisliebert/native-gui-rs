@@ -1760,7 +1760,7 @@ fn test_calculator_app_layout() {
     ui.set_theme_mode(ThemeMode::Dark).unwrap();
     let theme = ui.theme().clone();
     let spacing = theme.spacing;
-    let chrome = theme.colors.background;
+    let bg = theme.colors.background;
     let face = theme.colors.surface;
 
     let mut window_id = WidgetId(0);
@@ -1771,14 +1771,14 @@ fn test_calculator_app_layout() {
     let mut app = Window::new("Calculator")
         .size(420.0, 284.0)
         .bind_id(&mut window_id)
-        .bg_color(chrome)
+        .bg_color(bg)
         .child(
             Container::vertical()
                 .size(388.0, 252.0)
                 .percent_size(1.0, 1.0)
                 .padding(spacing.lg as f32)
                 .gap(spacing.md as f32, spacing.md as f32)
-                .bg_color(chrome)
+                .bg_color(bg)
                 .child(
                     Label::new("0")
                         .bind_id(&mut display_id)
@@ -1792,7 +1792,7 @@ fn test_calculator_app_layout() {
                     Container::horizontal()
                         .min_size(388.0, 20.0)
                         .flex_grow(0.08)
-                        .bg_color(chrome)
+                        .bg_color(bg)
                         .child(
                             Label::new("")
                                 .bind_id(&mut status_id)
@@ -1807,7 +1807,7 @@ fn test_calculator_app_layout() {
                         .min_size(388.0, 168.0)
                         .flex_grow(0.7)
                         .gap(spacing.md as f32, spacing.md as f32)
-                        .bg_color(chrome),
+                        .bg_color(bg),
                 ),
         );
 

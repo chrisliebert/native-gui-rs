@@ -128,7 +128,7 @@ Rules:
 ## Phase 3 — Visual triage (`gallery-review`)
 
 Load `gallery-review` and run it end to end over the freshly captured lanes. Mandate cross-platform comparative review: for every example captured on this host, inspect it alongside stored captures from peer platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, `docs/screenshots/macos/`). Apply the discriminator from `gallery-review`:
-- **True Platform Differences** (native HIG conventions, system font metrics, OS window chrome, native control affordances like macOS pill buttons or Win32 classic dropdowns) are verified and preserved for native fidelity.
+- **True Platform Differences** (native HIG conventions, system font metrics, OS window decorations, native control affordances like macOS pill buttons or Win32 classic dropdowns) are verified and preserved for native fidelity.
 - **Layout Glitches / Parity Bugs** (container collapse, clipped text/descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets) are classified as bugs and filed as evidence-backed rows in `docs/backlog.md` with screenshot paths and root causes.
 
 Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding). Dispatchable layout glitches on this host are routed directly into the Phase 4/5 wave loop so they are fixed and re-verified.

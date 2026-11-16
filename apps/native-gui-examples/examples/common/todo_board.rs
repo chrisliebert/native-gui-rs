@@ -429,7 +429,7 @@ impl TodoBoard {
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
         // DX-010 demo-styling contract: app-style pairs adopt the built-in
         // theme at startup and take their flow spacing from its scale, so the
-        // same composition reads natively (dark chrome, consistent insets)
+        // same composition reads natively (dark background, consistent insets)
         // on every backend and stays reproducible for captures.
         ui.set_theme_mode(ThemeMode::Dark)?;
         let theme = ui.theme().clone();

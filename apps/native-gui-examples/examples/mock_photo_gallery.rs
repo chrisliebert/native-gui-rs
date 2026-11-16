@@ -480,13 +480,13 @@ fn main() {
     ));
 
     // 15. Shell slideshow flow (PG-113): Space toggles, ticks advance, the
-    // non-looping end hints, replay restarts, and chrome hides while playing.
+    // non-looping end hints, replay restarts, and controls hide while playing.
     let started = viewer_state
         .apply(&flat, ShellCommand::ToggleSlideshow)
         .viewer;
     let playing = viewer_state.slideshow_playing()
         && viewer_state.slideshow_indicator().as_deref() == Some("▶ 5 s")
-        && !viewer_state.chrome_visible();
+        && !viewer_state.controls_visible();
     let advanced = viewer_state.tick_slideshow(&flat) == SlideTick::Advanced(1);
     let mut viewer_ratings = RatingsStore::new();
     let rated_current = viewer_state.rate_selection(&mut viewer_ratings, 4).changed

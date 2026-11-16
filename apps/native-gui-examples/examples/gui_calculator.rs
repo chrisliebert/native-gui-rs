@@ -158,13 +158,13 @@ fn main() {
 
     // DX-010 demo-styling contract: app-style examples adopt the built-in
     // theme at startup and derive insets and faces from the theme scale, so
-    // one composition reads natively (dark chrome, consistent rhythm) on
+    // one composition reads natively (dark background, consistent rhythm) on
     // every backend and stays reproducible for captures.
     ui.set_theme_mode(ThemeMode::Dark)
         .expect("apply dark theme");
     let theme = ui.theme().clone();
     let spacing = theme.spacing;
-    let chrome = theme.colors.background;
+    let bg = theme.colors.background;
     let face = theme.colors.surface;
 
     let mut window_id = WidgetId(0);
@@ -175,14 +175,14 @@ fn main() {
     let mut app = Window::new("Calculator")
         .size(420.0, 520.0)
         .bind_id(&mut window_id)
-        .bg_color(chrome)
+        .bg_color(bg)
         .child(
             Container::vertical()
                 .size(388.0, 348.0)
                 .percent_size(1.0, 1.0)
                 .padding(spacing.lg as f32)
                 .gap(spacing.md as f32, spacing.md as f32)
-                .bg_color(chrome)
+                .bg_color(bg)
                 .child(
                     Label::new("0")
                         .bind_id(&mut display_id)
@@ -196,7 +196,7 @@ fn main() {
                     Container::horizontal()
                         .min_size(388.0, 20.0)
                         .flex_grow(0.08)
-                        .bg_color(chrome)
+                        .bg_color(bg)
                         .child(
                             Label::new("")
                                 .bind_id(&mut status_id)
@@ -211,7 +211,7 @@ fn main() {
                         .min_size(388.0, 168.0)
                         .flex_grow(0.7)
                         .gap(spacing.md as f32, spacing.md as f32)
-                        .bg_color(chrome),
+                        .bg_color(bg),
                 ),
         );
 
