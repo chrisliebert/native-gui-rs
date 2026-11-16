@@ -14,7 +14,7 @@ The compile prototype that fixes the vocabulary in code lives in
 - Portable drawing is legal only on `WidgetKind::Canvas`.
 - A Canvas is an ordinary child widget: it cannot paint over sibling native
   controls, capture their input, or compose transparently above them.
-- Overlays (handles, badges, floating chrome) are future widgets with explicit
+- Overlays (handles, badges, floating shell) are future widgets with explicit
   stacking and hit-testing, not Canvas modes.
 - There is no portable `PaintEvent` callback. Backends replay a retained
   display list without calling application code during OS paint.

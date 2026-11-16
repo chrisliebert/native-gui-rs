@@ -281,7 +281,7 @@ Migrations run sequentially from the file's version to the current one; files wi
 
 ### 4.8 Editor event wiring
 
-The editor shell owns two `Ui` instances of the same backend type: the editor `Ui` (chrome) and the preview `Ui` (design). One `poll_event` loop dispatches events to either instance by `WidgetId`.
+The editor shell owns two `Ui` instances of the same backend type: the editor `Ui` (shell) and the preview `Ui` (design). One `poll_event` loop dispatches events to either instance by `WidgetId`.
 
 - Canvas `PointerDown` enters the interaction state machine; `PointerMove` drives hover and the active gesture; `PointerUp` commits the command.
 - Inspector widgets emit `TextChanged`, `ValueChanged`, and `Toggled`; each maps to a `SetProp` command, coalesced per field while it stays focused.

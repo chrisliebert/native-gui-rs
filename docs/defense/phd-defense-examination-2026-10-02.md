@@ -464,7 +464,7 @@ The Examination Board certifies that the Candidate has passed the defense with *
      }
      ```
   3. Re-capture `gui_spin_control.png` using window-scoped Retina capture tooling to eliminate the solid-black corrupted asset.
-- **Success Criteria:** Link labels visually present as clickable links; toolbar items render crisp native vector glyphs; `gui_spin_control.png` exhibits full window chrome and control rendering.
+- **Success Criteria:** Link labels visually present as clickable links; toolbar items render crisp native vector glyphs; `gui_spin_control.png` exhibits full window decorations and control rendering.
 
 ### Work Order 4: Formal Safety, Monograph & Claim Ledger Synchronization
 - **Target Files:** `book/`, [`docs/quality/claim-evidence-ledger.md`](file:///Users/chris/Documents/native-gui-rs/docs/quality/claim-evidence-ledger.md), [`CHANGELOG.md`](file:///Users/chris/Documents/native-gui-rs/CHANGELOG.md).

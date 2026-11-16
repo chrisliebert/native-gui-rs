@@ -101,11 +101,11 @@ Furthermore, in Wave 112/114, an empirical 1,112 px layout gutter discovered in 
 
 ### Inquest 3: Visual Presentation Parity and Platform Affordances (Prof. Marcus Thorne)
 **Prof. Thorne:**  
-"In Chapter 25 and Appendix G, the monograph presents 77 comparison tables displaying identical widgets captured across Win32, GTK4, and Cocoa. How does the text prevent the reader from confusing genuine native platform affordances—such as macOS rounded pill buttons or Win32 flat caption chrome—with cross-platform layout bugs?"
+"In Chapter 25 and Appendix G, the monograph presents 77 comparison tables displaying identical widgets captured across Win32, GTK4, and Cocoa. How does the text prevent the reader from confusing genuine native platform affordances—such as macOS rounded pill buttons or Win32 flat caption shell—with cross-platform layout bugs?"
 
 **Candidate Rebuttal:**  
 "Chapter 25 establishes a rigorous epistemological discriminator between two distinct classes of visual divergence:
-- **True Platform Differences (Preserved for Native Fidelity):** Operating system design languages are intentionally distinct. macOS uses system font baselines (San Francisco, 13pt), pill-shaped control outlines, and traffic-light window chrome. Win32 uses Segoe UI (9pt), flat borders, and classical caption buttons. GTK4 uses Cantarell and Adwaita soft curves. The book explicitly teaches that attempting to homogenize these native differences destroys native authenticity.
+- **True Platform Differences (Preserved for Native Fidelity):** Operating system design languages are intentionally distinct. macOS uses system font baselines (San Francisco, 13pt), pill-shaped control outlines, and traffic-light window decorations. Win32 uses Segoe UI (9pt), flat borders, and classical caption buttons. GTK4 uses Cantarell and Adwaita soft curves. The book explicitly teaches that attempting to homogenize these native differences destroys native authenticity.
 - **Layout Glitches / Parity Bugs (Eliminated via Remediation):** In contrast, flexbox container collapses, 0px crushed widget bounds, clipped descenders, and unpainted gutters are classified as bugs. When an audit revealed an unpainted gutter in `gui_widget_toolbar` on macOS, it was filed as `B-1340`, fixed in the backend layout engine, and re-captured. Appendix G documents only validated, non-collapsed captures."
 
 ---

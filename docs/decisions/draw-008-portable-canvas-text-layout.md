@@ -339,7 +339,7 @@ Color Emoji:         🚀 ✨ 🦀 (drawn in full native multi-colored glyph for
 1. **Bidirectional Text (UAX #9):** When `TextDirection::Auto` is specified, the layout engine applies the Unicode Bidirectional Algorithm. Weak and neutral characters (punctuation, parentheses, numbers) resolve directionality based on surrounding text.
 2. **Complex Script Ligatures:** HarfBuzz (via Pango on Linux), DirectWrite (Windows), and Core Text (macOS) automatically apply standard typography features: `liga` (standard ligatures), `clig` (contextual ligatures), and `ccmp` (glyph composition/decomposition).
 3. **Combining Marks:** Combining diacritical marks (e.g. accents, umlauts, vowel marks) are positioned above or below base characters using font mark-to-base (`mkmk`, `mark`) tables.
-4. **Color Emoji Support:** Color fonts (COLR/CPAL on Direct2D, CBDT/CFF2 on FreeType/Cairo, Apple Color Emoji on macOS) render natively. If color emoji capability is unavailable on a legacy backend, monochrome fallback glyphs are rendered without error.
+4. **Color Emoji Support:** Color fonts (COLR/CPAL on Direct2D, CBDT/CFF2 on FreeType/Cairo, Apple Color Emoji on macOS) render natively. If color emoji capability is unavailable on a legacy backend, single-color fallback glyphs are rendered without error.
 
 ---
 

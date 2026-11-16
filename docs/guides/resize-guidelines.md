@@ -14,10 +14,10 @@ that checks them.
 |---|------|
 | R1 | **Every window is a layout root, and its event loop runs through `Ui`.** Call `ui.set_layout_root(window)` after the widget tree is attached. Run the loop with `Ui::run_until_closed`, `run_until_closed_with`, `run_routed`, or `dispatch_events*`, or with the shared `platform_backend::run_event_loop(ui)`. Never hand the backend's own loop a `Ui` you have dropped: if `Ui` isn't driving the loop, it never sees `WindowResized`, so layout never runs again. |
 | R2 | **The primary content region takes the extra space.** This means the text area, list, grid, tree, canvas, viewer, log, or tab content, plus every container between it and the window. Give each of them `set_flex_grow(id, 1.0)`. Never pin their cross axis with `set_size`. |
-| R3 | **Chrome keeps its natural thickness.** Toolbars, button rows, forms, and status lines stay at their natural height and stretch along the window's width. A demo with a single small control (one button, one checkbox) may stay at its natural size in the top-left corner. Stretching a button across a 1700 px window helps nobody. |
+| R3 | **Shell keeps its natural thickness.** Toolbars, button rows, forms, and status lines stay at their natural height and stretch along the window's width. A demo with a single small control (one button, one checkbox) may stay at its natural size in the top-left corner. Stretching a button across a 1700 px window helps nobody. |
 | R4 | **Designed dimensions are minimums, not pins.** Use `set_min_size(id, w, h)` to say "at least this big" for a pane that can stretch. Keep `set_size` for things that really are fixed: an inspector column of a set width, an icon, a swatch. |
 | R5 | **Content that depends on the space re-flows.** If the number of columns, tiles, or wrap points depends on the width, recompute them when the size changes. `gui_photo_gallery`'s `relayout` is the reference: it uses `Ui::widget(id).size` after the layout pass. |
-| R6 | **Shrinking never clips essential controls.** The window's minimum content size covers the chrome. When content can't fit, it scrolls (wrap it in a `ScrollView`) rather than overflowing out of view. |
+| R6 | **Shrinking never clips essential controls.** The window's minimum content size covers the shell. When content can't fit, it scrolls (wrap it in a `ScrollView`) rather than overflowing out of view. |
 
 ## API checklist
 

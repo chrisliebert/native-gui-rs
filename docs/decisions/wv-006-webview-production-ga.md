@@ -60,7 +60,7 @@ This contract synthesizes the full WebView lifecycle stack:
 
 ## 3. Accessibility bridge and focus traversal
 
-### 3.1 Focus traversal between native chrome and web DOM
+### 3.1 Focus traversal between native decorations and web DOM
 
 A seamless keyboard navigation model requires bidirectional focus coordination:
 - **Forward Traversal (`Tab`):** When focus moves from preceding native widgets into the webview

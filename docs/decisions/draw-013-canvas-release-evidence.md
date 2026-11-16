@@ -196,7 +196,7 @@ The initial implementation of `Canvas` in `native-gui` was built specifically to
 
 1. **Purge Backend Presentation Policy:**
    - Remove all hard-coded grid, background, and handle drawing logic from `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs`. The backend canvas must be a completely neutral, transparent surface by default.
-2. **Lift Grid & Chrome into Application Display List:**
+2. **Lift Grid & Shell into Application Display List:**
    - `apps/native-gui-examples/examples/common/wysiwyg_editor/` updates its renderer:
      - Clear background with `rec.clear(theme_background_color)`.
      - Draw dot grid via application loops over `rec.fill_circle(..., 1.0, grid_color)`.

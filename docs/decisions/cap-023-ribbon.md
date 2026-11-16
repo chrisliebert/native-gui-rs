@@ -5,7 +5,7 @@
   evaluation gate in the row ("after B-099 ships and adopter demand is documented") is **not
   met** on either count today, and is stated explicitly in section 6. If demand ever arrives,
   the first admissible answer is a *composed* pattern (Tabs pages + grouped Toolbars + one
-  command enum), not new chrome; a first-class model requires the full gate.
+  command enum), not new shell; a first-class model requires the full gate.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`ribbon` row and register entry),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
   `docs/roadmaps/widget-expansion-roadmap.md` section 14 (Toolbar), `docs/backlog.md` (B-098, B-099,
@@ -65,19 +65,19 @@ with no bespoke rendering."*
 **The native-controls constraint decides the shape.**
 
 - Windows has the Ribbon Framework, but GTK4 and AppKit have no ribbon control. wxWidgets can
-  offer a cross-platform ribbon only because it draws its own generic chrome - exactly the
+  offer a cross-platform ribbon only because it draws its own generic shell - exactly the
   "bespoke rendering" the row forbids and the project positions against.
 - The composition primitives that *do* exist are real: `Tabs` (pages, dynamic
   `set_tab_items` for contextual appearance), `Toolbar` groups (stateful tools, radio groups,
-  dropdowns per T3/T4), `Container`/`GroupBox` chrome, `SplitPane`, tooltips, and the
+  dropdowns per T3/T4), `Container`/`GroupBox` shell, `SplitPane`, tooltips, and the
   accessibility work (per-tool names are required by T4; icons are never the only name).
 
 ## 3. Options and trade-offs
 
 | Option | What it means | Trade-offs |
 |---|---|---|
-| **A. Composed pages + grouped toolbars (admissible fallback)** | A documented pattern, not a widget: `Tabs` for pages, a `Toolbar` (or `GroupBox` bar) per group, contextual pages by adding/removing tab items, one app command enum driven through `Routes<M>` from both `ToolId` and `MenuItemId`. | Uses only shipped primitives; no bespoke chrome; keyboard/accessibility inherit from `Tabs`/`Toolbar`. Costs: it *is* a ribbon visually only where tabs+toolbars read as one; no galleries; grouping is layout work in the app. This is the right first response when demand appears - and likely sufficient. |
-| **B. First-class portable ribbon model** | New model: pages, groups, contextual tabs, galleries, key tips, dynamic panels. | Requires native reality checks per platform (only Windows has a framework; GTK/macOS must compose or draw), accessibility and keyboard key-tip parity, art-provider integration, DPI, and a large manifest - while violating "no bespoke rendering" if any target needs drawn chrome. No demand, no capacity; wx itself only matches the surface via generic renderers. Rejected now. |
+| **A. Composed pages + grouped toolbars (admissible fallback)** | A documented pattern, not a widget: `Tabs` for pages, a `Toolbar` (or `GroupBox` bar) per group, contextual pages by adding/removing tab items, one app command enum driven through `Routes<M>` from both `ToolId` and `MenuItemId`. | Uses only shipped primitives; no bespoke shell; keyboard/accessibility inherit from `Tabs`/`Toolbar`. Costs: it *is* a ribbon visually only where tabs+toolbars read as one; no galleries; grouping is layout work in the app. This is the right first response when demand appears - and likely sufficient. |
+| **B. First-class portable ribbon model** | New model: pages, groups, contextual tabs, galleries, key tips, dynamic panels. | Requires native reality checks per platform (only Windows has a framework; GTK/macOS must compose or draw), accessibility and keyboard key-tip parity, art-provider integration, DPI, and a large manifest - while violating "no bespoke rendering" if any target needs drawn shell. No demand, no capacity; wx itself only matches the surface via generic renderers. Rejected now. |
 | **C. Windows-only native Ribbon Framework capability** | A Windows-gated capability hosting `uiribbon`. | Introduces a second navigation paradigm and a divergent API for one platform; accessibility/keyboard contracts diverge; contradicts the shared-model-first convention. Not recommended; record as a rejected option, revisitable only under the same gate with Windows-specific adopters accepting platform-only scope. |
 | **D. Keep menus plus toolbar (recommended)** | Status quo; menus for command surfaces, Toolbar for stateful tools; composition recipe available if needed. | Honest and free; the `ribbon` sample family remains unported and must be stated as such. World-class desktop apps overwhelmingly ship menu+toolbar/menu+command surfaces on these platforms, so the gap is real but low-severity. |
 
@@ -93,7 +93,7 @@ with no bespoke rendering."*
    and `MenuItemId` events via `Routes<M>`.
 3. **Option B is only reachable through the gate in section 6**, and even then must reuse
    `Toolbar` state/events (`ToolId`, `ToolToggled`, radio groups, `ToolDropdown`) and menu
-   command ids without parallel state, and must not introduce drawn chrome on any target.
+   command ids without parallel state, and must not introduce drawn shell on any target.
 4. **Option C is declined** for this wave; it remains visible as a rejected option with its
    platform-divergence cost recorded.
 
@@ -121,7 +121,7 @@ must cite the evidence:
    insufficient (contextual tab switching under a stable page set is the strongest signal).
 3. **No bespoke rendering:** the proposed shape reuses `Toolbar` state/events and menu command
    interop, and on every platform either composes native controls or uses a native ribbon
-   framework - no drawn chrome, no art-provider-only fake.
+   framework - no drawn shell, no art-provider-only fake.
 4. **Accessibility and keyboard:** a per-platform plan for per-tool names/roles, traversal, and
    the key-tip equivalent (where the platform has one) is accepted before implementation.
 5. **Capacity:** a B-068-style rebaseline funds it without displacing committed
@@ -131,7 +131,7 @@ must cite the evidence:
 
 - Kill back to Option A if the composition recipe demonstrably serves every documented adopter
   (expected outcome).
-- Kill if parity on any target requires drawn chrome or an art-provider-only imitation.
+- Kill if parity on any target requires drawn shell or an art-provider-only imitation.
 - Kill if the model cannot reuse `ToolId`/toolbar events and `MenuItemId` interop without
   parallel state or event echoes.
 - Kill galleries and key tips from any bounded tier outright - they are out of scope by

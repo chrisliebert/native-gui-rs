@@ -111,7 +111,7 @@ flowchart TD
     A --> E["Domain 4: Monograph Asset Hygiene (P1)"]
     
     B --> B1["Unconstrained table auto-layout clips GTK4 column"]
-    B --> B2["Chrome/Edge headless DevTools margin calibration"]
+    B --> B2["Shell/Edge headless DevTools margin calibration"]
     
     C --> C1["apply_widget_theme ignores Container/DataGrid/SysListView32"]
     C --> C2["Two-tone Franken-theme in File Manager & Wizard"]
@@ -126,9 +126,9 @@ flowchart TD
 ### 2.1 Paged Media Synthesis & Margin Containment (`scripts/build_book_pdf.py`)
 - **Inspection Target:** `scripts/build_book_pdf.py` (added in `2bc5e765`, refined in `dfb79cae`).
 - **Defect Analysis:**  
-  1. The compilation engine transforms 41 chapters and 6 appendices into a single monolithic HTML stream before passing it to Chrome/Edge DevTools via `--headless --print-to-pdf`.
+  1. The compilation engine transforms 41 chapters and 6 appendices into a single monolithic HTML stream before passing it to Shell/Edge DevTools via `--headless --print-to-pdf`.
   2. While `table-layout: fixed; width: 100%;` was introduced in `dfb79cae` to prevent column 3 truncation, Pygments code block styling lacked word-break wrapping on ultra-long identifier lines, causing occasional horizontal table-cell swelling in code walkthrough appendices.
-  3. Running headers and footers generated via Chrome DevTools `@page` CSS margin boxes require explicit `@top-center` and `@bottom-center` margin box declarations to avoid text collisions with top chapter headings during page breaks.
+  3. Running headers and footers generated via Shell DevTools `@page` CSS margin boxes require explicit `@top-center` and `@bottom-center` margin box declarations to avoid text collisions with top chapter headings during page breaks.
 
 ### 2.2 Win32 Dark Mode Incompleteness (`crates/native-gui-win32/src/lib.rs`)
 - **Inspection Target:** `Win32Backend::apply_widget_theme` (lines 12744–12800).
@@ -136,7 +136,7 @@ flowchart TD
   1. In `apply_widget_theme`, the `ThemeMode::Dark` brush dispatch handles only `WidgetKind::Window`, `WidgetKind::TextInput`, and `WidgetKind::TextArea`.
   2. `WidgetKind::Container` is omitted, causing intermediate layout panels to render with the default system dialog gray brush (`COLOR_BTNFACE` / `#F0F0F0`).
   3. `WidgetKind::DataGrid` and `SysListView32` (`DataList`/`ListView`) fail to respond to `WM_CTLCOLORSTATIC`. Under Win32 GDI, `SysListView32` requires explicit `ListView_SetBkColor`, `ListView_SetTextBkColor`, and `ListView_SetTextColor` macro dispatches (`LVM_SETBKCOLOR`, `LVM_SETTEXTCOLOR`).
-  4. Consequently, in `gui_file_manager.png` (Figure 29.1) and `gui_wizard.png` (Figure 16.3), Windows Win32 displays stark pure white content panes (`#FFFFFF`, luminance > 220) framed by dark window title chrome, completely violating chromatic parity with macOS Cocoa (luminance 38) and Linux GTK4 (luminance 42).
+  4. Consequently, in `gui_file_manager.png` (Figure 29.1) and `gui_wizard.png` (Figure 16.3), Windows Win32 displays stark pure white content panes (`#FFFFFF`, luminance > 220) framed by dark window title shell, completely violating chromatic parity with macOS Cocoa (luminance 38) and Linux GTK4 (luminance 42).
 
 ### 2.3 Headless Rasterization Latency in AppKit & GTK4
 - **Inspection Targets:** `docs/screenshots/macos/widgets/gui_widget_tree_view.png`, `docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png`.
@@ -157,7 +157,7 @@ flowchart TD
 ### 3.1 Paged Media Geometry and CSS Table Layout Bounds
 
 **Prof. Alistair Vance (Systems Architecture & OS Runtimes, Chair):**  
-> *"Candidate, look at `scripts/build_book_pdf.py`. You have constructed an extensive 948-line script that compiles Markdown sources into a unified publication PDF using headless Chrome or Microsoft Edge. In an earlier build, you discovered that your 3-column cross-platform screenshot figures were physically running off the right margin of the printed A4 page, amputating the Linux GTK4 column.  
+> *"Candidate, look at `scripts/build_book_pdf.py`. You have constructed an extensive 948-line script that compiles Markdown sources into a unified publication PDF using headless browser or Microsoft Edge. In an earlier build, you discovered that your 3-column cross-platform screenshot figures were physically running off the right margin of the printed A4 page, amputating the Linux GTK4 column.  
 > You added `table-layout: fixed; width: 100%;` to CSS. But under CSS Paged Media Module Level 3, what guarantees that images inside `<td>` elements respect column widths when image assets possess intrinsic pixel widths of 2,400 pixels? Why did your PDF engine not clip them anyway?"*
 
 **Candidate Working Group Rebuttal:**  

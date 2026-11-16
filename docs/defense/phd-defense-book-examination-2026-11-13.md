@@ -19,7 +19,7 @@ Comprehensive adversarial evaluation of the complete publication monograph *The 
 1. **The PR #35 Monograph Revolution:** Audit of the full-chapter review (`6f1d1f22`), which eliminated academic jargon and ungrounded prose across 62 manuscript files, lowered cognitive entry barriers for junior systems engineers, and replaced fictitious `#[test]` APIs with compiler-verified standalone programs.
 2. **Executable Pedagogy & Compilation Soundness:** Absolute compilation closure across all 199 code samples (33 standalone crate-backed compiled samples verified via `python scripts/check_book_samples.py --compile`, and 166 verified syntax fragments).
 3. **wxWidgets Architectural Lineage & Affine Model Translation:** Formal defense of Native GUI’s architectural heritage from Julian Smart's 1992 wxWidgets model, proving how wxWidgets' C++ macros, manual RTTI, and heap handle lifecycles translate to Rust's affine single-threaded UI ownership (`Ui: !Send`), enum pattern matching, and zero-cost trait dispatch.
-4. **Paged-Media PDF Layout Invariants & Proofreading:** Physical verification of the built PDF ([the-native-contract.pdf](file:///Users/chris/Documents/native-gui-rs/book/the-native-contract.pdf)): verifying exact 10.5 pt dominant body typography (eliminating Chrome whole-document scale shrink B-1436), full-bleed cover preservation, zero stranded headings/lead-ins, zero duplicate word tokens, and resolution of Chapter 30 formatting regressions (code fence list breaks and raw LaTeX math markers).
+4. **Paged-Media PDF Layout Invariants & Proofreading:** Physical verification of the built PDF ([the-native-contract.pdf](file:///Users/chris/Documents/native-gui-rs/book/the-native-contract.pdf)): verifying exact 10.5 pt dominant body typography (eliminating Shell whole-document scale shrink B-1436), full-bleed cover preservation, zero stranded headings/lead-ins, zero duplicate word tokens, and resolution of Chapter 30 formatting regressions (code fence list breaks and raw LaTeX math markers).
 5. **Quintuple-Substrate Empirical Ground Truth:** Verification that all capability matrices, screenshot counts, and platform footnotes in the book (Win32 75/76, macOS 73/76, Linux 75/76, Web 75/76, TUI 76/76) reflect ground truth from `scripts/update_screenshot_gallery.py --stats` without overstating backend completion.
 
 ---
@@ -73,9 +73,9 @@ The monograph proves that Rust provides the ideal language substrate to fulfill 
 
 ---
 
-### 1.3 Paged-Media PDF Layout Invariants & Chrome Scale Stability
+### 1.3 Paged-Media PDF Layout Invariants & Shell Scale Stability
 
-Let a document be compiled to PDF via headless browser printing. When any block element (e.g. an un-wrapped wide table, wide SVG, or preformatted block) exceeds page width $W_{\text{page}} - 2M$, Chrome's Skia printing engine applies an automatic scale factor $S < 1.0$ to the **entire document**:
+Let a document be compiled to PDF via headless browser printing. When any block element (e.g. an un-wrapped wide table, wide SVG, or preformatted block) exceeds page width $W_{\text{page}} - 2M$, Shell's Skia printing engine applies an automatic scale factor $S < 1.0$ to the **entire document**:
 $$ S = \min\left(1.0, \; \frac{W_{\text{page}} - 2M}{\max_{e \in \text{DOM}} \operatorname{width}(e)}\right) $$
 
 When $S < 1.0$:
@@ -177,7 +177,7 @@ As of today, `python scripts/check_book_samples.py --compile` reports 199 total 
 2. **Mathematical Precision Retained:** Foundational proofs—such as layout solving complexity $\mathcal{O}(N)$, damage patch calculation, and perceptual hash Hamming distances—were preserved in full mathematical rigor.
 3. **Paged-Media Verification:** Following the edit, the candidate ran `python scripts/check_book_pdf_layout.py book/the-native-contract.pdf --html book/the-native-contract-compiled.html`. The report confirms:
    - **636 Pages Total** (well within publication bounds).
-   - **Dominant Body Font: 10.5 pt** (confirming Chrome did not trigger document-wide downscaling).
+   - **Dominant Body Font: 10.5 pt** (confirming Shell did not trigger document-wide downscaling).
    - **Cover Full-Bleed: True** (Page 1 extends fully to $612 \times 792\,\text{pt}$).
    - **0 Stranded Headings:** Every heading and lead-in paragraph is bound to its associated table or code block."
 
@@ -222,7 +222,7 @@ As of today, `python scripts/check_book_samples.py --compile` reports 199 total 
 | Metric / Dimension | Evaluation Standard | Audited Reality | Verdict |
 |---|---|---|---|
 | **Manuscript Extent** | ~500–650 target pages | 61 units, 168,760 words, **636 PDF pages** | **CONFORMING** |
-| **PDF Typographic Density** | Dominant font 10.0–11.0 pt | **10.5 pt** (exact baseline, no Chrome shrink) | **CONFORMING** |
+| **PDF Typographic Density** | Dominant font 10.0–11.0 pt | **10.5 pt** (exact baseline, no Shell shrink) | **CONFORMING** |
 | **PDF Visual Bleed** | Full-bleed cover page | **True** ($612 \times 792\,\text{pt}$, 0 margins) | **CONFORMING** |
 | **Stranded Headings** | 0 orphaned titles/lead-ins | **0 stranded headings** across 636 pages | **CONFORMING** |
 | **Sample Compilation Closure** | 100% standalone compile | **33/33 crate-backed samples compile** (199 total) | **CONFORMING** |

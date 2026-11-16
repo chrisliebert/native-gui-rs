@@ -353,7 +353,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         prefs,
     );
     apply_advanced_visibility(ui, advanced_box, prefs.advanced_expanded());
-    refresh_chrome(ui, window, status, message, prefs, path);
+    refresh_shell(ui, window, status, message, prefs, path);
     ui.set_layout_root(window)?;
 
     Ok(Ids {
@@ -490,7 +490,7 @@ impl<B: Backend> App<B> for PreferencesApp {
         }
 
         if handled {
-            refresh_chrome(ui, ids.window, ids.status, ids.message, &self.prefs, path);
+            refresh_shell(ui, ids.window, ids.status, ids.message, &self.prefs, path);
         }
 
         Ok(AppFlow::Continue)
@@ -545,7 +545,7 @@ fn apply_advanced_visibility<B: Backend>(ui: &mut Ui<B>, advanced_box: WidgetId,
 }
 
 /// Refreshes the window title, status line, and message label.
-fn refresh_chrome<B: Backend>(
+fn refresh_shell<B: Backend>(
     ui: &mut Ui<B>,
     window: WidgetId,
     status: WidgetId,

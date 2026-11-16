@@ -179,9 +179,9 @@ How does your team distinguish between a **True Native Platform Difference** and
 "Professor Thorne's question highlights the exact distinction formalized in our `gallery-review` skill. We reject the notion that visual differences between platforms should be homogenized by artificial, foreign styling. We adhere strictly to the following rubric:
 
 1. **True Platform Differences (Preserve Native Fidelity):**
-   - On macOS Cocoa, buttons have rounded pill bezels (`NSRoundedBezelStyle`), window chrome features top-left traffic lights, menus live in the system menu bar, and typography uses San Francisco native font baselines.
-   - On Windows, buttons use classic rectangular borders, window chrome features top-right caption buttons, menus live in-window (`HMENU`), and typography uses Segoe UI baselines.
-   - On GTK4, buttons have subtle rounded corners with Adwaita flat styling, and window chrome integrates into Client-Side Decorations (CSD).
+   - On macOS Cocoa, buttons have rounded pill bezels (`NSRoundedBezelStyle`), window decorations features top-left traffic lights, menus live in the system menu bar, and typography uses San Francisco native font baselines.
+   - On Windows, buttons use classic rectangular borders, window decorations features top-right caption buttons, menus live in-window (`HMENU`), and typography uses Segoe UI baselines.
+   - On GTK4, buttons have subtle rounded corners with Adwaita flat styling, and window decorations integrates into Client-Side Decorations (CSD).
    These are native OS design languages and must never be altered to force artificial uniformity.
 
 2. **Layout Glitches & Parity Bugs (Unacceptable Defects to Log & Fix):**

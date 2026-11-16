@@ -92,7 +92,7 @@ A binary relation $\mathcal{R} \subseteq S_M \times S_W$ is an observational bis
 Where $\tau$ represents unobservable browser internal microtasks (compositor ticks, style recalculations) that complete without mutating application state.
 
 #### Theorem 3 (Closed-World Finitism under Feature-Gated Widget Family Projections)
-Let $\mathcal{F} = \{ \text{text}, \text{choice}, \text{range}, \text{data}, \text{media}, \text{canvas}, \text{chrome}, \text{pickers} \}$ be the set of independent widget compilation features introduced in `native-gui-core`. Let $\pi_{\mathcal{F}}(K)$ be the projection operator that maps the full `WidgetKind` set to the active configuration:
+Let $\mathcal{F} = \{ \text{text}, \text{choice}, \text{range}, \text{data}, \text{media}, \text{canvas}, \text{shell}, \text{pickers} \}$ be the set of independent widget compilation features introduced in `native-gui-core`. Let $\pi_{\mathcal{F}}(K)$ be the projection operator that maps the full `WidgetKind` set to the active configuration:
 $$ \pi_{\mathcal{F}}(\mathcal{W}) = \bigcup_{f \in \mathcal{F}_{\text{active}}} \operatorname{Variants}(f) $$
 For any arbitrary subset $\mathcal{F}_{\text{active}} \subseteq \mathcal{F}$, the backend implementation must preserve closed-world type safety:
 $$ \forall w \notin \pi_{\mathcal{F}}(\mathcal{W}) : \operatorname{CompileStatus}(w) = \bot \quad \land \quad \operatorname{BinarySizeContribution}(w) = 0 $$
@@ -228,7 +228,7 @@ Furthermore, because closures are stored in `HashMap<WidgetId, Vec<Closure<...>>
 
 ### Round 3: Semantic DOM vs Canvas Rendering, A11y & Typographic Scaling
 **Prof. Marcus Thorne:**
-> *"Many WebAssembly GUI frameworks (such as egui, Slint, or Flutter Web) render all widgets into a single WebGL/WebGPU `<canvas>`. You chose to map each widget to authentic semantic HTML5 DOM elements (`<button>`, `<input>`, `<fieldset>`). While this grants instant W3C WAI-ARIA compatibility, it exposes your layout to browser user-agent stylesheet discrepancies. How do you prevent Chrome, Firefox, and Safari from rendering disparate button margins and padding that shatter the pixel-perfect geometry computed by Native GUI's owned layout engine?"*
+> *"Many WebAssembly GUI frameworks (such as egui, Slint, or Flutter Web) render all widgets into a single WebGL/WebGPU `<canvas>`. You chose to map each widget to authentic semantic HTML5 DOM elements (`<button>`, `<input>`, `<fieldset>`). While this grants instant W3C WAI-ARIA compatibility, it exposes your layout to browser user-agent stylesheet discrepancies. How do you prevent Shell, Firefox, and Safari from rendering disparate button margins and padding that shatter the pixel-perfect geometry computed by Native GUI's owned layout engine?"*
 
 **Candidate Working Group Defense:**
 The candidate instituted a strict CSS reset contract inside `WebBackend::create_widget`:

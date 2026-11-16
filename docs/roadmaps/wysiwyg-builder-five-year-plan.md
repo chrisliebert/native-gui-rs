@@ -119,7 +119,7 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - **Hypothesis:** If every library capability must appear in the builder within one release quarter through a fixed five-artifact checklist, the builder will stay the canonical adopter and the pipeline will surface API gaps that specs alone miss.
 - **Confidence:** H - the repo already has the components (doc-first rule in `widget-expansion-roadmap.md`, `add-widget` parity skill, Mock-first conventions); the pipeline mostly formalizes existing practice (T1).
 - **Investment:** 1.5 planned engineer-years, spread across Years 1-5.
-- **Success criteria:** Within one quarter of landings: new `WidgetKind`s (e.g. `Calendar`) get palette entries, scene glyphs, inspector editors, preview lowering, and Mock scenarios; editor-facing library features get adopted where they belong - `Toolbar` for chrome, `ColorDialog`/`FontDialog` for color/font properties, menu check state for View toggles, cursor styles for tools, window state for the shell, and theming/accessibility/focus APIs for canvas and chrome. Palette dragging is implemented; editor-specific drag-to-container reparenting remains distinct from operating-system file drag/drop and should receive its own evidence-backed gate.
+- **Success criteria:** Within one quarter of landings: new `WidgetKind`s (e.g. `Calendar`) get palette entries, scene glyphs, inspector editors, preview lowering, and Mock scenarios; editor-facing library features get adopted where they belong - `Toolbar` for shell, `ColorDialog`/`FontDialog` for color/font properties, menu check state for View toggles, cursor styles for tools, window state for the shell, and theming/accessibility/focus APIs for canvas and shell. Palette dragging is implemented; editor-specific drag-to-container reparenting remains distinct from operating-system file drag/drop and should receive its own evidence-backed gate.
 - **Kill criteria:** If in any two consecutive quarters the pipeline backlog exceeds four quarters of work, cut the candidate list to widget-kind additions plus features the builder itself already uses, and defer the rest explicitly.
 - **Key assumption:** The one-quarter SLA is affordable because library rows already carry Mock/native parity work; builder adoption is the thin layer on top.
 
@@ -130,7 +130,7 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - **Hypothesis:** If the builder adopts the library's design tokens, accessibility model, focus/keyboard contract, and a measured review cadence - and if the canvas reaches visual truth on every native lane - then "polish" becomes demonstrable rather than claimed.
 - **Confidence:** M - the library's theming, focus, and native accessibility foundations are delivered, but builder adoption and review against a formal UX standard remain future work (T6).
 - **Investment:** 1.7 planned engineer-years.
-- **Success criteria:** Design-token adoption across chrome and canvas with dark/light verification captures; WCAG 2.2 AA audit with zero severity-1/2 findings; keyboard-only completion of every core task; documented screen-reader scripts passing on Windows (UIA) and Linux (AT-SPI); performance budgets green (section 6); first usability study with SUS >= 80 and >= 90% core task success; visual-regression goldens for 100% of `CanvasPrimitive` variants and the editor's chrome states; the polish registry (section 6.3) fully closed or explicitly re-scoped.
+- **Success criteria:** Design-token adoption across shell and canvas with dark/light verification captures; WCAG 2.2 AA audit with zero severity-1/2 findings; keyboard-only completion of every core task; documented screen-reader scripts passing on Windows (UIA) and Linux (AT-SPI); performance budgets green (section 6); first usability study with SUS >= 80 and >= 90% core task success; visual-regression goldens for 100% of `CanvasPrimitive` variants and the editor's shell states; the polish registry (section 6.3) fully closed or explicitly re-scoped.
 - **Kill criteria:** If the Year 2 Q1 accessibility audit finds severity-1 defects that cannot be fixed within the quarter, freeze new builder features until the audit is green; accessibility debt is the one debt this plan refuses to carry.
 - **Key assumption:** The Canvas API, renderer, and release contracts are documented; renderer capabilities still differ by backend. The builder must use explicit capability results and gate image parity, zoom, damage optimization, or export on measured implementation evidence.
 
@@ -241,7 +241,7 @@ flowchart LR
 | Area | What "polished" means | Primary evidence |
 |---|---|---|
 | Interaction integrity | Every edit is undoable and coalesces sensibly; snapping and guides are predictable; selections never alias stale nodes; drag thresholds feel deliberate | Mock scenarios on the interaction state machine; golden history assertions |
-| Visual system | One token set drives colors, spacing, and typography across chrome and canvas; dark/light are first-class; HiDPI is verified, not assumed; iconography comes from the shared art provider | Theme captures; contrast checks; screenshot review per lane |
+| Visual system | One token set drives colors, spacing, and typography across shell and canvas; dark/light are first-class; HiDPI is verified, not assumed; iconography comes from the shared art provider | Theme captures; contrast checks; screenshot review per lane |
 | Accessibility | WCAG 2.2 AA; 100% keyboard-only core tasks; documented screen-reader scripts; visible focus; target sizes >= 24x24 logical px for controls; canvas announces focused node and rectangle | Accessibility audit; screen-reader scripts; keyboard-only test script |
 | Performance | Pan/zoom stays interactive; large documents open and save within budget; background work never blocks the loop | Benchmarks on the reference document sizes; profiler captures |
 | Reliability | Autosave/recovery; typed error dialogs with valid paths; schema migrations never open lossily; crash-test recovery | Kill-tests; migration fixtures; error-path Mock scenarios |
@@ -260,7 +260,7 @@ flowchart LR
 | Pan/zoom frame rate | >= 60 fps at 2,000 nodes; >= 30 fps at 10,000 nodes | Reference document benchmark on documented hardware | Every quarter from Year 2 |
 | Open/save budget | 10,000-node JSON open <= 1 s; save off-thread without visible stall | Benchmark harness | Every quarter from Year 2 |
 | Undo latency | <= 50 ms for move/resize/property commands | Benchmark | Year 2 onward |
-| Visual regression | 100% of `CanvasPrimitive` variants + chrome states have goldens; zero unreviewed diffs | Golden suite + gallery review | Every release |
+| Visual regression | 100% of `CanvasPrimitive` variants + shell states have goldens; zero unreviewed diffs | Golden suite + gallery review | Every release |
 | Defect budget at release | 0 open severity-4; <= 2 severity-3 with dates | Heuristic review burn-down | Every release |
 | Recovery | Autosave recovers 100% of committed edits in kill-tests | Fault-injection scenario | Year 2 onward |
 
@@ -286,7 +286,7 @@ archive rows.
 | Empty/loading/error states | Partial (status bar) | First-run templates, progress for large loads, typed recovery dialogs | B-276, new rows at claim time |
 | Focus/keyboard/IME | Library landed (B-223-B-226); editor adoption incomplete | Full keyboard map, tab order, IME-safe text editing | B-223-B-228 + builder adoption |
 | Localization | Editor UI is English-only | Adopt i18n catalog (B-184) when prioritized | new row at claim time |
-| Dark mode | Library landed (B-229-B-232) | Editor chrome + canvas render correctly in both modes | B-230 + builder adoption |
+| Dark mode | Library landed (B-229-B-232) | Editor shell + canvas render correctly in both modes | B-230 + builder adoption |
 
 ---
 
@@ -314,7 +314,7 @@ archive rows.
 | ID | Capability group | Minimum outcome | Target |
 |---|---|---|---|
 | UX1 | Interaction integrity | Undo/redo/coalescing/goldens; no aliasing; predictable snapping | Y1 |
-| UX2 | Visual system | Token-driven chrome + canvas; dark/light; HiDPI verified; icon system | Y1-Y2 |
+| UX2 | Visual system | Token-driven shell + canvas; dark/light; HiDPI verified; icon system | Y1-Y2 |
 | UX3 | Accessibility | WCAG 2.2 AA; keyboard-only parity; screen-reader scripts; contrast; target sizes | Y2 |
 | UX4 | Performance | Pan/zoom, open/save, undo budgets on reference documents | Y2 |
 | UX5 | Resilience and recovery | Autosave, kill-test recovery, typed error dialogs, migration safety | Y2 |
@@ -332,7 +332,7 @@ Quarters are program-relative: Year 1 Q1 is October-December 2026; Year 5 Q4 is 
 |---|---|---|---|---|
 | Y1 Q1 | Core quality baseline | Verify the shipped Mock walkthrough and example-target tests; start quality-baseline intake (tokens/accessibility/focus adoption plan) | Core scenario regressions or gaps in the source review | File evidence-backed follow-up work and re-sequence before expanding scope |
 | Y1 Q2 | Interaction completeness | Snap/threshold/multi-select/undo scenarios green in Mock; preview pipeline asserts on `Ui<MockBackend>` | State machine requires redesign | Split the redesign into its own row rather than silently expanding |
-| Y1 Q3 | Quality baseline | Chrome + canvas use theme tokens in both modes; focus order and keyboard map drafted; coverage ledger generated | Token adoption exposes library gaps | File library gaps; do not fork styling per example |
+| Y1 Q3 | Quality baseline | Shell + canvas use theme tokens in both modes; focus order and keyboard map drafted; coverage ledger generated | Token adoption exposes library gaps | File library gaps; do not fork styling per example |
 | Y1 Q4 | First quality report | Heuristic review #1 with burn-down; keyboard-only script v1; ledger drift check green in CI | Review finds > 2 severity-3 findings | Freeze new palette features until severity-3s have owners and dates |
 | Y2 Q1 | Accessibility conformance | WCAG 2.2 AA audit; screen-reader scripts pass on Windows + Linux lanes | Severity-1/2 findings | Freeze features until green (quality contract) |
 | Y2 Q2 | Disconfirming check | Two in-repo adopters use a builder artifact; every palette kind covered; usability study #1 | Fewer than two adopters | Defer Bet 4 (codegen/components) to a re-evaluation |
@@ -386,7 +386,7 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 
 **Ownership:** one builder owner (core + pipeline), one quality/design-system owner (metrics, a11y, reviews, evidence), with the release/integration owner from W0 absorbing governance. Without a named quality owner, Bet 3 silently degrades into taste-based fixes.
 
-**Non-double-count rule:** PropertyGrid, StyledText, Canvas drawing-engine, and native accessibility/theming mappings are costed in their own programs. This plan costs only builder-side adoption (palette/scene/inspector/preview scenarios, chrome, UX, evidence). Any row that would appear in both plans must be assigned to exactly one at the quarterly gate.
+**Non-double-count rule:** PropertyGrid, StyledText, Canvas drawing-engine, and native accessibility/theming mappings are costed in their own programs. This plan costs only builder-side adoption (palette/scene/inspector/preview scenarios, shell, UX, evidence). Any row that would appear in both plans must be assigned to exactly one at the quarterly gate.
 
 ---
 
@@ -513,7 +513,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 - W3C, "Web Content Accessibility Guidelines (WCAG) 2.2" (including target size and focus appearance criteria) - T3 framework reference.
 - Brooke, J. "SUS: A quick and dirty usability scale" (1996); Lewis, J. "UMUX-Lite" - T3 measurement references.
 - W3C Design Tokens Community Group format and 8-pt spacing practice - T3 design-system references.
-- Platform human interface guidance (Microsoft Fluent/Windows UX, GNOME HIG, Apple HIG) - T3 convention references for chrome behavior.
+- Platform human interface guidance (Microsoft Fluent/Windows UX, GNOME HIG, Apple HIG) - T3 convention references for shell behavior.
 
 ### Confidence tags
 

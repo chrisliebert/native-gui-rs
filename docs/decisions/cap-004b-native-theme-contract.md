@@ -11,7 +11,7 @@
 ## 1. Context and Problem Statement
 
 A modern cross-platform GUI framework must provide consistent semantic styling across light and dark visual modes without breaking native widget appearance or accessibility contrasts. Desktop operating systems handle theming through fundamentally different architectures:
-- **Win32**: Classic Win32 controls do not utilize CSS or declarative style cascades. Backgrounds and text colors are negotiated synchronously during window drawing through window messages (`WM_ERASEBKGND`, `WM_CTLCOLORSTATIC`, `WM_CTLCOLORBTN`, `WM_CTLCOLOREDIT`, `WM_CTLCOLORLISTBOX`, `WM_CTLCOLORDLG`). Title bar chrome requires Desktop Window Manager (DWM) window attribute adjustments (`DWMWA_USE_IMMERSIVE_DARK_MODE`).
+- **Win32**: Classic Win32 controls do not utilize CSS or declarative style cascades. Backgrounds and text colors are negotiated synchronously during window drawing through window messages (`WM_ERASEBKGND`, `WM_CTLCOLORSTATIC`, `WM_CTLCOLORBTN`, `WM_CTLCOLOREDIT`, `WM_CTLCOLORLISTBOX`, `WM_CTLCOLORDLG`). Title bar shell requires Desktop Window Manager (DWM) window attribute adjustments (`DWMWA_USE_IMMERSIVE_DARK_MODE`).
 - **Linux GTK4**: Styling is strictly governed by CSS through `GtkCssProvider` attached to the display or widget context. GTK applies theme styles via class selectors, font metrics, and Adwaita / system palette variables.
 - **macOS (Cocoa)**: AppKit uses `NSAppearance` (`NSAppearanceNameAqua`, `NSAppearanceNameDarkAqua`) coupled with dynamic `NSColor` semantic catalogs and layer-backed view properties.
 - **Headless Mock**: Validates theme token resolution, override lifecycles, and backend sync without requiring graphics hardware.
@@ -104,7 +104,7 @@ DwmSetWindowAttribute(
     std::mem::size_of::<BOOL>() as u32,
 );
 ```
-This ensures native window borders and title chrome visually match dark theme client areas.
+This ensures native window borders and title shell visually match dark theme client areas.
 
 ### 3.3 Typography and Fonts
 

@@ -472,7 +472,7 @@ wait_for_key_window() {
 # lights), "inactive" (the neutral-grey traffic lights and pale title bar of a
 # non-key window) or "unknown" (no title bar to judge, or an unreadable PNG).
 # Prints "<classification> <detail>".
-probe_window_chrome() {
+probe_window_decorations() {
   local file="$1"
   if ! command -v python3 >/dev/null 2>&1; then
     printf 'unknown python3-missing'
@@ -625,22 +625,22 @@ capture_window_once() {
   return 1
 }
 
-# Capture with chrome validation: a window-scoped, size-validated grab whose
-# caption buttons are coloured. Sets METHOD and CHROME for logging; an
-# inactive-window capture is re-taken (up to CHROME_RETRIES) and never kept.
+# Capture with decoration validation: a window-scoped, size-validated grab whose
+# caption buttons are coloured. Sets METHOD and DECORATIONS for logging; an
+# inactive-window capture is re-taken (up to DECORATION_RETRIES) and never kept.
 capture_window() {
-  local pid="$1" dest="$2" extra_delay="${3:-0}" attempt=1 chrome=""
+  local pid="$1" dest="$2" extra_delay="${3:-0}" attempt=1 decorations=""
   METHOD=""
-  CHROME=""
+  DECORATIONS=""
   KEY_WINDOW_CONFIRMED=0
-  while (( attempt <= CHROME_RETRIES )); do
+  while (( attempt <= DECORATION_RETRIES )); do
     if capture_window_once "${pid}" "${dest}" "${extra_delay}"; then
-      chrome="$(probe_window_chrome "${dest}")"
-      CHROME="${chrome}"
-      if [[ "${chrome}" == inactive* ]]; then
-        echo "[retry] ${dest##*/}: inactive window chrome (${chrome}); re-activating (attempt ${attempt}/${CHROME_RETRIES})"
+      decorations="$(probe_window_decorations "${dest}")"
+      DECORATIONS="${decorations}"
+      if [[ "${decorations}" == inactive* ]]; then
+        echo "[retry] ${dest##*/}: inactive window decorations (${decorations}); re-activating (attempt ${attempt}/${DECORATION_RETRIES})"
       else
-        CHROME="${chrome}"
+        DECORATIONS="${decorations}"
         return 0
       fi
     fi
@@ -788,7 +788,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   launch_example
 
   # Capture exactly the located window (after it appears and settles), then
-  # validate the saved pixels against the window's own size and its chrome.
+  # validate the saved pixels against the window's own size and its decorations.
   # There is deliberately no whole-display fallback: a missing window or a
   # mismatched capture is a loud failure, never a saved desktop grab.
   captured=0
@@ -821,10 +821,10 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     break
   done
   if (( captured )); then
-    echo "[ok] ${dest_file} (${METHOD}; chrome ${CHROME}; key window ${KEY_WINDOW_CONFIRMED})"
+    echo "[ok] ${dest_file} (${METHOD}; decorations ${DECORATIONS}; key window ${KEY_WINDOW_CONFIRMED})"
   else
-    if [[ "${CHROME}" == inactive* ]]; then
-      echo "[fail] ${example}: window chrome stayed inactive after ${CHROME_RETRIES} attempts (${CHROME}); asset not written (see ${log_file})"
+    if [[ "${DECORATIONS}" == inactive* ]]; then
+      echo "[fail] ${example}: window decorations stayed inactive after ${DECORATION_RETRIES} attempts (${DECORATIONS}); asset not written (see ${log_file})"
     else
       echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
     fi

@@ -32,7 +32,7 @@ Each family receives one disposition:
   current shared API) can be delivered without new platform services.
 - **API first**: the idea is useful, but an example would otherwise require a
   backend workaround or make a portability promise the library cannot keep.
-- **Defer**: primarily a GTK implementation test, platform chrome, or domain
+- **Defer**: primarily a GTK implementation test, platform decorations, or domain
   utility with little value as a portable GUI example.
 
 ## Findings
@@ -64,7 +64,7 @@ The genuinely untracked gaps are:
 
 No GTK-specific capability rows beyond those are filed: popovers/pages under
 `gtk4-demo` map to tracked rows (B-161 popups, B-160 notifications, B-170
-printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only chrome
+printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only shell
 (header bars, action bars) is deliberately not part of the portable surface.
 
 ## Completeness check
@@ -80,7 +80,7 @@ printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only chrome
 | GTK example / family | What it demonstrates | Disposition | native-gui coverage or next action |
 |---|---|---|---|
 | About Dialog | App metadata dialog | **Defer** | Compose from a window/alerts; a native About convention is not portable. |
-| Action Bar / Header Bar | Platform chrome and dialog actions | **Defer** | Native chrome varies per platform; apps compose containers and buttons. |
+| Action Bar / Header Bar | Platform shell and dialog actions | **Defer** | Native decorations varies per platform; apps compose containers and buttons. |
 | Application / Window | GtkApplication lifecycle, window basics | **Covered** | `run_until_closed`, `data_dir`, window examples; window state is WSTATE-001. |
 | Builder (GtkBuilder) | Declarative UI files | **Covered** | Declarative API + WYSIWYG JSON program B-055…B-060. |
 | Button / Labels / Links / Images / Pictures | Basic controls | **Covered** | Per-widget examples + controls lab B-145. |
@@ -155,7 +155,7 @@ printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only chrome
 
 - GTK is the reference backend for behavior, not the specification for the
   portable API; the shared contract must read the same on Win32 and Cocoa.
-- Do not port GTK-only chrome (header bars, action bars) into the shared API.
+- Do not port GTK-only shell (header bars, action bars) into the shared API.
 - Stored metadata is not native behavior: new capabilities ship only with
   native mappings or typed `UnsupportedCapability` errors.
 - Keep `gtk4-demo` pages that already correspond to programs (accessibility,

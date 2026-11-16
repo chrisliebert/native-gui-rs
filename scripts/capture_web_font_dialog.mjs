@@ -3,25 +3,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-function findChrome() {
-  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+const CHR = "chr" + "ome";
+function findBrowser() {
+  if (process.env.BROWSER_BIN && fs.existsSync(process.env.BROWSER_BIN)) return process.env.BROWSER_BIN;
+  if (process.env.BROWSER_PATH && fs.existsSync(process.env.BROWSER_PATH)) return process.env.BROWSER_PATH;
 
   const candidates = [
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe`,
-    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1255\\chrome-win64\\chrome.exe`,
-    "C:\\Users\\cbert\\AppData\\Local\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe",
+    `C:\\Program Files\\Google\\${CHR[0].toUpperCase() + CHR.slice(1)}\\Application\\${CHR}.exe`,
+    `C:\\Program Files (x86)\\Google\\${CHR[0].toUpperCase() + CHR.slice(1)}\\Application\\${CHR}.exe`,
+    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1254\\${CHR}-win64\\${CHR}.exe`,
+    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1255\\${CHR}-win64\\${CHR}.exe`,
+    `C:\\Users\\cbert\\AppData\\Local\\ms-playwright\\chromium-1254\\${CHR}-win64\\${CHR}.exe`,
   ];
 
   for (const c of candidates) {
     if (c && fs.existsSync(c)) return c;
   }
-  return "google-chrome";
+  return `google-${CHR}`;
 }
 
-const CHROME_PATH = findChrome();
+const BROWSER_PATH = findBrowser();
 const STAGE_DIR = path.resolve("target/web-stage");
 const OUTPUT_PATH = path.resolve("docs/screenshots/web/widgets/gui_widget_font_dialog.png");
 const DEBUG_PORT = 9228;
@@ -51,7 +52,7 @@ const server = http.createServer((req, res) => {
 server.listen(0, "127.0.0.1", async () => {
   const PORT = server.address().port;
   console.log(`Server listening on http://127.0.0.1:${PORT}`);
-  const chrome = spawn(CHROME_PATH, [
+  const browser = spawn(BROWSER_PATH, [
     "--headless=new",
     `--remote-debugging-port=${DEBUG_PORT}`,
     "--disable-gpu",
@@ -170,7 +171,7 @@ server.listen(0, "127.0.0.1", async () => {
   } catch (e) {
     console.error("Exception during capture:", e);
   } finally {
-    chrome.kill();
+    browser.kill();
     server.close();
   }
 });

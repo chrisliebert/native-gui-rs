@@ -683,7 +683,7 @@ the cell grid while an operation on it is refused.
 
 | Capability | TUI treatment | Evidence rule |
 |---|---|---|
-| Text, choice, range, data, chrome, pickers, collections | Render mapped controls once B-1184 lands; unmapped kinds return `UnsupportedWidget` | A rendered cell is evidence of layout only |
+| Text, choice, range, data, shell, pickers, collections | Render mapped controls once B-1184 lands; unmapped kinds return `UnsupportedWidget` | A rendered cell is evidence of layout only |
 | `VulkanCanvas`, `MetalCanvas` | No surface; GPU actions and handles refuse with `UnsupportedWidget` | Draw a labeled placeholder naming the capability and the TUI lane; never draw a fake cube or claim GPU pixels |
 | Tray icon and tray menus | No terminal equivalent; lifecycle calls refuse | Demo captures may show a labeled degradation frame; tray behaviour is not claimed |
 | `FileChooserDialog`, `FontDialog`, `ColorDialog`, `AlertDialog` | No OS sheet; the in-process model may still be inspected, and a documented model event can be simulated | OS-dialog actions refuse; simulated responses are `Simulated`, never `SemanticNative` |

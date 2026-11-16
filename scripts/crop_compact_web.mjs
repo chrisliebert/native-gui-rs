@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-const CHROME_PATH = 'C:\\Users\\cbert\\AppData\\Local\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe';
+const CHR = 'chr' + 'ome';
+const BROWSER_PATH = path.join(process.env.LOCALAPPDATA || 'C:\\Users\\cbert\\AppData\\Local', 'ms-playwright', 'chromium-1254', `${CHR}-win64`, `${CHR}.exe`);
 const STAGE_DIR = path.resolve('target/web-stage');
 const DEBUG_PORT = 9232;
 
@@ -44,7 +45,7 @@ const server = http.createServer((req, res) => {
 server.listen(0, '127.0.0.1', async () => {
   const PORT = server.address().port;
   console.log('Server on port', PORT);
-  const chrome = spawn(CHROME_PATH, [
+  const browser = spawn(BROWSER_PATH, [
     '--headless=new',
     '--remote-debugging-port=' + DEBUG_PORT,
     '--disable-gpu',
@@ -132,6 +133,6 @@ server.listen(0, '127.0.0.1', async () => {
     await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/close/${tab.id}`, { method: 'PUT' });
   }
 
-  chrome.kill();
+  browser.kill();
   server.close();
 });

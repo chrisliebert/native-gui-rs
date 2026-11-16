@@ -367,7 +367,7 @@ An essential metric for corporate deployment and user trust is external runtime 
 - **`Tauri`**:
   - Requires Microsoft Edge WebView2 Evergreen Runtime. Preinstalled on modern Windows 11, but requires complex bootstrapper installation or enterprise policy configuration on older machines and Linux environments.
 - **`Electron`**:
-  - Self-contained, but achieves independence only by forcing the user to host a duplicate copy of Google Chrome inside every installed application.
+  - Self-contained, but achieves independence only by forcing the user to host a duplicate copy of Chromium inside every installed application.
 
 ---
 

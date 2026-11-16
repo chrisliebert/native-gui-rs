@@ -69,7 +69,7 @@ $$|\mathcal{D}| + |\mathcal{T}| > 0 \implies |\Phi_{\text{items}}(\mathcal{D}, \
 Let $T$ be a tab container with tabs $\{t_1, t_2, \dots, t_k\}$ and active tab index $a \in \{1, \dots, k\}$. Each tab $t_j$ owns a child subtree $C(t_j)$.
 
 The rendering function $\operatorname{Render}_{\text{Tabs}}$ satisfies:
-$$\operatorname{Render}_{\text{Tabs}}(T, a) = \operatorname{DrawChrome}(T) \cup \operatorname{Render}(C(t_a))$$
+$$\operatorname{Render}_{\text{Tabs}}(T, a) = \operatorname{DrawShell}(T) \cup \operatorname{Render}(C(t_a))$$
 $$\forall j \ne a, \quad \operatorname{Visible}(C(t_j)) = \emptyset$$
 $$\operatorname{Cells}(C(t_j)) \cap \operatorname{Cells}(C(t_a)) = \emptyset$$
 preventing content collision from sibling tab views in single-surface rasterizers.

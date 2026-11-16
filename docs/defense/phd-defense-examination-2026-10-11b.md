@@ -94,7 +94,7 @@ This isolates the OS side-effect while validating both the AppKit activation pat
 *Defense & Empirical Evidence:*
 This discrepancy exemplifies the vital distinction between **code verification** and **artifact currency**:
 1. `B-1124` verified the code contract: native property inspection confirmed `NSDatePickerElementFlagYearMonthDay`.
-2. However, screenshot capture on macOS requires screen recording permissions and window chrome stabilization under `scripts/capture_macos_screenshots.sh`. In environments where automated capture is decoupled from unit test execution, visual assets can lag behind code fixes.
+2. However, screenshot capture on macOS requires screen recording permissions and window decorations stabilization under `scripts/capture_macos_screenshots.sh`. In environments where automated capture is decoupled from unit test execution, visual assets can lag behind code fixes.
 3. Rather than disguising this lag, the gallery review immediately isolated the stored image as a `STALE ASSET` and filed `B-1128` with concrete instructions for refreshing the asset under window-scoped capture tooling.
 4. RBE-004 requires that public claims reflect reproducible reality. Identifying and scheduling asset re-capture preserves empirical truthfulness.
 

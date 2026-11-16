@@ -81,7 +81,7 @@ flowchart TD
 - **Targets:** `apps/gui_file_manager.png` (Ch 29, Fig 29.1), `apps/gui_wizard.png` (Ch 16, Fig 16.3), `apps/gui_preferences.png` (Ch 16, Fig 16.2), `widgets/gui_widget_theme.png` (Ch 12, Fig 12.1).
 - **Empirical Observation:**
   - In Figure 29.1, macOS Cocoa (mean luminance 38) and Linux GTK4 (mean luminance 42) render authentic, sleek dark backgrounds. In stark contrast, Windows Win32 renders blinding pure white file lists (mean luminance 228, over 517,000 pure white `#FFFFFF` pixels).
-  - In Figure 16.3, the Setup Wizard explicitly invokes `ui.set_theme_mode(ThemeMode::Dark)`. macOS (mean 32) and Linux (mean 34) honor dark mode; Win32 renders stark white rectangular edit boxes (mean 194) against dark title chrome.
+  - In Figure 16.3, the Setup Wizard explicitly invokes `ui.set_theme_mode(ThemeMode::Dark)`. macOS (mean 32) and Linux (mean 34) honor dark mode; Win32 renders stark white rectangular edit boxes (mean 194) against dark title shell.
   - In Figure 12.1, `gui_widget_theme` is 100% dark on macOS and GTK4, but Win32 exhibits 184,558 pure white pixels.
 - **Root Cause Mechanism:**
   In `crates/native-gui-win32/src/lib.rs`, `apply_widget_theme` only updates backgrounds for `WidgetKind::Window`, `WidgetKind::TextInput`, and `WidgetKind::TextArea`. It completely ignores:
@@ -117,7 +117,7 @@ flowchart TD
 
 ### Interrogation 2: The Two-Tone "Franken-Theme" Parity Failure
 **Prof. Marcus Thorne (HCI & Typography):**
-> *"Candidate, Chapter 29 presents the File Manager as a production case study, and Chapter 16 showcases the Setup Wizard. On macOS and Linux, these apps appear in elegant, dark-mode styling. But on Windows, they are jarring, blinding two-tone Franken-monsters: dark window chrome framing blazing `#FFFFFF` white containers and lists! What happened to your claimed cross-platform theme contract?"*
+> *"Candidate, Chapter 29 presents the File Manager as a production case study, and Chapter 16 showcases the Setup Wizard. On macOS and Linux, these apps appear in elegant, dark-mode styling. But on Windows, they are jarring, blinding two-tone Franken-monsters: dark window decorations framing blazing `#FFFFFF` white containers and lists! What happened to your claimed cross-platform theme contract?"*
 
 **Candidate Working Group Rebuttal:**
 > *"Prof. Thorne has exposed an incomplete mapping path in `crates/native-gui-win32/src/lib.rs`. In `Win32Backend::apply_widget_theme`, the dark brush assignment was implemented only for top-level `Window`, `TextInput`, and `TextArea`. Crucially, `WidgetKind::Container`, `WidgetKind::DataGrid`, and `SysListView32` (`DataList`/`ListView`) were omitted. Under Win32 GDI, `SysListView32` does not inherit parent brush colors via `WM_CTLCOLORSTATIC`; it requires explicit `ListView_SetBkColor`, `ListView_SetTextBkColor`, and `ListView_SetTextColor` messages. Because these were missing, the controls retained their default white system brushes when `ThemeMode::Dark` was requested. We will extend `apply_widget_theme` to attach dark background brushes to `Container`, dispatch `ListView_*` color messages to `SysListView32`, and update `DataGrid` cell renderers, restoring 100% chromatic parity with Cocoa and GTK4."*
@@ -135,7 +135,7 @@ flowchart TD
 
 ### Interrogation 4: Observational Bisimulation and Formal Remediation
 **Prof. Elena Rostova (Formal Methods & Concurrency):**
-> *"Candidate, visual defects in published literature are not mere cosmetic blemishes; they constitute empirical falsifications of your bisimulation theorems. If $\mathcal{S}_{\text{Win32}} \not\approx \mathcal{S}_{\text{GTK4}}$ because a toolbar has collapsed on both while Cocoa relocated it to window chrome, your bisimulation relation is violated. How do you formalize the remediation?"*
+> *"Candidate, visual defects in published literature are not mere cosmetic blemishes; they constitute empirical falsifications of your bisimulation theorems. If $\mathcal{S}_{\text{Win32}} \not\approx \mathcal{S}_{\text{GTK4}}$ because a toolbar has collapsed on both while Cocoa relocated it to window decorations, your bisimulation relation is violated. How do you formalize the remediation?"*
 
 **Candidate Working Group Rebuttal:**
 > *"Prof. Rostova is formally correct. We model the observational bisimulation relation over the visual presentation space $\mathcal{V}_B$:

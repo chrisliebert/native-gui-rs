@@ -149,7 +149,7 @@ Other-host screenshots remain historical, not evidence of this Linux pass.
 
 - **Native layout realization:** Mock status bounds were correct while GTK's
   notebook exceeded its 30px request and clipped the footer. B-744/B-746
-  repair bounded allocation and measure native toolbar/notebook chrome.
+  repair bounded allocation and measure native toolbar/notebook decorations.
   The final capture, not metadata alone, falsifies the original failure.
 - **Failure observability (W15-F1):** `write_project`/`write_new_file` in
   `examples/common/design_export/mod.rs` discard cleanup errors. The original
@@ -198,7 +198,7 @@ and adversarial race tests before mutation.
 
 ## 5. Formalization and rebuttal
 
-For a content allocation $H$, reserve measured chrome $h_i$ and gaps $g$:
+For a content allocation $H$, reserve measured shell $h_i$ and gaps $g$:
 $$H_{split} = H - h_{toolbar} - h_{tabs} - h_{status} - 3g.$$
 This is sufficient only when each allocated native height does not exceed
 its budget. Mock non-overlap is a model invariant, not a toolkit theorem.

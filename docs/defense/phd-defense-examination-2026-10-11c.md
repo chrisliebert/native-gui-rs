@@ -50,7 +50,7 @@ In the owned layout calculus, flex item sizing is governed by the box-sizing equ
 $$
 h_{\text{item}} = \max\left(h_{\text{min}}, \min\left(h_{\text{max}}, h_{\text{basis}} + \alpha \cdot \Delta_{\text{free}}\right)\right)
 $$
-When a container has unconstrained basis $h_{\text{basis}} = \text{Auto}$ and $\Delta_{\text{free}} < 0$, the flex distribution allocates shrink proportional to $s_i \cdot h_i$. Because $h_{\text{min}}$ acts as a hard lower clamp in `compute_box_sizing`, setting $h_{\text{min}} = 32.0$ guarantees that no amount of flex shrinkage can compress the action row below 32 logical points. In arbitrary user hierarchies, any container designated as interactive chrome must declare an intrinsic or minimum constraint; otherwise, purely greedy sibling stretch correctly claims available space per the CSS Flexbox specification.
+When a container has unconstrained basis $h_{\text{basis}} = \text{Auto}$ and $\Delta_{\text{free}} < 0$, the flex distribution allocates shrink proportional to $s_i \cdot h_i$. Because $h_{\text{min}}$ acts as a hard lower clamp in `compute_box_sizing`, setting $h_{\text{min}} = 32.0$ guarantees that no amount of flex shrinkage can compress the action row below 32 logical points. In arbitrary user hierarchies, any container designated as interactive shell must declare an intrinsic or minimum constraint; otherwise, purely greedy sibling stretch correctly claims available space per the CSS Flexbox specification.
 
 ---
 
