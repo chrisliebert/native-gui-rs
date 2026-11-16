@@ -37,17 +37,14 @@ broken** after the repo split. Fix these first (workstream 2.5):
 
 | Asset | Problem | Fix |
 |---|---|---|
-| [`press-release.md`](../../../docs/business/press-release.md) line 11 | `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs --no-default-features` | Change to `cargo add native-gui` (crates.io) — the whole point of the launch |
-| [`press-release.md`](../../../docs/business/press-release.md) line 18 | Links to `docs/screenshots` and `docs/business/native-gui-assurance.md` | Screenshots move to `native-gui-apps`; `docs/business/` is **private** (lab-only). Re-point to the public gallery in `native-gui-apps` and remove the Assurance link from the public press release (it is a private business doc) |
-| [`press-release.md`](../../../docs/business/press-release.md) line 23 | "ADOPTERS.md (now includes internal tools and flagship examples)" | Reconcile with the honest `ADOPTERS.md` (workstream 2.3); do not list internal examples as external adopters |
-| [`marketing-launch-kit.md`](../../../docs/business/marketing-launch-kit.md) | "canonical crate `native-gui` 1.0, the Native GUI library" (redundant/awkward); "0.67 MiB binary, 2.44 MiB private commit" | Clean the naming; verify the size figures against the current [`tools/size-probe`](../../../tools/size-probe) baseline before quoting them |
-| [`launch-blog-post.md`](../../../docs/business/launch-blog-post.md) | Marked "Historical draft (2026-09-17)", predates native-gui branding | Rewrite as the current launch post, or write a fresh one (see §4) |
+| `press-release.md` line 11 | `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs --no-default-features` | Change to `cargo add native-gui` (crates.io) — the whole point of the launch |
+| `press-release.md` line 18 | Links to `docs/screenshots` | Screenshots move to `native-gui-apps`. Re-point to the public gallery in `native-gui-apps` |
+| `press-release.md` line 23 | "ADOPTERS.md (now includes internal tools and flagship examples)" | Reconcile with the honest `ADOPTERS.md` (workstream 2.3); do not list internal examples as external adopters |
+| `marketing-launch-kit.md` | "canonical crate `native-gui` 1.0, the Native GUI library" (redundant/awkward); "0.67 MiB binary, 2.44 MiB private commit" | Clean the naming; verify the size figures against the current [`tools/size-probe`](../../../tools/size-probe) baseline before quoting them |
+| `launch-blog-post.md` | Marked "Historical draft (2026-09-17)", predates native-gui branding | Rewrite as the current launch post, or write a fresh one (see §4) |
 | [`blog/README.md`](../../../blog/README.md) + `blog/posts/` | September 2026 posts marked historical snapshots; `blog/` moves to `private/blog/` in Phase 1 | The public launch post should live in the **public** `native-gui` repo (or `native-gui-apps`), not the private `blog/` |
 
-**Key constraint:** `docs/business/` is quarantined to the private lab in Phase 1. The
-public announcement assets (press release, launch post, social copy) must therefore be
-**re-authored into the public surface** (the `native-gui` repo or `native-gui-apps`), not linked from
-the private business folder.
+**Key constraint:** The public announcement assets (press release, launch post, social copy) must be **authored into the public surface** (the `native-gui` repo or `native-gui-apps`).
 
 ---
 
@@ -167,9 +164,5 @@ before it appears in any announcement:
 
 ## 8. Sources
 
-- [`docs/business/press-release.md`](../../../docs/business/press-release.md) — current press release (stale install + links).
-- [`docs/business/marketing-launch-kit.md`](../../../docs/business/marketing-launch-kit.md) — positioning, audience, channel plan, ready-to-post copy.
-- [`docs/business/launch-blog-post.md`](../../../docs/business/launch-blog-post.md) — historical draft (pre-branding).
-- [`docs/business/donations-and-sponsorship.md`](../../../docs/business/donations-and-sponsorship.md) — funding setup.
-- [`blog/README.md`](../../../blog/README.md) — blog index (moves to private in Phase 1).
+- [`blog/README.md`](../../../blog/README.md) — blog index.
 - [`risk-assessment.md`](risk-assessment.md) — R-05 (overstated claims), R-10 (funding 404), R-11 (announcement misfires).
