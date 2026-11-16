@@ -134,8 +134,6 @@ widgets-containers = [
     "native-gui-web?/widgets-containers",
     "native-gui-tui?/widgets-containers",
 ]
-# Backward-compatible alias
-widgets-chrome = ["widgets-containers"]
 widgets-pickers = [
     "native-gui-core/widgets-pickers",
     "native-gui-gtk?/widgets-pickers",

@@ -192,7 +192,7 @@ flowchart TD
 
 ### Defect 5: Monograph Void in Feature-Gated Widget Family Calculus
 - **Location:** `book/part-1-foundations/ch-04-architecture.md`, `book/part-3-backends/ch-17-backend-contract.md`, and `book/appendices/ap-c-feature-platform-matrix.md`.
-- **Anomalous Mechanism:** Commit `2d44244c` introduced fine-grained Cargo feature gates (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) allowing embedders to prune unreached widget kinds from `native-gui-core`. While functional in code, this projection operator $\pi_{\mathcal{F}}(\mathcal{W})$ is absent from the theoretical foundations and architecture chapters of *The Native Contract*.
+- **Anomalous Mechanism:** Commit `2d44244c` introduced fine-grained Cargo feature gates (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers`, `widgets-pickers`) allowing embedders to prune unreached widget kinds from `native-gui-core`. While functional in code, this projection operator $\pi_{\mathcal{F}}(\mathcal{W})$ is absent from the theoretical foundations and architecture chapters of *The Native Contract*.
 
 ---
 
