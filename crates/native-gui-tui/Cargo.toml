@@ -49,7 +49,7 @@ full = [
     "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
     "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers",
 ]
-widgets-text = ["native-gui-core/widgets-text"]
+widgets-text = ["native-gui-core/widgets-text", "native-gui-showcase/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice", "native-gui-showcase/widgets-choice"]
 widgets-range = ["native-gui-core/widgets-range", "native-gui-showcase/widgets-range"]
 widgets-data = ["native-gui-core/widgets-data", "native-gui-showcase/widgets-data"]
