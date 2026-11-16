@@ -18,7 +18,7 @@ When teams do attempt automated assertions against native controls, they frequen
 
 In `native-gui`, we chose a different architectural foundation: headless verification is not an afterthought, an optional external mock crate, or a test harness bolted on top of native OS controls. It is a first-class, zero-dependency implementation of our core `Backend` trait: `MockBackend`.
 
-The `Backend` trait defines the contract between the platform-agnostic `Ui<B>` facade and the underlying windowing environment. It encompasses 80 discrete methods covering widget lifecycle, container hierarchies, property mutations, window geometry, menu bars, clipboard operations, dialog invocations, and input event polling. The Win32 backend on Windows and the GTK4 backend on Linux implement this trait. `MockBackend` implements the exact same trait. Crucially, `MockBackend` is **always compiled** into the crate without feature flags. When you run `cargo test` on a clean checkout with default features, your test suite exercises a complete, functional backend implementation—not a hollow stub.
+The `Backend` trait defines the contract between the platform-agnostic `Ui<B>` facade and the underlying windowing environment. It encompasses 160 items (158 methods, 1 inherited supertrait method, and 1 associated type) organized across 17 functional subsystems covering widget lifecycle, container hierarchies, property mutations, window geometry, menu bars, clipboard operations, dialog invocations, input event polling, and E2E adapters. The Win32 backend on Windows, the GTK4 backend on Linux, and the Cocoa backend on macOS implement this trait. `MockBackend` implements the exact same trait. Crucially, `MockBackend` is **always compiled** into the crate without feature flags. When you run `cargo test` on a clean checkout with default features, your test suite exercises a complete, functional backend implementation—not a hollow stub.
 
 Instead of translating calls into platform FFI handles (`HWND` on Windows or `GtkWidget*` on Linux), `MockBackend` maintains internal state purely through standard Rust data structures:
 
@@ -32,11 +32,11 @@ We treat `MockBackend` as the **semantic oracle** of the library: when platform 
 
 ## The Three Test Levels
 
-To maintain rigorous quality across 30 widget kinds and three operating systems, `native-gui` organizes its test suite into three structured tiers.
+To maintain rigorous quality across 34 widget kinds and multiple operating systems, `native-gui` organizes its test suite into three structured tiers.
 
 ### L1 — Unit Tests
 
-Level 1 tests reside in inline `#[cfg(test)]` modules throughout `crates/native-gui-core/src/widgets.rs` and `crates/native-gui-core/src/ui.rs`. These tests execute directly against `MockBackend::default()` to verify property validation, boundary conditions, and typed error handling.
+Level 1 tests reside in inline `#[cfg(test)]` modules throughout `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, and related modules. These tests execute directly against `MockBackend::default()` to verify property validation, boundary conditions, and typed error handling.
 
 A key discipline of L1 tests is that they perform double duty: they verify both the happy path and the typed rejection path. Because `native-gui` guards its setters at runtime against incompatible `WidgetKind` variants, every setter must reject mismatched widgets with a descriptive `GuiError::UnsupportedWidget`:
 
@@ -44,13 +44,13 @@ A key discipline of L1 tests is that they perform double duty: they verify both 
 #[test]
 fn slider_range_rejects_label() {
     let mut ui = Ui::new(MockBackend::default());
-    let label = ui.create(WidgetKind::Label, "hello");
+    let label = ui.create(WidgetKind::Label, Some("hello")).unwrap();
     let result = ui.set_range(label, 0.0, 100.0);
     assert!(matches!(result, Err(GuiError::UnsupportedWidget { .. })));
 }
 ```
 
-These validation rules are not hand-coded in individual setter methods. Instead, they are derived from a single source of truth: the `WidgetProperty` table in `crates/native-gui-core/src/widgets.rs`. An automated property-matrix test runs every setter against every widget kind, guaranteeing that no setter silently accepts an invalid control or returns an untyped error.
+These validation rules are not hand-coded in individual setter methods. Instead, they are derived from a single source of truth: the `WidgetProperty` table in `crates/native-gui-core/src/widgets.rs`. An automated property-matrix test runs every setter against every widget kind across all 59 properties, guaranteeing that no setter silently accepts an invalid control or returns an untyped error.
 
 ### L2 — Functional Flow Tests
 
@@ -68,7 +68,7 @@ fn functional_all_widget_kinds_create_attach_show() {
     let root = ui.create(WidgetKind::Container, None).unwrap();
     ui.attach(window, root).unwrap();
 
-    // `ALL_KINDS` is the shared kind list (B-380); it must enumerate every
+    // `ALL_KINDS` is the shared kind list; it must enumerate every
     // variant, so a new kind lands here and in the guard matrix at once.
     for &kind in ALL_KINDS {
         let id = ui.create(kind, Some("matrix")).unwrap();
@@ -86,7 +86,7 @@ fn functional_all_widget_kinds_create_attach_show() {
 }
 ```
 
-This canary test explicitly loops over the `ALL_KINDS` array containing all 30 `WidgetKind` variants. If an engineer adds a new variant to `WidgetKind` (such as `Toolbar` or `ColorDialog`) without updating the array and implementing creation, attachment, and presentation semantics, the test suite immediately fails. The canary enforces honesty at compile time and CI time.
+This canary test explicitly loops over the `ALL_KINDS` array containing all 34 `WidgetKind` variants. If an engineer adds a new variant to `WidgetKind` (such as `Calendar` or `RichText`) without updating the array and implementing creation, attachment, and presentation semantics, the test suite immediately fails. The canary enforces honesty at compile time and CI time.
 
 ### L3 — Application Walkthroughs
 
@@ -138,7 +138,7 @@ A credible testing methodology requires an honest assessment of its boundaries. 
 
 **What Mock proves:**
 * **Widget tree integrity:** Parent-child associations, widget counts, attachment cycles, and disposal cascades.
-* **Contract and guard correctness:** Verification that property setters validate argument domains, enforce bounds, and reject incompatible widget kinds.
+* **Contract and guard correctness:** Verification that property setters validate argument domains, enforce bounds, and reject incompatible widget kinds across all 59 properties.
 * **Event routing and pipeline order:** FIFO ordering, background task drain precedence, callback ordering, and menu accelerator delivery.
 * **Application state machines:** Complex business logic, document dirty tracking, multi-phase transactional editing, and undo stacks.
 * **Failure contracts:** Typed error propagation across all API boundaries.
@@ -149,21 +149,21 @@ A credible testing methodology requires an honest assessment of its boundaries. 
 * **Visual layout and font metrics:** Text wrapping boundaries, DPI scaling behavior, system font fallback, and subpixel antialiasing.
 * **OS focus styling:** Whether the window manager actively drew native focus rings or handled window activation signals.
 
-Because Mock cannot verify visual pixels or platform FFI mechanics, the project maintains additional verification layers: Level 3 native smoke runs (launching real executables under automated harness scripts) and Level 4 screenshot tests (capturing framebuffers under GTK/Xvfb and comparing them against golden manifests). Mock provides the semantic guarantee; native lanes verify the platform contract.
+Because Mock cannot verify visual pixels or platform FFI mechanics, the project maintains additional verification layers: Level 3 native smoke runs (launching real executables under automated harness scripts) and Level 4 screenshot tests (capturing framebuffers and running automated visual regression diffing via `scripts/visual_regression.py` against blessed golden baselines). Mock provides the semantic guarantee; native lanes verify the platform contract.
 
-## The Six-Lane CI Matrix
+## The Continuous Integration Matrix
 
-The practical payoff of this testing architecture is reflected in the project's continuous integration matrix. Every pull request is evaluated across six concurrent verification lanes:
+The practical payoff of this testing architecture is reflected in the project's continuous integration matrix:
 
 | Lane | Platform | Backend | Scope |
 |---|---|---|---|
 | `mock-ubuntu` | Ubuntu Latest | Mock | L1 unit tests, L2 functional flows, Criterion benchmark smoke, DX metric checks |
 | `mock-windows` | Windows Latest | Mock | Headless cross-verification of core library and example suites |
 | `mock-macos` | macOS Latest | Mock | Headless cross-verification on Apple hardware |
-| `gtk-ubuntu` | Ubuntu Latest | GTK4 | L1–L2 native tests, L3 headless smoke under `xvfb-run`, L4 screenshot capture |
+| `gtk-ubuntu` | Ubuntu Latest | GTK4 | L1–L4 native tests, L3 headless smoke under `xvfb-run`, L4 screenshot capture with automated visual regression diffing |
 | `win32-windows` | Windows Latest | Win32 | L1–L3 native tests with `native_test_guard` serialization, example smoke |
-| `cocoa-macos` | macOS Latest | Cocoa | L0 compilation check and type-check verification (`cocoa-backend`) |
+| `cocoa-macos` | macOS Latest | Cocoa | L0–L2 native compilation, headless unit/bridge suite, native AppKit contracts (`cocoa_contracts.rs`), and live Apple Silicon runtime verification |
 
-Because the three `mock-*` lanes require no display server, no GUI libraries, and no hardware virtualization, they start instantaneously and complete in seconds. On native lanes, platform constraints are handled explicitly: Linux runs GTK under `Xvfb`, and Windows serializes native unit tests using a shared `OnceLock<Mutex<()>>` focus guard to eliminate window message station collisions.
+Because the three `mock-*` lanes require no display server, no GUI libraries, and no hardware virtualization, they start instantaneously and complete in seconds. On native lanes, platform constraints are handled explicitly: Linux runs GTK under `Xvfb` with pixel-regression baselines, and Windows serializes native unit tests using a shared `OnceLock<Mutex<()>>` focus guard to eliminate window message station collisions.
 
 By decoupling semantic verification from operating system displays, `MockBackend` transforms native GUI development from a manual testing chore into a deterministic engineering discipline.

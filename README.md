@@ -802,13 +802,13 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 This project is **MIT licensed**. You do not need a service subscription or donation to use it commercially.
 
-**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. See the [donations and sponsorship guide](docs/business/donations-and-sponsorship.md), or [contact Chris](https://github.com/chrisliebert/native-gui-rs/issues). Donations do not buy support commitments or priority fixes.
+**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. [Contact Chris via GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues) or sponsor on GitHub. Donations do not buy support commitments or priority fixes.
 
 ### Native GUI Assurance: Commercial Engineering Help
 
 **Open-source freedom. A commercial engineering partnership.**
 
-Need help evaluating Native GUI, preparing a release, investigating an integration issue, or funding a capability your application needs? **Chris Liebert** provides [Native GUI Assurance](docs/business/native-gui-assurance.md) around four scoped offers:
+Need help evaluating Native GUI, preparing a release, investigating an integration issue, or funding a capability your application needs? **Chris Liebert** provides **Native GUI Assurance** around four scoped offers:
 
 - **Readiness Review:** assess platform fit, essential workflows, and adoption risks.
 - **Team:** agreed issue triage and engineering guidance.
@@ -846,4 +846,3 @@ MIT © `native-gui` contributors.
 - [Examples Index](docs/examples-index.md)
 - [Widget Expansion Roadmap](docs/roadmaps/widget-expansion-roadmap.md)
 - [Release Checklist](docs/quality/release-checklist.md)
-- [Project Announcement & Press Release](docs/business/press-release.md)

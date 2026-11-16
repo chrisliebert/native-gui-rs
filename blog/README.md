@@ -10,11 +10,11 @@ the [Screenshot Gallery](../docs/screenshot-gallery.md), and the
 
 | Date | Title | Tags |
 |---|---|---|
-| 2026-10-18 | [Launching Native GUI 1.0: Real Native Desktop Controls for Rust](posts/2026-10-18-launching-native-gui-1-0.md) | announcement, 1.0, native desktop |
-| 2026-09-17 | [Introducing Native GUI](posts/2026-09-17-introducing-native-gui.md) | announcement, architecture |
-| 2026-09-17 | [The Backend Trait Seam: How One Trait Powers Three Platforms](posts/2026-09-17-the-backend-trait-seam.md) | architecture, deep-dive |
-| 2026-09-17 | [Mock-First Testing: A Headless Oracle for Native GUIs](posts/2026-09-17-mock-first-testing.md) | testing, deep-dive |
-| 2026-09-17 | [State of the Project: What Ships, What Doesn't, What's Next](posts/2026-09-17-state-of-the-project.md) | progress, roadmap |
+| 2026-10-18 | [Launching Native GUI 1.0: Real Native Desktop Controls for Rust](posts/launching-native-gui-1-0.md) | announcement, 1.0, native desktop |
+| 2026-09-17 | [Introducing Native GUI](posts/introducing-native-gui.md) | announcement, architecture |
+| 2026-09-17 | [The Backend Trait Seam: How One Trait Powers Native Platforms](posts/the-backend-trait-seam.md) | architecture, deep-dive |
+| 2026-09-17 | [Mock-First Testing: A Headless Oracle for Native GUIs](posts/mock-first-testing.md) | testing, deep-dive |
+| 2026-09-17 | [State of the Project: What Ships, What Doesn't, What's Next](posts/state-of-the-project.md) | progress, roadmap |
 
 ## About This Blog
 
@@ -24,7 +24,7 @@ The project's technical book, [*The Native Contract*](../book/README.md), covers
 
 ## Contributing
 
-To add a post, create a Markdown file in `blog/posts/` with the naming convention `YYYY-MM-DD-slug.md` and include YAML frontmatter:
+To add a post, create a Markdown file in `blog/posts/` with the naming convention `slug.md` (e.g. `your-post-title.md`) and include YAML frontmatter:
 
 ```yaml
 ---

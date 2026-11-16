@@ -98,7 +98,7 @@ Cross-framework comparator numbers (bare windows, release builds, one protocol) 
 
 The `< 5 MB RAM` marketing claim was replaced with measured, metric-labelled
 values (private commit vs working set) in `docs/audits/the-webview-tax.md` and
-`docs/business/monetization-market-research.md`, because working-set RSS — the metric
+commercial research documentation, because working-set RSS — the metric
 used for the Electron/Tauri comparisons — is ~16 MiB, not < 5 MB.
 
 ## Widget creation and mutation (Mock)
