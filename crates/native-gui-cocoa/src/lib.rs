@@ -441,6 +441,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Container => (400, 300),
         WidgetKind::Button => (100, 32),
         WidgetKind::Label => (200, 20),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextInput => (240, 24),
         #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox | WidgetKind::RadioButton => (140, 24),
@@ -454,6 +455,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::GroupBox => (320, 200),
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => (240, 20),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
         #[cfg(feature = "widgets-choice")]
         WidgetKind::ComboBox => (240, 24),
@@ -465,6 +467,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::DatePicker => (160, 24),
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => (280, 200),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::LinkLabel => (200, 20),
         #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane => (400, 300),
@@ -806,11 +809,14 @@ fn is_control(kind: WidgetKind) -> bool {
     if kind == WidgetKind::AlertDialog {
         return true;
     }
+    #[cfg(feature = "widgets-text")]
+    if kind == WidgetKind::TextInput {
+        return true;
+    }
     if matches!(
         kind,
         WidgetKind::Button
             | WidgetKind::Label
-            | WidgetKind::TextInput
     ) {
         return true;
     }
@@ -897,6 +903,7 @@ fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
         WidgetKind::Container => Some(ns_role_string(AccessibleRole::Container)),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => Some(ns_role_string(AccessibleRole::Canvas)),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::LinkLabel => Some(ns_role_string(AccessibleRole::Link)),
         _ => None,
     }
@@ -2142,13 +2149,16 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     if kind == WidgetKind::ComboBox {
         return true;
     }
-    matches!(
+    #[cfg(feature = "widgets-text")]
+    if matches!(
         kind,
-        WidgetKind::Label
-            | WidgetKind::TextInput
+        WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::RichText
-    )
+    ) {
+        return true;
+    }
+    matches!(kind, WidgetKind::Label)
 }
 
 #[repr(C)]
@@ -6424,6 +6434,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 // The clicked URL is resolved from the link registry at click time.
                 let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
@@ -6563,6 +6574,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![table, reloadData];
                 Ok(Some(bridge))
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => {
                 let doc: id = msg_send![view, documentView];
                 let text_view = if doc != nil { doc } else { view };
@@ -7332,6 +7344,7 @@ impl MacosBackend {
     pub fn native_has_boundary(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match entry.kind {
                 #[cfg(feature = "widgets-data")]
@@ -7342,6 +7355,7 @@ impl MacosBackend {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea => {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
@@ -7368,7 +7382,14 @@ impl MacosBackend {
     pub fn native_link_styled(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
+        #[cfg(feature = "widgets-text")]
+        {
+            (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            None
+        }
     }
 
     /// `(title, has_image)` for each native `NSToolbarItem` of a `Toolbar`
@@ -7802,6 +7823,7 @@ impl MacosBackend {
             return;
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -8049,8 +8071,16 @@ impl MacosBackend {
                     default_h.max(fitting.height.ceil() as i32),
                 )
             }
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::LinkLabel => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
             WidgetKind::Label
-            | WidgetKind::LinkLabel
             | WidgetKind::Button => {
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
@@ -9452,6 +9482,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 label
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => {
                 let uninit: id = msg_send![class!(NSTextField), alloc];
                 let input: id = msg_send![uninit, initWithFrame: rect];
@@ -9529,6 +9560,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 bar
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea | WidgetKind::RichText => {
                 let scroll: id = msg_send![class!(NSScrollView), alloc];
                 let scroll: id = msg_send![scroll, initWithFrame: rect];
@@ -9621,6 +9653,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 picker
             }
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => {
                 let link: id = msg_send![class!(NSButton), alloc];
                 let link: id = msg_send![link, initWithFrame: rect];
@@ -9849,14 +9882,15 @@ impl MacosBackend {
                     false
                 }
             };
+            #[cfg(feature = "widgets-text")]
+            let is_link_click = entry.kind == WidgetKind::LinkLabel;
+            #[cfg(not(feature = "widgets-text"))]
+            let is_link_click = false;
             if !is_choice_click
                 && !is_alert
                 && !is_picker_click
-                && !matches!(
-                    entry.kind,
-                    WidgetKind::Button
-                        | WidgetKind::LinkLabel
-                )
+                && !is_link_click
+                && entry.kind != WidgetKind::Button
             {
                 return Err(GuiError::UnsupportedWidget("perform_click"));
             }
@@ -9900,8 +9934,10 @@ impl MacosBackend {
             (entry.view, entry.kind)
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match kind {
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput => {
                     let is_editable: BOOL = msg_send![view, isEditable];
                     if is_editable == NO {
@@ -9933,6 +9969,7 @@ impl MacosBackend {
                     release_object(ns_text);
                     Ok(())
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea | WidgetKind::RichText => {
                     let text_view: id = msg_send![view, documentView];
                     if text_view == nil {
@@ -10251,17 +10288,26 @@ impl MacosBackend {
     /// Sets the placeholder / hint text on a text input control (B-806).
     pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
+        #[cfg(feature = "widgets-text")]
         if entry.kind != WidgetKind::TextInput {
             return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
         }
-        let view = entry.view;
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            let value = make_nsstring(text);
-            let _: () = msg_send![view, setPlaceholderString: value];
-            release_object(value);
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (entry, text);
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
         }
-        Ok(())
+        #[cfg(feature = "widgets-text")]
+        {
+            let view = entry.view;
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let value = make_nsstring(text);
+                let _: () = msg_send![view, setPlaceholderString: value];
+                release_object(value);
+            }
+            Ok(())
+        }
     }
 
     /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
@@ -11008,6 +11054,7 @@ impl Backend for MacosBackend {
                 companion,
             },
         );
+        #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::TextInput {
             // SAFETY: AppKit is on the main thread; the control is live and retains its delegate until removal.
             unsafe {
@@ -11060,6 +11107,7 @@ impl Backend for MacosBackend {
         self.apply_frame(spec.id);
         // INPUT-001c: a declarative completion list binds exactly as
         // `set_text_completion_items` would (GTK/Win32 parity).
+        #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
             let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
         }
@@ -11078,6 +11126,7 @@ impl Backend for MacosBackend {
         if spec.monospace && WidgetProperty::Monospace.supports(spec.kind) {
             let _ = self.set_monospace(spec.id, true);
         }
+        #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::RichText && !spec.rich_text_runs.is_empty() {
             let _ = self.set_rich_text_runs(spec.id, &spec.rich_text_runs);
         }
@@ -11342,6 +11391,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 WidgetKind::Window => {
@@ -11349,6 +11399,7 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![view, setTitle: title];
                     release_object(title);
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::LinkLabel => apply_link_title(view, text),
                 #[cfg(feature = "widgets-containers")]
                 WidgetKind::AlertDialog => {
@@ -11381,7 +11432,13 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![view, setTitle: label];
                     release_object(label);
                 }
-                WidgetKind::Label | WidgetKind::TextInput => {
+                WidgetKind::Label => {
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![view, setStringValue: value];
+                    release_object(value);
+                }
+                #[cfg(feature = "widgets-text")]
+                WidgetKind::TextInput => {
                     let value = make_nsstring(text);
                     let _: () = msg_send![view, setStringValue: value];
                     release_object(value);
@@ -11402,6 +11459,7 @@ impl Backend for MacosBackend {
                         release_object(value);
                     }
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea => {
                     let document: id = msg_send![view, documentView];
                     if document == nil {
@@ -11425,9 +11483,16 @@ impl Backend for MacosBackend {
 
     fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
         let entry = self.native(widget_id)?;
+        #[cfg(feature = "widgets-text")]
         if !matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
             return Err(GuiError::UnsupportedWidget("text_selection"));
         }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = entry;
+            return Err(GuiError::UnsupportedWidget("text_selection"));
+        }
+        #[cfg(feature = "widgets-text")]
         // SAFETY: Live NSTextView and NSString are used only on AppKit thread; selectedRange and substringToIndex: use UTF-16.
         unsafe {
             let view: id = msg_send![entry.view, documentView];
@@ -11456,8 +11521,10 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::TextSelection)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match kind {
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput => {
                     // AppKit keeps a text field's selection in the field
                     // editor, which exists while the field is being edited.
@@ -11487,7 +11554,9 @@ impl Backend for MacosBackend {
                     let text = nsstring_to_string(msg_send![editor, string]);
                     let range = text_selection_range(&text, start, end);
                     let _: () = msg_send![editor, setSelectedRange: range];
+                    Ok(())
                 }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea => {
                     let text_view: id = msg_send![view, documentView];
                     if text_view == nil {
@@ -11501,11 +11570,11 @@ impl Backend for MacosBackend {
                     // A text view always carries a selection, so keep the
                     // range on screen the way a user-driven selection would.
                     let _: () = msg_send![text_view, scrollRangeToVisible: range];
+                    Ok(())
                 }
-                _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
+                _ => Err(GuiError::UnsupportedWidget("set_text_selection")),
             }
         }
-        Ok(())
     }
 
     fn set_text_completion_items(
@@ -11546,32 +11615,50 @@ impl Backend for MacosBackend {
 
     fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
+        #[cfg(feature = "widgets-text")]
         if entry.kind != WidgetKind::TextInput {
             return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
         }
-        let view = entry.view;
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            let value = make_nsstring(text);
-            let _: () = msg_send![view, setPlaceholderString: value];
-            release_object(value);
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (entry, text);
+            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
         }
-        Ok(())
+        #[cfg(feature = "widgets-text")]
+        {
+            let view = entry.view;
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let value = make_nsstring(text);
+                let _: () = msg_send![view, setPlaceholderString: value];
+                release_object(value);
+            }
+            Ok(())
+        }
     }
 
     fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
+        #[cfg(feature = "widgets-text")]
         if entry.kind != WidgetKind::RichText {
             return Err(GuiError::UnsupportedWidget("set_rich_text_runs"));
         }
-        let view = entry.view;
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            let doc_view: id = msg_send![view, documentView];
-            let text_view = if doc_view != nil { doc_view } else { view };
-            apply_rich_text_runs(text_view, runs);
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (entry, runs);
+            return Err(GuiError::UnsupportedWidget("set_rich_text_runs"));
         }
-        Ok(())
+        #[cfg(feature = "widgets-text")]
+        {
+            let view = entry.view;
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let doc_view: id = msg_send![view, documentView];
+                let text_view = if doc_view != nil { doc_view } else { view };
+                apply_rich_text_runs(text_view, runs);
+            }
+            Ok(())
+        }
     }
 
     fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
@@ -11580,18 +11667,27 @@ impl Backend for MacosBackend {
 
     fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
+        #[cfg(feature = "widgets-text")]
         if !matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
             return Err(GuiError::UnsupportedWidget("set_spell_check"));
         }
-        let view = entry.view;
-        // SAFETY: AppKit stays on main thread; scroll view and NSTextView doc view are live, and BOOL selector ABI matches.
-        unsafe {
-            let doc_view: id = msg_send![view, documentView];
-            let text_view = if doc_view != nil { doc_view } else { view };
-            let flag = if enabled { YES } else { NO };
-            let _: () = msg_send![text_view, setContinuousSpellCheckingEnabled: flag];
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (entry, enabled);
+            return Err(GuiError::UnsupportedWidget("set_spell_check"));
         }
-        Ok(())
+        #[cfg(feature = "widgets-text")]
+        {
+            let view = entry.view;
+            // SAFETY: AppKit stays on main thread; scroll view and NSTextView doc view are live, and BOOL selector ABI matches.
+            unsafe {
+                let doc_view: id = msg_send![view, documentView];
+                let text_view = if doc_view != nil { doc_view } else { view };
+                let flag = if enabled { YES } else { NO };
+                let _: () = msg_send![text_view, setContinuousSpellCheckingEnabled: flag];
+            }
+            Ok(())
+        }
     }
 
     fn set_label_alignment(
@@ -11705,6 +11801,7 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::Step)?;
         #[cfg(feature = "widgets-range")]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 WidgetKind::Slider => {
@@ -11729,6 +11826,7 @@ impl Backend for MacosBackend {
         let _ = (view, index);
         #[cfg(any(feature = "widgets-choice", feature = "widgets-containers", feature = "widgets-data"))]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match kind {
                 #[cfg(feature = "widgets-choice")]
@@ -12533,6 +12631,7 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![view, setBackgroundColor: ns_color];
                 return Ok(());
             }
+            #[cfg(feature = "widgets-text")]
             if kind == WidgetKind::TextArea {
                 // `NSTextView` paints its own opaque background over any
                 // layer color, so color the text view itself (B-650).
@@ -13451,6 +13550,7 @@ impl Backend for MacosBackend {
                         if e.view == previous {
                             return Some(*id);
                         }
+                        #[cfg(feature = "widgets-text")]
                         if e.kind == WidgetKind::TextArea {
                             let doc: id = msg_send![e.view, documentView];
                             if doc == previous {
@@ -13478,6 +13578,7 @@ impl Backend for MacosBackend {
                     "macOS backend: cannot focus a widget without a window".to_owned(),
                 ));
             }
+            #[cfg(feature = "widgets-text")]
             let target_view: id = if entry.kind == WidgetKind::TextArea {
                 let doc: id = msg_send![view, documentView];
                 if doc != nil {
@@ -13488,6 +13589,8 @@ impl Backend for MacosBackend {
             } else {
                 view
             };
+            #[cfg(not(feature = "widgets-text"))]
+            let target_view: id = view;
             let accepted: BOOL = msg_send![target_view, acceptsFirstResponder];
             if accepted == NO {
                 return Err(GuiError::Backend(
@@ -13506,6 +13609,7 @@ impl Backend for MacosBackend {
                     if e.view == previous {
                         return Some(*id);
                     }
+                    #[cfg(feature = "widgets-text")]
                     if e.kind == WidgetKind::TextArea {
                         let doc: id = msg_send![e.view, documentView];
                         if doc == previous {
@@ -14169,6 +14273,7 @@ impl Backend for MacosBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        #[allow(unused_unsafe)]
         unsafe {
             match entry.kind {
                 WidgetKind::TextInput | WidgetKind::Label => {
@@ -14364,6 +14469,7 @@ mod tests {
         );
         #[cfg(feature = "widgets-canvas")]
         assert_eq!(role_override_for_kind(WidgetKind::Canvas), Some("AXImage"));
+        #[cfg(feature = "widgets-text")]
         assert_eq!(
             role_override_for_kind(WidgetKind::LinkLabel),
             Some("AXLink")
@@ -14389,7 +14495,9 @@ mod tests {
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
@@ -14737,6 +14845,7 @@ mod tests {
     /// Anchored (explicitly positioned) children are never moved, and the
     /// group-box title band offsets the flow.
     #[test]
+    #[cfg(feature = "widgets-containers")]
     fn plan_flow_leaves_anchored_children_and_insets_titles() {
         let mut anchored = flow_leaf(1, 50, 50);
         anchored.anchored = Some(Frame {
@@ -14882,7 +14991,9 @@ mod tests {
             WidgetKind::Button,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
         ] {
             assert!(
@@ -15106,6 +15217,7 @@ mod tests {
     /// Selecting a real page is covered by the `gui_widget_tabs` /
     /// `gui_multi_state_tabs` lanes, where the app owns the main thread.
     #[test]
+    #[cfg(feature = "widgets-containers")]
     fn out_of_range_tab_indices_are_ignored_not_raised() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
@@ -15509,6 +15621,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_input_delegate_reports_edits_with_completions_disabled() {
         let _guard = class_registration_guard();
         let _ = drain_bridged_events();
@@ -15968,16 +16081,19 @@ mod tests {
         if !is_appkit_main_thread() {
             return;
         }
-        let mut spec = WidgetSpec::new(WidgetId(99124), WidgetKind::RichText);
-        spec.text = Some("🦀 alpha".to_owned());
-        backend.create_widget(&spec).expect("rich text");
-        backend
-            .set_text_selection(spec.id, 2, 7)
-            .expect("set selection");
-        assert_eq!(backend.text_selection(spec.id).unwrap(), (2, 7));
-        backend
-            .set_spell_check(spec.id, true)
-            .expect("native spell check");
+        #[cfg(feature = "widgets-text")]
+        {
+            let mut spec = WidgetSpec::new(WidgetId(99124), WidgetKind::RichText);
+            spec.text = Some("🦀 alpha".to_owned());
+            backend.create_widget(&spec).expect("rich text");
+            backend
+                .set_text_selection(spec.id, 2, 7)
+                .expect("set selection");
+            assert_eq!(backend.text_selection(spec.id).unwrap(), (2, 7));
+            backend
+                .set_spell_check(spec.id, true)
+                .expect("native spell check");
+        }
     }
 
     #[test]
@@ -16623,6 +16739,7 @@ mod tests {
             WidgetKind::DataList,
             #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
         ] {
             let id = WidgetId(kind as u64 + 100);
@@ -16668,6 +16785,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn test_monospace_font_support() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
@@ -16997,6 +17115,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-containers")]
     fn test_cocoa_split_pane_moved_event() {
         let mut backend = CocoaBackend::new().expect("backend");
         let split_id = WidgetId(9201);
