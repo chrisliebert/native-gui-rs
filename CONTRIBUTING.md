@@ -280,4 +280,4 @@ unrelated native builds; validate any changed commands or examples separately.
 
 ## Community and sponsorship
 
-If your company depends on Native GUI, consider sponsoring maintenance and roadmap work. See docs/business/marketing-launch-kit.md for sponsor messaging and positioning collateral.
+If your company depends on Native GUI, consider sponsoring maintenance and roadmap work or contacting Chris via GitHub Issues.

@@ -55,8 +55,11 @@ mod standalone_stubs {
         Slider,
         #[cfg(feature = "widgets-range")]
         SpinBox,
+        #[cfg(feature = "widgets-chrome")]
         Separator,
+        #[cfg(feature = "widgets-chrome")]
         GroupBox,
+        #[cfg(feature = "widgets-chrome")]
         Tabs,
         #[cfg(feature = "widgets-media")]
         Image,
@@ -66,8 +69,10 @@ mod standalone_stubs {
         ListView,
         #[cfg(feature = "widgets-data")]
         TreeView,
+        #[cfg(feature = "widgets-chrome")]
         SplitPane,
         FileChooserDialog,
+        #[cfg(feature = "widgets-chrome")]
         AlertDialog,
         TextInput,
         TextArea,
@@ -101,8 +106,11 @@ mod standalone_stubs {
             WidgetKind::Slider,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Separator,
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::GroupBox,
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
@@ -112,8 +120,10 @@ mod standalone_stubs {
             WidgetKind::ListView,
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::SplitPane,
             WidgetKind::FileChooserDialog,
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::AlertDialog,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
@@ -172,10 +182,11 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         WidgetKind::Window
         | WidgetKind::Container
         | WidgetKind::Label
-        | WidgetKind::Separator
-        | WidgetKind::GroupBox
-        | WidgetKind::SplitPane
         | WidgetKind::Toolbar => false,
+        #[cfg(feature = "widgets-chrome")]
+        WidgetKind::Separator
+        | WidgetKind::GroupBox
+        | WidgetKind::SplitPane => false,
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => false,
         #[cfg(feature = "widgets-canvas")]
@@ -185,15 +196,16 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         WidgetKind::Button
         | WidgetKind::TextInput
         | WidgetKind::TextArea
-        | WidgetKind::Tabs
         | WidgetKind::DatePicker
         | WidgetKind::LinkLabel
         | WidgetKind::FileChooserDialog
-        | WidgetKind::AlertDialog
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
         | WidgetKind::Calendar
         | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-chrome")]
+        WidgetKind::Tabs
+        | WidgetKind::AlertDialog => true,
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView
         | WidgetKind::TreeView
@@ -1878,8 +1890,11 @@ mod tests {
             (WidgetKind::Slider, true),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::SpinBox, true),
+            #[cfg(feature = "widgets-chrome")]
             (WidgetKind::Separator, false),
+            #[cfg(feature = "widgets-chrome")]
             (WidgetKind::GroupBox, false),
+            #[cfg(feature = "widgets-chrome")]
             (WidgetKind::Tabs, true),
             #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, false),
@@ -1889,8 +1904,10 @@ mod tests {
             (WidgetKind::ListView, true),
             #[cfg(feature = "widgets-data")]
             (WidgetKind::TreeView, true),
+            #[cfg(feature = "widgets-chrome")]
             (WidgetKind::SplitPane, false),
             (WidgetKind::FileChooserDialog, true),
+            #[cfg(feature = "widgets-chrome")]
             (WidgetKind::AlertDialog, true),
             (WidgetKind::TextInput, true),
             (WidgetKind::TextArea, true),

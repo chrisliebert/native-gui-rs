@@ -288,15 +288,7 @@ impl MockBackend {
             .created
             .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if spec.kind != WidgetKind::Window
-            && !matches!(
-                spec.kind,
-                WidgetKind::AlertDialog
-                    | WidgetKind::FileChooserDialog
-                    | WidgetKind::ColorDialog
-                    | WidgetKind::FontDialog
-            )
-        {
+        if !spec.kind.is_window_like() {
             return Err(GuiError::UnsupportedWidget("e2e.close"));
         }
         if self.close_guards.get(&widget_id).copied().unwrap_or(false) {
@@ -805,11 +797,15 @@ impl RasterCanvas<'_> {
                 WidgetKind::Button => [66, 133, 244, 255],
                 WidgetKind::LinkLabel => [240, 244, 255, 255],
                 WidgetKind::TextInput | WidgetKind::TextArea => [255, 255, 255, 255],
+                #[cfg(feature = "widgets-choice")]
                 WidgetKind::Checkbox | WidgetKind::RadioButton => [245, 245, 245, 255],
                 #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
                 WidgetKind::Label => [235, 235, 238, 255],
-                WidgetKind::Container | WidgetKind::GroupBox => [240, 242, 245, 255],
+                WidgetKind::Container => [240, 242, 245, 255],
+                #[cfg(feature = "widgets-chrome")]
+                WidgetKind::GroupBox => [240, 242, 245, 255],
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => {
                     [250, 250, 250, 255]
                 }

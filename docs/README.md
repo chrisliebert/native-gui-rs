@@ -2,7 +2,7 @@
 
 Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. CAP-026's shared degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, and `defense/` (defense and review archive). Commercial strategy and business documents are maintained in `the-native-contract` (`../the-native-contract`).
 
 **Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
@@ -267,22 +267,9 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## 💼 Commercial, Business & Launch
+## 💼 Commercial & Business Documentation
 
-- [Native GUI Assurance](business/native-gui-assurance.md) — Proposed scoped support and engineering services alongside the MIT core; coverage and commercial boundaries.
-- [Assurance Marketing Kit](business/native-gui-assurance-marketing-kit.md) — Complete website, pricing, FAQ, outreach, launch, social, and buyer copy.
-- [Assurance Sales Playbook](business/native-gui-assurance-sales-playbook.md) — Discovery, proposals, delivery, metrics, and publication gates; no approved prices or live SLA implied.
-- [Assurance Founder Business Plan](business/native-gui-assurance-business-plan.md) — Chris Liebert's capacity, pricing economics, setup, sales, and launch operations.
-- [Donations and Sponsorship](business/donations-and-sponsorship.md) — Ko-fi/GitHub Sponsors setup and supporter copy; payment activation is separate from repository funding configuration.
-- [Native GUI Press Release](business/press-release.md) — Current project announcement with installation, support, and platform-status links.
-- [Historical Launch Blog Draft](business/launch-blog-post.md) — Superseded 2026-09-17 marketing draft; not a current capability reference.
-- [Marketing Launch Kit](business/marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
-- [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
-- [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
-- [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
-- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and Native GUI; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
-- [Customer Validation Study](business/customer-validation-study.md) — 10-enterprise customer discovery study covering PropertyGrid/DataGrid needs, willingness-to-pay ($1,999/yr), and licensing tolerance (B-198).
-- [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
+Commercial strategy, Native GUI Assurance offers, monetization research, sales playbooks, EULA drafts, and brand assets are maintained in the dedicated commercial repository `the-native-contract` (`../the-native-contract`).
 
 ---
 
@@ -319,8 +306,7 @@ python scripts/update_screenshot_gallery.py
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Competitive Benchmark War Map](benchmarks/competitive-benchmark-war-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
-| [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
-| [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
+| [Commercial & Business Strategy](../../the-native-contract/business/) | Commercial | Native GUI Assurance, monetization research, sales playbooks, and EULA drafts (in `the-native-contract`) |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
 | [Contract: ADV-002 Advanced Controls RFC](decisions/adv-002-advanced-control-architecture-contract.md) | Architecture | Extension traits, OperationId, DecisionToken default-deny contract |
@@ -335,11 +321,9 @@ python scripts/update_screenshot_gallery.py
 | [Contract: PG-116 EXIF Orientation](decisions/pg-116-exif-orientation-contract.md) | Architecture | EXIF rotation and decode limits contract |
 | [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) | Architecture | Photo viewer Canvas transform and zoom ladder contract |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
-| [Customer Validation Study](business/customer-validation-study.md) | Business | 10-enterprise discovery interviews, component needs, and WTP report |
 | [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility (B-875) |
 | [Development Cycle (`/dev-cycle`)](guides/dev-cycle.md) | Guides | Composite review → capture → gallery review → dispatch-wave workflow |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
-| [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
 | [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
 | [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and advanced controls |
@@ -347,12 +331,9 @@ python scripts/update_screenshot_gallery.py
 | [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for Native GUI vs egui, iced, and Tauri |
 | [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
 | [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
-| [Launch Blog Post](business/launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
 | [macOS (Cocoa) Backend](platforms/macos.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
-| [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
 | [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |
-| [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [MarkPad PRD](prds/prd-markdown-editor.md) | PRDs | Live Markdown word processor product requirements |
@@ -409,7 +390,6 @@ python scripts/update_screenshot_gallery.py
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
-| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/native-gui fleet calculator backed by the measured comparison table (B-193) |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |

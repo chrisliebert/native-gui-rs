@@ -27,12 +27,12 @@ These trade-offs are not aesthetic abstractions; they are quantifiable in memory
 
 | Framework | Release Binary | Working Set (RSS) | Private Commit |
 |---|---|---|---|
-| **Native GUI (Win32)** | **0.67 MiB** | **16.84 MiB** | **2.44 MiB** |
+| **Native GUI (Win32)** | **0.67 MiB** (~0.85 MB `release-small`) | **16.84 MiB** | **2.44 MiB** |
 | Tauri 2 (WebView2) | 6.68 MiB | 29.64 MiB | Not isolated (multi-process) |
 | egui 0.32 (glow) | 3.67 MiB | 65.58 MiB | ~22.0 MiB |
 | iced 0.13 (wgpu) | 8.88 MiB | 129.71 MiB | ~48.0 MiB |
 
-At **0.67 MiB**, a standalone Native GUI executable is **10× smaller than Tauri** and **13× smaller than iced**. Its private commit—the non-shareable heap and stack memory allocated directly by the process—is just **2.44 MiB**. Neither webview shells nor custom GPU engines deliver the predictable footprint expected of compiled systems software.
+At **~0.85 MB** stripped (`release-small`), a standalone Native GUI executable is **roughly ten times smaller than Tauri** and **thirteen times smaller than iced**. Its private commit—the non-shareable heap and stack memory allocated directly by the process—is just **2.44 MiB**. Neither webview shells nor custom GPU engines deliver the predictable footprint expected of compiled systems software.
 
 ---
 
@@ -42,7 +42,7 @@ The core premise of Native GUI is direct: compile a single, backend-agnostic Rus
 
 - **Windows:** Win32 controls instantiated via `windows-rs` (`HWND`, styled by `uxtheme.dll`).
 - **Linux:** GTK4 widgets managed via `gtk4-rs` (`GtkWidget`, styled by system CSS).
-- **macOS:** AppKit controls via `objc2` (`NSWindow`, `NSButton`, `NSTextField`, `NSView`).
+- **macOS:** AppKit controls via modern `objc2` (`NSWindow`, `NSButton`, `NSTextField`, `NSView`).
 - **Web:** Genuine DOM elements via `web-sys` on `wasm32-unknown-unknown`.
 - **TUI:** ANSI terminal cell-grid widgets via crossterm/termios.
 - **Mock:** A headless in-memory backend for deterministic testing.
@@ -59,10 +59,10 @@ Desktop UI tests have historically faced an impossible choice: either maintain a
 
 Native GUI provides an architectural solution: the **Mock backend** (`native-gui-mock`).
 
-The Mock backend is not a stub or an afterthought; it is a full, zero-dependency implementation of the entire 80-method `Backend` trait. It maintains an in-memory widget tree, records layout passes, tracks visibility and focus states, and enables deterministic event injection:
+The Mock backend is not a stub or an afterthought; it is a full, zero-dependency implementation of the entire 160-item `Backend` trait (158 methods across 17 functional subsystems). It maintains an in-memory widget tree, records layout passes, tracks visibility and focus states, and enables deterministic event injection:
 
 ```bash
-# Run 250+ headless core tests in seconds — no display server required
+# Run headless core tests in seconds — no display server required
 cargo test
 
 # Run example-embedded integration walkthroughs headlessly
@@ -168,10 +168,10 @@ Operating systems strictly mandate that UI widgets must only be mutated from the
 The 1.0.0 release provides an evidenced, production-grade foundation:
 
 - **34 Widget Kinds:** `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`, and `MultiSelect`.
-- **Production Backend Parity:** Full production backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 56/61 examples), alongside Web (DOM) and TUI (terminal cells).
+- **Production Backend Parity:** Full production backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 71/73 window-scoped examples), alongside Web (DOM) and TUI (terminal cells).
 - **Headless Mock Oracle:** Microsecond-fast in-memory test runner executing without a display server.
-- **Strict Safety Boundary:** Exactly 0 `unsafe` blocks in `crates/native-gui-core`. All platform FFI is quarantined in dedicated backend crates (`native-gui-win32`, `native-gui-gtk`, `native-gui-cocoa`). Only two bounded `unwrap()` calls in production library code.
-- **Honest Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 38 × 34 matrix.
+- **Strict Safety Boundary:** Zero `unsafe` blocks in core widget/event/layout/state architecture (only two bounded, SAFETY-commented raw-window-handle interop calls in `window_handle.rs`). All platform FFI is quarantined in dedicated backend crates (`native-gui-win32`, `native-gui-gtk`, `native-gui-cocoa`).
+- **Honest Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 59 × 34 matrix (2,006 cells).
 - **Microbenchmarked Performance:** Widget property mutations execute in 26–103 ns. Event dispatch takes 60–93 ns.
 - **Accessibility:** All 34 widget kinds map to standardized `AccessibleRole` definitions, with active bindings to Windows UI Automation and GTK AT-SPI.
 - **Comprehensive Documentation:** *The Native Contract*, a 35-chapter technical book (~73,000 words), plus complete tutorials, cookbook recipes, and migration guides.

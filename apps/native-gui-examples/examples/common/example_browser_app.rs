@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-/// Brand palette (docs/business/brand-guidelines.md §5.1).
+/// Brand palette (brand guidelines §5.1).
 const INK: Color = Color::rgb(0x10, 0x18, 0x28);
 const INK_DEEP: Color = Color::rgb(0x0B, 0x11, 0x1D);
 const SURFACE: Color = Color::rgb(0x1A, 0x23, 0x34);
