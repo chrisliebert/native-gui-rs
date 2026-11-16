@@ -1485,10 +1485,7 @@ fn apply_widget_background_color(
     // box, an entry's text node). Containers must not: once a positioned
     // child exists, their content box is stacked as an overlay *above* the
     // positioned layer, and an opaque fill there hides every nested child.
-    let selector = if matches!(
-        native,
-        NativeWidget::Container(_) | NativeWidget::GroupBox(_)
-    ) {
+    let selector = if native.as_container().is_some() {
         format!(".{class}")
     } else {
         // B-811: list rows stay transparent so the theme's `row:selected`
@@ -2721,6 +2718,24 @@ impl NativeWidget {
         }
     }
 
+    fn as_container(&self) -> Option<&NativeContainer> {
+        match self {
+            NativeWidget::Container(c) => Some(c),
+            #[cfg(feature = "widgets-chrome")]
+            NativeWidget::GroupBox(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    fn as_container_mut(&mut self) -> Option<&mut NativeContainer> {
+        match self {
+            NativeWidget::Container(c) => Some(c),
+            #[cfg(feature = "widgets-chrome")]
+            NativeWidget::GroupBox(c) => Some(c),
+            _ => None,
+        }
+    }
+
     fn widget(&self) -> &gtk::Widget {
         use gtk::prelude::*;
         match self {
@@ -2755,10 +2770,10 @@ impl NativeWidget {
                 value.list.upcast_ref()
             }
             NativeWidget::FileChooserDialog(value)
-            #[cfg(feature = "widgets-chrome")]
-            | NativeWidget::AlertDialog(value)
             | NativeWidget::ColorDialog(value)
             | NativeWidget::FontDialog(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-chrome")]
+            NativeWidget::AlertDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 value.scroller.upcast_ref()
@@ -3450,21 +3465,20 @@ impl GtkBackend {
     /// positioning mode, so a container whose children are all flow children
     /// keeps its native box layout.
     fn enabled_positioned_layer_for_content(&self, content: &gtk::Box) -> Option<gtk::Fixed> {
-        self.widgets.values().find_map(|widget| match widget {
-            NativeWidget::Container(container) | NativeWidget::GroupBox(container)
-                if container.content == *content && container.positioning_enabled =>
-            {
+        self.widgets.values().find_map(|widget| {
+            let container = widget.as_container()?;
+            if container.content == *content && container.positioning_enabled {
                 Some(container.positioned_layer.clone())
+            } else {
+                None
             }
-            _ => None,
         })
     }
 
     fn positioned_layer_for_content(&mut self, content: &gtk::Box) -> Option<gtk::Fixed> {
-        self.widgets.values_mut().find_map(|widget| match widget {
-            NativeWidget::Container(container) | NativeWidget::GroupBox(container)
-                if container.content == *content =>
-            {
+        self.widgets.values_mut().find_map(|widget| {
+            let container = widget.as_container_mut()?;
+            if container.content == *content {
                 if !container.positioning_enabled {
                     if let Some(frame) = &container.label_frame {
                         frame.set_child(gtk::Widget::NONE);
@@ -3493,8 +3507,9 @@ impl GtkBackend {
                 }
                 sync_overlay_content_targeting(&container.content);
                 Some(container.positioned_layer.clone())
+            } else {
+                None
             }
-            _ => None,
         })
     }
 
@@ -3563,6 +3578,7 @@ impl GtkBackend {
                 }
             }
             Some(_) => {
+                #[cfg(feature = "widgets-chrome")]
                 let notebook_page = self.widgets.values().find_map(|widget| {
                     let NativeWidget::Tabs(notebook) = widget else {
                         return None;
@@ -3571,6 +3587,8 @@ impl GtkBackend {
                         .page_num(&list)
                         .map(|page| (notebook.clone(), page))
                 });
+                #[cfg(not(feature = "widgets-chrome"))]
+                let notebook_page: Option<(gtk::Notebook, u32)> = None;
                 let Some((notebook, page)) = notebook_page else {
                     return Err(GuiError::Backend(
                         "data list has an unsupported parent while enabling scrolling".to_owned(),
@@ -3892,7 +3910,11 @@ impl GtkBackend {
                     Ok((w, h, pixels))
                 }
             }
-            NativeWidget::AlertDialog(_) | NativeWidget::FileChooserDialog(_) => {
+            #[cfg(feature = "widgets-chrome")]
+            NativeWidget::AlertDialog(_) => {
+                capture_gtk_widget_rgba(native.widget())
+            }
+            NativeWidget::FileChooserDialog(_) => {
                 capture_gtk_widget_rgba(native.widget())
             }
             _ => Err(GuiError::UnsupportedWidget("capture_window")),
@@ -8099,6 +8121,7 @@ impl Backend for GtkBackend {
             NativeWidget::RadioButton(value) => value.set_label(Some(text)),
             NativeWidget::DatePicker(value) => value.button.set_label(text),
             NativeWidget::LinkLabel(value) => value.set_label(text),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::AlertDialog(value) => value.set_label(text),
             // B-809: rewriting identical text resets the cursor to 0, so an
             // app that echoes `TextChanged` back through `set_text` would
@@ -8119,6 +8142,7 @@ impl Backend for GtkBackend {
             }
             #[cfg(feature = "widgets-choice")]
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
+            #[cfg(feature = "widgets-chrome")]
             NativeWidget::GroupBox(value) => {
                 let Some(frame) = &value.label_frame else {
                     return Err(GuiError::UnsupportedWidget("set_text"));
@@ -8137,11 +8161,14 @@ impl Backend for GtkBackend {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             NativeWidget::Container(_)
-            | NativeWidget::SplitPane(_)
-            | NativeWidget::Separator(_)
-            | NativeWidget::Tabs(_)
             | NativeWidget::Toolbar(_)
             | NativeWidget::Calendar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            #[cfg(feature = "widgets-chrome")]
+            NativeWidget::SplitPane(_)
+            | NativeWidget::Separator(_)
+            | NativeWidget::Tabs(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-data")]
