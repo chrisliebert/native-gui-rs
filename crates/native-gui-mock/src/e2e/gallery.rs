@@ -49,6 +49,7 @@ pub struct GalleryCaptureResult {
 /// Registry of standard gallery capture scenarios.
 pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
     vec![
+        #[cfg(feature = "widgets-chrome")]
         GalleryScenarioSpec {
             id: "gui_widget_alert_dialog",
             title: "AlertDialog",
@@ -91,6 +92,7 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
             description: "Active form validation error state displaying invalid field highlights, warning icons, and inline validation banners.",
             widget_doc: "examples-index.md#app-style-applications",
         },
+        #[cfg(all(feature = "widgets-chrome", feature = "widgets-choice"))]
         GalleryScenarioSpec {
             id: "gui_multi_state_tabs",
             title: "Multi-State Tabs",
@@ -110,6 +112,7 @@ fn noop_handler(_ui: &mut Ui<MockBackend>, _ev: UiEvent) -> GuiResult<LoopFlow> 
 }
 
 /// Scenario 1: Alert Dialog
+#[cfg(feature = "widgets-chrome")]
 pub fn capture_scenario_alert_dialog() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Application Main Window"))?;
@@ -133,6 +136,11 @@ pub fn capture_scenario_alert_dialog() -> GuiResult<CaptureImage> {
     let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(alert))
+}
+
+#[cfg(not(feature = "widgets-chrome"))]
+pub fn capture_scenario_alert_dialog() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("AlertDialog"))
 }
 
 /// Scenario 2: Confirmation Dialog
@@ -287,7 +295,13 @@ pub fn capture_scenario_form_validation() -> GuiResult<CaptureImage> {
     driver.screenshot(CaptureTarget::Window(window))
 }
 
+#[cfg(not(all(feature = "widgets-chrome", feature = "widgets-choice")))]
+pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("Tabs"))
+}
+
 /// Scenario 7: Multi-State Tabs
+#[cfg(all(feature = "widgets-chrome", feature = "widgets-choice"))]
 pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(
@@ -376,6 +390,11 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(window))
+}
+
+#[cfg(not(all(feature = "widgets-chrome", feature = "widgets-choice")))]
+pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
+    Err(GuiError::UnsupportedWidget("Tabs"))
 }
 
 /// Executes a scenario by its id and returns the captured image.
