@@ -42,7 +42,7 @@ from pathlib import Path
 # English prose. Used as a second signal beside full reversal.
 SUSPECT_MARKERS = ("Ãƒ", "Ã‚", "â€", "ï¿½", "Ã©", "Ã¨", "Ã´", "Ã§", "Ã¼", "Ã¶", "Ã¤")
 RUN_RE = re.compile(r"[^\x00-\x7f]+")
-DEFAULT_SCOPE = ("README.md", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "docs", "book")
+DEFAULT_SCOPE = ("README.md", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "docs")
 TEXT_SUFFIXES = {".md", ".rs", ".toml", ".yml", ".yaml", ".py", ".sh", ".json", ".txt"}
 SKIP_DIRS = {".git", "target", "dist", "node_modules", ".venv", "__pycache__"}
 # Sub-paths that intentionally contain damaged text (fixtures, screenshots logs).

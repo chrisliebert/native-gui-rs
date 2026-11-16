@@ -29,8 +29,10 @@ use native_gui_core::{
     Backend, CalendarDate, CalendarFirstDayOfWeek, Color, ColorDialogData, ContainerDirection,
     FileChooserMode, FontDescriptor, FontDialogData, GuiError, GuiResult, IconRole, Rgba, TextRun, TextStyle, Theme,
     ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation,
-    TreeItem, Ui, WidgetId, WidgetKind,
+    Ui, WidgetId, WidgetKind,
 };
+#[cfg(feature = "widgets-data")]
+use native_gui_core::TreeItem;
 #[cfg(feature = "widgets-media")]
 use native_gui_core::ImageFit;
 #[cfg(feature = "widgets-canvas")]
@@ -548,11 +550,20 @@ pub fn column<B: Backend>(ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<WidgetI
 
 /// Creates a data list pre-populated with borrowed rows.
 pub fn list<B: Backend>(ui: &mut Ui<B>, parent: WidgetId, rows: &[&str]) -> GuiResult<WidgetId> {
-    let items = ui.create(WidgetKind::DataList, None)?;
-    attach(ui, parent, items)?;
-    let owned: Vec<String> = rows.iter().map(|row| (*row).to_owned()).collect();
-    ui.set_data_list_items(items, &owned)?;
-    Ok(items)
+    #[cfg(feature = "widgets-data")]
+    {
+        let items = ui.create(WidgetKind::DataList, None)?;
+        attach(ui, parent, items)?;
+        let owned: Vec<String> = rows.iter().map(|row| (*row).to_owned()).collect();
+        ui.set_data_list_items(items, &owned)?;
+        Ok(items)
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let summary = rows.join(", ");
+        let label = child(ui, parent, WidgetKind::Label, Some(&summary))?;
+        Ok(label)
+    }
 }
 
 /// Creates a horizontal row with a checkbox and a visible text label.
@@ -778,6 +789,7 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_position(entries, 250, 60)?;
     ui.set_size(entries, 390, 210)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(entries, 15)?;
     let preview = child(ui, root, WidgetKind::GroupBox, Some("Preview"))?;
     ui.set_position(preview, 20, 285)?;
@@ -1095,122 +1107,136 @@ fn scene_csv_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_size(export, 150, 32)?;
 
-    let grid = child(ui, root, WidgetKind::DataGrid, None)?;
-    ui.set_min_size(grid, 700, 420)?;
-    ui.set_flex_grow(grid, 1.0)?;
-    let rows: Vec<Vec<String>> = [
-        [
-            "deal_id",
-            "company",
-            "contact",
-            "country",
-            "stage",
-            "amount_usd",
-            "close_date",
-            "owner",
-        ],
-        [
-            "D-2401",
-            "Vandelay Imports",
-            "Elif Dubois",
-            "India",
-            "Prospecting",
-            "5500.00",
-            "2026-08-02",
-            "K. Watanabe",
-        ],
-        [
-            "D-2402",
-            "Sterling Cooper",
-            "Elif Bauer",
-            "Germany",
-            "Closed Lost",
-            "30750.00",
-            "2026-10-10",
-            "S. Rossi",
-        ],
-        [
-            "D-2403",
-            "Initech",
-            "Nils Varga",
-            "Netherlands",
-            "Prospecting",
-            "36500.00",
-            "2026-09-22",
-            "K. Watanabe",
-        ],
-        [
-            "D-2404",
-            "Dunder Mifflin",
-            "Paz Kowalski",
-            "United States",
-            "Proposal",
-            "26000.00",
-            "2026-03-20",
-            "K. Watanabe",
-        ],
-        [
-            "D-2405",
-            "Massive Dynamic",
-            "Hana Haddad",
-            "United Kingdom",
-            "Qualified",
-            "12250.00",
-            "2026-12-25",
-            "S. Rossi",
-        ],
-        [
-            "D-2406",
-            "Acme, Inc.",
-            "Ivan Patel",
-            "Brazil",
-            "Prospecting",
-            "7500.00",
-            "2026-09-21",
-            "S. Rossi",
-        ],
-        [
-            "D-2407",
-            "Aperture Labs",
-            "Hana Yilmaz",
-            "Germany",
-            "Qualified",
-            "18500.00",
-            "2026-05-13",
-            "L. Silva",
-        ],
-        [
-            "D-2408",
-            "Globex",
-            "Noah Kim",
-            "Japan",
-            "Negotiation",
-            "41000.00",
-            "2026-11-04",
-            "M. Chen",
-        ],
-        [
-            "D-2409",
-            "Soylent Corp",
-            "Ana Souza",
-            "Portugal",
-            "Proposal",
-            "9800.00",
-            "2026-07-19",
-            "S. Rossi",
-        ],
-    ]
-    .iter()
-    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
-    .collect();
-    ui.set_data_grid_rows(grid, &rows)?;
-    match ui.set_data_grid_frozen_panes(grid, 1, 1) {
-        Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
-        Err(error) => return Err(error),
+    #[cfg(feature = "widgets-data")]
+    {
+        let grid = child(ui, root, WidgetKind::DataGrid, None)?;
+        ui.set_min_size(grid, 700, 420)?;
+        ui.set_flex_grow(grid, 1.0)?;
+        let rows: Vec<Vec<String>> = [
+            [
+                "deal_id",
+                "company",
+                "contact",
+                "country",
+                "stage",
+                "amount_usd",
+                "close_date",
+                "owner",
+            ],
+            [
+                "D-2401",
+                "Vandelay Imports",
+                "Elif Dubois",
+                "India",
+                "Prospecting",
+                "5500.00",
+                "2026-08-02",
+                "K. Watanabe",
+            ],
+            [
+                "D-2402",
+                "Sterling Cooper",
+                "Elif Bauer",
+                "Germany",
+                "Closed Lost",
+                "30750.00",
+                "2026-10-10",
+                "S. Rossi",
+            ],
+            [
+                "D-2403",
+                "Initech",
+                "Nils Varga",
+                "Netherlands",
+                "Prospecting",
+                "36500.00",
+                "2026-09-22",
+                "K. Watanabe",
+            ],
+            [
+                "D-2404",
+                "Dunder Mifflin",
+                "Paz Kowalski",
+                "United States",
+                "Proposal",
+                "26000.00",
+                "2026-03-20",
+                "K. Watanabe",
+            ],
+            [
+                "D-2405",
+                "Massive Dynamic",
+                "Hana Haddad",
+                "United Kingdom",
+                "Qualified",
+                "12250.00",
+                "2026-12-25",
+                "S. Rossi",
+            ],
+            [
+                "D-2406",
+                "Acme, Inc.",
+                "Ivan Patel",
+                "Brazil",
+                "Prospecting",
+                "7500.00",
+                "2026-09-21",
+                "S. Rossi",
+            ],
+            [
+                "D-2407",
+                "Aperture Labs",
+                "Hana Yilmaz",
+                "Germany",
+                "Qualified",
+                "18500.00",
+                "2026-05-13",
+                "L. Silva",
+            ],
+            [
+                "D-2408",
+                "Globex",
+                "Noah Kim",
+                "Japan",
+                "Negotiation",
+                "41000.00",
+                "2026-11-04",
+                "M. Chen",
+            ],
+            [
+                "D-2409",
+                "Soylent Corp",
+                "Ana Souza",
+                "Portugal",
+                "Proposal",
+                "9800.00",
+                "2026-07-19",
+                "S. Rossi",
+            ],
+        ]
+        .iter()
+        .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
+        .collect();
+        ui.set_data_grid_rows(grid, &rows)?;
+        match ui.set_data_grid_frozen_panes(grid, 1, 1) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(error) => return Err(error),
+        }
+        match ui.set_data_grid_col_width(grid, 0, 260) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(error) => return Err(error),
+        }
     }
-    match ui.set_data_grid_col_width(grid, 0, 260) {
-        Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
-        Err(error) => return Err(error),
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            root,
+            WidgetKind::Label,
+            Some("[DataGrid widget requires the widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 700, 420)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
     }
 
     let inspector_row = row(ui, root)?;
@@ -1717,35 +1743,55 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_min_size(places, 220, 170)?;
     ui.set_flex_grow(places, 0.35)?;
-    let tree = child(ui, left, WidgetKind::TreeView, None)?;
-    ui.set_min_size(tree, 220, 300)?;
-    ui.set_flex_grow(tree, 0.65)?;
-    ui.set_tree_items(
-        tree,
-        &[
-            TreeItem::new("Home")
-                .with_child(TreeItem::new("Documents").with_child(TreeItem::new("Projects")))
-                .with_child(TreeItem::new("Downloads"))
-                .with_child(TreeItem::new("Pictures")),
-            TreeItem::new("Archive"),
-        ],
-    )?;
-    let grid = child(ui, split, WidgetKind::ListView, None)?;
-    ui.set_size(grid, 680, 460)?;
-    ui.set_flex_grow(grid, 1.0)?;
-    ui.set_data_list_items(
-        grid,
-        &[
-            "📁 Documents".to_owned(),
-            "📁 Downloads".to_owned(),
-            "📁 Pictures".to_owned(),
-            "📁 Projects".to_owned(),
-            "📄 notes.txt".to_owned(),
-            "📄 report.pdf".to_owned(),
-            "🖼 photo.png".to_owned(),
-            "📄 budget.csv".to_owned(),
-        ],
-    )?;
+    #[cfg(feature = "widgets-data")]
+    {
+        let tree = child(ui, left, WidgetKind::TreeView, None)?;
+        ui.set_min_size(tree, 220, 300)?;
+        ui.set_flex_grow(tree, 0.65)?;
+        ui.set_tree_items(
+            tree,
+            &[
+                TreeItem::new("Home")
+                    .with_child(TreeItem::new("Documents").with_child(TreeItem::new("Projects")))
+                    .with_child(TreeItem::new("Downloads"))
+                    .with_child(TreeItem::new("Pictures")),
+                TreeItem::new("Archive"),
+            ],
+        )?;
+        let grid = child(ui, split, WidgetKind::ListView, None)?;
+        ui.set_size(grid, 680, 460)?;
+        ui.set_flex_grow(grid, 1.0)?;
+        ui.set_data_list_items(
+            grid,
+            &[
+                "📁 Documents".to_owned(),
+                "📁 Downloads".to_owned(),
+                "📁 Pictures".to_owned(),
+                "📁 Projects".to_owned(),
+                "📄 notes.txt".to_owned(),
+                "📄 report.pdf".to_owned(),
+                "🖼 photo.png".to_owned(),
+                "📄 budget.csv".to_owned(),
+            ],
+        )?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let tree_label = child(
+            ui,
+            left,
+            WidgetKind::Label,
+            Some("[TreeView requires widgets-data feature]"),
+        )?;
+        ui.set_min_size(tree_label, 220, 300)?;
+        let grid_label = child(
+            ui,
+            split,
+            WidgetKind::Label,
+            Some("[ListView requires widgets-data feature]"),
+        )?;
+        ui.set_size(grid_label, 680, 460)?;
+    }
     let status = child(
         ui,
         root,
@@ -1931,6 +1977,7 @@ fn scene_job_runner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_min_size(jobs, 420, 300)?;
     ui.set_flex_grow(jobs, 1.0)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(jobs, 0)?;
 
     let right = column(ui, split)?;
@@ -2002,6 +2049,7 @@ fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ],
     )?;
     ui.set_size(rows, 936, 400)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(rows, 0)?;
     let detail_header = row(ui, root)?;
     ui.set_container_gap(detail_header, 8)?;
@@ -2211,18 +2259,32 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ],
     )?;
     ui.set_size(places, 210, 170)?;
-    let collections = child(ui, left, WidgetKind::TreeView, None)?;
-    ui.set_size(collections, 210, 330)?;
-    ui.set_flex_grow(collections, 1.0)?;
-    ui.set_tree_items(
-        collections,
-        &[
-            TreeItem::new("2026")
-                .with_child(TreeItem::new("Spring"))
-                .with_child(TreeItem::new("Summer")),
-            TreeItem::new("2025").with_child(TreeItem::new("Archive")),
-        ],
-    )?;
+    #[cfg(feature = "widgets-data")]
+    {
+        let collections = child(ui, left, WidgetKind::TreeView, None)?;
+        ui.set_size(collections, 210, 330)?;
+        ui.set_flex_grow(collections, 1.0)?;
+        ui.set_tree_items(
+            collections,
+            &[
+                TreeItem::new("2026")
+                    .with_child(TreeItem::new("Spring"))
+                    .with_child(TreeItem::new("Summer")),
+                TreeItem::new("2025").with_child(TreeItem::new("Archive")),
+            ],
+        )?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            left,
+            WidgetKind::Label,
+            Some("[TreeView requires widgets-data feature]"),
+        )?;
+        ui.set_size(placeholder, 210, 330)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
 
     let content = row(ui, main)?;
     ui.set_flex_grow(content, 1.0)?;
@@ -2355,6 +2417,7 @@ fn scene_preferences<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(theme_label, 200, 20)?;
     let themes = list(ui, general, &["System", "Light", "Dark"])?;
     ui.set_size(themes, 220, 90)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(themes, 0)?;
     let editor = column(ui, tabs)?;
     ui.set_container_padding(editor, 10)?;
@@ -2442,21 +2505,35 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let schema_title = child(ui, left, WidgetKind::Label, Some("Tables in Database:"))?;
     ui.set_position(schema_title, 0, 0)?;
     ui.set_size(schema_title, 240, 20)?;
-    let tables = child(ui, left, WidgetKind::ListView, None)?;
-    ui.set_data_list_items(
-        tables,
-        &[
-            "users".to_owned(),
-            "categories".to_owned(),
-            "products".to_owned(),
-            "orders".to_owned(),
-            "order_items".to_owned(),
-            "[tricky identifiers & logs]".to_owned(),
-        ],
-    )?;
-    ui.set_position(tables, 0, 24)?;
-    ui.set_size(tables, 240, 140)?;
-    ui.set_selected_index(tables, 0)?;
+    #[cfg(feature = "widgets-data")]
+    {
+        let tables = child(ui, left, WidgetKind::ListView, None)?;
+        ui.set_data_list_items(
+            tables,
+            &[
+                "users".to_owned(),
+                "categories".to_owned(),
+                "products".to_owned(),
+                "orders".to_owned(),
+                "order_items".to_owned(),
+                "[tricky identifiers & logs]".to_owned(),
+            ],
+        )?;
+        ui.set_position(tables, 0, 24)?;
+        ui.set_size(tables, 240, 140)?;
+        ui.set_selected_index(tables, 0)?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            left,
+            WidgetKind::Label,
+            Some("[ListView requires widgets-data feature]"),
+        )?;
+        ui.set_position(placeholder, 0, 24)?;
+        ui.set_size(placeholder, 240, 140)?;
+    }
     let modes = row(ui, left)?;
     ui.set_position(modes, 0, 170)?;
     ui.set_size(modes, 240, 28)?;
@@ -2524,102 +2601,116 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, width, 26)?;
     }
-    let grid = child(ui, right, WidgetKind::DataGrid, None)?;
-    ui.set_min_size(grid, 640, 300)?;
-    ui.set_flex_grow(grid, 1.0)?;
-    // First result page of the desktop showcase database (Northwind
-    // Outfitters, `examples/common/showcase_sqlite.rs`); the examples test
-    // `showcase_sqlite_scene_parity` holds these literals to that dataset.
-    let rows: Vec<Vec<String>> = [
-        ["id", "username", "email", "role", "avatar", "created_at"],
-        [
-            "1",
-            "Alice Johnson",
-            "alice.johnson@example.com",
-            "admin",
-            "X'89504E4701'",
-            "2026-01-01 08:00:00",
-        ],
-        [
-            "2",
-            "Bob Martinez",
-            "bob.martinez@example.com",
-            "member",
-            "NULL",
-            "2026-01-04 09:07:00",
-        ],
-        [
-            "3",
-            "田中 太郎",
-            "taro.tanaka@example.jp",
-            "member",
-            "NULL",
-            "2026-01-07 10:14:00",
-        ],
-        [
-            "4",
-            "Marie Curie",
-            "NULL",
-            "vip",
-            "X'89504E4704'",
-            "2026-01-10 11:21:00",
-        ],
-        [
-            "5",
-            "José García",
-            "jose.garcia@example.es",
-            "member",
-            "NULL",
-            "2026-01-13 12:28:00",
-        ],
-        [
-            "6",
-            "Priya Natarajan",
-            "priya.n@example.in",
-            "vip",
-            "NULL",
-            "2026-01-16 13:35:00",
-        ],
-        [
-            "7",
-            "Liam O'Connor",
-            "liam.oconnor@example.ie",
-            "member",
-            "X'89504E4707'",
-            "2026-01-19 14:42:00",
-        ],
-        [
-            "8",
-            "Sofia Rossi",
-            "sofia.rossi@example.it",
-            "member",
-            "NULL",
-            "2026-01-22 15:49:00",
-        ],
-        [
-            "9",
-            "Chen Wei",
-            "chen.wei@example.cn",
-            "support",
-            "NULL",
-            "2026-02-25 16:56:00",
-        ],
-        [
-            "10",
-            "Fatima Al-Sayed",
-            "fatima.alsayed@example.ae",
-            "member",
-            "X'89504E470A'",
-            "2026-02-28 17:03:00",
-        ],
-    ]
-    .iter()
-    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
-    .collect();
-    ui.set_data_grid_rows(grid, &rows)?;
-    match ui.set_data_grid_frozen_panes(grid, 1, 0) {
-        Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
-        Err(error) => return Err(error),
+    #[cfg(feature = "widgets-data")]
+    {
+        let grid = child(ui, right, WidgetKind::DataGrid, None)?;
+        ui.set_min_size(grid, 640, 300)?;
+        ui.set_flex_grow(grid, 1.0)?;
+        // First result page of the desktop showcase database (Northwind
+        // Outfitters, `examples/common/showcase_sqlite.rs`); the examples test
+        // `showcase_sqlite_scene_parity` holds these literals to that dataset.
+        let rows: Vec<Vec<String>> = [
+            ["id", "username", "email", "role", "avatar", "created_at"],
+            [
+                "1",
+                "Alice Johnson",
+                "alice.johnson@example.com",
+                "admin",
+                "X'89504E4701'",
+                "2026-01-01 08:00:00",
+            ],
+            [
+                "2",
+                "Bob Martinez",
+                "bob.martinez@example.com",
+                "member",
+                "NULL",
+                "2026-01-04 09:07:00",
+            ],
+            [
+                "3",
+                "田中 太郎",
+                "taro.tanaka@example.jp",
+                "member",
+                "NULL",
+                "2026-01-07 10:14:00",
+            ],
+            [
+                "4",
+                "Marie Curie",
+                "NULL",
+                "vip",
+                "X'89504E4704'",
+                "2026-01-10 11:21:00",
+            ],
+            [
+                "5",
+                "José García",
+                "jose.garcia@example.es",
+                "member",
+                "NULL",
+                "2026-01-13 12:28:00",
+            ],
+            [
+                "6",
+                "Priya Natarajan",
+                "priya.n@example.in",
+                "vip",
+                "NULL",
+                "2026-01-16 13:35:00",
+            ],
+            [
+                "7",
+                "Liam O'Connor",
+                "liam.oconnor@example.ie",
+                "member",
+                "X'89504E4707'",
+                "2026-01-19 14:42:00",
+            ],
+            [
+                "8",
+                "Sofia Rossi",
+                "sofia.rossi@example.it",
+                "member",
+                "NULL",
+                "2026-01-22 15:49:00",
+            ],
+            [
+                "9",
+                "Chen Wei",
+                "chen.wei@example.cn",
+                "support",
+                "NULL",
+                "2026-02-25 16:56:00",
+            ],
+            [
+                "10",
+                "Fatima Al-Sayed",
+                "fatima.alsayed@example.ae",
+                "member",
+                "X'89504E470A'",
+                "2026-02-28 17:03:00",
+            ],
+        ]
+        .iter()
+        .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
+        .collect();
+        ui.set_data_grid_rows(grid, &rows)?;
+        match ui.set_data_grid_frozen_panes(grid, 1, 0) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            right,
+            WidgetKind::Label,
+            Some("[DataGrid requires widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 640, 300)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
     }
     child(
         ui,
@@ -2907,40 +2998,54 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, width, 26)?;
     }
-    let grid = child(ui, right, WidgetKind::DataGrid, None)?;
-    ui.set_min_size(grid, 480, 300)?;
-    ui.set_flex_grow(grid, 1.0)?;
-    let rows: Vec<Vec<String>> = [
-        ["id", "username", "email", "role", "avatar", "created_at"],
-        [
-            "1",
-            "Alice Johnson",
-            "alice.johnson@example.com",
-            "admin",
-            "X'89504E4701'",
-            "2026-01-01 08:00:00",
-        ],
-        [
-            "2",
-            "Bob Martinez",
-            "bob.martinez@example.com",
-            "member",
-            "NULL",
-            "2026-01-04 09:07:00",
-        ],
-        [
-            "3",
-            "田中 太郎",
-            "taro.tanaka@example.jp",
-            "member",
-            "NULL",
-            "2026-01-07 10:14:00",
-        ],
-    ]
-    .iter()
-    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
-    .collect();
-    ui.set_data_grid_rows(grid, &rows)?;
+    #[cfg(feature = "widgets-data")]
+    {
+        let grid = child(ui, right, WidgetKind::DataGrid, None)?;
+        ui.set_min_size(grid, 480, 300)?;
+        ui.set_flex_grow(grid, 1.0)?;
+        let rows: Vec<Vec<String>> = [
+            ["id", "username", "email", "role", "avatar", "created_at"],
+            [
+                "1",
+                "Alice Johnson",
+                "alice.johnson@example.com",
+                "admin",
+                "X'89504E4701'",
+                "2026-01-01 08:00:00",
+            ],
+            [
+                "2",
+                "Bob Martinez",
+                "bob.martinez@example.com",
+                "member",
+                "NULL",
+                "2026-01-04 09:07:00",
+            ],
+            [
+                "3",
+                "田中 太郎",
+                "taro.tanaka@example.jp",
+                "member",
+                "NULL",
+                "2026-01-07 10:14:00",
+            ],
+        ]
+        .iter()
+        .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
+        .collect();
+        ui.set_data_grid_rows(grid, &rows)?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            right,
+            WidgetKind::Label,
+            Some("[DataGrid requires widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 480, 300)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     let footer = row(ui, root)?;
     ui.set_min_size(footer, 0, 24)?;
     child(
@@ -3360,6 +3465,7 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let plan = list(ui, root, &["Starter", "Team", "Enterprise"])?;
     ui.set_position(plan, 150, 184)?;
     ui.set_min_size(plan, 320, 78)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(plan, 1)?;
 
     let save_button = child(ui, root, WidgetKind::Button, Some("Save"))?;
@@ -3524,6 +3630,7 @@ fn scene_background_tasks<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_position(jobs, 16, 48)?;
     ui.set_size(jobs, 300, 260)?;
     ui.set_flex_grow(jobs, 1.0)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(jobs, 0)?;
 
     let status = child(ui, root, WidgetKind::Label, Some("idle"))?;
@@ -4142,26 +4249,40 @@ fn scene_spreadsheet<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("Drag or Shift-click to select; Ctrl-click toggles; Ctrl+C copies"),
     )?;
     ui.set_min_size(hint, 0, 30)?;
-    let grid = child(ui, root, WidgetKind::DataGrid, None)?;
-    ui.set_min_size(grid, 688, 286)?;
-    ui.set_flex_grow(grid, 1.0)?;
-    let rows: Vec<Vec<String>> = [
-        ["Item", "Qty", "Price", "Taxable", "Total"],
-        ["Standing desk", "2", "$449.00", "yes", "$969.84"],
-        ["Monitor arm", "4", "$89.50", "no", "$358.00"],
-        ["USB-C dock", "3", "$179.99", "yes", "$583.17"],
-        ["Keyboard", "5", "$59.00", "no", "$295.00"],
-        ["TOTAL", "", "", "", "$2,206.01"],
-    ]
-    .iter()
-    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
-    .collect();
-    ui.set_data_grid_rows(grid, &rows)?;
-    for (col, width) in [(0, 240), (1, 70), (2, 100), (3, 90), (4, 110)] {
-        match ui.set_data_grid_col_width(grid, col, width) {
-            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
-            Err(error) => return Err(error),
+    #[cfg(feature = "widgets-data")]
+    {
+        let grid = child(ui, root, WidgetKind::DataGrid, None)?;
+        ui.set_min_size(grid, 688, 286)?;
+        ui.set_flex_grow(grid, 1.0)?;
+        let rows: Vec<Vec<String>> = [
+            ["Item", "Qty", "Price", "Taxable", "Total"],
+            ["Standing desk", "2", "$449.00", "yes", "$969.84"],
+            ["Monitor arm", "4", "$89.50", "no", "$358.00"],
+            ["USB-C dock", "3", "$179.99", "yes", "$583.17"],
+            ["Keyboard", "5", "$59.00", "no", "$295.00"],
+            ["TOTAL", "", "", "", "$2,206.01"],
+        ]
+        .iter()
+        .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
+        .collect();
+        ui.set_data_grid_rows(grid, &rows)?;
+        for (col, width) in [(0, 240), (1, 70), (2, 100), (3, 90), (4, 110)] {
+            match ui.set_data_grid_col_width(grid, col, width) {
+                Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                Err(error) => return Err(error),
+            }
         }
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            root,
+            WidgetKind::Label,
+            Some("[DataGrid requires widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 688, 286)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
     }
     child(
         ui,
@@ -4217,6 +4338,7 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let plan = list(ui, root, &["Starter", "Team", "Enterprise"])?;
     ui.set_position(plan, 140, 186)?;
     ui.set_size(plan, 280, 86)?;
+    #[cfg(feature = "widgets-data")]
     ui.set_selected_index(plan, 1)?;
     let delete = child(ui, root, WidgetKind::Button, Some("Delete (non-focusable)"))?;
     ui.set_position(delete, 140, 286)?;
@@ -4640,42 +4762,56 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         spec.toolbar_items = data_grid_toolbar_items();
     })?;
     let filter = ui.create(WidgetKind::TextInput, None)?;
-    let grid = ui.create(WidgetKind::DataGrid, None)?;
-    let status = ui.create(
-        WidgetKind::Label,
-        Some("Select a row or double-click to advance its status"),
-    )?;
     attach(ui, window, container)?;
     attach(ui, container, toolbar_row)?;
     attach(ui, toolbar_row, filter)?;
     attach(ui, toolbar_row, toolbar)?;
-    attach(ui, container, grid)?;
-    attach(ui, container, status)?;
-    ui.set_flex_grow(container, 1.0)?;
-    ui.set_flex_grow(grid, 1.0)?;
-    ui.set_size(window, 640, 320)?;
-    // B-1407: same header row and task dataset as the desktop example
-    // (`examples/common/data_grid_demo.rs`, `TaskTable::sample`). The scene
-    // used to ship four header-less rows with different names, so the frozen
-    // first row was a data row and Web/TUI pictured another table.
-    let rows: Vec<Vec<String>> = [
-        ["ID", "Task", "Owner", "Status", "Priority"],
-        ["101", "Ship native menus", "Mina", "In progress", "High"],
-        ["102", "Polish keyboard flow", "Jon", "Ready", "Medium"],
-        ["103", "Add screenshot gallery", "Priya", "Review", "Low"],
-        ["104", "Test clipboard parity", "Mina", "Done", "High"],
-        ["105", "Document Canvas events", "Alex", "Ready", "Medium"],
-    ]
-    .iter()
-    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
-    .collect();
-    ui.set_data_grid_rows(grid, &rows)?;
-    ui.set_data_grid_frozen_panes(grid, 1, 0)?;
-    for (col, width) in [(0, 60), (1, 230), (2, 90), (3, 120), (4, 90)] {
-        match ui.set_data_grid_col_width(grid, col, width) {
-            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
-            Err(error) => return Err(error),
+    #[cfg(feature = "widgets-data")]
+    {
+        let grid = ui.create(WidgetKind::DataGrid, None)?;
+        let status = ui.create(
+            WidgetKind::Label,
+            Some("Select a row or double-click to advance its status"),
+        )?;
+        attach(ui, container, grid)?;
+        attach(ui, container, status)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(grid, 1.0)?;
+        ui.set_size(window, 640, 320)?;
+        // B-1407: same header row and task dataset as the desktop example
+        // (`examples/common/data_grid_demo.rs`, `TaskTable::sample`). The scene
+        // used to ship four header-less rows with different names, so the frozen
+        // first row was a data row and Web/TUI pictured another table.
+        let rows: Vec<Vec<String>> = [
+            ["ID", "Task", "Owner", "Status", "Priority"],
+            ["101", "Ship native menus", "Mina", "In progress", "High"],
+            ["102", "Polish keyboard flow", "Jon", "Ready", "Medium"],
+            ["103", "Add screenshot gallery", "Priya", "Review", "Low"],
+            ["104", "Test clipboard parity", "Mina", "Done", "High"],
+            ["105", "Document Canvas events", "Alex", "Ready", "Medium"],
+        ]
+        .iter()
+        .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
+        .collect();
+        ui.set_data_grid_rows(grid, &rows)?;
+        ui.set_data_grid_frozen_panes(grid, 1, 0)?;
+        for (col, width) in [(0, 60), (1, 230), (2, 90), (3, 120), (4, 90)] {
+            match ui.set_data_grid_col_width(grid, col, width) {
+                Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                Err(error) => return Err(error),
+            }
         }
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[DataGrid widget requires the widgets-data feature]"),
+        )?;
+        ui.set_size(window, 640, 320)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
     }
     Ok(window)
 }
@@ -4686,20 +4822,35 @@ fn scene_data_list<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_data_list").unwrap(),
         Some((480, 280)),
     )?;
-    let data_list = ui.create(WidgetKind::DataList, None)?;
-    attach(ui, container, data_list)?;
-    ui.set_min_size(data_list, 320, 180)?;
-    ui.set_flex_grow(container, 1.0)?;
-    ui.set_flex_grow(data_list, 1.0)?;
-    ui.set_data_list_items(
-        data_list,
-        &[
-            "Alpha".to_owned(),
-            "Beta".to_owned(),
-            "Gamma".to_owned(),
-            "Delta".to_owned(),
-        ],
-    )?;
+    #[cfg(feature = "widgets-data")]
+    {
+        let data_list = ui.create(WidgetKind::DataList, None)?;
+        attach(ui, container, data_list)?;
+        ui.set_min_size(data_list, 320, 180)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(data_list, 1.0)?;
+        ui.set_data_list_items(
+            data_list,
+            &[
+                "Alpha".to_owned(),
+                "Beta".to_owned(),
+                "Gamma".to_owned(),
+                "Delta".to_owned(),
+            ],
+        )?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[DataList widget requires the widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 320, 180)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     Ok(window)
 }
 
@@ -4809,21 +4960,36 @@ fn scene_list_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_list_view").unwrap(),
         Some((480, 280)),
     )?;
-    let list = ui.create(WidgetKind::ListView, None)?;
-    attach(ui, container, list)?;
-    ui.set_min_size(list, 320, 180)?;
-    ui.set_flex_grow(container, 1.0)?;
-    ui.set_flex_grow(list, 1.0)?;
-    ui.set_data_list_items(
-        list,
-        &[
-            "Alpha".to_owned(),
-            "Beta".to_owned(),
-            "Gamma".to_owned(),
-            "Delta".to_owned(),
-        ],
-    )?;
-    ui.set_selected_index(list, 1)?;
+    #[cfg(feature = "widgets-data")]
+    {
+        let list = ui.create(WidgetKind::ListView, None)?;
+        attach(ui, container, list)?;
+        ui.set_min_size(list, 320, 180)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(list, 1.0)?;
+        ui.set_data_list_items(
+            list,
+            &[
+                "Alpha".to_owned(),
+                "Beta".to_owned(),
+                "Gamma".to_owned(),
+                "Delta".to_owned(),
+            ],
+        )?;
+        ui.set_selected_index(list, 1)?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[ListView widget requires the widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 320, 180)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     Ok(window)
 }
 
@@ -5309,20 +5475,35 @@ fn scene_tree_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_tree_view").unwrap(),
         Some((480, 280)),
     )?;
-    // The DOM mapping renders `tree_items`, not the spec text; passing only
-    // text produced an empty `<ul>` and a blank capture (B-1213).
-    let items = vec![TreeItem::new("Root")
-        .with_child(TreeItem::new("Child A"))
-        .with_child(TreeItem::new("Child B"))];
-    let tree = ui.create_with(WidgetKind::TreeView, |spec| {
-        spec.text = Some("Root\n  Child A\n  Child B".to_owned());
-        spec.tree_items = items.clone();
-    })?;
-    ui.set_tree_items(tree, &items)?;
-    attach(ui, container, tree)?;
-    ui.set_min_size(tree, 320, 180)?;
-    ui.set_flex_grow(container, 1.0)?;
-    ui.set_flex_grow(tree, 1.0)?;
+    #[cfg(feature = "widgets-data")]
+    {
+        // The DOM mapping renders `tree_items`, not the spec text; passing only
+        // text produced an empty `<ul>` and a blank capture (B-1213).
+        let items = vec![TreeItem::new("Root")
+            .with_child(TreeItem::new("Child A"))
+            .with_child(TreeItem::new("Child B"))];
+        let tree = ui.create_with(WidgetKind::TreeView, |spec| {
+            spec.text = Some("Root\n  Child A\n  Child B".to_owned());
+            spec.tree_items = items.clone();
+        })?;
+        ui.set_tree_items(tree, &items)?;
+        attach(ui, container, tree)?;
+        ui.set_min_size(tree, 320, 180)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(tree, 1.0)?;
+    }
+    #[cfg(not(feature = "widgets-data"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[TreeView widget requires the widgets-data feature]"),
+        )?;
+        ui.set_min_size(placeholder, 320, 180)?;
+        ui.set_flex_grow(container, 1.0)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     Ok(window)
 }
 

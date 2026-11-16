@@ -29,10 +29,15 @@ pub(crate) struct RenderContext<'a> {
     pub(crate) menus: &'a HashMap<MenuId, TuiMenu>,
     pub(crate) window_menus: &'a HashMap<WidgetId, Vec<MenuId>>,
     pub(crate) context_menus: &'a HashMap<WidgetId, MenuId>,
+    #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
     pub(crate) data_grid_models: &'a HashMap<WidgetId, RetainedDataGridModel>,
+    #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
     pub(crate) data_grid_row_heights: &'a HashMap<(WidgetId, usize), i32>,
+    #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
     pub(crate) data_grid_col_widths: &'a HashMap<(WidgetId, usize), i32>,
+    #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
     pub(crate) data_grid_frozen_panes: &'a HashMap<WidgetId, (usize, usize)>,
+    #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
     pub(crate) data_grid_selection: &'a HashMap<WidgetId, Vec<(usize, usize)>>,
     #[allow(dead_code)]
     pub(crate) demo_cubes: &'a HashSet<WidgetId>,
@@ -499,6 +504,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 let url = spec.link_url.as_deref().unwrap_or("");
                 (text.chars().count() + url.chars().count() + 3, 1)
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => {
                 let rows = spec.list_rows.len().max(spec.data_list_items.len());
                 let width = spec
@@ -519,6 +525,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     rows.max(1).saturating_add(2),
                 )
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList => {
                 let mut rows: Vec<String> = spec.data_list_items.clone();
                 if rows.is_empty() {
@@ -558,6 +565,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     .unwrap_or(0);
                 (width.max(8).saturating_add(5), rows.len().max(1))
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => {
                 let mut rows: Vec<String> = spec
                     .tree_items
@@ -576,6 +584,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     .unwrap_or(0);
                 (width.max(10).saturating_add(2), rows.len().max(1))
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 let rows = spec.data_grid_rows.len();
                 let columns = spec

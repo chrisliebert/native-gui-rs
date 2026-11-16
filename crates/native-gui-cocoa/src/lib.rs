@@ -1,4 +1,5 @@
 // macos_cocoa.rs
+#![cfg_attr(not(feature = "widgets-data"), allow(dead_code, unused_variables))]
 // macOS (AppKit) backend — core milestones B-178/B-179/B-190/B-191 in `docs/backlog.md`.
 //
 // Implements the shared `Backend` contract with real AppKit controls for the
@@ -460,10 +461,13 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Calendar => (280, 200),
         WidgetKind::LinkLabel => (200, 20),
         WidgetKind::SplitPane => (400, 300),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::ListView | WidgetKind::DataList => (240, 200),
         #[cfg(feature = "widgets-choice")]
         WidgetKind::MultiSelect => (240, 200),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView => (240, 220),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataGrid => (400, 200),
         WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
             (220, 36)
@@ -518,18 +522,27 @@ fn fills_cross_axis(kind: WidgetKind) -> bool {
     if kind == WidgetKind::MultiSelect {
         return true;
     }
-    matches!(
+    if matches!(
         kind,
         WidgetKind::Container
             | WidgetKind::GroupBox
             | WidgetKind::SplitPane
             | WidgetKind::Tabs
-            | WidgetKind::ListView
+            | WidgetKind::Separator
+    ) {
+        return true;
+    }
+    #[cfg(feature = "widgets-data")]
+    if matches!(
+        kind,
+        WidgetKind::ListView
             | WidgetKind::DataList
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
-            | WidgetKind::Separator
-    )
+    ) {
+        return true;
+    }
+    false
 }
 
 /// One child as the flow planner sees it.
@@ -6243,7 +6256,11 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
     unsafe {
         let scroll: id = msg_send![class!(NSScrollView), alloc];
         let scroll: id = msg_send![scroll, initWithFrame: rect];
-        let table: id = if spec.kind == WidgetKind::TreeView {
+        #[cfg(feature = "widgets-data")]
+        let is_tree = spec.kind == WidgetKind::TreeView;
+        #[cfg(not(feature = "widgets-data"))]
+        let is_tree = false;
+        let table: id = if is_tree {
             let outline: id = msg_send![class!(NSOutlineView), alloc];
             msg_send![outline, initWithFrame: rect]
         } else {
@@ -6267,6 +6284,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         let _: () = msg_send![table, setAllowsMultipleSelection: allows_multiple];
         // The table tracks the scroll view's content size.
         let _: () = msg_send![table, setAutoresizingMask: 18u64];
+        #[cfg(feature = "widgets-data")]
         if spec.kind == WidgetKind::DataGrid {
             let _: () = msg_send![scroll, setHasHorizontalScroller: YES];
             let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
@@ -6288,10 +6306,12 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         let _: () = msg_send![scroll, setDocumentView: table];
 
         let rows = match spec.kind {
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => CollectionRows::Grid {
                 rows: spec.data_grid_rows.as_ref().clone(),
                 model: None,
             },
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => CollectionRows::Tree {
                 labels: Vec::new(),
                 children: Vec::new(),
@@ -6306,6 +6326,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         let mut entry = CollectionEntry::new(table, rows);
         entry.drag_source = spec.row_drag_source;
         entry.drag_target = spec.row_drop_target;
+        #[cfg(feature = "widgets-data")]
         if spec.kind == WidgetKind::TreeView {
             if spec.tree_items.is_empty() {
                 let fallback = spec
@@ -6323,11 +6344,13 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         });
 
         refresh_columns(spec.id, table);
+        #[cfg(feature = "widgets-data")]
         if spec.kind == WidgetKind::TreeView {
             // The shared tree model has no expansion state yet, so the whole
             // hierarchy shows like the GTK/Win32 indented-row lanes.
             let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
         }
+        #[cfg(feature = "widgets-data")]
         if matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList) {
             if let Some(index) = spec.selected_index {
                 let index_set = make_index_set(&[index]);
@@ -6462,6 +6485,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setDelegate: delegate];
                 Ok(Some(delegate))
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView
             | WidgetKind::TreeView
             | WidgetKind::DataList
@@ -7275,11 +7299,15 @@ impl MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match entry.kind {
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView
                 | WidgetKind::DataList
                 | WidgetKind::DataGrid
-                | WidgetKind::TreeView
-                | WidgetKind::TextArea => {
+                | WidgetKind::TreeView => {
+                    let border: u64 = msg_send![entry.view, borderType];
+                    Some(border == NS_BEZEL_BORDER)
+                }
+                WidgetKind::TextArea => {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
                 }
@@ -9626,6 +9654,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     msg_send![uninit, initWithFrame: rect]
                 }
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView
             | WidgetKind::TreeView
             | WidgetKind::DataList
@@ -11550,6 +11579,7 @@ impl Backend for MacosBackend {
                         let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
                     }
                 }
+                #[cfg(feature = "widgets-data")]
                 WidgetKind::DataList | WidgetKind::ListView => {
                     let table =
                         collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
@@ -11930,122 +11960,133 @@ impl Backend for MacosBackend {
         ops: &[native_gui_core::widgets::RowOp],
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        match kind {
-            WidgetKind::DataGrid => {
-                ensure_property(kind, WidgetProperty::DataGridRows)?;
-            }
-            WidgetKind::DataList => {
-                ensure_property(kind, WidgetProperty::DataListItems)?;
-            }
-            #[cfg(feature = "widgets-choice")]
-            WidgetKind::MultiSelect => {
-                ensure_property(kind, WidgetProperty::DataListItems)?;
-            }
-            WidgetKind::ListView => {
-                let is_columned =
-                    with_collection(widget_id, |entry| !entry.rows.list_columns().is_empty())
-                        .unwrap_or(false);
-                if is_columned {
-                    ensure_property(kind, WidgetProperty::ListViewRows)?;
-                } else {
+        #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
+        {
+            match kind {
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataGrid => {
+                    ensure_property(kind, WidgetProperty::DataGridRows)?;
+                }
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataList => {
                     ensure_property(kind, WidgetProperty::DataListItems)?;
                 }
-            }
-            _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
-        }
-
-        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-
-        with_collection(widget_id, |entry| match &mut entry.rows {
-            CollectionRows::Grid { rows, model } => {
-                *model = None;
-                native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
-                let row_count = rows.len();
-                let col_count = rows.first().map_or(0, |r| r.len());
-                entry
-                    .selection
-                    .retain(|&(r, c)| r < row_count && c < col_count);
-                entry.selection_gesture.reset(&entry.selection);
-            }
-            CollectionRows::List {
-                items,
-                columns,
-                rows,
-            } => {
-                if columns.is_empty() {
-                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
-                } else {
-                    native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::MultiSelect => {
+                    ensure_property(kind, WidgetProperty::DataListItems)?;
                 }
-            }
-            _ => {}
-        })
-        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-
-        if table == nil {
-            return Ok(());
-        }
-
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            if ops
-                .iter()
-                .any(|op| matches!(op, native_gui_core::widgets::RowOp::Reorder { .. }))
-            {
-                let _: () = msg_send![table, reloadData];
-            } else {
-                let column_count: u64 = msg_send![table, numberOfColumns];
-                let all_columns: id = msg_send![class!(NSMutableIndexSet), indexSet];
-                for c in 0..column_count {
-                    let _: () = msg_send![all_columns, addIndex: c];
-                }
-
-                let _: () = msg_send![table, beginUpdates];
-                for op in ops {
-                    match op {
-                        native_gui_core::widgets::RowOp::Insert { index, .. } => {
-                            let idx_set = make_index_set(&[*index]);
-                            let _: () = msg_send![
-                                table,
-                                insertRowsAtIndexes: idx_set,
-                                withAnimation: NS_TABLE_ANIMATION_NONE
-                            ];
-                        }
-                        native_gui_core::widgets::RowOp::Remove { index, .. } => {
-                            let idx_set = make_index_set(&[*index]);
-                            let _: () = msg_send![
-                                table,
-                                removeRowsAtIndexes: idx_set,
-                                withAnimation: NS_TABLE_ANIMATION_NONE
-                            ];
-                        }
-                        native_gui_core::widgets::RowOp::Update { index, .. } => {
-                            let idx_set = make_index_set(&[*index]);
-                            let _: () = msg_send![
-                                table,
-                                reloadDataForRowIndexes: idx_set,
-                                columnIndexes: all_columns
-                            ];
-                        }
-                        native_gui_core::widgets::RowOp::Move {
-                            from_index,
-                            to_index,
-                            ..
-                        } => {
-                            let _: () = msg_send![
-                                table,
-                                moveRowAtIndex: *from_index as i64,
-                                toIndex: *to_index as i64
-                            ];
-                        }
-                        native_gui_core::widgets::RowOp::Reorder { .. } => unreachable!(),
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::ListView => {
+                    let is_columned =
+                        with_collection(widget_id, |entry| !entry.rows.list_columns().is_empty())
+                            .unwrap_or(false);
+                    if is_columned {
+                        ensure_property(kind, WidgetProperty::ListViewRows)?;
+                    } else {
+                        ensure_property(kind, WidgetProperty::DataListItems)?;
                     }
                 }
-                let _: () = msg_send![table, endUpdates];
+                _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
             }
-        }
 
-        Ok(())
+            let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+
+            with_collection(widget_id, |entry| match &mut entry.rows {
+                CollectionRows::Grid { rows, model } => {
+                    *model = None;
+                    native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                    let row_count = rows.len();
+                    let col_count = rows.first().map_or(0, |r| r.len());
+                    entry
+                        .selection
+                        .retain(|&(r, c)| r < row_count && c < col_count);
+                    entry.selection_gesture.reset(&entry.selection);
+                }
+                CollectionRows::List {
+                    items,
+                    columns,
+                    rows,
+                } => {
+                    if columns.is_empty() {
+                        native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                    } else {
+                        native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                    }
+                }
+                _ => {}
+            })
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+
+            if table == nil {
+                return Ok(());
+            }
+
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                if ops
+                    .iter()
+                    .any(|op| matches!(op, native_gui_core::widgets::RowOp::Reorder { .. }))
+                {
+                    let _: () = msg_send![table, reloadData];
+                } else {
+                    let column_count: u64 = msg_send![table, numberOfColumns];
+                    let all_columns: id = msg_send![class!(NSMutableIndexSet), indexSet];
+                    for c in 0..column_count {
+                        let _: () = msg_send![all_columns, addIndex: c];
+                    }
+
+                    let _: () = msg_send![table, beginUpdates];
+                    for op in ops {
+                        match op {
+                            native_gui_core::widgets::RowOp::Insert { index, .. } => {
+                                let idx_set = make_index_set(&[*index]);
+                                let _: () = msg_send![
+                                    table,
+                                    insertRowsAtIndexes: idx_set,
+                                    withAnimation: NS_TABLE_ANIMATION_NONE
+                                ];
+                            }
+                            native_gui_core::widgets::RowOp::Remove { index, .. } => {
+                                let idx_set = make_index_set(&[*index]);
+                                let _: () = msg_send![
+                                    table,
+                                    removeRowsAtIndexes: idx_set,
+                                    withAnimation: NS_TABLE_ANIMATION_NONE
+                                ];
+                            }
+                            native_gui_core::widgets::RowOp::Update { index, .. } => {
+                                let idx_set = make_index_set(&[*index]);
+                                let _: () = msg_send![
+                                    table,
+                                    reloadDataForRowIndexes: idx_set,
+                                    columnIndexes: all_columns
+                                ];
+                            }
+                            native_gui_core::widgets::RowOp::Move {
+                                from_index,
+                                to_index,
+                                ..
+                            } => {
+                                let _: () = msg_send![
+                                    table,
+                                    moveRowAtIndex: *from_index as i64,
+                                    toIndex: *to_index as i64
+                                ];
+                            }
+                            native_gui_core::widgets::RowOp::Reorder { .. } => unreachable!(),
+                        }
+                    }
+                    let _: () = msg_send![table, endUpdates];
+                }
+            }
+
+            Ok(())
+        }
+        #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
+        {
+            let _ = (widget_id, ops, kind);
+            Err(GuiError::UnsupportedWidget("apply_row_delta"))
+        }
     }
 
     fn set_data_grid_rows(
@@ -14173,6 +14214,7 @@ mod tests {
 
     /// The flat row models answer the row/cell/column questions the table
     /// data source asks.
+    #[cfg(feature = "widgets-data")]
     #[test]
     fn collection_rows_serve_rows_cells_and_columns() {
         let list = CollectionRows::List {
@@ -14578,6 +14620,7 @@ mod tests {
 
     /// List rows come from the spec items, falling back to the spec text
     /// lines (GTK parity).
+    #[cfg(feature = "widgets-data")]
     #[test]
     fn initial_list_rows_prefer_items_and_fall_back_to_text() {
         let mut spec = WidgetSpec::new(WidgetId(1), WidgetKind::DataList);
@@ -14600,6 +14643,7 @@ mod tests {
     /// the shared `WidgetProperty::RowDrag` applicability row (B-387).
     #[test]
     fn collection_kinds_are_scoped_to_the_table_bridge() {
+        #[cfg(feature = "widgets-data")]
         for kind in [
             WidgetKind::ListView,
             WidgetKind::TreeView,
@@ -15779,6 +15823,7 @@ mod tests {
 
     /// DataGrid cell selection is tracked transactionally and sorted in canonical
     /// (row, col) order for `GridSelectionChanged` parity.
+    #[cfg(feature = "widgets-data")]
     #[test]
     fn data_grid_selection_tracking_and_gesture_order() {
         let mut entry = CollectionEntry::new(
@@ -16193,16 +16238,19 @@ mod tests {
             "a min-size-only widget must lay out at its floor"
         );
 
-        // A floor below the natural size is a lower bound, not a pin.
-        let natural = ui.create(WidgetKind::DataList, None).expect("natural");
-        ui.attach(root, natural).expect("attach natural");
-        ui.set_min_size(natural, 16, 16).expect("small floor");
-        let (_, _, natural_width, natural_height) = frame_of(&ui, natural);
-        assert!(
-            natural_width > 16 && natural_height > 16,
-            "a floor under the natural size must not shrink the widget: \
-             got {natural_width}x{natural_height}"
-        );
+        #[cfg(feature = "widgets-data")]
+        {
+            // A floor below the natural size is a lower bound, not a pin.
+            let natural = ui.create(WidgetKind::DataList, None).expect("natural");
+            ui.attach(root, natural).expect("attach natural");
+            ui.set_min_size(natural, 16, 16).expect("small floor");
+            let (_, _, natural_width, natural_height) = frame_of(&ui, natural);
+            assert!(
+                natural_width > 16 && natural_height > 16,
+                "a floor under the natural size must not shrink the widget: \
+                 got {natural_width}x{natural_height}"
+            );
+        }
 
         // `(0, 0)` clears the floor and the plan sizes the widget again.
         ui.set_min_size(block, 0, 0).expect("clear floor");
@@ -16344,9 +16392,13 @@ mod tests {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("create backend");
         for kind in [
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
             WidgetKind::TextArea,
         ] {
@@ -16376,17 +16428,20 @@ mod tests {
         let pos: u64 = unsafe { msg_send![entry.view, imagePosition] };
         assert_eq!(pos, 2, "button imagePosition must be NSImageLeft (2)");
 
-        // Test ListView population
-        let list_id = WidgetId(888);
-        let list_spec = WidgetSpec::new(list_id, WidgetKind::ListView);
-        backend.create_widget(&list_spec).expect("create list view");
-        backend
-            .set_data_list_items(list_id, &["Item 1".to_owned(), "Item 2".to_owned()])
-            .expect("set list items");
-        let table = collection_view(list_id).expect("table view exists");
-        // SAFETY: The test runs on the main thread and inspects the live table view.
-        let rows_after: i64 = unsafe { msg_send![table, numberOfRows] };
-        assert_eq!(rows_after, 2, "table must have 2 rows");
+        #[cfg(feature = "widgets-data")]
+        {
+            // Test ListView population
+            let list_id = WidgetId(888);
+            let list_spec = WidgetSpec::new(list_id, WidgetKind::ListView);
+            backend.create_widget(&list_spec).expect("create list view");
+            backend
+                .set_data_list_items(list_id, &["Item 1".to_owned(), "Item 2".to_owned()])
+                .expect("set list items");
+            let table = collection_view(list_id).expect("table view exists");
+            // SAFETY: The test runs on the main thread and inspects the live table view.
+            let rows_after: i64 = unsafe { msg_send![table, numberOfRows] };
+            assert_eq!(rows_after, 2, "table must have 2 rows");
+        }
     }
 
     #[test]
@@ -16639,6 +16694,7 @@ mod tests {
         let _ = backend.cancel_timer(t1);
     }
 
+    #[cfg(feature = "widgets-data")]
     #[test]
     fn test_cocoa_apply_row_delta() {
         let mut backend = CocoaBackend::new().expect("backend");

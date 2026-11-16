@@ -31,9 +31,6 @@ from pathlib import Path
 CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ("backlog", "check_backlog.py", (), "Backlog table hygiene"),
     ("backlog_self_test", "check_backlog_test.py", (), "Backlog checker fixtures"),
-    ("book", "check_book.py", (), "Book structure and links"),
-    ("book_self_test", "check_book.py", ("--self-test",), "Book checker fixtures"),
-    ("book_pdf_layout_self_test", "build_book_pdf_test.py", (), "Book PDF layout transform fixtures"),
     ("mojibake", "check_mojibake.py", (), "Documentation encoding"),
     ("mojibake_self_test", "check_mojibake.py", ("--self-test",), "Mojibake fixtures"),
     ("claims", "check_claims.py", (), "Claim-to-evidence ledger"),
@@ -102,7 +99,6 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         "Win32 SAFETY comments",
     ),
     ("example_coverage", "check_example_coverage.py", (), "Example twin coverage"),
-    ("book_samples", "check_book_samples.py", ("--compile",), "Book Rust code sample compilation"),
     (
         "visual_glitches_self_test",
         "audit_visual_glitches.py",

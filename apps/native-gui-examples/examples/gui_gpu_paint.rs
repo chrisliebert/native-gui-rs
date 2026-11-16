@@ -1614,13 +1614,14 @@ vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
     float3 in_pos = float3(vertices[vid].position);
     float3 in_col = float3(vertices[vid].color);
 
-    // B-1348: Scale cube by 0.23 so projected screen size (~125x125 px) matches
-    // the Linux GTK and Windows Win32 paint_demo_cube comparison cells.
-    float scale = 0.23;
-    float3 world = rot * (in_pos * scale);
+    // Cross-platform standard comparison fixture matching Win32/GTK paint_demo_cube:
+    // Keep cube at unit scale (radius ~1.73) placed 4.0 units away, and match camera
+    // focal length (f = 0.63, wide-angle FOV ~115.6 deg) so the cube renders at the canonical
+    // ~124x124 px size with matching perspective foreshortening (B-1348 parity).
+    float3 world = rot * in_pos;
     float3 view = world + float3(0.0, 0.0, -4.0);
 
-    float fov = 45.0 * 3.14159265358979323846 / 180.0;
+    float fov = 115.6 * 3.14159265358979323846 / 180.0;
     float f = 1.0 / tan(fov * 0.5);
     float near = 0.1;
     float far = 20.0;

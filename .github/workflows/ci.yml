@@ -559,14 +559,8 @@ jobs:
         run: python3 scripts/check_backlog_test.py
       - name: Check example coverage
         run: python3 scripts/check_example_coverage.py
-      - name: Check book hygiene
-        run: python3 scripts/check_book.py
       - name: Check legacy branding
         run: bash scripts/check_legacy_branding.sh
-      - name: Check book checker self-tests
-        run: python3 scripts/check_book.py --self-test
-      - name: Check book code sample compilation
-        run: python3 scripts/check_book_samples.py --compile
       - name: Check documentation encoding (mojibake)
         run: python3 scripts/check_mojibake.py
       - name: Check mojibake checker self-tests

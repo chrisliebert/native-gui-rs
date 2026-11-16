@@ -166,9 +166,7 @@ stored evidence.
 4. Add or update examples under apps/native-gui-examples/examples/.
 5. Add tests under tests/ and run cargo test.
 6. Update README.md and docs/ when user-facing behavior changes.
-7. For user-visible changes, update the book (`book/`) via the `book-update` skill:
-   the chapters that own the touched files (`book/meta/SOURCES.md`), the page counts
-   in `book/meta/OUTLINE.md`, and a `book/meta/polish-log.md` entry.
+7. For user-visible changes affecting the technical book (*The Native Contract*), updates are maintained in the dedicated repository `../the-native-contract`.
 8. For a full review-and-burn-down loop driven by agents, see the
    [development cycle guide](docs/guides/dev-cycle.md) (`/dev-cycle`).
 
@@ -244,8 +242,6 @@ Validate documentation and repository hygiene without a Rust build:
 python scripts/check_backlog.py
 python scripts/check_backlog_test.py
 python scripts/check_example_coverage.py
-python scripts/check_book.py
-python scripts/check_book.py --self-test
 python scripts/check_mojibake.py
 python scripts/check_claims.py
 ```
@@ -278,8 +274,7 @@ unrelated native builds; validate any changed commands or examples separately.
 - [ ] New or changed `gui_*` windows follow the [resize guidelines](docs/guides/resize-guidelines.md) (layout root, flex-grow content, no clipping when shrunk).
 - [ ] New kinds/properties follow the closed widget model (`ALL_KINDS`, `WidgetSpec`,
       applicability rows) with the Mock sweep green.
-- [ ] Documentation updated.
-- [ ] Book updated for user-visible changes (book-update skill; `python scripts/check_book.py` passes).
+- [ ] Documentation updated for user-visible changes.
 - [ ] cargo nextest run --profile ci passes locally.
 - [ ] python scripts/check_backlog.py, python scripts/check_backlog_test.py, and python scripts/check_example_coverage.py pass.
 

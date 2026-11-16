@@ -1,6 +1,6 @@
 # Agent verification contract
 
-This is the contract for any agent (or human) who changes code, examples, captions, the book, or backlog status in this repository. It sits on top of `AGENTS.md`, the `backlog-dev` agent, and the `.agents/skills/` workflows (`dev-cycle`, `dispatch-wave`, `gallery-review`, `book-update`, `test-matrix`, `macos-verify`), and it does not replace them. Each section starts with a trigger. Apply a section only when its trigger fires. Small changes do not need every build on every platform.
+This is the contract for any agent (or human) who changes code, examples, captions, the book, or backlog status in this repository. It sits on top of `AGENTS.md`, the `backlog-dev` agent, and the `.agents/skills/` workflows (`dev-cycle`, `dispatch-wave`, `gallery-review`, `test-matrix`, `macos-verify`), and it does not replace them. Each section starts with a trigger. Apply a section only when its trigger fires. Small changes do not need every build on every platform.
 
 It exists because rounds r6b–r9 of the book screenshot review kept finding the same procedural failures:
 - rows marked `done` against the wrong test target;
@@ -18,7 +18,7 @@ The [r9 intake in `docs/backlog.md`](../backlog.md) holds the evidence. Followin
    - platforms and backends: Mock, Win32, GTK4, Cocoa, Web, TUI;
    - the owning test targets (§2);
    - tests that cite a backlog ID in a comment (`git grep -n "B-nnnn"` for every ID the row names or the code comments cite);
-   - book chapters (`book/meta/SOURCES.md`), captions, counts and claim-ledger rows that describe the surface.
+   - captions, counts and claim-ledger rows that describe the surface.
 2. Read every assertion near the code you will touch. A test comment such as `// B-1144 regression: all 6 columns fit within the right pane` is a contract, not an accident.
 3. Shared helpers fan out. For example, `sqlite_explorer.rs` feeds both `mock_sqlite_explorer` and the showcase, and `examples/common/*` feeds `gui_*`, `mock_*` and showcase tours. List every consumer.
 
@@ -90,23 +90,11 @@ Rules:
 - File or extend a backlog row with the rate (B-1443 class).
 - Never add retries, sleeps or longer timeouts to make it pass without a root cause.
 
-## 7. Book print and PDF changes
+## 7. Book print and PDF changes (external repository)
 
-**Trigger:** any change to print CSS or HTML transforms in `scripts/build_book_pdf.py`, to book images or tables, or to wide content.
+**Trigger:** any change to print CSS, book content, or PDF generation for *The Native Contract*.
 
-Chrome scales the **whole document** down when any element is wider than the page. On main, B-1417's `word-break` change printed the book at about 84%, and on paper the page-count drop looked like an improvement (B-1436).
-
-1. Build before and after: `python scripts/build_book_pdf.py -o target/book-before.pdf --keep-html` (and the same for `book-after.pdf`).
-2. Compare:
-   - the page count, and explain any change of more than a few pages;
-   - the dominant body font size (10.5 pt) and the code size;
-   - the cover is still full-bleed on page 1;
-   - no heading or plate title is stranded at a page bottom;
-   - no prose word is split mid-word;
-   - the body word count is unchanged unless content changed.
-   Use PyMuPDF or `pdftotext`. Run the post-build layout checker: `python scripts/check_book_pdf_layout.py <pdf> --html <compiled.html>` (verifies full-bleed cover ±1.5 pt, dominant body font 10.0–11.0 pt, and 0 stranded headings; B-1436 / B-1446).
-3. View the changed pages, and a page before and after each change, at actual size.
-4. Run `python scripts/check_book.py` as well. It reads Markdown, not the PDF.
+The book and its build scripts live in the standalone repository `the-native-contract` (`../the-native-contract`). Verification of book builds, print CSS, layout invariants, and PDF rendering must be performed within that repository using its own test and build suite (`check_book.py`, `build_book_pdf.py`).
 
 ## 8. Status reflects acceptance
 
@@ -154,6 +142,6 @@ Every completion report, row result or PR body includes:
 - **Commands:** each exact command with `passed / failed / ignored` counts and the target name. Write `not run (<reason>)` where a command was not run.
 - **Platforms:** for each one, `runtime-verified`, `compile-only`, `not run`, or `hypothesis`.
 - **Visual evidence:** before and after files, lane, capture date, source commit, and whether the frame was viewed at actual size. Otherwise `code fixed, visual pending`.
-- **Book or PDF (when §7 applies):** pages before and after, body size, cover, and stranded titles.
+- **Book or PDF (when applicable in the-native-contract):** pages before and after, body size, cover, and stranded titles.
 - **Flaky or residual:** anything that failed once, was skipped, or stays open, with its row ID.
 - **Repo state:** base commit, commits from `main` taken in, and confirmation that no unrelated work was touched.

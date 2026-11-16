@@ -1504,20 +1504,21 @@ impl Backend for WebBackend {
             | WidgetKind::GroupBox
             | WidgetKind::Separator
             | WidgetKind::LinkLabel
-            | WidgetKind::ListView
-            | WidgetKind::DataList
             | WidgetKind::Tabs
             | WidgetKind::SplitPane
             | WidgetKind::AlertDialog
             | WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
-            | WidgetKind::DataGrid
-            | WidgetKind::TreeView
             | WidgetKind::Calendar
             | WidgetKind::Toolbar
             | WidgetKind::DatePicker
             | WidgetKind::FontDialog
             | WidgetKind::RichText => {}
+            #[cfg(feature = "widgets-data")]
+            WidgetKind::ListView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid
+            | WidgetKind::TreeView => {}
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox
             | WidgetKind::RadioButton
@@ -2159,6 +2160,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView | WidgetKind::DataList => {
                 let el = document.create_element("select").map_err(|e| {
                     GuiError::Backend(format!("create_element select failed: {:?}", e))
@@ -2568,9 +2570,9 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
-            WidgetKind::DataGrid
-            | WidgetKind::TreeView
-            | WidgetKind::Calendar
+            #[cfg(feature = "widgets-data")]
+            WidgetKind::DataGrid | WidgetKind::TreeView => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::Calendar
             | WidgetKind::Toolbar
             | WidgetKind::DatePicker
             | WidgetKind::FontDialog

@@ -1,4 +1,5 @@
 //! Data-family renderers: ListView, DataList, TreeView, and DataGrid.
+#![cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 
 use std::collections::HashSet;
 

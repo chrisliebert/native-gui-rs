@@ -1,7 +1,2 @@
-# Chapter illustration JPEGs (book media)
-book/media/*.jpg filter=lfs diff=lfs merge=lfs -text
-book/media/*.jpeg filter=lfs diff=lfs merge=lfs -text
-book/media/*.png filter=lfs diff=lfs merge=lfs -text
-
 # Shell scripts must always use LF line endings across Windows and Linux/WSL
 *.sh text eol=lf

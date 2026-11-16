@@ -47,7 +47,7 @@ The invariant: **no two lanes ever edit the same file.** Partition open rows by 
 | L2 gtk | `crates/native-gui-gtk/src/lib.rs`, Linux captures | WSL (`wsl.exe -d Ubuntu-24.04 bash -lc "cd /mnt/c/... && cargo check --features gtk ..."`) |
 | L3 app examples | `apps/native-gui-examples/examples/common/<app>_*.rs`, `apps/native-gui-examples/examples/gui_<app>.rs` | native default + `mock_*` walkthroughs |
 | L4 core | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui/tests/` | native all gates |
-| L5 docs/book/CI | `book/**`, `.github/**`, `docs/**` prose, `Cargo.toml` (top-level version fields only) | python checkers + `git diff --check` |
+| L5 docs/CI | `.github/**`, `docs/**` prose, `Cargo.toml` (top-level version fields only) | python checkers + `git diff --check` |
 
 Rules:
 - Queue only rows that are `open` and session-sized; strict order inside a lane; up to 3–7 items per batch (one item is fine). Batch size never limits the whole drain.
@@ -56,7 +56,7 @@ Rules:
 - Maintain an explicit **gated list** of rows that cannot run on this host (macOS runtime evidence, AT tooling, benchmark hardware) so nobody claims them.
 - Pick the **next free `B-xxx` id** for anything you split; re-read the file's max id immediately before filing.
 - Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: mode and concurrency limit; lane/batch IDs, session owners, reserved scopes and queues; pending cross-cutting work; gated/dependency-blocked rows with reasons; confirmed claims; verification and refill history; stop reason. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
-- Reserve the full edit scope, including tests, examples, documentation, book updates, and generated files, before launch. Coordinator edits must also stay outside reserved scopes. Backlog row operations are the sole shared-write exception: use the lock-backed `backlog_claim`, `backlog_update`, and `backlog_append` tools when available; never rewrite the whole backlog to change a claim. A row claim alone does not protect files used by another row.
+- Reserve the full edit scope, including tests, examples, documentation, and generated files, before launch. Coordinator edits must also stay outside reserved scopes. Backlog row operations are the sole shared-write exception: use the lock-backed `backlog_claim`, `backlog_update`, and `backlog_append` tools when available; never rewrite the whole backlog to change a claim. A row claim alone does not protect files used by another row.
 
 ## Step 2 — Prepare lane briefs
 
@@ -142,4 +142,3 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) — the lane brief skeleton used by wave 1.
 - `test-matrix` — per-platform verification cells the briefs reference.
 - `gallery-review` — capture-defect triage conventions for capture-heavy lanes.
-- `book-update` — the docs/book lane's maintenance duties.
