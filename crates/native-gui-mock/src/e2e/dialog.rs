@@ -158,11 +158,22 @@ impl DialogHandle {
             driver.pump()?;
             Ok(())
         } else {
-            // Search for an input inside this dialog to fill
-            let input_loc = Locator::kind(WidgetKind::TextInput);
-            if let Some(input) = self.find(driver, &input_loc)? {
-                input.type_text(driver, path)
-            } else {
+            #[cfg(feature = "widgets-text")]
+            {
+                // Search for an input inside this dialog to fill
+                let input_loc = Locator::kind(WidgetKind::TextInput);
+                if let Some(input) = self.find(driver, &input_loc)? {
+                    input.type_text(driver, path)
+                } else {
+                    Err(GuiError::Backend(format!(
+                        "e2e.dialog: cannot choose file on widget of kind {:?}",
+                        self.kind
+                    )))
+                }
+            }
+            #[cfg(not(feature = "widgets-text"))]
+            {
+                let _ = path;
                 Err(GuiError::Backend(format!(
                     "e2e.dialog: cannot choose file on widget of kind {:?}",
                     self.kind

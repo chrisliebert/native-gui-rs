@@ -3959,7 +3959,10 @@ impl Backend for MockBackend {
             WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
         );
         #[cfg(not(feature = "widgets-text"))]
-        let is_text = false;
+        let is_text = {
+            let _ = spec;
+            false
+        };
         Ok(is_text)
     }
 
@@ -4173,6 +4176,7 @@ mod tests {
     #[test]
     fn test_programmatic_setters_are_silent() {
         let mut backend = MockBackend::default();
+        let _ = &mut backend;
 
         // 1. Text input & text area: set_text is silent
         #[cfg(feature = "widgets-text")]
@@ -4246,14 +4250,17 @@ mod tests {
             assert_eq!(backend.poll_event().unwrap(), None);
         }
 
-        let datalist = WidgetId(402);
-        backend
-            .create_widget(&WidgetSpec::new(datalist, WidgetKind::DataList))
-            .unwrap();
-        backend.set_selected_index(datalist, 1).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
-        backend.set_selected_indices(datalist, &[0, 2]).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-data")]
+        {
+            let datalist = WidgetId(402);
+            backend
+                .create_widget(&WidgetSpec::new(datalist, WidgetKind::DataList))
+                .unwrap();
+            backend.set_selected_index(datalist, 1).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+            backend.set_selected_indices(datalist, &[0, 2]).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         // 5. Other property setters: range, step, date, link
         #[cfg(feature = "widgets-range")]

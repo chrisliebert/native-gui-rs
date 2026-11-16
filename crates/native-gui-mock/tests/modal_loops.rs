@@ -49,7 +49,7 @@ mod tests {
     fn run_modal_loop_dispatches_reentrantly_and_parks_the_outer_queue() {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Modal")).unwrap();
-        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+        let field = ui.create(WidgetKind::Button, None).unwrap();
         ui.attach(window, field).unwrap();
 
         // One event is already queued on the flat pump when the modal
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn run_modal_loop_reports_a_missing_terminator_as_a_deadlock() {
         let mut ui = Ui::new(MockBackend::default());
-        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+        let field = ui.create(WidgetKind::Button, None).unwrap();
 
         let outcome = ui
             .run_modal_loop(
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn nested_modal_loops_finish_the_inner_pump_before_the_outer_resumes() {
         let mut ui = Ui::new(MockBackend::default());
-        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+        let field = ui.create(WidgetKind::Button, None).unwrap();
 
         let mut seen: Vec<String> = Vec::new();
         let mut depths: Vec<usize> = Vec::new();
@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn a_deadlocked_inner_loop_does_not_wedge_the_outer_pump() {
         let mut ui = Ui::new(MockBackend::default());
-        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+        let field = ui.create(WidgetKind::Button, None).unwrap();
 
         let mut seen: Vec<String> = Vec::new();
         let outcome = ui
