@@ -499,6 +499,7 @@ fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
     ]
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn data_list_items(spec: &WidgetSpec) -> Vec<String> {
     if !spec.data_list_items.is_empty() {
         return spec.data_list_items.clone();
@@ -519,6 +520,7 @@ fn data_list_items(spec: &WidgetSpec) -> Vec<String> {
     Vec::new()
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
     if !spec.tree_items.is_empty() {
         let mut rows = Vec::new();
@@ -614,6 +616,7 @@ fn new_row_content(
 }
 
 /// Removes cell widgets from column size groups when a row or header is destroyed.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn remove_row_from_groups(content: &gtk::Widget, groups: &[gtk::SizeGroup]) {
     if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
         let mut child = cell_box.first_child();
@@ -654,6 +657,7 @@ fn row_content_cells(content: &gtk::Widget) -> Vec<String> {
 /// Only `GtkListBoxRow` children count: GTK reparents a row's header widget
 /// into the list's child list, so headers must be skipped or they would
 /// look like an extra empty row (B-563).
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn row_contents(list: &gtk::ListBox) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut row = list.first_child();
@@ -674,6 +678,7 @@ fn row_contents(list: &gtk::ListBox) -> Vec<Vec<String>> {
 /// Rewrites a row content's cells in place when the layout matches (B-563);
 /// returns `false` when the row has to be re-composed instead (a cell-count
 /// change, e.g. switching between the label and columned contracts).
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn update_row_cells_in_place(content: &gtk::Widget, cells: &[String]) -> bool {
     if let Some(label) = content.downcast_ref::<gtk::Label>() {
         if let Some(text) = cells.first().filter(|_| cells.len() == 1) {
@@ -704,6 +709,7 @@ fn update_row_cells_in_place(content: &gtk::Widget, cells: &[String]) -> bool {
 
 /// Builds the column header strip: one label per column, joined to the same
 /// size groups as the cells so titles share the column widths (B-563).
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn column_header_strip(columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) -> gtk::Box {
     let strip = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     strip.add_css_class("heading");
@@ -726,6 +732,7 @@ fn column_header_strip(columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) -> gtk
 /// Installs the list's header function (B-563): GTK displays row headers
 /// above the first row, keeping column headers aligned with row cells via
 /// column SizeGroups without leaking widgets on reorder or row moves.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn install_list_header_func(
     list: &gtk::ListBox,
     columns: Vec<ColumnSpec>,
@@ -746,10 +753,12 @@ fn install_list_header_func(
 }
 
 /// Rebuilds or invalidates column headers (B-563) after row mutations.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn update_list_headers(list: &gtk::ListBox, _columns: &[ColumnSpec], _groups: &[gtk::SizeGroup]) {
     list.invalidate_headers();
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn set_data_list_widget_items(
     list: &gtk::ListBox,
     items: &[String],
@@ -776,6 +785,7 @@ fn set_data_list_widget_items(
 /// inserted or removed. Rebuilding would drop every row widget, and with
 /// them the native selection and the scroll metrics the anchor capability
 /// observes.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn splice_list_rows(
     list: &gtk::ListBox,
     previous: &[Vec<String>],
@@ -845,6 +855,7 @@ fn splice_list_rows(
 /// Updates cell contents in place where possible, inserts/removes individual
 /// row widgets incrementally, moves existing `GtkListBoxRow` widgets, and
 /// reorders without destroying the list or dropping selection state.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn apply_row_ops_to_list_box(
     list: &gtk::ListBox,
     ops: &[RowOp],
@@ -1034,6 +1045,7 @@ fn scroll_list_to_row_now(list: &gtk::ListBox, index: usize) {
 
 /// Row height of the grid's cairo layout; the anchor math divides by it
 /// (B-569).
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 const DATA_GRID_ROW_HEIGHT: f64 = 24.0;
 
 /// Topmost visible grid row from the scrolled ancestor's position (B-569).
@@ -1041,6 +1053,7 @@ const DATA_GRID_ROW_HEIGHT: f64 = 24.0;
 /// `compute_bounds` reports the grid's position in rendered viewport space,
 /// so the first visible row is the offset of the viewport top inside the
 /// grid divided by the row height.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn grid_visible_anchor(grid: &NativeDataGrid) -> Option<usize> {
     let scroller = scrolled_ancestor(grid.area.upcast_ref())?;
     let row_count = grid
@@ -1061,6 +1074,7 @@ fn grid_visible_anchor(grid: &NativeDataGrid) -> Option<usize> {
     Some(((offset / DATA_GRID_ROW_HEIGHT).floor() as usize).min(row_count - 1))
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn grid_rows_end_visible(grid: &NativeDataGrid) -> Option<bool> {
     let scroller = scrolled_ancestor(grid.area.upcast_ref())?;
     let row_count = grid
@@ -1085,6 +1099,7 @@ fn grid_rows_end_visible(grid: &NativeDataGrid) -> Option<bool> {
 /// Scrolls a grid's scrolled ancestor so `index` is its topmost visible row
 /// (B-569), clamped to the adjustment's legal range; deferred to the next
 /// idle for the same post-relayout reason as the list scroll.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn scroll_grid_to_row(grid: &NativeDataGrid, index: usize) {
     let area = grid.area.clone();
     gtk::glib::idle_add_local_once(move || {
@@ -1117,6 +1132,7 @@ fn scroll_grid_to_row(grid: &NativeDataGrid, index: usize) {
 /// widget) no longer echoes `MultiSelectionChanged` while a user's
 /// multi-select still reports; the echo counter covers any notification a
 /// backend write raises synchronously.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn wire_list_box_selection(
     list: &gtk::ListBox,
     widget_id: WidgetId,
@@ -1849,22 +1865,19 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
         return true;
     }
-    matches!(
-        kind,
+    match kind {
         WidgetKind::Container
-            | WidgetKind::GroupBox
-            | WidgetKind::SplitPane
-            | WidgetKind::TextArea
-            | WidgetKind::RichText
-            #[cfg(feature = "widgets-data")]
-            | WidgetKind::ListView
-            #[cfg(feature = "widgets-data")]
-            | WidgetKind::DataList
-            #[cfg(feature = "widgets-data")]
-            | WidgetKind::DataGrid
-            #[cfg(feature = "widgets-data")]
-            | WidgetKind::TreeView
-    )
+        | WidgetKind::GroupBox
+        | WidgetKind::SplitPane
+        | WidgetKind::TextArea
+        | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-data")]
+        WidgetKind::ListView
+        | WidgetKind::DataList
+        | WidgetKind::DataGrid
+        | WidgetKind::TreeView => true,
+        _ => false,
+    }
 }
 
 /// Applies a shared-layout rect to a child that lives in a `GtkFixed` layer:
@@ -2146,6 +2159,7 @@ fn destroy_x11_child_window(x11_child: X11ChildWindow) {
     }
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 const GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH: i32 = 120;
 
 /// Largest content extent a data grid reports to its scrolled ancestor
@@ -2155,6 +2169,7 @@ const GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH: i32 = 120;
 /// value (`89_478_486 * 24` truncates to `-2_147_483_632`, and every count
 /// above that flips the scroll range). Clamping keeps every extent a valid
 /// non-negative content size for any representable model.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 const GTK_DATA_GRID_MAX_CONTENT_EXTENT: i32 = i32::MAX;
 
 /// Converts a data-grid extent product (`count * unit`) into the `i32`
@@ -2162,11 +2177,13 @@ const GTK_DATA_GRID_MAX_CONTENT_EXTENT: i32 = i32::MAX;
 /// [`GTK_DATA_GRID_MAX_CONTENT_EXTENT`] so an oversized model clamps instead
 /// of wrapping (B-873). The `u64` product saturates before the clamp, so even
 /// a `usize::MAX` count cannot overflow the multiply.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn data_grid_content_extent(count: usize, unit: i32) -> i32 {
     let extent = (count as u64).saturating_mul(unit.max(0) as u64);
     extent.min(GTK_DATA_GRID_MAX_CONTENT_EXTENT as u64) as i32
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn grid_cell_at(
     area: &gtk::Widget,
     x: f64,
@@ -2329,6 +2346,7 @@ mod data_grid_render_tests {
     }
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 extern "C" {
     fn pango_cairo_show_layout(
         cr: *mut gtk::cairo::ffi::cairo_t,
@@ -2336,6 +2354,7 @@ extern "C" {
     );
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn pango_show_layout(ctx: &gtk::cairo::Context, layout: &gtk::pango::Layout) {
     use gtk::glib::translate::ToGlibPtr;
     // SAFETY: ctx and layout are live references whose underlying C pointers are valid.
@@ -2371,6 +2390,7 @@ fn ellipsize_data_grid_text(ctx: &gtk::cairo::Context, text: &str, max_width: f6
     ellipsis.to_owned()
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn draw_data_grid_cell_text(
     ctx: &gtk::cairo::Context,
     layout: &gtk::pango::Layout,
@@ -2435,6 +2455,7 @@ fn draw_data_grid_cell_text(
     let _ = ctx.restore();
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 struct NativeDataGrid {
     area: gtk::DrawingArea,
     model: Rc<RefCell<Option<Box<dyn native_gui_core::widgets::DataGridModel>>>>,
@@ -2445,12 +2466,14 @@ struct NativeDataGrid {
         Rc<RefCell<native_gui_core::backend_support::grid_selection::GridSelectionGesture>>,
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 struct NativeDataList {
     scroller: gtk::ScrolledWindow,
     list: gtk::ListBox,
     scrolling: bool,
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 impl NativeDataList {
     /// A row list whose scroller is wrapped in lazily, once `set_size` or a
     /// layout pass bounds it (B-812): an unbounded list keeps its natural
@@ -2535,7 +2558,9 @@ enum NativeWidget {
     MultiSelect(gtk::ListBox),
     #[cfg(feature = "widgets-range")]
     ProgressBar(gtk::ProgressBar),
+    #[cfg(feature = "widgets-data")]
     DataList(NativeDataList),
+    #[cfg(feature = "widgets-data")]
     DataGrid(NativeDataGrid),
     #[cfg(feature = "widgets-canvas")]
     Canvas(gtk::DrawingArea),
@@ -2644,7 +2669,9 @@ impl NativeWidget {
             NativeWidget::Image(_) => WidgetKind::Image,
             NativeWidget::DatePicker(_) => WidgetKind::DatePicker,
             NativeWidget::LinkLabel(_) => WidgetKind::LinkLabel,
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(_) => WidgetKind::ListView,
+            #[cfg(feature = "widgets-data")]
             NativeWidget::TreeView(_) => WidgetKind::TreeView,
             NativeWidget::FileChooserDialog(_) => WidgetKind::FileChooserDialog,
             NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
@@ -2663,7 +2690,9 @@ impl NativeWidget {
             NativeWidget::MultiSelect(_) => WidgetKind::MultiSelect,
             #[cfg(feature = "widgets-range")]
             NativeWidget::ProgressBar(_) => WidgetKind::ProgressBar,
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(_) => WidgetKind::DataList,
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::Canvas(_) => WidgetKind::Canvas,
@@ -2701,9 +2730,11 @@ impl NativeWidget {
             NativeWidget::Image(value) => value.upcast_ref(),
             NativeWidget::DatePicker(value) => value.button.upcast_ref(),
             NativeWidget::LinkLabel(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(value) | NativeWidget::TreeView(value) if value.scrolling => {
                 value.scroller.upcast_ref()
             }
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(value) | NativeWidget::TreeView(value) => {
                 value.list.upcast_ref()
             }
@@ -2725,8 +2756,11 @@ impl NativeWidget {
             NativeWidget::MultiSelect(value) => value.upcast_ref(),
             #[cfg(feature = "widgets-range")]
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(value) if value.scrolling => value.scroller.upcast_ref(),
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(value) => value.list.upcast_ref(),
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataGrid(value) => value.area.upcast_ref(),
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::Canvas(value) => value.upcast_ref(),
@@ -2739,6 +2773,7 @@ impl NativeWidget {
     /// list's show/hide state into the wrap.
     fn row_list_scroller(&self) -> Option<&gtk::ScrolledWindow> {
         match self {
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(list)
             | NativeWidget::TreeView(list)
             | NativeWidget::DataList(list) => Some(&list.scroller),
@@ -2748,6 +2783,7 @@ impl NativeWidget {
 
     fn list_box(&self) -> Option<&gtk::ListBox> {
         match self {
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(list)
             | NativeWidget::TreeView(list)
             | NativeWidget::DataList(list) => Some(&list.list),
@@ -3445,6 +3481,7 @@ impl GtkBackend {
         })
     }
 
+    #[cfg(feature = "widgets-data")]
     fn enable_data_list_scrolling(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(
             NativeWidget::DataList(data_list)
@@ -3543,6 +3580,11 @@ impl GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         data_list.scrolling = true;
+        Ok(())
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn enable_data_list_scrolling(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Ok(())
     }
 
@@ -6009,6 +6051,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::LinkLabel(link)
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
@@ -6056,6 +6099,7 @@ impl Backend for GtkBackend {
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
                 NativeWidget::ListView(NativeDataList::unscrolled(list))
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
@@ -6482,6 +6526,7 @@ impl Backend for GtkBackend {
                 }
                 NativeWidget::ProgressBar(progress_bar)
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
@@ -6508,6 +6553,7 @@ impl Backend for GtkBackend {
                     scrolling: false,
                 })
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
                 area.set_focusable(true);
@@ -8066,12 +8112,15 @@ impl Backend for GtkBackend {
             | NativeWidget::SplitPane(_)
             | NativeWidget::Separator(_)
             | NativeWidget::Tabs(_)
-            | NativeWidget::ListView(_)
-            | NativeWidget::TreeView(_)
-            | NativeWidget::DataList(_)
-            | NativeWidget::DataGrid(_)
             | NativeWidget::Toolbar(_)
             | NativeWidget::Calendar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            #[cfg(feature = "widgets-data")]
+            NativeWidget::ListView(_)
+            | NativeWidget::TreeView(_)
+            | NativeWidget::DataList(_)
+            | NativeWidget::DataGrid(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-range")]
@@ -8477,12 +8526,14 @@ impl Backend for GtkBackend {
                 self.without_echo(|| combo_box.set_selected(index as u32));
                 Ok(())
             }
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(data_list) => {
                 if let Some(row) = data_list.list.row_at_index(index as i32) {
                     data_list.list.select_row(Some(&row));
                 }
                 Ok(())
             }
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(NativeDataList { list, .. })
             | NativeWidget::TreeView(NativeDataList { list, .. }) => {
                 if let Some(row) = list.row_at_index(index as i32) {
@@ -8526,6 +8577,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -8534,6 +8586,7 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::SelectedIndices)?;
 
         match widget {
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(data_list) => {
                 let list = &data_list.list;
                 self.without_echo(|| {
@@ -8549,6 +8602,7 @@ impl Backend for GtkBackend {
                 });
                 Ok(())
             }
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(NativeDataList { list, .. })
             | NativeWidget::TreeView(NativeDataList { list, .. }) => {
                 self.without_echo(|| {
@@ -8581,6 +8635,11 @@ impl Backend for GtkBackend {
             }
             _ => Err(GuiError::UnsupportedWidget("set_selected_indices")),
         }
+    }
+
+    #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
+    fn set_selected_indices(&mut self, _widget_id: WidgetId, _indices: &[usize]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_selected_indices"))
     }
 
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
@@ -9389,6 +9448,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -9402,7 +9462,9 @@ impl Backend for GtkBackend {
             .then(|| (Rc::clone(&self.events), widget_id));
 
         let list = match widget {
+            #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(data_list) => &data_list.list,
+            #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(data_list) => &data_list.list,
             #[cfg(feature = "widgets-choice")]
             NativeWidget::MultiSelect(list) => list,
@@ -9429,6 +9491,12 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
+    fn set_data_list_items(&mut self, _widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_list_items"))
+    }
+
+    #[cfg(feature = "widgets-data")]
     fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -9484,6 +9552,12 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_list_columns(&mut self, _widget_id: WidgetId, _columns: &[ColumnSpec]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_list_columns"))
+    }
+
+    #[cfg(feature = "widgets-data")]
     fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -9516,6 +9590,11 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_list_rows(&mut self, _widget_id: WidgetId, _rows: &[Vec<String>]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_list_rows"))
+    }
+
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -9526,14 +9605,16 @@ impl Backend for GtkBackend {
         if let Some(list) = widget.list_box() {
             list.unselect_all();
             Ok(())
-        } else if let NativeWidget::DataGrid(grid) = widget {
-            grid.selection.borrow_mut().clear();
-            grid.selection_gesture
-                .borrow_mut()
-                .reset(&grid.selection.borrow());
-            grid.area.queue_draw();
-            Ok(())
         } else {
+            #[cfg(feature = "widgets-data")]
+            if let NativeWidget::DataGrid(grid) = widget {
+                grid.selection.borrow_mut().clear();
+                grid.selection_gesture
+                    .borrow_mut()
+                    .reset(&grid.selection.borrow());
+                grid.area.queue_draw();
+                return Ok(());
+            }
             Err(GuiError::UnsupportedWidget("clear_selection"))
         }
     }
@@ -9545,9 +9626,11 @@ impl Backend for GtkBackend {
 
         if let Some(list) = widget.list_box() {
             Ok(list_visible_anchor(list))
-        } else if let NativeWidget::DataGrid(grid) = widget {
-            Ok(grid_visible_anchor(grid))
         } else {
+            #[cfg(feature = "widgets-data")]
+            if let NativeWidget::DataGrid(grid) = widget {
+                return Ok(grid_visible_anchor(grid));
+            }
             Ok(None)
         }
     }
@@ -9560,10 +9643,12 @@ impl Backend for GtkBackend {
         if let Some(list) = widget.list_box() {
             scroll_list_to_row(list, index);
             Ok(())
-        } else if let NativeWidget::DataGrid(grid) = widget {
-            scroll_grid_to_row(grid, index);
-            Ok(())
         } else {
+            #[cfg(feature = "widgets-data")]
+            if let NativeWidget::DataGrid(grid) = widget {
+                scroll_grid_to_row(grid, index);
+                return Ok(());
+            }
             Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
         }
     }
@@ -9574,14 +9659,20 @@ impl Backend for GtkBackend {
         };
         let visible = if let Some(list) = widget.list_box() {
             list_rows_end_visible(list)
-        } else if let NativeWidget::DataGrid(grid) = widget {
-            grid_rows_end_visible(grid)
         } else {
+            #[cfg(feature = "widgets-data")]
+            if let NativeWidget::DataGrid(grid) = widget {
+                grid_rows_end_visible(grid)
+            } else {
+                return Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()));
+            }
+            #[cfg(not(feature = "widgets-data"))]
             return Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()));
         };
         visible.ok_or_else(|| GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
 
+    #[cfg(feature = "widgets-data")]
     fn apply_row_delta(
         &mut self,
         widget_id: WidgetId,
@@ -9705,6 +9796,16 @@ impl Backend for GtkBackend {
         }
     }
 
+    #[cfg(not(feature = "widgets-data"))]
+    fn apply_row_delta(
+        &mut self,
+        _widget_id: WidgetId,
+        _ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("apply_row_delta"))
+    }
+
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -9739,6 +9840,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
@@ -9769,6 +9871,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_row_height(
         &mut self,
         widget_id: WidgetId,
@@ -9786,6 +9889,7 @@ impl Backend for GtkBackend {
         ))
     }
 
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
@@ -9800,6 +9904,7 @@ impl Backend for GtkBackend {
         ))
     }
 
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_frozen_panes(
         &mut self,
         widget_id: WidgetId,
@@ -9823,6 +9928,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_selection(
         &mut self,
         widget_id: WidgetId,
@@ -9851,6 +9957,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-data")]
     fn set_tree_items(
         &mut self,
         widget_id: WidgetId,
@@ -9872,6 +9979,72 @@ impl Backend for GtkBackend {
             return Ok(());
         }
 
+        Err(GuiError::UnsupportedWidget("set_tree_items"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_rows(
+        &mut self,
+        _widget_id: WidgetId,
+        _rows: std::sync::Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_model(
+        &mut self,
+        _widget_id: WidgetId,
+        _model: Box<dyn native_gui_core::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_row_height(
+        &mut self,
+        _widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_col_width(
+        &mut self,
+        _widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        _widget_id: WidgetId,
+        _rows: usize,
+        _cols: usize,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_selection(
+        &mut self,
+        _widget_id: WidgetId,
+        _selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_tree_items(
+        &mut self,
+        _widget_id: WidgetId,
+        _items: &[native_gui_core::TreeItem],
+    ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("set_tree_items"))
     }
 

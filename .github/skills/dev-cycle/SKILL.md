@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review` (including cross-platform visual comparison and glitch vs platform-difference triage), backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review` (including cross-platform visual comparison and glitch vs platform-difference triage), backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
@@ -73,7 +73,7 @@ The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle 
 1. **Host + matrix.** Load `test-matrix`; detect the OS and run the runnable cells (Mock L0–L2 everywhere; native cells for this host). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise. On macOS also follow `macos-verify` for the cross-target check.
 2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, revert, restore, or clean it (see *Git discipline*).
 3. **Backlog health.** `python scripts/check_backlog.py` must report 0 issues. Record open/claimed counts and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
-4. **Repo checkers (baseline).** `python scripts/check_corruption.py`, `python scripts/check_content_shrink.py`, `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/check_book.py`, `python scripts/update_screenshot_gallery.py --verify`. A corruption finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
+4. **Repo checkers (baseline).** `python scripts/check_corruption.py`, `python scripts/check_content_shrink.py`, `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/update_screenshot_gallery.py --verify`. A corruption finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
 5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
 6. Write the cycle section with inputs and `Phase 0 done`.
 
@@ -86,7 +86,7 @@ An agent file write can silently replace a file's body with a "summary" that pro
 1. **Detect signatures.** `python scripts/check_corruption.py` — fails on placeholder signatures in tracked text files (a bracketed promise that the full original content survives, an ellipsis-only `// ...` comment, a claim that previous rows were retained, an assertion that nothing was lost), and on ellipsis placeholder comments left in Rust source. A finding is a **P0**: stop, do not gate, repair first.
 2. **Detect content mass.** `python scripts/check_content_shrink.py` — catches what signatures cannot: a commit that deletes most of a file and replaces it with ordinary-looking prose. It scans the newest commit (or `--scan-last N`) for tracked text files that lost more than half their lines with no rename and no matching rewrite while still present in the tree; already-triaged history is reported as `known` from `scripts/content-shrink-allowlist.txt`. A new finding is a **P0**, same repair path. The manual sweep is equivalent: `git log --numstat --format='%h %s' -40`, flagging any file that shrank by more than half with no matching rewrite — especially `.rs`, `.md`, `.json`. Commit messages lie ("normalize line endings", "reorganize book"), so trust the numbers, not the subject; and note that a shallow clone makes the script's scan vacuous (CI sets `fetch-depth: 0`).
 3. **Contain.** `python scripts/recover_worktree.py --auto --dry-run` prints the plan - each damaged path, the healthy revision it would come from, and the line delta - and writes nothing; drop `--dry-run` to perform the repair. It resolves the source revision itself, skips paths whose only finding is allow-listed, and re-runs both guards afterwards. Pin a source explicitly with `--from <rev> <path>...`. The manual recipe is step 4, and is what the tool automates.
-4. **Repair without git writes.** Read the good bytes from the revision that predates the corrupting commit - never the corrupting commit, never HEAD - with a read-only command (for example `git show <corrupting_commit>^:<path>`), and write the file back through the normal file-write path. Never `git restore`, `git checkout`, or `git reset` (see *Git discipline*). Confirm the restored file is the real content (line count, `cargo check`, and the checker that owns it — `check_book.py`, `check_claims.py`, `check_backlog.py`), then record the corrupting commit and the source revision in the cycle section. Beware the shell: inside `cmd /c "..."` a `^` in `9c14dea^:path` is an escape character and silently resolves to the corrupting commit instead of its parent - resolve the parent with `git rev-parse <commit>~1` first.
+4. **Repair without git writes.** Read the good bytes from the revision that predates the corrupting commit - never the corrupting commit, never HEAD - with a read-only command (for example `git show <corrupting_commit>^:<path>`), and write the file back through the normal file-write path. Never `git restore`, `git checkout`, or `git reset` (see *Git discipline*). Confirm the restored file is the real content (line count, `cargo check`, and the checker that owns it — `check_claims.py`, `check_backlog.py`), then record the corrupting commit and the source revision in the cycle section. Beware the shell: inside `cmd /c "..."` a `^` in `9c14dea^:path` is an escape character and silently resolves to the corrupting commit instead of its parent - resolve the parent with `git rev-parse <commit>~1` first.
 5. **Re-verify.** Re-run the guard plus the phase's other checkers; only then resume the cycle.
 
 ### Concurrent destructive writers (live containment)
@@ -151,7 +151,6 @@ While the dispatchable set is non-empty and no stop condition fires:
 1. Load `dispatch-wave` with explicit **`single-batch` mode** and run one bounded wave over the current dispatchable set. Standalone `dispatch-wave` defaults to a rolling drain; this caller deliberately retains its wave cap, stall accounting, and repo-wide gate between batches. Its preconditions, disjoint-scope lane design, per-lane briefs, and claim-verified dispatch still apply. Route rows to the specialist skill inside each lane brief:
    - new widget or widget parity → `add-widget`
    - Cocoa/AppKit backend → `cocoa-backend` (+ `macos-verify` for checks)
-   - book or user-visible doc change → `book-update`
    - capture or visual re-verification → `gallery-review` conventions; captures stay serialized across lanes
 2. Wait for every lane to finish or release its rows. Do not start the next wave while any lane row is still `claimed` by a live session. **Wait productively, never blindly** (see *Time discipline* below).
 3. Run the **between-wave gate** (Phase 6) before computing the next dispatchable set.
@@ -168,7 +167,7 @@ The coordinator's wall-clock time is the scarcest resource in a cycle. Idle bloc
   - run the Phase 6 gate incrementally on rows already `done`;
   - draft the next wave's lane briefs and dependency splits;
   - review finished lanes' diffs (`git diff -- <lane scope>`);
-  - stage `CHANGELOG.md` and book notes for closed rows;
+  - stage `CHANGELOG.md` notes for closed rows;
   - triage rows filed mid-cycle.
 - **Prefer notifications to polling.** If the harness delivers completion notifications for sessions or background shells, start long commands (tests, captures) as background/async and continue working. Re-check the backlog only when you run out of independent work.
 - **Bounded patience.** For claim confirmation, check at about 2 min and about 4 min. Follow up with silent lanes using a reworded prompt; launch a replacement only after the old owner confirms it has stopped, as required by `dispatch-wave`. Do not wait out a lane's whole runtime in one call.
@@ -182,7 +181,7 @@ Every wave must leave the tree green before the next one starts.
 - `python scripts/check_backlog.py`, `python scripts/check_mojibake.py`, `python scripts/check_corruption.py`, `python scripts/check_content_shrink.py`, `git diff --check`.
 - **Corruption guards**: `check_corruption.py` and `check_content_shrink.py` must both be clean; a finding from either is a **P0** — restore from the pre-corruption revision (`python scripts/recover_worktree.py --auto` performs that restore mechanically), never patch the stub.
 - **Clean working tree**: `git status` must be clean; no stray uncommitted files or dirty modifications from finished or aborted lanes.
-- If the wave touched docs/book/claims/examples: `check_book.py`, `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
+- If the wave touched docs/claims/examples: `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
 - If the wave touched captures: `update_screenshot_gallery.py --verify`.
 - **Per-row acceptance** ([`docs/guides/agent-verification-contract.md`](../../../docs/guides/agent-verification-contract.md)):
   - every row closed in the wave ran its owning target (`cargo test -p native-gui-examples --examples` when examples changed);
@@ -249,8 +248,8 @@ actually touched, not another architecture defense or screenshot review.
 
 ## Phase 8 — Re-capture and closeout
 
-1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity. View each frame at actual size. Re-read every book caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
-2. **Book.** Load `book-update`: update chapters that own changed files (`book/meta/SOURCES.md`), refresh `book/meta/OUTLINE.md`, append a polish-log pass; `python scripts/check_book.py`.
+1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity. View each frame at actual size. Re-read every documentation caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
+2. **Book & external docs.** If user-visible changes affect *The Native Contract*, track or apply changes in `../the-native-contract`.
 3. **Claims.** Add or update `docs/quality/claim-evidence-ledger.md` rows for any support/parity claim that changed; `python scripts/check_claims.py`.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
 5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
@@ -308,7 +307,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Phase 10 ran: every recorded blocker was classified, the resolvable and stale ones were fixed with dated evidence, and each remaining blocker names its class and closing host/CI lane (or the report states explicitly that nothing is blocked).
 - [ ] No row claimed by another live session was edited while fixing blockers.
-- [ ] Book, claims ledger, changelog, and status docs synchronized; all checkers green.
+- [ ] Claims ledger, changelog, and status docs synchronized; all checkers green.
 - [ ] Every requested iteration ran its own Phase 0 preflight (including the corruption guard), and the run advanced only after a normal single-iteration stop — or stopped early with a recorded blocker / "no further work".
 - [ ] The cycle committed nothing and ran no destructive git command; `git status` shows only the cycle's intended changes, with no dirty editor buffers or debris (see *Git discipline*).
 
@@ -319,4 +318,4 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - `dispatch-wave` — Phase 5 wave mechanics.
 - `test-matrix`, `macos-verify` — Phase 0 baseline, Phase 6 gates, and Phase 7 fix verification.
 - `pen-test` — Phase 7 security hardening pass over the changed surfaces.
-- `add-widget`, `cocoa-backend`, `book-update` — routed from lane briefs.
+- `add-widget`, `cocoa-backend` — routed from lane briefs.

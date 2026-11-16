@@ -21,7 +21,7 @@ maintainer should expect from a cycle and how to steer it.
 | 5. Waves | Run concurrent agent lanes with disjoint file scopes; each lane claims its rows first | `dispatch-wave` | Closed rows |
 | 6. Gate | Re-verify between waves; a regression becomes a P0 row at the head of the next wave | `test-matrix` | Green tree |
 | 7. Bug hunt | Independently inspect cycle changes after the wave loop; claim and fix actionable regressions, add tests, and verify | Backlog + `test-matrix` | Fixed findings or explicitly gated/open rows |
-| 8. Closeout | Re-capture changed examples; update `CHANGELOG.md`, the book, claims and README | `book-update` | Docs in sync |
+| 8. Closeout | Re-capture changed examples; update `CHANGELOG.md`, claims and README | — | Docs in sync |
 | 9. Re-examination | Optional short re-examination of the P0/P1 findings this cycle closed | `phd-review` | Confirmed fixes, or re-opened rows |
 | 10. Fix blockers | Classify every recorded blocker as resolvable, stale, host/CI-gated or external; fix the fixable ones one at a time under the claim protocol and report the residue | backlog + `test-matrix` | Dated blocker-audit notes; each remaining blocker with its closing host/CI lane |
 | Report | The final report, including what the blocker pass fixed and what remains | — | Summary to the user |
@@ -94,7 +94,6 @@ between-wave gates, wave cap, and stall limit remain effective.
 - [`phd-review`](../../.agents/skills/phd-review/SKILL.md),
   [`gallery-review`](../../.github/skills/gallery-review/SKILL.md),
   [`dispatch-wave`](../../.github/skills/dispatch-wave/SKILL.md),
-  [`test-matrix`](../../.github/skills/test-matrix/SKILL.md),
-  [`book-update`](../../.github/skills/book-update/SKILL.md)
+  [`test-matrix`](../../.github/skills/test-matrix/SKILL.md)
 - [Testing matrix](../quality/testing-matrix.md) and the
   [screenshot gallery](../screenshot-gallery.md)

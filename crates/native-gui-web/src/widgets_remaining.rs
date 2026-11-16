@@ -74,6 +74,7 @@ pub(crate) struct DataGridState {
     pub(crate) selection: Vec<(usize, usize)>,
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 impl DataGridState {
     pub(crate) fn from_spec(spec: &WidgetSpec) -> Self {
         Self {
@@ -116,12 +117,14 @@ pub(crate) fn create_widget(
     spec: &WidgetSpec,
 ) -> GuiResult<web_sys::HtmlElement> {
     match spec.kind {
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataGrid => {
             backend
                 .data_grids
                 .insert(spec.id, DataGridState::from_spec(spec));
             create_data_grid(document, spec)
         }
+        #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView => {
             backend.tree_items.insert(spec.id, spec.tree_items.clone());
             create_tree_view(document, spec)
@@ -265,6 +268,7 @@ fn css_hex(color: Color) -> String {
 // DataGrid
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn create_data_grid(
     document: &web_sys::Document,
     spec: &WidgetSpec,
@@ -288,6 +292,7 @@ fn create_data_grid(
 /// Called at creation and after every grid setter so the DOM stays in step
 /// with the shared `WidgetSpec`. No-op except on the browser target because
 /// the caller only invokes it with a live DOM element.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 pub(crate) fn render_data_grid(
     document: &web_sys::Document,
     table: &web_sys::HtmlElement,
@@ -394,6 +399,7 @@ pub(crate) fn render_data_grid(
 // TreeView
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn create_tree_view(
     document: &web_sys::Document,
     spec: &WidgetSpec,
@@ -414,6 +420,7 @@ fn create_tree_view(
 }
 
 /// Rebuilds the nested ARIA tree for a `TreeView` (B-1213).
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 pub(crate) fn render_tree_view(
     document: &web_sys::Document,
     root: &web_sys::HtmlElement,
@@ -434,6 +441,7 @@ pub(crate) fn render_tree_view(
     Ok(())
 }
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn append_tree_items(
     document: &web_sys::Document,
     parent: &web_sys::HtmlElement,

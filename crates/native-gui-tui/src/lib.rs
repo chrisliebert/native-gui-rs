@@ -150,8 +150,10 @@ impl TuiTrayPlaceholder {
 }
 
 /// A virtual data-grid model retained for rendering.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 pub(crate) struct RetainedDataGridModel(Box<dyn DataGridModel>);
 
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 impl RetainedDataGridModel {
     pub(crate) fn row_count(&self) -> usize {
         self.0.row_count()
@@ -309,17 +311,26 @@ impl TuiBackend {
                 if matches!(spec.kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
                     return true;
                 }
-                matches!(
+                if matches!(
                     spec.kind,
                     WidgetKind::Button
                         | WidgetKind::TextInput
                         | WidgetKind::TextArea
                         | WidgetKind::LinkLabel
-                        | WidgetKind::DataGrid
+                ) {
+                    return true;
+                }
+                #[cfg(feature = "widgets-data")]
+                if matches!(
+                    spec.kind,
+                    WidgetKind::DataGrid
                         | WidgetKind::DataList
                         | WidgetKind::ListView
                         | WidgetKind::TreeView
-                )
+                ) {
+                    return true;
+                }
+                false
             });
             if is_focusable && spec.kind != WidgetKind::Window && spec.kind != WidgetKind::Container {
                 focusable.push(id);
@@ -620,6 +631,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
+                        #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
@@ -738,6 +750,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
+                        #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
@@ -819,6 +832,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             spec.selected_index = Some(0);
                             let text = spec.data_list_items.first().cloned()
@@ -891,6 +905,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
+                        #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
@@ -944,6 +959,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
@@ -1009,6 +1025,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             let count = if !spec.data_list_items.is_empty() {
                                 spec.data_list_items.len()
@@ -2632,9 +2649,12 @@ mod tests {
     use native_gui_core::Ui;
     #[cfg(feature = "widgets-canvas")]
     use native_gui_core::{CanvasPrimitive, CanvasScene};
+    #[cfg(feature = "widgets-data")]
+    use native_gui_core::ColumnSpec;
     use native_gui_core::{
-        ColumnSpec, FontDescriptor, MenuId, MenuItemId, Rgba, TextStyle, ThemeMode, ToolId,
+        FontDescriptor, MenuId, MenuItemId, Rgba, TextStyle, ThemeMode, ToolId,
     };
+    #[cfg(feature = "widgets-data")]
     use std::sync::Arc;
 
     const WINDOW: WidgetId = WidgetId(1);
@@ -2973,7 +2993,9 @@ mod tests {
             WidgetKind::DatePicker,
             WidgetKind::ColorDialog,
             WidgetKind::FontDialog,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
             WidgetKind::Calendar,
             WidgetKind::Toolbar,
@@ -3009,6 +3031,7 @@ mod tests {
         assert!(!text.contains("[degraded capability placeholder]"), "must not have degraded banner:\n{text}");
     }
 
+    #[cfg(feature = "widgets-data")]
     #[test]
     fn data_grid_virtual_model_rows_render() {
         let mut backend = catalog_backend(WidgetKind::DataGrid);
@@ -3068,8 +3091,10 @@ mod tests {
         assert!(backend.capture_widget_rgba(WidgetId(3)).is_ok());
     }
 
+    #[cfg(feature = "widgets-data")]
     struct TestGridModel;
 
+    #[cfg(feature = "widgets-data")]
     impl DataGridModel for TestGridModel {
         fn row_count(&self) -> usize {
             2
@@ -3133,10 +3158,12 @@ mod tests {
                 spec.text = Some("Docs".to_owned());
                 spec.link_url = Some("https://example.com".to_owned());
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => {
                 spec.list_columns = vec![ColumnSpec::new("Name"), ColumnSpec::new("Age")];
                 spec.list_rows = vec![vec!["Alice".to_owned(), "42".to_owned()]];
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => {
                 spec.tree_items = vec![native_gui_core::TreeItem::new("Root")
                     .with_child(native_gui_core::TreeItem::new("Child"))];
@@ -3168,6 +3195,7 @@ mod tests {
                 spec.value = Some(50);
                 spec.range = Some((0, 100));
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList => {
                 spec.data_list_items = vec!["Alpha".to_owned(), "Beta".to_owned()];
             }
@@ -3175,6 +3203,7 @@ mod tests {
             WidgetKind::MultiSelect => {
                 spec.data_list_items = vec!["Alpha".to_owned(), "Beta".to_owned()];
             }
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => {
                 spec.data_grid_rows = Arc::new(vec![
                     vec!["Alice".to_owned(), "42".to_owned()],
@@ -3267,7 +3296,9 @@ mod tests {
             WidgetKind::Image => "icon.png",
             WidgetKind::DatePicker => "2026-10-18",
             WidgetKind::LinkLabel => "https://example.com",
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => "Alice",
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => "Root",
             WidgetKind::SplitPane => "left pane",
             WidgetKind::FileChooserDialog => "FileChooserDialog",
@@ -3284,7 +3315,9 @@ mod tests {
             WidgetKind::ComboBox => "Choice",
             #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => "50%",
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList => "Alpha",
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => "Alice",
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => "canvas text",
@@ -3458,28 +3491,31 @@ mod tests {
             "ComboBox text must show Option A: {text}"
         );
 
-        // 2. TreeView displays text fallback hierarchy
-        let mut ui = Ui::new(TuiBackend::default());
-        let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
-        let container = ui.create(WidgetKind::Container, None).unwrap();
-        let tree = ui
-            .create(WidgetKind::TreeView, Some("Root\n  Child A\n  Child B"))
-            .unwrap();
-        ui.attach(window, container).unwrap();
-        ui.attach(container, tree).unwrap();
-        ui.set_layout_root(window).unwrap();
-        ui.show(window).unwrap();
-        ui.compute_layout_if_dirty();
-        let text = ui.backend_mut().render().text();
-        assert!(text.contains("Root"), "TreeView must contain Root: {text}");
-        assert!(
-            text.contains("Child A"),
-            "TreeView must contain Child A: {text}"
-        );
-        assert!(
-            text.contains("Child B"),
-            "TreeView must contain Child B: {text}"
-        );
+        #[cfg(feature = "widgets-data")]
+        {
+            // 2. TreeView displays text fallback hierarchy
+            let mut ui = Ui::new(TuiBackend::default());
+            let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+            let container = ui.create(WidgetKind::Container, None).unwrap();
+            let tree = ui
+                .create(WidgetKind::TreeView, Some("Root\n  Child A\n  Child B"))
+                .unwrap();
+            ui.attach(window, container).unwrap();
+            ui.attach(container, tree).unwrap();
+            ui.set_layout_root(window).unwrap();
+            ui.show(window).unwrap();
+            ui.compute_layout_if_dirty();
+            let text = ui.backend_mut().render().text();
+            assert!(text.contains("Root"), "TreeView must contain Root: {text}");
+            assert!(
+                text.contains("Child A"),
+                "TreeView must contain Child A: {text}"
+            );
+            assert!(
+                text.contains("Child B"),
+                "TreeView must contain Child B: {text}"
+            );
+        }
 
         // 3. Tabs displays active page content
         let mut ui = Ui::new(TuiBackend::default());

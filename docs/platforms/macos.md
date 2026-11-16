@@ -303,7 +303,6 @@ From a fresh checkout or a clean worktree:
 ```bash
 git status --short
 python scripts/check_backlog.py
-python scripts/check_book.py
 cargo test
 cargo check --examples
 ```

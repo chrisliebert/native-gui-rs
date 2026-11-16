@@ -69,7 +69,7 @@ PRIVATE_MOVES = (
     ("scripts/analyze_audiobook_test.py", "private/scripts/analyze_audiobook_test.py"),
 )
 
-LAB_ONLY_SKILLS = ("phd-review", "dev-cycle", "dispatch-wave", "gallery-review", "book-update", "go-live")
+LAB_ONLY_SKILLS = ("phd-review", "dev-cycle", "dispatch-wave", "gallery-review", "go-live")
 
 # Paths that are lab-only regardless of phase (used when no export map exists yet).
 LAB_ONLY_PREFIXES = (

@@ -43,7 +43,9 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Image => image::draw_image(painter, spec, rect),
         WidgetKind::DatePicker => pickers::draw_date_picker(painter, spec, rect),
         WidgetKind::LinkLabel => text::draw_link_label(painter, spec, rect),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::ListView => data::draw_list_view(painter, spec, rect),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView => data::draw_tree_view(painter, spec, rect),
         WidgetKind::SplitPane => chrome::draw_split_pane(painter, spec, rect),
         WidgetKind::FileChooserDialog => pickers::draw_file_chooser(painter, spec, rect),
@@ -60,9 +62,11 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::ComboBox => choice::draw_combo_box(painter, spec, rect),
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => range::draw_progress_bar(painter, spec, rect),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataList => data::draw_data_list(painter, spec, rect),
         #[cfg(feature = "widgets-choice")]
         WidgetKind::MultiSelect => data::draw_data_list(painter, spec, rect),
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
@@ -98,7 +102,9 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Image => "Image",
         WidgetKind::DatePicker => "DatePicker",
         WidgetKind::LinkLabel => "LinkLabel",
+        #[cfg(feature = "widgets-data")]
         WidgetKind::ListView => "ListView",
+        #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView => "TreeView",
         WidgetKind::SplitPane => "SplitPane",
         WidgetKind::FileChooserDialog => "FileChooserDialog",
@@ -115,9 +121,11 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::ComboBox => "ComboBox",
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => "ProgressBar",
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataList => "DataList",
         #[cfg(feature = "widgets-choice")]
         WidgetKind::MultiSelect => "MultiSelect",
+        #[cfg(feature = "widgets-data")]
         WidgetKind::DataGrid => "DataGrid",
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => "Canvas",
