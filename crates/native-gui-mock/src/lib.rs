@@ -537,7 +537,7 @@ impl MockBackend {
 
     /// The deterministic natural size Mock reports for `spec` when
     /// [`MockBackend::natural_sizes`] is on: 8 px per character of text plus
-    /// chrome, and fixed sizes for editors, lists and canvases. Containers
+    /// window decorations, and fixed sizes for editors, lists and canvases. Containers
     /// and windows report `None` (they are measured from their children).
     pub fn mock_natural_size(spec: &WidgetSpec) -> Option<(i32, i32)> {
         let chars = spec

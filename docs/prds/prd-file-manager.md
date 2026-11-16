@@ -146,7 +146,7 @@ There is no authentication model; the application inherits the operating system 
 
 ### 5.4 UI/UX highlights
 
-- Genuine native fidelity: real GTK4 and Win32 controls, menus, dialogs, and icons, with no custom-drawn chrome.
+- Genuine native fidelity: real GTK4 and Win32 controls, menus, dialogs, and icons, with no custom-drawn decorations.
 - Keyboard-first: shortcuts for open, refresh, rename, delete, copy, cut, paste, new folder, and new tab.
 - Sleek defaults with zero configuration: native theme, native fonts, and a split-pane layout that adapts to the window.
 - Continuous feedback: progress bars for copy and search, a live status bar, and clear empty and error states.

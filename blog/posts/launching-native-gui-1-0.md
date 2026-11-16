@@ -10,7 +10,7 @@ Today we are excited to launch **Native GUI 1.0.0** on [crates.io](https://crate
 
 Native GUI gives Rust desktop applications one clean, expressive widget and event API that compiles directly to genuine host operating system controls: **Win32** on Windows, **GTK4** on Linux, and **Cocoa/AppKit** on macOS, alongside **Web** (DOM), **TUI** (terminal cells), and a headless **Mock** backend for deterministic testing.
 
-There is a particular kind of desktop application that feels instantly right. Its menus behave like native menus. Its text inputs select, drag, and handle text the way the operating system taught you to expect. Its dialogs, lists, keyboard shortcuts, resize behavior, and window chrome do not feel like a website dressed up in a desktop costume.
+There is a particular kind of desktop application that feels instantly right. Its menus behave like native menus. Its text inputs select, drag, and handle text the way the operating system taught you to expect. Its dialogs, lists, keyboard shortcuts, resize behavior, and window decorations do not feel like a website dressed up in a desktop costume.
 
 That feeling is what Native GUI is built to deliver.
 
@@ -77,9 +77,9 @@ With Mock, a file manager can test navigation, selection, and copy/move behavior
 
 Native GUI is evidenced visually. Here is a tour through controls and compositions captured across native platform runners:
 
-![Real native desktop window chrome and controls](../../docs/screenshots/blog/native-window.png)
+![Real native desktop window decorations and controls](../../docs/screenshots/blog/native-window.png)
 
-*Real desktop windows with native OS chrome, menus, and controls — not a simulated viewport.*
+*Real desktop windows with native OS decorations, menus, and controls — not a simulated viewport.*
 
 ![One shared UI model flowing to native backends](../../docs/screenshots/blog/architecture-diagram.png)
 

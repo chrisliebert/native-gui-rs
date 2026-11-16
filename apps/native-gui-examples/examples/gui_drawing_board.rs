@@ -5,7 +5,7 @@
 //! `Ui::set_canvas_surface`; pointer painting mapped to image pixels; menus,
 //! shortcuts, and a status line. The pixel engine lives in
 //! `examples/common/paint_core.rs` (PA-100) and the command layer — shortcut
-//! map, save decisions, chrome text, refresh policy, close guard — in
+//! map, save decisions, shell text, refresh policy, close guard — in
 //! `examples/common/paint_shell_core.rs` (PA-101e), so this shell stays a
 //! thin renderer; design: `docs/prds/prd-paint-app.md`.
 //!
@@ -239,7 +239,7 @@ fn confirm_save_as<B: Backend>(
     let outcome = paint_shell_core::save_as(doc, input);
     if matches!(&outcome, paint_shell_core::SaveAsOutcome::Saved { .. }) {
         let _ = ui.hide(prompt.window);
-        let (title, _) = paint_shell_core::chrome_texts(doc);
+        let (title, _) = paint_shell_core::shell_texts(doc);
         let _ = ui.set_text(window, &title);
     }
     let _ = ui.set_text(status, &outcome.status_message());
@@ -268,7 +268,7 @@ fn perform_save<B: Backend>(
             }
             match paint_shell_core::save_document(doc, &path) {
                 Ok(()) => {
-                    let (title, _) = paint_shell_core::chrome_texts(doc);
+                    let (title, _) = paint_shell_core::shell_texts(doc);
                     let _ = ui.set_text(window, &title);
                     let _ = ui.set_text(
                         status,
@@ -458,7 +458,7 @@ fn native_main() {
     doc.set_brush_size(3);
 
     // Window and root column.
-    // B-1462: Root column is strictly non-scrolling so window chrome (toolbar and status)
+    // B-1462: Root column is strictly non-scrolling so window decorations (toolbar and status)
     // is never scrolled off-screen when interacting with the canvas.
     let window = ui
         .create(WidgetKind::Window, Some("Drawing Board"))
@@ -780,7 +780,7 @@ fn native_main() {
     // Primary colour the picker was last seeded with, so it re-seeds only
     // when a swatch, the eyedropper, or the picker itself changes it.
     let seeded_primary: std::cell::Cell<Option<[u8; 4]>> = std::cell::Cell::new(None);
-    let sync_chrome = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
+    let sync_shell = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
         let primary = doc.primary();
         let _ = ui.set_background_color(
             current_swatch,
@@ -792,7 +792,7 @@ fn native_main() {
                 seeded_primary.set(Some(primary));
             }
         }
-        let (title, status_text) = paint_shell_core::chrome_texts(doc);
+        let (title, status_text) = paint_shell_core::shell_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
         // B-306: state-dependent menu items grey out instead of looking
@@ -854,7 +854,7 @@ fn native_main() {
         confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &out);
         println!("[gui_paint] self-demo save-as submitted {out}");
     }
-    sync_chrome(&mut ui, &doc);
+    sync_shell(&mut ui, &doc);
 
     // GH-056: intercept close requests so unsaved changes get a confirmation;
     // lanes without interception keep closing directly (typed capability
@@ -924,7 +924,7 @@ fn native_main() {
                         let _ = doc.clear_transparent();
                     }
                     let _ = apply_surface(&mut ui, canvas, &doc);
-                    sync_chrome(&mut ui, &doc);
+                    sync_shell(&mut ui, &doc);
                 }
                 UiEvent::FontSelected {
                     widget_id,
@@ -941,7 +941,7 @@ fn native_main() {
                         Ok(()) => {
                             let _ = ui.hide(extra_prompt.window);
                             let _ = apply_surface(&mut ui, canvas, &doc);
-                            sync_chrome(&mut ui, &doc);
+                            sync_shell(&mut ui, &doc);
                         }
                         Err(e) => {
                             let _ = ui.set_text(status, &e.to_string());
@@ -953,7 +953,7 @@ fn native_main() {
                         Ok(()) => {
                             let _ = ui.hide(extra_prompt.window);
                             let _ = apply_surface(&mut ui, canvas, &doc);
-                            sync_chrome(&mut ui, &doc);
+                            sync_shell(&mut ui, &doc);
                         }
                         Err(e) => {
                             let _ = ui.set_text(status, &e.to_string());
@@ -973,7 +973,7 @@ fn native_main() {
                         match paint_shell_core::image_command(&mut doc, mode, &path) {
                             Ok(()) => {
                                 let _ = apply_surface(&mut ui, canvas, &doc);
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                             Err(e) => {
                                 let _ = ui.set_text(status, &e.to_string());
@@ -1087,7 +1087,7 @@ fn native_main() {
                         match result {
                             Ok(()) => {
                                 let _ = apply_surface(&mut ui, canvas, &doc);
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                             Err(e) => {
                                 let _ = ui.set_text(status, &e.to_string());
@@ -1119,7 +1119,7 @@ fn native_main() {
                             &mut pending_new_canvas_token,
                             &mut pending_open_chooser_token,
                         );
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if widget_id == btn_save {
@@ -1136,7 +1136,7 @@ fn native_main() {
                             &mut pending_new_canvas_token,
                             &mut pending_open_chooser_token,
                         );
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if widget_id == btn_undo {
@@ -1153,7 +1153,7 @@ fn native_main() {
                             &mut pending_new_canvas_token,
                             &mut pending_open_chooser_token,
                         );
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if widget_id == btn_redo {
@@ -1170,7 +1170,7 @@ fn native_main() {
                             &mut pending_new_canvas_token,
                             &mut pending_open_chooser_token,
                         );
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if widget_id == btn_clear {
@@ -1187,7 +1187,7 @@ fn native_main() {
                             &mut pending_new_canvas_token,
                             &mut pending_open_chooser_token,
                         );
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if let Some((_, tool)) = tool_buttons.iter().find(|(id, _)| *id == widget_id) {
@@ -1201,13 +1201,13 @@ fn native_main() {
                     } else if widget_id == current_swatch {
                         let _ = ui.activate(color_picker);
                     }
-                    sync_chrome(&mut ui, &doc);
+                    sync_shell(&mut ui, &doc);
                 }
                 UiEvent::ColorSelected { widget_id, color } if widget_id == color_picker => {
                     // Cancel (`None`) keeps the current primary colour.
                     let choice = color.map(|color| [color.r, color.g, color.b]);
                     if paint_shell_core::apply_color_choice(&mut doc, choice) {
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                     }
                 }
                 UiEvent::SelectionChanged {
@@ -1231,7 +1231,7 @@ fn native_main() {
                 }
                 UiEvent::ValueChanged { widget_id, value } if widget_id == size_spin => {
                     doc.set_brush_size(value.max(1) as u32);
-                    sync_chrome(&mut ui, &doc);
+                    sync_shell(&mut ui, &doc);
                 }
                 UiEvent::PointerDown {
                     widget_id,
@@ -1288,7 +1288,7 @@ fn native_main() {
                         doc.preview_text_drag(x as i32 - sx, y as i32 - sy);
                         doc.finish_text_drag();
                         let _ = apply_surface(&mut ui, canvas, &doc);
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if doc.stroke_active() {
@@ -1296,7 +1296,7 @@ fn native_main() {
                         if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
                             report_surface_error(&mut ui, error);
                         }
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                     }
                 }
                 UiEvent::Char { widget_id, text }
@@ -1305,7 +1305,7 @@ fn native_main() {
                     let committed = text_chars.committed(&text);
                     doc.insert_text_str(&committed);
                     let _ = apply_surface(&mut ui, canvas, &doc);
-                    sync_chrome(&mut ui, &doc);
+                    sync_shell(&mut ui, &doc);
                 }
                 UiEvent::KeyDown {
                     widget_id,
@@ -1367,7 +1367,7 @@ fn native_main() {
                             }
                         }
                         let _ = apply_surface(&mut ui, canvas, &doc);
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                         continue;
                     }
                     if let Some(save) = paint_shell_core::save_key_action(&key, ctrl, shift) {
@@ -1392,16 +1392,16 @@ fn native_main() {
                                 if paint_shell_core::refresh_after_key_action(action) {
                                     let _ = apply_surface(&mut ui, canvas, &doc);
                                 }
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                             Some(KeyAction::SelectTool(tool)) => {
                                 doc.set_tool(tool);
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                             Some(KeyAction::BrushSizeDelta(delta)) => {
                                 let size = paint_shell_core::apply_brush_delta(&mut doc, delta);
                                 let _ = ui.set_value(size_spin, size as i32);
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                             Some(KeyAction::CancelStroke) => {
                                 // GH-059: Esc restores the pre-stroke pixels.
@@ -1413,7 +1413,7 @@ fn native_main() {
                                         let _ = apply_surface(&mut ui, canvas, &doc);
                                     }
                                 }
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                             None => {}
                         }
@@ -1436,7 +1436,7 @@ fn native_main() {
                 } if widget_id == open_chooser => match selected {
                     Some(path) => {
                         if open_document(&mut ui, canvas, status, &mut doc, Path::new(&path)) {
-                            sync_chrome(&mut ui, &doc);
+                            sync_shell(&mut ui, &doc);
                         }
                     }
                     // Chooser cancel must be visible and leave the document
@@ -1452,7 +1452,7 @@ fn native_main() {
                     if confirmed && paint_shell_core::new_transparent_canvas(&mut doc, true).is_ok()
                     {
                         let _ = apply_surface(&mut ui, canvas, &doc);
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                     }
                 }
                 UiEvent::DialogResponse { token, confirmed }
@@ -1464,7 +1464,7 @@ fn native_main() {
                             doc = fresh;
                             let _ = ui.set_min_size(canvas, 800, 600);
                             let _ = apply_surface(&mut ui, canvas, &doc);
-                            sync_chrome(&mut ui, &doc);
+                            sync_shell(&mut ui, &doc);
                         }
                     } else {
                         let _ = ui.set_text(status, "New canvas cancelled; unsaved changes kept");
@@ -1495,7 +1495,7 @@ fn native_main() {
                         pending_close_token.is_some(),
                         &mut pending_drop_open,
                     ) {
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                     }
                 }
                 UiEvent::UrlsDropped { urls, .. } => {
@@ -1509,7 +1509,7 @@ fn native_main() {
                         pending_close_token.is_some(),
                         &mut pending_drop_open,
                     ) {
-                        sync_chrome(&mut ui, &doc);
+                        sync_shell(&mut ui, &doc);
                     }
                 }
                 UiEvent::DialogResponse { token, confirmed }
@@ -1518,7 +1518,7 @@ fn native_main() {
                     if let Some((_, path)) = pending_drop_open.take() {
                         if confirmed {
                             if open_document(&mut ui, canvas, status, &mut doc, &path) {
-                                sync_chrome(&mut ui, &doc);
+                                sync_shell(&mut ui, &doc);
                             }
                         } else {
                             let _ = ui.set_text(status, "Open cancelled; unsaved changes kept");
@@ -1613,7 +1613,7 @@ fn handle_menu(
     } = *menu_items;
     if let Some((_, tool)) = tools.iter().find(|(id, _)| *id == item_id) {
         doc.set_tool(*tool);
-        let (title, status_text) = paint_shell_core::chrome_texts(doc);
+        let (title, status_text) = paint_shell_core::shell_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
         return;
@@ -1676,7 +1676,7 @@ fn handle_menu(
         );
         return;
     }
-    let (title, status_text) = paint_shell_core::chrome_texts(doc);
+    let (title, status_text) = paint_shell_core::shell_texts(doc);
     let _ = ui.set_text(window, &title);
     let _ = ui.set_text(status, &status_text);
 }
@@ -1741,7 +1741,7 @@ fn seed_representative_artwork(doc: &mut PaintDocument) {
 /// document opens the first supported image directly, and a dirty one asks
 /// first through the same unsaved-changes confirmation as closing (the
 /// open waits in `pending` for the `DialogResponse`). Returns whether a
-/// document was opened, so the caller refreshes the chrome only then and
+/// document was opened, so the caller refreshes the shell only then and
 /// status notices stay visible.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

@@ -6,10 +6,10 @@
 # the example window's own rectangle (1x or 2x), so a whole-display grab or a
 # wrong window can never land in docs/screenshots/macos/ again (B-445).
 #
-# Captures are also chrome-validated (B-1006): the example is brought to the
+# Captures are also decoration-validated (B-1006): the example is brought to the
 # front and confirmed to own the key window before the grab, and a capture
 # whose caption buttons came out neutral grey (the inactive-window look) is
-# retried instead of being kept, so committed assets always show active chrome.
+# retried instead of being kept, so committed assets always show active decorations.
 #
 # Every launch is also bounded by the example's own autoclose hook (B-442):
 # the runner exports NATIVE_GUI_<APP>_AUTOCLOSE_MS plus the shared
@@ -49,7 +49,7 @@ SELF_EXIT_WAIT_SECONDS="3"
 # B-1006: how long to keep re-asserting key-window ownership before a capture,
 # and how many attempts a capture gets when the window came out inactive.
 KEY_WINDOW_TIMEOUT="5"
-CHROME_RETRIES="3"
+DECORATION_RETRIES="3"
 # Where the lane stages its own copy of each freshly built example binary.
 CAPTURE_BIN_DIR="${ROOT_DIR}/target/capture-macos/bin"
 declare -a EXAMPLE_FILTERS=()
@@ -402,7 +402,7 @@ capture_matches_window() {
     }'
 }
 
-# B-1006: a window only draws active (coloured) chrome while it is key, and a
+# B-1006: a window only draws active (coloured) decorations while it is key, and a
 # freshly launched example can lose activation to any other app within
 # milliseconds of showing its window. `activate_app` therefore re-asserts
 # frontmost status (System Events first -- the same trust path as the AX window

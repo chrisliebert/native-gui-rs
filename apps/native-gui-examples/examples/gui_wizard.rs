@@ -365,7 +365,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     Ok(ids)
 }
 
-/// Applies the state to the widget tree: page visibility, chrome, and status.
+/// Applies the state to the widget tree: page visibility, controls, and status.
 fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, state: &WizardState) {
     let _ = ui.set_text(ids.title, state.page().title());
     for page in Page::ALL {
@@ -463,7 +463,7 @@ impl<B: Backend> App<B> for WizardApp {
     }
 
     /// One event-loop step; `app::run` hands over `&mut Ui`, so the pages and
-    /// chrome refresh inline.
+    /// shell refresh inline.
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         if matches!(event, UiEvent::WindowClosed { .. }) {
             return Ok(AppFlow::Exit);

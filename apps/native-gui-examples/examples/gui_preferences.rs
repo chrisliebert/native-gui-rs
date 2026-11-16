@@ -413,7 +413,7 @@ impl<B: Backend> App<B> for PreferencesApp {
     }
 
     /// One event-loop step; `app::run` hands over `&mut Ui`, so the controls
-    /// and chrome refresh inline.
+    /// and shell refresh inline.
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         if matches!(event, UiEvent::WindowClosed { .. }) {
             return Ok(AppFlow::Exit);

@@ -1474,7 +1474,7 @@ pub(crate) fn update_font_dialog_data(
 ///
 /// The datalist is a real browser suggestion surface: the input keeps the
 /// full corpus in its `list` attribute and the browser filters it as the user
-/// types. It is not rendered as a custom popup, so no fake widget chrome is
+/// types. It is not rendered as a custom popup, so no fake widget decorations are
 /// created for the capture.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(crate) fn attach_completion_datalist(

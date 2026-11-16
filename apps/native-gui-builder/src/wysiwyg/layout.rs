@@ -17,7 +17,7 @@ pub const RECENTS_HEIGHT_RATIO: f32 = 0.20;
 /// Uniform spacing between list controls in the left column.
 pub const LEFT_COL_GAP: i32 = 6;
 
-/// Default shell vertical chrome heights.
+/// Default shell vertical decoration heights.
 pub const TOOLBAR_HEIGHT: i32 = 36;
 pub const TABS_HEIGHT: i32 = 30;
 pub const STATUS_HEIGHT: i32 = 24;

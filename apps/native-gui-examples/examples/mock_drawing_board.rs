@@ -372,23 +372,23 @@ fn main() {
         &mut failed,
     );
 
-    // 18. Chrome text: title/status track name, tool, and dirty state.
-    let mut chrome = PaintDocument::new(64, 48).expect("chrome doc");
-    let (fresh_title, fresh_status) = paint_shell_core::chrome_texts(&chrome);
-    chrome.set_tool(PaintTool::Rectangle);
-    chrome.set_primary(red());
-    chrome.begin_stroke(6, 6);
-    chrome.stroke_to(20, 20);
-    chrome.end_stroke().expect("chrome stroke");
-    let (dirty_title, dirty_status) = paint_shell_core::chrome_texts(&chrome);
+    // 18. Shell text: title/status track name, tool, and dirty state.
+    let mut shell_doc = PaintDocument::new(64, 48).expect("shell doc");
+    let (fresh_title, fresh_status) = paint_shell_core::shell_texts(&shell_doc);
+    shell_doc.set_tool(PaintTool::Rectangle);
+    shell_doc.set_primary(red());
+    shell_doc.begin_stroke(6, 6);
+    shell_doc.stroke_to(20, 20);
+    shell_doc.end_stroke().expect("stroke");
+    let (dirty_title, dirty_status) = paint_shell_core::shell_texts(&shell_doc);
     check(
-        "chrome text tracks the document name, tool, and dirty marker",
+        "shell text tracks the document name, tool, and dirty marker",
         fresh_title == "Drawing Board — Untitled"
             && fresh_status == "64×48 · Pencil · Untitled · saved"
             && dirty_title == "Drawing Board — Untitled *"
             && dirty_status.ends_with("· modified")
             && dirty_status.contains("Rectangle")
-            && paint_shell_core::status_with_pointer(&chrome, 5, 7).ends_with("pos 5,7"),
+            && paint_shell_core::status_with_pointer(&shell_doc, 5, 7).ends_with("pos 5,7"),
         &mut passed,
         &mut failed,
     );
@@ -396,21 +396,21 @@ fn main() {
     // 19. Save decision and close guard (GH-056): existing path wins, else
     // app-data, else temp; the guard only asks while changes are unsaved.
     let app_data_path =
-        paint_shell_core::save_path(&chrome, Some(std::path::Path::new("/app-data")));
+        paint_shell_core::save_path(&shell_doc, Some(std::path::Path::new("/app-data")));
     let app_data_ok = app_data_path
         == std::path::Path::new("/app-data")
             .join("native-gui")
             .join("paint")
             .join("untitled.png");
     let temp_fallback_ok =
-        paint_shell_core::save_path(&chrome, None).starts_with(std::env::temp_dir());
+        paint_shell_core::save_path(&shell_doc, None).starts_with(std::env::temp_dir());
     let guard_before =
-        paint_shell_core::close_intent(&chrome) == paint_shell_core::CloseIntent::Confirm;
+        paint_shell_core::close_intent(&shell_doc) == paint_shell_core::CloseIntent::Confirm;
     let shell_save = temp_path("shell_save.png");
-    paint_shell_core::save_document(&mut chrome, &shell_save).expect("shell save");
-    let guard_after = paint_shell_core::close_intent(&chrome)
+    paint_shell_core::save_document(&mut shell_doc, &shell_save).expect("shell save");
+    let guard_after = paint_shell_core::close_intent(&shell_doc)
         == paint_shell_core::CloseIntent::Close
-        && paint_shell_core::save_path(&chrome, None) == shell_save;
+        && paint_shell_core::save_path(&shell_doc, None) == shell_save;
     check(
         "save path and close guard follow the GH-056 decisions",
         app_data_ok && temp_fallback_ok && guard_before && guard_after,

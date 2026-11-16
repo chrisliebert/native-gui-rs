@@ -30,7 +30,7 @@ Why frame engineering critique as an academic defense?
    - *Operating Systems & Platform Runtimes:* Event loops, native handle lifetimes (`HWND`, `NSView`, `GtkWidget`), thread affinity, ABI boundaries.
    - *Formal Methods & Concurrency:* Bisimulation relations, invariant calculus, bounded backpressure, affine ownership models (`!Send Ui`, `MainThreadMarker`).
    - *Human-Computer Interaction & Accessibility:* Subpixel rendering, native typographic metrics, accessibility trees (MSAA/IAccessible, NSAccessibility, AT-SPI), platform affordances.
-   - *Native Platform Engineering:* Compound control assembly, window chrome management, direct GPU/Vulkan isolation.
+   - *Native Platform Engineering:* Compound control assembly, window frame management, direct GPU/Vulkan isolation.
 3. **Structured Backlog Remediation:** Critique is only useful if it results in verifiable engineering work. Every committee finding must map to an explicit work order and a new or updated row in `docs/backlog.md`.
 
 ---
@@ -70,7 +70,7 @@ Never conduct an audit purely on theoretical abstractions. Gather empirical grou
 2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `apps/native-gui-examples/tests/dialog_layout_regression.rs`).
 3. **L3:** Native platform test passes (`cargo test --features <backend> --lib`).
 4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/`. Conduct side-by-side cross-platform visual comparisons (Win32 vs GTK4 vs Cocoa). Apply the discriminator from `gallery-review`:
-   - Distinguish **True Platform Differences** (native HIG button styling, system font metrics, window chrome, native control affordances) from **Layout Glitches / Parity Bugs** (clipped text descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets).
+   - Distinguish **True Platform Differences** (native HIG button styling, system font metrics, window decorations, native control affordances) from **Layout Glitches / Parity Bugs** (clipped text descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets).
 
 ### Step 3: Synthesize the Defect Taxonomy
 Group discovered defects into a structured taxonomy:

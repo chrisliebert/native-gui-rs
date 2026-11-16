@@ -13,7 +13,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`), 
 
 ### 1.2 Product summary
 
-This epic delivers a **Paint application** in the spirit of Microsoft Paint: open an existing image, edit it with familiar tools, and save the result — on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widget chrome.
+This epic delivers a **Paint application** in the spirit of Microsoft Paint: open an existing image, edit it with familiar tools, and save the result — on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widget controls.
 
 The product is deliberately **raster-first**: the document is an RGBA8 pixel buffer, exactly like MS Paint's canvas, and every tool mutates pixels through a backend-agnostic engine in `apps/native-gui-examples/examples/common/` (`paint_core.rs`). Rendering and input ride on the library's Canvas program (`docs/design/canvas-api-rfc.md`): the document is displayed as a Canvas image resource and edited through Canvas pointer events, with the image never re-uploaded wholesale during a stroke — only committed changes and damage rectangles are.
 
@@ -54,7 +54,7 @@ The paint app is also the natural consumer and stress case for the drawing API p
 - No gradient tool, airbrush, or pressure sensitivity (touch/pen is B-172's program).
 - No RAW/HEIC decoding; supported formats follow the `image` crate's baseline codecs.
 - No printing/export-to-PDF (B-170's program).
-- No custom-drawn widget chrome: tool buttons, palette, and dialogs are native controls; only the canvas surface renders pixels.
+- No custom-drawn widget controls: tool buttons, palette, and dialogs are native controls; only the canvas surface renders pixels.
 - No macOS-specific work beyond the standard Cocoa parity lanes for the consumed drawing-API rows.
 
 ## 3. User personas
@@ -208,7 +208,7 @@ flowchart LR
 
 - Every tool button and palette swatch has an accessible name (`Pencil tool`, `Red color`) and appears in the focus order; the canvas has a description that updates with image dimensions and tool.
 - Palette swatches are native buttons with `set_background_color`; selection is indicated by a border plus an addressable name, not color alone.
-- No custom-drawn chrome; the canvas is the only pixel surface.
+- No custom-drawn controls; the canvas is the only pixel surface.
 - Undo depth, save state, and tool state are readable from the status line for both sighted and assistive-technology users.
 
 ## 6. User stories
@@ -449,7 +449,7 @@ PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully
 - **GTK4**: Canvas is the drawing surface; pointer events arrive through the existing canvas gesture/controller path; brush cursor is a CSS cursor on the canvas widget.
 - **Win32**: Canvas pointer events are bridged from the custom window class (B-058/B-201); damage uses the existing invalidate path.
 - **Cocoa**: consumes the same rows; verification follows the standard compile-only lane until a macOS runtime lane exists.
-- **No paint-over-controls**: all drawing happens inside the Canvas surface; the app never draws chrome (canvas-api-rfc scope).
+- **No paint-over-controls**: all drawing happens inside the Canvas surface; the app never draws controls (canvas-api-rfc scope).
 
 ## 8. Library deltas required
 

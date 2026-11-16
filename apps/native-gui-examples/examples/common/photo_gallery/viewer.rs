@@ -733,7 +733,7 @@ impl ViewerInteractionBridge {
         filter_mode_for_scale(self.zoom_pan.scale)
     }
 
-    /// Status line string formatted for the viewer chrome (PG-117 section 7.1).
+    /// Status line string formatted for the viewer shell (PG-117 section 7.1).
     pub fn status_line(&self) -> &str {
         &self.status_message
     }

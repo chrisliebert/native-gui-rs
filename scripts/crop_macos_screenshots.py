@@ -13,11 +13,11 @@ Detection (no per-app metadata needed):
 
 1. The three macOS traffic-light buttons (red/yellow/green circles) are located
    by colour and validated as a horizontal triple *whose gaps are bright* --
-   the example window has white chrome, while other windows on screen (an
-   editor with dark chrome) fail that check and are not mistaken for the
+   the example window has white decorations, while other windows on screen (an
+   editor with dark decorations) fail that check and are not mistaken for the
    target.
 2. The top and left edges are found with luminance walks from inside the title
-   bar: the window chrome is bright and the first dark pixel crossing out of
+   bar: the window title bar is bright and the first dark pixel crossing out of
    the window is the edge.
 3. The right edge is the end of the last sustained bright run along the
    traffic-light row (>= 100 px). Title glyphs and light text in the editor
@@ -53,13 +53,13 @@ except ImportError as exc:  # pragma: no cover - dependency guard
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DIR = ROOT_DIR / "docs" / "screenshots" / "macos"
 
-# Luminance above this counts as window chrome (title bar is white).
+# Luminance above this counts as window decorations (title bar is white).
 LIGHT = 200
 # Windows of pixels used to decide "we are past the window".
 BRIGHT_RUN = 60  # no bright pixel for this many rows/cols => past the edge
 SHADOW_RUN = 20  # deep-shadow dark for this many rows => past the edge
 SHADOW_MAX = 30
-# A sustained bright run this long on the title row is window chrome.
+# A sustained bright run this long on the title row is window decorations.
 RIGHT_RUN = 100
 # Traffic-light button blob geometry (Retina pixels).
 BLOB_MIN = 18
@@ -67,7 +67,7 @@ BLOB_MAX = 40
 # Expected offsets of the red button centre from the window's top-left corner.
 # Every native-gui example window in the 2026-09-17 capture set measures
 # exactly (30, 30); foreign windows vary (System Settings uses (50, 50)), so
-# the range both admits rendering jitter and rejects look-alike chrome.
+# the range both admits rendering jitter and rejects look-alike decorations.
 LIGHT_OFFSET_MIN = 25
 LIGHT_OFFSET_MAX = 37
 
@@ -125,8 +125,8 @@ def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> list[Lights]:
     """Locate candidate red/yellow/green title-bar triples.
 
     Other windows on screen can carry a matching triple, so each candidate is
-    additionally validated by the bright chrome between the red and yellow
-    buttons; the example window's white title bar passes, dark chrome does
+    additionally validated by the bright title bar between the red and yellow
+    buttons; the example window's white title bar passes, dark title bars do
     not. Callers treat more than one surviving candidate as an ambiguous
     capture (two example windows on screen at once).
     """
@@ -150,8 +150,8 @@ def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> list[Lights]:
                     continue
                 if abs((ycx - rcx) - (gcx - ycx)) > 8:
                     continue
-                # Context check: chrome between the red and yellow buttons is
-                # bright for the example window, dark for editor chrome.
+                # Context check: title bar between the red and yellow buttons is
+                # bright for the example window, dark for editor windows.
                 gap = lum[ry0 : ry1 + 1 : 2, rx1 + 4 : rx1 + 15]
                 if gap.size == 0 or (gap > LIGHT).mean() < 0.9:
                     continue
@@ -242,11 +242,11 @@ def detect_window(rgb: np.ndarray) -> Detection:
         return Detection("already", "window fills the frame; capture is already tight", (0, 0, w, h))
     if status == "ok":
         # The crop must end on the window: just inside the right edge is title
-        # chrome, and just below the bottom edge is shadow/dark background.
+        # decorations, and just below the bottom edge is shadow/dark background.
         mid_x = (left + right) // 2
         if lum[cy, right - 2] <= LIGHT:
             status = "suspect"
-            notes.append("pixel inside right edge is not chrome")
+            notes.append("pixel inside right edge is not bright decoration")
         elif lum[min(bottom + 2, h - 1), mid_x] > 90:
             status = "suspect"
             notes.append("pixel below bottom edge is not dark background")

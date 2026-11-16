@@ -165,18 +165,18 @@ pub struct ShowcaseScene {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureMode {
     /// Full shell: header, status bar, and instructions stay visible.
-    Chrome,
+    Framed,
     /// Bare mode: only the example's own window is present in the image.
     Bare,
 }
 
 impl CaptureMode {
-    /// Parses the `mode` query value. Anything other than `bare` keeps chrome.
+    /// Parses the `mode` query value. Anything other than `bare` keeps the frame.
     pub fn from_query(value: Option<&str>) -> Self {
         if value == Some("bare") {
             Self::Bare
         } else {
-            Self::Chrome
+            Self::Framed
         }
     }
 }
@@ -184,7 +184,7 @@ impl CaptureMode {
 /// Query contract shared by `index.html` and the Rust mount.
 ///
 /// `?example=<id>` selects the scene and `?mode=bare` strips the gallery
-/// chrome. Unknown parameters are ignored; an empty query keeps the defaults.
+/// frame. Unknown parameters are ignored; an empty query keeps the defaults.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureRequest {
     /// Requested example id, or an empty string when the query has none.
@@ -198,7 +198,7 @@ impl CaptureRequest {
     pub fn parse(query: &str) -> Self {
         let query = query.strip_prefix('?').unwrap_or(query);
         let mut example = String::new();
-        let mut mode = CaptureMode::Chrome;
+        let mut mode = CaptureMode::Framed;
         for pair in query.split('&') {
             if pair.is_empty() {
                 continue;
@@ -565,7 +565,7 @@ fn apply_mode(mode: CaptureMode) {
             CaptureMode::Bare => {
                 let _ = body.class_list().add_1("bare-mode");
             }
-            CaptureMode::Chrome => {
+            CaptureMode::Framed => {
                 let _ = body.class_list().remove_1("bare-mode");
             }
         }
@@ -732,7 +732,7 @@ mod tests {
 
         let default = CaptureRequest::resolve("", "gui_multi_widget");
         assert_eq!(default.example, "gui_multi_widget");
-        assert_eq!(default.mode, CaptureMode::Chrome);
+        assert_eq!(default.mode, CaptureMode::Framed);
 
         let nested = CaptureRequest::parse("?example=gui_widget_tabs&mode=bare&extra=1");
         assert_eq!(nested.example, "gui_widget_tabs");
