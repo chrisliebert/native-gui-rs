@@ -75,6 +75,7 @@ impl AccessibleRole {
             WidgetKind::Image => Self::Image,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => Self::DatePicker,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => Self::Link,
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView => Self::List,
@@ -86,7 +87,9 @@ impl AccessibleRole {
             WidgetKind::FileChooserDialog => Self::Dialog,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => Self::Alert,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => Self::TextInput,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => Self::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => Self::Canvas,
@@ -109,6 +112,7 @@ impl AccessibleRole {
             WidgetKind::Toolbar => Self::Toolbar,
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => Self::DatePicker,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => Self::TextArea,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::MultiSelect => Self::List,
@@ -281,6 +285,7 @@ mod tests {
             (WidgetKind::Image, AccessibleRole::Image),
             #[cfg(feature = "widgets-pickers")]
             (WidgetKind::DatePicker, AccessibleRole::DatePicker),
+            #[cfg(feature = "widgets-text")]
             (WidgetKind::LinkLabel, AccessibleRole::Link),
             #[cfg(feature = "widgets-data")]
             (WidgetKind::ListView, AccessibleRole::List),
@@ -292,7 +297,9 @@ mod tests {
             (WidgetKind::FileChooserDialog, AccessibleRole::Dialog),
             #[cfg(feature = "widgets-containers")]
             (WidgetKind::AlertDialog, AccessibleRole::Alert),
+            #[cfg(feature = "widgets-text")]
             (WidgetKind::TextInput, AccessibleRole::TextInput),
+            #[cfg(feature = "widgets-text")]
             (WidgetKind::TextArea, AccessibleRole::TextArea),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, AccessibleRole::Canvas),
