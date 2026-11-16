@@ -149,6 +149,7 @@ pub(crate) fn create_widget(
         WidgetKind::SpinBox => create_spin_box(backend, document, spec),
         #[cfg(feature = "widgets-pickers")]
         WidgetKind::FontDialog => create_font_dialog_affordance(backend, document, spec),
+        #[cfg(feature = "widgets-text")]
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => {
@@ -1533,6 +1534,7 @@ pub(crate) fn attach_completion_datalist(
 // RichText
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "widgets-text")]
 fn create_rich_text(
     document: &web_sys::Document,
     spec: &WidgetSpec,

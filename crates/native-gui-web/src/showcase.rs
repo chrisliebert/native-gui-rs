@@ -883,6 +883,7 @@ mod tests {
         let mut expected = vec![
             WidgetKind::Label,
             WidgetKind::Button,
+            #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
             WidgetKind::Checkbox,
             WidgetKind::ComboBox,
@@ -905,10 +906,12 @@ mod tests {
         assert_eq!(rows[0], ["ID", "Task", "Owner", "Status", "Priority"]);
         assert_eq!(rows[1][2], "Mina");
         assert!(find_kind(&ui, WidgetKind::Toolbar).is_some());
+        #[cfg(feature = "widgets-text")]
         assert!(find_kind(&ui, WidgetKind::TextInput).is_some());
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_input_scene_has_the_completion_corpus_and_event_log() {
         let (ui, scene) = build("gui_widget_text_input");
         assert_eq!(scene.title, "TextInput completion");

@@ -291,8 +291,13 @@ pub fn start_web_host_demo() -> Result<(), wasm_bindgen::JsValue> {
             Some("The page may provide a local JS host, a BFF, or an MCP adapter."),
         )
         .map_err(|error| wasm_bindgen::JsValue::from_str(&error.to_string()))?;
+    #[cfg(feature = "widgets-text")]
     let input = ui
         .create(WidgetKind::TextInput, Some("21"))
+        .map_err(|error| wasm_bindgen::JsValue::from_str(&error.to_string()))?;
+    #[cfg(not(feature = "widgets-text"))]
+    let input = ui
+        .create(WidgetKind::Label, Some("21"))
         .map_err(|error| wasm_bindgen::JsValue::from_str(&error.to_string()))?;
     let button = ui
         .create(WidgetKind::Button, Some("Double with host"))
