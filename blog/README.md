@@ -20,7 +20,7 @@ the [Screenshot Gallery](../docs/screenshot-gallery.md), and the
 
 These posts are plain Markdown files in `blog/posts/`. They follow the same honesty conventions as the rest of the project: no claim without evidence, no capability without a test level, and no promise without a boundary.
 
-The project's technical book, [*The Native Contract*](../book/README.md), covers the architecture in depth. The blog is for announcements, release updates, and focused deep-dives.
+The blog is for announcements, release updates, and focused deep-dives.
 
 ## Contributing
 

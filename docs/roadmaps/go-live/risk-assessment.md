@@ -36,9 +36,9 @@
 
 ### R-01 · Private material leaks into a public repo (Critical, 15)
 
-**Why it matters:** the book is a possible commercial publication; the defense archive
-contains adversarial review of the architecture; `docs/business/` contains pricing,
-monetization research, and the EULA draft. A single leaked file is a competitive and
+**Why it matters:** the book is a commercial publication; the defense archive
+contains adversarial review of the architecture; pricing,
+monetization research, and the EULA draft are private. A single leaked file is a competitive and
 legal incident that cannot be un-published (GitHub caches, forks, search engines).
 
 **Mitigations:**
