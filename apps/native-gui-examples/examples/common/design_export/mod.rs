@@ -27,7 +27,7 @@ const GENERATED_WIDGET_FAMILIES: [&str; 8] = [
     "widgets-data",
     "widgets-media",
     "widgets-canvas",
-    "widgets-chrome",
+    "widgets-containers",
     "widgets-pickers",
 ];
 

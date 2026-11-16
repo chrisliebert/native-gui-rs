@@ -103,11 +103,11 @@ pub enum WidgetKind {
     Slider,
     #[cfg(feature = "widgets-range")]
     SpinBox,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     Separator,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     GroupBox,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     Tabs,
     #[cfg(feature = "widgets-media")]
     Image,
@@ -117,10 +117,10 @@ pub enum WidgetKind {
     ListView,
     #[cfg(feature = "widgets-data")]
     TreeView,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     SplitPane,
     FileChooserDialog,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     AlertDialog,
     TextInput,
     TextArea,
@@ -176,11 +176,11 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Slider,
     #[cfg(feature = "widgets-range")]
     WidgetKind::SpinBox,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     WidgetKind::Separator,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     WidgetKind::GroupBox,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     WidgetKind::Tabs,
     #[cfg(feature = "widgets-media")]
     WidgetKind::Image,
@@ -190,10 +190,10 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::ListView,
     #[cfg(feature = "widgets-data")]
     WidgetKind::TreeView,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     WidgetKind::SplitPane,
     WidgetKind::FileChooserDialog,
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     WidgetKind::AlertDialog,
     WidgetKind::TextInput,
     WidgetKind::TextArea,
@@ -462,7 +462,7 @@ impl WidgetProperty {
             WidgetProperty::Range | WidgetProperty::Step => &[],
             WidgetProperty::SelectedIndex => {
                 const KINDS: &[WidgetKind] = &[
-                    #[cfg(feature = "widgets-chrome")]
+                    #[cfg(feature = "widgets-containers")]
                     WidgetKind::Tabs,
                     #[cfg(feature = "widgets-choice")]
                     WidgetKind::ComboBox,
@@ -473,9 +473,9 @@ impl WidgetProperty {
                 ];
                 KINDS
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetProperty::TabItems => &[WidgetKind::Tabs],
-            #[cfg(not(feature = "widgets-chrome"))]
+            #[cfg(not(feature = "widgets-containers"))]
             WidgetProperty::TabItems => &[],
             #[cfg(all(feature = "widgets-choice", feature = "widgets-data"))]
             WidgetProperty::SelectedIndices => &[
@@ -546,9 +546,9 @@ impl WidgetProperty {
             WidgetProperty::TreeItems => &[WidgetKind::TreeView],
             #[cfg(not(feature = "widgets-data"))]
             WidgetProperty::TreeItems => &[],
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
-            #[cfg(not(feature = "widgets-chrome"))]
+            #[cfg(not(feature = "widgets-containers"))]
             WidgetProperty::AlertLevel => &[],
             #[cfg(feature = "widgets-media")]
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
@@ -574,9 +574,9 @@ impl WidgetProperty {
             | WidgetProperty::ContainerScroll => {
                 const KINDS: &[WidgetKind] = &[
                     WidgetKind::Container,
-                    #[cfg(feature = "widgets-chrome")]
+                    #[cfg(feature = "widgets-containers")]
                     WidgetKind::GroupBox,
-                    #[cfg(feature = "widgets-chrome")]
+                    #[cfg(feature = "widgets-containers")]
                     WidgetKind::SplitPane,
                 ];
                 KINDS
@@ -584,7 +584,7 @@ impl WidgetProperty {
             WidgetProperty::ContainerGap | WidgetProperty::ContainerPadding => {
                 const KINDS: &[WidgetKind] = &[
                     WidgetKind::Container,
-                    #[cfg(feature = "widgets-chrome")]
+                    #[cfg(feature = "widgets-containers")]
                     WidgetKind::GroupBox,
                 ];
                 KINDS
@@ -749,7 +749,7 @@ impl WidgetKind {
             | WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => true,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => true,
             _ => false,
         }
@@ -761,7 +761,7 @@ impl WidgetKind {
             WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => true,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => true,
             _ => false,
         }
@@ -2666,7 +2666,7 @@ impl WidgetSpec {
             tree_items: Vec::new(),
             background_color: None,
             alert_level: {
-                #[cfg(feature = "widgets-chrome")]
+                #[cfg(feature = "widgets-containers")]
                 {
                     if kind == WidgetKind::AlertDialog {
                         Some(AlertLevel::Info)
@@ -2674,7 +2674,7 @@ impl WidgetSpec {
                         None
                     }
                 }
-                #[cfg(not(feature = "widgets-chrome"))]
+                #[cfg(not(feature = "widgets-containers"))]
                 {
                     None
                 }
@@ -3111,11 +3111,11 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Slider,
         #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Separator,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::GroupBox,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Tabs,
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image,
@@ -3125,10 +3125,10 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::ListView,
         #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane,
         WidgetKind::FileChooserDialog,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog,
         WidgetKind::TextInput,
         WidgetKind::TextArea,
@@ -3386,11 +3386,11 @@ mod tests {
         assert!(list.contains(&WidgetKind::Slider));
         #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::SpinBox));
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::Separator));
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::GroupBox));
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::Tabs));
         #[cfg(feature = "widgets-media")]
         assert!(list.contains(&WidgetKind::Image));
@@ -3400,10 +3400,10 @@ mod tests {
         assert!(list.contains(&WidgetKind::ListView));
         #[cfg(feature = "widgets-data")]
         assert!(list.contains(&WidgetKind::TreeView));
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::SplitPane));
         assert!(list.contains(&WidgetKind::FileChooserDialog));
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::AlertDialog));
         assert!(list.contains(&WidgetKind::TextArea));
         #[cfg(feature = "widgets-canvas")]
@@ -3427,7 +3427,7 @@ mod tests {
         #[cfg(feature = "widgets-choice")]
         assert!(list.contains(&WidgetKind::MultiSelect));
         let mut expected_len = 13;
-        if cfg!(feature = "widgets-chrome") {
+        if cfg!(feature = "widgets-containers") {
             expected_len += 5;
         }
         if cfg!(feature = "widgets-choice") {
@@ -3448,14 +3448,14 @@ mod tests {
         assert_eq!(list.len(), expected_len);
     }
 
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     #[test]
     fn alert_dialog_defaults_to_info_level() {
         let spec = WidgetSpec::new(WidgetId(12), WidgetKind::AlertDialog);
         assert_eq!(spec.alert_level, Some(AlertLevel::Info));
     }
 
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     #[test]
     fn alert_dialog_builder_sets_level() {
         let spec = WidgetSpec::new(WidgetId(13), WidgetKind::AlertDialog)

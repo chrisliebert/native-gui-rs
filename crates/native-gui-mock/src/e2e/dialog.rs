@@ -40,7 +40,7 @@ impl DialogHandle {
     }
 
     /// Creates a dialog handle representing a programmatic confirm dialog with a token.
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     pub fn for_token(widget_id: WidgetId, token: u64) -> Self {
         Self {
             widget_id,
@@ -220,7 +220,7 @@ impl DialogHandle {
                     }
                 }
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => {
                 // Look for positive confirmation buttons
                 let confirm_labels = [

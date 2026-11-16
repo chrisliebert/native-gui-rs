@@ -1,6 +1,6 @@
 //! Choice-family renderers: Checkbox, RadioButton, ComboBox, and Tabs.
 
-#[cfg(any(feature = "widgets-choice", feature = "widgets-chrome"))]
+#[cfg(any(feature = "widgets-choice", feature = "widgets-containers"))]
 use native_gui_core::{LabelAlignment, WidgetSpec};
 
 #[cfg(feature = "widgets-choice")]
@@ -9,7 +9,7 @@ use crate::grid::CellStyle;
 use crate::render::fit;
 #[cfg(feature = "widgets-choice")]
 use crate::render::MUTED_FG;
-#[cfg(any(feature = "widgets-choice", feature = "widgets-chrome"))]
+#[cfg(any(feature = "widgets-choice", feature = "widgets-containers"))]
 use crate::render::{Painter, Rect};
 
 /// Draws a `Checkbox` as `[x] label`.
@@ -73,7 +73,7 @@ pub(crate) fn draw_combo_box(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
 }
 
 /// Draws a `Tabs` strip and the selected page body.
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;

@@ -663,7 +663,7 @@ fn test_tx_set_step() {
 }
 
 #[test]
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 fn test_tx_set_selected_index() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::Tabs, None).unwrap();
@@ -677,7 +677,7 @@ fn test_tx_set_selected_index() {
 }
 
 #[test]
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 fn test_tx_set_tab_items() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::Tabs, None).unwrap();
@@ -1169,7 +1169,7 @@ fn test_tx_set_background_color() {
 }
 
 #[test]
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 fn test_tx_set_alert_level() {
     let mut ui = Ui::new(RefusingBackend::default());
     let id = ui.create(WidgetKind::AlertDialog, None).unwrap();

@@ -803,7 +803,7 @@ impl RasterCanvas<'_> {
                 WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
                 WidgetKind::Label => [235, 235, 238, 255],
                 WidgetKind::Container => [240, 242, 245, 255],
-                #[cfg(feature = "widgets-chrome")]
+                #[cfg(feature = "widgets-containers")]
                 WidgetKind::GroupBox => [240, 242, 245, 255],
                 #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => {
@@ -967,7 +967,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 }
                 Operation::Select => match spec.kind {
                     WidgetKind::TextInput | WidgetKind::TextArea => true,
-                    #[cfg(feature = "widgets-chrome")]
+                    #[cfg(feature = "widgets-containers")]
                     WidgetKind::Tabs => true,
                     #[cfg(feature = "widgets-choice")]
                     WidgetKind::ComboBox | WidgetKind::MultiSelect => true,
@@ -1468,13 +1468,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         }
         match spec.kind {
             WidgetKind::Window => (800, 600),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (420, 240),
             WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => (420, 240),
             WidgetKind::Container => (320, 200),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox
             | WidgetKind::SplitPane
             | WidgetKind::Tabs => (320, 200),
@@ -3515,7 +3515,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn dialog_and_secondary_window_automation_on_mock() {
         let mut ui = Ui::new(MockBackend::default());
         let main_win = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();

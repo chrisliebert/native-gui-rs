@@ -63,7 +63,7 @@ full = [
     "i18n", "window-state", "bindings", "routes", "async",
     "displays", "declarative", "mock",
     "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
-    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+    "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers",
 ]
 developer = ["full", "e2e", "advanced-controls"]
 serde = ["native-gui-core/serde"]
@@ -125,15 +125,17 @@ widgets-canvas = [
     "native-gui-web?/widgets-canvas",
     "native-gui-tui?/widgets-canvas",
 ]
-widgets-chrome = [
-    "native-gui-core/widgets-chrome",
-    "native-gui-gtk?/widgets-chrome",
-    "native-gui-win32?/widgets-chrome",
-    "native-gui-cocoa?/widgets-chrome",
-    "native-gui-mock?/widgets-chrome",
-    "native-gui-web?/widgets-chrome",
-    "native-gui-tui?/widgets-chrome",
+widgets-containers = [
+    "native-gui-core/widgets-containers",
+    "native-gui-gtk?/widgets-containers",
+    "native-gui-win32?/widgets-containers",
+    "native-gui-cocoa?/widgets-containers",
+    "native-gui-mock?/widgets-containers",
+    "native-gui-web?/widgets-containers",
+    "native-gui-tui?/widgets-containers",
 ]
+# Backward-compatible alias
+widgets-chrome = ["widgets-containers"]
 widgets-pickers = [
     "native-gui-core/widgets-pickers",
     "native-gui-gtk?/widgets-pickers",

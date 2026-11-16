@@ -146,7 +146,7 @@ serde_json = { version = "1", optional = true }
 default = ["full"]
 full = ["serde", "window-state", "i18n", "async", "routes", "declarative", "art-provider", "mock",
         "widgets-text", "widgets-choice", "widgets-range", "widgets-data", "widgets-media",
-        "widgets-canvas", "widgets-chrome", "widgets-pickers"]
+        "widgets-canvas", "widgets-containers", "widgets-pickers"]
 developer = ["full", "e2e", "advanced-controls"]
 ```
 
@@ -167,7 +167,7 @@ This follows the pattern `windows-rs` and `objc2-app-kit` already use in Native 
 | `widgets-data` | ListView, TreeView, DataList, DataGrid | |
 | `widgets-media` | Image | |
 | `widgets-canvas` | Canvas, VulkanCanvas (the latter still also needs `vulkan-demo`) | |
-| `widgets-chrome` | Tabs, SplitPane, Toolbar, plus menus (`menus.rs`) | |
+| `widgets-containers` | Tabs, SplitPane, Toolbar, plus menus (`menus.rs`) | |
 | `widgets-pickers` | DatePicker, Calendar, FileChooserDialog, ColorDialog, FontDialog | |
 
 **Rules:**

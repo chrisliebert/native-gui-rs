@@ -24,7 +24,8 @@ widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-range = ["native-gui-core/widgets-range"]
 widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-data = ["native-gui-core/widgets-data"]
-widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-containers = ["native-gui-core/widgets-containers"]
+widgets-chrome = ["widgets-containers"]
 
 [dev-dependencies]
 native-gui-mock = { workspace = true, default-features = true }

@@ -657,7 +657,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
-                        #[cfg(feature = "widgets-chrome")]
+                        #[cfg(feature = "widgets-containers")]
                         WidgetKind::Tabs => {
                             if !spec.tab_items.is_empty() {
                                 let cur = spec.selected_index.unwrap_or(0);
@@ -777,7 +777,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
-                        #[cfg(feature = "widgets-chrome")]
+                        #[cfg(feature = "widgets-containers")]
                         WidgetKind::Tabs => {
                             if !spec.tab_items.is_empty() {
                                 let cur = spec.selected_index.unwrap_or(0);
@@ -843,7 +843,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
-                        #[cfg(feature = "widgets-chrome")]
+                        #[cfg(feature = "widgets-containers")]
                         WidgetKind::Tabs => {
                             spec.selected_index = Some(0);
                             let ev = UiEvent::SelectionChanged { widget_id: focused, selected: spec.tab_items.first().cloned(), index: Some(0) };
@@ -929,7 +929,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
-                        #[cfg(feature = "widgets-chrome")]
+                        #[cfg(feature = "widgets-containers")]
                         WidgetKind::Tabs => {
                             if !spec.tab_items.is_empty() {
                                 let last = spec.tab_items.len() - 1;
@@ -1775,7 +1775,7 @@ impl Backend for TuiBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let _spec = self.widgets.get(&widget_id)?;
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         if _spec.kind == WidgetKind::Tabs {
             // Tab strip height in TUI is 2 cells (strip row + border) = 32px (B-657, B-1408)
             return Some((
@@ -3153,11 +3153,11 @@ mod tests {
                 spec.value = Some(42);
                 spec.range = Some((0, 100));
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => {}
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox => spec.text = Some("Group".to_owned()),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs => spec.tab_items = vec!["One".to_owned(), "Two".to_owned()],
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => spec.image_source = Some("icon.png".to_owned()),
@@ -3176,10 +3176,10 @@ mod tests {
                 spec.tree_items = vec![native_gui_core::TreeItem::new("Root")
                     .with_child(native_gui_core::TreeItem::new("Child"))];
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => {}
             WidgetKind::FileChooserDialog => {}
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => spec.text = Some("Something happened".to_owned()),
             WidgetKind::TextInput => {
                 spec.text = Some("input text".to_owned());
@@ -3264,9 +3264,9 @@ mod tests {
     }
 
     fn attach_composite_children(backend: &mut TuiBackend, kind: WidgetKind) {
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         let is_group = kind == WidgetKind::GroupBox;
-        #[cfg(not(feature = "widgets-chrome"))]
+        #[cfg(not(feature = "widgets-containers"))]
         let is_group = false;
 
         if kind == WidgetKind::Container || is_group {
@@ -3278,7 +3278,7 @@ mod tests {
                 .expect("container child");
             backend.add_child(SUBJECT, child).expect("attach child");
         }
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         if kind == WidgetKind::SplitPane {
             for (index, text) in [(20u64, "left pane"), (21, "right pane")] {
                 let child = WidgetId(index);
@@ -3302,11 +3302,11 @@ mod tests {
             WidgetKind::Slider => "Volume",
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => "42",
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => "---",
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox => "container child",
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs => "One",
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => "icon.png",
@@ -3316,10 +3316,10 @@ mod tests {
             WidgetKind::ListView => "Alice",
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => "Root",
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => "left pane",
             WidgetKind::FileChooserDialog => "FileChooserDialog",
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => "Something happened",
             WidgetKind::TextInput => "input text",
             WidgetKind::TextArea => "area text",
@@ -3536,7 +3536,7 @@ mod tests {
         }
 
         // 3. Tabs displays active page content
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             let mut ui = Ui::new(TuiBackend::default());
             let window = ui.create(WidgetKind::Window, Some("Tabs Window")).unwrap();
@@ -3573,7 +3573,7 @@ mod tests {
         }
 
         // 4. GroupBox displays child checkbox with label
-        #[cfg(all(feature = "widgets-chrome", feature = "widgets-choice"))]
+        #[cfg(all(feature = "widgets-containers", feature = "widgets-choice"))]
         {
             let mut ui = Ui::new(TuiBackend::default());
             let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();

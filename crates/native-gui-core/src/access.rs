@@ -65,11 +65,11 @@ impl AccessibleRole {
             WidgetKind::Slider => Self::Slider,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => Self::SpinBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => Self::Separator,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox => Self::Group,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs => Self::TabList,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => Self::Image,
@@ -79,10 +79,10 @@ impl AccessibleRole {
             WidgetKind::ListView => Self::List,
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView => Self::Tree,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => Self::SplitPane,
             WidgetKind::FileChooserDialog => Self::Dialog,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => Self::Alert,
             WidgetKind::TextInput => Self::TextInput,
             WidgetKind::TextArea => Self::TextArea,
@@ -266,11 +266,11 @@ mod tests {
             (WidgetKind::Slider, AccessibleRole::Slider),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::SpinBox, AccessibleRole::SpinBox),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::Separator, AccessibleRole::Separator),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::GroupBox, AccessibleRole::Group),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::Tabs, AccessibleRole::TabList),
             #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, AccessibleRole::Image),
@@ -280,10 +280,10 @@ mod tests {
             (WidgetKind::ListView, AccessibleRole::List),
             #[cfg(feature = "widgets-data")]
             (WidgetKind::TreeView, AccessibleRole::Tree),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::SplitPane, AccessibleRole::SplitPane),
             (WidgetKind::FileChooserDialog, AccessibleRole::Dialog),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::AlertDialog, AccessibleRole::Alert),
             (WidgetKind::TextInput, AccessibleRole::TextInput),
             (WidgetKind::TextArea, AccessibleRole::TextArea),

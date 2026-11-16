@@ -1,19 +1,19 @@
-//! Chrome-family renderers: Separator, GroupBox, SplitPane, AlertDialog,
+//! Containers-family renderers: Separator, GroupBox, SplitPane, AlertDialog,
 //! Toolbar, and the Calendar month grid.
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 use native_gui_core::AlertLevel;
 use native_gui_core::{
     CalendarDate, CalendarFirstDayOfWeek, LabelAlignment, ToolDisplay, ToolbarItem,
     ToolbarOrientation, WidgetSpec,
 };
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 use crate::render::{wrap_lines, MUTED_FG};
 use crate::render::{fit, Painter, Rect};
 
 /// Draws a horizontal or vertical `Separator`.
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub(crate) fn draw_separator(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -33,7 +33,7 @@ pub(crate) fn draw_separator(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
 }
 
 /// Draws a `GroupBox` with a titled border around its flow children.
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub(crate) fn draw_group_box(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -55,7 +55,7 @@ pub(crate) fn draw_group_box(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
 }
 
 /// Draws a `SplitPane` with a divider and two child panes.
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub(crate) fn draw_split_pane(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -99,7 +99,7 @@ pub(crate) fn draw_split_pane(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, 
     }
 }
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 fn draw_pane(
     painter: &mut Painter<'_, '_>,
     spec: &WidgetSpec,
@@ -123,7 +123,7 @@ fn draw_pane(
 }
 
 /// Draws an `AlertDialog` as a bordered alert with a level badge and message.
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub(crate) fn draw_alert_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;

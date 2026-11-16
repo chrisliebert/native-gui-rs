@@ -25,7 +25,7 @@ native-gui-core = { workspace = true, default-features = false, features = ["dec
 default = ["full"]
 full = [
     "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
-    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+    "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers",
 ]
 property-grid = ["native-gui-core/property-grid"]
 e2e = []
@@ -35,5 +35,6 @@ widgets-range = ["native-gui-core/widgets-range"]
 widgets-data = ["native-gui-core/widgets-data"]
 widgets-media = ["native-gui-core/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
-widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-containers = ["native-gui-core/widgets-containers"]
+widgets-chrome = ["widgets-containers"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
