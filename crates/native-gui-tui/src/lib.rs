@@ -657,6 +657,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
+                        #[cfg(feature = "widgets-chrome")]
                         WidgetKind::Tabs => {
                             if !spec.tab_items.is_empty() {
                                 let cur = spec.selected_index.unwrap_or(0);
@@ -776,6 +777,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
+                        #[cfg(feature = "widgets-chrome")]
                         WidgetKind::Tabs => {
                             if !spec.tab_items.is_empty() {
                                 let cur = spec.selected_index.unwrap_or(0);
@@ -841,6 +843,7 @@ impl TuiBackend {
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
+                        #[cfg(feature = "widgets-chrome")]
                         WidgetKind::Tabs => {
                             spec.selected_index = Some(0);
                             let ev = UiEvent::SelectionChanged { widget_id: focused, selected: spec.tab_items.first().cloned(), index: Some(0) };
@@ -926,6 +929,7 @@ impl TuiBackend {
                                 Ok(None)
                             }
                         }
+                        #[cfg(feature = "widgets-chrome")]
                         WidgetKind::Tabs => {
                             if !spec.tab_items.is_empty() {
                                 let last = spec.tab_items.len() - 1;
@@ -1771,6 +1775,7 @@ impl Backend for TuiBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let spec = self.widgets.get(&widget_id)?;
+        #[cfg(feature = "widgets-chrome")]
         if spec.kind == WidgetKind::Tabs {
             // Tab strip height in TUI is 2 cells (strip row + border) = 32px (B-657, B-1408)
             return Some((
