@@ -13,6 +13,7 @@ mod data;
 #[cfg(feature = "widgets-media")]
 mod image;
 pub(crate) mod menus;
+#[cfg(feature = "widgets-pickers")]
 mod pickers;
 mod placeholder;
 #[cfg(feature = "widgets-range")]
@@ -44,6 +45,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Tabs => choice::draw_tabs(painter, spec, rect),
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => image::draw_image(painter, spec, rect),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker => pickers::draw_date_picker(painter, spec, rect),
         WidgetKind::LinkLabel => text::draw_link_label(painter, spec, rect),
         #[cfg(feature = "widgets-data")]
@@ -52,6 +54,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::TreeView => data::draw_tree_view(painter, spec, rect),
         #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane => containers::draw_split_pane(painter, spec, rect),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FileChooserDialog => pickers::draw_file_chooser(painter, spec, rect),
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => containers::draw_alert_dialog(painter, spec, rect),
@@ -75,9 +78,12 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::ColorDialog => pickers::draw_color_dialog(painter, spec, rect),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FontDialog => pickers::draw_font_dialog(painter, spec, rect),
         WidgetKind::Toolbar => containers::draw_toolbar(painter, spec, rect),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => containers::draw_calendar(painter, spec, rect),
         WidgetKind::RichText => text::draw_rich_text(painter, spec, rect),
         _ => basic::draw_placeholder(painter, spec, rect),
@@ -108,6 +114,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Tabs => "Tabs",
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => "Image",
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker => "DatePicker",
         WidgetKind::LinkLabel => "LinkLabel",
         #[cfg(feature = "widgets-data")]
@@ -116,6 +123,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::TreeView => "TreeView",
         #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane => "SplitPane",
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FileChooserDialog => "FileChooserDialog",
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => "AlertDialog",
@@ -139,9 +147,12 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::DataGrid => "DataGrid",
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => "Canvas",
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::ColorDialog => "ColorDialog",
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FontDialog => "FontDialog",
         WidgetKind::Toolbar => "Toolbar",
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => "Calendar",
         WidgetKind::RichText => "RichText",
         _ => "Unknown",

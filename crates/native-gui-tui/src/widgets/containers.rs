@@ -3,14 +3,15 @@
 
 #[cfg(feature = "widgets-containers")]
 use native_gui_core::AlertLevel;
+#[cfg(feature = "widgets-pickers")]
+use native_gui_core::{CalendarDate, CalendarFirstDayOfWeek};
 use native_gui_core::{
-    CalendarDate, CalendarFirstDayOfWeek, LabelAlignment, ToolDisplay, ToolbarItem,
-    ToolbarOrientation, WidgetSpec,
+    LabelAlignment, ToolDisplay, ToolbarItem, ToolbarOrientation, WidgetSpec,
 };
 
 #[cfg(feature = "widgets-containers")]
-use crate::render::{wrap_lines, MUTED_FG};
-use crate::render::{fit, Painter, Rect};
+use crate::render::{fit, wrap_lines, MUTED_FG};
+use crate::render::{Painter, Rect};
 
 /// Draws a horizontal or vertical `Separator`.
 #[cfg(feature = "widgets-containers")]
@@ -242,6 +243,7 @@ pub(crate) fn draw_toolbar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rec
 }
 
 /// Draws a `Calendar` month grid; highlights recorded selected dates.
+#[cfg(feature = "widgets-pickers")]
 pub(crate) fn draw_calendar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -325,6 +327,7 @@ pub(crate) fn draw_calendar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, re
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn month_name(month: u32) -> &'static str {
     match month {
         1 => "January",
@@ -343,6 +346,7 @@ fn month_name(month: u32) -> &'static str {
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn parse_iso_date(text: &str) -> Option<CalendarDate> {
     let mut parts = text.split('-');
     let year = parts.next()?.parse().ok()?;
@@ -355,6 +359,7 @@ fn parse_iso_date(text: &str) -> Option<CalendarDate> {
     date.is_valid().then_some(date)
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn today_utc() -> CalendarDate {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -364,6 +369,7 @@ fn today_utc() -> CalendarDate {
 }
 
 /// Converts days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
+#[cfg(feature = "widgets-pickers")]
 fn civil_from_days(days: i64) -> CalendarDate {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -379,6 +385,7 @@ fn civil_from_days(days: i64) -> CalendarDate {
 }
 
 /// Sunday-based weekday (0 = Sunday) via Zeller's congruence.
+#[cfg(feature = "widgets-pickers")]
 fn weekday_sun0(year: i32, month: u32, day: u32) -> usize {
     let (year, month) = if month < 3 {
         (year - 1, month + 12)

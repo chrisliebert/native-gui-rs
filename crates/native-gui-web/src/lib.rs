@@ -7,6 +7,7 @@ use std::sync::Arc;
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
 use native_gui_core::menus::{MenuId, MenuItemId};
+#[allow(unused_imports)]
 use native_gui_core::pickers::{ColorDialogData, FontDialogData, Rgba};
 use native_gui_core::ui::TextMeasure;
 #[cfg(all(feature = "widgets-canvas", any(target_arch = "wasm32", test)))]
@@ -1502,13 +1503,14 @@ impl Backend for WebBackend {
             | WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::LinkLabel
-            | WidgetKind::FileChooserDialog
+            | WidgetKind::Toolbar
+            | WidgetKind::RichText => {}
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::Calendar
-            | WidgetKind::Toolbar
             | WidgetKind::DatePicker
-            | WidgetKind::FontDialog
-            | WidgetKind::RichText => {}
+            | WidgetKind::FontDialog => {}
             #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox
             | WidgetKind::Separator
@@ -2421,6 +2423,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => {
                 let el = document.create_element("input").map_err(|e| {
                     GuiError::Backend(format!("create_element input failed: {:?}", e))
@@ -2475,6 +2478,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => {
                 let el = document.create_element("input").map_err(|e| {
                     GuiError::Backend(format!("create_element input failed: {:?}", e))
@@ -2578,11 +2582,14 @@ impl Backend for WebBackend {
             }
             #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid | WidgetKind::TreeView => widgets_remaining::create_widget(self, &document, spec)?,
-            WidgetKind::Calendar
-            | WidgetKind::Toolbar
-            | WidgetKind::DatePicker
-            | WidgetKind::FontDialog
-            | WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::Calendar => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::Toolbar => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::DatePicker => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::FontDialog => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]

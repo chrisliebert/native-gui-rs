@@ -42,6 +42,7 @@ use wasm_bindgen::JsCast;
 
 use crate::WebBackend;
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 const MONTH_NAMES: [&str; 12] = [
     "January",
     "February",
@@ -57,6 +58,7 @@ const MONTH_NAMES: [&str; 12] = [
     "December",
 ];
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 const WEEKDAY_NAMES: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /// Render state behind a DataGrid DOM mapping (B-1213).
@@ -86,6 +88,7 @@ impl DataGridState {
 
 /// Render state for the Calendar month-grid mapping (B-1213).
 #[derive(Debug, Clone, Default)]
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) struct CalendarState {
     pub(crate) selected_dates: Vec<CalendarDate>,
     pub(crate) min_date: Option<CalendarDate>,
@@ -95,6 +98,7 @@ pub(crate) struct CalendarState {
     pub(crate) label: String,
 }
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 impl CalendarState {
     pub(crate) fn from_spec(spec: &WidgetSpec) -> Self {
         Self {
@@ -129,6 +133,7 @@ pub(crate) fn create_widget(
             backend.tree_items.insert(spec.id, spec.tree_items.clone());
             create_tree_view(document, spec)
         }
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar => {
             backend
                 .calendars
@@ -138,9 +143,11 @@ pub(crate) fn create_widget(
         WidgetKind::Toolbar => create_toolbar(backend, document, spec),
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => create_image(document, spec),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker => create_date_picker(backend, document, spec),
         #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => create_spin_box(backend, document, spec),
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FontDialog => create_font_dialog_affordance(backend, document, spec),
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
@@ -249,6 +256,7 @@ fn accessible_name(spec: &WidgetSpec, fallback: &str) -> String {
         .to_owned()
 }
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn append_text_span(
     document: &web_sys::Document,
     parent: &web_sys::HtmlElement,
@@ -508,6 +516,7 @@ fn append_tree_items(
 // Calendar
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn create_calendar(
     document: &web_sys::Document,
     spec: &WidgetSpec,
@@ -531,6 +540,7 @@ fn create_calendar(
 }
 
 /// Rebuilds the calendar month grid and applies selection bounds (B-1213).
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) fn render_calendar(
     document: &web_sys::Document,
     root: &web_sys::HtmlElement,
@@ -641,6 +651,7 @@ pub(crate) fn render_calendar(
 /// Resolves the month a calendar renders: the first valid selected date, else
 /// the current month on the WebAssembly target (and January 1970 on host tests,
 /// which never reach DOM creation).
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) fn calendar_month(selected: &[CalendarDate]) -> (i32, u32) {
     if let Some(date) = selected.iter().find(|date| date.is_valid()) {
         return (date.year, date.month);
@@ -648,6 +659,7 @@ pub(crate) fn calendar_month(selected: &[CalendarDate]) -> (i32, u32) {
     current_month()
 }
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn current_month() -> (i32, u32) {
     #[cfg(target_arch = "wasm32")]
     {
@@ -660,12 +672,14 @@ fn current_month() -> (i32, u32) {
     }
 }
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn month_title(year: i32, month: u32) -> String {
     let index = (month.clamp(1, 12) - 1) as usize;
     format!("{} {}", MONTH_NAMES[index], year)
 }
 
 /// Weekday offset (0 = first rendered column) of the first day of `month`.
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) fn calendar_weekday_offset(
     year: i32,
     month: u32,
@@ -690,6 +704,7 @@ pub(crate) fn calendar_weekday_offset(
 
 /// The month's cell grid, padded to whole weeks (`None` is a blank leading or
 /// trailing cell).
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) fn calendar_month_cells(
     year: i32,
     month: u32,
@@ -706,6 +721,7 @@ pub(crate) fn calendar_month_cells(
     cells
 }
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn iso_date(date: CalendarDate) -> String {
     format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
 }
@@ -1063,6 +1079,7 @@ fn create_image(
 // DatePicker
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn create_date_picker(
     backend: &mut WebBackend,
     document: &web_sys::Document,
@@ -1142,6 +1159,7 @@ fn create_spin_box(
 // FontDialog (RFC CAP-029 / B-1488)
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 fn create_font_dialog_affordance(
     backend: &mut WebBackend,
     document: &web_sys::Document,

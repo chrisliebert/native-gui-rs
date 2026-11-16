@@ -26,10 +26,14 @@
 //! by [`is_supported`] when `widgets-media` is active.
 
 use native_gui_core::{
-    Backend, CalendarDate, CalendarFirstDayOfWeek, Color, ColorDialogData, ContainerDirection,
-    FileChooserMode, FontDescriptor, FontDialogData, GuiError, GuiResult, IconRole, Rgba, TextRun, TextStyle, Theme,
+    Backend, Color, ContainerDirection, GuiError, GuiResult, IconRole, TextRun, TextStyle, Theme,
     ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation,
     Ui, WidgetId, WidgetKind,
+};
+#[cfg(feature = "widgets-pickers")]
+use native_gui_core::{
+    CalendarDate, CalendarFirstDayOfWeek, ColorDialogData, FileChooserMode, FontDescriptor,
+    FontDialogData, Rgba,
 };
 #[cfg(feature = "widgets-data")]
 use native_gui_core::TreeItem;
@@ -318,18 +322,53 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_widget_alert_dialog" => scene_alert_dialog(ui)?,
         "gui_widget_background_colors" => scene_background_colors(ui)?,
         "gui_widget_button" => scene_button(ui)?,
+        #[cfg(feature = "widgets-pickers")]
         "gui_widget_calendar" => scene_calendar(ui)?,
+        #[cfg(not(feature = "widgets-pickers"))]
+        "gui_widget_calendar" => {
+            return Err(GuiError::Backend(
+                "gui_widget_calendar requires the widgets-pickers feature".to_owned(),
+            ))
+        }
         "gui_widget_checkbox" => scene_checkbox(ui)?,
+        #[cfg(feature = "widgets-pickers")]
         "gui_widget_color_dialog" => scene_color_dialog(ui)?,
+        #[cfg(not(feature = "widgets-pickers"))]
+        "gui_widget_color_dialog" => {
+            return Err(GuiError::Backend(
+                "gui_widget_color_dialog requires the widgets-pickers feature".to_owned(),
+            ))
+        }
         "gui_widget_combo_box" => scene_combo_box(ui)?,
         "gui_widget_container" => scene_container(ui)?,
         "gui_widget_container_directions" => scene_container_directions(ui)?,
         "gui_widget_container_scroll" => scene_container_scroll(ui)?,
         "gui_widget_data_grid" => scene_data_grid(ui)?,
         "gui_widget_data_list" => scene_data_list(ui)?,
+        #[cfg(feature = "widgets-pickers")]
         "gui_widget_date_picker" => scene_date_picker(ui)?,
+        #[cfg(not(feature = "widgets-pickers"))]
+        "gui_widget_date_picker" => {
+            return Err(GuiError::Backend(
+                "gui_widget_date_picker requires the widgets-pickers feature".to_owned(),
+            ))
+        }
+        #[cfg(feature = "widgets-pickers")]
         "gui_widget_file_chooser_dialog" => scene_file_chooser_dialog(ui)?,
+        #[cfg(not(feature = "widgets-pickers"))]
+        "gui_widget_file_chooser_dialog" => {
+            return Err(GuiError::Backend(
+                "gui_widget_file_chooser_dialog requires the widgets-pickers feature".to_owned(),
+            ))
+        }
+        #[cfg(feature = "widgets-pickers")]
         "gui_widget_font_dialog" => scene_font_dialog(ui)?,
+        #[cfg(not(feature = "widgets-pickers"))]
+        "gui_widget_font_dialog" => {
+            return Err(GuiError::Backend(
+                "gui_widget_font_dialog requires the widgets-pickers feature".to_owned(),
+            ))
+        }
         "gui_widget_group_box" => scene_group_box(ui)?,
         #[cfg(feature = "widgets-media")]
         "gui_widget_image" => scene_image(ui)?,
@@ -608,13 +647,22 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
     ui.set_container_scroll(root, true, true)?;
+    #[cfg(feature = "widgets-pickers")]
     let folder = child(
         ui,
         root,
         WidgetKind::FileChooserDialog,
         Some("Choose one directory"),
     )?;
+    #[cfg(feature = "widgets-pickers")]
     ui.set_file_chooser_mode(folder, FileChooserMode::PickFolder)?;
+    #[cfg(not(feature = "widgets-pickers"))]
+    let _folder = child(
+        ui,
+        root,
+        WidgetKind::Button,
+        Some("Choose one directory"),
+    )?;
     child(
         ui,
         root,
@@ -1078,7 +1126,10 @@ fn scene_csv_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_gap(root, 8)?;
     let top = row(ui, root)?;
     ui.set_container_gap(top, 8)?;
+    #[cfg(feature = "widgets-pickers")]
     let open = child(ui, top, WidgetKind::FileChooserDialog, Some("Open CSV…"))?;
+    #[cfg(not(feature = "widgets-pickers"))]
+    let open = child(ui, top, WidgetKind::Button, Some("Open CSV…"))?;
     ui.set_size(open, 150, 34)?;
     for (label, width) in [
         ("Confirm import", 150),
@@ -1102,10 +1153,18 @@ fn scene_csv_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, filters, WidgetKind::Button, Some(label))?;
         ui.set_size(button, width, 32)?;
     }
+    #[cfg(feature = "widgets-pickers")]
     let export = child(
         ui,
         filters,
         WidgetKind::FileChooserDialog,
+        Some("Export visible…"),
+    )?;
+    #[cfg(not(feature = "widgets-pickers"))]
+    let export = child(
+        ui,
+        filters,
+        WidgetKind::Button,
         Some("Export visible…"),
     )?;
     ui.set_size(export, 150, 32)?;
@@ -1307,10 +1366,18 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_value(size, 3)?;
         ui.set_size(size, 64, 30)?;
     }
+    #[cfg(feature = "widgets-pickers")]
     let chooser = child(
         ui,
         toolbar,
         WidgetKind::FileChooserDialog,
+        Some("Open Image"),
+    )?;
+    #[cfg(not(feature = "widgets-pickers"))]
+    let chooser = child(
+        ui,
+        toolbar,
+        WidgetKind::Button,
         Some("Open Image"),
     )?;
     ui.set_size(chooser, 130, 30)?;
@@ -2016,10 +2083,18 @@ fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     let toolbar = row(ui, root)?;
     ui.set_container_gap(toolbar, 8)?;
+    #[cfg(feature = "widgets-pickers")]
     let chooser = child(
         ui,
         toolbar,
         WidgetKind::FileChooserDialog,
+        Some("Open Log File"),
+    )?;
+    #[cfg(not(feature = "widgets-pickers"))]
+    let chooser = child(
+        ui,
+        toolbar,
+        WidgetKind::Button,
         Some("Open Log File"),
     )?;
     ui.set_size(chooser, 180, 32)?;
@@ -3690,11 +3765,21 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some((640, 460)),
     )?;
     menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
-    let date = child(ui, root, WidgetKind::DatePicker, None)?;
-    ui.set_position(date, 20, 20)?;
-    ui.set_size(date, 160, 28)?;
-    ui.set_min_size(date, 160, 28)?;
-    ui.set_date_value(date, "2026-09-15")?;
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let date = child(ui, root, WidgetKind::DatePicker, None)?;
+        ui.set_position(date, 20, 20)?;
+        ui.set_size(date, 160, 28)?;
+        ui.set_min_size(date, 160, 28)?;
+        ui.set_date_value(date, "2026-09-15")?;
+    }
+    #[cfg(not(feature = "widgets-pickers"))]
+    {
+        let date = child(ui, root, WidgetKind::TextInput, Some("2026-09-15"))?;
+        ui.set_position(date, 20, 20)?;
+        ui.set_size(date, 160, 28)?;
+        ui.set_min_size(date, 160, 28)?;
+    }
 
     let title = child(ui, root, WidgetKind::TextInput, Some("Appointment title"))?;
     ui.set_position(title, 200, 20)?;
@@ -4591,6 +4676,7 @@ fn scene_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_calendar").unwrap())?;
     ui.set_size(window, 340, 280)?;
@@ -4640,6 +4726,7 @@ fn scene_checkbox<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn scene_color_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_color_dialog").unwrap())?;
     ui.set_size(window, 420, 220)?;
@@ -4887,6 +4974,7 @@ fn scene_data_list<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn scene_date_picker<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
@@ -4901,6 +4989,7 @@ fn scene_date_picker<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn scene_file_chooser_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
@@ -4912,6 +5001,7 @@ fn scene_file_chooser_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> 
     Ok(window)
 }
 
+#[cfg(feature = "widgets-pickers")]
 fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_font_dialog").unwrap())?;
     ui.set_size(window, 420, 220)?;
