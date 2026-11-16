@@ -1,464 +1,660 @@
-# PRD: Native GUI v1.0
+# PRD: Native GUI v2.0 (Platform & Architecture Refresh)
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: Native GUI v1.0
-- Version: 1.1
-- Date: 2026-09-07
+- PRD: Native GUI v2.0 (Platform & Architecture Refresh)
+- Version: 2.0
+- Date: 2026-11-15
+- Predecessor: PRD v1.1 (2026-09-07)
 - Review: `docs/defense/prd-critical-analysis.md` (defense review with remediation plan)
-- User story IDs continue in feature-level PRDs such as `docs/prds/prd-file-manager.md` (`GH-020`–`GH-034`); new stories in this document continue from `GH-035`.
+- User story IDs continue in feature-level PRDs such as `docs/prds/prd-file-manager.md` (`GH-020`–`GH-034`); stories in this core document cover foundational capabilities `GH-001`–`GH-019` and architecture refresh stories `GH-035`–`GH-045`.
 
 ### 1.2 Product summary
 
-`native-gui` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
+`native-gui` is a high-energy, cross-platform native GUI library and application framework for Rust. A developer defines a widget graph once through a backend-agnostic abstraction layer (`WidgetKind`, `WidgetSpec`, `Ui<B: Backend>`, and declarative macros), and the library compiles it down to genuine, platform-authentic controls across six target environments:
 
-The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
+1. **Windows**: Authentic Win32 controls via `windows-rs` (`native-gui-win32`), supporting standard Win32 window classes, common controls, HiDPI scaling, and native OLE drag-and-drop sessions.
+2. **Linux**: Native GTK4 widgets via `gtk4-rs` (`native-gui-gtk`), featuring Wayland/X11 support, native modal dialogs (`GtkColorDialog`, `GtkFontDialog`), and DBusMenu / StatusNotifier tray icons.
+3. **macOS**: Authentic AppKit controls via modern `objc2` and `objc2-app-kit` (`native-gui-cocoa`), featuring Tier 1–3 AppKit controls, `CAMetalLayer` hardware rendering, Finder file drops, and VoiceOver accessibility.
+4. **Web**: Semantic HTML5 DOM elements via WebAssembly (`wasm32-unknown-unknown`, `native-gui-web`), with DOM event listeners, CSS flex layout, HTML5 2D canvas, and non-blocking `requestAnimationFrame` event dispatch.
+5. **Terminal (TUI)**: Headless, deterministic cell-grid interface (`native-gui-tui`), rendering full widget graphs over SSH or terminal emulators using Unicode box drawing, ANSI styles, and async-signal-safe termios restoration.
+6. **Mock**: In-process headless test backend (`native-gui-mock`), modeling the complete widget graph, property changes, and event flow for zero-display CI testing.
 
-This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/roadmaps/product-improvements-roadmap.md` (M1–M16).
+In addition to core desktop rendering, Native GUI includes an application host-service seam (`native-gui-host`) for Model Context Protocol (MCP) agent and service decoupling, an original repository-owned flexbox layout engine (M20) with window root caching (`PERF-008`), a standalone WYSIWYG visual designer app (`native-gui-builder`), fine-grained widget-family feature slicing (B-1023), in-process end-to-end automation testing (`e2e`), and an expanded 34-widget catalog.
 
 ## 2. Goals
 
 ### 2.1 Business goals
 
-- Make native-gui the default choice for small-to-medium native Rust desktop apps by reaching practical parity across Windows, Linux, and macOS.
-- Publish a stable 1.0 crate on crates.io under the MIT license with a semver-stable, backend-agnostic API.
-- Grow adoption to at least three production applications and show quarter-over-quarter growth in downloads and contributors.
-- Keep the project maintainable by a small team through a fully headless test strategy and an automated CI matrix.
+- Establish Native GUI as the premier native Rust GUI framework across desktop, web, and terminal environments by maintaining verified parity across Windows, Linux, macOS, WebAssembly, and TUI.
+- Publish a semver-stable 1.0/2.0 crate ecosystem on crates.io under the MIT license, architected as a modular monorepo workspace (`native-gui-core`, `native-gui`, backend crates, `native-gui-host`, `native-gui-builder`).
+- Support production application development across diverse domains, verified through 76+ canonical applications including File Manager, MarkPad, Paint, Photo Gallery, CSV Workbench, SQLite Explorer, Spreadsheet, and Job Runner.
+- Ensure ultra-lightweight deployments with sub-megabyte binary budgets (< 0.9 MB stripped release binaries on desktop).
+- Maintain rigorous engineering hygiene through automated CI matrices (L0–L4), visual glitch heuristics, and a binding Agent Verification Contract (`docs/guides/agent-verification-contract.md`).
 
 ### 2.2 User goals
 
-- Write UI code once in Rust and render genuine native controls on every desktop operating system.
-- Test complete widget graphs headlessly in CI without a display server or GUI session.
-- Handle events, dialogs, menus, data grids, and clipboard through one API with no platform-specific branches.
-- Build responsive, theme-aware, accessible, and localizable applications with minimal boilerplate.
+- Write UI layout and interaction logic once in safe Rust and execute natively on Windows, Linux, macOS, WebAssembly browsers, and terminal emulators without platform-specific application branching.
+- Rapidly prototype and construct user interfaces visually using the standalone `native-gui-builder` desktop designer or declaratively via the `ui!` and `menu!` macro DSLs.
+- Test 100% of widget interactions headlessly in CI without allocating virtual display servers, graphics contexts, or pty sessions.
+- Compile ultra-lean binaries by selecting only needed widget families (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers`, `widgets-pickers`).
+- Build responsive, accessible (WCAG 2.1 AA reading order and screen reader support), internationalized, theme-aware, and hardware-accelerated applications with minimal boilerplate.
 
 ### 2.3 Non-goals
 
-- No webview or HTML/CSS rendering engine and no custom software-drawn widget set.
-- No embedded or browser targets; native-gui is dedicated to native desktop operating systems.
-- No non-Rust language bindings (C FFI or JavaScript) in v1.0.
-- No cloud or web-hosted editor; the WYSIWYG designer ships as a local desktop application built on the library itself.
-- No per-backend public APIs; every capability must be expressible through the shared model in `src/`. The single reviewed exception is typed native-handle wrappers such as `VulkanCanvasHandle`; new exceptions require a PRD revision.
+- No software-drawn widget imitation or canvas-blob rendering on desktop: Native GUI creates genuine Win32, GTK4, and AppKit controls.
+- No heavy webview or Electron shells for desktop applications: core controls are genuinely native. (An optional `WebView` widget is available under the `advanced-controls` feature for embedding web content).
+- No web canvas blobs: `native-gui-web` generates authentic semantic HTML5 DOM nodes (`<button>`, `<input>`, `<dialog>`, etc.) that interact naturally with browser accessibility trees and CSS.
+- No cloud-hosted visual designer: `native-gui-builder` is distributed as a standalone local desktop application built on Native GUI itself.
+- No non-Rust language bindings in core (e.g. C FFI, Python, JavaScript): Native GUI is engineered natively for the Rust ecosystem.
 
 ## 3. User personas
 
 ### 3.1 Key user types
 
-- Cross-platform app developer
-- Linux desktop developer
-- Windows desktop developer
-- macOS desktop developer
-- Interactive desktop app developer
-- Layout-conscious UI developer
-- Data-heavy app developer
-- Workflow-focused desktop developer
-- Library maintainer and contributor
+1. **Cross-platform app developer**: Targets Windows, Linux, macOS, Web, and Terminal from one codebase.
+2. **Linux desktop developer**: Builds GTK4/GNOME applications with native Wayland behaviors and DBusMenu tray icons.
+3. **Windows desktop developer**: Builds Win32 applications using `windows-rs` with HiDPI and OLE drag-and-drop.
+4. **macOS desktop developer**: Builds AppKit applications using modern `objc2` with `CAMetalLayer` and VoiceOver.
+5. **WebAssembly & Browser app developer**: Deploys lightweight Rust applications to modern browsers via HTML5 DOM.
+6. **Terminal & DevOps CLI developer**: Ships rich text-user-interface tools that run headlessly or over SSH via cell-grid TUI.
+7. **Interactive desktop app developer**: Binds user actions (`Routes::on`), shortcuts, menus, toolbars, and window lifecycle.
+8. **Layout-conscious UI developer**: Composes responsive layouts with auto-wrapping flex containers and root caching.
+9. **Data-heavy app developer**: Manages large tabular data in `DataGrid` and `DataList` using $O(|\Delta|)$ row deltas.
+10. **Workflow-focused desktop developer**: Coordinates native file dialogs, severity alerts, and color/font pickers.
+11. **Security & Concurrency-conscious developer**: Enforces safe FFI, isolated worker panic recovery, and zero telemetry.
+12. **Visual designer user**: Designs and edits user interfaces visually using the `native-gui-builder` desktop app.
+13. **Graphics & High-performance developer**: Hosts Vulkan and Apple Metal viewports with `raw-window-handle` 0.6 interop.
+14. **Lean & Resource-constrained developer**: Leverages widget-family feature slicing to ship sub-megabyte binaries.
+15. **Test Automation & QA engineer**: Writes deterministic in-process E2E tests and runs automated visual glitch linters.
+16. **Application Architect / Service Seam integrator**: Decouples UI from business logic and AI agents via `native-gui-host` and MCP.
+17. **Internationalization & Localization specialist**: Manages multi-language translations and locale-aware number/date formatting.
+18. **Accessibility-first developer**: Validates 2D spatial focus navigation, assistive labels, and screen reader announcements.
+19. **System integrator & Theming designer**: Configures light/dark mode, custom theme palettes, and window geometry persistence.
+20. **Library maintainer & Contributor**: Enforces 1:1 twin example coverage, parity gates, and verification contracts.
 
-### 3.2 Basic persona details
+### 3.2 Role-based access and packaging
 
-- **Cross-platform app developer**: Ships one Rust codebase to multiple desktop operating systems and values identical widget and event APIs over per-OS code paths.
-- **Linux desktop developer**: Builds GTK-oriented apps and expects native GTK4 controls, dialogs, and Wayland/X11 support.
-- **Windows desktop developer**: Builds Win32-based tools and expects standard controls such as `STATIC`, `BUTTON`, and `EDIT` plus native file dialogs.
-- **macOS desktop developer**: Builds AppKit-based tools and expects Cocoa windows, alerts, panels, and pasteboard behavior once the backend ships.
-- **Interactive desktop app developer**: Wires clicks, window lifecycle, and menu actions without platform-specific callback code.
-- **Layout-conscious UI developer**: Composes containers with vertical/horizontal stacking, scrolling, tabs, and split panes.
-- **Data-heavy app developer**: Displays lists and grids and moves tabular data through the system clipboard.
-- **Workflow-focused desktop developer**: Uses file pickers and alert dialogs inside multi-step desktop workflows.
-- **Library maintainer**: Adds widgets and backends, enforces the Mock-first parity convention, and keeps CI green headlessly.
-
-### 3.3 Role-based access
-
-- **Library consumer**: Uses only the public backend-agnostic API (`Ui`, `WidgetKind`, `UiEvent`, and `set_*` accessors) and enables exactly one backend feature.
-- **Contributor**: Additionally implements the internal `Backend` trait and delivers Mock plus at least one native backend with paired examples and tests.
-- **Maintainer**: Owns Cargo features, the CI matrix, releases, and parity gates, and approves new `WidgetKind` variants and API changes.
+- **Core Library Consumer (`native-gui`)**: Uses the unified facade crate with default `full` features or selects modular features.
+- **Backend Implementor / Contributor**: Implements or extends the `Backend` trait in workspace crates (`native-gui-gtk`, `native-gui-win32`, `native-gui-cocoa`, `native-gui-web`, `native-gui-tui`, `native-gui-mock`).
+- **Host Service Integrator**: Utilizes `native-gui-host` to connect applications with local JSON-RPC services or remote MCP agent streams.
+- **Designer / Non-coder**: Uses the compiled `native-gui-builder` executable to produce versioned design JSON documents.
 
 ## 4. Functional requirements
 
-- **Shared widget model** (Priority: P0)
-  - `WidgetKind` covers all 26 widgets: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, and `DataGrid`.
-  - `WidgetSpec` carries all widget metadata, plus `Color`, `ContainerDirection` (vertical/horizontal), and `AlertLevel` (info/warning/error). Serde derives land on the metadata enums in M16.1 and JSON round-trip arrives with M9; `WidgetSpec` itself remains non-serde.
-- **Headless mock backend** (Priority: P0)
-  - Always compiled with no feature flag; models create, attach, show, property updates, and events so tests and CI run without a display.
-- **Native backends, GTK4 and Win32** (Priority: P0)
-  - Both implement the full `Backend` trait, reflect parent-child relationships in native containers, and map alert severity to system-native icons and types.
-- **macOS Cocoa backend** (Priority: P0, headline v1.0 item)
-  - Built on AppKit through the `cocoa` and `objc` crates: `NSWindow`, `NSTextField`, `NSButton`, `NSOpenPanel`, `NSAlert`, `NSPasteboard`, and the `NSApplication` run loop.
-  - Tier 1 and Tier 2 widgets reach full parity; Tier 3 data grids use native table views.
-  - At least 10 native examples must run on the macOS backend.
-- **Events and callbacks** (Priority: P0)
-  - `UiEvent` polling and dispatch with window close and resize callbacks registered by `WidgetId`.
-- **Dialogs** (Priority: P0)
-  - `FileChooserDialog` opens the platform file picker and reports `UiEvent::SelectionChanged { selected: Some(path) }` on pick and `None` on cancel.
-  - `AlertDialog` supports `AlertLevel::Info`, `Warning`, and `Error` via `Ui::set_alert_level`.
-- **Data widgets and clipboard** (Priority: P0)
-  - `Ui::set_data_list_items` and `Ui::set_data_grid_rows` populate content; `Ui::copy_to_clipboard` and `Ui::paste_from_clipboard` work on every backend.
-- **Containers and layout** (Priority: P0)
-  - `Ui::set_container_direction` switches between vertical and horizontal; `Ui::set_container_scroll` enables scrolling; `GroupBox`, `SplitPane`, and `Tabs` compose children.
-- **Menus and shortcuts** (Priority: P0)
-  - Native menu APIs with selection callbacks and `Ctrl`, `Shift`, and `Alt` shortcut parsing for letters, numbers, function keys, and named keys.
-- **Vulkan canvas** (Priority: P0)
-  - `VulkanCanvas` exposes the backend-native host handle through `Ui::vulkan_canvas_handle`; the `vulkan-demo` feature gates renderer code.
-- **Declarative authoring and state binding** (Priority: P1)
-  - A macro-based declarative DSL, an observable state store with widget bindings, and JSON import/export round-trip (M5, M8, M9).
-- **WYSIWYG visual designer** (Priority: P1)
-  - A local desktop editor built on Native GUI itself, with a widget palette, drag-and-drop canvas, property inspector, live preview, and round-trip with the core JSON format (M16, GH-035).
-- **Theming and system theme** (Priority: P1)
-  - A `Theme` structure with palette and spacing primitives, light/dark detection, and runtime theme updates without restart (M2, M3).
-- **Async bridge** (Priority: P1)
-  - Task scheduling that marshals background results onto the UI thread, with a documented Send/Sync contract (M4, M15).
-- **Accessibility** (Priority: P1)
-  - Focus order, assistive labels, and keyboard-only navigation across widget classes (M7).
-- **Localization** (Priority: P1)
-  - Locale-aware text, number, and date formatting with runtime locale changes (M6).
-  - Scope: locale injection for every text-bearing widget plus OS-native number and date formatting; at least `en` plus each OS's default locales at launch.
-- **Visual regression testing** (Priority: P1)
-  - Deterministic Mock snapshot tests covering at least 15 widgets, integrated with the L0–L4 test matrix (M10).
-- **Polish APIs** (Priority: P2)
-  - DPI scale factor, icons, tooltips, window state persistence, basic motion, and drag-and-drop (M11–M14).
+### 4.1 Shared widget model (Priority: P0)
+
+The core widget model in `crates/native-gui-core/src/widgets.rs` defines **34 distinct widget kinds** in declaration order (`ALL_KINDS`):
+
+- **Text widgets** (`widgets-text`): `Label`, `LinkLabel`, `TextInput`, `TextArea`, `RichText` (styled text runs with formatting and inline links).
+- **Choice widgets** (`widgets-choice`): `Button`, `Checkbox`, `RadioButton` (with container-scoped mutual exclusion), `ComboBox`, `MultiSelect` (multi-selection list and searchable popup dropdown).
+- **Range widgets** (`widgets-range`): `Slider`, `SpinBox`, `ProgressBar` (determinate and indeterminate).
+- **Data widgets** (`widgets-data`): `ListView` (columned headers), `TreeView` (hierarchical nodes), `DataList`, `DataGrid` (multi-column tables with sortable headers and cell selection).
+- **Media widgets** (`widgets-media`): `Image` (asset and memory buffer rendering).
+- **Canvas & Graphics** (`widgets-canvas`): `Canvas` (portable 2D immediate/retained drawing), `VulkanCanvas` (platform-native Vulkan host handle), `MetalCanvas` (`CAMetalLayer` surface for Apple Metal).
+- **Containers & Chrome** (`widgets-containers` / `widgets-chrome`): `Window`, `Container` (vertical/horizontal flex, auto-wrapping), `Separator`, `GroupBox` (titled frame), `Tabs`, `SplitPane` (interactive draggable divider with `SplitPaneMoved` events), `Toolbar` (stable tool IDs, checkable/radio tools, dropdowns).
+- **Pickers & Dialogs** (`widgets-pickers`): `DatePicker`, `Calendar` (portable month grid), `FileChooserDialog`, `AlertDialog` (info/warning/error severity), `ColorDialog` (portable color picker), `FontDialog` (portable font picker).
+- **Advanced Controls** (`advanced-controls` / `property-grid`): `PropertyGrid` (hierarchical property inspection), `StyledText`, `WebView` (embedded browser surface).
+- **System Integrations**: `TrayIcon` (system notification area / FreeDesktop StatusNotifierItem / AppKit status item), `StockIcon` / `IconRole` (platform stock art provider).
+
+### 4.2 Multi-backend engine support (Priority: P0)
+
+The abstraction layer supports six first-party backends:
+
+- **MockBackend (`native-gui-mock`)**: Headless, zero-dependency engine modeling tree mutations, property sets, layout bounds, and injected events for deterministic CI test suites.
+- **GtkBackend (`native-gui-gtk`)**: Genuine Linux GTK4 controls with Wayland/X11 compatibility, native `GtkColorDialog`/`GtkFontDialog`, DBusMenu tray items, and $O(|\Delta|)$ row patching.
+- **Win32Backend (`native-gui-win32`)**: Genuine Windows Win32 controls via `windows-rs`, HiDPI monitor scaling, menu bar geometry compensation, OLE drag sessions, and notification area tray icons.
+- **CocoaBackend (`native-gui-cocoa`)**: Genuine macOS AppKit controls built on modern `objc2` (0.6.4), `objc2-foundation`, and `objc2-app-kit`, featuring `CAMetalLayer` Metal viewports, Finder file drop targets, and VoiceOver accessibility.
+- **WebBackend (`native-gui-web`)**: Genuine semantic HTML5 DOM controls for `wasm32-unknown-unknown`, non-blocking `requestAnimationFrame` event dispatch, CSS flex layout, and HTML5 2D canvas.
+- **TuiBackend (`native-gui-tui`)**: Headless, deterministic cell-grid terminal engine, rendering all 34 widgets via box-drawing glyphs, ANSI styling, 16-color block selectors, typographic toggles, and async-signal-safe termios restoration.
+
+### 4.3 Application host service seam & MCP integration (Priority: P1)
+
+- The `native-gui-host` crate provides `AppHost`, `HostCall`, `HostResponse`, `HostCommand`, and `HostRunner` to cleanly decouple backend business logic and AI agents from the UI rendering layer.
+- Implements a Model Context Protocol (MCP) Streamable-HTTP host with SSE transport, session management, and secure tool allowlists.
+- Supports both page-local browser hosts and remote service transports. Host execution results apply on subsequent UI runner ticks without polluting raw `UiEvent` channels.
+
+### 4.4 Owned layout engine & flow containers (Priority: P0, M20)
+
+- The repository-owned flexbox layout engine (`crates/native-gui-core/src/layout/`) calculates natural measurements via `TextMeasure` without external solver dependencies.
+- Window root layout caching (`PERF-008`) short-circuits repeated layout passes when trees remain unchanged, reducing 10,000-node pass times from 4.1 ms to ~0.12 us.
+- Auto-wrapping flex layout (`ContainerWrap::Wrap` / `FlowContainer`) allows tags, chips, cards, and responsive button rows to wrap naturally across container bounds (B-1481).
+- Linear $O(N)$ subtree detachment eliminates quadratic teardown overhead during dynamic widget tree recreation.
+
+### 4.5 Widget-family feature slicing (Priority: P1, B-1023)
+
+- Fine-grained Cargo features allow compiling out unneeded widget families: `widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers` (`widgets-chrome`), `widgets-pickers`.
+- Unreached widget variants and backend match arms are excluded by the compiler, enabling stripped release binaries under 0.9 MB.
+- Invocations of compiled-out widget variants return typed `GuiError::UnsupportedWidget` errors.
+
+### 4.6 Events, action routing, and callbacks (Priority: P0)
+
+- `UiEvent` enumeration covers all user interactions: clicks, text changes, selections, file dialog responses, color/font choices, drag-and-drop notifications, window lifecycle, and split-pane movements.
+- Action routing with `Routes::on(id, msg)` fires exclusively for verified user actions (`UiEvent::is_action()`), eliminating spurious activations from focus transitions or text input echoes. `Routes::on_any` remains available for low-level event tapping.
+- Callback registration supports window close, window resize, and timer ticks by `WidgetId`.
+
+### 4.7 Native dialogs and portable pickers (Priority: P0)
+
+- `FileChooserDialog` and `FileDialog` builders (`open`, `open_multiple`, `save`, `pick_folder`) open OS-native dialogs asynchronously, returning `UiEvent::FileDialogResponse`.
+- `AlertDialog` presents native system message boxes styled by severity: `AlertLevel::Info`, `AlertLevel::Warning`, and `AlertLevel::Error`.
+- `ColorDialog` and `FontDialog` open native dialogs on GTK4 (`gtk::ColorDialog`, `gtk::FontDialog`) and desktop backends, with ANSI block grids and typographic attribute selectors in TUI.
+
+### 4.8 Data widgets, incremental row deltas, and clipboard (Priority: P0)
+
+- `DataGrid`, `DataList`, `ListView`, and `TreeView` display tabular and hierarchical information with custom column widths and multi-column headers.
+- Keyed collection updates (`RowSet`/`RowKey`) compute `RowDelta` diffs, executing $O(|\Delta|)$ insertions, updates, removals, and moves in-place on native controls without table recreation.
+- `Ui::copy_to_clipboard` and `Ui::paste_from_clipboard` exchange formatted text, TSV data, and paths via OS clipboards across Win32, GTK4, Cocoa, Web, and Mock.
+
+### 4.9 Menus, toolbars, and keyboard shortcuts (Priority: P0)
+
+- Native menu bars, submenus, context popup menus, and system tray menus bind selection callbacks and accelerator shortcuts (`Ctrl`, `Shift`, `Alt` with letters, numbers, and function keys).
+- Portable `Toolbar` coordinates action buttons, separators, toggle tools, and dropdown items.
+- In-window menu bars adjust window client area dimensions dynamically to eliminate client area theft.
+
+### 4.10 Graphics, Vulkan, Apple Metal, and Raw Window Handle (Priority: P1)
+
+- `VulkanCanvas` exposes backend-native surface handles (Win32 HWND/HINSTANCE, Wayland/X11 display surfaces, or Cocoa layer).
+- `MetalCanvas` binds native `CAMetalLayer` surfaces on macOS for Apple Silicon GPU acceleration.
+- Pre-flight capability discovery (`Ui::supports_capability`) and typed degradation policies (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) gracefully manage environments without GPU acceleration.
+- The `raw-window-handle` feature implements raw-window-handle 0.6 `HasWindowHandle` and `HasDisplayHandle` on `Ui::window_handle`, enabling direct interop with `wgpu`, `softbuffer`, and Vulkan crates.
+
+### 4.11 Declarative DSL, observable state, and JSON round-trip (Priority: P1)
+
+- The `ui!` statement macro builds expressive, tree-structured widget hierarchies with concise per-node property attributes.
+- The `menu!` macro constructs deeply nested menu bars with shortcut bindings and icons.
+- Observable state container (`Signal`) and `Bindings` propagate reactive data changes to widget properties.
+- Design documents round-trip losslessly to and from versioned JSON format.
+
+### 4.12 Standalone WYSIWYG visual designer (Priority: P1, M16)
+
+- The standalone desktop application in `apps/native-gui-builder` runs across Windows, Linux, and macOS.
+- Features a drag-and-drop design canvas, component palette, property inspector, tree navigator, live preview pipeline with layout convergence, and JSON import/export.
+- Optional TLS feature integrates with AI assistant endpoints for automated design generation and code export.
+
+### 4.13 Theming, system theme, and stock art provider (Priority: P1)
+
+- The `Theme` system defines platform-adaptive color palettes, typography, and spacing tokens, supporting live light/dark mode switching and `UiEvent::ThemeChanged` notifications.
+- Per-widget styling overrides allow customizing background and foreground colors across supported controls.
+- The stock art provider (`artprov.rs`) resolves context-appropriate icons (`StockIcon`, `IconRole`) across Win32 shell icons, GTK icon themes, and macOS SF Symbols.
+
+### 4.14 Concurrency, async task bridge, and panic isolation (Priority: P1)
+
+- The async task bridge (`UiProxy`, `TaskToken`, `async_ui.rs`) schedules background tasks and safely marshals results to the UI thread via bounded FIFO command queues.
+- Background worker execution is isolated with `std::panic::catch_unwind`, ensuring panicked worker closures do not strand UI state or leak handles, emitting clean `UiEvent::Task(TaskEvent::Failed)` notifications.
+- `TaskToken::sleep_or_cancelled` provides cooperative interruptible sleeps with 25 ms polling quanta, preventing CPU spinning during long background operations.
+
+### 4.15 Accessibility and WCAG compliance (Priority: P1, M7)
+
+- `Ui::spatial_focus_order` traverses focusable widgets in 2D spatial reading order across wrapping flex containers (`ContainerWrap::Wrap`), satisfying WCAG 2.1 reading order criteria.
+- `Ui::set_accessible_name` and `Ui::set_accessible_description` instrument interactive widgets with semantic metadata.
+- Native accessibility bridges connect to Linux AT-SPI, Windows UI Automation, and macOS `NSAccessibility` (VoiceOver).
+
+### 4.16 Localization and internationalization (Priority: P1, M6)
+
+- Text widgets bind translation keys resolved through `Localizer` fallback chains.
+- Number, currency, and date widgets format values using platform locale conventions.
+- Runtime locale switches refresh visible widget text dynamically without restarting the application process.
+
+### 4.17 Native drag-and-drop sessions (Priority: P1, CAP-009, M13)
+
+- Comprehensive drag-and-drop session lifecycle: `DragSessionId`, `DragEntered`, `DragMoved`, `DragExited`, `FilesDropped`, `DragCancelled`.
+- Handles custom MIME payloads, plain text transfers, and OS-native file manager drops across Windows Win32 (OLE), Linux GTK4 (`GdkDropTarget`), and macOS AppKit (`NSDraggingDestination`).
+
+### 4.18 In-process E2E test automation and visual linters (Priority: P1, M19)
+
+- Opt-in `--features e2e` exposes in-process `Driver`, `Locator`, and `Element` automation APIs across Mock, GTK4, Win32, Cocoa, and TUI.
+- Deterministic event simulation triggers clicks, text entry, and keyboard actions with bounded waits.
+- Automated visual glitch heuristics linter (`scripts/audit_visual_glitches.py`) verifies screenshot captures for contrast inversions, crushed bounds, and unpainted layout gutters.
+- Multi-lane screenshot baselines verify visual regression safety across Windows, Linux, macOS, Web, and TUI.
+
+### 4.19 Polish APIs (Priority: P2)
+
+- DPI scaling and display metrics query connected displays via `displays.rs`.
+- Window state persistence (`window_state.rs`) saves and restores window geometry, placement, and maximized state across sessions with multi-monitor clamping (`clamp_to_displays`).
+- Tooltip text, cursor styles, and system tray notifications provide native desktop polish.
 
 ## 5. User experience
 
-### 5.1 Entry points & first-time user flow
+### 5.1 Entry points & first-time developer flow
 
-- Install with `cargo add native-gui`; the crate has no default backend features, so the Mock backend is always available.
-- Follow `docs/guides/tutorial.md` to create a window with a button in minutes.
-- Run `cargo run --example mock_demo` for an immediate headless demo, then browse `examples/` for per-widget native and mock pairs.
+- Add Native GUI to any Cargo project: `cargo add native-gui`. Default features include `full` desktop capabilities and headless fallback.
+- For lean applications, disable default features and pick desired families: `native-gui = { version = "1.0", default-features = false, features = ["widgets-text", "widgets-containers", "windows-backend"] }`.
+- Follow `docs/guides/tutorial.md` to construct a complete desktop window in minutes.
+- Explore 76+ canonical example pairs in `apps/native-gui-examples/examples/`, where every native example (`gui_*`) has an executable headless twin (`mock_*`).
 
-### 5.2 Core experience
+### 5.2 Core authoring experience
 
-- **Define the widget graph**: Create a `Ui`, add a `Window`, compose `Container` children, and create widgets with optional titles; every widget receives a `WidgetId`.
-  - Deterministic, error-checked creation makes mistakes visible immediately instead of at render time.
-- **Configure widgets**: Use `Ui::set_*` accessors that validate the widget kind and return `GuiError::UnsupportedWidget` on mismatch.
-  - One property API per capability, identical across every backend.
-- **Show and interact**: Call `show`, then poll `UiEvent` for clicks, text changes, and selections, with close and resize callbacks available.
-  - Native controls, menus, and dialogs preserve each platform's look and feel.
-- **Test headlessly**: Swap in `MockBackend` to assert widget counts, properties, and events in CI.
-  - The entire interaction model is verifiable without a display.
+- **Imperative**: Construct a `Ui`, create windows and containers, attach widgets, configure properties via `set_*` accessors, and poll `UiEvent`.
+- **Declarative**: Write nested `ui!` macro blocks with reactive `Signal` state bindings and `Routes::on` action handlers.
+- **Visual**: Launch `native-gui-builder`, drag controls visually onto the canvas, inspect properties with live preview, and export clean Rust code or JSON.
 
 ### 5.3 Advanced features & edge cases
 
-- Feature gating: no backend is enabled by default, and `gtk-backend` and `windows-backend` are OS-exclusive so they can never be combined.
-- `vulkan-demo` gates renderer code so default builds stay dependency-light.
-- Edge cases behave deterministically: file picker cancel returns `None`, wrong-kind `set_*` calls return `GuiError::UnsupportedWidget`, and missing widget IDs return `GuiError::WidgetNotFound`.
-- `VulkanCanvasHandle` varies by platform (Win32, Wayland/X11, macOS); Mock returns no surface.
+- Deterministic error taxonomy: unreached widgets return `GuiError::UnsupportedWidget`, missing IDs return `GuiError::WidgetNotFound`, and resource limits return `GuiError::ResourceExhausted`.
+- Headless Mock fallback: applications running in headless environments log a one-line fallback notice without panicking.
+- Canvas degradation: environments lacking hardware Vulkan or Metal renderers degrade gracefully to diagnostic placeholders or 2D canvas surfaces.
 
 ### 5.4 UI/UX highlights
 
-- Genuine native fidelity: real Win32, GTK4, and AppKit controls, menus, dialogs, and icons.
-- One consistent naming pattern (`create`, `set_*`, `UiEvent`) across all 26 widgets.
-- Paired native and headless examples (indexed in `docs/examples-index.md`) plus the single screenshot gallery (`docs/screenshot-gallery.md`) demonstrate every widget.
+- Genuine platform HIG fidelity: macOS traffic lights and SF Symbols, Windows caption controls and flat borders, Linux GTK Adwaita curves and header bars.
+- 5-platform visual screenshot gallery (`docs/screenshot-gallery.md`) validates identical layouts across all targets.
 
 ## 6. Narrative
 
-A Rust developer picks native-gui for a small desktop tool. She defines one window with a menu bar, a split-pane layout, and a data grid in a few dozen lines of code, then runs the same program in CI through the Mock backend to test every interaction. Her Linux users get GTK4 controls, her Windows users get Win32 controls, and once the v1.0 macOS backend lands, her Apple users get AppKit controls, all from the same widget graph. File dialogs, alerts, clipboard, and Vulkan rendering work through one event API with no platform-specific code. As the library matures, she adopts declarative bindings, theming, and the async bridge without rewriting her core UI, and ships a fast, native-feeling application on three platforms from one codebase.
+A software engineer chooses Native GUI for a cross-platform systems monitoring tool. She defines one declarative layout with a toolbar, a split-pane container, a live process table, and a metric graph. She runs `cargo test` in CI where the headless Mock backend validates every button click, sort order, and keyboard shortcut without needing a virtual display server.
+
+When her team packages the app, Linux users get a crisp GTK4 Wayland app with native dark mode; Windows users get a fast Win32 app with HiDPI scaling and OLE drag-and-drop; macOS users get a polished AppKit application with VoiceOver and Apple Metal charts. Her cloud team runs the exact same code in browser dashboards via WebAssembly, and remote operators manage jobs over SSH via the cell-grid TUI. When a junior developer joins, he adjusts the layout visually in `native-gui-builder` and saves the updated JSON without touching unsafe code. One shared Rust codebase reaches five computing surfaces with zero compromise in native fidelity.
 
 ## 7. Success metrics
 
 ### 7.1 User-centric metrics
 
-- Time from `cargo add native-gui` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/guides/tutorial.md` on a clean machine per OS.
-- All 26 widgets available through the same API on every shipped backend.
-- Every `gui_widget_*` widget example has a matching `mock_widget_*` twin, and every app-style example pair listed in `docs/quality/testing-matrix.md` ships a headless walkthrough that CI executes (B-432); `scripts/check_example_coverage.py` enforces the twin/runner wiring, and single-feature demo binaries (`gui_declarative_demo`, `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`, `gui_vulkan_paint`) are labeled demo-only rather than claimed as pairs.
+- Time from `cargo add native-gui` to a functioning native window under five minutes on Windows, Linux, and macOS.
+- All 34 widgets available with verified parity across all supported backend lanes.
+- 100% of canonical applications maintain 1:1 headless twin walkthroughs verified by `scripts/check_example_coverage.py`.
 
 ### 7.2 Business metrics
 
-- 1.0 published on crates.io with a semver-stable public API.
-- At least three production applications adopted by one quarter after v1.0, tracked in `ADOPTERS.md` maintained with each release.
-- Quarter-over-quarter growth in downloads and contributors, with every P0 requirement closed before the 1.0 release.
+- Stable 1.0/2.0 release published to crates.io with semver-safe public APIs.
+- Production adoption across diverse real-world tools tracked in `ADOPTERS.md`.
+- Stripped release binary footprint under 0.9 MB with size-optimized profiles.
 
 ### 7.3 Technical metrics
 
-- CI green across the full OS and backend matrix (`MATRIX-001`–`MATRIX-007`, levels L0–L4).
-- `cargo check --examples` passes for every example pair (62 examples today; the ratio of passing examples, not the count, is the gate).
-- The macOS backend runs at least 10 native examples covering every Tier 1 and Tier 2 widget kind.
-- The test suite grows with every widget from the current baseline of 37 library tests and 3 functional flow scenarios.
-- Parity coverage — the share of (widget x capability) cells marked passing in `docs/quality/testing-matrix.md` across Mock, GTK, Win32, and Cocoa — reaches 100% for P0 cells and at least 90% overall.
-- Every new unsafe block is isolated in backend modules and documented, with a CI test asserting no panic crosses an FFI boundary.
-
-### 7.4 Release criteria for v1.0
-
-- Every P0 story in section 10 is closed with its acceptance criteria verified in CI.
-- The public API freezes at 1.0: breaking changes require a 2.0, and deprecated APIs carry two minor-version notices before removal.
-- All public items have rustdoc coverage and every `set_*` accessor has a doctest.
-- The four-backend parity gate passes (GH-018), including the macOS matrix cells.
-- No L0–L3 test fails on any OS in the CI matrix.
-- `ADOPTERS.md` exists and is updated in the release checklist.
+- CI green across the full platform matrix (`MATRIX-001`–`MATRIX-007`, levels L0–L4).
+- 26/26 hygiene checkers passing cleanly via `python scripts/check_all.py`.
+- Sub-microsecond window root layout caching (~0.12 us for 10,000 nodes).
+- In-process E2E automation and visual glitch heuristics linters prevent layout collapse and contrast inversions.
+- Strict adherence to the Agent Verification Contract (`docs/guides/agent-verification-contract.md`).
 
 ## 8. Technical considerations
 
-### 8.1 Integration points
+### 8.1 Monorepo workspace architecture
 
-- Shared model: `src/widgets.rs` (`WidgetKind`, `WidgetSpec`, `Color`, `ContainerDirection`, `AlertLevel`), `src/ui.rs` (`Ui<B>` and the `Backend` trait contract), `src/events.rs` (`UiEvent`), `src/error.rs`, `src/menus.rs`, `src/declarative.rs`, and `src/state.rs`.
-- Backends: `src/backend/mock.rs` (always compiled), `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs`.
-- Feature flags in `Cargo.toml`: `default = []`, `gtk-backend`, `windows-backend`, `vulkan-demo`, and `cocoa-backend`, with OS-target gates keeping native backends mutually exclusive.
-- Tooling: `.github/workflows/ci.yml`, `scripts/run_mock_widget_examples.sh`, `scripts/capture_gui_widget_screenshots.sh`, and `docs/quality/testing-matrix.md`.
-- Feature-level PRDs: `docs/prds/prd-file-manager.md` (GH-020–GH-034) and `docs/design/wysiwyg-editor-design.md` (M16, GH-035).
-- macOS dependencies: `cocoa` 0.26.1 and `objc` 0.2, gated to macOS targets.
+- `crates/native-gui-core`: Backend-agnostic abstraction, widget model, layout engine, events, and traits.
+- `crates/native-gui`: Public facade crate exposing the prelude, declarative macros, and feature re-exports.
+- `crates/native-gui-mock`: In-process headless mock backend.
+- `crates/native-gui-gtk`: Linux GTK4 backend via `gtk4-rs`.
+- `crates/native-gui-win32`: Windows Win32 backend via `windows-rs`.
+- `crates/native-gui-cocoa`: macOS AppKit backend via modern `objc2` crates.
+- `crates/native-gui-web`: WebAssembly HTML5 DOM backend for `wasm32-unknown-unknown`.
+- `crates/native-gui-tui`: Headless cell-grid terminal backend.
+- `crates/native-gui-host`: Host service seam and Model Context Protocol (MCP) streamable-HTTP host.
+- `crates/native-gui-showcase`: Interactive widget showcase scenes.
+- `apps/native-gui-builder`: Standalone WYSIWYG visual designer desktop application.
+- `apps/native-gui-examples`: Canonical example applications and headless twin test suites.
+- `tools/mcp`: Developer tooling and verification MCP servers.
+- `tools/size-probe`: Binary footprint measurement tool.
 
-### 8.2 Data storage & privacy
+### 8.2 Security, memory safety, and privacy
 
-- The library holds widget graphs in process memory only and performs no telemetry, no network calls, and no logging of user content.
-- Clipboard data passes through OS APIs and is never persisted by the library.
-- File dialog and alert APIs expose only paths and user-selected values.
+- All unsafe FFI interaction is encapsulated inside backend crates with adjacent `// SAFETY:` comments.
+- Background worker panics are isolated via `std::panic::catch_unwind`, preventing strandings or leaks.
+- Zero network telemetry, zero background analytics, and zero persistent user logging in core.
+- Ephemeral clipboard memory passing directly through operating system APIs.
 
-### 8.3 Scalability & performance
+### 8.3 Performance budgets
 
-- Rendering and event handling must not block the UI thread; the async bridge marshals background results onto the UI thread.
-- Data widgets accept batch updates so large tables avoid per-cell API churn.
-- Property changes update `WidgetSpec` metadata and are applied on the next backend sync.
-- Performance budgets: individual widget graph mutations complete in under 100 us on Mock with 10,000 nodes, and `poll_event` dispatch completes in under 1 ms; enforced by CI benchmarks. Measured 2026-09-13 (`benches/`, backlog B-326): mutations 26-103 ns, `poll_event` 60-93 ns, flat 10,000-node tree construction 28-40 ms, layout 1.2-1.3 ms per pass — budgets validated with ~1,000x margin; results in `docs/benchmarks/benchmark-results.md`.
-
-### 8.4 Potential challenges
-
-- macOS CI runners add cost, and AppKit behavior can drift between SDK versions.
-- Unsafe Objective-C messaging must remain encapsulated behind safe Rust abstractions.
-- Parity drift across four backends requires the L0–L4 matrix plus Mock snapshot tests.
-- Feature-gating mistakes are prevented by OS-target gates in `Cargo.toml`.
-- Vulkan surface handles differ per platform and must stay inside the canvas abstraction.
+- Individual widget mutations complete in < 100 ns on Mock.
+- Layout computation with root caching completes in ~0.12 us for 10,000-node trees.
+- Event dispatch completes in < 1 ms.
+- Subtree detachment scales linearly $O(N)$ with zero quadratic overhead.
 
 ## 9. Milestones & sequencing
 
-### 9.1 Project estimate
-
-- Large: about 34 weeks for the full v1.0 scope (roadmap M1–M16).
-
-### 9.2 Team size & composition
-
-- Core team of one Rust engineer plus a part-time reviewer, with occasional contributors for macOS and accessibility work.
-- Capacity decision (2026-09-07): the primary engineer's epic order is the macOS backend (M1) first, then the WYSIWYG editor (M16). The file-manager example (GH-020–GH-034) is already in flight through contributor workstreams (`docs/backlog.md` B-022–B-028) and continues in parallel because its core is backend-agnostic; its library-gap designs (B-027) feed the same doc-first backlog as M16.1, so canvas and drag-and-drop event work is designed once and shared.
-
-### 9.3 Suggested phases
-
-- **Phase 1**: macOS backend parity and theming foundation (M1–M3), about 8 weeks.
-  - Key deliverables: a `macos_cocoa.rs` backend implementing the full `Backend` trait; parity tests; at least 10 native examples on macOS; a `Theme` structure with light/dark variants and runtime switching.
-- **Phase 2**: Async, state binding, and accessibility (M4, M5, M7), about 8 weeks.
-  - Key deliverables: a UI-thread task bridge; an observable state store with widget bindings; focus order, labels, and keyboard navigation.
-- **Phase 3**: Declarative authoring, the WYSIWYG editor, and visual testing (M8–M10, M16), about 12 weeks.
-  - Key deliverables: a declarative macro DSL; JSON import/export round-trip; a local WYSIWYG editor with palette, drag-and-drop canvas, property inspector, and live preview; a snapshot harness covering at least 15 widgets.
-- **Phase 4**: Localization and polish (M6, M11–M15), about 6 weeks.
-  - Key deliverables: locale-aware text and formatting; DPI, tooltip, and icon APIs; window state persistence; a documented Send/Sync policy.
+| Milestone | Theme | Description | Status |
+|---|---|---|---|
+| M1 | macOS backend parity | Modern `objc2` Cocoa backend, AppKit Tier 1–3 parity, Metal layer | Shipped |
+| M2–M3 | Theming & System theme | Theme primitives, light/dark detection, runtime switching, per-widget styling | Shipped |
+| M4 | Async bridge | Bounded `UiProxy` command channel, worker panic isolation, interruptible sleeps | Shipped |
+| M5 | State & Data binding | Observable `Signal` store and `Bindings` reactive properties | Shipped |
+| M6 | Localization | Locale chains, translation catalogs, number/date formatting | Shipped |
+| M7 | Accessibility | 2D spatial focus navigation (`spatial_focus_order`), AT-SPI, UI Automation, VoiceOver | Shipped |
+| M8 | Declarative macro | Ergonomic `ui!` and `menu!` macro DSLs | Shipped |
+| M9 | GUI builder round-trip | Versioned JSON design serialization and live preview pipeline | Shipped |
+| M10 | Visual regression tests | Screenshot manifest, golden-image baselines, visual glitch linters | Shipped |
+| M11 | DPI & Polish APIs | HiDPI scale factor, stock art provider (`StockIcon`), tooltips, cursor styles | Shipped |
+| M12 | Motion system | Transitions, animation timing callbacks, and virtual clock timers | In Progress |
+| M13 | Drag and drop | CAP-009 drag sessions, custom MIME payloads, OS file manager drops | Shipped |
+| M14 | Window state persistence | Window geometry persistence (`window_state.rs`) and multi-monitor clamping | Shipped |
+| M15 | Threading contract hardening | Thread-bound `Ui` (`!Send`/`!Sync`), sendable `UiProxy`, Send/Sync policies | Shipped |
+| M16 | WYSIWYG visual designer | Standalone `native-gui-builder` desktop app with palette, canvas, inspector, preview | Shipped (v1) |
+| M17 | Embedded GPU & Metal bridge | `MetalCanvas`, `VulkanCanvas`, CAP-026 degradation contracts | Shipped |
+| M18 | Competitive task benchmarks | Real task/KPI benchmarks against egui, Slint, iced, Tauri | In Progress |
+| M19 | Native end-to-end automation | In-process test driver, locators, semantic actions, multi-platform runner | Shipped (Core & Adapters) |
+| M20 | Owned layout engine | Original flexbox layout engine, root layout caching (`PERF-008`), auto-wrapping | Shipped |
 
 ## 10. User stories
 
-GH-020–GH-034 live in `docs/prds/prd-file-manager.md`. The story map assigns milestones, priorities, and statuses.
+### Story map summary
 
 | Story | Milestone | Priority | Status |
 |---|---|---|---|
-| GH-001 Shared widget model | shipped | P0 | Shipped |
-| GH-002 Headless mock backend | shipped | P0 | Shipped |
-| GH-003 GTK4 backend | shipped | P0 | Shipped |
-| GH-004 Win32 backend | shipped | P0 | Shipped |
-| GH-005 macOS Cocoa backend | M1 | P0 | Planned |
-| GH-006 Events and callbacks | shipped | P0 | Shipped |
-| GH-007 Native dialogs | shipped | P0 | Shipped |
-| GH-008 Data widgets and clipboard | shipped | P0 | Shipped (Cocoa pending GH-005) |
-| GH-009 Containers and layout | shipped | P0 | Shipped |
-| GH-010 Menus and shortcuts | shipped | P0 | Shipped |
-| GH-011 Vulkan canvas | shipped | P0 | Shipped (macOS surface pending GH-005) |
-| GH-012 Declarative and state binding | M5, M8, M9 | P1 | Planned |
-| GH-013 Theming | M2, M3 | P1 | Planned |
-| GH-014 Accessibility | M7 | P1 | Planned |
-| GH-015 Localization | M6 | P1 | Planned |
-| GH-016 Async bridge | M4, M15 | P1 | Planned |
-| GH-017 Safety and privacy | all milestones | P0 | Ongoing (CI-gated) |
-| GH-018 Docs, examples, parity gates | all milestones | P0 | Ongoing |
-| GH-019 Polish APIs | M11–M14 | P2 | Planned |
-| GH-035 WYSIWYG editor | M16 | P1 | Planned |
+| GH-001 Shared widget model | Foundation | P0 | Shipped |
+| GH-002 Headless mock backend | Foundation | P0 | Shipped |
+| GH-003 GTK4 backend | Foundation | P0 | Shipped |
+| GH-004 Win32 backend | Foundation | P0 | Shipped |
+| GH-005 macOS Cocoa backend | M1 | P0 | Shipped |
+| GH-006 Events and callbacks | Foundation | P0 | Shipped |
+| GH-007 Native dialogs | Foundation | P0 | Shipped |
+| GH-008 Data widgets and clipboard | Foundation | P0 | Shipped |
+| GH-009 Containers and layout | Foundation | P0 | Shipped |
+| GH-010 Menus and shortcuts | Foundation | P0 | Shipped |
+| GH-011 Vulkan and graphics canvas | Foundation, M17 | P0 | Shipped |
+| GH-012 Declarative and state binding | M5, M8, M9 | P1 | Shipped |
+| GH-013 Theming and system theme | M2, M3 | P1 | Shipped |
+| GH-014 Accessibility | M7 | P1 | Shipped |
+| GH-015 Localization | M6 | P1 | Shipped |
+| GH-016 Async bridge & panic isolation | M4, M15 | P1 | Shipped |
+| GH-017 Memory safety and privacy | Foundation | P0 | Shipped (CI-gated) |
+| GH-018 Docs, examples, parity gates | Foundation, M10 | P0 | Shipped (CI-gated) |
+| GH-019 Polish APIs and window state | M11, M14 | P2 | Shipped |
+| GH-035 WYSIWYG visual designer | M16 | P1 | Shipped (v1) |
+| GH-036 WebAssembly HTML5 DOM backend | Architecture | P1 | Shipped |
+| GH-037 Headless Cell-Grid TUI backend | Architecture | P1 | Shipped |
+| GH-038 Application host seam & MCP | Architecture | P1 | Shipped |
+| GH-039 Modern objc2 Cocoa & Metal | M1, M17 | P0 | Shipped |
+| GH-040 Widget-family feature slicing | Architecture | P1 | Shipped |
+| GH-041 Owned layout engine & wrapping | M20 | P0 | Shipped |
+| GH-042 Native drag-and-drop sessions | M13, CAP-009 | P1 | Shipped |
+| GH-043 In-process E2E & visual linters | M19, M10 | P1 | Shipped |
+| GH-044 Advanced controls & system tray | Architecture | P2 | Shipped |
+| GH-045 Raw Window Handle 0.6 interop | Architecture | P1 | Shipped |
+
+---
 
 ### 10.1. Define widgets once and render natively everywhere
 
 - **ID**: GH-001
-- **Description**: As a cross-platform app developer, I want to define UI widgets once through a shared API and render them natively on Linux, Windows, and macOS, so I can maintain one codebase.
+- **Description**: As a cross-platform app developer, I want to define UI widgets once through a shared API and render them natively on Windows, Linux, macOS, WebAssembly, and Terminal environments, so I can maintain one clean codebase.
 - **Acceptance criteria**:
-  - I can create a `Ui` instance with a platform backend.
-  - I can create and compose all 26 `WidgetKind` variants through one API.
-  - The same widget graph compiles on Linux, Windows, and macOS targets without platform-specific code.
-  - The metadata enums (`WidgetKind`, `ContainerDirection`, `AlertLevel`, `Color`) serialize with serde once M16.1 lands, and the WYSIWYG JSON round-trip (GH-035) is lossless.
+  - I can construct a `Ui` instance with any supported platform backend (`MockBackend`, `Win32Backend`, `GtkBackend`, `CocoaBackend`, `WebBackend`, `TuiBackend`).
+  - I can create and compose all 34 `WidgetKind` variants through one unified API.
+  - The same widget graph compiles and runs across desktop targets, modern web browsers, and terminal sessions without per-platform application branching.
+  - Metadata enums (`WidgetKind`, `ContainerDirection`, `AlertLevel`, `Color`) serialize and deserialize cleanly with serde JSON serialization.
 
 ### 10.2. Test widget graphs headlessly with the mock backend
 
 - **ID**: GH-002
-- **Description**: As a library maintainer, I want a headless Mock backend that models the full widget graph, so unit and functional tests run in CI without a display.
+- **Description**: As a library maintainer, I want a headless Mock backend that models the complete widget graph, so unit, functional, and scenario tests run deterministically in CI without a display server.
 - **Acceptance criteria**:
-  - `MockBackend::default()` constructs with no GUI dependency and no feature flag.
+  - `MockBackend::default()` constructs with no GUI display dependency or feature flag.
   - `Ui::new`, `create`, `attach`, and `show` succeed and are observable via `widget_count()`, `widget(...)`, and `backend().shown`.
-  - `set_*` updates are reflected in the mocked widget metadata.
-  - All functional flow tests pass in CI on every operating system.
+  - `set_*` updates are reflected in the mocked widget metadata immediately.
+  - Injected mock events (`inject_click`, `inject_text_change`, `inject_split_pane_moved`) trigger bound callbacks reliably.
 
 ### 10.3. Render native GTK4 controls on Linux
 
 - **ID**: GH-003
-- **Description**: As a Linux developer, I want a GTK4 backend so my app uses native GTK widgets and behaviors.
+- **Description**: As a Linux developer, I want a GTK4 backend so my application uses authentic GTK widgets, Wayland behaviors, and GNOME integration.
 - **Acceptance criteria**:
-  - Building with `--features gtk-backend` enables GTK4 backend code on Linux.
-  - `Window`, `Label`, `Button`, `TextInput`, `TextArea`, `VulkanCanvas`, and `Checkbox` are visible and operable via GTK4.
-  - Parent-child relationships are reflected in GTK containers and windows.
-  - Alert levels map to system-native GTK message types.
+  - Building with `--features gtk-backend` enables the GTK4 backend (`native-gui-gtk`) on Linux.
+  - All core controls (`Window`, `Label`, `Button`, `TextInput`, `TextArea`, `Checkbox`, `ComboBox`, `ProgressBar`, `VulkanCanvas`) render as genuine GTK4 widgets.
+  - Native `GtkColorDialog` and `GtkFontDialog` provide modal picker dialogs dispatching `UiEvent::ColorSelected` and `UiEvent::FontSelected`.
+  - System tray icons integrate with FreeDesktop notification areas via DBusMenu / StatusNotifierItem protocols.
+  - Incremental collection updates apply in-place via $O(|\Delta|)$ row deltas on `GtkListBox` and data grid models without whole-table recreation.
 
 ### 10.4. Render native Win32 controls on Windows
 
 - **ID**: GH-004
-- **Description**: As a Windows developer, I want a Win32 backend using `windows-rs` so my app can render native Win32 controls.
+- **Description**: As a Windows developer, I want a high-performance Win32 backend using `windows-rs` so my app renders genuine Win32 controls with native message handling and HiDPI responsiveness.
 - **Acceptance criteria**:
-  - Building with `--features windows-backend` enables Win32 backend code on Windows.
-  - A native Win32 window can be created, shown, and updated through the abstraction API.
-  - Common controls (`STATIC`, `BUTTON`, `EDIT`) are creatable from shared widget definitions.
-  - Alert levels map to system-native Win32 message icons.
+  - Building with `--features windows-backend` enables the Win32 backend (`native-gui-win32`) on Windows.
+  - Standard Win32 control classes (`STATIC`, `BUTTON`, `EDIT`, `SysListView32`, `SysTreeView32`, `msctls_trackbar32`, `msctls_progress32`) instantiate directly from shared widget definitions.
+  - In-window menu bars adjust client area geometry dynamically via `AdjustWindowRectEx` preventing menu bar client area theft.
+  - Native OLE drag-and-drop sessions handle file drops and text transfers seamlessly.
+  - System notification area icons render stock 32-bit ARGB pixmaps with native context menus.
 
-### 10.5. Ship macOS Cocoa backend parity
+### 10.5. Ship macOS Cocoa backend parity with modern objc2
 
 - **ID**: GH-005
-- **Description**: As a macOS developer, I want a Cocoa backend built on AppKit so the same widget graph renders as native macOS controls.
+- **Description**: As a macOS developer, I want a Cocoa backend built on AppKit using modern `objc2` bindings so the same widget graph renders authentic macOS controls with full Tier 1–3 parity.
 - **Acceptance criteria**:
-  - Building with `--features cocoa-backend` on macOS links AppKit without extra configuration.
-  - `NSWindow` windows can be created, shown, and updated through the shared API.
-  - Tier 1 and Tier 2 widgets map to AppKit equivalents such as `NSTextField` and `NSButton`; Tier 3 data grids use native table views.
-  - `NSOpenPanel`, `NSAlert`, and `NSPasteboard` implement file chooser, alert, and clipboard behavior.
-  - `UiEvent` polling dispatches through the `NSApplication` run loop.
-  - At least 10 `gui_*` examples run on the macOS backend, chosen so every Tier 1 and Tier 2 widget kind is exercised by at least one example.
+  - Building with `--features cocoa-backend` on macOS compiles using modern `objc2`, `objc2-foundation`, and `objc2-app-kit` crates without legacy `cocoa`/`objc` dependencies.
+  - `NSWindow`, `NSButton`, `NSTextField`, `NSTextView`, `NSTableView`, `NSOutlineView`, `NSBox`, and `NSSplitView` provide authentic AppKit presentation.
+  - `NSOpenPanel`, `NSAlert`, and `NSPasteboard` implement file chooser, alert, and clipboard behaviors.
+  - `UiEvent` polling dispatches through the native `NSApplication` run loop.
+  - All canonical examples run on macOS with verified screenshot captures.
 
-### 10.6. Handle events through one API
+### 10.6. Handle events and action routing through one unified API
 
 - **ID**: GH-006
-- **Description**: As an interactive app developer, I want a shared event and callback API so clicks, resize, close, and menu actions work without platform-specific code.
+- **Description**: As an interactive app developer, I want a shared event and callback API so user interactions, window lifecycle, and action routing work without platform-specific event loops.
 - **Acceptance criteria**:
-  - I can poll and dispatch `UiEvent` values through one API.
+  - I can poll and dispatch `UiEvent` values through `Ui::poll_event` and `Ui::dispatch_events_with`.
+  - Action routing with `Routes::on(id, msg)` fires exclusively for true user actions (`UiEvent::is_action()`), preventing spurious events from focus or text-edit notifications.
   - I can register window close and resize callbacks by `WidgetId`.
-  - Menu item selections arrive as events carrying the selected menu ID.
-  - Event ordering follows the documented per-widget event contract, and the L1 event tests pass identically on every backend.
+  - Divider adjustments on `SplitPane` emit `UiEvent::SplitPaneMoved` carrying divider position and total extent.
 
-### 10.7. Open native dialogs from the shared API
+### 10.7. Open native dialogs and portable pickers from the shared API
 
 - **ID**: GH-007
-- **Description**: As a workflow-focused developer, I want native file chooser and alert dialogs through the shared API for file picking and user-facing errors.
+- **Description**: As a workflow-focused developer, I want native file choosers, alert dialogs, and color/font pickers through the shared API for multi-step workflows.
 - **Acceptance criteria**:
-  - `FileChooserDialog` opens the platform file picker and reports `UiEvent::SelectionChanged { selected: Some(path) }` on pick and `None` on cancel.
-  - `AlertDialog` supports `AlertLevel::Info`, `Warning`, and `Error` via `Ui::set_alert_level`.
-  - Each backend shows a native alert icon matching the selected severity level.
+  - `FileChooserDialog` and `FileDialog` builders (`open`, `open_multiple`, `save`, `pick_folder`) open platform-native file choosers and report selected paths asynchronously via `UiEvent::FileDialogResponse`.
+  - `AlertDialog` supports severity levels (`AlertLevel::Info`, `Warning`, `Error`) with matching OS-native icon rendering.
+  - `ColorDialog` and `FontDialog` open native dialogs on GTK4 and desktop backends, with ANSI block grids and typographic attribute selectors in TUI.
 
-### 10.8. Move tabular data across data widgets and the clipboard
+### 10.8. Move tabular data across data widgets, row deltas, and clipboard
 
 - **ID**: GH-008
-- **Description**: As a data-heavy developer, I want list and grid widgets with shared clipboard operations so users can copy and paste tabular data across views without platform-specific code.
+- **Description**: As a data-heavy developer, I want list, table, and grid widgets with incremental row diffing and shared clipboard operations so users can manipulate tabular datasets smoothly.
 - **Acceptance criteria**:
-  - `DataList` and `DataGrid` are creatable from `WidgetKind`.
-  - Content populates via `Ui::set_data_list_items` and `Ui::set_data_grid_rows`.
-  - `Ui::copy_to_clipboard` and `Ui::paste_from_clipboard` work across the Mock, GTK, Win32, and Cocoa backends.
+  - `DataList`, `DataGrid`, `ListView`, and `TreeView` widgets instantiate cleanly with multi-column headers, custom column widths, and item selection.
+  - Keyed collection updates (`RowSet`/`RowKey`) generate efficient `RowDelta` patches, executing $O(|\Delta|)$ insertions, updates, removals, and moves in-place.
+  - `Ui::copy_to_clipboard` and `Ui::paste_from_clipboard` exchange formatted text, TSV data, and file paths across every native backend.
+  - Data widgets avoid whole-table re-allocations on no-op or single-cell updates.
 
-### 10.9. Compose layouts with containers, direction, and scroll
+### 10.9. Compose layouts with containers, direction, scroll, and split panes
 
 - **ID**: GH-009
-- **Description**: As a layout-conscious UI developer, I want containers with vertical and horizontal stacking, scrolling, tabs, and split panes for richer layouts.
+- **Description**: As a layout-conscious UI developer, I want containers with vertical and horizontal stacking, scrolling, tabs, and split panes for rich desktop layouts.
 - **Acceptance criteria**:
-  - A container defaults to vertical direction.
-  - `Ui::set_container_direction` switches between vertical and horizontal and is applied by every backend.
-  - `Ui::set_container_scroll` enables vertical and horizontal scrolling.
-  - `Tabs` and `SplitPane` compose children from shared widget definitions.
+  - A container defaults to vertical direction, switchable to horizontal via `Ui::set_container_direction`.
+  - `Ui::set_container_scroll` enables vertical and horizontal scrolling across backends.
+  - `Tabs` and `SplitPane` compose child hierarchies reliably with flexible proportions.
+  - Auto-sized container children measure naturally from their descendants, preventing zero-height collapse.
 
-### 10.10. Build native menus with shortcuts
+### 10.10. Build native menus, toolbars, and keyboard shortcuts
 
 - **ID**: GH-010
-- **Description**: As an interactive app developer, I want native menu APIs with selection callbacks and keyboard shortcuts.
+- **Description**: As an interactive app developer, I want native menu bars, context menus, toolbars, and keyboard shortcuts with cross-platform event dispatch.
 - **Acceptance criteria**:
   - Menus attach to windows and items report selection through shared events.
-  - `Ctrl`, `Shift`, and `Alt` shortcuts with letters, numbers, function keys, and named keys parse consistently.
-  - Shortcut labels render in each platform's native menu style.
+  - `Ctrl`, `Shift`, and `Alt` shortcuts with letters, numbers, function keys, and named keys parse and render according to platform HIG conventions.
+  - `Toolbar` coordinates action buttons, separators, checkable toggles, and dropdown menus with unified event dispatch.
 
-### 10.11. Host a Vulkan surface in a shared canvas widget
+### 10.11. Host Vulkan and Apple Metal surfaces in shared canvas widgets
 
 - **ID**: GH-011
-- **Description**: As a graphics developer, I want a `VulkanCanvas` widget that exposes the backend-native host handle for Vulkan rendering.
+- **Description**: As a graphics developer, I want `VulkanCanvas` and `MetalCanvas` widgets that expose platform-native graphics handles for hardware-accelerated rendering.
 - **Acceptance criteria**:
-  - `VulkanCanvas` is creatable, sizable via `Ui::set_size`, and attachable to containers or windows.
-  - `Ui::vulkan_canvas_handle` returns Win32 hwnd/hinstance, Wayland/X11 surfaces, or the macOS layer as available; Mock returns no surface.
-  - The `vulkan-demo` feature gates renderer code so non-Vulkan builds compile.
+  - `VulkanCanvas` is sizable, attachable, and exposes backend-native handles (Win32 HWND/HINSTANCE, Wayland/X11 display surface, or Cocoa layer).
+  - `MetalCanvas` exposes native `CAMetalLayer` instances on macOS for Apple Metal pipelines.
+  - Capability queries (`Ui::supports_capability`) report availability and support graceful degradation without panicking.
+  - The `vulkan-demo` feature gates renderer examples so core builds remain dependency-light.
 
-### 10.12. Author UIs declaratively and bind state
+### 10.12. Author UIs declaratively and bind observable state
 
 - **ID**: GH-012
-- **Description**: As a developer, I want a declarative DSL and an observable state store with widget bindings for less boilerplate.
+- **Description**: As a developer, I want a declarative DSL and an observable state store with widget bindings for clean, boilerplate-free UI code.
 - **Acceptance criteria**:
-  - A macro-based DSL builds widget trees equivalent to imperative `Ui` calls.
-  - An observable store propagates field changes to bound widget properties.
-  - Counter and form examples demonstrate two-way binding.
-  - Widget graphs import and export as JSON without loss.
+  - The `ui!` statement macro builds widget trees equivalent to imperative `Ui` calls with per-node attributes.
+  - The `menu!` macro constructs hierarchical menu bars with keyboard shortcuts.
+  - `Signal` observables propagate state changes to bound widget properties automatically.
+  - Widget graphs import and export as versioned JSON without data loss.
 
-### 10.13. Apply themes and follow the system light/dark setting
+### 10.13. Apply themes, follow system light/dark mode, and use stock art icons
 
 - **ID**: GH-013
-- **Description**: As a developer, I want theme primitives plus system theme detection so apps look consistent and respect light/dark preferences.
+- **Description**: As a developer, I want theme primitives, system light/dark detection, and stock art icons so apps look visually consistent and respect OS preferences.
 - **Acceptance criteria**:
-  - A `Theme` structure carries palette and spacing primitives.
-  - Light and dark variants apply to every widget whose kind accepts `set_background_color`; the widget set is documented in `docs/reference/widget-reference.md`.
-  - Runtime theme changes update the UI without a process restart.
+  - `Theme` structures configure color palettes, font styles, and spacing metrics with runtime switching and `ThemeChanged` notifications.
+  - Per-widget styling overrides allow customizing background and foreground colors across supported controls.
+  - The stock art provider (`artprov.rs`) resolves context-appropriate icons (`StockIcon`, `IconRole`) across Win32 shell icons, GTK icon themes, and macOS SF Symbols.
 
-### 10.14. Make apps accessible by keyboard and assistive technology
+### 10.14. Make apps accessible by keyboard, spatial focus, and assistive technology
 
 - **ID**: GH-014
-- **Description**: As a developer, I want accessibility support: focus order, assistive labels, and keyboard navigation across widget classes.
+- **Description**: As a developer, I want comprehensive accessibility support: 2D spatial focus navigation, assistive labels, and deep screen reader integration.
 - **Acceptance criteria**:
-  - Every interactive widget exposes an assistive label.
-  - Focus traverses the widget graph in container order.
-  - Keyboard-only navigation works across all key widget classes on each native backend.
-  - Conformance is checked against the accessibility checklist owned by `docs/quality/test-plan.md` on every native backend.
+  - `Ui::spatial_focus_order` traverses focusable widgets in 2D reading order across wrapping flex containers (`ContainerWrap::Wrap`), satisfying WCAG 2.1 reading order criteria.
+  - `Ui::set_accessible_name` and `Ui::set_accessible_description` assign explicit semantics to composite and custom widgets.
+  - Platform accessibility bridges hook into AT-SPI on Linux, UI Automation on Windows, and NSAccessibility on macOS.
+  - Full keyboard-only navigation traverses forms, data grids, dialogs, and menus without mouse traps.
 
-### 10.15. Localize text and formats
+### 10.15. Localize text, numbers, and dates across global locales
 
 - **ID**: GH-015
-- **Description**: As a developer, I want locale-aware text and formatting APIs for multi-language apps.
+- **Description**: As a developer, I want locale-aware string lookup, pluralization rules, and OS-native number and date formatting for global multi-language applications.
 - **Acceptance criteria**:
-  - Text widgets accept localized strings through one API.
-  - Number and date formatting respects the active locale.
-  - Runtime locale changes update visible widgets without a rebuild.
+  - Text widgets bind localized string keys resolved through `Localizer` fallback chains.
+  - Number, currency, and date widgets format values using platform locale conventions.
+  - Runtime locale switches refresh visible widget text dynamically without restarting the application process.
 
-### 10.16. Bridge background work to the UI thread safely
+### 10.16. Bridge background worker tasks to the UI thread safely with panic isolation
 
 - **ID**: GH-016
-- **Description**: As a developer, I want an async bridge so background tasks update the UI without blocking or racing it.
+- **Description**: As a developer, I want an async task bridge so background worker tasks update the UI safely without blocking the event loop or crashing on worker panics.
 - **Acceptance criteria**:
-  - A task scheduling API marshals results onto the UI thread.
-  - Non-blocking network and disk examples keep the UI responsive.
-  - The Send/Sync policy is documented and compile-time enforced where possible.
+  - The async task bridge provides `UiProxy` for thread-safe cross-thread command dispatch and `TaskToken::sleep_or_cancelled` for cooperative interruptible sleeps.
+  - Background worker execution is isolated with `std::panic::catch_unwind`, emitting `UiEvent::Task(TaskEvent::Failed)` on panic without leaking task handles or stranding UI state.
+  - The Send/Sync policy is strictly enforced: `Ui` is `!Send`/`!Sync`, while `UiProxy` is `Send + Sync`.
 
-### 10.17. Keep the library memory-safe and privacy-preserving
+### 10.17. Keep the library memory-safe, FFI-sandboxed, and privacy-preserving
 
 - **ID**: GH-017
-- **Description**: As a security-conscious developer, I want unsafe FFI isolated behind safe abstractions and no user data persisted or transmitted by the library.
+- **Description**: As a security-conscious developer, I want unsafe FFI isolated behind safe abstractions and zero user data persisted or transmitted by the library.
 - **Acceptance criteria**:
-  - All unsafe Objective-C, Win32, and GTK interaction stays inside backend modules with documented safety comments.
-  - A CI test asserts no panic escapes an FFI boundary: backend entry points run inside `catch_unwind` with injected panics, and unwinds convert to `GuiError` instead of propagating.
-  - The library performs no network calls, telemetry, or logging of widget values or clipboard content.
-  - Clipboard data passes through OS APIs and is never written to disk by the library.
+  - All unsafe platform interactions remain encapsulated behind safe abstractions with adjacent `// SAFETY:` comments.
+  - Panics crossing FFI boundaries are prevented via `catch_unwind` error boundaries.
+  - The library makes zero network calls, collects no telemetry, and leaves clipboard and widget memory strictly ephemeral.
 
-### 10.18. Keep docs, examples, and parity gates in sync
+### 10.18. Keep docs, twin examples, visual linters, and parity gates in sync
 
 - **ID**: GH-018
-- **Description**: As a library maintainer, I want docs-first delivery with paired examples and an enforced parity gate for every widget.
+- **Description**: As a library maintainer, I want docs-first delivery with paired examples, visual glitch heuristics linters, and enforced parity gates for every widget.
 - **Acceptance criteria**:
-  - Every widget has a native (`gui_widget_<name>`) and a headless (`mock_widget_<name>`) example.
-  - `docs/reference/widget-reference.md` and the README widget table match the widget set.
-  - A widget is only considered done with Mock, GTK, and Win32 parity, with Cocoa parity required for v1.0.
-  - Mock snapshot tests cover at least 15 widgets and prevent visual regressions.
+  - Every widget example maintains a 1:1 twin pair (`gui_widget_<name>` and `mock_widget_<name>`), enforced by `scripts/check_example_coverage.py`.
+  - Automated visual glitch heuristics (`scripts/audit_visual_glitches.py`) detect dark-theme contrast inversions, crushed bounds, and unpainted gutters across committed screenshot captures.
+  - All 26 checks in `python scripts/check_all.py` pass cleanly.
+  - Agents adhere strictly to `docs/guides/agent-verification-contract.md`.
 
-### 10.19. Polish DPI, icons, tooltips, window state, motion, and drag-and-drop
+### 10.19. Polish DPI scaling, tooltips, cursors, and window state persistence
 
 - **ID**: GH-019
-- **Description**: As a developer, I want polish APIs for DPI scaling, icons, tooltips, window state persistence, basic motion, and drag-and-drop.
+- **Description**: As a developer, I want polish APIs for DPI scaling, tooltips, cursor styles, and multi-monitor window state persistence.
 - **Acceptance criteria**:
-  - Scale factor, icon, and tooltip setters exist for applicable widgets.
-  - Window geometry and state save and restore across launches.
-  - Basic transitions run with timing callbacks without blocking input.
-  - In-app and OS file drag-and-drop work on native backends, demonstrated by the M13 example pair and the L4 checklist.
+  - DPI scale factors query connected displays via `displays.rs`.
+  - Window state persistence (`window_state.rs`) saves and restores geometry and maximized state across launches with multi-monitor clamping (`clamp_to_displays`).
+  - Tooltips and custom cursor styles configure seamlessly on supported interactive controls.
 
-### 10.20. Design UIs visually with a WYSIWYG editor
+### 10.20. Design UIs visually with the WYSIWYG editor (native-gui-builder)
 
 - **ID**: GH-035
-- **Description**: As a developer, I want a WYSIWYG visual designer so I can build widget layouts by dragging and dropping instead of writing code.
+- **Description**: As a developer or designer, I want a WYSIWYG visual designer desktop application so I can build widget layouts visually by dragging and dropping instead of writing code.
 - **Acceptance criteria**:
-  - A local desktop editor app, built on Native GUI itself, opens on each supported OS.
-  - Widgets drag onto a canvas from a palette and snap into containers.
-  - A property inspector edits widget metadata (`WidgetSpec` fields) with live preview.
-  - Designs save and load as the same JSON format the core library round-trips, and import into app code without changes.
-  - The editor follows the detailed design in `docs/design/wysiwyg-editor-design.md`.
+  - A standalone desktop application (`apps/native-gui-builder`) runs on Windows, Linux, and macOS.
+  - Widgets drag onto a visual canvas from a component palette, snapping into containers and layout hierarchies.
+  - A property inspector edits widget metadata with live preview and layout convergence.
+  - Designs save and load in versioned JSON format, round-tripping losslessly into app source code.
+  - Optional TLS endpoint integration connects to AI assistant APIs for automated design generation and code export.
+
+### 10.21. Run Native GUI apps in web browsers via WebAssembly and HTML5 DOM
+
+- **ID**: GH-036
+- **Description**: As a web developer, I want to compile Native GUI applications to WebAssembly (`wasm32-unknown-unknown`) and render authentic semantic HTML5 controls in browsers without desktop dependencies.
+- **Acceptance criteria**:
+  - Compiling with `--target wasm32-unknown-unknown` and `--features web-backend` produces browser-executable Wasm artifacts.
+  - Widgets map to semantic HTML5 elements (`<button>`, `<input>`, `<textarea>`, `<dialog>`, `<canvas>`) with CSS flex layout.
+  - DOM event listeners forward user interactions to the `UiEvent` pump via non-blocking `requestAnimationFrame` ticks.
+  - Full-stack web mode supports connecting with host services via `native-gui-host`.
+
+### 10.22. Render applications in terminals and over SSH via cell-grid TUI
+
+- **ID**: GH-037
+- **Description**: As a CLI developer or DevOps engineer, I want a cell-grid TUI backend so my applications can run over SSH sessions and inside headless terminal emulators with crisp ANSI styling.
+- **Acceptance criteria**:
+  - Compiling with `--features tui-backend` enables the cell-grid terminal backend (`native-gui-tui`).
+  - All 34 widgets render using Unicode box-drawing characters, ANSI color styles, and terminal-adapted picker dialogs (16-color ANSI grid for `ColorDialog`, typographic toggles for `FontDialog`).
+  - The terminal driver installs signal handlers and exit hooks ensuring async-signal-safe `termios` restoration on exit or panic.
+  - Headless cell-grid verification runs deterministically in CI environments without allocating a physical PTY.
+
+### 10.23. Decouple services and AI agents via application host seam and MCP
+
+- **ID**: GH-038
+- **Description**: As an application architect, I want an application host-service seam (`native-gui-host`) to decouple business services, background worker pipelines, and Model Context Protocol (MCP) agents from the UI rendering layer.
+- **Acceptance criteria**:
+  - `AppHost` provides typed JSON-RPC host calls, response queues, and capability negotiation.
+  - Web apps connect to local services or MCP Streamable-HTTP servers over SSE transport with session authorization.
+  - Host results dispatch as UI commands on subsequent runner ticks without mutating the `UiEvent` stream directly.
+  - Decoupled mock host harnesses allow testing client application workflows completely offline.
+
+### 10.24. Modernize macOS AppKit bindings to objc2 with MetalCanvas and VoiceOver
+
+- **ID**: GH-039
+- **Description**: As a macOS developer, I want the Cocoa backend built on modern `objc2` with Apple Metal canvas integration, Finder file drops, and VoiceOver accessibility.
+- **Acceptance criteria**:
+  - Backend bindings in `crates/native-gui-cocoa` utilize modern `objc2` (0.6.4), `objc2-foundation`, and `objc2-app-kit`.
+  - `MetalCanvas` embeds `CAMetalLayer` instances for hardware-accelerated rendering on Apple Silicon.
+  - `Ui::set_file_drop_target` registers `NSDraggingDestination` on windows and controls, emitting `UiEvent::FilesDropped`.
+  - Native `NSAccessibility` protocols expose element hierarchies and spoken announcements to VoiceOver.
+
+### 10.25. Slice widget families for modular lean compilation and minimal footprints
+
+- **ID**: GH-040
+- **Description**: As an embedded or systems developer, I want fine-grained widget-family feature slicing so unused controls and backend implementations are compiled out, yielding minimal binary footprints.
+- **Acceptance criteria**:
+  - Modular feature flags (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers`, `widgets-pickers`) gate widget variants and backend match arms.
+  - Disabling default features compiles out unneeded widget code and eliminates dead-code bloat.
+  - Attempting to instantiate a compiled-out widget returns a typed `GuiError::UnsupportedWidget` error.
+  - Stripped release binary sizes on Linux GTK4, Windows Win32, and macOS achieve sub-megabyte footprints (< 0.9 MB) measured by `tools/size-probe`.
+
+### 10.26. Calculate layout with owned flexbox engine and auto-wrapping flow containers
+
+- **ID**: GH-041
+- **Description**: As a UI developer, I want an owned, high-performance flexbox layout engine with root caching and auto-wrapping flow containers so complex, responsive UIs calculate geometry with sub-microsecond latency.
+- **Acceptance criteria**:
+  - The repository-owned layout engine computes natural measurements via `TextMeasure` without external solver dependencies.
+  - Window root layout caching (`PERF-008`) short-circuits repeated layout passes on unchanged trees, dropping 10,000-node evaluation times to ~0.12 us.
+  - Auto-wrapping flex containers (`ContainerWrap::Wrap` / `FlowContainer`) allow chips, tags, and cards to reflow cleanly across container boundaries.
+  - Linear $O(N)$ subtree detachment eliminates quadratic teardown overhead during dynamic widget tree recreation.
+
+### 10.27. Manage native drag-and-drop sessions with custom MIME and OS file drops
+
+- **ID**: GH-042
+- **Description**: As a desktop developer, I want native drag-and-drop sessions supporting in-app row reordering, custom MIME payloads, and OS file drops.
+- **Acceptance criteria**:
+  - Drag session lifecycle events (`DragEntered`, `DragMoved`, `DragExited`, `FilesDropped`, `DragCancelled`) dispatch with `DragSessionId`.
+  - Dropping files from desktop file managers onto registered targets emits `UiEvent::FilesDropped` with canonical filesystem paths across Win32, GTK4, and Cocoa.
+  - In-app text and custom MIME payloads transfer smoothly between source and target widgets.
+
+### 10.28. Automate end-to-end tests in-process and audit visual glitch heuristics
+
+- **ID**: GH-043
+- **Description**: As a QA engineer, I want an in-process end-to-end automation test driver with locators, semantic action dispatch, and multi-backend screenshot regression harnesses so I can write reliable UI integration tests.
+- **Acceptance criteria**:
+  - The opt-in `e2e` feature exposes in-process `Driver`, `Locator`, and `Element` APIs across Mock, GTK, Win32, Cocoa, and TUI.
+  - Tests can locate widgets, trigger clicks, enter text, assert visibility, and query live values deterministically.
+  - Multi-lane screenshot baselines across Windows, Linux, macOS, Web, and TUI verify visual fidelity.
+  - Automated visual linters prevent contrast inversions, layout collapse, and unpainted gutters from reaching release branches.
+
+### 10.29. Build rich applications with advanced controls, tray icons, and rich text
+
+- **ID**: GH-044
+- **Description**: As a professional desktop app developer, I want advanced controls (`PropertyGrid`, `StyledText`, `WebView`), system tray icons, and rich text editing.
+- **Acceptance criteria**:
+  - `RichText` supports text formatting runs, caret selection, and styled editing across backends.
+  - `TrayIcon` renders stock 32-bit ARGB icons in the Windows notification area, FreeDesktop panel trays via DBusMenu, and the macOS status bar.
+  - `PropertyGrid` enables inspecting and editing hierarchical properties with inline editors.
+
+### 10.30. Integrate with external graphics engines via Raw Window Handle 0.6
+
+- **ID**: GH-045
+- **Description**: As a 3D graphics or game engine developer, I want raw window handle interoperability on native windows so I can attach `wgpu`, `softbuffer`, or custom Vulkan swapchains.
+- **Acceptance criteria**:
+  - Enabling `--features raw-window-handle` provides `Ui::window_handle` implementing `HasWindowHandle` and `HasDisplayHandle` from `raw-window-handle` 0.6.
+  - Returns valid native handles across Windows Win32 (HWND), Linux GTK4 (Wayland/X11 surface), and macOS Cocoa (NSWindow/NSView).
+  - External render loops can draw directly into native windows without interfering with Native GUI event dispatch.
