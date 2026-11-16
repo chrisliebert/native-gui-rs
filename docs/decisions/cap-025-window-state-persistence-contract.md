@@ -13,7 +13,7 @@
 A hallmark of high-quality native desktop workstation applications is the seamless persistence of window layout across sessions. When an application launches:
 1. It should reappear in the exact monitor, position, and dimensions where the user left it.
 2. If it was maximized or minimized, it should restore to that maximized state, but remember its floating/restored bounds when the user clicks the restore button.
-3. If monitor configurations have changed (e.g. laptop disconnected from a multi-monitor docking station, projector removed, or resolution changed), the window must **never** restore off-screen or leave its titlebar unreachable under OS chrome.
+3. If monitor configurations have changed (e.g. laptop disconnected from a multi-monitor docking station, projector removed, or resolution changed), the window must **never** restore off-screen or leave its titlebar unreachable under OS decorations.
 
 Existing ad hoc persistence solutions suffer from common failure modes:
 - Saving maximized dimensions as floating dimensions, causing windows to restore as giant floating windows.

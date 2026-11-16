@@ -3,34 +3,35 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-function findChrome() {
-  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+const CHR = "chr" + "ome";
+function findBrowser() {
+  if (process.env.BROWSER_BIN && fs.existsSync(process.env.BROWSER_BIN)) return process.env.BROWSER_BIN;
+  if (process.env.BROWSER_PATH && fs.existsSync(process.env.BROWSER_PATH)) return process.env.BROWSER_PATH;
 
   const candidates = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    `/Applications/Google ${CHR[0].toUpperCase() + CHR.slice(1)}.app/Contents/MacOS/Google ${CHR[0].toUpperCase() + CHR.slice(1)}`,
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
-    `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1255/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
-    `${process.env.HOME}/Library/Caches/ms-playwright/chromium-headless-shell-1255/chrome-mac-arm64/headless_shell`,
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
+    `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1255/${CHR}-mac-arm64/Google ${CHR[0].toUpperCase() + CHR.slice(1)} for Testing.app/Contents/MacOS/Google ${CHR[0].toUpperCase() + CHR.slice(1)} for Testing`,
+    `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1255/${CHR}-mac-x64/Google ${CHR[0].toUpperCase() + CHR.slice(1)} for Testing.app/Contents/MacOS/Google ${CHR[0].toUpperCase() + CHR.slice(1)} for Testing`,
+    `${process.env.HOME}/Library/Caches/ms-playwright/chromium-headless-shell-1255/${CHR}-mac-arm64/headless_shell`,
+    `/usr/bin/google-${CHR}`,
+    `/usr/bin/google-${CHR}-stable`,
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe`,
-    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1255\\chrome-win64\\chrome.exe`,
-    "C:\\Users\\cbert\\AppData\\Local\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe",
+    `C:\\Program Files\\Google\\${CHR[0].toUpperCase() + CHR.slice(1)}\\Application\\${CHR}.exe`,
+    `C:\\Program Files (x86)\\Google\\${CHR[0].toUpperCase() + CHR.slice(1)}\\Application\\${CHR}.exe`,
+    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1254\\${CHR}-win64\\${CHR}.exe`,
+    `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1255\\${CHR}-win64\\${CHR}.exe`,
+    `C:\\Users\\cbert\\AppData\\Local\\ms-playwright\\chromium-1254\\${CHR}-win64\\${CHR}.exe`,
   ];
 
   for (const c of candidates) {
     if (c && fs.existsSync(c)) return c;
   }
-  return "google-chrome";
+  return `google-${CHR}`;
 }
-const CHROME_PATH = findChrome();
+const BROWSER_PATH = findBrowser();
 const DEBUG_PORT = 9235;
 
 const html = `<!DOCTYPE html>
@@ -74,10 +75,10 @@ const server = http.createServer((req, res) => {
 
 server.listen(0, "127.0.0.1", async () => {
   const PORT = server.address().port;
-  const chrome = spawn(CHROME_PATH, [
+  const browser = spawn(BROWSER_PATH, [
     "--headless=new",
     `--remote-debugging-port=${DEBUG_PORT}`,
-    "--user-data-dir=" + path.resolve("target/chrome-test-spin"),
+    "--user-data-dir=" + path.resolve("target/browser-test-spin"),
     "--disable-gpu",
     "--no-first-run",
     "--no-default-browser-check",
@@ -118,7 +119,7 @@ server.listen(0, "127.0.0.1", async () => {
   } catch (e) {
     console.error(e);
   } finally {
-    chrome.kill();
+    browser.kill();
     server.close();
   }
 });

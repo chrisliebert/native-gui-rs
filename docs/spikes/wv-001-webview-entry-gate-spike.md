@@ -128,7 +128,7 @@ messaging, profile storage, and provider updates.
 | T8 | New windows / popups | Popup abuse, navigation escape from policy | Default-deny; explicit choice between in-app navigation and system browser hand-off; no unrestricted popups | Provider APIs differ (window-open handling must be wired per lane) |
 | T9 | Process/runtime failure | Engine crash taking down the app; missing runtime at startup | Runtime absence is diagnosed, never fatal; engine process isolation where the provider gives it; failure reporting is a W12 requirement | Crash recovery quality is provider-specific |
 | T10 | Supply chain | Loader DLL interposition (Windows), distro library staleness (Linux), OS patch lag (macOS) | Ship `WebView2Loader.dll` beside the app or link it statically; document the runtime floor per provider; provider update/security-response runbook (W12) | Enterprises may disable runtime updates; apps must feature-detect APIs and surface version info |
-| T11 | Positioning/trust | Users mistaking embedded content for native chrome | The §3 wording rules; host chrome must make embedded content evident; no false address/navigation signals | Social engineering is not fully preventable by toolkit design |
+| T11 | Positioning/trust | Users mistaking embedded content for native decorations | The §3 wording rules; host decorations must make embedded content evident; no false address/navigation signals | Social engineering is not fully preventable by toolkit design |
 
 Cross-cutting requirements already established by the plan and the test plan (T1):
 network-independent CI fixtures on loopback only, deterministic local-server fixtures,

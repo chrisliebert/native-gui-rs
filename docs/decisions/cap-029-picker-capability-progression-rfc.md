@@ -25,7 +25,7 @@ While honest about the absence of desktop OS dialog panels (e.g., Win32 `ChooseC
 1. **Web Capabilities Gaps:** Modern browsers do not expose a system-wide font selection dialog, but they natively support CSS font family cascading, `@font-face`, and semantic dropdown selectors. Rendering an inert placeholder on Web when a semantic font selector is fully idiomatic in HTML violates the platform fidelity principle.
 2. **Terminal Affordances Gaps:** While terminal emulators lack modal graphical window managers, they natively support standard 16-color ANSI palettes, 256-color lookups, and text attribute flags (bold, dim, italic, underline, reverse). A terminal application invoking `ColorDialog` or `FontDialog` expects an authentic terminal picker experience (such as an ANSI color grid or attribute check group), not a dead-end placeholder.
 
-This RFC defines the **Picker Capability Progression** (`CAP-029`): the migration path from inert placeholders to standard, idiomatic platform affordances on Web and TUI lanes while strictly maintaining the "no fake desktop chrome" invariant.
+This RFC defines the **Picker Capability Progression** (`CAP-029`): the migration path from inert placeholders to standard, idiomatic platform affordances on Web and TUI lanes while strictly maintaining the "no fake desktop decorations" invariant.
 
 ---
 

@@ -89,7 +89,7 @@ Let $\mathcal{S}_{\text{Mock}} = \langle S_M, \mathcal{E}, \to_M \rangle$ be the
 2. The observable visual projection $\operatorname{Frame}(s'_\tau)$ reaches a quiescent state $\Delta_{\text{Visual}}(\operatorname{Frame}(s'_\tau)) = 0$ within $T_{\text{settle}} \le 100\text{ms}$.
 
 #### Theorem 3 (Feature-Gated Widget Family Projection Soundness)
-Let $\mathcal{F} = \{ \text{text}, \text{choice}, \text{range}, \text{data}, \text{media}, \text{canvas}, \text{chrome}, \text{pickers} \}$ be the set of independent widget compilation features. Let $\pi_{\mathcal{F}}(\mathcal{W})$ be the projection operator:
+Let $\mathcal{F} = \{ \text{text}, \text{choice}, \text{range}, \text{data}, \text{media}, \text{canvas}, \text{shell}, \text{pickers} \}$ be the set of independent widget compilation features. Let $\pi_{\mathcal{F}}(\mathcal{W})$ be the projection operator:
 $$ \pi_{\mathcal{F}}(\mathcal{W}) = \bigcup_{f \in \mathcal{F}_{\text{active}}} \operatorname{Variants}(f) $$
 For any valid configuration $\mathcal{F}_{\text{active}} \subseteq \mathcal{F}$:
 $$ \forall w \notin \pi_{\mathcal{F}}(\mathcal{W}) : \operatorname{TypeCheck}(w) = \bot \quad \land \quad \operatorname{BinaryContribution}(w) = 0 $$

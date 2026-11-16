@@ -16,7 +16,7 @@
 
 ## 1. Chapter thesis and pedagogical intent
 
-The chapter's thesis is that a paint program is the boundary test for a native-controls library, and that `gui_drawing_board` answers it with three tiers: native chrome, a pure-Rust engine, and a dual-tier canvas ("surface under, scene over"). The first and second tiers are real. The third is not the architecture the example implements: `gui_drawing_board` never calls `set_canvas_scene`; it keeps previews in its raster buffer and republishes the surface on every pointer move. The chapter also attaches three postmortems to unrelated backlog IDs and a fourth to the wrong source file, which turns a strong engineering narrative into unreliable history.
+The chapter's thesis is that a paint program is the boundary test for a native-controls library, and that `gui_drawing_board` answers it with three tiers: native decorations, a pure-Rust engine, and a dual-tier canvas ("surface under, scene over"). The first and second tiers are real. The third is not the architecture the example implements: `gui_drawing_board` never calls `set_canvas_scene`; it keeps previews in its raster buffer and republishes the surface on every pointer move. The chapter also attaches three postmortems to unrelated backlog IDs and a fourth to the wrong source file, which turns a strong engineering narrative into unreliable history.
 
 ## 2. Claim audit
 

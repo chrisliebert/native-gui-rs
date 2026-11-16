@@ -5,7 +5,7 @@
 > Decision Specifications: [DRAW-004 Retained Display-List Core](../decisions/draw-004-canvas-recorder-core.md) · [DRAW-009 Canvas Damage Scheduling](../decisions/draw-009-canvas-damage-scheduling.md)  
 > Tracking Item: `B-614`
 
-While standard native widgets (buttons, text inputs, splitters, tree views) provide the chrome of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
+While standard native widgets (buttons, text inputs, splitters, tree views) provide the shell of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
 `Native GUI` (`native-gui`) delivers 2D drawing through [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `native-gui` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
 

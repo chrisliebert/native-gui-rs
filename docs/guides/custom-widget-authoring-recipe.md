@@ -4,7 +4,7 @@
 > Architectural Contract: [Widget Expansion Roadmap](../roadmaps/widget-expansion-roadmap.md) · [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
 > Tracking Item: `B-624`
 
-In modern desktop applications, complex user interface elements rarely exist as monolithic, single-purpose controls. Instead, real-world interfaces demand sophisticated compound components: numeric steppers with increment and decrement buttons, search fields with clear buttons and filter chips, audio rotary dials with value readouts and reset buttons, color pickers combining palettes and sliders, and interactive chart panels with navigation chrome.
+In modern desktop applications, complex user interface elements rarely exist as monolithic, single-purpose controls. Instead, real-world interfaces demand sophisticated compound components: numeric steppers with increment and decrement buttons, search fields with clear buttons and filter chips, audio rotary dials with value readouts and reset buttons, color pickers combining palettes and sliders, and interactive chart panels with navigation controls.
 
 While traditional GUI frameworks often force developers to subclass platform controls or write unsafe native C/C++ bindings (such as custom Win32 `WNDCLASS` window procedures or GTK `GtkWidget` class declarations), `Native GUI` (`native-gui`) provides a cleaner, safer, and 100% portable architectural pattern: **Custom Composite Widgets**.
 
@@ -157,7 +157,7 @@ pub struct BadSearchBox {
 
 ---
 
-## 4. Paradigm B: Canvas Composition (Retained Display Lists + Chrome)
+## 4. Paradigm B: Canvas Composition (Retained Display Lists + Shell)
 
 ### Retained Display-List Core
 

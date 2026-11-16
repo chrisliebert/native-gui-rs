@@ -20,7 +20,7 @@ Rather than relying on informal or celebratory engineering reviews, the core dev
 
 1. **Systems Architecture & OS Runtimes:** Inspects native message pumps, coordinate space transformations, thread-affinity rules, and platform FFI boundaries.
 3. **HCI, Typography & Accessibility:** Audits platform HIG compliance, font rendering, subpixel anti-aliasing, native affordances, and accessibility tree integration.
-4. **Native Platform Engineering:** Audits composite control realization, window chrome management, direct GPU surface isolation, and scroll view containment.
+4. **Native Platform Engineering:** Audits composite control realization, window decorations management, direct GPU surface isolation, and scroll view containment.
 
 Every critique session produces a set of concrete, falsifiable findings mapped directly to prioritized remediation items in [`docs/backlog.md`](../backlog.md).
 

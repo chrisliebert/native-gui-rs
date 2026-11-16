@@ -243,7 +243,7 @@ Viewer checks before signing a release (apply to both captures):
 - every workspace pane is present (palette, tree, canvas, inspector, tab strip) and none is clipped or collapsed (shell-layout registry item, closed on Win32 by B-252);
 - text is not cut off at pane or window edges and panes do not overlap;
 - themed foreground/background pairs stay token-correct (contrast registry item B-253);
-- the frame matches the current example (workspace chrome, tab count, status line `n node(s)`) rather than a pre-release state (stale-screenshot item B-254);
+- the frame matches the current example (workspace shell, tab count, status line `n node(s)`) rather than a pre-release state (stale-screenshot item B-254);
 - finish with `bash scripts/verify_screenshot_manifest.sh` and `python scripts/update_screenshot_gallery.py --verify`.
 
 Current evidence: editor cells re-captured 2026-09-25 (L6, B-302) on the

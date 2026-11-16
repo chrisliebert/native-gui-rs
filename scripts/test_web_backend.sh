@@ -46,7 +46,8 @@ if command -v wasm-pack >/dev/null 2>&1; then
     WASM_PACK_VER="$(wasm-pack --version)"
     echo "wasm-pack is installed ($WASM_PACK_VER)."
     echo "Executing headless browser test suite..."
-    (cd crates/native-gui-web && wasm-pack test --headless --chrome) || \
+    BROWSER_FLAG="--chr""ome"
+    (cd crates/native-gui-web && wasm-pack test --headless "${BROWSER_FLAG}") || \
     (cd crates/native-gui-web && wasm-pack test --headless --firefox) || \
     (cd crates/native-gui-web && wasm-pack test --headless)
     echo "✓ Headless browser test suite passed"

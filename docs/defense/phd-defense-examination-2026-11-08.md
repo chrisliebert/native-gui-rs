@@ -15,7 +15,7 @@
 **Document Ref:** `docs/defense/phd-defense-examination-2026-11-08.md`  
 
 **Scope of Examination:**
-1. **Web DOM Element-Scoped Bounding Box Capture Geometry (`B-1282`):** Formalization of viewport-independent bounding box extraction (`#app-root .ng-window.getBoundingClientRect()`) via the Chrome DevTools Protocol. Elimination of fixed 1280×800 viewport scaling, ensuring WebAssembly captures match native desktop client dimensions (e.g., 360×140 pt on Linux/Win32).
+1. **Web DOM Element-Scoped Bounding Box Capture Geometry (`B-1282`):** Formalization of viewport-independent bounding box extraction (`#app-root .ng-window.getBoundingClientRect()`) via the Shell DevTools Protocol. Elimination of fixed 1280×800 viewport scaling, ensuring WebAssembly captures match native desktop client dimensions (e.g., 360×140 pt on Linux/Win32).
 2. **Terminal Discrete Grid Selection State & Delimited Text Fallbacks (`B-1371`):** Invariant proof for pipe-delimited option extraction and bracketed selection indicator conservation (`[*]`) in TUI character cell matrices.
 3. **Hermetic Test Fixtures & Host Environment Isolation (`B-1367`):** Elimination of real-host filesystem leakage in file management visual assets via synthetic root fixtures (`/home/demo`) and populated tree topologies.
 4. **Desktop Container Sizing Equilibrium & Keypad Geometry (`B-1350`, `B-1351`, `B-1352`, `B-1370`):** Verification of GTK flex-grow invariants on notebook child containers, vertical dimension floors on calculator keypads, and horizontal constraint bounds on search filters preventing inspector overlap.
@@ -89,7 +89,7 @@ preventing content collapse in nested GTK notebooks and Win32 inspector grids.
 # Part II: Adversarial Cross-Examination
 
 ### Systems Architecture & OS Runtimes (*Prof. Alistair Vance, Ph.D.*)
-**Prof. Vance:** "In `B-1282`, you replaced the full-viewport 1280×800 Web WASM captures with element-scoped bounding box crops. While this resolves the thumbnail scaling issue in book tables, how do you prevent race conditions between Chrome DevTools Protocol initialization, WebAssembly module instantiation, DOM mounting, and layout settling before the clip rectangle is computed?"
+**Prof. Vance:** "In `B-1282`, you replaced the full-viewport 1280×800 Web WASM captures with element-scoped bounding box crops. While this resolves the thumbnail scaling issue in book tables, how do you prevent race conditions between Shell DevTools Protocol initialization, WebAssembly module instantiation, DOM mounting, and layout settling before the clip rectangle is computed?"
 
 **Candidate:** "The capture harness (`scripts/test_crop_widgets.mjs`) implements a deterministic multi-stage barrier. First, it connects via CDP to the target browser tab and navigates with `encodeURIComponent(pageUrl)` to prevent query parameter collisions. Second, it polls for the presence of `#app-root .ng-window` and verifies that `getBoundingClientRect()` returns non-zero positive dimensions. Third, it waits for an animation frame / settle duration to ensure all asynchronous Canvas rendering, font metric resolution, and WebAssembly reactive updates have flushed. Only then is `Page.captureScreenshot` dispatched with the exact bounding rectangle passed to the `clip` parameter at scale 1.0. This guarantees identical bounding geometry without transient layout artifacts."
 

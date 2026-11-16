@@ -867,7 +867,7 @@ fn main() {
     /// Refreshes the tab strip and the recent-designs list from the workspace
     /// (PLAN-005): one placeholder page per document keeps the native tab
     /// items visible (B-349: labels follow attached pages in attach order).
-    fn refresh_workspace_chrome(
+    fn refresh_workspace_shell(
         ui: &mut Ui<impl native_gui::Backend>,
         workspace: &Workspace,
         tab_strip: WidgetId,
@@ -950,7 +950,7 @@ fn main() {
 
     rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
     let empty_recents = localizer.tr(keys::PANEL_RECENTS_EMPTY);
-    refresh_workspace_chrome(
+    refresh_workspace_shell(
         &mut ui,
         &workspace,
         tab_strip,
@@ -1958,7 +1958,7 @@ fn main() {
 
         if tree_dirty {
             let empty_recents = localizer.tr(keys::PANEL_RECENTS_EMPTY);
-            refresh_workspace_chrome(
+            refresh_workspace_shell(
                 &mut ui,
                 &workspace,
                 tab_strip,

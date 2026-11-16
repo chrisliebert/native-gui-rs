@@ -13,11 +13,11 @@
 Native GUI is designed around the core principle:
 > *"Write once. Ship native. Test anywhere."* — genuine native controls without webview shells or custom-drawn canvas imitations.
 
-In a web browser environment, **semantic HTML5 DOM elements styled by the platform user-agent are the authentic native controls**. An `<input type="text">` or `<button>` rendered in Safari on macOS uses AppKit drawing primitives; rendered in Edge on Windows, it uses Fluent WinUI drawing; rendered on Chrome/Android, it uses Material system controls.
+In a web browser environment, **semantic HTML5 DOM elements styled by the platform user-agent are the authentic native controls**. An `<input type="text">` or `<button>` rendered in Safari on macOS uses AppKit drawing primitives; rendered in Edge on Windows, it uses Fluent WinUI drawing; rendered on Shell/Android, it uses Material system controls.
 
 Adding an official WebAssembly backend (`native-gui-web`) provides three transformative capabilities:
 1. **Zero-Install Interactive Showcase:** The entire 60+ widget catalog and flagship examples (CSV Workbench, SQLite Explorer, Controls Lab) can be hosted online on GitHub Pages/Cloudflare Workers, allowing prospective users and adopters to interact with Native GUI apps directly in their browser without installing Rust, GTK, or MSVC toolchains.
-2. **Headless Browser CI Validation:** Enables headless browser verification (`wasm-pack test --headless --chrome`) verifying event dispatch, DOM mutations, and layout geometry alongside the existing headless `MockBackend`.
+2. **Headless Browser CI Validation:** Enables headless browser verification (`wasm-pack test --headless --shell`) verifying event dispatch, DOM mutations, and layout geometry alongside the existing headless `MockBackend`.
 3. **Write-Once Web Distribution:** Applications authored against the backend-agnostic `Ui<B>` API gain zero-cost deployment to the web as lightweight single-page applications without altering application state, layout, or event-handling code.
 
 ---
@@ -104,7 +104,7 @@ Every widget in Native GUI maps to a standard HTML element maintaining full acce
 | `Window` | `<div class="ng-window">` | `role="application"`, mounted to host container or `document.body` | Emits `WindowResized`, `WindowClosed` |
 | `Container` | `<div class="ng-container">` | `display: flex; flex-direction: column \| row; gap: Npx;` | Structural layout grouping |
 | `Label` | `<span>` or `<label>` | `white-space: pre-wrap;` | Read-only text presentation |
-| `Button` | `<button type="button">` | `ng-button` | Native button chrome, space/enter activation, `Clicked` |
+| `Button` | `<button type="button">` | `ng-button` | Native button shell, space/enter activation, `Clicked` |
 | `RadioButton` | `<input type="radio">` | Grouped via `name="ng-radio-{parent_id}"` | `Clicked`, mutually exclusive toggle |
 | `Checkbox` | `<input type="checkbox">` | `ng-checkbox` | `Toggled { checked }`, native tri-state support |
 | `Slider` | `<input type="range">` | `min`, `max`, `step` | Real-time scrubber input, `ValueChanged` |
@@ -301,7 +301,7 @@ UI-automation MCP/e2e surface.
 ## 9. Verification & CI Strategy
 
 1. **Unit & Contract Tests:**
-   Executed in CI using `wasm-pack test --headless --chrome --firefox` testing:
+   Executed in CI using `wasm-pack test --headless --shell --firefox` testing:
    - Widget creation, tree parentage, and DOM hierarchy reflection.
    - Property mutation round-trips (`ui.set_text`, `ui.set_checked`).
    - Synthetic event dispatch (`click()`, `input()`) matching `MockBackend` contract assertions.

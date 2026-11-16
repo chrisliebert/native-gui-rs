@@ -83,7 +83,7 @@ regenerate.
 
 Every lane captures the real example in bare mode. Bare mode means the
 example's own window/presentation surface is the only content in the image;
-gallery navigation, sidebars, search boxes, documentation chrome, terminal
+gallery navigation, sidebars, search boxes, documentation shell, terminal
 padding, scrollbars, and host window decorations are excluded.
 
 | Lane | Bare-mode entry | Fixed viewport |
@@ -98,7 +98,7 @@ or widget row. A lane that wants a second viewport introduces a new explicit
 contract revision; it does not silently vary the size.
 
 Bare mode still executes the example's normal construction and update code.
-It removes presentation chrome only; it does not replace the example with a
+It removes presentation shell only; it does not replace the example with a
 fixture, a screenshot of a different run, or a hand-authored mockup.
 
 ## 5. Settle contract
@@ -228,7 +228,7 @@ allocated bounds whose visible text names both the capability and the lane:
 
 The exact wording may differ per capability, but the label must contain the
 capability name and the literal lane name (`TUI` or `Web`). It must not use
-native control chrome, fake menu items, or a simulated dialog result. The
+native control decorations, fake menu items, or a simulated dialog result. The
 placeholder is visual evidence of a typed refusal, not evidence of the
 capability.
 

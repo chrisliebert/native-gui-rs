@@ -19,7 +19,7 @@
 Embedding a web browser engine introduces untrusted third-party code and content into the desktop
 process tree. Without strict host-application policy controls, an embedded webview can:
 1. Navigate freely to malicious external domains.
-2. Spawn uncontrolled popup windows that bypass application chrome.
+2. Spawn uncontrolled popup windows that bypass application shell.
 3. Access sensitive system hardware (microphones, cameras, location) or clipboard data via silent permission grants.
 4. Trigger arbitrary file downloads directly to disk.
 5. Hang or crash the application when network, DNS, or TLS errors occur.

@@ -171,7 +171,7 @@ impl TrayIconArt {
             target[2] = premultiply(source[0], alpha);
             target[3] = source[3];
         }
-        // Monochrome AND mask: all-zero scan lines let the color bitmap's
+        // 1-bpp AND mask: all-zero scan lines let the color bitmap's
         // alpha channel decide every pixel. 1-bpp scan lines are WORD aligned.
         let mask_stride = (side as usize).div_ceil(16) * 2;
         let mask_bits = vec![0u8; mask_stride * side as usize];
