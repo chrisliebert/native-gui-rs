@@ -40,7 +40,6 @@ widgets-data = []
 widgets-media = []
 widgets-canvas = []
 widgets-containers = []
-widgets-chrome = ["widgets-containers"]
 widgets-pickers = []
 # Serialization derives and window-state JSON persistence; intentionally not
 # part of `full`, so default builds stay dependency-free (B-1127).
