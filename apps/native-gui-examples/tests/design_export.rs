@@ -456,7 +456,7 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         "widgets-data",
         "widgets-media",
         "widgets-canvas",
-        "widgets-chrome",
+        "widgets-containers",
         "widgets-pickers",
     ] {
         assert!(

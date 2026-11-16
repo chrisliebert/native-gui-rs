@@ -55,11 +55,11 @@ mod standalone_stubs {
         Slider,
         #[cfg(feature = "widgets-range")]
         SpinBox,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         Separator,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         GroupBox,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         Tabs,
         #[cfg(feature = "widgets-media")]
         Image,
@@ -69,10 +69,10 @@ mod standalone_stubs {
         ListView,
         #[cfg(feature = "widgets-data")]
         TreeView,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         SplitPane,
         FileChooserDialog,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         AlertDialog,
         TextInput,
         TextArea,
@@ -106,11 +106,11 @@ mod standalone_stubs {
             WidgetKind::Slider,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
@@ -120,10 +120,10 @@ mod standalone_stubs {
             WidgetKind::ListView,
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
             WidgetKind::FileChooserDialog,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
@@ -183,7 +183,7 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::Container
         | WidgetKind::Label
         | WidgetKind::Toolbar => false,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Separator
         | WidgetKind::GroupBox
         | WidgetKind::SplitPane => false,
@@ -203,7 +203,7 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::FontDialog
         | WidgetKind::Calendar
         | WidgetKind::RichText => true,
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Tabs
         | WidgetKind::AlertDialog => true,
         #[cfg(feature = "widgets-data")]
@@ -1890,11 +1890,11 @@ mod tests {
             (WidgetKind::Slider, true),
             #[cfg(feature = "widgets-range")]
             (WidgetKind::SpinBox, true),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::Separator, false),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::GroupBox, false),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::Tabs, true),
             #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, false),
@@ -1904,10 +1904,10 @@ mod tests {
             (WidgetKind::ListView, true),
             #[cfg(feature = "widgets-data")]
             (WidgetKind::TreeView, true),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::SplitPane, false),
             (WidgetKind::FileChooserDialog, true),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             (WidgetKind::AlertDialog, true),
             (WidgetKind::TextInput, true),
             (WidgetKind::TextArea, true),

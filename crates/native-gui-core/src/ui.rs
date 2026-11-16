@@ -1731,12 +1731,12 @@ impl<B: Backend> Ui<B> {
         // its padding-only height instead of stretching).
         // Tabs pages fill the Tabs height the same way (B-1406); see
         // `style_tab_page` for their width.
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         let is_stretch_container = matches!(
             kind,
             WidgetKind::Container | WidgetKind::Window | WidgetKind::SplitPane | WidgetKind::Tabs
         );
-        #[cfg(not(feature = "widgets-chrome"))]
+        #[cfg(not(feature = "widgets-containers"))]
         let is_stretch_container = matches!(
             kind,
             WidgetKind::Container | WidgetKind::Window
@@ -1759,7 +1759,7 @@ impl<B: Backend> Ui<B> {
         if self.hidden_widgets.contains(&id) {
             owned_style.display = crate::layout::Display::None;
         }
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         if kind == WidgetKind::Tabs {
             let min_tabs_h = self.min_tabs_height(id);
             owned_style.min_size.height = crate::layout::Dimension::length(min_tabs_h);
@@ -5461,14 +5461,14 @@ impl<B: Backend> Ui<B> {
             let is_hidden = self.is_effectively_hidden(id);
             // A SplitPane pane fills its pane on both axes, so its natural
             // size is never pinned (found while dogfooding).
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             let in_split_pane = self
                 .widgets
                 .get(&id)
                 .and_then(|spec| spec.parent)
                 .and_then(|parent| self.widgets.get(&parent))
                 .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
-            #[cfg(not(feature = "widgets-chrome"))]
+            #[cfg(not(feature = "widgets-containers"))]
             let in_split_pane = false;
             let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| {
                 match spec.kind {
@@ -5553,9 +5553,9 @@ impl<B: Backend> Ui<B> {
                 next.min_size.width = owned_min_w;
                 changed = true;
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             let is_tabs = self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs);
-            #[cfg(not(feature = "widgets-chrome"))]
+            #[cfg(not(feature = "widgets-containers"))]
             let is_tabs = false;
 
             if self.preferred_widths.contains_key(&id)
@@ -5723,7 +5723,7 @@ impl<B: Backend> Ui<B> {
         ) {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         if self.widgets.get(&parent).map(|spec| spec.kind) == Some(WidgetKind::Tabs) {
             self.style_tab_page(child);
         }
@@ -5745,7 +5745,7 @@ impl<B: Backend> Ui<B> {
     /// after the first sit beyond the visible area in the shared tree, which
     /// no lane uses for the page box itself, since every lane places the
     /// selected page in its own tab body.
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn style_tab_page(&mut self, page: WidgetId) {
         let Some(&node) = self.layout_nodes.get(&page) else {
             return;
@@ -5880,9 +5880,9 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         let announcement = self.widgets.get(&widget_id).and_then(|spec| {
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             let is_alert = spec.kind == WidgetKind::AlertDialog;
-            #[cfg(not(feature = "widgets-chrome"))]
+            #[cfg(not(feature = "widgets-containers"))]
             let is_alert = false;
             is_alert
                 .then(|| {
@@ -10001,7 +10001,7 @@ mod tests {
             Err(GuiError::UnsupportedWidget("set_container_padding"))
         ));
 
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             // SplitPane keeps its ratio semantics and stays outside the row.
             let split = ui
@@ -10283,7 +10283,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn set_alert_level_rejects_non_alert_dialog() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10300,7 +10300,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn set_alert_level_updates_widget_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10348,7 +10348,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn set_tab_items_updates_widget_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10483,11 +10483,11 @@ mod tests {
             WidgetKind::Slider,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
@@ -10497,7 +10497,7 @@ mod tests {
             WidgetKind::ListView,
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
         ];
 
@@ -10779,7 +10779,7 @@ mod tests {
             s
         };
 
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         let tabs = {
             let tabs = ui
                 .create(WidgetKind::Tabs, Some("tabs"))
@@ -10819,7 +10819,7 @@ mod tests {
             assert_eq!(ui.widget(slider).and_then(|spec| spec.step), Some(5));
             assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(55));
         }
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         assert_eq!(
             ui.widget(tabs).and_then(|spec| spec.selected_index),
             Some(0)
@@ -11425,7 +11425,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn dynamic_accessible_updates_are_forwarded_to_the_backend() {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui
@@ -13537,7 +13537,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn empty_or_childless_tabs_preserves_minimum_height_in_compute_layout() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -13627,7 +13627,7 @@ mod tests {
     /// (the TUI / Win32 Preferences "Restore last session" and "Check for
     /// updates" overprint).
     #[test]
-    #[cfg(all(feature = "widgets-chrome", feature = "widgets-choice"))]
+    #[cfg(all(feature = "widgets-containers", feature = "widgets-choice"))]
     fn tabs_pages_fill_the_tabs_box_and_keep_their_rows_apart() {
         for with_min in [true, false] {
             let mut ui = Ui::new(MockBackend::with_natural_sizes());
@@ -13743,7 +13743,7 @@ mod tests {
         type NativeHandle = <MockBackend as Backend>::NativeHandle;
 
         fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             if let Some(h) = self.tabs_natural_height {
                 if self.inner.created.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
                     return Some((200, h));
@@ -14065,7 +14065,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn tabs_strip_respects_dynamic_natural_height_from_backend() {
         // 1. Natural height 44px (e.g. touch/large typography floor)
         let backend = CustomMeasuringBackend {

@@ -1,5 +1,6 @@
 // macos_cocoa.rs
 #![cfg_attr(not(feature = "widgets-data"), allow(dead_code, unused_variables))]
+#![cfg_attr(not(feature = "widgets-containers"), allow(dead_code, unused_variables))]
 // macOS (AppKit) backend — core milestones B-178/B-179/B-190/B-191 in `docs/backlog.md`.
 //
 // Implements the shared `Backend` contract with real AppKit controls for the
@@ -447,19 +448,23 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Slider => (240, 24),
         #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => (100, 24),
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Separator => (200, 1),
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::GroupBox => (320, 200),
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => (240, 20),
         WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
         #[cfg(feature = "widgets-choice")]
         WidgetKind::ComboBox => (240, 24),
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Tabs => (400, 240),
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => (200, 200),
         WidgetKind::DatePicker => (160, 24),
         WidgetKind::Calendar => (280, 200),
         WidgetKind::LinkLabel => (200, 20),
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane => (400, 300),
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView | WidgetKind::DataList => (240, 200),
@@ -472,6 +477,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
             (220, 36)
         }
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => (180, 40),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => (320, 240),
@@ -499,6 +505,7 @@ fn default_position(kind: WidgetKind) -> (i32, i32) {
 /// `AUTO_LAYOUT_GAP`, B-650).
 const FLOW_GAP: i32 = 8;
 /// Band reserved for an `NSBox` group title above its flowed children.
+#[cfg(feature = "widgets-containers")]
 const GROUPBOX_TITLE_INSET: i32 = 24;
 /// Width of the `NSStepper` half of a composite SpinBox.
 #[cfg(feature = "widgets-range")]
@@ -509,9 +516,13 @@ const SPIN_STEPPER_WIDTH: i32 = 19;
 /// origin on top of its siblings (B-650). Split panes, tab views, and
 /// toolbars arrange their own children natively.
 fn is_flow_parent(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-containers")]
+    if kind == WidgetKind::GroupBox {
+        return true;
+    }
     matches!(
         kind,
-        WidgetKind::Window | WidgetKind::Container | WidgetKind::GroupBox
+        WidgetKind::Window | WidgetKind::Container
     )
 }
 
@@ -522,10 +533,13 @@ fn fills_cross_axis(kind: WidgetKind) -> bool {
     if kind == WidgetKind::MultiSelect {
         return true;
     }
+    if kind == WidgetKind::Container {
+        return true;
+    }
+    #[cfg(feature = "widgets-containers")]
     if matches!(
         kind,
-        WidgetKind::Container
-            | WidgetKind::GroupBox
+        WidgetKind::GroupBox
             | WidgetKind::SplitPane
             | WidgetKind::Tabs
             | WidgetKind::Separator
@@ -785,6 +799,10 @@ fn is_control(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
         return true;
     }
+    #[cfg(feature = "widgets-containers")]
+    if kind == WidgetKind::AlertDialog {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
@@ -793,7 +811,6 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::DatePicker
             | WidgetKind::Calendar
             | WidgetKind::FileChooserDialog
-            | WidgetKind::AlertDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
     )
@@ -6425,6 +6442,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => {
                 // The click shows the registered message as an `NSAlert`.
                 let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
@@ -6480,6 +6498,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setDelegate: delegate];
                 Ok(Some(delegate))
             }
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => {
                 let delegate = make_split_view_delegate(spec.id);
                 let _: () = msg_send![view, setDelegate: delegate];
@@ -7864,12 +7883,21 @@ impl MacosBackend {
                 .copied()
                 .unwrap_or(FLOW_GAP),
             padding: self.container_paddings.get(&parent).copied().unwrap_or(0),
-            top_inset: if self.widgets.get(&parent).map(|entry| entry.kind)
-                == Some(WidgetKind::GroupBox)
-            {
-                GROUPBOX_TITLE_INSET
-            } else {
-                0
+            top_inset: {
+                #[cfg(feature = "widgets-containers")]
+                {
+                    if self.widgets.get(&parent).map(|entry| entry.kind)
+                        == Some(WidgetKind::GroupBox)
+                    {
+                        GROUPBOX_TITLE_INSET
+                    } else {
+                        0
+                    }
+                }
+                #[cfg(not(feature = "widgets-containers"))]
+                {
+                    0
+                }
             },
             shrink: if horizontal {
                 !scroll_horizontal
@@ -7901,9 +7929,15 @@ impl MacosBackend {
                     .contains(&child)
                     .then_some(entry.frame)
                     .or_else(|| self.layout_managed.contains(&child).then_some(entry.frame));
+                let is_separator = {
+                    #[cfg(feature = "widgets-containers")]
+                    { entry.kind == WidgetKind::Separator }
+                    #[cfg(not(feature = "widgets-containers"))]
+                    { false }
+                };
                 let (width, height) = if anchored.is_some() {
                     (entry.frame.width, entry.frame.height)
-                } else if entry.kind == WidgetKind::Separator
+                } else if is_separator
                     && horizontal
                     && !self.explicit_sizes.contains_key(&child)
                 {
@@ -7924,13 +7958,25 @@ impl MacosBackend {
                     anchored,
                     explicit_size: self.explicit_sizes.contains_key(&child),
                     fills_cross: fills_cross_axis(entry.kind),
-                    grows: matches!(
-                        entry.kind,
-                        WidgetKind::Container
-                            | WidgetKind::GroupBox
-                            | WidgetKind::SplitPane
-                            | WidgetKind::Tabs
-                    ),
+                    grows: {
+                        if entry.kind == WidgetKind::Container {
+                            true
+                        } else {
+                            #[cfg(feature = "widgets-containers")]
+                            {
+                                matches!(
+                                    entry.kind,
+                                    WidgetKind::GroupBox
+                                        | WidgetKind::SplitPane
+                                        | WidgetKind::Tabs
+                                )
+                            }
+                            #[cfg(not(feature = "widgets-containers"))]
+                            {
+                                false
+                            }
+                        }
+                    },
                     width,
                     height,
                     min_width: floor.0,
@@ -7950,7 +7996,17 @@ impl MacosBackend {
         if let Some(&(w, h)) = self.explicit_sizes.get(&widget_id) {
             return (w, h);
         }
-        if matches!(entry.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+        let is_container_or_group = {
+            if entry.kind == WidgetKind::Container {
+                true
+            } else {
+                #[cfg(feature = "widgets-containers")]
+                { entry.kind == WidgetKind::GroupBox }
+                #[cfg(not(feature = "widgets-containers"))]
+                { false }
+            }
+        };
+        if is_container_or_group {
             let children = self.flow_children(widget_id);
             if children.is_empty() {
                 return (0, 0);
@@ -7968,10 +8024,18 @@ impl MacosBackend {
         match entry.kind {
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => spin_box_natural_size(entry),
+            #[cfg(feature = "widgets-containers")]
+            WidgetKind::AlertDialog => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
             WidgetKind::Label
             | WidgetKind::LinkLabel
             | WidgetKind::Button
-            | WidgetKind::AlertDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog
             | WidgetKind::FileChooserDialog => {
@@ -8108,8 +8172,11 @@ impl MacosBackend {
             self.apply_frame_inner(widget_id, false);
         } else if is_flow_parent(kind) {
             self.reflow_children(widget_id);
-        } else if kind == WidgetKind::SplitPane {
-            self.reflow_split(widget_id);
+        } else {
+            #[cfg(feature = "widgets-containers")]
+            if kind == WidgetKind::SplitPane {
+                self.reflow_split(widget_id);
+            }
         }
         let children = self
             .child_order
@@ -8240,7 +8307,12 @@ impl MacosBackend {
             } else {
                 let is_tab_page = parent
                     .and_then(|p| self.widgets.get(&p))
-                    .map(|pe| pe.kind == WidgetKind::Tabs)
+                    .map(|pe| {
+                        #[cfg(feature = "widgets-containers")]
+                        { pe.kind == WidgetKind::Tabs }
+                        #[cfg(not(feature = "widgets-containers"))]
+                        { false }
+                    })
                     .unwrap_or(false);
 
                 if is_tab_page {
@@ -8256,12 +8328,21 @@ impl MacosBackend {
                     let origin = match parent {
                         Some(parent_id) => {
                             let parent_kind = self.widgets.get(&parent_id).map(|e| e.kind);
-                            let top_offset = if parent_kind == Some(WidgetKind::GroupBox)
-                                && self.layout_managed.contains(&widget_id)
-                            {
-                                GROUPBOX_TITLE_INSET
-                            } else {
-                                0
+                            let top_offset = {
+                                #[cfg(feature = "widgets-containers")]
+                                {
+                                    if parent_kind == Some(WidgetKind::GroupBox)
+                                        && self.layout_managed.contains(&widget_id)
+                                    {
+                                        GROUPBOX_TITLE_INSET
+                                    } else {
+                                        0
+                                    }
+                                }
+                                #[cfg(not(feature = "widgets-containers"))]
+                                {
+                                    0
+                                }
                             };
                             match self.parent_height(parent_id) {
                                 Some(parent_height) => NSPoint::new(
@@ -8301,6 +8382,7 @@ impl MacosBackend {
                     }
                 }
 
+                #[cfg(feature = "widgets-containers")]
                 if let Some(parent_id) = parent {
                     if let Some(parent_entry) = self.widgets.get(&parent_id) {
                         if parent_entry.kind == WidgetKind::SplitPane
@@ -8397,20 +8479,29 @@ impl MacosBackend {
 
         let child_entry = self.native(child)?;
         let child_view = child_entry.outer_view();
+        let is_tabs = {
+            #[cfg(feature = "widgets-containers")]
+            { parent_kind == WidgetKind::Tabs }
+            #[cfg(not(feature = "widgets-containers"))]
+            { false }
+        };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
-            if parent_kind == WidgetKind::Tabs {
-                // Children of a tab view become pages: the tab item owns the
-                // child view, so it must not also be added as a plain subview.
-                let page_count: i64 = msg_send![parent_view, numberOfTabViewItems];
-                let title = make_nsstring(&format!("Tab {}", page_count + 1));
-                let item: id = msg_send![class!(NSTabViewItem), alloc];
-                let item: id = msg_send![item, initWithIdentifier: nil];
-                let _: () = msg_send![item, setLabel: title];
-                let _: () = msg_send![item, setView: child_view];
-                release_object(title);
-                let _: () = msg_send![parent_view, addTabViewItem: item];
-                release_object(item);
+            if is_tabs {
+                #[cfg(feature = "widgets-containers")]
+                {
+                    // Children of a tab view become pages: the tab item owns the
+                    // child view, so it must not also be added as a plain subview.
+                    let page_count: i64 = msg_send![parent_view, numberOfTabViewItems];
+                    let title = make_nsstring(&format!("Tab {}", page_count + 1));
+                    let item: id = msg_send![class!(NSTabViewItem), alloc];
+                    let item: id = msg_send![item, initWithIdentifier: nil];
+                    let _: () = msg_send![item, setLabel: title];
+                    let _: () = msg_send![item, setView: child_view];
+                    release_object(title);
+                    let _: () = msg_send![parent_view, addTabViewItem: item];
+                    release_object(item);
+                }
             } else {
                 let _: () = msg_send![parent_view, addSubview: child_view];
             }
@@ -9384,12 +9475,14 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 stepper
             }
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => {
                 let separator: id = msg_send![class!(NSBox), alloc];
                 let separator: id = msg_send![separator, initWithFrame: rect];
                 let _: () = msg_send![separator, setBoxType: 2u64]; // NSBoxSeparator
                 separator
             }
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox => {
                 let group: id = msg_send![class!(NSBox), alloc];
                 let group: id = msg_send![group, initWithFrame: rect];
@@ -9456,6 +9549,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 combo
             }
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs => {
                 let tabs: id = msg_send![class!(NSTabView), alloc];
                 let tabs: id = msg_send![tabs, initWithFrame: rect];
@@ -9509,6 +9603,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 apply_link_title(link, spec.text.as_deref().unwrap_or(""));
                 link
             }
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => {
                 let split: id = msg_send![class!(NSSplitView), alloc];
                 let split: id = msg_send![split, initWithFrame: rect];
@@ -9518,8 +9613,28 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let _: () = msg_send![split, setVertical: if side_by_side { YES } else { NO }];
                 split
             }
+            #[cfg(feature = "widgets-containers")]
+            WidgetKind::AlertDialog => {
+                let uninit: id = msg_send![class!(NSButton), alloc];
+                let button: id = msg_send![uninit, initWithFrame: rect];
+                let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
+                if let Some(text) = &spec.text {
+                    let title = make_nsstring(text);
+                    let _: () = msg_send![button, setTitle: title];
+                    release_object(title);
+                }
+                ALERT_INFO.with(|map| {
+                    map.borrow_mut().insert(
+                        spec.id.0,
+                        (
+                            spec.text.clone().unwrap_or_default(),
+                            spec.alert_level.unwrap_or(AlertLevel::Info),
+                        ),
+                    );
+                });
+                button
+            }
             WidgetKind::FileChooserDialog
-            | WidgetKind::AlertDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => {
                 let uninit: id = msg_send![class!(NSButton), alloc];
@@ -9541,17 +9656,6 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                         FONT_DIALOG_DATA
                             .with(|map| map.borrow_mut().insert(spec.id.0, data.clone()));
                     }
-                }
-                if spec.kind == WidgetKind::AlertDialog {
-                    ALERT_INFO.with(|map| {
-                        map.borrow_mut().insert(
-                            spec.id.0,
-                            (
-                                spec.text.clone().unwrap_or_default(),
-                                spec.alert_level.unwrap_or(AlertLevel::Info),
-                            ),
-                        );
-                    });
                 }
                 button
             }
@@ -9697,13 +9801,19 @@ impl MacosBackend {
             let is_choice_click = matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
             #[cfg(not(feature = "widgets-choice"))]
             let is_choice_click = false;
+            let is_alert = {
+                #[cfg(feature = "widgets-containers")]
+                { entry.kind == WidgetKind::AlertDialog }
+                #[cfg(not(feature = "widgets-containers"))]
+                { false }
+            };
             if !is_choice_click
+                && !is_alert
                 && !matches!(
                     entry.kind,
                     WidgetKind::Button
                         | WidgetKind::LinkLabel
                         | WidgetKind::FileChooserDialog
-                        | WidgetKind::AlertDialog
                         | WidgetKind::ColorDialog
                         | WidgetKind::FontDialog
                 )
@@ -10874,7 +10984,17 @@ impl Backend for MacosBackend {
                 self.explicit_sizes.insert(spec.id, (width, height));
             }
         }
-        if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+        let is_container_or_group = {
+            if spec.kind == WidgetKind::Container {
+                true
+            } else {
+                #[cfg(feature = "widgets-containers")]
+                { spec.kind == WidgetKind::GroupBox }
+                #[cfg(not(feature = "widgets-containers"))]
+                { false }
+            }
+        };
+        if is_container_or_group {
             if let Some(direction) = spec.container_direction {
                 self.container_directions.insert(spec.id, direction);
             }
@@ -10885,6 +11005,7 @@ impl Backend for MacosBackend {
                 self.container_paddings.insert(spec.id, padding);
             }
         }
+        #[cfg(feature = "widgets-containers")]
         if spec.kind == WidgetKind::SplitPane {
             self.split_ratios
                 .insert(spec.id, spec.split_ratio.unwrap_or(50).min(100));
@@ -11189,22 +11310,25 @@ impl Backend for MacosBackend {
                     release_object(title);
                 }
                 WidgetKind::LinkLabel => apply_link_title(view, text),
+                #[cfg(feature = "widgets-containers")]
+                WidgetKind::AlertDialog => {
+                    let label = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: label];
+                    release_object(label);
+                    // Keep the modal message in sync with the button title.
+                    ALERT_INFO.with(|map| {
+                        if let Some(entry) = map.borrow_mut().get_mut(&widget_id.0) {
+                            entry.0 = text.to_owned();
+                        }
+                    });
+                }
                 WidgetKind::Button
                 | WidgetKind::FileChooserDialog
-                | WidgetKind::AlertDialog
                 | WidgetKind::ColorDialog
                 | WidgetKind::FontDialog => {
                     let label = make_nsstring(text);
                     let _: () = msg_send![view, setTitle: label];
                     release_object(label);
-                    if kind == WidgetKind::AlertDialog {
-                        // Keep the modal message in sync with the button title.
-                        ALERT_INFO.with(|map| {
-                            if let Some(entry) = map.borrow_mut().get_mut(&widget_id.0) {
-                                entry.0 = text.to_owned();
-                            }
-                        });
-                    }
                 }
                 #[cfg(feature = "widgets-choice")]
                 WidgetKind::Checkbox | WidgetKind::RadioButton => {
@@ -11242,6 +11366,7 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![document, setString: value];
                     release_object(value);
                 }
+                #[cfg(feature = "widgets-containers")]
                 WidgetKind::GroupBox => {
                     let value = make_nsstring(text);
                     let _: () = msg_send![view, setTitle: value];
@@ -11556,6 +11681,8 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::SelectedIndex)?;
+        let _ = (view, index);
+        #[cfg(any(feature = "widgets-choice", feature = "widgets-containers", feature = "widgets-data"))]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
@@ -11570,6 +11697,7 @@ impl Backend for MacosBackend {
                         }
                     }
                 }
+                #[cfg(feature = "widgets-containers")]
                 WidgetKind::Tabs => {
                     // B-1017: only a real page index is selectable; AppKit
                     // raises `NSRangeException` (uncatchable from Rust) for
@@ -11605,28 +11733,36 @@ impl Backend for MacosBackend {
     }
 
     fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let (view, kind) = {
-            let entry = self.native(widget_id)?;
-            (entry.view, entry.kind)
-        };
-        ensure_property(kind, WidgetProperty::TabItems)?;
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            // Existing tab-view items are relabelled in place; pages are
-            // created by `attach_view` (label-only items come from the
-            // creation spec), matching the Win32/GTK label contract (B-349).
-            let count: i64 = msg_send![view, numberOfTabViewItems];
-            for index in 0..count.min(items.len() as i64) {
-                let item: id = msg_send![view, tabViewItemAtIndex: index];
-                if item == nil {
-                    continue;
-                }
-                let title = make_nsstring(&items[index as usize]);
-                let _: () = msg_send![item, setLabel: title];
-                release_object(title);
-            }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = (widget_id, items);
+            Err(GuiError::UnsupportedWidget("set_tab_items"))
         }
-        Ok(())
+        #[cfg(feature = "widgets-containers")]
+        {
+            let (view, kind) = {
+                let entry = self.native(widget_id)?;
+                (entry.view, entry.kind)
+            };
+            ensure_property(kind, WidgetProperty::TabItems)?;
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                // Existing tab-view items are relabelled in place; pages are
+                // created by `attach_view` (label-only items come from the
+                // creation spec), matching the Win32/GTK label contract (B-349).
+                let count: i64 = msg_send![view, numberOfTabViewItems];
+                for index in 0..count.min(items.len() as i64) {
+                    let item: id = msg_send![view, tabViewItemAtIndex: index];
+                    if item == nil {
+                        continue;
+                    }
+                    let title = make_nsstring(&items[index as usize]);
+                    let _: () = msg_send![item, setLabel: title];
+                    release_object(title);
+                }
+            }
+            Ok(())
+        }
     }
 
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
@@ -11764,15 +11900,23 @@ impl Backend for MacosBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let entry = self.widgets.get(&widget_id)?;
-        if matches!(
-            entry.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
+        let is_none_container = {
+            if entry.kind == WidgetKind::Container {
+                true
+            } else {
+                #[cfg(feature = "widgets-containers")]
+                { matches!(entry.kind, WidgetKind::GroupBox | WidgetKind::SplitPane) }
+                #[cfg(not(feature = "widgets-containers"))]
+                { false }
+            }
+        };
+        if is_none_container {
             return None;
         }
         if entry.kind == WidgetKind::Toolbar {
             return Some((0, 0));
         }
+        #[cfg(feature = "widgets-containers")]
         if entry.kind == WidgetKind::Tabs {
             return Some((self.leaf_size(entry).0, 30));
         }
@@ -12453,15 +12597,23 @@ impl Backend for MacosBackend {
     }
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
-        ensure_property(self.kind_of(widget_id)?, WidgetProperty::AlertLevel)?;
-        ALERT_INFO.with(|map| {
-            let mut map = map.borrow_mut();
-            let entry = map
-                .entry(widget_id.0)
-                .or_insert_with(|| (String::new(), AlertLevel::Info));
-            entry.1 = level;
-        });
-        Ok(())
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = (widget_id, level);
+            Err(GuiError::UnsupportedWidget("set_alert_level"))
+        }
+        #[cfg(feature = "widgets-containers")]
+        {
+            ensure_property(self.kind_of(widget_id)?, WidgetProperty::AlertLevel)?;
+            ALERT_INFO.with(|map| {
+                let mut map = map.borrow_mut();
+                let entry = map
+                    .entry(widget_id.0)
+                    .or_insert_with(|| (String::new(), AlertLevel::Info));
+                entry.1 = level;
+            });
+            Ok(())
+        }
     }
 
     fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
@@ -12690,6 +12842,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::ContainerDirection)?;
+        #[cfg(feature = "widgets-containers")]
         if kind == WidgetKind::SplitPane {
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
@@ -13376,12 +13529,18 @@ impl Backend for MacosBackend {
         let is_choice_activate = matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
         #[cfg(not(feature = "widgets-choice"))]
         let is_choice_activate = false;
+        let is_alert = {
+            #[cfg(feature = "widgets-containers")]
+            { kind == WidgetKind::AlertDialog }
+            #[cfg(not(feature = "widgets-containers"))]
+            { false }
+        };
         if !is_choice_activate
+            && !is_alert
             && !matches!(
                 kind,
                 WidgetKind::Button
                     | WidgetKind::FileChooserDialog
-                    | WidgetKind::AlertDialog
                     | WidgetKind::ColorDialog
                     | WidgetKind::FontDialog
             )

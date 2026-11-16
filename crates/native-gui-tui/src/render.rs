@@ -299,7 +299,7 @@ impl<'c, 'a> Painter<'c, 'a> {
     }
 
     /// Draws one child widget inside `rect`.
-    #[cfg_attr(not(feature = "widgets-chrome"), allow(dead_code))]
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
     pub(crate) fn draw_child(&mut self, child_id: WidgetId, rect: Rect) {
         if rect.is_empty() || self.ctx.hidden.contains(&child_id) {
             return;
@@ -436,12 +436,12 @@ impl<'c, 'a> Painter<'c, 'a> {
         match spec.kind {
             WidgetKind::Window => (self.grid.cols().max(1), self.grid.rows().max(1)),
             WidgetKind::Container => self.flow_children_size(spec),
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox => {
                 let (width, height) = self.flow_children_size(spec);
                 (width.saturating_add(2), height.max(1).saturating_add(2))
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs => {
                 let strip = spec
                     .tab_items
@@ -466,7 +466,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 }
                 (strip.max(max_child_w), max_child_h.max(1).saturating_add(2))
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => {
                 let mut width = 0usize;
                 let mut height = 0usize;
@@ -482,7 +482,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 }
                 (width.saturating_add(1).max(6), height.max(3))
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => (10, 1),
             WidgetKind::TextInput => (240 / 10, 1),
             WidgetKind::TextArea => (28, 6),
@@ -633,7 +633,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                     };
                 (width.max(8), height.max(1))
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (28, 7),
             WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
                 (48, 7)

@@ -1509,7 +1509,7 @@ impl Backend for WebBackend {
             | WidgetKind::DatePicker
             | WidgetKind::FontDialog
             | WidgetKind::RichText => {}
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox
             | WidgetKind::Separator
             | WidgetKind::Tabs
@@ -1923,7 +1923,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox => {
                 let el = document.create_element("fieldset").map_err(|e| {
                     GuiError::Backend(format!("create_element fieldset failed: {:?}", e))
@@ -1980,7 +1980,7 @@ impl Backend for WebBackend {
                 );
                 html_el
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator => {
                 let el = document
                     .create_element("hr")
@@ -2231,7 +2231,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs => {
                 let el = document.create_element("div").map_err(|e| {
                     GuiError::Backend(format!("create_element div failed: {:?}", e))
@@ -2293,7 +2293,7 @@ impl Backend for WebBackend {
 
                 html_el
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => {
                 let el = document.create_element("div").map_err(|e| {
                     GuiError::Backend(format!("create_element div failed: {:?}", e))
@@ -2338,7 +2338,7 @@ impl Backend for WebBackend {
                 );
                 html_el
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => {
                 let el = document.create_element("dialog").map_err(|e| {
                     GuiError::Backend(format!("create_element dialog failed: {:?}", e))
@@ -2703,7 +2703,7 @@ impl Backend for WebBackend {
             .get(&child)
             .ok_or(GuiError::WidgetNotFound(child.0))?;
 
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         if parent_kind == Some(WidgetKind::Tabs) {
             let children = self.tabs_children.entry(parent).or_default();
             let child_idx = children.len();
@@ -2821,9 +2821,9 @@ impl Backend for WebBackend {
             #[cfg(not(feature = "widgets-choice"))]
             let is_choice = false;
 
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             let is_group_box = self.widget_kinds.get(&widget_id) == Some(&WidgetKind::GroupBox);
-            #[cfg(not(feature = "widgets-chrome"))]
+            #[cfg(not(feature = "widgets-containers"))]
             let is_group_box = false;
 
             if is_choice {
@@ -3494,7 +3494,7 @@ impl Backend for WebBackend {
             if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
                 select.set_selected_index(index as i32);
             }
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             if let Some(kind) = self.widget_kinds.get(&widget_id) {
                 if *kind == WidgetKind::Tabs {
                     if let Some(items) = self.tab_items.get(&widget_id).cloned() {
@@ -3532,7 +3532,7 @@ impl Backend for WebBackend {
 
     fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let _el = self.element_or_test_guard(widget_id)?;
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             if let Some(kind) = self.widget_kinds.get(&widget_id) {
                 if !WidgetProperty::TabItems.supports(*kind) {
@@ -3557,7 +3557,7 @@ impl Backend for WebBackend {
             self.tab_items.insert(widget_id, items.to_vec());
             Ok(())
         }
-        #[cfg(not(feature = "widgets-chrome"))]
+        #[cfg(not(feature = "widgets-containers"))]
         {
             let _ = items;
             Err(GuiError::UnsupportedWidget("set_tab_items"))
@@ -3779,7 +3779,7 @@ impl Backend for WebBackend {
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
         let el = self.element_or_test_guard(widget_id)?;
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             if let Some(kind) = self.widget_kinds.get(&widget_id) {
                 if !WidgetProperty::AlertLevel.supports(*kind) {
@@ -3797,7 +3797,7 @@ impl Backend for WebBackend {
             self.alert_levels.insert(widget_id, level);
             Ok(())
         }
-        #[cfg(not(feature = "widgets-chrome"))]
+        #[cfg(not(feature = "widgets-containers"))]
         {
             let _ = (el, level);
             Err(GuiError::UnsupportedWidget("set_alert_level"))
@@ -4377,7 +4377,7 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
     let _ = ui.attach(main_cont, subtitle);
 
     // Separator
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     {
         let sep1 = ui
             .create(WidgetKind::Separator, None)
@@ -4947,19 +4947,19 @@ mod tests {
             WidgetKind::RadioButton,
             WidgetKind::Slider,
             WidgetKind::ProgressBar,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator,
             WidgetKind::LinkLabel,
             WidgetKind::ComboBox,
             WidgetKind::ListView,
             WidgetKind::DataList,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
             WidgetKind::FileChooserDialog,
             WidgetKind::ColorDialog,
@@ -5244,7 +5244,7 @@ mod tests {
         assert_eq!(backend.selected_index(combo_id), Some(1));
 
         // 2. Tabs
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             let tabs_id = WidgetId(202);
             backend.register_test_widget(tabs_id, WidgetKind::Tabs);
@@ -5281,7 +5281,7 @@ mod tests {
         assert_eq!(backend.link_url(link_id), Some("https://example.com"));
 
         // 4. AlertDialog
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             let alert_id = WidgetId(204);
             backend.register_test_widget(alert_id, WidgetKind::AlertDialog);
@@ -5325,7 +5325,7 @@ mod tests {
         backend.set_selected_indices(list_id, &[0, 1]).unwrap();
 
         // 8. SplitPane container direction
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         {
             let split_id = WidgetId(208);
             backend.register_test_widget(split_id, WidgetKind::SplitPane);

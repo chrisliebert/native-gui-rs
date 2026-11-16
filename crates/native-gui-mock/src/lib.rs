@@ -551,7 +551,7 @@ impl MockBackend {
         let text_w = chars * 8;
         Some(match spec.kind {
             WidgetKind::Window | WidgetKind::Container => return None,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => return None,
             WidgetKind::Label => (text_w.max(8), 20),
             WidgetKind::Button => ((text_w + 24).max(64), 32),
@@ -1860,7 +1860,7 @@ impl MockBackend {
     ///
     /// Validates that `widget_id` exists and is a `SplitPane`, then queues
     /// [`UiEvent::SplitPaneMoved`].
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     pub fn inject_split_pane_moved(
         &mut self,
         widget_id: WidgetId,

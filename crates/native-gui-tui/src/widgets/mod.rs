@@ -8,7 +8,7 @@ mod basic;
 #[cfg(feature = "widgets-canvas")]
 mod canvas;
 mod choice;
-mod chrome;
+mod containers;
 mod data;
 #[cfg(feature = "widgets-media")]
 mod image;
@@ -36,11 +36,11 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Slider => range::draw_slider(painter, spec, rect),
         #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => range::draw_spin_box(painter, spec, rect),
-        #[cfg(feature = "widgets-chrome")]
-        WidgetKind::Separator => chrome::draw_separator(painter, spec, rect),
-        #[cfg(feature = "widgets-chrome")]
-        WidgetKind::GroupBox => chrome::draw_group_box(painter, spec, rect),
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
+        WidgetKind::Separator => containers::draw_separator(painter, spec, rect),
+        #[cfg(feature = "widgets-containers")]
+        WidgetKind::GroupBox => containers::draw_group_box(painter, spec, rect),
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Tabs => choice::draw_tabs(painter, spec, rect),
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => image::draw_image(painter, spec, rect),
@@ -50,11 +50,11 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::ListView => data::draw_list_view(painter, spec, rect),
         #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView => data::draw_tree_view(painter, spec, rect),
-        #[cfg(feature = "widgets-chrome")]
-        WidgetKind::SplitPane => chrome::draw_split_pane(painter, spec, rect),
+        #[cfg(feature = "widgets-containers")]
+        WidgetKind::SplitPane => containers::draw_split_pane(painter, spec, rect),
         WidgetKind::FileChooserDialog => pickers::draw_file_chooser(painter, spec, rect),
-        #[cfg(feature = "widgets-chrome")]
-        WidgetKind::AlertDialog => chrome::draw_alert_dialog(painter, spec, rect),
+        #[cfg(feature = "widgets-containers")]
+        WidgetKind::AlertDialog => containers::draw_alert_dialog(painter, spec, rect),
         WidgetKind::TextInput => text::draw_text_input(painter, spec, rect),
         WidgetKind::TextArea => text::draw_text_area(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
@@ -77,8 +77,8 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
         WidgetKind::ColorDialog => pickers::draw_color_dialog(painter, spec, rect),
         WidgetKind::FontDialog => pickers::draw_font_dialog(painter, spec, rect),
-        WidgetKind::Toolbar => chrome::draw_toolbar(painter, spec, rect),
-        WidgetKind::Calendar => chrome::draw_calendar(painter, spec, rect),
+        WidgetKind::Toolbar => containers::draw_toolbar(painter, spec, rect),
+        WidgetKind::Calendar => containers::draw_calendar(painter, spec, rect),
         WidgetKind::RichText => text::draw_rich_text(painter, spec, rect),
         _ => basic::draw_placeholder(painter, spec, rect),
     }
@@ -100,11 +100,11 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Slider => "Slider",
         #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => "SpinBox",
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Separator => "Separator",
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::GroupBox => "GroupBox",
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::Tabs => "Tabs",
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => "Image",
@@ -114,10 +114,10 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::ListView => "ListView",
         #[cfg(feature = "widgets-data")]
         WidgetKind::TreeView => "TreeView",
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane => "SplitPane",
         WidgetKind::FileChooserDialog => "FileChooserDialog",
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => "AlertDialog",
         WidgetKind::TextInput => "TextInput",
         WidgetKind::TextArea => "TextArea",

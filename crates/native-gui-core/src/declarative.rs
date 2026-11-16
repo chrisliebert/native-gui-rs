@@ -510,9 +510,9 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
         // container_gap and container_padding on their specs. Forwarding ensures
         // declarative Node .padding() and .gap() reach the native container
         // controls (Ui::set_container_gap and Ui::set_container_padding).
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         let is_flow_container = matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox);
-        #[cfg(not(feature = "widgets-chrome"))]
+        #[cfg(not(feature = "widgets-containers"))]
         let is_flow_container = matches!(node.kind, WidgetKind::Container);
         if is_flow_container {
             let flow_gap = match node.direction {
@@ -616,9 +616,9 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
         // Asymmetric padding: if the layout style specified asymmetric sides on an
         // auto-sized container, mirror the full rect to GTK flow padding as well.
         let auto_sized = node.style.size.width.is_auto() && node.style.size.height.is_auto();
-        #[cfg(feature = "widgets-chrome")]
+        #[cfg(feature = "widgets-containers")]
         let is_flow_container = matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox);
-        #[cfg(not(feature = "widgets-chrome"))]
+        #[cfg(not(feature = "widgets-containers"))]
         let is_flow_container = matches!(node.kind, WidgetKind::Container);
         if auto_sized && is_flow_container {
             let style = &node.style;
@@ -700,27 +700,27 @@ impl SpinBox {
     }
 }
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub struct Separator;
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 impl Separator {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::Separator)
     }
 }
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub struct GroupBox;
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 impl GroupBox {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::GroupBox).text(text)
     }
 }
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub struct Tabs;
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 impl Tabs {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::Tabs)
@@ -768,9 +768,9 @@ impl TreeView {
     }
 }
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub struct SplitPane;
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 impl SplitPane {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::SplitPane)
@@ -781,9 +781,9 @@ impl SplitPane {
     }
 }
 
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 pub struct AlertDialog;
-#[cfg(feature = "widgets-chrome")]
+#[cfg(feature = "widgets-containers")]
 impl AlertDialog {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::AlertDialog).text(text)
@@ -1366,11 +1366,11 @@ mod tests {
             Slider::new().kind,
             #[cfg(feature = "widgets-range")]
             SpinBox::new().kind,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             Separator::new().kind,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             GroupBox::new("").kind,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             Tabs::new().kind,
             #[cfg(feature = "widgets-media")]
             Image::new().kind,
@@ -1380,10 +1380,10 @@ mod tests {
             ListView::new().kind,
             #[cfg(feature = "widgets-data")]
             TreeView::new().kind,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             SplitPane::new().kind,
             FileChooserDialog::new("").kind,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             AlertDialog::new("").kind,
             TextInput::new("").kind,
             TextArea::new("").kind,
@@ -1410,11 +1410,11 @@ mod tests {
             WidgetKind::Slider,
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Separator,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
@@ -1424,10 +1424,10 @@ mod tests {
             WidgetKind::ListView,
             #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
             WidgetKind::FileChooserDialog,
-            #[cfg(feature = "widgets-chrome")]
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
@@ -1510,7 +1510,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "widgets-chrome", feature = "widgets-choice"))]
+    #[cfg(all(feature = "widgets-containers", feature = "widgets-choice"))]
     fn ui_macro_supports_generic_kinds_and_empty_containers() {
         use crate::test_support::MockBackend;
         use crate::Ui;
@@ -1838,7 +1838,7 @@ mod tests {
     /// backend container properties (`Ui::set_container_padding` / `Ui::set_container_gap`),
     /// aligning with the GTK flow container layout contract and Mock/Win32 specs.
     #[test]
-    #[cfg(feature = "widgets-chrome")]
+    #[cfg(feature = "widgets-containers")]
     fn declarative_node_forwards_gap_and_padding_to_backend_container_properties() {
         use crate::test_support::MockBackend;
         use crate::Ui;
