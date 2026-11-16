@@ -1865,10 +1865,12 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
     if matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
         return true;
     }
+    #[cfg(feature = "widgets-chrome")]
+    if matches!(kind, WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        return true;
+    }
     match kind {
         WidgetKind::Container
-        | WidgetKind::GroupBox
-        | WidgetKind::SplitPane
         | WidgetKind::TextArea
         | WidgetKind::RichText => true,
         #[cfg(feature = "widgets-data")]
@@ -5724,6 +5726,7 @@ impl Backend for GtkBackend {
                 }
                 NativeWidget::Container(container)
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::GroupBox => {
                 let direction = spec
                     .container_direction
@@ -5758,6 +5761,7 @@ impl Backend for GtkBackend {
                 }
                 NativeWidget::GroupBox(container)
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::SplitPane => {
                 let direction = spec
                     .container_direction
@@ -5914,9 +5918,11 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::SpinBox(spin)
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Separator => {
                 NativeWidget::Separator(gtk::Separator::new(gtk::Orientation::Horizontal))
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::Tabs => {
                 let notebook = gtk::Notebook::new();
                 notebook.set_show_border(false);
@@ -6223,6 +6229,7 @@ impl Backend for GtkBackend {
 
                 NativeWidget::FileChooserDialog(button)
             }
+            #[cfg(feature = "widgets-chrome")]
             WidgetKind::AlertDialog => {
                 let label = spec.text.clone().unwrap_or_else(|| "Show Alert".to_owned());
                 let button = gtk::Button::with_label(&label);
@@ -7466,17 +7473,23 @@ impl Backend for GtkBackend {
         if spec.kind == WidgetKind::RichText && !spec.rich_text_runs.is_empty() {
             let _ = self.set_rich_text_runs(spec.id, &spec.rich_text_runs);
         }
+        #[cfg(feature = "widgets-chrome")]
         if spec.kind == WidgetKind::Tabs {
             // Labels supplied in the creation spec apply as pages attach;
             // `set_tab_items` updates the same list (B-349).
             self.tab_items.insert(spec.id, spec.tab_items.clone());
         }
+        #[cfg(feature = "widgets-chrome")]
         if spec.kind == WidgetKind::AlertDialog {
             self.alert_levels
                 .borrow_mut()
                 .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
         }
-        if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+        #[cfg(feature = "widgets-chrome")]
+        let is_container_or_group = matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox);
+        #[cfg(not(feature = "widgets-chrome"))]
+        let is_container_or_group = spec.kind == WidgetKind::Container;
+        if is_container_or_group {
             // DX-006b: creation-time flow spacing/inset from the spec (the
             // `Ui::create_with` path); live updates use the setters.
             if let Some(gap) = spec.container_gap {
