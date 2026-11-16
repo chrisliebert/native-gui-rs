@@ -1470,6 +1470,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
             WidgetKind::Window => (800, 600),
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (420, 240),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => (420, 240),
@@ -3515,7 +3516,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "widgets-containers")]
+    #[cfg(all(feature = "widgets-containers", feature = "widgets-pickers"))]
     fn dialog_and_secondary_window_automation_on_mock() {
         let mut ui = Ui::new(MockBackend::default());
         let main_win = ui.create(WidgetKind::Window, Some("Main Window")).unwrap();

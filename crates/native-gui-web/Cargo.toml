@@ -75,7 +75,7 @@ widgets-data = ["native-gui-core/widgets-data", "native-gui-showcase/widgets-dat
 widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas", "native-gui-showcase/widgets-canvas"]
 widgets-containers = ["native-gui-core/widgets-containers", "native-gui-showcase/widgets-containers"]
-widgets-pickers = ["native-gui-core/widgets-pickers"]
+widgets-pickers = ["native-gui-core/widgets-pickers", "native-gui-showcase/widgets-pickers"]
 
 [[example]]
 name = "web_host_demo"

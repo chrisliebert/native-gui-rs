@@ -63,6 +63,7 @@ mod standalone_stubs {
         Tabs,
         #[cfg(feature = "widgets-media")]
         Image,
+        #[cfg(feature = "widgets-pickers")]
         DatePicker,
         LinkLabel,
         #[cfg(feature = "widgets-data")]
@@ -71,6 +72,7 @@ mod standalone_stubs {
         TreeView,
         #[cfg(feature = "widgets-containers")]
         SplitPane,
+        #[cfg(feature = "widgets-pickers")]
         FileChooserDialog,
         #[cfg(feature = "widgets-containers")]
         AlertDialog,
@@ -88,9 +90,12 @@ mod standalone_stubs {
         DataGrid,
         #[cfg(feature = "widgets-canvas")]
         Canvas,
+        #[cfg(feature = "widgets-pickers")]
         ColorDialog,
+        #[cfg(feature = "widgets-pickers")]
         FontDialog,
         Toolbar,
+        #[cfg(feature = "widgets-pickers")]
         Calendar,
     }
 
@@ -114,6 +119,7 @@ mod standalone_stubs {
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
@@ -122,6 +128,7 @@ mod standalone_stubs {
             WidgetKind::TreeView,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
@@ -141,7 +148,9 @@ mod standalone_stubs {
             WidgetKind::DataGrid,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog,
             WidgetKind::Toolbar,
         ]
@@ -196,13 +205,14 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         WidgetKind::Button
         | WidgetKind::TextInput
         | WidgetKind::TextArea
-        | WidgetKind::DatePicker
         | WidgetKind::LinkLabel
+        | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-pickers")]
+        WidgetKind::DatePicker
         | WidgetKind::FileChooserDialog
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
-        | WidgetKind::Calendar
-        | WidgetKind::RichText => true,
+        | WidgetKind::Calendar => true,
         #[cfg(feature = "widgets-containers")]
         WidgetKind::Tabs
         | WidgetKind::AlertDialog => true,
@@ -1898,6 +1908,7 @@ mod tests {
             (WidgetKind::Tabs, true),
             #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, false),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::DatePicker, true),
             (WidgetKind::LinkLabel, true),
             #[cfg(feature = "widgets-data")]
@@ -1906,6 +1917,7 @@ mod tests {
             (WidgetKind::TreeView, true),
             #[cfg(feature = "widgets-containers")]
             (WidgetKind::SplitPane, false),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::FileChooserDialog, true),
             #[cfg(feature = "widgets-containers")]
             (WidgetKind::AlertDialog, true),
@@ -1925,9 +1937,12 @@ mod tests {
             (WidgetKind::DataGrid, true),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::Canvas, true),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::ColorDialog, true),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::FontDialog, true),
             (WidgetKind::Toolbar, false),
+            #[cfg(feature = "widgets-pickers")]
             (WidgetKind::Calendar, true),
             #[cfg(feature = "widgets-choice")]
             (WidgetKind::MultiSelect, true),

@@ -24,7 +24,9 @@ use crate::image_resource::{
 use crate::layout::{LayoutNodeId, LayoutTree};
 use crate::menus::{MenuId, MenuItemId};
 use crate::motion::{ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE};
-use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
+use crate::pickers::{ColorDialogData, FontDialogData};
+#[cfg(any(feature = "widgets-pickers", test))]
+use crate::pickers::FontDescriptor;
 #[cfg(feature = "routes")]
 use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
@@ -1745,8 +1747,9 @@ impl<B: Backend> Ui<B> {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
         let is_intrinsic_leaf = match kind {
-            WidgetKind::Button
-            | WidgetKind::DatePicker => true,
+            WidgetKind::Button => true,
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::DatePicker => true,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => true,
             #[cfg(feature = "widgets-range")]
@@ -5472,8 +5475,9 @@ impl<B: Backend> Ui<B> {
             let in_split_pane = false;
             let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| {
                 match spec.kind {
-                    WidgetKind::Button
-                    | WidgetKind::DatePicker => true,
+                    WidgetKind::Button => true,
+                    #[cfg(feature = "widgets-pickers")]
+                    WidgetKind::DatePicker => true,
                     #[cfg(feature = "widgets-choice")]
                     WidgetKind::Checkbox | WidgetKind::RadioButton => true,
                     #[cfg(feature = "widgets-range")]
@@ -7330,6 +7334,7 @@ impl<B: Backend> Ui<B> {
                 self.focused = None;
             }
         }
+        #[cfg(feature = "widgets-pickers")]
         if let UiEvent::ColorSelected {
             widget_id,
             color: Some(color),
@@ -7343,6 +7348,7 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        #[cfg(feature = "widgets-pickers")]
         if let UiEvent::FontSelected {
             widget_id,
             selection: Some((descriptor, effects)),
@@ -10523,6 +10529,7 @@ mod tests {
             WidgetKind::Tabs,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
             #[cfg(feature = "widgets-data")]
@@ -10664,6 +10671,7 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let button = ui.create(WidgetKind::Button, Some("Save")).expect("button");
+        #[cfg(feature = "widgets-pickers")]
         let chooser = ui
             .create(WidgetKind::FileChooserDialog, Some("Open File..."))
             .expect("chooser");
@@ -10671,6 +10679,7 @@ mod tests {
 
         ui.set_icon(button, Some(IconRole::Save))
             .expect("buttons accept a role");
+        #[cfg(feature = "widgets-pickers")]
         ui.set_icon(chooser, Some(IconRole::Open))
             .expect("file chooser buttons accept a role");
 
@@ -10678,6 +10687,7 @@ mod tests {
             ui.widget(button).and_then(|spec| spec.icon),
             Some(IconRole::Save)
         );
+        #[cfg(feature = "widgets-pickers")]
         assert_eq!(
             ui.widget(chooser).and_then(|spec| spec.icon),
             Some(IconRole::Open)
@@ -10832,9 +10842,11 @@ mod tests {
             img
         };
 
+        #[cfg(feature = "widgets-pickers")]
         let date = ui
             .create(WidgetKind::DatePicker, None)
             .expect("date picker should be created");
+        #[cfg(feature = "widgets-pickers")]
         ui.set_date_value(date, "2026-03-06")
             .expect("date value set");
 
@@ -10864,6 +10876,7 @@ mod tests {
                 .and_then(|spec| spec.image_source.as_deref()),
             Some("./assets/icon.png")
         );
+        #[cfg(feature = "widgets-pickers")]
         assert_eq!(
             ui.widget(date).and_then(|spec| spec.date_value.as_deref()),
             Some("2026-03-06")
@@ -11084,6 +11097,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn set_file_chooser_mode_round_trips_and_rejects_non_chooser() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11123,6 +11137,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn set_color_dialog_data_round_trips_and_rejects_non_dialogs() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11183,6 +11198,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn set_font_dialog_data_round_trips_and_rejects_non_dialogs() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -12917,6 +12933,46 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "widgets-pickers"))]
+    fn pickers_setters_return_unsupported_when_pickers_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_date_value(label, "2026-09-07").unwrap_err(),
+            GuiError::UnsupportedWidget("set_date_value")
+        );
+        assert_eq!(
+            ui.set_file_chooser_mode(label, FileChooserMode::PickFolder).unwrap_err(),
+            GuiError::UnsupportedWidget("set_file_chooser_mode")
+        );
+        assert_eq!(
+            ui.set_color_dialog_data(label, ColorDialogData::default()).unwrap_err(),
+            GuiError::UnsupportedWidget("set_color_dialog_data")
+        );
+        assert_eq!(
+            ui.set_font_dialog_data(label, FontDialogData::new(FontDescriptor::new("Inter", 12.0))).unwrap_err(),
+            GuiError::UnsupportedWidget("set_font_dialog_data")
+        );
+        assert_eq!(
+            ui.set_calendar_selected_dates(label, &[]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_selected_dates")
+        );
+        assert_eq!(
+            ui.set_calendar_bounds(label, None, None).unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_bounds")
+        );
+        assert_eq!(
+            ui.set_calendar_first_day_of_week(label, CalendarFirstDayOfWeek::Monday).unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_first_day_of_week")
+        );
+        assert_eq!(
+            ui.set_calendar_selection_mode(label, CalendarSelectionMode::Single).unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_selection_mode")
+        );
+    }
+
+    #[test]
     #[cfg(feature = "async")]
     fn concurrent_task_posts_are_applied_exactly_once_and_in_order() {
         use crate::async_ui::TaskSendError;
@@ -13122,8 +13178,13 @@ mod tests {
         let item1 = ui.create(WidgetKind::Label, Some("item1")).expect("item1");
         ui.set_size(item1, 200, 30).expect("item1 size");
 
+        #[cfg(feature = "widgets-pickers")]
         let chooser = ui
             .create(WidgetKind::FileChooserDialog, Some("hidden_chooser"))
+            .expect("chooser");
+        #[cfg(not(feature = "widgets-pickers"))]
+        let chooser = ui
+            .create(WidgetKind::Button, Some("hidden_chooser"))
             .expect("chooser");
         ui.set_size(chooser, 200, 40).expect("chooser size");
 

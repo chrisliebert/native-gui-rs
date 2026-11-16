@@ -111,6 +111,7 @@ pub enum WidgetKind {
     Tabs,
     #[cfg(feature = "widgets-media")]
     Image,
+    #[cfg(feature = "widgets-pickers")]
     DatePicker,
     LinkLabel,
     #[cfg(feature = "widgets-data")]
@@ -119,6 +120,7 @@ pub enum WidgetKind {
     TreeView,
     #[cfg(feature = "widgets-containers")]
     SplitPane,
+    #[cfg(feature = "widgets-pickers")]
     FileChooserDialog,
     #[cfg(feature = "widgets-containers")]
     AlertDialog,
@@ -143,15 +145,18 @@ pub enum WidgetKind {
     Canvas,
     /// Portable colour picker (NPC-003); the native dialog mappings land in
     /// NPC-004, so lanes without them report the typed unsupported error.
+    #[cfg(feature = "widgets-pickers")]
     ColorDialog,
     /// Portable font picker (NPC-005); the native dialog mappings land in
     /// NPC-006, so lanes without them report the typed unsupported error.
+    #[cfg(feature = "widgets-pickers")]
     FontDialog,
     /// Portable toolbar (NPC-007): stable tool ids, separators, checkable and
     /// radio tools, and dropdown requests. The native compositions land in
     /// NPC-008, so lanes without them report the typed unsupported error.
     Toolbar,
     /// Portable calendar month grid (CAP-024).
+    #[cfg(feature = "widgets-pickers")]
     Calendar,
     /// Editable text widget with styled runs (MD-003a, B-795).
     RichText,
@@ -184,6 +189,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Tabs,
     #[cfg(feature = "widgets-media")]
     WidgetKind::Image,
+    #[cfg(feature = "widgets-pickers")]
     WidgetKind::DatePicker,
     WidgetKind::LinkLabel,
     #[cfg(feature = "widgets-data")]
@@ -192,6 +198,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::TreeView,
     #[cfg(feature = "widgets-containers")]
     WidgetKind::SplitPane,
+    #[cfg(feature = "widgets-pickers")]
     WidgetKind::FileChooserDialog,
     #[cfg(feature = "widgets-containers")]
     WidgetKind::AlertDialog,
@@ -213,9 +220,12 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::DataGrid,
     #[cfg(feature = "widgets-canvas")]
     WidgetKind::Canvas,
+    #[cfg(feature = "widgets-pickers")]
     WidgetKind::ColorDialog,
+    #[cfg(feature = "widgets-pickers")]
     WidgetKind::FontDialog,
     WidgetKind::Toolbar,
+    #[cfg(feature = "widgets-pickers")]
     WidgetKind::Calendar,
     WidgetKind::RichText,
     #[cfg(feature = "widgets-choice")]
@@ -554,14 +564,29 @@ impl WidgetProperty {
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
             #[cfg(not(feature = "widgets-media"))]
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[],
+            #[cfg(feature = "widgets-pickers")]
             WidgetProperty::ButtonIcon => &[WidgetKind::Button, WidgetKind::FileChooserDialog],
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetProperty::ButtonIcon => &[WidgetKind::Button],
+            #[cfg(feature = "widgets-pickers")]
             WidgetProperty::FileChooserMode => &[WidgetKind::FileChooserDialog],
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetProperty::FileChooserMode => &[],
+            #[cfg(feature = "widgets-pickers")]
             WidgetProperty::ColorDialogData => &[WidgetKind::ColorDialog],
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetProperty::ColorDialogData => &[],
+            #[cfg(feature = "widgets-pickers")]
             WidgetProperty::FontDialogData => &[WidgetKind::FontDialog],
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetProperty::FontDialogData => &[],
             WidgetProperty::ToolbarItems | WidgetProperty::ToolbarOrientation => {
                 &[WidgetKind::Toolbar]
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetProperty::DateValue => &[WidgetKind::DatePicker],
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetProperty::DateValue => &[],
             WidgetProperty::LinkUrl => &[WidgetKind::LinkLabel],
             WidgetProperty::TextSelection => &[
                 WidgetKind::TextInput,
@@ -636,10 +661,16 @@ impl WidgetProperty {
             ],
             #[cfg(not(feature = "widgets-data"))]
             WidgetProperty::ClearSelection => &[],
+            #[cfg(feature = "widgets-pickers")]
             WidgetProperty::CalendarDates
             | WidgetProperty::CalendarBounds
             | WidgetProperty::CalendarFirstDayOfWeek
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetProperty::CalendarDates
+            | WidgetProperty::CalendarBounds
+            | WidgetProperty::CalendarFirstDayOfWeek
+            | WidgetProperty::CalendarSelectionMode => &[],
             WidgetProperty::LabelAlignment => &[WidgetKind::Label, WidgetKind::Button],
             WidgetProperty::LabelWrap => &[WidgetKind::Label],
             WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => {
@@ -745,8 +776,9 @@ impl WidgetKind {
     /// Checks whether this widget kind represents a top-level window or dialog surface (B-948).
     pub fn is_window_like(self) -> bool {
         match self {
-            WidgetKind::Window
-            | WidgetKind::FileChooserDialog
+            WidgetKind::Window => true,
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => true,
             #[cfg(feature = "widgets-containers")]
@@ -758,6 +790,7 @@ impl WidgetKind {
     /// Checks whether this widget kind represents a dialog surface.
     pub fn is_dialog(self) -> bool {
         match self {
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
             | WidgetKind::FontDialog => true,
@@ -3119,6 +3152,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Tabs,
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image,
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::DatePicker,
         WidgetKind::LinkLabel,
         #[cfg(feature = "widgets-data")]
@@ -3127,6 +3161,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::TreeView,
         #[cfg(feature = "widgets-containers")]
         WidgetKind::SplitPane,
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FileChooserDialog,
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog,
@@ -3146,9 +3181,12 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::DataGrid,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas,
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::ColorDialog,
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::FontDialog,
         WidgetKind::Toolbar,
+        #[cfg(feature = "widgets-pickers")]
         WidgetKind::Calendar,
         #[cfg(feature = "widgets-choice")]
         WidgetKind::MultiSelect,
@@ -3394,6 +3432,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::Tabs));
         #[cfg(feature = "widgets-media")]
         assert!(list.contains(&WidgetKind::Image));
+        #[cfg(feature = "widgets-pickers")]
         assert!(list.contains(&WidgetKind::DatePicker));
         assert!(list.contains(&WidgetKind::LinkLabel));
         #[cfg(feature = "widgets-data")]
@@ -3402,6 +3441,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::TreeView));
         #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::SplitPane));
+        #[cfg(feature = "widgets-pickers")]
         assert!(list.contains(&WidgetKind::FileChooserDialog));
         #[cfg(feature = "widgets-containers")]
         assert!(list.contains(&WidgetKind::AlertDialog));
@@ -3420,13 +3460,16 @@ mod tests {
         assert!(list.contains(&WidgetKind::DataGrid));
         #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::Canvas));
+        #[cfg(feature = "widgets-pickers")]
         assert!(list.contains(&WidgetKind::ColorDialog));
+        #[cfg(feature = "widgets-pickers")]
         assert!(list.contains(&WidgetKind::FontDialog));
         assert!(list.contains(&WidgetKind::Toolbar));
+        #[cfg(feature = "widgets-pickers")]
         assert!(list.contains(&WidgetKind::Calendar));
         #[cfg(feature = "widgets-choice")]
         assert!(list.contains(&WidgetKind::MultiSelect));
-        let mut expected_len = 13;
+        let mut expected_len = 8;
         if cfg!(feature = "widgets-containers") {
             expected_len += 5;
         }
@@ -3444,6 +3487,9 @@ mod tests {
         }
         if cfg!(feature = "widgets-range") {
             expected_len += 3;
+        }
+        if cfg!(feature = "widgets-pickers") {
+            expected_len += 5;
         }
         assert_eq!(list.len(), expected_len);
     }
@@ -3491,6 +3537,7 @@ mod tests {
         assert_eq!(spec.split_ratio, Some(80));
     }
 
+    #[cfg(feature = "widgets-pickers")]
     #[test]
     fn calendar_date_and_spec_builder_validation() {
         let valid_date = CalendarDate::new(2024, 2, 29);

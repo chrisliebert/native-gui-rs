@@ -138,7 +138,11 @@ impl DialogHandle {
     where
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
-        if self.kind == WidgetKind::FileChooserDialog {
+        #[cfg(feature = "widgets-pickers")]
+        let is_chooser = self.kind == WidgetKind::FileChooserDialog;
+        #[cfg(not(feature = "widgets-pickers"))]
+        let is_chooser = false;
+        if is_chooser {
             // Update widget text and dispatch change
             driver.ui_mut().set_text(self.widget_id, path)?;
             let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
@@ -179,6 +183,7 @@ impl DialogHandle {
         let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
 
         match self.kind {
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => {
                 if is_mock {
                     let initial = driver
@@ -197,6 +202,7 @@ impl DialogHandle {
                     }
                 }
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => {
                 if is_mock {
                     let data = driver
@@ -236,12 +242,12 @@ impl DialogHandle {
                     }
                 }
                 if !clicked {
-                    driver.ui_mut().events.push_back(UiEvent::CloseRequested {
-                        widget_id: self.widget_id,
-                    });
+                    self.close(driver)?;
                 }
             }
-            WidgetKind::FileChooserDialog | WidgetKind::Window => {
+            #[cfg(feature = "widgets-pickers")]
+            WidgetKind::FileChooserDialog |
+            WidgetKind::Window => {
                 // Look for positive confirmation buttons
                 let confirm_labels = [
                     "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
@@ -301,6 +307,7 @@ impl DialogHandle {
         let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
 
         match self.kind {
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => {
                 if is_mock {
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
@@ -313,6 +320,7 @@ impl DialogHandle {
                     }
                 }
             }
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => {
                 if is_mock {
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();

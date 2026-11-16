@@ -25,6 +25,7 @@ widgets-range = ["native-gui-core/widgets-range"]
 widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-data = ["native-gui-core/widgets-data"]
 widgets-containers = ["native-gui-core/widgets-containers"]
+widgets-pickers = ["native-gui-core/widgets-pickers"]
 
 [dev-dependencies]
 native-gui-mock = { workspace = true, default-features = true }

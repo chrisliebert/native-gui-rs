@@ -677,6 +677,9 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
 const SS_NOPREFIX: u32 = 0x0000_0080;
 
 fn is_button_class_control(kind: WidgetKind) -> bool {
+    if kind == WidgetKind::Button {
+        return true;
+    }
     #[cfg(feature = "widgets-choice")]
     if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
         return true;
@@ -685,13 +688,14 @@ fn is_button_class_control(kind: WidgetKind) -> bool {
     if kind == WidgetKind::GroupBox {
         return true;
     }
-    matches!(
+    #[cfg(feature = "widgets-pickers")]
+    if matches!(
         kind,
-        WidgetKind::Button
-            | WidgetKind::ColorDialog
-            | WidgetKind::FontDialog
-            | WidgetKind::FileChooserDialog
-    )
+        WidgetKind::ColorDialog | WidgetKind::FontDialog | WidgetKind::FileChooserDialog
+    ) {
+        return true;
+    }
+    false
 }
 
 fn escape_mnemonic_ampersands(text: &str) -> String {
@@ -2194,7 +2198,9 @@ impl Win32Backend {
             WidgetKind::Tabs => (320, 220),
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => (200, 140),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker => (160, 32),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => (240, 200),
             WidgetKind::LinkLabel => (220, 28),
             #[cfg(feature = "widgets-data")]
@@ -2203,6 +2209,7 @@ impl Win32Backend {
             WidgetKind::TreeView => (360, 220),
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => (360, 240),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => (220, 36),
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (180, 40),
@@ -2227,7 +2234,9 @@ impl Win32Backend {
             WidgetKind::Container => (0, 0),
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => (640, 480),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => (220, 36),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog => (220, 36),
             WidgetKind::Toolbar => (320, 32),
             _ => (100, 30),
@@ -2265,7 +2274,10 @@ impl Win32Backend {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (10, 10),
             WidgetKind::Label | WidgetKind::LinkLabel => (10, 10),
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Button | WidgetKind::FileChooserDialog => (30, 18),
+            #[cfg(not(feature = "widgets-pickers"))]
+            WidgetKind::Button => (30, 18),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => (30, 10),
             _ => return (width, height),
@@ -7073,6 +7085,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::DatePicker => (
                     DATETIMEPICK_CLASSW,
                     WS_CHILD | WS_VISIBLE | WINDOW_STYLE(DTS_SHORTDATEFORMAT),
@@ -7119,6 +7132,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::FileChooserDialog => {
                     let (button_width, button_height) = spec.size.unwrap_or((220, 36));
                     (
@@ -7285,6 +7299,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::ColorDialog => {
                     let (button_width, button_height) = spec.size.unwrap_or((220, 36));
                     (
@@ -7297,6 +7312,7 @@ impl Backend for Win32Backend {
                         button_height,
                     )
                 }
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::FontDialog => {
                     let (button_width, button_height) = spec.size.unwrap_or((220, 36));
                     (
@@ -7309,6 +7325,7 @@ impl Backend for Win32Backend {
                         button_height,
                     )
                 }
+                #[cfg(feature = "widgets-pickers")]
                 WidgetKind::Calendar => (
                     MONTHCAL_CLASSW,
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP,
@@ -7487,10 +7504,14 @@ impl Backend for Win32Backend {
             }
 
             if let Some(role) = spec.icon {
-                if matches!(
+                #[cfg(feature = "widgets-pickers")]
+                let is_button = matches!(
                     spec.kind,
                     WidgetKind::Button | WidgetKind::FileChooserDialog
-                ) {
+                );
+                #[cfg(not(feature = "widgets-pickers"))]
+                let is_button = spec.kind == WidgetKind::Button;
+                if is_button {
                     // ARTPROV-UI-005 (B-586): a declarative icon applies
                     // after registration like the other creation-time spec
                     // fields.
@@ -7503,6 +7524,7 @@ impl Backend for Win32Backend {
                 set_progress_bar_value(hwnd, spec);
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::DatePicker {
                 // Seed the native control from the declarative value; a
                 // malformed value leaves the picker at today's date rather
@@ -7513,6 +7535,7 @@ impl Backend for Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::Calendar {
                 if let Some(date) = spec.calendar_selected_dates.first() {
                     let _ = apply_calendar_date(hwnd, *date);
@@ -7667,6 +7690,7 @@ impl Backend for Win32Backend {
                     .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::FileChooserDialog {
                 // The click path reads the mode from this property (PG-103).
                 let _ = SetPropW(
@@ -7678,12 +7702,14 @@ impl Backend for Win32Backend {
                 );
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::ColorDialog {
                 if let Some(ref data) = spec.color_dialog_data {
                     self.color_dialog_data.insert(spec.id, data.clone());
                 }
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::FontDialog {
                 if let Some(ref data) = spec.font_dialog_data {
                     self.font_dialog_data.insert(spec.id, data.clone());
@@ -8202,11 +8228,17 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        #[cfg(feature = "widgets-pickers")]
         if widget.kind != WidgetKind::ColorDialog {
             return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
         }
-        self.color_dialog_data.insert(widget_id, data.clone());
-        Ok(())
+        #[cfg(not(feature = "widgets-pickers"))]
+        return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
+        #[cfg(feature = "widgets-pickers")]
+        {
+            self.color_dialog_data.insert(widget_id, data.clone());
+            Ok(())
+        }
     }
 
     fn set_font_dialog_data(
@@ -8217,11 +8249,17 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        #[cfg(feature = "widgets-pickers")]
         if widget.kind != WidgetKind::FontDialog {
             return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
         }
-        self.font_dialog_data.insert(widget_id, data.clone());
-        Ok(())
+        #[cfg(not(feature = "widgets-pickers"))]
+        return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
+        #[cfg(feature = "widgets-pickers")]
+        {
+            self.font_dialog_data.insert(widget_id, data.clone());
+            Ok(())
+        }
     }
 
     fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
@@ -13540,8 +13578,11 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
             | WidgetKind::TextInput
             | WidgetKind::TextArea
             | WidgetKind::RichText
+            #[cfg(feature = "widgets-pickers")]
             | WidgetKind::ColorDialog
+            #[cfg(feature = "widgets-pickers")]
             | WidgetKind::FontDialog
+            #[cfg(feature = "widgets-pickers")]
             | WidgetKind::FileChooserDialog
     )
 }
@@ -14845,6 +14886,7 @@ impl Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if msg.message == WM_BRIDGED_DATE_CHANGE {
                 // `SysDateTimePick32` reports `DTN_DATETIMECHANGE`; read the
                 // control's value so the event carries an ISO date.
@@ -14863,6 +14905,7 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if msg.message == WM_BRIDGED_CALENDAR_SELECT {
                 let calendar_hwnd = HWND(msg.wParam.0 as *mut _);
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(calendar_hwnd) {
@@ -14901,6 +14944,7 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-pickers")]
             if msg.message == WM_BRIDGED_CALENDAR_MONTH_CHANGE {
                 let calendar_hwnd = HWND(msg.wParam.0 as *mut _);
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(calendar_hwnd) {
