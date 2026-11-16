@@ -9058,8 +9058,8 @@ impl Backend for Win32Backend {
         // Existing strip items are relabelled in place; labels for pages
         // attached later are picked up by `register_tab_page`.
 
-        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
         #[cfg(feature = "widgets-chrome")]
+        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
         unsafe {
             let count = SendMessageW(
                 tabs_hwnd,
