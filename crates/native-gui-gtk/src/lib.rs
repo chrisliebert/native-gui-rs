@@ -1856,9 +1856,13 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::SplitPane
             | WidgetKind::TextArea
             | WidgetKind::RichText
+            #[cfg(feature = "widgets-data")]
             | WidgetKind::ListView
+            #[cfg(feature = "widgets-data")]
             | WidgetKind::DataList
+            #[cfg(feature = "widgets-data")]
             | WidgetKind::DataGrid
+            #[cfg(feature = "widgets-data")]
             | WidgetKind::TreeView
     )
 }
@@ -2510,7 +2514,9 @@ enum NativeWidget {
     Image(gtk::Picture),
     DatePicker(NativeDatePicker),
     LinkLabel(gtk::LinkButton),
+    #[cfg(feature = "widgets-data")]
     ListView(NativeDataList),
+    #[cfg(feature = "widgets-data")]
     TreeView(NativeDataList),
     FileChooserDialog(gtk::Button),
     AlertDialog(gtk::Button),
