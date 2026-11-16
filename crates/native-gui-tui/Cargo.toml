@@ -55,5 +55,5 @@ widgets-range = ["native-gui-core/widgets-range", "native-gui-showcase/widgets-r
 widgets-data = ["native-gui-core/widgets-data", "native-gui-showcase/widgets-data"]
 widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas", "native-gui-showcase/widgets-canvas"]
-widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-chrome = ["native-gui-core/widgets-chrome", "native-gui-showcase/widgets-chrome"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
