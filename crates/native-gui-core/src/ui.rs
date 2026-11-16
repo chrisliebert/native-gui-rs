@@ -10393,6 +10393,38 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn test_containers_widgets_and_setters_contract() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let sep = ui.create(WidgetKind::Separator, None).expect("separator");
+        assert_eq!(ui.widget(sep).map(|s| s.kind), Some(WidgetKind::Separator));
+
+        let group = ui.create(WidgetKind::GroupBox, Some("Options")).expect("group");
+        assert_eq!(ui.widget(group).map(|s| s.kind), Some(WidgetKind::GroupBox));
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        assert_eq!(ui.widget(tabs).map(|s| s.kind), Some(WidgetKind::Tabs));
+        ui.set_tab_items(tabs, &["Tab A".to_string(), "Tab B".to_string()]).expect("tab items");
+        assert_eq!(ui.widget(tabs).unwrap().tab_items, vec!["Tab A".to_string(), "Tab B".to_string()]);
+        ui.set_selected_index(tabs, 1).expect("selected index");
+        assert_eq!(ui.widget(tabs).unwrap().selected_index, Some(1));
+
+        let split = ui.create_with(WidgetKind::SplitPane, |s| {
+            s.split_ratio = Some(70);
+            s.container_direction = Some(ContainerDirection::Horizontal);
+        }).expect("split pane");
+        assert_eq!(ui.widget(split).map(|s| s.kind), Some(WidgetKind::SplitPane));
+        assert_eq!(ui.widget(split).and_then(|s| s.split_ratio), Some(70));
+
+        let alert = ui.create(WidgetKind::AlertDialog, Some("Caution")).expect("alert");
+        assert_eq!(ui.widget(alert).map(|s| s.kind), Some(WidgetKind::AlertDialog));
+        ui.set_alert_level(alert, AlertLevel::Warning).expect("alert level");
+        assert_eq!(ui.widget(alert).and_then(|s| s.alert_level), Some(AlertLevel::Warning));
+    }
+
+    #[test]
     #[cfg(feature = "widgets-data")]
     fn data_grid_clipboard_round_trip() {
         let backend = MockBackend::default();
@@ -10499,6 +10531,8 @@ mod tests {
             WidgetKind::TreeView,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane,
+            #[cfg(feature = "widgets-containers")]
+            WidgetKind::AlertDialog,
         ];
 
         for kind in kinds {
@@ -12863,6 +12897,22 @@ mod tests {
         assert_eq!(
             ui.set_checked(label, true).unwrap_err(),
             GuiError::UnsupportedWidget("set_checked")
+        );
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-containers"))]
+    fn containers_setters_return_unsupported_when_containers_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_tab_items(label, &["Tab 1".to_string()]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_tab_items")
+        );
+        assert_eq!(
+            ui.set_alert_level(label, AlertLevel::Info).unwrap_err(),
+            GuiError::UnsupportedWidget("set_alert_level")
         );
     }
 
