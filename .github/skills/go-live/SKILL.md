@@ -97,14 +97,10 @@ Plan: [Phase 1](../../../docs/roadmaps/go-live/go-live-plan.md#phase-1--quaranti
 Risk gate: [R-01](../../../docs/roadmaps/go-live/risk-assessment.md) — prevent private
 material from entering any public snapshot.
 
-`git mv` each path in `PRIVATE_MOVES` (see the script): `book/` → `private/book/`,
-`docs/defense/` → `private/defense/`, `docs/business/` and `docs/customer-validation.md` →
-`private/business/`, `docs/marketing/` → `private/marketing/`, `blog/` → `private/blog/`,
-and the book/audiobook scripts → `private/scripts/`. Then repair everything that hard-codes
+`git mv` each private path:
+`docs/defense/` → `private/defense/`, `docs/marketing/` → `private/marketing/`, `blog/` → `private/blog/`. Then repair everything that hard-codes
 the old paths: the moved scripts' roots, `scripts/check_all.py`, `scripts/check_mojibake.py`
-and other hygiene globs, `.github/workflows/ci.yml` (point the book steps at
-`private/scripts/`), the `book-update` skill, `docs/README.md`, and the book's relative links
-into the repo (one more `../`; `private/scripts/check_book.py` reports them).
+and other hygiene globs, `.github/workflows/ci.yml`, `docs/README.md`.
 
 ### Phase 2 — Scrub public files and add the leak guard
 

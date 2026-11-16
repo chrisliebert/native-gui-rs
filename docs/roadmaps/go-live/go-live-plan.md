@@ -17,16 +17,16 @@
 | Fact | Evidence |
 |---|---|
 | Single private monorepo at `chrisliebert/native-gui-rs`, branch `main` | `.git/config` |
-| **Phase 1 not started** — no `private/` directory; `book/`, `docs/defense/`, `docs/business/`, `docs/marketing/`, `blog/`, and the book/audiobook scripts are all at the repo root | `list_files` of repo root |
+| **Phase 1 not started** — no `private/` directory; `docs/defense/`, `docs/marketing/`, and `blog/` are at the repo root | `list_files` of repo root |
 | Workspace version is already `1.0.0` | [`Cargo.toml`](../../../Cargo.toml) `[workspace.package]` |
 | `CHANGELOG.md` still reads `[Unreleased]` + `[0.1.1]` + `[0.1.0]` — **not** reconciled to 1.0.0 | [`CHANGELOG.md`](../../../CHANGELOG.md) |
 | Not yet on crates.io (README says install-from-git) | [`README.md`](../../../README.md) |
 | `ADOPTERS.md` lists 3 internal examples as "production apps" | [`ADOPTERS.md`](../../../ADOPTERS.md) |
-| `EULA-DRAFT.md` is a draft with placeholders (`[STATE/JURISDICTION]`, `[ARBITRATION BODY]`, `legal@[domain]`, `[URL]`) | [`docs/business/EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) |
+| `EULA-DRAFT.md` is a draft with placeholders (`[STATE/JURISDICTION]`, `[ARBITRATION BODY]`, `legal@[domain]`, `[URL]`) | private commercial documentation |
 | No `SECURITY.md`, no `CODE_OF_CONDUCT.md`, no standalone CLA | repo root listing |
 | `FUNDING.yml` present (`github: [chrisliebert]`) but Sponsors onboarding unverified | [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) |
 | PRD says 26 widgets; README says 32 (drift) | [`prd.md`](../../../prd.md) vs [`README.md`](../../../README.md) |
-| `launch-blog-post.md` marked "Historical draft (2026-09-17)" | [`docs/business/launch-blog-post.md`](../../../docs/business/launch-blog-post.md) |
+| `launch-blog-post.md` marked "Historical draft (2026-09-17)" | private launch draft |
 
 **Implication:** the go-live work is dominated by the repository split (phases 1–7)
 before any `cargo publish` (phase 8). The crates.io 1.0.0 publication is the *capstone*,
@@ -46,14 +46,10 @@ executes), **verification**, and **exit criteria** (what flips the phase to done
 touch public files.
 
 **Actions (one bounded chunk each):**
-1. `git mv` each path in `PRIVATE_MOVES` (see the script):
-   - `book/` → `private/book/`
+1. `git mv` each private path in the monorepo:
    - `docs/defense/` → `private/defense/`
-   - `docs/business/` → `private/business/`
-   - `docs/customer-validation.md` → `private/business/customer-validation.md`
    - `docs/marketing/` → `private/marketing/`
    - `blog/` → `private/blog/`
-   - book/audiobook scripts → `private/scripts/`
 2. Repair everything that hard-codes the old paths:
    - the moved scripts' roots
    - [`scripts/check_all.py`](../../../scripts/check_all.py), [`scripts/check_mojibake.py`](../../../scripts/check_mojibake.py) and other hygiene globs

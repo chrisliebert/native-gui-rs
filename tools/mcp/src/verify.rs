@@ -303,24 +303,6 @@ static STATIC_LANES: &[LaneSpec] = &[
         exit_criteria: "exit 0; every scripted MCP check passes (rebuilds the server, so a resident editor server may hold target/debug)",
     },
     LaneSpec {
-        id: "book_check",
-        description: "Book hygiene: SUMMARY parity, skeletons, links, outline references.",
-        program: "python",
-        args: &["scripts/check_book.py"],
-        platforms: &[],
-        default_timeout_secs: 300,
-        exit_criteria: "exit 0; 0 issues",
-    },
-    LaneSpec {
-        id: "book_samples_check",
-        description: "Compile the book's fenced Rust samples.",
-        program: "python",
-        args: &["scripts/check_book_samples.py", "--compile"],
-        platforms: &[],
-        default_timeout_secs: 900,
-        exit_criteria: "exit 0",
-    },
-    LaneSpec {
         id: "backlog_check",
         description: "Backlog table hygiene (cell count, ids, vocabulary, claims).",
         program: "python",
@@ -687,12 +669,6 @@ static PATH_RULES: &[PathRule] = &[
         reason: "custom-agent and instruction files must stay well formed (B-852)",
     },
     PathRule {
-        prefixes: &["book/"],
-        suffixes: &[],
-        lanes: &["book_check"],
-        reason: "book edits must keep SUMMARY, links, and the outline in sync",
-    },
-    PathRule {
         prefixes: &["tools/mcp/"],
         suffixes: &[],
         lanes: &["mcp_tests", "mcp_stdio_smoke"],
@@ -890,7 +866,7 @@ fn is_known_no_lane(path: &str) -> bool {
     NO_LANE.contains(&path)
         || path.starts_with("docs/")
         || path.starts_with("plan/")
-        || path.ends_with(".md") && !path.starts_with("book/")
+        || path.ends_with(".md")
 }
 
 fn plan_notes(unknown: &[String]) -> Vec<String> {

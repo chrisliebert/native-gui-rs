@@ -36,7 +36,7 @@
 | # | Gap | Current state | Required action | Owner |
 |---|---|---|---|---|
 | L-01 | **Core license text** | [`LICENSE`](../../../LICENSE) currently contains the MIT text and "Copyright (c) 2026 Native GUI contributors" | Counsel confirms the license file(s) match the maintainer's recorded MIT-only or `MIT OR Apache-2.0` choice, use standard text, and identify contributors appropriately | counsel |
-| L-02 | **Contributor License Agreement (CLA)** | Only a **summary** in [`EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) Appendix A; no standalone CLA | Counsel drafts a standalone CLA (individual + corporate) that the public `native-gui` repo will require for external PRs (Option A makes external contributions the norm) | counsel |
+| L-02 | **Contributor License Agreement (CLA)** | Only a summary in EULA draft Appendix A; no standalone CLA | Counsel drafts a standalone CLA (individual + corporate) that the public `native-gui` repo will require for external PRs (Option A makes external contributions the norm) | counsel |
 | L-03 | **Core-license vs Premium boundary** | EULA Preamble states the boundary, but the public README/`LICENSE` do not explain it | Counsel reviews the public-facing wording so a reader cannot confuse the selected open-source core license with the Premium offering; confirm no public file implies Premium is required | counsel |
 | L-04 | **`SECURITY.md`** | Absent | Counsel reviews the vulnerability disclosure policy (contact, scope, safe-harbor language, response SLA) for the public repos | counsel + maintainer |
 | L-05 | **`CODE_OF_CONDUCT.md`** | Absent | Counsel reviews the contributor covenant for the public repos | counsel |
@@ -48,9 +48,9 @@
 
 | # | Gap | Current state | Required action | Owner |
 |---|---|---|---|---|
-| L-09 | **EULA placeholders** | [`EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) §12.1 `[STATE/JURISDICTION]`, §12.2 `[ARBITRATION BODY]` + `[CITY, STATE]`, §12.7/§13 `legal@[domain]`, `[URL]` | Counsel fills all placeholders and finalizes the EULA | counsel |
+| L-09 | **EULA placeholders** | EULA draft §12.1 `[STATE/JURISDICTION]`, §12.2 `[ARBITRATION BODY]` + `[CITY, STATE]`, §12.7/§13 `legal@[domain]`, `[URL]` | Counsel fills all placeholders and finalizes the EULA | counsel |
 | L-10 | **EULA enforceability** | Draft marked "NOT a binding legal document" | Counsel reviews the full EULA (definitions, license grant, restrictions, warranty disclaimer, liability cap, term/termination, export, US Gov) for enforceability in the chosen jurisdiction | counsel |
-| L-11 | **Native GUI Assurance services agreement** | [`native-gui-assurance.md`](../../../docs/business/native-gui-assurance.md) is a services offering, separate from the EULA | Counsel drafts a separate services agreement/SOW (the EULA explicitly disclaims covering Assurance) | counsel |
+| L-11 | **Native GUI Assurance services agreement** | Services offering (separate from the EULA) | Counsel drafts a separate services agreement/SOW (the EULA explicitly disclaims covering Assurance) | counsel |
 | L-12 | **Compliance Packs** | EULA §3.5 lists IEC 62304, Section 508/WCAG, Gov/Defense/ITAR packs | Counsel reviews the claims made about these packs so they are not over-stated (ties to risk R-05) | counsel |
 | L-13 | **Seat/subscription counting** | EULA §1 defines "Seat"; FAQ asks how seat counting works | Counsel confirms the seat-counting and transfer terms are clear and enforceable | counsel |
 
@@ -138,7 +138,7 @@ standalone CLA with:
   - Sponsorship does not create an ownership or license grant over the MIT core.
   - Tax treatment of donations/sponsorship is handled correctly (counsel to advise; the
     maintainer is not a tax advisor).
-- Ko-fi (per [`donations-and-sponsorship.md`](../../../docs/business/donations-and-sponsorship.md))
+- Ko-fi (donations and sponsorship setup)
   is a separate channel; counsel to confirm the terms are consistent with the GitHub
   Sponsors terms.
 
@@ -179,8 +179,5 @@ MIT, and the paid tiers are simply not yet offered.
 
 - [`LICENSE`](../../../LICENSE) — current core license; confirm it matches the
   maintainer's recorded choice before the public snapshot.
-- [`docs/business/EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) — commercial EULA draft (Preamble, §1 Definitions, §12 Governing Law/Dispute, §13 Contact, Appendix A CLA summary, Appendix B FAQ).
-- [`docs/business/native-gui-assurance.md`](../../../docs/business/native-gui-assurance.md) — services offering (separate from the EULA).
-- [`docs/business/donations-and-sponsorship.md`](../../../docs/business/donations-and-sponsorship.md) — funding setup.
 - [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) — funding button wiring.
 - [`risk-assessment.md`](risk-assessment.md) — R-03 (legal exposure), R-05 (overstated claims), R-07 (attack surface), R-10 (funding 404).

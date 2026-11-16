@@ -3,11 +3,6 @@
 > **Status:** Planning baseline (2026-10-05) · **Trigger:** Phase 7 flip (repos public)
 > and Phase 8 publish (1.0.0 on crates.io)
 >
-> **Sources:** [`press-release.md`](../../../docs/business/press-release.md),
-> [`marketing-launch-kit.md`](../../../docs/business/marketing-launch-kit.md),
-> [`launch-blog-post.md`](../../../docs/business/launch-blog-post.md),
-> [`donations-and-sponsorship.md`](../../../docs/business/donations-and-sponsorship.md)
->
 > **Principle:** announce **evidenced** capability only (risk R-05). Every claim in the
 > announcement must be true of the public 1.0.0 release and backed by the repo or the
 > claim-evidence ledger. Under-claim is always safer than over-claim at launch.
