@@ -68,3 +68,4 @@ c2f8911e3 docs/backlog.md 2026-10-31 wave-114 triage: commit accidentally trunca
 
 6501b45b6 docs/archive/backlog-archive.md 2026-11-13 duplicate archive ID cleanup: 35 redundant and tombstone duplicate rows removed
 53fa27874 crates/native-gui-win32/src/lib.rs 2026-11-16 B-741 reviewed Win32 reflow skipping optimization and timer fast-path: removed experimental placement caches (-64/+19 lines); all 114 native-gui-win32 unit tests pass and log viewer latency drops to 37.97ms (<50ms budget)
+3342bed48 docs/backlog.md 2026-11-16 incident 18: docs/backlog.md truncated in commit (-9670 lines); restored to 9670 lines from 46c368f87 via recover_worktree.py
