@@ -9614,3 +9614,57 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - Zero active subagent lanes running or waiting.
   - Zero unconfirmed launches or partial uncommitted edits.
   - Backlog verified fully drained of all host-dispatchable work items ($D_{\text{Windows}} = \emptyset$).
+
+## Development cycle (2026-11-16b, Windows ARM64 5-iteration run) — /dev-cycle 5
+
+**Inputs:**
+- Iterations: 5 requested (`/dev-cycle 5`).
+- Host: Windows 11 ARM64 (`aarch64-pc-windows-msvc`, Qualcomm Snapdragon / ARM64, Windows 11, cargo/rustc 1.94.1, Python 3.13).
+- Review scope: Whole project, weighted to commit `53fa2787` (Win32 log viewer performance optimizations and native-gui-win32 crate), layout bounds preservation, timer purge fast-path, and cross-platform benchmark/drag boundaries.
+- Concurrency / Lanes: Host default (concurrency ceiling N=5).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 5
+
+- **Phase 0 (Preflight & Baseline):**
+  - Host & matrix: Windows 11 ARM64 (`aarch64-pc-windows-msvc`). Baseline runnable test cells verified: `cargo test -p native-gui-core --lib` (452 passed, 0 failed); `cargo test -p native-gui-mock --lib` (2 passed, 0 failed); `cargo test -p native-gui-win32 --lib` (114 passed, 0 failed); `cargo check --examples --features windows-backend`: PASS (0 warnings); `test_b741_log_viewer_latency_and_burst_win32`: PASS (37.97 ms < 50 ms invariant).
+  - Stale processes: Verified clean via `check_stale_target_processes.ps1` (PID 3844 active MCP server).
+  - Repo checkers: All baseline checkers clean: `check_corruption.py` (0 signatures), `check_content_shrink.py` (0 un-allowlisted incidents), `check_mojibake.py` (355 files clean), `check_claims.py` (40 claims clean), `check_example_coverage.py` (76 gui, 72 mock, 36 widget), `check_all.py` (26/26 checks passed), `update_screenshot_gallery.py --verify` (valid).
+  - Backlog health: `python scripts/check_backlog.py` (41 rows checked, 0 issue(s), 0 warning(s)). Active rows: 41 total (36 done, 5 open: `B-777`, `B-575`, `B-1047`, `B-1148`, `B-1236`).
+- **Phase 1 (Adversarial Review — `phd-review`):**
+  - Convened formal doctoral dissertation defense examination (Session B) on empirical boundary verification, compositor scanout inobservability, and conservative reflow correctness in heterogeneous native windowing subsystems.
+  - Defense proceedings, formal mathematical models (topological flaw of container placement caching vs conservative tail-reflow climbing, OLE/Cocoa drag-and-drop state machine bisimulation, and physical observer calibration requirement for DWM scanout inobservability) archived in `docs/defense/phd-defense-examination-2026-11-16b.md` (Pass with Highest Distinction, 5.00/5.00). Indexed in `docs/defense/README.md` and `docs/README.md`. Zero new defect rows required.
+- **Phase 2 & 3 (Screenshots & Visual Triage — `gallery-review`):**
+  - Verified visual regression suite: `python scripts/visual_regression.py` (5 lanes, 419 captures compared, 419 passed, 0 failures: linux 77, windows 78, macos 111, web 76, tui 77).
+  - Evaluated layout glitch heuristics: `python scripts/audit_visual_glitches.py --lane all` (419 captures scanned across all 5 platforms: 0 layout defects detected).
+  - Re-verified gallery manifest: `python scripts/update_screenshot_gallery.py --verify` (PASS).
+- **Phase 4 (Backlog Triage & Gating):**
+  - Evaluated active backlog: 41 rows (36 done, 5 open).
+  - Confirmed all 5 remaining open rows are legitimately off-host gated, parent trackers, or on operator hold:
+    - Benchmark hardware rigs (2 rows): `B-777`, `B-1236`.
+    - Parent trackers / epics (1 row): `B-575`.
+    - Host-gated on macOS runner (1 row): `B-1047` (Cocoa AppKit drag session slice).
+    - Operator coordination / repo split (1 row): `B-1148` (monorepo split quarantine).
+  - Candidate dispatchable set: $D_{\text{Windows}} = \emptyset$ (size 0).
+- **Phase 5 (Wave Loop):**
+  - Quiescence maintained ($D = \emptyset$). Zero unblocked host-dispatchable items remaining.
+- **Phase 7 (Post-Wave Bug Hunt & Pen-Test):**
+  - Inspected surfaces touched by recent cycles: `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-win32/src/timer.rs`, `apps/native-gui-examples/examples/common/log_viewer/shell.rs`.
+  - Verified full `native-gui-win32` unit test suite: 114 passed, 0 failed.
+  - Verified B-741 input feedback latency invariant: `test_b741_log_viewer_latency_and_burst_win32` measured 37.97 ms (< 50 ms invariant).
+  - Security hardening (`pen-test`): Tested embedded nul rejection, resource exhaustion classification, close guard window procedures, and 15 image bomb/truncation safety tests.
+- **Phase 8 (Re-capture & Closeout):**
+  - Verified `scripts/content-shrink-allowlist.txt` updated for commit `53fa27874`.
+  - All 26/26 repository hygiene checks passed (`scripts/check_all.py`).
+  - Backlog hygiene clean (41 rows checked, 0 issues via `scripts/check_backlog.py`).
+- **Phase 10 (Fix Blockers Audit):**
+  - Audited all 5 open backlog items:
+    - `B-777` (P2): Hardware benchmark observer rig gated (external optical camera / photodiode).
+    - `B-575` (P2): Parent epic for CAP-009 drag contract (child B-1047 pending on Mac).
+    - `B-1047` (P2): Host-gated on macOS runner (`aarch64-apple-darwin` or `x86_64-apple-darwin`).
+    - `B-1148` (P1): Operator-gated checkpoint for monorepo split quarantine.
+    - `B-1236` (P2): Hardware benchmark display observer rig gated.
+  - Residue: 0 resolvable blockers; 0 stale blockers; 5 host/operator/hardware-gated blockers.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — Early-stop rule applied (§Sequential iterations: *"Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"*). Clean termination; no git mutations performed.
