@@ -65,11 +65,11 @@
       "width": 1042
     },
     "apps/gui_log_viewer.png": {
-      "height": 869,
-      "mean_gray": 232.9,
-      "phash": "8b568bd670a985d5",
-      "sha256": "96aa66e43a1d159ff203183960201b17ce03a368238df98b9dd5555ebcbbdc3c",
-      "width": 962
+      "height": 867,
+      "mean_gray": 237.8,
+      "phash": "0b74cbdce40317ad",
+      "sha256": "8f4e6e2958be64e9dcf7fac1237c0a4c8f34641ca35134432c63311d4a949dc4",
+      "width": 964
     },
     "apps/gui_markdown_editor.png": {
       "height": 704,
@@ -548,7 +548,7 @@
       "width": 422
     }
   },
-  "generated": "2026-11-15T05:04:00Z",
+  "generated": "2026-11-16T18:29:08Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",

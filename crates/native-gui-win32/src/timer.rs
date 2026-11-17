@@ -52,6 +52,11 @@ impl TimerEngine {
         self.timers.len()
     }
 
+    /// Returns true if there are any active timers or pending timer scopes.
+    pub(crate) fn has_active_or_pending_timers(&self) -> bool {
+        !self.timers.is_empty() || !self.pending_timer_scopes.is_empty()
+    }
+
     /// Returns the deadline for the given timer id, if active.
     pub(crate) fn timer_deadline(&self, timer: TimerId) -> Option<Instant> {
         self.timers.get(&timer).map(|t| t.deadline)

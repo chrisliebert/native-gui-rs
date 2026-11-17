@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-15T05:03:37.526050+00:00",
+  "last_updated": "2026-11-16T18:28:29.194723+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -222,7 +222,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_calculator.png",
-          "size_bytes": 17900
+          "size_bytes": 6131
         },
         "tui": {
           "status": "captured",
@@ -358,7 +358,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_declarative_demo.png",
-          "size_bytes": 24081
+          "size_bytes": 9035
         },
         "tui": {
           "status": "captured",
@@ -426,7 +426,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_download_manager.png",
-          "size_bytes": 35737
+          "size_bytes": 16572
         },
         "tui": {
           "status": "captured",
@@ -596,7 +596,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_folder_watcher.png",
-          "size_bytes": 19241
+          "size_bytes": 8002
         },
         "tui": {
           "status": "captured",
@@ -630,7 +630,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_form_validation.png",
-          "size_bytes": 34856
+          "size_bytes": 14203
         },
         "tui": {
           "status": "captured",
@@ -785,7 +785,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_log_viewer.png",
-          "size_bytes": 76027
+          "size_bytes": 65846
         },
         "macos": {
           "status": "captured",
@@ -902,7 +902,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_multi_select_dropdown.png",
-          "size_bytes": 43369
+          "size_bytes": 20804
         },
         "tui": {
           "status": "captured",
@@ -970,7 +970,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_multi_widget.png",
-          "size_bytes": 14980
+          "size_bytes": 6432
         },
         "tui": {
           "status": "captured",
@@ -1038,7 +1038,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_preferences.png",
-          "size_bytes": 29238
+          "size_bytes": 15252
         },
         "tui": {
           "status": "captured",
@@ -1072,7 +1072,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_process_monitor.png",
-          "size_bytes": 31699
+          "size_bytes": 17084
         },
         "tui": {
           "status": "captured",
@@ -1106,7 +1106,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_socket_chat.png",
-          "size_bytes": 43781
+          "size_bytes": 18321
         },
         "tui": {
           "status": "captured",
@@ -1174,7 +1174,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_spreadsheet.png",
-          "size_bytes": 46697
+          "size_bytes": 18789
         },
         "tui": {
           "status": "captured",
@@ -1854,7 +1854,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 10023
+          "size_bytes": 7643
         },
         "tui": {
           "status": "captured",
@@ -1922,7 +1922,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_image.png",
-          "size_bytes": 13649
+          "size_bytes": 3361
         },
         "tui": {
           "status": "captured",
@@ -2432,7 +2432,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_theme.png",
-          "size_bytes": 15128
+          "size_bytes": 14038
         },
         "tui": {
           "status": "captured",
