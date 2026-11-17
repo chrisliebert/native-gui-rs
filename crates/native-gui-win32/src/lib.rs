@@ -1416,9 +1416,6 @@ pub struct Win32Backend {
     widget_parents: HashMap<WidgetId, WidgetId>,
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
-    last_placements: HashMap<WidgetId, (i32, i32, i32, i32)>,
-    container_sizes: HashMap<WidgetId, (i32, i32)>,
-    dirty_containers: HashSet<WidgetId>,
     flex_sizes: HashMap<WidgetId, (Option<i32>, Option<i32>)>,
     /// Layout size floors recorded by `set_min_size` (B-883). The automatic
     /// plan consults them as a lower bound, so a widget sized only with a
@@ -1683,9 +1680,6 @@ impl Win32Backend {
                 widget_parents: HashMap::new(),
                 explicit_sizes: HashMap::new(),
                 explicit_positions: HashMap::new(),
-                last_placements: HashMap::new(),
-                container_sizes: HashMap::new(),
-                dirty_containers: HashSet::new(),
                 flex_sizes: HashMap::new(),
                 min_sizes: HashMap::new(),
                 widget_background_colors: HashMap::new(),
@@ -2900,24 +2894,17 @@ impl Win32Backend {
                 continue;
             };
 
-            let target_w = (*width).max(1);
-            let target_h = (*height).max(1);
-            let target_pos = (*x, *y, target_w, target_h);
-
-            if self.last_placements.get(child_id).copied() != Some(target_pos) {
-                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-                unsafe {
-                    let _ = SetWindowPos(
-                        child.hwnd,
-                        Some(HWND(null_mut())),
-                        *x,
-                        *y,
-                        target_w,
-                        target_h,
-                        SWP_NOZORDER | SWP_NOACTIVATE,
-                    );
-                }
-                self.last_placements.insert(*child_id, target_pos);
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+            unsafe {
+                let _ = SetWindowPos(
+                    child.hwnd,
+                    Some(HWND(null_mut())),
+                    *x,
+                    *y,
+                    (*width).max(1),
+                    (*height).max(1),
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
             }
         }
 
@@ -2965,25 +2952,17 @@ impl Win32Backend {
 
         // Nested containers need their own children laid out inside the size
         // they were just given.
-        for (child_id, (_, _, width, height)) in &placements {
+        for (child_id, _) in &placements {
             let child_kind = self.widgets.get(child_id).map(|widget| widget.kind);
-            let target_w = (*width).max(1);
-            let target_h = (*height).max(1);
-            let size_changed = self.container_sizes.insert(*child_id, (target_w, target_h)) != Some((target_w, target_h));
-
             #[cfg(feature = "widgets-containers")]
             if child_kind == Some(WidgetKind::Tabs) {
                 let _ = self.layout_tab_pages(*child_id);
             } else if child_kind.is_some_and(Self::is_layout_container) {
-                if size_changed || self.dirty_containers.remove(child_id) {
-                    self.reflow_children(*child_id)?;
-                }
+                self.reflow_children(*child_id)?;
             }
             #[cfg(not(feature = "widgets-containers"))]
             if child_kind.is_some_and(Self::is_layout_container) {
-                if size_changed || self.dirty_containers.remove(child_id) {
-                    self.reflow_children(*child_id)?;
-                }
+                self.reflow_children(*child_id)?;
             }
         }
 
@@ -2993,16 +2972,8 @@ impl Win32Backend {
     /// Re-runs automatic layout from the top-level ancestor of `widget_id`
     /// (covers `add_child`, `show`, explicit overrides, and native resizes).
     fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let mut root = match self.widget_parents.get(&widget_id).copied() {
-            Some(parent) => parent,
-            None => widget_id,
-        };
+        let mut root = widget_id;
         while let Some(parent) = self.widget_parents.get(&root).copied() {
-            if let Some(&(w, h)) = self.explicit_sizes.get(&root) {
-                if w > 0 && h > 0 && !self.flex_sizes.contains_key(&root) {
-                    break;
-                }
-            }
             root = parent;
         }
         if self.widgets.contains_key(&root) {
@@ -3023,13 +2994,6 @@ impl Win32Backend {
             }
         }
         Ok(())
-    }
-
-    fn mark_container_dirty(&mut self, widget_id: WidgetId) {
-        self.dirty_containers.insert(widget_id);
-        if let Some(&parent) = self.widget_parents.get(&widget_id) {
-            self.dirty_containers.insert(parent);
-        }
     }
 
     /// Returns true if a native drag source is registered for the widget (B-1518 verification).
@@ -6600,6 +6564,9 @@ impl Win32Backend {
     /// Cancels widget-scoped timers matching the target widget (or its descendants),
     /// purging any matching pending events.
     pub(crate) fn cancel_widget_timers(&mut self, target_widget: WidgetId, hiding: bool) {
+        if !self.timer_engine.has_active_or_pending_timers() {
+            return;
+        }
         let widget_parents = &self.widget_parents;
         let cancelled = self.timer_engine.cancel_widget_timers(|scope, policy| {
             Self::is_descendant_or_self_with_parents(widget_parents, scope, target_widget)
@@ -9532,7 +9499,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
         }
-        self.mark_container_dirty(widget_id);
         self.reflow_from(widget_id)?;
         Ok(())
     }
@@ -10575,7 +10541,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         } else {
             self.explicit_positions.remove(&widget_id);
         }
-        self.mark_container_dirty(widget_id);
         self.reflow_from(widget_id)?;
         Ok(())
     }
@@ -11178,7 +11143,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             .or_default()
             .retain(|id| *id != child);
         self.child_order.entry(parent).or_default().push(child);
-        self.mark_container_dirty(parent);
         self.reflow_from(parent)?;
 
         if parent_is_tabs {
@@ -11343,8 +11307,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             Some(w) => w.hwnd,
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
-        self.mark_container_dirty(widget_id);
-        self.last_placements.remove(&widget_id);
 
         // SAFETY: The top-level HWND is live and its HICON remains owned by backend state until replacement or window teardown.
         unsafe {
@@ -11399,8 +11361,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         if self.hidden_widgets.contains(&widget_id) {
             return Ok(());
         }
-        self.mark_container_dirty(widget_id);
-        self.last_placements.remove(&widget_id);
 
         // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
         unsafe {
@@ -11415,7 +11375,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             if let Some(&(w, h)) = self.explicit_sizes.get(&parent_id) {
                 if w > 0 && h > 0 && !self.flex_sizes.contains_key(&parent_id) {
                     if let Some(children) = self.child_order.get(&parent_id) {
-                        if let Some(pos) = children.iter().position(|&id| id == widget_id) {
+                        if let Some(pos) = children.iter().rposition(|&id| id == widget_id) {
                             children[pos + 1..].iter().all(|id| self.hidden_widgets.contains(id))
                         } else {
                             false
@@ -11463,11 +11423,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             Some(widget) => widget.hwnd,
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
-
-        self.mark_container_dirty(widget_id);
-        self.last_placements.remove(&widget_id);
-        self.container_sizes.remove(&widget_id);
-        self.dirty_containers.remove(&widget_id);
 
         // Drop the per-widget keyboard state with the widget itself.
         self.ime_preedits.remove(&widget_id);
