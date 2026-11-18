@@ -12664,12 +12664,14 @@ impl Backend for MacosBackend {
         _expand_height: bool,
     ) -> GuiResult<()> {
         if self.explicit_sizes.contains_key(&widget_id) {
+            eprintln!("[set_layout_size] SKIPPED {:?} due to explicit_sizes: {:?}", widget_id, self.explicit_sizes.get(&widget_id));
             return Ok(());
         }
         let entry = self
             .widgets
             .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        eprintln!("[set_layout_size] {:?} kind={:?} -> w={}, h={}", widget_id, entry.kind, width, height);
         entry.frame.width = width;
         entry.frame.height = height;
         self.layout_managed.insert(widget_id);
