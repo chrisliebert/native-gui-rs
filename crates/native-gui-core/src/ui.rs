@@ -14684,4 +14684,24 @@ mod tests {
             Some("new text".to_string())
         );
     }
+
+    #[test]
+    fn window_resized_recomputes_layout_on_poll() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, None)
+            .expect("window should be created");
+        ui.add_layout_root(window).expect("add layout root");
+
+        ui.backend_mut()
+            .push_event(UiEvent::WindowResized { widget_id: window, width: 800, height: 600 });
+
+        ui.poll_event().expect("poll should succeed");
+
+        // Assuming recompute_layout updates something we can check.
+        // Looking at pre_dispatch: it calls compute_layout which updates layout_root_sizes.
+        assert!(ui.layout_root_sizes.contains_key(&window));
+    }
 }
