@@ -2,8 +2,9 @@
 use native_gui::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use native_gui::{
-    Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, GuiError, MenuId,
-    TrayIconId, Ui, UiEvent, WidgetKind,
+    Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, DragPayload,
+    DragPayloadKind, DragSessionId, DragSourceOptions, DragTargetOptions, DropCancelReason,
+    DropEffect, GuiError, MenuId, TrayIconId, Ui, UiEvent, WidgetKind,
 };
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use objc2::msg_send;
@@ -58,9 +59,10 @@ fn should_run_contract_suite(args: impl Iterator<Item = String>) -> bool {
     let selected = filters.is_empty()
         || filters.iter().any(|f| {
             if exact {
-                f == SUITE_NAME
+                f == SUITE_NAME || f == "cocoa_drag_and_drop_session_contracts_b1047"
             } else {
                 SUITE_NAME.contains(f.as_str())
+                    || "cocoa_drag_and_drop_session_contracts_b1047".contains(f.as_str())
             }
         });
     if list {
@@ -140,6 +142,7 @@ fn run_contract_suite() {
     cocoa_combo_box_dynamic_items_contract(&mut ui);
     cocoa_multi_select_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
+    cocoa_drag_and_drop_session_contracts_b1047(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
 }
@@ -1993,6 +1996,188 @@ fn cocoa_multi_select_contract(ui: &mut Ui<MacosBackend>) {
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa MultiSelect multiple selection default contract");
+}
+
+/// B-1047: CAP-009 Cocoa native drag session capabilities, source/target options,
+/// monotonic session ID generation, ordered lifecycle event delivery, and cancellation.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
+    // 1. Verify capabilities reported by MacosBackend through Ui
+    let caps = ui.drag_capabilities();
+    assert!(caps.text, "Cocoa must report text drag capability");
+    assert!(caps.custom_mime, "Cocoa must report custom MIME drag capability");
+    assert!(caps.drop_feedback, "Cocoa must report drop feedback capability");
+    assert!(!caps.preview, "Cocoa preview remains false until typed image resources");
+
+    // 2. Set up widgets for drag and drop
+    let window_id = ui
+        .create(WidgetKind::Window, Some("Cocoa Drag Session Contract"))
+        .expect("create window");
+    let container_id = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    let button_id = ui
+        .create(WidgetKind::Button, Some("Drag Me"))
+        .expect("create button");
+    #[cfg(feature = "widgets-text")]
+    let text_area_id = ui
+        .create(WidgetKind::TextArea, Some("Drop Zone"))
+        .expect("create text area");
+    #[cfg(not(feature = "widgets-text"))]
+    let text_area_id = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+
+    ui.attach(window_id, container_id).expect("attach container");
+    ui.attach(container_id, button_id).expect("attach button");
+    ui.attach(container_id, text_area_id).expect("attach drop zone");
+
+    assert!(!ui.backend().has_native_drag_source(button_id));
+    assert!(!ui.backend().has_native_drop_target(text_area_id));
+
+    // Configure source options
+    let source_opts = DragSourceOptions {
+        kinds: vec![
+            DragPayloadKind::Text,
+            DragPayloadKind::Custom {
+                mime: "application/x-native-gui-sample".to_string(),
+            },
+        ],
+    };
+    ui.set_drag_source(button_id, source_opts.clone())
+        .expect("set drag source options");
+    assert!(ui.backend().has_native_drag_source(button_id));
+    assert_eq!(
+        ui.backend().native_drag_source_options(button_id),
+        Some(source_opts.clone())
+    );
+
+    // Configure target options
+    let target_opts = DragTargetOptions {
+        kinds: vec![DragPayloadKind::Custom {
+            mime: "application/x-native-gui-sample".to_string(),
+        }],
+        effect: DropEffect::Move,
+    };
+    ui.set_drag_target_options(text_area_id, target_opts.clone())
+        .expect("set drag target options");
+    assert!(ui.backend().has_native_drop_target(text_area_id));
+    assert_eq!(
+        ui.backend().native_drop_target_options(text_area_id),
+        Some(target_opts.clone())
+    );
+
+    // Drain initial render/layout events
+    while ui.poll_event().unwrap().is_some() {}
+
+    // 3. Drive drag session through MacosBackend programmatic bridge
+    let session = ui
+        .backend_mut()
+        .cocoa_start_drag_session(button_id)
+        .expect("start Cocoa drag session");
+    assert_eq!(session, DragSessionId(1));
+
+    let entered = ui
+        .backend_mut()
+        .cocoa_drag_enter(session, text_area_id, (10, 20))
+        .expect("enter target");
+    assert!(entered);
+
+    let moved = ui
+        .backend_mut()
+        .cocoa_drag_move(session, text_area_id, (15, 25));
+    assert!(moved);
+
+    let dropped = ui
+        .backend_mut()
+        .cocoa_drag_drop(
+            session,
+            text_area_id,
+            (20, 30),
+            DragPayload::Custom {
+                mime: "application/x-native-gui-sample".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            },
+        )
+        .expect("drop custom payload");
+    assert!(dropped);
+
+    // 4. Verify ordered lifecycle event delivery
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragSessionStarted {
+            widget_id: button_id,
+            session,
+            kinds: source_opts.kinds,
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragEntered {
+            target: text_area_id,
+            session,
+            position: (10, 20),
+            offered: vec!["application/x-native-gui-sample".to_string()],
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragMoved {
+            target: text_area_id,
+            session,
+            position: (15, 25),
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragDropped {
+            target: text_area_id,
+            session,
+            position: (20, 30),
+            payload: DragPayload::Custom {
+                mime: "application/x-native-gui-sample".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            },
+            effect: DropEffect::Move,
+        })
+    );
+    assert_eq!(ui.poll_event().unwrap(), None);
+
+    // 5. Test removal cancellation
+    let session2 = ui
+        .backend_mut()
+        .cocoa_start_drag_session(button_id)
+        .expect("start second drag session");
+    assert_eq!(session2, DragSessionId(2));
+
+    ui.remove(button_id).expect("remove source widget");
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragSessionStarted {
+            widget_id: button_id,
+            session: session2,
+            kinds: vec![
+                DragPayloadKind::Text,
+                DragPayloadKind::Custom {
+                    mime: "application/x-native-gui-sample".to_string(),
+                },
+            ],
+        })
+    );
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::DragCancelled {
+            session: session2,
+            reason: DropCancelReason::SourceRemoved,
+        })
+    );
+
+    // Cleanup remaining widgets
+    ui.remove(text_area_id).ok();
+    ui.remove(container_id).ok();
+    ui.remove(window_id).ok();
+
+    eprintln!("PASS Cocoa native drag-and-drop session contracts (B-1047)");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

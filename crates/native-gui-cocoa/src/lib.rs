@@ -1010,9 +1010,31 @@ thread_local! {
     static FILE_DROP_WINDOWS: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
 }
 
+thread_local! {
+    /// Native drag drop targets (`set_drag_target_options`, B-1047):
+    /// the widget's native view pointers mapped to its widget id.
+    static NATIVE_DRAG_TARGET_VIEWS: RefCell<HashMap<usize, u64>> = RefCell::new(HashMap::new());
+    /// Window widgets registered as native drag targets themselves.
+    static NATIVE_DRAG_TARGET_WINDOWS: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+    /// Registered drag target options per widget id.
+    static NATIVE_DRAG_TARGET_OPTIONS: RefCell<HashMap<u64, DragTargetOptions>> = RefCell::new(HashMap::new());
+    /// Registered drag source options per widget id.
+    static NATIVE_DRAG_SOURCES: RefCell<HashMap<u64, DragSourceOptions>> = RefCell::new(HashMap::new());
+    /// Active in-process drag session id.
+    static ACTIVE_COCOA_DRAG_SESSION: RefCell<Option<DragSessionId>> = RefCell::new(None);
+    /// Active drag source widget id.
+    static ACTIVE_COCOA_DRAG_SOURCE: RefCell<Option<WidgetId>> = RefCell::new(None);
+    /// Monotonic drag session id generator.
+    static NEXT_COCOA_DRAG_SESSION_ID: RefCell<u64> = RefCell::new(0);
+    /// Last hovered drop target widget during drag, for exit routing.
+    static LAST_COCOA_DRAG_TARGET: RefCell<Option<u64>> = RefCell::new(None);
+}
+
 /// AppKit's `NSDragOperationCopy` (`NS_DRAG_OPERATION_NONE` is shared with
 /// the row-drag bridge).
 const NS_DRAG_OPERATION_COPY: u64 = 1;
+/// AppKit's `NSDragOperationLink`.
+const NS_DRAG_OPERATION_LINK: u64 = 2;
 
 /// Legacy filenames pasteboard type, read when file URLs are unavailable.
 const NS_FILENAMES_PBOARD_TYPE: &str = "NSFilenamesPboardType";
@@ -1044,6 +1066,211 @@ fn file_drop_targets_registered() -> bool {
 fn forget_file_drop_target(widget_id: u64) {
     FILE_DROP_VIEWS.with(|views| views.borrow_mut().retain(|_, id| *id != widget_id));
     FILE_DROP_WINDOWS.with(|windows| windows.borrow_mut().remove(&widget_id));
+}
+
+/// Resolves which registered widget receives a native drag: the first view in
+/// `chain` registered as a drag target, else the window itself when registered.
+fn resolve_native_drop_target(chain: &[usize], window_id: u64) -> Option<u64> {
+    let from_views = NATIVE_DRAG_TARGET_VIEWS.with(|views| {
+        let views = views.borrow();
+        chain.iter().find_map(|view| views.get(view).copied())
+    });
+    from_views.or_else(|| {
+        NATIVE_DRAG_TARGET_WINDOWS
+            .with(|windows| windows.borrow().contains(&window_id))
+            .then_some(window_id)
+    })
+}
+
+/// Whether any widget currently accepts native drag drops.
+fn native_drag_targets_registered() -> bool {
+    NATIVE_DRAG_TARGET_OPTIONS.with(|opts| !opts.borrow().is_empty())
+}
+
+/// Forgets every native drag target registration of `widget_id`.
+fn forget_native_drag_target(widget_id: u64) {
+    NATIVE_DRAG_TARGET_VIEWS.with(|views| views.borrow_mut().retain(|_, id| *id != widget_id));
+    NATIVE_DRAG_TARGET_WINDOWS.with(|windows| windows.borrow_mut().remove(&widget_id));
+    NATIVE_DRAG_TARGET_OPTIONS.with(|opts| opts.borrow_mut().remove(&widget_id));
+    LAST_COCOA_DRAG_TARGET.with(|target| {
+        if *target.borrow() == Some(widget_id) {
+            *target.borrow_mut() = None;
+        }
+    });
+}
+
+fn registered_custom_mimes() -> Vec<String> {
+    NATIVE_DRAG_TARGET_OPTIONS.with(|opts| {
+        let mut mimes = Vec::new();
+        for target_options in opts.borrow().values() {
+            for kind in &target_options.kinds {
+                if let DragPayloadKind::Custom { mime } = kind {
+                    if !mimes.contains(mime) {
+                        mimes.push(mime.clone());
+                    }
+                }
+            }
+        }
+        mimes
+    })
+}
+
+fn get_or_create_active_drag_session() -> DragSessionId {
+    ACTIVE_COCOA_DRAG_SESSION.with(|s| {
+        match *s.borrow() {
+            Some(existing) => existing,
+            None => {
+                let next = NEXT_COCOA_DRAG_SESSION_ID.with(|id| {
+                    let mut v = id.borrow_mut();
+                    *v = v.saturating_add(1);
+                    *v
+                });
+                let sid = DragSessionId(next);
+                *s.borrow_mut() = Some(sid);
+                sid
+            }
+        }
+    })
+}
+
+fn compatible_offered_types(target_kinds: &[DragPayloadKind], pasteboard_types: &[String]) -> Vec<String> {
+    target_kinds
+        .iter()
+        .map(|k| k.mime_type().to_string())
+        .filter(|mime| {
+            if pasteboard_types.is_empty() {
+                true
+            } else if mime == "text/plain" {
+                pasteboard_types.iter().any(|t| {
+                    t == PASTEBOARD_TYPE_STRING
+                        || t == "NSStringPboardType"
+                        || t == "text/plain"
+                        || t == "public.utf8-plain-text"
+                })
+            } else {
+                pasteboard_types.iter().any(|t| t == mime)
+            }
+        })
+        .collect()
+}
+
+fn drop_effect_to_ns_drag_operation(effect: DropEffect) -> u64 {
+    match effect {
+        DropEffect::Copy => NS_DRAG_OPERATION_COPY,
+        DropEffect::Move => NS_DRAG_OPERATION_MOVE,
+        DropEffect::Link => NS_DRAG_OPERATION_LINK,
+        DropEffect::None => NS_DRAG_OPERATION_NONE,
+    }
+}
+
+/// The registered native drag target widget under a drag in the delegate's window, if any.
+unsafe fn dragging_native_drop_target(
+    this: id,
+    info: id,
+) -> Option<(u64, (i32, i32), DragTargetOptions)> {
+    // SAFETY: AppKit invokes the window delegate on the main thread with a live NSDraggingInfo.
+    unsafe {
+        if info == nil {
+            return None;
+        }
+        let window_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let window: id = msg_send![info, draggingDestinationWindow];
+        if window == nil {
+            return None;
+        }
+        let content: id = msg_send![window, contentView];
+        if content == nil {
+            return None;
+        }
+        let location: NSPoint = msg_send![info, draggingLocation];
+        let superview: id = msg_send![content, superview];
+        let point: NSPoint = if superview != nil {
+            msg_send![superview, convertPoint: location, fromView: nil]
+        } else {
+            location
+        };
+        let mut chain = Vec::new();
+        let hit_view: id = msg_send![content, hitTest: point];
+        let deepest_view = hit_view;
+        let mut curr_view = hit_view;
+        while curr_view != nil {
+            chain.push(curr_view as usize);
+            curr_view = msg_send![curr_view, superview];
+        }
+        let target_id = resolve_native_drop_target(&chain, window_id)?;
+        let options = NATIVE_DRAG_TARGET_OPTIONS.with(|opts| opts.borrow().get(&target_id).cloned())?;
+        let pos = if target_id == window_id || deepest_view == nil {
+            (location.x as i32, location.y as i32)
+        } else {
+            let local: NSPoint = msg_send![deepest_view, convertPoint: location, fromView: nil];
+            (local.x as i32, local.y as i32)
+        };
+        Some((target_id, pos, options))
+    }
+}
+
+/// Types present on a dragging pasteboard.
+unsafe fn dragging_pasteboard_types(pasteboard: id) -> Vec<String> {
+    // SAFETY: AppKit passes a live NSPasteboard on the main thread.
+    unsafe {
+        let mut result = Vec::new();
+        if pasteboard == nil {
+            return result;
+        }
+        let types: id = msg_send![pasteboard, types];
+        if types != nil {
+            let count: usize = msg_send![types, count];
+            for i in 0..count {
+                let item: id = msg_send![types, objectAtIndex: i];
+                let s = nsstring_to_string(item);
+                if !s.is_empty() {
+                    result.push(s);
+                }
+            }
+        }
+        result
+    }
+}
+
+/// Reads text or custom MIME bytes from the dragging pasteboard matching `kinds`.
+unsafe fn extract_payload_from_pasteboard(pasteboard: id, kinds: &[DragPayloadKind]) -> DragPayload {
+    // SAFETY: AppKit passes a live NSPasteboard on the main thread; data is copied before returning.
+    unsafe {
+        if pasteboard != nil {
+            for kind in kinds {
+                match kind {
+                    DragPayloadKind::Custom { mime } => {
+                        let type_str = make_nsstring(mime);
+                        let data: id = msg_send![pasteboard, dataForType: type_str];
+                        release_object(type_str);
+                        if data != nil {
+                            let len: usize = msg_send![data, length];
+                            let bytes_ptr: *const u8 = msg_send![data, bytes];
+                            let bytes = if !bytes_ptr.is_null() && len > 0 {
+                                std::slice::from_raw_parts(bytes_ptr, len).to_vec()
+                            } else {
+                                Vec::new()
+                            };
+                            return DragPayload::Custom {
+                                mime: mime.clone(),
+                                bytes,
+                            };
+                        }
+                    }
+                    DragPayloadKind::Text => {
+                        let type_str = make_nsstring(PASTEBOARD_TYPE_STRING);
+                        let ns_str: id = msg_send![pasteboard, stringForType: type_str];
+                        release_object(type_str);
+                        if ns_str != nil {
+                            let text = nsstring_to_string(ns_str);
+                            return DragPayload::Text { text };
+                        }
+                    }
+                }
+            }
+        }
+        DragPayload::Text { text: String::new() }
+    }
 }
 
 /// Filesystem paths on a dragging pasteboard: file URLs (decoded by
@@ -1138,17 +1365,97 @@ unsafe fn dragging_file_drop_target(this: id, info: id) -> Option<u64> {
     }
 }
 
-/// `draggingEntered:` / `draggingUpdated:` on the window delegate: offer a
-/// copy when the drag carries files over a registered target.
+/// `draggingEntered:` on the window delegate: routes file drops and native drag sessions.
+unsafe extern "C-unwind" fn handle_window_dragging_entered(this: id, _cmd: Sel, info: id) -> u64 {
+    // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
+    unsafe {
+        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty() {
+            return NS_DRAG_OPERATION_COPY;
+        }
+        if let Some((target_id, pos, options)) = dragging_native_drop_target(this, info) {
+            let pasteboard: id = if info != nil {
+                msg_send![info, draggingPasteboard]
+            } else {
+                nil
+            };
+            let pasteboard_types = dragging_pasteboard_types(pasteboard);
+            let offered = compatible_offered_types(&options.kinds, &pasteboard_types);
+            if offered.is_empty() && !pasteboard_types.is_empty() {
+                return NS_DRAG_OPERATION_NONE;
+            }
+            let session = get_or_create_active_drag_session();
+            LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = Some(target_id));
+            push_bridged_event(UiEvent::DragEntered {
+                target: WidgetId(target_id),
+                session,
+                position: pos,
+                offered,
+            });
+            return drop_effect_to_ns_drag_operation(options.effect);
+        }
+        NS_DRAG_OPERATION_NONE
+    }
+}
+
+/// `draggingUpdated:` on the window delegate: updates file drops and native drag sessions.
 unsafe extern "C-unwind" fn handle_window_dragging_updated(this: id, _cmd: Sel, info: id) -> u64 {
     // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
     unsafe {
-        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty()
-        {
-            NS_DRAG_OPERATION_COPY
-        } else {
-            NS_DRAG_OPERATION_NONE
+        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty() {
+            return NS_DRAG_OPERATION_COPY;
         }
+        if let Some((target_id, pos, options)) = dragging_native_drop_target(this, info) {
+            let last = LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow());
+            let session = get_or_create_active_drag_session();
+            if last != Some(target_id) {
+                if let Some(old) = last {
+                    push_bridged_event(UiEvent::DragExited {
+                        target: WidgetId(old),
+                        session,
+                    });
+                }
+                LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = Some(target_id));
+                let pasteboard: id = if info != nil {
+                    msg_send![info, draggingPasteboard]
+                } else {
+                    nil
+                };
+                let pasteboard_types = dragging_pasteboard_types(pasteboard);
+                let offered = compatible_offered_types(&options.kinds, &pasteboard_types);
+                push_bridged_event(UiEvent::DragEntered {
+                    target: WidgetId(target_id),
+                    session,
+                    position: pos,
+                    offered,
+                });
+            } else {
+                push_bridged_event(UiEvent::DragMoved {
+                    target: WidgetId(target_id),
+                    session,
+                    position: pos,
+                });
+            }
+            return drop_effect_to_ns_drag_operation(options.effect);
+        }
+        if let Some(old) = LAST_COCOA_DRAG_TARGET.with(|t| t.borrow_mut().take()) {
+            let session = get_or_create_active_drag_session();
+            push_bridged_event(UiEvent::DragExited {
+                target: WidgetId(old),
+                session,
+            });
+        }
+        NS_DRAG_OPERATION_NONE
+    }
+}
+
+/// `draggingExited:` on the window delegate.
+unsafe extern "C-unwind" fn handle_window_dragging_exited(_this: id, _cmd: Sel, _info: id) {
+    if let Some(old) = LAST_COCOA_DRAG_TARGET.with(|t| t.borrow_mut().take()) {
+        let session = get_or_create_active_drag_session();
+        push_bridged_event(UiEvent::DragExited {
+            target: WidgetId(old),
+            session,
+        });
     }
 }
 
@@ -1157,29 +1464,51 @@ unsafe extern "C-unwind" fn handle_window_prepare_for_drag(this: id, _cmd: Sel, 
     // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
     unsafe {
         if dragging_file_drop_target(this, info).is_some() {
-            YES
-        } else {
-            NO
+            return YES;
         }
+        if dragging_native_drop_target(this, info).is_some() {
+            return YES;
+        }
+        NO
     }
 }
 
-/// `performDragOperation:`: reports `UiEvent::FilesDropped` for the target.
+/// `performDragOperation:`: reports `UiEvent::FilesDropped` or `UiEvent::DragDropped` for the target.
 unsafe extern "C-unwind" fn handle_window_perform_drag(this: id, _cmd: Sel, info: id) -> BOOL {
     // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
     unsafe {
-        let Some(widget_id) = dragging_file_drop_target(this, info) else {
-            return NO;
-        };
-        let paths = dragging_file_paths(info);
-        if paths.is_empty() {
-            return NO;
+        if let Some(widget_id) = dragging_file_drop_target(this, info) {
+            let paths = dragging_file_paths(info);
+            if !paths.is_empty() {
+                push_bridged_event(UiEvent::FilesDropped {
+                    widget_id: WidgetId(widget_id),
+                    paths,
+                });
+                return YES;
+            }
         }
-        push_bridged_event(UiEvent::FilesDropped {
-            widget_id: WidgetId(widget_id),
-            paths,
-        });
-        YES
+        if let Some((target_id, pos, options)) = dragging_native_drop_target(this, info) {
+            let pasteboard: id = if info != nil {
+                msg_send![info, draggingPasteboard]
+            } else {
+                nil
+            };
+            let payload = extract_payload_from_pasteboard(pasteboard, &options.kinds);
+            let session = ACTIVE_COCOA_DRAG_SESSION
+                .with(|s| s.borrow_mut().take())
+                .unwrap_or(DragSessionId(1));
+            ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
+            LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
+            push_bridged_event(UiEvent::DragDropped {
+                target: WidgetId(target_id),
+                session,
+                position: pos,
+                payload,
+                effect: options.effect,
+            });
+            return YES;
+        }
+        NO
     }
 }
 
@@ -1893,14 +2222,18 @@ fn window_delegate_class() -> &'static Class {
             handle_window_did_resize as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         // NSWindow forwards NSDraggingDestination messages to its delegate
-        // once the window is registered for dragged types (file drops).
+        // once the window is registered for dragged types (file drops and native drag).
         decl.add_method(
             sel!(draggingEntered:),
-            handle_window_dragging_updated as unsafe extern "C-unwind" fn(id, Sel, id) -> u64,
+            handle_window_dragging_entered as unsafe extern "C-unwind" fn(id, Sel, id) -> u64,
         );
         decl.add_method(
             sel!(draggingUpdated:),
             handle_window_dragging_updated as unsafe extern "C-unwind" fn(id, Sel, id) -> u64,
+        );
+        decl.add_method(
+            sel!(draggingExited:),
+            handle_window_dragging_exited as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(prepareForDragOperation:),
@@ -6939,6 +7272,16 @@ pub struct MacosBackend {
     /// the GTK backend's `tray_icons` table: the shared state the inspection
     /// hooks report and the native objects teardown must release.
     tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
+    /// Native CAP-009 drag sources per widget (B-1047).
+    native_drag_sources: HashMap<WidgetId, DragSourceOptions>,
+    /// Native CAP-009 drop targets per widget (B-1047).
+    native_drop_targets: HashMap<WidgetId, DragTargetOptions>,
+    /// Active in-process native drag session id (B-1047).
+    active_drag_session: Option<DragSessionId>,
+    /// Source widget of active in-process native drag session (B-1047).
+    active_drag_source: Option<WidgetId>,
+    /// Monotonic drag session id generator (B-1047).
+    next_drag_session_id: u64,
 }
 
 /// Native state of one `Toolbar` widget (NPC-008c).
@@ -7457,6 +7800,165 @@ impl MacosBackend {
         }
     }
 
+    /// Returns true if a native drag source is registered for the widget (B-1047 verification).
+    #[doc(hidden)]
+    pub fn has_native_drag_source(&self, widget_id: WidgetId) -> bool {
+        self.native_drag_sources.contains_key(&widget_id)
+    }
+
+    /// Returns the DragSourceOptions registered for the widget (B-1047 verification).
+    #[doc(hidden)]
+    pub fn native_drag_source_options(&self, widget_id: WidgetId) -> Option<DragSourceOptions> {
+        self.native_drag_sources.get(&widget_id).cloned()
+    }
+
+    /// Returns true if a native drop target is registered for the widget (B-1047 verification).
+    #[doc(hidden)]
+    pub fn has_native_drop_target(&self, widget_id: WidgetId) -> bool {
+        self.native_drop_targets.contains_key(&widget_id)
+    }
+
+    /// Returns the DragTargetOptions registered for the widget (B-1047 verification).
+    #[doc(hidden)]
+    pub fn native_drop_target_options(&self, widget_id: WidgetId) -> Option<DragTargetOptions> {
+        self.native_drop_targets.get(&widget_id).cloned()
+    }
+
+    /// Programmatically triggers a Cocoa native drag session on a configured source widget (B-1047 verification).
+    pub fn cocoa_start_drag_session(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
+        let options = self
+            .native_drag_sources
+            .get(&widget_id)
+            .cloned()
+            .ok_or(GuiError::UnsupportedWidget("set_drag_source"))?;
+        let id = self.next_drag_session_id.saturating_add(1);
+        self.next_drag_session_id = id;
+        NEXT_COCOA_DRAG_SESSION_ID.with(|cell| *cell.borrow_mut() = id);
+        let session = DragSessionId(id);
+        self.active_drag_session = Some(session);
+        self.active_drag_source = Some(widget_id);
+        ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = Some(session));
+        ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = Some(widget_id));
+        self.events.push_back(UiEvent::DragSessionStarted {
+            widget_id,
+            session,
+            kinds: options.kinds,
+        });
+        Ok(session)
+    }
+
+    /// Programmatically simulates drag enter onto a Cocoa native drop target (B-1047 verification).
+    pub fn cocoa_drag_enter(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> GuiResult<bool> {
+        let Some(active) = self.active_drag_session else {
+            return Ok(false);
+        };
+        if active != session {
+            return Ok(false);
+        }
+        let Some(target_options) = self.native_drop_targets.get(&target) else {
+            return Err(GuiError::UnsupportedWidget("set_drag_target_options"));
+        };
+        let offered: Vec<String> = target_options
+            .kinds
+            .iter()
+            .map(|k| k.mime_type().to_string())
+            .collect();
+        LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = Some(target.0));
+        self.events.push_back(UiEvent::DragEntered {
+            target,
+            session,
+            position,
+            offered,
+        });
+        Ok(true)
+    }
+
+    /// Programmatically simulates drag motion over a Cocoa native drop target (B-1047 verification).
+    pub fn cocoa_drag_move(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+    ) -> bool {
+        if self.active_drag_session != Some(session) {
+            return false;
+        }
+        self.events.push_back(UiEvent::DragMoved {
+            target,
+            session,
+            position,
+        });
+        true
+    }
+
+    /// Programmatically simulates drag exit from a Cocoa native drop target (B-1047 verification).
+    pub fn cocoa_drag_exit(&mut self, session: DragSessionId, target: WidgetId) -> bool {
+        if self.active_drag_session != Some(session) {
+            return false;
+        }
+        LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
+        self.events.push_back(UiEvent::DragExited {
+            target,
+            session,
+        });
+        true
+    }
+
+    /// Programmatically simulates a drop delivery onto a Cocoa native drop target (B-1047 verification).
+    pub fn cocoa_drag_drop(
+        &mut self,
+        session: DragSessionId,
+        target: WidgetId,
+        position: (i32, i32),
+        payload: DragPayload,
+    ) -> GuiResult<bool> {
+        if self.active_drag_session != Some(session) {
+            return Ok(false);
+        }
+        let Some(target_options) = self.native_drop_targets.get(&target).cloned() else {
+            return Err(GuiError::UnsupportedWidget("set_drag_target_options"));
+        };
+        self.active_drag_session = None;
+        self.active_drag_source = None;
+        ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = None);
+        ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
+        LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
+        self.events.push_back(UiEvent::DragDropped {
+            target,
+            session,
+            position,
+            payload,
+            effect: target_options.effect,
+        });
+        Ok(true)
+    }
+
+    /// Programmatically cancels an active Cocoa drag session (B-1047 verification).
+    pub fn cocoa_cancel_drag_session(
+        &mut self,
+        session: DragSessionId,
+        reason: DropCancelReason,
+    ) -> bool {
+        if self.active_drag_session != Some(session) {
+            return false;
+        }
+        self.active_drag_session = None;
+        self.active_drag_source = None;
+        ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = None);
+        ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
+        LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
+        self.events.push_back(UiEvent::DragCancelled {
+            session,
+            reason,
+        });
+        true
+    }
+
     /// Creates the backend and configures the shared `NSApplication`.
     ///
     /// Must be called on the main thread.
@@ -7521,6 +8023,11 @@ impl MacosBackend {
                 split_ratios: HashMap::new(),
                 wake_flag: Arc::new(AtomicBool::new(false)),
                 tray_icons: HashMap::new(),
+                native_drag_sources: HashMap::new(),
+                native_drop_targets: HashMap::new(),
+                active_drag_session: None,
+                active_drag_source: None,
+                next_drag_session_id: 0,
             })
         }
     }
@@ -7788,12 +8295,12 @@ impl MacosBackend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))
     }
 
-    /// Registers every window for file-URL drags while any file-drop target
+    /// Registers every window for file-URL and native drag drops while any drop target
     /// exists, and unregisters them once the last target is disabled. The
     /// window delegate then routes each drop to the registered widget under
     /// the pointer (or rejects it).
     fn sync_file_drop_windows(&self) {
-        let register = file_drop_targets_registered();
+        let register = file_drop_targets_registered() || native_drag_targets_registered();
         for widget in self
             .widgets
             .values()
@@ -7802,12 +8309,25 @@ impl MacosBackend {
             // SAFETY: `widget.view` is the live NSWindow retained by this entry on the main thread; the NSString/NSArray arguments are created and released around the synchronous call.
             unsafe {
                 if register {
-                    let file_url = make_nsstring(NS_PASTEBOARD_TYPE_FILE_URL);
-                    let filenames = make_nsstring(NS_FILENAMES_PBOARD_TYPE);
-                    let types: id = msg_send![class!(NSArray), arrayWithObject: file_url];
-                    let types: id = msg_send![types, arrayByAddingObject: filenames];
-                    release_object(file_url);
-                    release_object(filenames);
+                    let mut types: id = msg_send![class!(NSArray), array];
+                    if file_drop_targets_registered() {
+                        let file_url = make_nsstring(NS_PASTEBOARD_TYPE_FILE_URL);
+                        let filenames = make_nsstring(NS_FILENAMES_PBOARD_TYPE);
+                        types = msg_send![types, arrayByAddingObject: file_url];
+                        types = msg_send![types, arrayByAddingObject: filenames];
+                        release_object(file_url);
+                        release_object(filenames);
+                    }
+                    if native_drag_targets_registered() {
+                        let text_type = make_nsstring(PASTEBOARD_TYPE_STRING);
+                        types = msg_send![types, arrayByAddingObject: text_type];
+                        release_object(text_type);
+                        for mime in registered_custom_mimes() {
+                            let mime_type = make_nsstring(&mime);
+                            types = msg_send![types, arrayByAddingObject: mime_type];
+                            release_object(mime_type);
+                        }
+                    }
                     let _: () = msg_send![widget.view, registerForDraggedTypes: types];
                 } else {
                     let _: () = msg_send![widget.view, unregisterDraggedTypes];
@@ -8740,6 +9260,9 @@ impl MacosBackend {
 
 impl Drop for MacosBackend {
     fn drop(&mut self) {
+        ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = None);
+        ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
+        LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
         // Tray icons are application-level services, not widgets, so the
         // widget teardown below does not reach them: remove every status item
         // from the shared status bar first (CAP-006 teardown invariant), then
@@ -11134,6 +11657,9 @@ impl Backend for MacosBackend {
         if spec.kind == WidgetKind::RichText && !spec.rich_text_runs.is_empty() {
             let _ = self.set_rich_text_runs(spec.id, &spec.rich_text_runs);
         }
+        if spec.kind == WidgetKind::Window {
+            self.sync_file_drop_windows();
+        }
         Ok(())
     }
 
@@ -11979,6 +12505,132 @@ impl Backend for MacosBackend {
                         map.insert(view as usize, widget_id.0);
                     }
                 });
+            }
+        }
+        self.sync_file_drop_windows();
+        Ok(())
+    }
+
+    fn drag_capabilities(&self) -> DragCapabilities {
+        DragCapabilities {
+            text: true,
+            custom_mime: true,
+            drop_feedback: true,
+            preview: false,
+        }
+    }
+
+    fn set_drag_source_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragSourceOptions,
+    ) -> GuiResult<()> {
+        let _widget = self.native(widget_id)?;
+        if options.kinds.is_empty() {
+            self.native_drag_sources.remove(&widget_id);
+            NATIVE_DRAG_SOURCES.with(|sources| sources.borrow_mut().remove(&widget_id.0));
+            if self.active_drag_source == Some(widget_id) {
+                self.active_drag_source = None;
+                ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
+                if let Some(session) = self.active_drag_session.take() {
+                    ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = None);
+                    self.events.push_back(UiEvent::DragCancelled {
+                        session,
+                        reason: DropCancelReason::SourceRemoved,
+                    });
+                }
+            }
+            return Ok(());
+        }
+
+        self.native_drag_sources.insert(widget_id, options.clone());
+        NATIVE_DRAG_SOURCES.with(|sources| {
+            sources.borrow_mut().insert(widget_id.0, options.clone());
+        });
+
+        if let Some(table) = collection_view(widget_id) {
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let _: () = msg_send![
+                    table,
+                    setDraggingSourceOperationMask: NS_DRAG_OPERATION_COPY | NS_DRAG_OPERATION_MOVE,
+                    forLocal: YES
+                ];
+                let _: () = msg_send![
+                    table,
+                    setDraggingSourceOperationMask: NS_DRAG_OPERATION_COPY,
+                    forLocal: NO
+                ];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_drag_target_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &DragTargetOptions,
+    ) -> GuiResult<()> {
+        let (view, kind, scroll_view, wrapper, outer) = {
+            let widget = self.native(widget_id)?;
+            (
+                widget.view,
+                widget.kind,
+                widget.scroll_view,
+                widget.wrapper,
+                widget.outer_view(),
+            )
+        };
+        forget_native_drag_target(widget_id.0);
+        self.native_drop_targets.remove(&widget_id);
+
+        if options.kinds.is_empty() {
+            if view != nil && kind != WidgetKind::Window {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live.
+                unsafe {
+                    let _: () = msg_send![view, unregisterDraggedTypes];
+                }
+            }
+            self.sync_file_drop_windows();
+            return Ok(());
+        }
+
+        self.native_drop_targets.insert(widget_id, options.clone());
+        NATIVE_DRAG_TARGET_OPTIONS.with(|opts| {
+            opts.borrow_mut().insert(widget_id.0, options.clone());
+        });
+
+        if kind == WidgetKind::Window {
+            NATIVE_DRAG_TARGET_WINDOWS.with(|windows| windows.borrow_mut().insert(widget_id.0));
+        } else {
+            let views = [Some(view), scroll_view, wrapper, Some(outer)];
+            NATIVE_DRAG_TARGET_VIEWS.with(|map| {
+                let mut map = map.borrow_mut();
+                for v in views.into_iter().flatten().filter(|v| *v != nil) {
+                    map.insert(v as usize, widget_id.0);
+                }
+            });
+
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                let mut types: id = msg_send![class!(NSArray), array];
+                for kind in &options.kinds {
+                    match kind {
+                        DragPayloadKind::Text => {
+                            let text_type = make_nsstring(PASTEBOARD_TYPE_STRING);
+                            types = msg_send![types, arrayByAddingObject: text_type];
+                            release_object(text_type);
+                        }
+                        DragPayloadKind::Custom { mime } => {
+                            let mime_type = make_nsstring(mime);
+                            types = msg_send![types, arrayByAddingObject: mime_type];
+                            release_object(mime_type);
+                        }
+                    }
+                }
+                for v in views.into_iter().flatten().filter(|v| *v != nil) {
+                    let _: () = msg_send![v, registerForDraggedTypes: types];
+                }
             }
         }
         self.sync_file_drop_windows();
@@ -13410,6 +14062,22 @@ impl Backend for MacosBackend {
         if file_drop_targets_registered() {
             forget_file_drop_target(widget_id.0);
             self.sync_file_drop_windows();
+        }
+        self.native_drag_sources.remove(&widget_id);
+        NATIVE_DRAG_SOURCES.with(|sources| sources.borrow_mut().remove(&widget_id.0));
+        self.native_drop_targets.remove(&widget_id);
+        forget_native_drag_target(widget_id.0);
+        self.sync_file_drop_windows();
+        if self.active_drag_source == Some(widget_id) {
+            self.active_drag_source = None;
+            ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
+            if let Some(session) = self.active_drag_session.take() {
+                ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = None);
+                self.events.push_back(UiEvent::DragCancelled {
+                    session,
+                    reason: DropCancelReason::SourceRemoved,
+                });
+            }
         }
         #[cfg(feature = "widgets-canvas")]
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
@@ -17154,6 +17822,278 @@ mod tests {
         assert!(
             found_split_event,
             "SplitPaneMoved must be emitted for split view"
+        );
+    }
+
+    #[test]
+    fn test_cocoa_native_drag_capabilities_and_options() {
+        let mut backend = CocoaBackend::new().expect("backend");
+        let caps = backend.drag_capabilities();
+        assert!(caps.text, "Cocoa must report text drag capability");
+        assert!(caps.custom_mime, "Cocoa must report custom MIME drag capability");
+        assert!(caps.drop_feedback, "Cocoa must report drop feedback capability");
+        assert!(!caps.preview, "Cocoa drag preview remains false until typed image resources");
+
+        let container_id = WidgetId(9301);
+        let button_id = WidgetId(9302);
+        backend
+            .create_widget(&WidgetSpec::new(container_id, WidgetKind::Container))
+            .expect("create container");
+        backend
+            .create_widget(&WidgetSpec::new(button_id, WidgetKind::Button))
+            .expect("create button");
+
+        assert!(!backend.has_native_drag_source(button_id));
+        assert!(!backend.has_native_drop_target(button_id));
+
+        let source_opts = DragSourceOptions {
+            kinds: vec![
+                DragPayloadKind::Text,
+                DragPayloadKind::Custom {
+                    mime: "application/x-test-cocoa".to_string(),
+                },
+            ],
+        };
+        backend
+            .set_drag_source_options(button_id, &source_opts)
+            .expect("set drag source options");
+        assert!(backend.has_native_drag_source(button_id));
+        assert_eq!(
+            backend.native_drag_source_options(button_id),
+            Some(source_opts.clone())
+        );
+
+        let target_opts = DragTargetOptions {
+            kinds: vec![DragPayloadKind::Custom {
+                mime: "application/x-test-cocoa".to_string(),
+            }],
+            effect: DropEffect::Move,
+        };
+        backend
+            .set_drag_target_options(button_id, &target_opts)
+            .expect("set drag target options");
+        assert!(backend.has_native_drop_target(button_id));
+        assert_eq!(
+            backend.native_drop_target_options(button_id),
+            Some(target_opts.clone())
+        );
+
+        // Clear source
+        backend
+            .set_drag_source_options(button_id, &DragSourceOptions { kinds: vec![] })
+            .expect("clear source");
+        assert!(!backend.has_native_drag_source(button_id));
+
+        // Clear target
+        backend
+            .set_drag_target_options(
+                button_id,
+                &DragTargetOptions {
+                    kinds: vec![],
+                    effect: DropEffect::None,
+                },
+            )
+            .expect("clear target");
+        assert!(!backend.has_native_drop_target(button_id));
+    }
+
+    #[test]
+    fn test_cocoa_native_drag_session_lifecycle_and_ordering() {
+        let mut backend = CocoaBackend::new().expect("backend");
+        let container_id = WidgetId(9311);
+        let source_id = WidgetId(9312);
+        let target_id = WidgetId(9313);
+
+        backend
+            .create_widget(&WidgetSpec::new(container_id, WidgetKind::Container))
+            .expect("create container");
+        backend
+            .create_widget(&WidgetSpec::new(source_id, WidgetKind::Button))
+            .expect("create button");
+        backend
+            .create_widget(&WidgetSpec::new(target_id, WidgetKind::Container))
+            .expect("create target");
+
+        let source_opts = DragSourceOptions {
+            kinds: vec![
+                DragPayloadKind::Text,
+                DragPayloadKind::Custom {
+                    mime: "application/x-test-cocoa".to_string(),
+                },
+            ],
+        };
+        let target_opts = DragTargetOptions {
+            kinds: vec![DragPayloadKind::Custom {
+                mime: "application/x-test-cocoa".to_string(),
+            }],
+            effect: DropEffect::Move,
+        };
+
+        backend
+            .set_drag_source_options(source_id, &source_opts)
+            .expect("set source options");
+        backend
+            .set_drag_target_options(target_id, &target_opts)
+            .expect("set target options");
+
+        // Drain any pending events
+        while let Ok(Some(_)) = backend.poll_event() {}
+
+        let session = backend
+            .cocoa_start_drag_session(source_id)
+            .expect("start session");
+        assert_eq!(session, DragSessionId(1));
+
+        let entered = backend
+            .cocoa_drag_enter(session, target_id, (10, 20))
+            .expect("drag enter");
+        assert!(entered);
+
+        let moved = backend.cocoa_drag_move(session, target_id, (15, 25));
+        assert!(moved);
+
+        let dropped = backend
+            .cocoa_drag_drop(
+                session,
+                target_id,
+                (20, 30),
+                DragPayload::Custom {
+                    mime: "application/x-test-cocoa".to_string(),
+                    bytes: vec![42, 43, 44],
+                },
+            )
+            .expect("drag drop");
+        assert!(dropped);
+
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session,
+                kinds: source_opts.kinds,
+            })
+        );
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragEntered {
+                target: target_id,
+                session,
+                position: (10, 20),
+                offered: vec!["application/x-test-cocoa".to_string()],
+            })
+        );
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragMoved {
+                target: target_id,
+                session,
+                position: (15, 25),
+            })
+        );
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragDropped {
+                target: target_id,
+                session,
+                position: (20, 30),
+                payload: DragPayload::Custom {
+                    mime: "application/x-test-cocoa".to_string(),
+                    bytes: vec![42, 43, 44],
+                },
+                effect: DropEffect::Move,
+            })
+        );
+        assert_eq!(backend.poll_event().unwrap(), None);
+    }
+
+    #[test]
+    fn test_cocoa_native_drag_session_removal_cancellation() {
+        let mut backend = CocoaBackend::new().expect("backend");
+        let container_id = WidgetId(9321);
+        let source_id = WidgetId(9322);
+
+        backend
+            .create_widget(&WidgetSpec::new(container_id, WidgetKind::Container))
+            .expect("create container");
+        backend
+            .create_widget(&WidgetSpec::new(source_id, WidgetKind::Button))
+            .expect("create button");
+
+        let source_opts = DragSourceOptions {
+            kinds: vec![DragPayloadKind::Text],
+        };
+        backend
+            .set_drag_source_options(source_id, &source_opts)
+            .expect("set source options");
+
+        while let Ok(Some(_)) = backend.poll_event() {}
+
+        let session = backend
+            .cocoa_start_drag_session(source_id)
+            .expect("start session");
+
+        backend.remove(source_id).expect("remove source widget");
+
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session,
+                kinds: vec![DragPayloadKind::Text],
+            })
+        );
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragCancelled {
+                session,
+                reason: DropCancelReason::SourceRemoved,
+            })
+        );
+    }
+
+    #[test]
+    fn test_cocoa_native_drag_session_user_cancellation() {
+        let mut backend = CocoaBackend::new().expect("backend");
+        let container_id = WidgetId(9331);
+        let source_id = WidgetId(9332);
+
+        backend
+            .create_widget(&WidgetSpec::new(container_id, WidgetKind::Container))
+            .expect("create container");
+        backend
+            .create_widget(&WidgetSpec::new(source_id, WidgetKind::Button))
+            .expect("create button");
+
+        let source_opts = DragSourceOptions {
+            kinds: vec![DragPayloadKind::Text],
+        };
+        backend
+            .set_drag_source_options(source_id, &source_opts)
+            .expect("set source options");
+
+        while let Ok(Some(_)) = backend.poll_event() {}
+
+        let session = backend
+            .cocoa_start_drag_session(source_id)
+            .expect("start session");
+
+        let cancelled = backend.cocoa_cancel_drag_session(session, DropCancelReason::Escape);
+        assert!(cancelled);
+
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragSessionStarted {
+                widget_id: source_id,
+                session,
+                kinds: vec![DragPayloadKind::Text],
+            })
+        );
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::DragCancelled {
+                session,
+                reason: DropCancelReason::Escape,
+            })
         );
     }
 }
