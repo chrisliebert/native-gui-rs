@@ -499,6 +499,7 @@ pub fn wait_event_bounded(
                     }
                 }
                 if let Some(event) = ui.poll_event()? {
+                    ui.observe_event(&event);
                     let _ = ui.backend_mut().render_ansi(&mut std::io::stdout());
                     return Ok(Some(event));
                 }
@@ -514,6 +515,7 @@ pub fn wait_event_bounded(
 
         loop {
             if let Some(event) = ui.poll_event()? {
+                ui.observe_event(&event);
                 return Ok(Some(event));
             }
             if autoclose.expired() {
@@ -554,6 +556,7 @@ pub fn wait_event_bounded(
 
         loop {
             if let Some(event) = ui.poll_event()? {
+                ui.observe_event(&event);
                 return Ok(Some(event));
             }
             if autoclose.expired() {
