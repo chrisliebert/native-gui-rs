@@ -12663,6 +12663,9 @@ impl Backend for MacosBackend {
         _expand_width: bool,
         _expand_height: bool,
     ) -> GuiResult<()> {
+        if self.explicit_sizes.contains_key(&widget_id) {
+            return Ok(());
+        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -13256,6 +13259,9 @@ impl Backend for MacosBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        if self.explicit_positions.contains(&widget_id) {
+            return Ok(());
+        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -17287,6 +17293,89 @@ mod tests {
         // frame is the anchor's own geometry, so the last applied box stands.
         ui.set_min_size(pinned, 0, 0).expect("clear pinned floor");
         assert_eq!(frame_of(&ui, pinned), (24, 8, 620, 48));
+    }
+
+    /// `set_layout_position` and `set_layout_size` from an engine `compute_layout`
+    /// pass must not overwrite explicit app geometry (`set_position` / `set_size`),
+    /// matching Win32 and GTK parity.
+    #[test]
+    fn layout_engine_updates_do_not_override_explicit_geometry() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        let parent_id = WidgetId(4241);
+        let parent_spec = WidgetSpec::new(parent_id, WidgetKind::Container);
+        backend.create_widget(&parent_spec).expect("create parent");
+        backend.set_size(parent_id, 800, 600).expect("parent size");
+
+        let widget_id = WidgetId(4242);
+        let mut spec = WidgetSpec::new(widget_id, WidgetKind::TextInput);
+        spec.parent = Some(parent_id);
+        backend.create_widget(&spec).expect("create text input");
+        backend.add_child(parent_id, widget_id).expect("add child");
+
+        backend.set_position(widget_id, 20, 60).expect("set_position");
+        backend.set_size(widget_id, 300, 28).expect("set_size");
+
+        assert_eq!(backend.native_frame(widget_id).unwrap(), (20, 60, 300, 28));
+
+        // Engine computed layout updates:
+        backend
+            .set_layout_position(widget_id, 500, 0)
+            .expect("set_layout_position");
+        backend
+            .set_layout_size(widget_id, 100, 20, false, false)
+            .expect("set_layout_size");
+
+        // Explicit geometry must remain untouched
+        assert_eq!(
+            backend.native_frame(widget_id).unwrap(),
+            (20, 60, 300, 28),
+            "set_layout_position and set_layout_size must not override explicit geometry"
+        );
+    }
+
+    #[test]
+    fn markpad_cocoa_layout_debug_test() {
+        let _guard = class_registration_guard();
+        let backend = MacosBackend::new().expect("backend should initialize");
+        let mut ui = native_gui_core::Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_size(window, 960, 640).unwrap();
+
+        let root = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical).unwrap();
+        ui.set_flex_grow(root, 1.0).unwrap();
+        ui.attach(window, root).unwrap();
+
+        let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
+        ui.attach(root, toolbar).unwrap();
+
+        let body = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(body, ContainerDirection::Horizontal).unwrap();
+        ui.set_flex_grow(body, 1.0).unwrap();
+        ui.attach(root, body).unwrap();
+
+        let editor = ui.create(WidgetKind::RichText, None).unwrap();
+        ui.set_flex_grow(editor, 1.0).unwrap();
+        ui.set_min_size(editor, 200, 200).unwrap();
+        ui.attach(body, editor).unwrap();
+
+        let status_bar = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(status_bar, ContainerDirection::Horizontal).unwrap();
+        ui.set_min_size(status_bar, 0, 26).unwrap();
+        ui.attach(root, status_bar).unwrap();
+
+        ui.compute_layout(window, 960.0, 640.0).unwrap();
+
+        println!("NATIVE FRAMES:");
+        println!("root: {:?}", ui.backend().native_frame(root).unwrap());
+        println!("toolbar: {:?}", ui.backend().native_frame(toolbar).unwrap());
+        println!("body: {:?}", ui.backend().native_frame(body).unwrap());
+        println!("editor: {:?}", ui.backend().native_frame(editor).unwrap());
+        println!("status_bar: {:?}", ui.backend().native_frame(status_bar).unwrap());
+        panic!("DEBUG COCOA LAYOUT");
     }
 
     /// B-971: an unknown widget id is refused, and the refusal leaves the

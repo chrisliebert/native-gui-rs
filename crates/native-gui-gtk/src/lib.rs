@@ -1137,7 +1137,10 @@ fn scroll_grid_to_row(grid: &NativeDataGrid, index: usize) {
 /// widget) no longer echoes `MultiSelectionChanged` while a user's
 /// multi-select still reports; the echo counter covers any notification a
 /// backend write raises synchronously.
-#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "widgets-data", feature = "widgets-choice")),
+    allow(dead_code)
+)]
 fn wire_list_box_selection(
     list: &gtk::ListBox,
     widget_id: WidgetId,
@@ -6605,24 +6608,23 @@ impl Backend for GtkBackend {
                     label.set_xalign(0.0);
                     let row = gtk::ListBoxRow::new();
                     row.set_child(Some(&label));
+                    // B-1528: GTK's default ListBoxRow focus handler wipes out
+                    // multiple selections on window focus (`gtk_list_box_row_set_focus`
+                    // treats row focus without Ctrl as an un-modified navigation,
+                    // clearing all other selections and leaving only 1 item selected).
+                    // Prevent row focus stealing so multi-selection persists.
+                    row.set_focusable(false);
                     list.append(&row);
                 }
-                let widget_id = spec.id;
-                let events = Rc::clone(&events);
-                let suppressed = Rc::clone(&echo_suppression);
-                list.connect_selected_rows_changed(move |list| {
-                    if suppressed.get() > 0 {
-                        return;
+                if !spec.selected_indices.is_empty() {
+                    for index in &spec.selected_indices {
+                        if let Some(row) = list.row_at_index(*index as i32) {
+                            list.select_row(Some(&row));
+                        }
                     }
-                    let indices: Vec<usize> = list
-                        .selected_rows()
-                        .iter()
-                        .map(|row| row.index() as usize)
-                        .collect();
-                    events
-                        .borrow_mut()
-                        .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
-                });
+                }
+                let widget_id = spec.id;
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
                 NativeWidget::MultiSelect(list)
             }
             #[cfg(feature = "widgets-range")]
@@ -8737,9 +8739,11 @@ impl Backend for GtkBackend {
             }
             #[cfg(feature = "widgets-choice")]
             NativeWidget::MultiSelect(list) => {
-                if let Some(row) = list.row_at_index(index as i32) {
-                    list.select_row(Some(&row));
-                }
+                self.without_echo(|| {
+                    if let Some(row) = list.row_at_index(index as i32) {
+                        list.select_row(Some(&row));
+                    }
+                });
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_selected_index")),
@@ -8830,6 +8834,7 @@ impl Backend for GtkBackend {
                     list.unselect_all();
                     for index in indices {
                         if let Some(row) = list.row_at_index(*index as i32) {
+                            row.set_focusable(false);
                             list.select_row(Some(&row));
                         }
                     }
@@ -15186,11 +15191,18 @@ mod tests {
         );
 
         backend.set_selected_indices(multi, &[0, 2]).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "programmatic set_selected_indices on MultiSelect must be silent"
+        );
         {
             let NativeWidget::MultiSelect(list) = backend.widgets.get(&multi).unwrap() else {
                 panic!()
             };
             assert_eq!(list.selected_rows().len(), 2);
+            for row in list.selected_rows() {
+                assert!(!row.is_focusable(), "MultiSelect rows must not steal focus");
+            }
         }
     }
 
