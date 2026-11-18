@@ -271,6 +271,10 @@ fn class_get(name: &str) -> Option<&'static AnyClass> {
 
 use native_gui_core::access::AccessibleRole;
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use native_gui_core::drag::{
+    DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
+    DragTargetOptions, DropCancelReason, DropEffect,
+};
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::{AccessibleNotification, UiEvent};
 use native_gui_core::menus::{MenuId, MenuItemId};
