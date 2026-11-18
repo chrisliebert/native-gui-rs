@@ -1021,13 +1021,13 @@ thread_local! {
     /// Registered drag source options per widget id.
     static NATIVE_DRAG_SOURCES: RefCell<HashMap<u64, DragSourceOptions>> = RefCell::new(HashMap::new());
     /// Active in-process drag session id.
-    static ACTIVE_COCOA_DRAG_SESSION: RefCell<Option<DragSessionId>> = RefCell::new(None);
+    static ACTIVE_COCOA_DRAG_SESSION: RefCell<Option<DragSessionId>> = const { RefCell::new(None) };
     /// Active drag source widget id.
-    static ACTIVE_COCOA_DRAG_SOURCE: RefCell<Option<WidgetId>> = RefCell::new(None);
+    static ACTIVE_COCOA_DRAG_SOURCE: RefCell<Option<WidgetId>> = const { RefCell::new(None) };
     /// Monotonic drag session id generator.
-    static NEXT_COCOA_DRAG_SESSION_ID: RefCell<u64> = RefCell::new(0);
+    static NEXT_COCOA_DRAG_SESSION_ID: RefCell<u64> = const { RefCell::new(0) };
     /// Last hovered drop target widget during drag, for exit routing.
-    static LAST_COCOA_DRAG_TARGET: RefCell<Option<u64>> = RefCell::new(None);
+    static LAST_COCOA_DRAG_TARGET: RefCell<Option<u64>> = const { RefCell::new(None) };
 }
 
 /// AppKit's `NSDragOperationCopy` (`NS_DRAG_OPERATION_NONE` is shared with
