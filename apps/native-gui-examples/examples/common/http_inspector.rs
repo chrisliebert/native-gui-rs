@@ -2071,16 +2071,6 @@ impl InspectorApp {
         };
 
         // Sync current widget inputs
-        if let Some(spec) = ui.widget(ids.url_input) {
-            if let Some(text) = &spec.text {
-                self.current_request.url = text.trim().to_string();
-            }
-        }
-        if let Some(spec) = ui.widget(ids.req_body_area) {
-            if let Some(text) = &spec.text {
-                self.current_request.body = text.clone();
-            }
-        }
 
         if self.current_request.url.is_empty() {
             ui.set_text(ids.status_label, "Status: Error (URL is empty)")?;
