@@ -7408,6 +7408,11 @@ impl<B: Backend> Ui<B> {
         self.dispatch_registered_callbacks(event);
     }
 
+    /// Observes an event for the UI's internal bookkeeping.
+    pub fn observe_event(&mut self, event: &UiEvent) {
+        self.pre_dispatch(event);
+    }
+
     /// Mirrors values the *user* changed into the shared spec, so the live
     /// getters ([`Self::text`], [`Self::is_checked`],
     /// [`Self::selected_index`], [`Self::value`], [`Self::date_value`]) report
