@@ -2,472 +2,472 @@
   "algorithm": "phash-dct-64-g32",
   "files": {
     "apps/gui_batch_renamer.png": {
-      "height": 1670,
-      "mean_gray": 247.6,
-      "phash": "0f3e3f4bb443c1a1",
-      "sha256": "cb54871be867a7ab8dcee09e042120027ece4cb6b98fb0b25b483bb8f593746e",
+      "height": 1692,
+      "mean_gray": 247.0,
+      "phash": "1f3e0b4bb44bc1a5",
+      "sha256": "78e1f89ebdd30515df18c2642f9d80fb7f9d9c22ce8d46c1d9be1faa1f66e6a6",
       "width": 1600
     },
     "apps/gui_calculator.png": {
-      "height": 632,
-      "mean_gray": 59.8,
-      "phash": "255a85a54b6e5ea5",
-      "sha256": "4bced7e2494bc4b39a75a1d47cfcf7de448cc7fd39ab16f27fb09fada3e080b1",
+      "height": 1104,
+      "mean_gray": 52.8,
+      "phash": "a55e4aa95e5681ad",
+      "sha256": "d3b84e36ef411e5dc48a099baf4113c7b31922617d03ce0044f239a82c0e14fc",
       "width": 840
     },
     "apps/gui_controls_lab.png": {
-      "height": 1304,
-      "mean_gray": 250.6,
-      "phash": "8c8373b3b1a0cecd",
-      "sha256": "f25511c475d180a1cd6cb60870bf32593b3edd39de6dbc85824e84f255c9060f",
-      "width": 1800
+      "height": 1424,
+      "mean_gray": 248.6,
+      "phash": "9c8be0e3f1138e8d",
+      "sha256": "b1930b4814a360e3100545cd1e8aa9788bddc3eb6a922f05f0522c7e2a8648c0",
+      "width": 1920
     },
     "apps/gui_csv_editor.png": {
       "height": 1504,
       "mean_gray": 244.5,
       "phash": "47e1ade0a9a9d455",
-      "sha256": "ea541fa864a3cd6a482042b86fa9a5772e1ec5152d3108c4b5d4c498b917e17b",
+      "sha256": "1723e5cce366aab3077f76865cf562ea7b6c1de0192bf56d99b825f56cf92df1",
       "width": 2080
     },
     "apps/gui_drawing_board.png": {
       "height": 1624,
-      "mean_gray": 242.2,
-      "phash": "8f8c71654705f8f1",
-      "sha256": "80e43c5253684ca39807e599134a44f2b504db8fcac8df5363ca7c020d4f0db9",
+      "mean_gray": 241.9,
+      "phash": "8f8cf165070cf8b9",
+      "sha256": "9c27369a50bdb983f042c99ac742511d37a1027fc32076c7587ae63019927fce",
       "width": 2560
     },
     "apps/gui_example_browser.png": {
       "height": 1664,
-      "mean_gray": 58.6,
-      "phash": "338e3749d9b68649",
-      "sha256": "b0182e9c8d0831d7ff2ed6a81cd59c2769a01550803bc5c171a07d3281603654",
+      "mean_gray": 54.2,
+      "phash": "33b65949b4b6c649",
+      "sha256": "9ace18e19e42a886ebb4d0ab827c98c2f7180603e92c5a72d768e3ec590d8d12",
       "width": 2440
     },
     "apps/gui_file_manager.png": {
       "height": 1396,
-      "mean_gray": 251.6,
-      "phash": "1f021f23f3f2f881",
-      "sha256": "9e537a052c792822cdc2ad379193431defd303c4e3d1378701d03e030fc76c7b",
+      "mean_gray": 251.9,
+      "phash": "1b0017e3f3f2f889",
+      "sha256": "bf9d999e96f41d8cd655f7a7148d4e49dee7786e795952070f61c157eb250bfa",
       "width": 1600
     },
     "apps/gui_http_inspector.png": {
       "height": 1424,
-      "mean_gray": 248.0,
-      "phash": "f4f1e13fc00a5ec1",
-      "sha256": "c9e054853c919b91f99f33bfc3daef8e8c51e05bb8493c519d36215d48d633f9",
+      "mean_gray": 248.1,
+      "phash": "f9f1913fc0027ec1",
+      "sha256": "ed92ef1bf3802a01f7db3c949b59cc41b86723386ee0dea8aeb351004f9bd7b2",
       "width": 1760
     },
     "apps/gui_job_runner.png": {
       "height": 1424,
-      "mean_gray": 248.5,
-      "phash": "b6a6735849cf3431",
-      "sha256": "118b71cf503787e0061658158939bad120a987b86c103709df0a8ca9d01a316f",
+      "mean_gray": 247.4,
+      "phash": "b63673c8c94b30b5",
+      "sha256": "9db043ec7d45478405489411d6e3ba58d4df80a9c017aebf5bdb4f77c21bad00",
       "width": 2080
     },
     "apps/gui_log_viewer.png": {
-      "height": 1624,
-      "mean_gray": 241.4,
-      "phash": "eed8bbec010344dd",
-      "sha256": "134655fcbe1cf94deb5b823a8c1707e8c64e5cdfb4cf4e2873b9856aacc4516f",
+      "height": 1692,
+      "mean_gray": 231.0,
+      "phash": "dce8a3cc0303dcdd",
+      "sha256": "56036bebb4c36176ce4b43cc431a549f273777f7457cec42dc6467bdc49e7681",
       "width": 1920
     },
     "apps/gui_markdown_editor.png": {
-      "height": 1476,
-      "mean_gray": 241.2,
-      "phash": "8e0361837e0f99f9",
-      "sha256": "2852357809fed21e6e884e982c0d9eb660a144bcde9f33d54a6d717079995f32",
+      "height": 1412,
+      "mean_gray": 249.9,
+      "phash": "8c02232777fcd8d9",
+      "sha256": "49842d02a8a9c46f9be0888f5c428a279608445e1ece0e0552bc121916bf9eb2",
       "width": 1920
     },
     "apps/gui_photo_gallery.png": {
       "height": 1544,
-      "mean_gray": 223.2,
-      "phash": "1c184ce3cfe3331d",
-      "sha256": "8ddad2742f5f8698fa843660efe1e70546ddf15f898b9cc531e152251064765f",
+      "mean_gray": 225.9,
+      "phash": "1c9c4ce3ccb3334d",
+      "sha256": "6ec17e0eb4c61649f81a4edbc48e184462c84d01618cf08d257f316663d3e4c8",
       "width": 2200
     },
     "apps/gui_preferences.png": {
       "height": 1144,
-      "mean_gray": 245.4,
-      "phash": "f938f8030723d8f9",
-      "sha256": "0c81160756e0c5a5e984ad3f80fdfbde303406f27ad1b1c9b1b6ac228b25589a",
+      "mean_gray": 238.6,
+      "phash": "b8193c030727f8fd",
+      "sha256": "3403680641c48b032c546a3a577f4c65ba715eaa042e6ba8235eae74fe32a5ab",
       "width": 1280
     },
     "apps/gui_sqlite_explorer.png": {
-      "height": 1532,
-      "mean_gray": 245.2,
-      "phash": "332fbfc456f9a001",
-      "sha256": "75bdac708b68baa4da4893d266fd3496467a1249283df528df7d9e0bb072632b",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 245.5,
+      "phash": "0f2fb7c076b9b041",
+      "sha256": "ad0389a4840aa9c38b8867dc1b011f9859ec34ed210c621cb60b7b6303bd7e01",
+      "width": 2200
     },
     "apps/gui_text_editor.png": {
-      "height": 1092,
-      "mean_gray": 229.2,
-      "phash": "ac3872a9de21a3b5",
-      "sha256": "39cb26b38953cd3703688332ca8ee55ebbef2d7552dc8c50a9475861aa2d01e8",
-      "width": 1200
+      "height": 1236,
+      "mean_gray": 232.1,
+      "phash": "84b1f6b38352af51",
+      "sha256": "0ed5b18c209f855f5467d3896d4b86cb52c6b814d33f0dbf96126991a0be6391",
+      "width": 1680
     },
     "apps/gui_todo_board.png": {
       "height": 1344,
-      "mean_gray": 38.4,
+      "mean_gray": 41.7,
       "phash": "0b3b524ec40f337b",
-      "sha256": "b930fb971bc7acc3452a84e56ef9019dc2d47f84c65a154a38b4d99d9c9f3d59",
+      "sha256": "f8da86f3a7c812827091474c2b7a80ff6cebdfe32848568f0a8766844fccd1c6",
       "width": 1960
     },
     "apps/gui_wizard.png": {
       "height": 1104,
-      "mean_gray": 32.0,
-      "phash": "9f3c0788e10f1f0f",
-      "sha256": "bb9952b4d52383a102a8e5db90b8a02f66275dfdf2ff5780e1167df4b4fab91c",
+      "mean_gray": 35.8,
+      "phash": "f39e068298671f0f",
+      "sha256": "274e3d8223d44b8dec486360120def10dce3e6637cae497f7089919f91e045d1",
       "width": 1440
     },
     "apps/gui_wysiwyg_editor.png": {
       "height": 1332,
       "mean_gray": 248.1,
       "phash": "006218fae3fbfb05",
-      "sha256": "e16521ad0b90d4a3f6c694666e728cb02c151e45f048eb29da004d4d0c379978",
+      "sha256": "48709892aa826aea047e3d318b50b2e564dbc76198c8dc941144f0f4d86a46cc",
       "width": 1920
     },
     "demos/gui_gpu_paint.png": {
       "height": 1344,
       "mean_gray": 252.4,
-      "phash": "66b9b964e4999865",
-      "sha256": "e797c6e0cafa9acf0d1b1231addba58ea485db280de1c6cc2c1a146e4683de01",
+      "phash": "66e8b9e4e49990e5",
+      "sha256": "b5a40e2ba16b2c3082ccf6924d620a99d1d49288b3644362a4af2b3baabda9e1",
       "width": 1920
     },
     "showcase/gui_csv_editor/apply-cell.png": {
       "height": 1504,
-      "mean_gray": 244.6,
-      "phash": "a2a1cde0fd61cce1",
-      "sha256": "d5c5d1a54beb5930f818c9d35bb1e5a2314e9b4985cd30077dcd285134d36225",
+      "mean_gray": 244.4,
+      "phash": "46e1ade0f9a95455",
+      "sha256": "aa03e483e21a20036cb43a50c3774bb08acff844d11a7aa61382fe1f038552aa",
       "width": 2080
     },
     "showcase/gui_csv_editor/confirm-import.png": {
       "height": 1504,
-      "mean_gray": 244.7,
-      "phash": "e2e1adf0bd21ccc1",
-      "sha256": "25df8440cfb5a59fcd004d13c1f6d3e81da909c66d845e60ebcbffd145f9587e",
+      "mean_gray": 244.5,
+      "phash": "47e1ade0a9a9d455",
+      "sha256": "363be827b05adb09d26c446a0e3570c99b9cd722772d17f928c9c0c5c21dd918",
       "width": 2080
     },
     "showcase/gui_csv_editor/copy.png": {
       "height": 1504,
-      "mean_gray": 244.6,
-      "phash": "f0818da0bd61fcf1",
-      "sha256": "b6548447389c8941cfc603a3cbd332b5c964035d06e77d1b131758b494a30935",
+      "mean_gray": 244.4,
+      "phash": "f1c1ada0ada9d455",
+      "sha256": "38a45b2c5e1b8094a26ab8209984f6e0d993758f7ac0a9445cd5fab6df94031f",
       "width": 2080
     },
     "showcase/gui_csv_editor/export.png": {
       "height": 1504,
       "mean_gray": 244.9,
-      "phash": "fbbdf9246925c081",
-      "sha256": "c2fda4d527848840777c6eaf7d143eb01dcaf1ddff91840107417d04279b974c",
+      "phash": "f9e9eb24a9295055",
+      "sha256": "a9a693179df52ba78d8e2ace44ecd26aefd0f607a0ff429c6e7007b9db0109d0",
       "width": 2080
     },
     "showcase/gui_csv_editor/filter.png": {
       "height": 1504,
       "mean_gray": 245.4,
-      "phash": "fff9bd202d21c0c1",
-      "sha256": "a430262470dbc89a421cd74c4373f36c691ecc93d95cce815fa1d9fe7b185870",
+      "phash": "fde9ad60a9299451",
+      "sha256": "30f59e4f2ee0ae87f65587fd904e5701f3f17ead4e0664fda9da4d90ffdada85",
       "width": 2080
     },
     "showcase/gui_csv_editor/next-page.png": {
       "height": 1504,
-      "mean_gray": 244.6,
-      "phash": "9ae16de09d61cce1",
-      "sha256": "36d3406abbd5c6d3de36b181f00622b0b2bdc090e7ce429d87d81ffebce3b651",
+      "mean_gray": 244.3,
+      "phash": "1361ede0b9a9d455",
+      "sha256": "631f1667455b036a153edd092e76503bb9992f870e1d239d7e657ce6dc108514",
       "width": 2080
     },
     "showcase/gui_csv_editor/open-preview.png": {
       "height": 1504,
-      "mean_gray": 244.5,
-      "phash": "e2adedb8ed05c0c1",
-      "sha256": "122afe6ede065e14f497cf8c2c73b4d5aeab6c08902b3cda1ff55b5231bf9d3f",
+      "mean_gray": 244.3,
+      "phash": "4389ade8e9a9d455",
+      "sha256": "cdc32cfbbf8912d24896be87a6a0d01e199774a3577eda17e6e8bb9c8399dc38",
       "width": 2080
     },
     "showcase/gui_csv_editor/paste.png": {
       "height": 1504,
-      "mean_gray": 244.5,
-      "phash": "f0e1ada08d25dcf1",
-      "sha256": "57831e9e069a1fcd57c81e3b7dfde1e31b3bd30cc2d6133169c30815d3c4f8fa",
+      "mean_gray": 244.3,
+      "phash": "f0e9ad20ada9d455",
+      "sha256": "a9bb457db3b1044d1201f21ec435f0e0824773cef36b27bb22184faa1df8e20c",
       "width": 2080
     },
     "showcase/gui_csv_editor/previous-page.png": {
       "height": 1504,
-      "mean_gray": 244.7,
-      "phash": "e2e1adf0bd21c4e1",
-      "sha256": "a860fa8213e168b8040ddb343bed820a38a484f82c613cd612bfa6aee86c56da",
+      "mean_gray": 244.5,
+      "phash": "47e9ad60a9a9d455",
+      "sha256": "bf573360aade275ef50f6c49cae07b55db3cd16c87956f3418a826bc59b2dbd3",
       "width": 2080
     },
     "showcase/gui_csv_editor/redo.png": {
       "height": 1504,
-      "mean_gray": 244.7,
-      "phash": "a2a14de0fd61dce1",
-      "sha256": "4a1b0472884df3343cf56c26d635489454cec38d0c442bf76f58380a0e59cfd6",
+      "mean_gray": 244.5,
+      "phash": "46e1ade0f9a95455",
+      "sha256": "e57fee20f17530c90628d6970844d31ecebba8d8224587c466cbdc8dbd2bd3fa",
       "width": 2080
     },
     "showcase/gui_csv_editor/reset-view.png": {
       "height": 1504,
-      "mean_gray": 244.7,
-      "phash": "e2e1adf0bd21ccc1",
-      "sha256": "3c1afe95dcfef06c1d83e3d6a8f143ee0d3f6b275fb9a4265bd8ff7050dcc8c4",
+      "mean_gray": 244.5,
+      "phash": "47e1ade0a9a9d455",
+      "sha256": "674d264b0427b55355200ee8f5f9d5571e8d4c87751835601996c5c8db89ed59",
       "width": 2080
     },
     "showcase/gui_csv_editor/select-cell.png": {
       "height": 1504,
-      "mean_gray": 244.6,
-      "phash": "f0e10da0ad25fcf1",
-      "sha256": "6faa63c94a1693a765e8827e5bf8650d03adaa7d9594dc6a76defa4a9557d2b3",
+      "mean_gray": 244.5,
+      "phash": "f0e1ad20adabd455",
+      "sha256": "27261ff05e1e6c2fc150910da0e83e9ac6e1bb22e80a1f29f86c44c30f3c145c",
       "width": 2080
     },
     "showcase/gui_csv_editor/sort.png": {
       "height": 1504,
-      "mean_gray": 244.8,
-      "phash": "92a1ede0ad65cce1",
-      "sha256": "756b8718f4b0ea27aa013ac7493273f24ca9c73726c5f77ac1cd6346f3b9a9fb",
+      "mean_gray": 244.6,
+      "phash": "33a1ad68ada9d455",
+      "sha256": "9f111f8d1c70f0bd5ece2f1733afc19751121531a54039dd75e3114265b13def",
       "width": 2080
     },
     "showcase/gui_csv_editor/undo.png": {
       "height": 1504,
-      "mean_gray": 244.7,
-      "phash": "a281ed60fd01fce3",
-      "sha256": "eb270ed73c41a6330d01176acefff512955e02986f2fa515e2f13da6d3c59f8b",
+      "mean_gray": 244.5,
+      "phash": "6681ada0f9abd455",
+      "sha256": "572b1e4f7885aa6822db98f42ece4f8f632a3818d0ad4475a124552591dd8559",
       "width": 2080
     },
     "showcase/gui_csv_editor/validate.png": {
       "height": 1504,
-      "mean_gray": 243.5,
-      "phash": "b0656df09911ece3",
-      "sha256": "22abc9682dbf9ae51d07b74dff1701ae477908dd8521c2972a63d84232b24a6e",
+      "mean_gray": 244.3,
+      "phash": "c3c9a968e9a9d455",
+      "sha256": "9ce2ba5b78072d63a34852f7af99fe2f7d56905638579054a37685eb4cd1f98d",
       "width": 2080
     },
     "showcase/gui_sqlite_explorer/about.png": {
-      "height": 1532,
-      "mean_gray": 244.8,
-      "phash": "3978f0c6873f38c1",
-      "sha256": "974ec8e09ca88cadc5a81936fbcfd26003616259e6f4fa51584f8e2b920dd137",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 245.3,
+      "phash": "0f37bfc266b9a041",
+      "sha256": "32194ea3621c6e868c439ae346274ee5c5a69ea32fe447462797d6727a666940",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/browse-table.png": {
-      "height": 1532,
-      "mean_gray": 245.2,
-      "phash": "3137d7c2473fb041",
-      "sha256": "43ee85100889dfaa016229c5ef4b320106088ccb699860390a82924b1c5a28fc",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.2,
+      "phash": "3326bfc64e3b30c1",
+      "sha256": "2becd487dd3d01b344cf5a8bd99538ce722ce52792762a4b21d798d029d6b234",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/cancel-query.png": {
-      "height": 1532,
-      "mean_gray": 245.1,
-      "phash": "232ff7c2e63930c1",
-      "sha256": "bab7bf02181cc9da4c9d53c8886c769910c319d7b31c51a49bd62e13e50d8d52",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 245.6,
+      "phash": "0faff7c066b93041",
+      "sha256": "828446b0cbd0f8ea9f43ae8a951da8aa7c7076cfd0e5bb02d6c157c9115f2d4e",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/clear-query.png": {
-      "height": 1532,
-      "mean_gray": 245.1,
-      "phash": "0b2fd7c6b63930c1",
-      "sha256": "d08da44fcab1990e7c453eb98dffc93f03a95dd5fe96a52e4364feb2cc06c36b",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 245.6,
+      "phash": "0fafd7c07639b041",
+      "sha256": "2b0ff3a3cbb2cfa1a61be0e4d7ee753c5aa4b0eae225a9fe3bf7e28ad65f9019",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/er-diagram.png": {
       "height": 1652,
-      "mean_gray": 241.9,
-      "phash": "9b361f66b6e36011",
-      "sha256": "9478e58f3aa043f22ffa3a19a5d4e51d84f17046edb832527f69d91fa0aafd70",
+      "mean_gray": 241.3,
+      "phash": "9b361f66a2e54531",
+      "sha256": "9c03e5ca8e2336023104b88bf85cb878ed1896ad8a08505bc2de4a554b090d1e",
       "width": 2200
     },
     "showcase/gui_sqlite_explorer/export-csv.png": {
-      "height": 1532,
-      "mean_gray": 244.9,
-      "phash": "393697c24f3fb041",
-      "sha256": "5ee46b1c32b846d0e26d89a353cc2ca6f27560c994de210a2b2df910aaa4a1f1",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.0,
+      "phash": "3136bfc24f3b30c1",
+      "sha256": "6681334ee1c61e55a85e48c30b4e3c134923bc2bacad2c0296aecb979556a9b0",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/first-page.png": {
-      "height": 1532,
-      "mean_gray": 246.7,
-      "phash": "3178f2e68f2f30c1",
-      "sha256": "7f1bb7162ad616e2046b7c3dff4242536605d38ac5b74899952e9632f82ba00b",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 247.6,
+      "phash": "3174f6c68f2f60c1",
+      "sha256": "72031a01a15855a6644460374810e08a33c2e7c119354a6cc9e13008bf5021b7",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/last-page.png": {
-      "height": 1532,
-      "mean_gray": 246.7,
-      "phash": "3178f2e68f2f30c1",
-      "sha256": "eea98911fdbb05ca97959e8a0118ea5eabc309f3988537f5c58e8bcc792ff142",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 247.6,
+      "phash": "3174f6c68f2f60c1",
+      "sha256": "278dac455d3bcd4f4b176357c8747356678c34f577e83e24c8edd0c2e57b98a2",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/next-page.png": {
-      "height": 1532,
-      "mean_gray": 246.6,
-      "phash": "3938f2e68f2f30c1",
-      "sha256": "da5f5135ff482262e93dbca24bda5729800bbb0685761c9c7d3c632551084288",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 247.5,
+      "phash": "3174f6c68f2f60c1",
+      "sha256": "30f058694549f8f56257d2d6150d0782741f39130bb5eb10ece0ddfcff702cef",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/open-sample.png": {
-      "height": 1532,
-      "mean_gray": 244.8,
-      "phash": "0b27d7c6e63938c1",
-      "sha256": "072bc6ad8dc2abd1cd1f9bbc875907bede40f51f925b13b1395eed5f801889aa",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 245.3,
+      "phash": "0b2ff7c06eb9b041",
+      "sha256": "1150ad49863ffdea2989723381f71ea1d69619b361290ab3f91cc07e9044240c",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/overview.png": {
-      "height": 1532,
-      "mean_gray": 245.0,
-      "phash": "0b2fd7c6a63938c1",
-      "sha256": "83fcc4420ca05d848ff00a73bb31aaf67c7c793193fe19a6ff209eeb84f0ccef",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 245.5,
+      "phash": "0f2fb7c076b9b041",
+      "sha256": "95d6df54532276fbb052ef627a3025d04b30fa71c44796a8980fea268bd39be0",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/page-size.png": {
-      "height": 1532,
-      "mean_gray": 243.4,
-      "phash": "072fd7c2a63c38c5",
-      "sha256": "598ed307b9076182dcab5606920953f9d462db18be31ca215296edadc4483b90",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 243.2,
+      "phash": "072fd6c0663db945",
+      "sha256": "5315ce13740d4d170af93009a99e2b855b7e48ca674f77ee97ec8b1a1631ab20",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/pragma-info.png": {
-      "height": 1532,
-      "mean_gray": 246.6,
-      "phash": "3137d7c6073f30c1",
-      "sha256": "517ca41acbe88bca680550cbbd02d1ad2283933d3a07a216244776e73fd3818f",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 247.5,
+      "phash": "333797c60f3f20c1",
+      "sha256": "250fc297b7039172b94fbe8c77a8c1c8474dcc10206dff0cf485e53a1d00f349",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/previous-page.png": {
-      "height": 1532,
-      "mean_gray": 246.6,
-      "phash": "3938f2e68f2f30c1",
-      "sha256": "965265c3b5bc02fb4b2f52bf21273392ab3e9bff0a31a9223bd2cd49625f3fb8",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 247.5,
+      "phash": "3134f6c68f6f60c1",
+      "sha256": "176a10cb4ff1ead6bcadcf5c3353f5fd7525a0cfffd68ab5639fa8e01a080bbe",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/refresh.png": {
-      "height": 1532,
-      "mean_gray": 245.7,
-      "phash": "3178f7c6073fb041",
-      "sha256": "7679fae15a82d9d2b659c6964b7b146aacd3f7b2b701eb39aad6f5d8c0fedf20",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.7,
+      "phash": "3176f7c6073b30c1",
+      "sha256": "4049ae952fc0086170840cd78a4d13dd63974d64fc0b16fa1bdc027f722182da",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/run-query.png": {
-      "height": 1532,
-      "mean_gray": 245.8,
-      "phash": "0b2ff3c6ae393085",
-      "sha256": "59ecb3225c8b85bde150580be26ce07fa223fdd9390bb479a5b7345e9555ce20",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.7,
+      "phash": "0f2ff3c42e7930c1",
+      "sha256": "38a1fa33d8a1d32d993a1ecfb0df53c241a41cf8b4279964bc68b8251bece5d5",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/sample-join.png": {
-      "height": 1532,
-      "mean_gray": 245.4,
-      "phash": "0b2fd7e28e3930c5",
-      "sha256": "ec64ffe849aac69ae620dae8f0174c2b81d9718f5934388fd3cc8ce8d0694d66",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.5,
+      "phash": "0b0ff7c08e7970c5",
+      "sha256": "3f7770b41dfc5f1fff89c256683d03b4367a2a19d89463ade27951dacc259a62",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/sample-tricky.png": {
-      "height": 1532,
-      "mean_gray": 246.3,
-      "phash": "072fefc6972930c1",
-      "sha256": "8197a8eb567fb882cd4fdbdc98bae820a3632b6e378b7db2fd185b2005529223",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 247.2,
+      "phash": "072fcfc63f7900c1",
+      "sha256": "6ff9b125b2c1ea417d58caa2012370c25636961e67112ed706805b0ba1a07f0c",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/schema-details.png": {
-      "height": 1532,
-      "mean_gray": 246.7,
-      "phash": "3178f2e68f2f30c1",
-      "sha256": "fd8e50d27a656803c7e2d845a712360b17be4f04df36c7da20290532373bdd50",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 248.7,
+      "phash": "3336f6e09f2f40c1",
+      "sha256": "6d408d8d1b6e126095b92521639b26ebfa5dd12096756cae70474c884df3e170",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/select-all.png": {
-      "height": 1532,
-      "mean_gray": 245.7,
-      "phash": "3178f7c6073fb041",
-      "sha256": "593a050e200320d969915b8e8f4626c50a975a85067caf44f920b022d9566743",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.8,
+      "phash": "3176f7c6073b30c1",
+      "sha256": "1ca15d0489cb00b2b54390bb9ee3ceaedaa9883e438f4212f0ddb231d75d869a",
+      "width": 2200
     },
     "showcase/gui_sqlite_explorer/sort-column.png": {
-      "height": 1532,
-      "mean_gray": 245.2,
-      "phash": "3137d7c6473f3041",
-      "sha256": "3ab5b63358fbeb5426a15445e10fe8800dab343bf07419eed0339496d3bbd3ed",
-      "width": 2048
+      "height": 1652,
+      "mean_gray": 246.3,
+      "phash": "332797c64f3b30c1",
+      "sha256": "11bea7d7045c89322c9e5c2e84df77cf42b0b6982fdaceea3f8d1c2e0195d588",
+      "width": 2200
     },
     "widgets/gui_access.png": {
       "height": 1264,
-      "mean_gray": 243.5,
-      "phash": "1883d64be4c439fd",
-      "sha256": "326c583ef898c32adac261dd581c4e9aed86d410dc9d7f55e639721c33f42a30",
+      "mean_gray": 244.9,
+      "phash": "efec7c6be46c0101",
+      "sha256": "cbec2058b1e1972f4c529bdcff8d4047f2c8b043535ea5c1ea7ba25216152af3",
       "width": 1800
     },
     "widgets/gui_artprov.png": {
-      "height": 1664,
-      "mean_gray": 245.8,
-      "phash": "13a99b38b99ca175",
-      "sha256": "a244273f5411246ee646e57feb0daade3eeea5f01fe9d5a67aca7ea2bd9b8015",
+      "height": 1692,
+      "mean_gray": 246.9,
+      "phash": "30a998b9b998e975",
+      "sha256": "1a8d4a7c55ed14b7a099bc82d8c688306a05c03381e2efb0aaad1d6904f7d2d6",
       "width": 2240
     },
     "widgets/gui_background_tasks.png": {
       "height": 1004,
-      "mean_gray": 247.7,
-      "phash": "23232327f998dce9",
-      "sha256": "05dbff628261313e6dbc7408746e307aad4edeb0399507398f77999fe3484e6d",
+      "mean_gray": 247.9,
+      "phash": "1f63672770b89c89",
+      "sha256": "1b653bb70b67dc0b46b5a6ec04439a5d134982087ff5793cd2b556d679e7be65",
       "width": 1320
     },
     "widgets/gui_calendar_planner.png": {
-      "height": 984,
-      "mean_gray": 252.1,
-      "phash": "7c337cb138e811e9",
-      "sha256": "e0479a027c2f1eeca8682c7cd50fbc2743797075236bbdec5d569e4f54f9c30c",
+      "height": 1104,
+      "mean_gray": 250.6,
+      "phash": "ec6ef03139a03ee1",
+      "sha256": "c0eae86ebdbf3f554a7eb7454d422cf7f52ff7a469a7fe7a0570891f1f71fced",
       "width": 1280
     },
     "widgets/gui_declarative_demo.png": {
       "height": 664,
       "mean_gray": 246.8,
       "phash": "7c0b73a0660bb9b9",
-      "sha256": "15e0e501e366b1208da02f958e9c0c3c12f1662f9e308dde5ed01293aec79236",
+      "sha256": "f79d493ee5dcb521da8f893a344f0df17d6f316d83ada76eff8048fc1d40ad74",
       "width": 1200
     },
     "widgets/gui_dialog_confirm.png": {
       "height": 384,
-      "mean_gray": 251.0,
-      "phash": "9c8e833073a3f8b9",
-      "sha256": "5ca8d83556aa4d2ea75b640cd156b2bbd8cd7f56a504d4db827dc04889a6e045",
-      "width": 1840
+      "mean_gray": 249.3,
+      "phash": "eca2738859233cbd",
+      "sha256": "a6597dcb58eff2494581b0724cc8e0c3a6ac29b1b098e04d78981ad2e0e66f75",
+      "width": 1280
     },
     "widgets/gui_download_manager.png": {
       "height": 1344,
-      "mean_gray": 251.9,
-      "phash": "d8883c3c7c787879",
-      "sha256": "5df24386975731fc248f76ba0209155d658750e7d4bcf2198514db1a663d9714",
+      "mean_gray": 250.6,
+      "phash": "092b7b7a78387839",
+      "sha256": "9c16d002451ff0a88e7cb9336c7174844878eab8f9f231b69658ee8ec7fe5847",
       "width": 1560
     },
     "widgets/gui_event_dispatch.png": {
-      "height": 624,
-      "mean_gray": 253.4,
-      "phash": "f83a3f3a3ca8b0a1",
-      "sha256": "b2825a5146261ddc100a70cbb50b78a9683dd41c4d674b574c960d8535923735",
+      "height": 744,
+      "mean_gray": 252.8,
+      "phash": "7c3e3f383ca898a1",
+      "sha256": "768ba0ddb69e79e945748c16617eec31654be68c798e649225f214f43b73ae94",
       "width": 1240
     },
     "widgets/gui_folder_watcher.png": {
       "height": 984,
-      "mean_gray": 252.4,
-      "phash": "7fbcfc3bd8206081",
-      "sha256": "33a51af3ee19fa0661856e520744298852e4ef4924e79ea0853ec27cd3c64446",
+      "mean_gray": 251.5,
+      "phash": "7f6cfb6cb3209101",
+      "sha256": "d4171257371b5eb03632789803acc53a789e813226deac80d11ce6f89ca3959e",
       "width": 1440
     },
     "widgets/gui_form_validation.png": {
       "height": 744,
-      "mean_gray": 246.1,
-      "phash": "4f89bdae3f998081",
-      "sha256": "d5409f245f61bbdf124c792196f3af80dcb3e56e8840824cede3dc07147b0967",
+      "mean_gray": 247.0,
+      "phash": "798bbdb83f0f8081",
+      "sha256": "3c34da2d1e4d6fc28d306f7bce1b4fbd5012c493c69dc00a5b4f0c3e2d8c05d9",
       "width": 960
     },
     "widgets/gui_keyboard.png": {
       "height": 1664,
       "mean_gray": 249.5,
-      "phash": "89b05bb976d86389",
-      "sha256": "88b957f8a925b093c8118fe71ddb12d2cbdf85f097774dab6b81961c0add33aa",
+      "phash": "89b05bb976d87189",
+      "sha256": "3a1b6ffd835602fa8e0e315ca1085ecdc2ca94a652476101bda97510310932bc",
       "width": 2360
     },
     "widgets/gui_menu_example.png": {
-      "height": 604,
-      "mean_gray": 249.1,
-      "phash": "f83838a81f1bf8e1",
-      "sha256": "1bca92a1eb008829ddc8857c9582fb95107385bf0b6fac54e7cb875e02b3fe5f",
+      "height": 704,
+      "mean_gray": 246.9,
+      "phash": "7c38bc291f29d0f1",
+      "sha256": "b1a7ae9c611a161e11162d88001b444921361c09ba550afff5b2677ee985ced0",
       "width": 1080
     },
     "widgets/gui_multi_select_dropdown.png": {
@@ -479,30 +479,30 @@
     },
     "widgets/gui_multi_state_tabs.png": {
       "height": 744,
-      "mean_gray": 244.0,
-      "phash": "2928212367affc9d",
-      "sha256": "5fa1060b80395e021f2fb6e6fcc09d3050a0ec2da44b7feaef3bcf6661da090d",
+      "mean_gray": 243.6,
+      "phash": "09286123670ffcfd",
+      "sha256": "94620f5abd373f95ad436cc5639ca9cc2661cfa99b659da77b851c28f8d4ee9b",
       "width": 1120
     },
     "widgets/gui_multi_widget.png": {
       "height": 904,
-      "mean_gray": 253.0,
-      "phash": "3e28ffff78a84001",
-      "sha256": "6d1f9b32c9d1f0534d9a868af2bf30bf416de9cc17ac08e8e10f20fecca121c5",
+      "mean_gray": 252.7,
+      "phash": "19befdf8f900f001",
+      "sha256": "37c8655671033a8a319c8947304bf3835a51fff47f86a50b686cf6f9dd503779",
       "width": 1280
     },
     "widgets/gui_process_monitor.png": {
-      "height": 1144,
-      "mean_gray": 248.6,
-      "phash": "0303f1f087077cfd",
-      "sha256": "ab421f604be2874df6f235ea1ccef9f22b23b5aa0d5d3d15f91a700c4f24242c",
+      "height": 1344,
+      "mean_gray": 248.2,
+      "phash": "81f90703f886d6f9",
+      "sha256": "68407ff27270bb6d3d10adc055dbfd90c0d09a956e2ad29c85f24b2e53274bba",
       "width": 1360
     },
     "widgets/gui_socket_chat.png": {
       "height": 1264,
-      "mean_gray": 252.2,
-      "phash": "9fa3f0abe0e0f061",
-      "sha256": "bcab9ec5c2fe65b0c818c8c636ec78ead256918b99ff68cf937e42d0a1b87cab",
+      "mean_gray": 251.9,
+      "phash": "bb90bba0f920fd21",
+      "sha256": "9a456c2d4d3e70ef04f42cd3017b3e0423e334c33d029618c76692fc238dd447",
       "width": 1440
     },
     "widgets/gui_spin_control.png": {
@@ -514,23 +514,23 @@
     },
     "widgets/gui_spreadsheet.png": {
       "height": 904,
-      "mean_gray": 246.4,
-      "phash": "c10361f9bdbc62e1",
-      "sha256": "a9a4ccb970f29584df12116721e854feef6396767825d42f5b4625ffbcba2e96",
+      "mean_gray": 246.1,
+      "phash": "e103e1f93bac56c1",
+      "sha256": "1477ca85bf26ae97eed3cf7975d5c711ac87221724196891d0c00728c978e7e3",
       "width": 1440
     },
     "widgets/gui_taborder.png": {
       "height": 1224,
-      "mean_gray": 249.3,
-      "phash": "930fc18e6cc13c7d",
-      "sha256": "7c5e3e5cb6625da1dfd946bea4bff67f0ffc6c62ed74007374c0bb4522a74ec0",
+      "mean_gray": 249.2,
+      "phash": "11e9fd0d3cec06e1",
+      "sha256": "05f9e75538eeee1c35e45e641e8d51d5313e45eddb7b2b326e66743d2a0b6123",
       "width": 1560
     },
     "widgets/gui_tray_icon.png": {
       "height": 704,
-      "mean_gray": 233.5,
-      "phash": "b626330303ecccfd",
-      "sha256": "f316c964feb593c10d3dd93bea2e0e6fbf528f8bcfe4a118cd4b7bffebff0f64",
+      "mean_gray": 222.6,
+      "phash": "b5a1a1a18b0bf4f5",
+      "sha256": "228d07fd2208c4b8a87f82e086cbf49a0c73f3587dd817996912262fac978678",
       "width": 1120
     },
     "widgets/gui_widget_alert_dialog.png": {
@@ -542,30 +542,30 @@
     },
     "widgets/gui_widget_background_colors.png": {
       "height": 824,
-      "mean_gray": 113.9,
-      "phash": "a15d295d5d095da9",
-      "sha256": "7f1886f98865a13b4074f3a22d5466ade17da06f58ac1d5d1deb1dde30a315b2",
+      "mean_gray": 108.9,
+      "phash": "8979e1397d0d5d03",
+      "sha256": "36f70d0e52bdaba8ac2dda6c78dba4903c3f9e09963274be04d5fd412d08f587",
       "width": 840
     },
     "widgets/gui_widget_button.png": {
       "height": 344,
       "mean_gray": 250.7,
       "phash": "dba8f8a80e0cfca9",
-      "sha256": "0e8acb7873248fd6111a352341e3e605be6915c97f73a78d3ca5f79cbf5f0379",
+      "sha256": "01dcf13a6702c2f12710b2c0c168890057784edbc99e8a6db7991b02d40cbabd",
       "width": 720
     },
     "widgets/gui_widget_calendar.png": {
-      "height": 704,
-      "mean_gray": 250.0,
-      "phash": "f00ceee01c2ee739",
-      "sha256": "803dd69eb7bc8cbaebc26f21d1906c825535f0f12f2b19a1f6369be5914d1a98",
-      "width": 800
+      "height": 624,
+      "mean_gray": 247.3,
+      "phash": "fca0fc8e3c23268d",
+      "sha256": "6e7a6bdb96cb605a7aa55d54eb4f71b5393822388d323315fb17ffd29016fc00",
+      "width": 680
     },
     "widgets/gui_widget_checkbox.png": {
       "height": 344,
       "mean_gray": 250.2,
       "phash": "dba8f8aa8eae3421",
-      "sha256": "c73fe859591a70494147f089a111ed8b9b3ea3fce9d8ca5c280d731f0784d708",
+      "sha256": "86d24d83d54854fbdfb97ddc280a1a711299309f73a769e882247dca24163c01",
       "width": 720
     },
     "widgets/gui_widget_color_dialog.png": {
@@ -577,107 +577,107 @@
     },
     "widgets/gui_widget_combo_box.png": {
       "height": 344,
-      "mean_gray": 247.7,
-      "phash": "fba0f02a0f0ef4a5",
-      "sha256": "24a5380d1346ce155253476c04baa39e761f826e8c08249435d148f997a9930d",
+      "mean_gray": 246.9,
+      "phash": "fbe0f02a0f0ef4a1",
+      "sha256": "b7ec26b6aa8984b72e5e06cd451d2df50a3ccb101d095f0c9b417ba4c38f7fee",
       "width": 720
     },
     "widgets/gui_widget_container.png": {
       "height": 464,
       "mean_gray": 252.3,
       "phash": "ffacf5acdc084809",
-      "sha256": "114742a9147aeb4ffda6976a73fc8a5582dfb933f083ef5cf05bb42fbd4d9b47",
+      "sha256": "fa399efc11b186997c98fd946f5b327d314422fbee823dea75d35d6324e8ad49",
       "width": 960
     },
     "widgets/gui_widget_container_directions.png": {
       "height": 784,
-      "mean_gray": 252.0,
-      "phash": "bdacbca9cc884cc9",
-      "sha256": "e567d6f42944e230b16336f0733c46d7efb58069160b84ee8882acaabb66556d",
-      "width": 1080
+      "mean_gray": 252.8,
+      "phash": "ede8fdac1c189891",
+      "sha256": "2e5c53f50e8853f46e8d94e7f71e77ccec4ff885f5c6afa8612e3695d695b148",
+      "width": 1240
     },
     "widgets/gui_widget_container_scroll.png": {
       "height": 1024,
-      "mean_gray": 253.9,
-      "phash": "fcb8783878387839",
-      "sha256": "df6652b7590a701b2c981882deafec758fbf2a0548e96019a4df492b78cd42b5",
+      "mean_gray": 252.2,
+      "phash": "e1831b1f1e38f0f1",
+      "sha256": "24d41266ecd1a846b340c55be883e4cdcc23cb2dcbbd6317d108e74f8117a5f4",
       "width": 1400
     },
     "widgets/gui_widget_data_grid.png": {
-      "height": 1144,
-      "mean_gray": 248.1,
-      "phash": "7b5b4b0b0b3434b5",
-      "sha256": "7f0a74547bf3e87e1a1b2e4f0255314a5f0f176d0b7441bc9ed173ccf23f4e01",
+      "height": 944,
+      "mean_gray": 250.3,
+      "phash": "b7b2703a0b0bf0f1",
+      "sha256": "1d19afba00c1aa71d5f21b2325c38d9b946203e3c797db10790b7475c94123af",
       "width": 1720
     },
     "widgets/gui_widget_data_list.png": {
       "height": 624,
       "mean_gray": 252.7,
       "phash": "fca8fcbefc888081",
-      "sha256": "a3ba153a8f0575c3ade9db2237513e0726176e8d956405c117871cc788c39d2d",
+      "sha256": "6ff3941c2a41aa7165107120ba2be405e1d030ddf518e64520ce8c798b1fc2ff",
       "width": 960
     },
     "widgets/gui_widget_date_picker.png": {
       "height": 344,
-      "mean_gray": 248.8,
-      "phash": "73a8e8a87726aca9",
-      "sha256": "411bc7b4da635faf5a90b9a6fee7cafe381bb160aab9efba06505afbeeeccd6d",
+      "mean_gray": 248.9,
+      "phash": "d82bdc2abca06ea5",
+      "sha256": "e39b4af793692c4f2ba05c470adf0909bd24b6fa6beab82ee435a3bfd28a5ced",
       "width": 720
     },
     "widgets/gui_widget_file_chooser_dialog.png": {
       "height": 344,
-      "mean_gray": 248.5,
-      "phash": "e3a8bca8d382dc8d",
-      "sha256": "47878fdd0044301e852dd79c76ed95d2bd58dfcb1683bcf4f8f1a5e90f531452",
+      "mean_gray": 247.7,
+      "phash": "bbaaeea8b1a0d485",
+      "sha256": "b2e9d61b2c0e7b7cabef0cb04691ca4eb4fd4282a9701aa87808359bbebc5a3c",
       "width": 720
     },
     "widgets/gui_widget_font_dialog.png": {
       "height": 504,
-      "mean_gray": 250.4,
-      "phash": "7ea8cc8267227cad",
-      "sha256": "adb99e3f70be238ec1091b7981f7d39bbd2d3474ba17ce9c314a1b5325a8a7e6",
+      "mean_gray": 249.7,
+      "phash": "66a8b8a9332a6ced",
+      "sha256": "44e022bee062760dc82979816a424c5f4db1f6fd3444d2b6444797dae1babaf4",
       "width": 840
     },
     "widgets/gui_widget_group_box.png": {
       "height": 504,
       "mean_gray": 247.0,
       "phash": "c6287c284e89ecfd",
-      "sha256": "5b862d9011efeb367408cee39c46b38d0cf3a9bd66bd6392c76f3e9a5963b64f",
+      "sha256": "009a0410435800a65837fcad3c5cd0d1cfea8e10eeed15df79571edd266ba8c9",
       "width": 840
     },
     "widgets/gui_widget_image.png": {
       "height": 584,
       "mean_gray": 173.7,
-      "phash": "2ba6cb4ba42b54d5",
-      "sha256": "4c4c3416cce5e71387463baa99837c22b45acf4fcb75d7808bc528f4de5f835a",
+      "phash": "03962929f4837cfd",
+      "sha256": "70628d14dde92fde9d1c9419695966127329fa804944ef556b9e7e0f6bc41234",
       "width": 760
     },
     "widgets/gui_widget_label.png": {
       "height": 344,
       "mean_gray": 250.8,
       "phash": "fba8f88ace886c29",
-      "sha256": "32fdc9934ed10dcf9f48da948b31b5952034db0fcf12ffda141f96859b0e7a3f",
+      "sha256": "96303c11aecf831a69ffd4192b2420a71aaf22d628dffdf24289517654fbfacd",
       "width": 720
     },
     "widgets/gui_widget_link_label.png": {
       "height": 344,
       "mean_gray": 250.4,
       "phash": "fba8f8a286a43ca9",
-      "sha256": "c9c7227eb18dcb9a91397d7a5bb8eb3bcc7887569eaf07927b8286ba27ce9cf2",
+      "sha256": "3e90a92ceb155b8f81ae952d4698919319bc255ced90f439585491c60faaf8a9",
       "width": 720
     },
     "widgets/gui_widget_list_view.png": {
       "height": 624,
       "mean_gray": 241.9,
-      "phash": "dd89dd89dd888c89",
-      "sha256": "9b07f2ba05d5a53debebd8a0df8cf9d9255f071da3e1bc8ce71c15622f7b8481",
+      "phash": "dd899d89dd88cc89",
+      "sha256": "0bb1eca779ad233461453172cb568a938cd75c0f2f609978e14410db0d8f6704",
       "width": 960
     },
     "widgets/gui_widget_metal_canvas.png": {
       "height": 1344,
-      "mean_gray": 51.6,
-      "phash": "b96d659999654199",
-      "sha256": "12b4ce8e3c577b79a4f640bb3c7799debbee80b1c23b3949dbbbc67dab330d99",
+      "mean_gray": 51.8,
+      "phash": "9965659999656599",
+      "sha256": "dab135638fdd8de374bb9ce3455bb57e66178289bcf06069748d5257c8d187bd",
       "width": 1920
     },
     "widgets/gui_widget_multi_select.png": {
@@ -689,97 +689,97 @@
     },
     "widgets/gui_widget_progress_bar.png": {
       "height": 344,
-      "mean_gray": 251.2,
-      "phash": "dbaafca83c282c2d",
-      "sha256": "ca9bb2ae4dce774cfbc715f3964409202644c7a8889a910d9d36e43ec2e312a1",
+      "mean_gray": 250.9,
+      "phash": "fbaafca82c282c2d",
+      "sha256": "2fd3a1a616d6668205f45233921720935a63cd132a1d5d8cc9c4079ddae95e98",
       "width": 800
     },
     "widgets/gui_widget_radio_button.png": {
-      "height": 344,
-      "mean_gray": 250.0,
-      "phash": "fba8f8aa8686b4a1",
-      "sha256": "a09d9f72911fc9c8003ef456620ba8fac0fcd15b01a0cd0a65fdc2725a5439d1",
+      "height": 424,
+      "mean_gray": 250.1,
+      "phash": "f0a0bea8be0eb4e1",
+      "sha256": "b74b8731655ce4e5870900d0856f82bc958bea6f1294ae839e6911664cad0bed",
       "width": 720
     },
     "widgets/gui_widget_separator.png": {
       "height": 384,
-      "mean_gray": 251.5,
-      "phash": "b3a2fc286c2ceca5",
-      "sha256": "9dd5d13897705f5fc611476bc74d93be83c06b4e97d8e7ecc165b6ed6e13f9e7",
+      "mean_gray": 251.4,
+      "phash": "fba0e0a87e2ceca1",
+      "sha256": "24b71da17064b403ebf3b6edba8d65618abccc2cba2bd82ecb95f0ab6c4d2787",
       "width": 800
     },
     "widgets/gui_widget_slider.png": {
       "height": 384,
-      "mean_gray": 251.2,
-      "phash": "f1a8fc0a0f88ece9",
-      "sha256": "b051117fd5bef66ea24a5cf97c9e8d88c7e629af8c637692d81c58ff5b70309f",
+      "mean_gray": 250.5,
+      "phash": "f8a8fc8a8f887c29",
+      "sha256": "c4c55be9bd152fe33cd9c0ded901258faddd29d631e223360045b73996f38e0a",
       "width": 800
     },
     "widgets/gui_widget_spin_box.png": {
       "height": 344,
       "mean_gray": 250.2,
       "phash": "fba878aa862c7c29",
-      "sha256": "73a7f63740b0c8943ce17ce47fa355b6d6d5bd62667f7ce61f97d49e6d67ebdf",
+      "sha256": "6afe8f8199ed9c1e55a667079c5de0e9a6b71f154442dd57d6ae855bb7149255",
       "width": 720
     },
     "widgets/gui_widget_split_pane.png": {
       "height": 624,
       "mean_gray": 243.8,
       "phash": "dd89dd88ec286ca9",
-      "sha256": "984e2a35f56f77c6024928dd7d69d2b6970e3ff00d648fabcad64f5be0a64f0e",
+      "sha256": "2328b4f470bb296cd21aadfc3b2090f9cb152d9fa7ea11e05c850b351e3bc636",
       "width": 960
     },
     "widgets/gui_widget_tabs.png": {
       "height": 664,
       "mean_gray": 246.1,
       "phash": "f8b898091c29ecfd",
-      "sha256": "e7c23aea0ece980ac48c6d0b6f42ebb8a1207063650a4f152865afaab0ca5b55",
+      "sha256": "9238594b2365505f679e223980c01a7cb5b2c672f8b2909a8ceb8c26603cd3d5",
       "width": 1040
     },
     "widgets/gui_widget_text_area.png": {
       "height": 664,
       "mean_gray": 252.7,
-      "phash": "8f0e1f0e9ca8f8a9",
-      "sha256": "69158cc0f5a3dd0d42cb5310c316c84e026d3876ea4657882fd11df9ba6d564d",
+      "phash": "8c8e1f8e9ca8f8a9",
+      "sha256": "17032e6eab3424dc9afcd47006927ca2583994e0770e9c10f1d0b46ce1c2d3bb",
       "width": 1040
     },
     "widgets/gui_widget_text_input.png": {
       "height": 1264,
-      "mean_gray": 250.4,
-      "phash": "f433702363a8d8f9",
-      "sha256": "55e5a081b6f8f27b17a9604e9a7139a501f56f9a9fdec18a1a3f1c636fc72897",
+      "mean_gray": 250.0,
+      "phash": "f0b1712363e0d8f9",
+      "sha256": "46b2b274a258c7bc15000ccca06f7d2a210a5af4f167d724689ba1949a340041",
       "width": 1520
     },
     "widgets/gui_widget_theme.png": {
       "height": 1024,
-      "mean_gray": 42.2,
-      "phash": "030eeef8fcab0607",
-      "sha256": "d0fedb1f7eb041a20f5ac0e2aeec2c700414bb91a3ce43d3841434ec90e1e0c3",
+      "mean_gray": 41.9,
+      "phash": "030ef3fcf80b8707",
+      "sha256": "70cccaa466491ee092bb44919d00060b7f2754baefa9450db2167b0a3fdaee83",
       "width": 960
     },
     "widgets/gui_widget_toolbar.png": {
       "height": 572,
       "mean_gray": 250.0,
       "phash": "63236ca893b39ccd",
-      "sha256": "4a92a9442c4e7eb9af5993aa1f1f84da7a5592dc6f62c1a159206f89271b0168",
+      "sha256": "eb74f8babe3a76de58c103cbf865ecff8b0ab08c81b56b0c45256016f059c5e5",
       "width": 1560
     },
     "widgets/gui_widget_tree_view.png": {
       "height": 624,
       "mean_gray": 252.8,
       "phash": "fcacfe0cdc88c889",
-      "sha256": "8e77118b14a47e23db0b1705b936f479ed8748fcec0065b981f1862b33522936",
+      "sha256": "dd13b3384124c551ba751a82fa25ab8cccf53c015296b7420687bc7bba2f54da",
       "width": 960
     },
     "widgets/gui_widget_window.png": {
-      "height": 424,
-      "mean_gray": 249.9,
-      "phash": "f8a8ec236728dc8d",
-      "sha256": "d001aadec464b74ea9caf742d5377ff78d2c722cdbe381636d31b9abe701cb7f",
-      "width": 840
+      "height": 1264,
+      "mean_gray": 254.1,
+      "phash": "f8b8f0e0f0e0f0f1",
+      "sha256": "a7c13c80a7ceec55730edbeb52cb5a65f93415c527c3cce3eedc701508f80a4e",
+      "width": 1600
     }
   },
-  "generated": "2026-11-14T20:26:31Z",
+  "generated": "2026-11-18T06:31:04Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",

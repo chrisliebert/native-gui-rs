@@ -146,41 +146,31 @@ vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
     float cx = cos(pitch);
     float sx = sin(pitch);
 
-    // Metal column-major float3x3 matching Win32/GTK transform:
-    // x1 = x * cy + z * sy
-    // z1 = -x * sy + z * cy
-    // y2 = y * cx - z1 * sx = (sx * sy) * x + cx * y - (sx * cy) * z
-    // z2 = y * sx + z1 * cx = (-cx * sy) * x + sx * y + (cx * cy) * z
-    float3x3 rot = float3x3(
-        float3(cy, sx * sy, -cx * sy),
-        float3(0.0, cx, sx),
-        float3(sy, -sx * cy, cx * cy)
-    );
-
     float3 in_pos = float3(vertices[vid].position);
     float3 in_col = float3(vertices[vid].color);
 
-    // Cross-platform standard comparison fixture matching Win32/GTK paint_demo_cube:
-    // Keep cube at unit scale (radius ~1.73) placed 4.0 units away, and match camera
-    // focal length (f = 0.63, wide-angle FOV ~115.6 deg) so the cube renders at the canonical
-    // ~124x124 px size with matching perspective foreshortening (B-1348 parity).
-    float3 world = rot * in_pos;
-    float3 view = world + float3(0.0, 0.0, -4.0);
+    // Cross-platform standard comparison fixture matching Win32/GTK/Web paint_demo_cube:
+    // x1 = x * cy + z * sy
+    // z1 = -x * sy + z * cy
+    // y2 = y * cx - z1 * sx
+    // z2 = y * sx + z1 * cx
+    float x1 = in_pos.x * cy + in_pos.z * sy;
+    float z1 = -in_pos.x * sy + in_pos.z * cy;
+    float y2 = in_pos.y * cx - z1 * sx;
+    float z2 = in_pos.y * sx + z1 * cx;
 
-    float fov = 115.6 * 3.14159265358979323846 / 180.0;
-    float f = 1.0 / tan(fov * 0.5);
-    float near = 0.1;
-    float far = 20.0;
-
-    float4x4 proj = float4x4(
-        float4(f / aspect, 0.0, 0.0, 0.0),
-        float4(0.0, f, 0.0, 0.0),
-        float4(0.0, 0.0, far / (near - far), -1.0),
-        float4(0.0, 0.0, (near * far) / (near - far), 0.0)
-    );
+    // Projected coordinates in NDC matching (min(w,h) * 0.28) / (z2 + 4.0):
+    // scale = (min(w,h) * 0.28) / (z2 + 4.0)
+    // ndc_x = (x1 * scale) / (w * 0.5) = (0.56 / aspect) * x1 / (z2 + 4.0)
+    // ndc_y = (y2 * scale) / (h * 0.5) - 0.04 = (0.56 * y2) / (z2 + 4.0) - 0.04
+    float clip_w = z2 + 4.0;
+    float clip_x = (0.56 / aspect) * x1;
+    float clip_y = 0.56 * y2 - 0.04 * clip_w;
+    // Map z2 to Metal [0, 1] depth range with reverse depth so closer faces (larger z2) pass Less:
+    float clip_z = -0.3 * z2 + 1.2;
 
     VertexOut out;
-    out.position = proj * float4(view, 1.0);
+    out.position = float4(clip_x, clip_y, clip_z, clip_w);
     out.color = float4(in_col, 1.0);
     return out;
 }
