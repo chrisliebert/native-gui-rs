@@ -2,6 +2,7 @@
 
 use native_gui_core::Color;
 
+use crate::cjk_glyphs::{cjk_glyph, CJK_GLYPH_WIDTH};
 use crate::font::{glyph, GLYPH_HEIGHT, GLYPH_WIDTH};
 
 /// Width of one character cell in snapshot pixels.
@@ -225,7 +226,28 @@ impl CellGrid {
                 } else {
                     cell.style.fg
                 };
-                let bits = glyph(cell.ch);
+                // CJK and kana use the generated one-cell table (B-1557);
+                // everything else uses the 5x7 font.
+                if let Some(rows) = cjk_glyph(cell.ch) {
+                    for (gy, row_bits) in rows.iter().enumerate() {
+                        for gx in 0..CJK_GLYPH_WIDTH {
+                            if row_bits & (1 << (CJK_GLYPH_WIDTH - 1 - gx)) != 0 {
+                                set_pixel(
+                                    &mut bytes,
+                                    width,
+                                    origin_x + gx as u32,
+                                    origin_y + gy as u32 + 2,
+                                    fg,
+                                );
+                            }
+                        }
+                    }
+                }
+                let bits = if cjk_glyph(cell.ch).is_some() {
+                    [0; GLYPH_HEIGHT]
+                } else {
+                    glyph(cell.ch)
+                };
                 for (gy, row_bits) in bits.iter().enumerate() {
                     for gx in 0..GLYPH_WIDTH {
                         if row_bits & (1 << (GLYPH_WIDTH - 1 - gx)) != 0 {

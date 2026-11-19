@@ -4,7 +4,7 @@
 use native_gui_core::{Color, LabelAlignment, WidgetSpec};
 
 use crate::grid::CellStyle;
-use crate::render::{aligned_col, wrap_lines, Painter, Rect};
+use crate::render::{aligned_col, fit, wrap_lines, Painter, Rect};
 
 const BUTTON_FG: Color = Color::rgb(0xf5, 0xf8, 0xff);
 const BUTTON_BG: Color = Color::rgb(0x2b, 0x3d, 0x57);
@@ -12,6 +12,23 @@ const PLACEHOLDER_FG: Color = Color::rgb(0xc9, 0xa2, 0x27);
 
 /// Draws a `Container`: optional background, then its flow children.
 pub(crate) fn draw_container(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
+    // A childless, colored container only a few pixels tall is a divider
+    // rule. Filling a whole 16 px cell row with it painted a thick empty
+    // bar (example browser's orange rule), so draw it as a one-pixel line
+    // over whatever the parent already painted (B-1560).
+    if let (Some(color), Some((_, height))) = (spec.background_color, spec.size) {
+        if height <= 8 && painter.children_of(spec.id).is_empty() {
+            for col in rect.col..rect.right() {
+                let bg = painter
+                    .grid
+                    .cell(rect.row, col)
+                    .map_or(CellStyle::DEFAULT.bg, |cell| cell.style.bg);
+                let style = CellStyle::new(color, bg).with_underline(true);
+                painter.grid.put(rect.row, col, ' ', style);
+            }
+            return;
+        }
+    }
     if spec.background_color.is_some() {
         painter.fill(rect, painter.style_for(spec));
     }
@@ -31,8 +48,16 @@ pub(crate) fn draw_label(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
     let lines = wrap_lines(text, rect.width, spec.label_wrap);
     for (offset, line) in lines.iter().take(rect.height).enumerate() {
         let row = rect.row + offset;
-        let col = aligned_col(rect, line, spec.label_alignment);
-        write_clipped(painter, row, col, line, style, rect);
+        // A line wider than its cell box ends in ".." plus one blank cell
+        // instead of running straight into the next widget's text, which
+        // printed SQLite Explorer's header as "READ-ONLY DATADB:" (B-1558).
+        let line = if line.chars().count() > rect.width && rect.width > 3 {
+            fit(line, rect.width - 1)
+        } else {
+            line.clone()
+        };
+        let col = aligned_col(rect, &line, spec.label_alignment);
+        write_clipped(painter, row, col, &line, style, rect);
     }
 }
 
