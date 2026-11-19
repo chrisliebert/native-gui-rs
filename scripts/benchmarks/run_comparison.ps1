@@ -391,6 +391,7 @@ function Measure-WorkingSet {
     $proc.Refresh()
     $working = $proc.WorkingSet64
     $peak = $proc.PeakWorkingSet64
+    $private = $proc.PrivateMemorySize64
     $tree = $null
     $children = 0
     if ($TreeWorkingSet) {
@@ -407,7 +408,7 @@ function Measure-WorkingSet {
         $tree = $working + $descendantBytes
     }
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-    return [pscustomobject]@{ working_set_bytes = $working; peak_working_set_bytes = $peak; tree_working_set_bytes = $tree; child_count = $children }
+    return [pscustomobject]@{ working_set_bytes = $working; peak_working_set_bytes = $peak; private_bytes = $private; tree_working_set_bytes = $tree; child_count = $children }
 }
 
 # --- Targets ----------------------------------------------------------------
