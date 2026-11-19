@@ -440,7 +440,10 @@ if ($timingJobs.Count -gt 0) {
 }
 
 $hostSpecs = $null
-if ($isWindowsHost) { $hostSpecs = Get-HostSpecs }
+if ($isWindowsHost) {
+    $hostSpecs = Get-HostSpecs
+    $hostSpecs | Add-Member -NotePropertyName fine_print -NotePropertyValue (Format-HostFinePrint $hostSpecs) -Force
+}
 foreach ($r in $results) { $r | Add-Member -NotePropertyName host -NotePropertyValue $hostSpecs -Force }
 
 # --- Webview comparator cells (B-357) --------------------------------------

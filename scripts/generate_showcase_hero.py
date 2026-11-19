@@ -70,16 +70,51 @@ def benchmark_badge_text(path: Path = COMPARISON_JSON) -> str:
     The badge used to hard-code "~16 MB RSS" and "~0.9 MB Binary", which drifted
     from the published comparison. Values use MiB like docs/benchmarks/comparison.md.
     """
-    rows = json.loads(path.read_text(encoding="utf-8"))
+    rows = json.loads(path.read_text(encoding="utf-8-sig"))
     row = next(r for r in rows if r.get("name") == "native-gui")
     mib = 1024 * 1024
     size = row["size"] / mib
     ws = row["ws"]["working_set_bytes"] / mib
     ttw = row["ttw"]["median_ms"]
+    ttw_text = f"{ttw:.1f}" if ttw < 100 else f"{ttw:.0f}"
     return (
         f"{size:.2f} MiB binary  ·  {ws:.1f} MiB working set  ·  "
-        f"{ttw:.0f} ms to first window  ·  Deterministic headless Mock"
+        f"{ttw_text} ms to first window  ·  Deterministic headless Mock"
     )
+
+
+def benchmark_fine_print(path: Path = COMPARISON_JSON) -> str | None:
+    """Two short spec lines (hardware, then OS) for the machine the badge numbers were measured on.
+
+    Built from the `host` object run_comparison.ps1 writes into each row, so
+    the card never states a spec that was not read from the benchmark host.
+    """
+    rows = json.loads(path.read_text(encoding="utf-8-sig"))
+    row = next(r for r in rows if r.get("name") == "native-gui")
+    host = row.get("host")
+    if not host:
+        return None
+    cpu = host["cpu"].replace("(R)", "").replace("(TM)", "")
+    cpu = cpu.replace("12th Gen ", "").replace("13th Gen ", "").replace("14th Gen ", "")
+    parts = [f"{' '.join(cpu.split())} ({host['cores']}C/{host['threads']}T)"]
+    ram = f"{round(host['ram_bytes'] / 1024**3)} GB"
+    if host.get("ram_type") and host.get("ram_mts"):
+        ram += f" {host['ram_type']}-{host['ram_mts']}"
+    parts.append(ram)
+    if host.get("gpu"):
+        parts.append(host["gpu"].replace("NVIDIA ", ""))
+    disk = host.get("os_disk")
+    if disk:
+        kind = "NVMe" if disk.get("bus") == "NVMe" else (disk.get("media") or disk.get("bus"))
+        model = disk["model"].removeprefix("NVMe ")
+        parts.append(f"OS drive {model} ({kind})")
+    parts.append(f"{host['os'].removeprefix('Microsoft ')} {host['os_display_version']} build {host['os_build']}")
+    if host.get("power_plan"):
+        parts.append(f"{host['power_plan']} power plan")
+    parts.append(f"measured {host['run_date']}")
+    hardware = parts[:4]
+    system = parts[4:]
+    return "Measured on " + "  ·  ".join(hardware) + "\n" + "  ·  ".join(system)
 
 
 def build_hero_showcase(
@@ -276,11 +311,20 @@ def build_hero_showcase(
         draw.text((px + (panel_w - fw) // 2, foot_y), foot_text, fill=COLOR_TEXT_MUTED, font=font_panel_foot)
 
     # 5. Bottom feature pill
-    bottom_y = CANVAS_HEIGHT - 44
+    fine = benchmark_fine_print()
+    bottom_y = CANVAS_HEIGHT - (62 if fine else 44)
     b_text = benchmark_badge_text()
     b_bbox = draw.textbbox((0, 0), b_text, font=font_bottom_pill)
     bw = b_bbox[2] - b_bbox[0]
     draw.text(((CANVAS_WIDTH - bw) // 2, bottom_y), b_text, fill=COLOR_EMERALD, font=font_bottom_pill)
+
+    # Fine print: the machine the badge numbers came from.
+    if fine:
+        font_fine = load_font(12)
+        for i, line in enumerate(fine.split("\n")):
+            f_bbox = draw.textbbox((0, 0), line, font=font_fine)
+            fw = f_bbox[2] - f_bbox[0]
+            draw.text(((CANVAS_WIDTH - fw) // 2, CANVAS_HEIGHT - 38 + i * 16), line, fill=COLOR_TEXT_SECONDARY, font=font_fine)
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     canvas.save(output_path, "PNG", optimize=True)
