@@ -1390,6 +1390,9 @@ pub struct Win32Backend {
     container_gaps: HashMap<WidgetId, i32>,
     /// `set_container_scroll` axes `(vertical, horizontal)` per container.
     container_scrolls: HashMap<WidgetId, (bool, bool)>,
+    /// Every container that asked to scroll on any axis; a vertical-only
+    /// container nested inside one keeps the shared layout.
+    scroll_requests: HashSet<WidgetId>,
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
     container_paddings: HashMap<WidgetId, i32>,
@@ -1701,6 +1704,7 @@ impl Win32Backend {
                 container_wraps: HashMap::new(),
                 container_gaps: HashMap::new(),
                 container_scrolls: HashMap::new(),
+                scroll_requests: HashSet::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
                 split_last_positions: HashMap::new(),
@@ -2328,6 +2332,59 @@ impl Win32Backend {
             return true;
         }
         matches!(kind, WidgetKind::Container)
+    }
+
+    /// Whether any ancestor of `widget_id` asked to scroll.
+    fn has_scrolling_ancestor(&self, widget_id: WidgetId) -> bool {
+        let mut current = self.widget_parents.get(&widget_id).copied();
+        let mut hops = 0;
+        while let Some(parent) = current {
+            if self.scroll_requests.contains(&parent) {
+                return true;
+            }
+            hops += 1;
+            if hops > 256 {
+                break;
+            }
+            current = self.widget_parents.get(&parent).copied();
+        }
+        false
+    }
+
+    /// Drops native scrolling from containers that ended up nested in a
+    /// scrolling ancestor (the ancestor asked later, or the container was
+    /// attached under it), restoring their plain frame.
+    fn demote_nested_scrolls(&mut self) {
+        let nested: Vec<WidgetId> = self
+            .container_scrolls
+            .keys()
+            .copied()
+            .filter(|&id| self.has_scrolling_ancestor(id))
+            .collect();
+        for id in nested {
+            self.container_scrolls.remove(&id);
+            let Some(hwnd) = self.widgets.get(&id).map(|widget| widget.hwnd) else {
+                continue;
+            };
+            // SAFETY: live container HWND on the UI thread; only the
+            // scroll-bar style bits change, then the frame is recalculated.
+            unsafe {
+                let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+                let next = style & !(WS_VSCROLL.0 | WS_HSCROLL.0);
+                if next != style {
+                    let _ = SetWindowLongW(hwnd, GWL_STYLE, next as i32);
+                    let _ = SetWindowPos(
+                        hwnd,
+                        Some(HWND(null_mut())),
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                    );
+                }
+            }
+        }
     }
 
     /// Natural size of a control: the kind's default size, grown to fit the
@@ -7847,6 +7904,11 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                 self.container_gaps.insert(spec.id, gap.max(0));
             }
             if spec.kind == WidgetKind::Container
+                && (spec.container_scroll_vertical || spec.container_scroll_horizontal)
+            {
+                self.scroll_requests.insert(spec.id);
+            }
+            if spec.kind == WidgetKind::Container
                 && spec.container_scroll_vertical
                 && !spec.container_scroll_horizontal
             {
@@ -11389,11 +11451,20 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         // a task column keep their natural height and a scroll bar appears.
         // Containers that also scroll horizontally keep the shared layout
         // (gui_wysiwyg_editor nests several and its panes vanished).
-        let (vertical, horizontal) = if vertical && !horizontal {
-            (true, false)
+        if vertical || horizontal {
+            self.scroll_requests.insert(widget_id);
         } else {
-            (false, false)
-        };
+            self.scroll_requests.remove(&widget_id);
+        }
+        // A vertical-only container nested in another scrolling container
+        // also keeps the shared layout: the WYSIWYG editor's left column
+        // sits inside its scrolling root and its panes vanished.
+        let (vertical, horizontal) =
+            if vertical && !horizontal && !self.has_scrolling_ancestor(widget_id) {
+                (true, false)
+            } else {
+                (false, false)
+            };
         if vertical {
             self.container_scrolls
                 .insert(widget_id, (vertical, horizontal));
@@ -11431,6 +11502,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                 dark::apply_scrollbars(hwnd, dark);
             }
         }
+        self.demote_nested_scrolls();
         self.reflow_from(widget_id)?;
         Ok(())
     }
@@ -11566,6 +11638,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             .entry(parent)
             .or_default()
             .retain(|id| *id != child);
+        if !self.container_scrolls.is_empty() && !self.scroll_requests.is_empty() {
+            self.demote_nested_scrolls();
+        }
         self.child_order.entry(parent).or_default().push(child);
         self.reflow_from(parent)?;
 
@@ -13149,7 +13224,7 @@ unsafe fn load_shell_stock_icon(
                     let raster = icon_to_rgba_drawn(large, source_extent);
                     let _ = DestroyIcon(large);
                     if let Ok((w, h, pixels)) = raster {
-                        if !is_flat_raster(&pixels) {
+                        if !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
                             from_file = Some(resample_rgba(w, h, &pixels, extent));
                             break;
                         }
@@ -13170,7 +13245,38 @@ unsafe fn load_shell_stock_icon(
             }
             let raster = icon_to_rgba_drawn(info.hIcon, size.pixels());
             let _ = DestroyIcon(info.hIcon);
-            raster?
+            let raster = raster?;
+            if is_mostly_black(&raster.2) {
+                // The large settings icon came out as an opaque black square
+                // on the hosted runner; try the other system-image-list
+                // rendition and resample it before settling for the tile.
+                let other = if variant == SHGSI_SMALLICON { SHGSI_LARGEICON } else { SHGSI_SMALLICON };
+                let mut alt = SHSTOCKICONINFO {
+                    cbSize: size_of::<SHSTOCKICONINFO>() as u32,
+                    ..Default::default()
+                };
+                if SHGetStockIconInfo(stock_id, SHGSI_ICON | other, &mut alt).is_ok() && !alt.hIcon.0.is_null() {
+                    let alt_extent = if other == SHGSI_SMALLICON { 16 } else { 32 };
+                    let alt_raster = icon_to_rgba_drawn(alt.hIcon, alt_extent);
+                    let _ = DestroyIcon(alt.hIcon);
+                    if let Ok((w, h, pixels)) = alt_raster {
+                        if !is_mostly_black(&pixels) && !is_flat_raster(&pixels) {
+                            let (width, height, pixels) = resample_rgba(w, h, &pixels, size.pixels());
+                            return Ok(StockIcon {
+                                role,
+                                size,
+                                mode,
+                                scale: 1,
+                                source: IconSource::Native,
+                                width,
+                                height,
+                                pixels,
+                            });
+                        }
+                    }
+                }
+            }
+            raster
         };
         Ok(StockIcon {
             role,
@@ -13225,6 +13331,20 @@ fn resample_rgba(width: u32, height: u32, pixels: &[u8], extent: u32) -> (u32, u
         }
     }
     (extent, extent, out)
+}
+
+/// Whether most of an RGBA raster is opaque near-black: the broken settings
+/// icon rendition, which is not a single flat color at every size.
+fn is_mostly_black(pixels: &[u8]) -> bool {
+    let total = pixels.len() / 4;
+    if total == 0 {
+        return true;
+    }
+    let dark = pixels
+        .chunks_exact(4)
+        .filter(|px| px[3] > 200 && px[0] < 24 && px[1] < 24 && px[2] < 24)
+        .count();
+    dark * 10 >= total * 7
 }
 
 /// Whether an RGBA raster is one opaque color everywhere (a broken icon
