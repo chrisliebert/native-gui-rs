@@ -8,6 +8,7 @@ of Native GUI in under 10 seconds.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -58,6 +59,27 @@ def load_font(size: int, bold: bool = False) -> ImageFont.ImageFont:
                 continue
 
     return ImageFont.load_default()
+
+
+COMPARISON_JSON = Path(__file__).resolve().parent.parent / "docs/benchmarks/comparison.json"
+
+
+def benchmark_badge_text(path: Path = COMPARISON_JSON) -> str:
+    """Badge numbers come from the measured native-gui row in comparison.json.
+
+    The badge used to hard-code "~16 MB RSS" and "~0.9 MB Binary", which drifted
+    from the published comparison. Values use MiB like docs/benchmarks/comparison.md.
+    """
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in rows if r.get("name") == "native-gui")
+    mib = 1024 * 1024
+    size = row["size"] / mib
+    ws = row["ws"]["working_set_bytes"] / mib
+    ttw = row["ttw"]["median_ms"]
+    return (
+        f"{size:.2f} MiB binary  ·  {ws:.1f} MiB working set  ·  "
+        f"{ttw:.0f} ms to first window  ·  Deterministic headless Mock"
+    )
 
 
 def build_hero_showcase(
@@ -142,7 +164,7 @@ def build_hero_showcase(
             "pill": "Win32 Direct FFI",
             "color": COLOR_CYAN,
             "path": win_path,
-            "footer": "user32.dll / comctl32 · Segoe UI · ~16 MB RSS",
+            "footer": "user32.dll / comctl32 · Segoe UI · Direct FFI",
         },
         {
             "name": "macOS Sequoia",
@@ -255,7 +277,7 @@ def build_hero_showcase(
 
     # 5. Bottom feature pill
     bottom_y = CANVAS_HEIGHT - 44
-    b_text = "⚡ ~16 MB RSS · 🚀 Sub-millisecond FFI · 🧪 Deterministic Headless Mock · 📦 ~0.9 MB Binary"
+    b_text = benchmark_badge_text()
     b_bbox = draw.textbbox((0, 0), b_text, font=font_bottom_pill)
     bw = b_bbox[2] - b_bbox[0]
     draw.text(((CANVAS_WIDTH - bw) // 2, bottom_y), b_text, fill=COLOR_EMERALD, font=font_bottom_pill)
