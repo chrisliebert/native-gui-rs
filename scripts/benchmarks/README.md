@@ -24,6 +24,8 @@ than application work:
 - `run_comparison.ps1` — builds every comparator plus the Native GUI
   `gui_widget_window` example (windows-backend) and rewrites
   `docs/benchmarks/comparison.md` + `docs/benchmarks/comparison.json`.
+- `generate_comparison_charts.py` — draws the comparison SVGs in
+  `docs/visualizations/` from those JSON files.
 - `apps/egui-min/` — eframe/egui minimal app (glow renderer).
 - `apps/iced-min/` — iced minimal app (wgpu + tiny-skia features).
 - `apps/tauri-min/` — tauri 2 minimal app with static assets embedded
@@ -46,6 +48,37 @@ powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
 
 # re-measure without rebuilding
 powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Runs 31 -WarmupRuns 3
+```
+
+### A second machine (Windows on ARM64)
+
+`-Label` adds a suffix to the three output files so a second host does not
+overwrite the first. The ARM64 results were measured on a Snapdragon X Elite
+laptop with:
+
+```powershell
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -Label arm64
+```
+
+which writes `docs/benchmarks/comparison-arm64.md`, `comparison-arm64.json`
+and `comparison-webview-arm64.json`. Every row records the PE machine type of
+the exe it launched (`pe_machine`), and the host block records the OS
+architecture, AC or battery power and the Windows power mode, so the report
+shows that each binary ran natively. Run it from a native ARM64 PowerShell:
+an x64 PowerShell on ARM64 is emulated, and so is the harness's window poll.
+One way is a scheduled task, which starts `powershell.exe` natively.
+
+### Charts
+
+`generate_comparison_charts.py` redraws the four comparison charts in
+`docs/visualizations/` (`release-executable-size.svg`,
+`process-memory-breakdown.svg`, `startup-samples.svg`,
+`competitive-benchmark-matrix.svg`) from the JSON, fine-print host line
+included. It reads the ARM64 files by default; `--label ""` reads the
+unlabelled x64 files instead.
+
+```sh
+python3 scripts/benchmarks/generate_comparison_charts.py
 ```
 
 On non-Windows hosts the script still regenerates the binary-size column and

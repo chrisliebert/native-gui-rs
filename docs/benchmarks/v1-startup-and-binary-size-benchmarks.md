@@ -10,6 +10,13 @@
 > Architectural Whitepaper: [The Webview Tax Audit](../audits/the-webview-tax.md)  
 > Target Budgets: [PRD §8.3 Scalability & Performance](../../prd.md#83-scalability--performance)
 
+> **Newer measurements (2026-11-19):** the tables and verdicts in this audit are
+> the 2026-09-25 Windows 11 ARM64 run of the old harness. The fixed harness has
+> since been run on Windows 11 ARM64 ([comparison-arm64.md](comparison-arm64.md):
+> native-gui 0.89 MiB exe, 14.7 ms median to first window, 20.43 MiB working set)
+> and on Windows 11 x64 ([comparison.md](comparison.md)). Use those for current
+> numbers; the charts in section 2 already show the ARM64 run.
+
 ---
 
 ## 1. Executive Summary & Audit Scorecard
@@ -56,24 +63,27 @@ Every metric in this report is derived from reproducible, automated instrumentat
 
 ### Reading the recorded measurements visually
 
-These two charts are snapshots of the [raw comparison dataset](comparison.json),
-not new measurements. The source run is **2026-09-25, Windows 11 ARM64, under
-concurrent development load**. Read them with the
-[canonical comparison's scope and exclusions](comparison.md#results).
-The executable chart excludes runtime prerequisites; the launch chart stops at
-visible-window discovery, not fully loaded content.
+The two charts below are drawn by `scripts/benchmarks/generate_comparison_charts.py`
+from [comparison-arm64.json](comparison-arm64.json), the **2026-11-19 Windows 11 ARM64
+run** of the fixed harness (31 timed launches per framework after 3 warm-ups,
+round-robin). They no longer show the 2026-09-25 run that the tables in this audit
+describe. Read them with the
+[ARM64 comparison's scope and exclusions](comparison-arm64.md#results).
+The executable chart excludes runtime prerequisites; the launch chart stops at the
+first visible window, which for Tauri is still a blank shell.
 
-![Release executables: native-gui 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../visualizations/release-executable-size.svg)
+![Release executables on Windows 11 ARM64, 2026-11-19: native-gui 0.89 MiB, Tauri 6.66 MiB, egui 3.67 MiB, and iced 8.81 MiB.](../visualizations/release-executable-size.svg)
 *Figure 1: Single-executable size, zero-based linear MiB scale. These are not installer sizes or total deployment footprints; Tauri's WebView2 prerequisite is excluded.*
 
-![All five launch samples per framework, with medians: native-gui 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../visualizations/startup-samples.svg)
-*Figure 2: Five recorded launches per row, with median markers and labels. The vertical offsets only separate dots; the horizontal axis measures milliseconds. These samples are not confidence intervals.*
+![All 31 timed launches per framework on Windows 11 ARM64, 2026-11-19, with medians: native-gui 14.7 ms, Tauri window 21.6 ms, Tauri page loaded 283.1 ms, egui 120.8 ms, iced 360.0 ms, and Electron 94.7 ms.](../visualizations/startup-samples.svg)
+*Figure 2: Every timed launch per row on a log scale, with the median tick and the P10 to P90 band. The vertical jitter only separates dots.*
 
-The sample spread matters more than a tidy ranking: iced spans **960.5–7064 ms**
-and egui spans **1148.4–3933.1 ms** on this loaded host. The raw file does not
-label each sample's cache state, so the chart does not split launches into
-verified cold/warm groups. Differences below roughly 200 ms remain unproven
-without a quiet-runner repeat, and a Tauri shell can appear before its page is ready.
+<sub>Measured on: Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB) · Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale · Rust 1.97.1 · run 2026-11-19. Every benchmarked exe is native ARM64 (PE header), launched from native ARM64 PowerShell.</sub>
+
+The 2026-09-25 spreads quoted in the rest of this audit (iced **960.5–7064 ms**,
+egui **1148.4–3933.1 ms**) came from the old harness on a loaded host. On the
+2026-11-19 run the P10 to P90 bands are a few milliseconds wide for every row
+except egui (113.3–134.1 ms).
 
 ### 2.1 Benchmark Protocol & Uniformity Guarantees
 Cross-framework comparisons are frequently flawed when frameworks render disparate user interfaces or measure non-standardized lifecycle hooks. To eliminate measurement skew and isolate pure runtime framework overhead, the benchmark suite enforces strict protocol uniformity:
