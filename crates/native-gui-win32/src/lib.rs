@@ -108,7 +108,7 @@ use windows::Win32::UI::Controls::Dialogs::{
 use windows::Win32::UI::Controls::{
     ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
     BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
-    BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
+    BUTTON_IMAGELIST_ALIGN_CENTER, BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
     HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR,
     NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
     ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN,
@@ -1393,7 +1393,8 @@ pub struct Win32Backend {
     /// Every container that asked to scroll on any axis; a vertical-only
     /// container nested inside one keeps the shared layout.
     scroll_requests: HashSet<WidgetId>,
-    /// Widgets the shared layout has sized through `set_layout_size`.
+    /// Widgets the shared layout has sized through `set_layout_size`. A
+    /// container whose children are all in here is left to that layout.
     core_sized: HashSet<WidgetId>,
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
@@ -3145,6 +3146,30 @@ impl Win32Backend {
     /// rects, then lays out nested containers inside the sizes they were just
     /// given. Anchored children keep their explicit positions and sizes.
     fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
+        // The shared layout already sized every child of this row: the
+        // native pass does not stretch row children on the cross axis, so it
+        // squeezed them and the shared layout, seeing no change in its own
+        // numbers, never restored them (the example browser's cards stayed
+        // ~260 px tall, B-1567). Columns keep the native pass, which is what
+        // grows their flex children on resize (the calculator's history).
+        if !self.container_scrolls.contains_key(&parent_id)
+            && self.container_directions.get(&parent_id).copied()
+                == Some(ContainerDirection::Horizontal)
+        {
+            let mut children = self
+                .widget_parents
+                .iter()
+                .filter(|(_, parent)| **parent == parent_id)
+                .map(|(child, _)| *child)
+                .peekable();
+            if children.peek().is_some()
+                && children.all(|child| {
+                    self.core_sized.contains(&child) || self.hidden_widgets.contains(&child)
+                })
+            {
+                return Ok(());
+            }
+        }
         let Some(parent) = self.widgets.get(&parent_id) else {
             return Err(GuiError::WidgetNotFound(parent_id.0));
         };
@@ -9891,7 +9916,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
-        self.core_sized.insert(widget_id);
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -9979,6 +10003,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
             );
         } else {
             self.flex_sizes.remove(&widget_id);
+        }
+        if widget.kind != WidgetKind::Window {
+            self.core_sized.insert(widget_id);
         }
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
@@ -11246,7 +11273,13 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                             right: 2,
                             bottom: 0,
                         },
-                        uAlign: BUTTON_IMAGELIST_ALIGN_LEFT,
+                        // Icon-only buttons (todo_board's move/delete) drew
+                        // their icon against the left edge; centre it there.
+                        uAlign: if window_text(hwnd).is_empty() {
+                            BUTTON_IMAGELIST_ALIGN_CENTER
+                        } else {
+                            BUTTON_IMAGELIST_ALIGN_LEFT
+                        },
                     };
                     let answer = SendMessageW(
                         hwnd,
@@ -11825,17 +11858,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         }
         self.hidden_widgets.remove(&widget_id);
 
-        // When the shared layout already sized this window's children, its
-        // geometry is authoritative: the native flow pass gave cross-axis
-        // children their natural size instead (the example browser's cards
-        // collapsed to ~260 px and clipped their buttons, B-1567).
-        let core_laid_out = self
-            .widget_parents
-            .iter()
-            .any(|(child, parent)| *parent == widget_id && self.core_sized.contains(child));
-        if !core_laid_out {
-            self.reflow_from(widget_id)?;
-        }
+        self.reflow_from(widget_id)?;
 
         // A progress bar created from its "80%" text read back 0 once its
         // window was shown on the hosted runner (gui_widget_progress_bar
@@ -13246,10 +13269,38 @@ unsafe fn load_shell_stock_icon(
                     let raster = icon_to_rgba_drawn(large, source_extent);
                     let _ = DestroyIcon(large);
                     if let Ok((w, h, pixels)) = raster {
-                        if !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
+                        // An extraction that draws nothing is all transparent;
+                        // written to a BMP it showed as a black square.
+                        let visible = pixels.chunks_exact(4).any(|px| px[3] > 0);
+                        if visible && !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
                             from_file = Some(resample_rgba(w, h, &pixels, extent));
                             break;
                         }
+                    }
+                }
+            }
+        }
+        if from_file.is_none() && stock_id == SIID_SETTINGS {
+            // Windows 11 no longer ships the SIID_SETTINGS artwork
+            // (imageres.dll,-121 extracts nothing and the image-list copy is a
+            // black square, B-1568); shell32.dll keeps a gear at -16826.
+            let extent = size.pixels();
+            let mut gear = HICON::default();
+            let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
+                w!("shell32.dll"),
+                -16826,
+                0,
+                Some(&mut gear),
+                None,
+                extent & 0xFFFF,
+            );
+            if extracted.is_ok() && !gear.0.is_null() {
+                let raster = icon_to_rgba_drawn(gear, extent);
+                let _ = DestroyIcon(gear);
+                if let Ok((w, h, pixels)) = raster {
+                    let visible = pixels.chunks_exact(4).any(|px| px[3] > 0);
+                    if visible && !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
+                        from_file = Some(resample_rgba(w, h, &pixels, extent));
                     }
                 }
             }
@@ -15552,6 +15603,17 @@ impl Win32Backend {
                         );
                         if !header.0.is_null() {
                             apply_control_window_theme(header, is_dark);
+                            // Report-mode lists (the example browser) kept a
+                            // light header in dark mode; paint it like the
+                            // multi-select header (B-1567).
+                            dark::apply_list_header(
+                                hwnd,
+                                header,
+                                is_dark,
+                                colorref(theme.colors.text),
+                                colorref(theme.colors.surface),
+                                colorref(theme.colors.border),
+                            );
                         }
                         let surface = colorref(theme.colors.surface);
                         let text = colorref(theme.colors.text);
