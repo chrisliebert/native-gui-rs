@@ -16,7 +16,6 @@
 - `.agents`
 - `.cargo`
 - `.config`
-- `.copilot-tracking`
 - `.env.example`
 - `.github`
 - `.gitignore`
@@ -33,7 +32,6 @@
 - `dist`
 - `docs`
 - `LICENSE`
-- `memories`
 - `prd.md`
 - `README.md`
 - `scripts`

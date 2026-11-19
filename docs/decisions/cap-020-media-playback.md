@@ -7,7 +7,7 @@
   evidence, not from scratch. Implementation may only start through the revisit gate in section 7.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`mediaplayer`, `sound` rows),
   `docs/audits/gtk-sample-audit.md`, `docs/audits/qt-sample-audit.md`,
-  `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
+  an internal research catalog of the upstream wxWidgets samples (2026-09-12; no longer kept in the repo),
   `docs/backlog.md` (B-160, B-163, B-173), `crates/native-gui-core/src/advanced.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/events.rs`,
   `crates/native-gui-core/src/async_ui.rs`, `ADOPTERS.md`.
 
@@ -162,7 +162,7 @@ feature, or example is added by this decision.
 
 - `docs/audits/wxwidgets-sample-audit.md` - `mediaplayer` and `sound` rows; "Capabilities newly
   tracked" entry for B-173.
-- `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
+- Internal wxWidgets upstream samples research catalog (2026-09-12; no longer kept in the repo) -
   `mediaplayer` sample scope; Defer recommendation (line 257).
 - `docs/audits/gtk-sample-audit.md`, `docs/audits/qt-sample-audit.md` - video/multimedia player entries.
 - `docs/backlog.md` - B-160 (notification sound), B-163 (timers/motion), B-149 (UiProxy).

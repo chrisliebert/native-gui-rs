@@ -7,7 +7,7 @@
   the first admissible answer is a *composed* pattern (Tabs pages + grouped Toolbars + one
   command enum), not new shell; a first-class model requires the full gate.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`ribbon` row and register entry),
-  `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
+  an internal research catalog of the upstream wxWidgets samples (2026-09-12; no longer kept in the repo),
   `docs/roadmaps/widget-expansion-roadmap.md` section 14 (Toolbar), `docs/backlog.md` (B-098, B-099,
   B-390-B-394), `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/menus.rs`, `crates/native-gui-core/src/routes.rs`, `ADOPTERS.md`.
 
@@ -159,7 +159,7 @@ example, or dependency lands from this decision.
 
 - `docs/audits/wxwidgets-sample-audit.md` - `ribbon` disposition row and capability register entry
   (B-176 gate wording).
-- `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
+- Internal wxWidgets upstream samples research catalog (2026-09-12; no longer kept in the repo) -
   `ribbon` sample scope (pages/panels/galleries/key tips via generic renderers); Defer
   recommendation for `aui`/`ribbon` workspaces.
 - `docs/roadmaps/widget-expansion-roadmap.md` section 14 - Toolbar T1-T4, backend compositions, and the

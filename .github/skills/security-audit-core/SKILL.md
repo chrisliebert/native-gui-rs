@@ -63,11 +63,11 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 
 7. **File remediation rows**
    - Every gap becomes a new row in `docs/backlog.md` (P0 for red CI/hygiene, P1 for missing evidence or SAFETY, P2 for documentation drift).
-   - Use the exact template from prior security-audit rows (see `/memories/repo/security-audit-2026-10-05.md`).
+   - Use the same shape as earlier security-audit rows (search `docs/backlog.md` and `docs/archive/backlog-archive.md` for "security audit").
 
 8. **Close the audit**
    - Re-run `python scripts/check_all.py` and the three SAFETY invocations.
-   - Update the memory file `/memories/repo/security-audit-*.md` with date, scope, and any new lessons.
+   - Write the date, scope, commands run and any new lessons in the backlog row's Notes / Result column and in the PR description. `memories/` is gitignored, so don't keep audit notes there.
    - Mark the backlog row `done` with the exact commands and exit codes.
 
 ## Quality Gates (must all be green to close)
@@ -110,7 +110,7 @@ On macOS/Linux substitute the appropriate `--backend` / feature flag.
 - Keep `AGENTS.md` "Gotchas" and "Conventions" sections in sync with any new SAFETY or hygiene rule.
 - After a large unsafe/FFI change, consider a follow-up `phd-review` scoped to the affected subsystem.
 - The `test-matrix` skill decides which native evidence lanes are runnable on the current host.
-- Update `/memories/repo/security-audit-*.md` after every run.
+- After every run, record the results in the backlog row and the PR description, not in a separate notes file.
 
 ## Example Prompts That Invoke This Skill
 
