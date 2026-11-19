@@ -1465,7 +1465,9 @@ impl ProcessMonitorApp {
 
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Process monitor"))?;
-        ui.set_size(window, 680, 640)?;
+        // Tall enough for every row at its natural height; at 640 the shared
+        // shrink pass squeezed the command and button rows (B-1569).
+        ui.set_size(window, 680, 700)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -1484,6 +1486,7 @@ impl ProcessMonitorApp {
         ui.set_container_direction(command_row, ContainerDirection::Horizontal)?;
         ui.set_container_gap(command_row, 8)?;
         ui.attach(root, command_row)?;
+        ui.set_min_size(command_row, 0, 32)?;
 
         let command_label = ui.create(WidgetKind::Label, Some("Command:"))?;
         ui.attach(command_row, command_label)?;
@@ -1491,7 +1494,7 @@ impl ProcessMonitorApp {
 
         let command_input = ui.create(WidgetKind::TextInput, None)?;
         ui.attach(command_row, command_input)?;
-        ui.set_min_size(command_input, 360, 28)?;
+        ui.set_min_size(command_input, 360, 32)?;
         ui.set_flex_grow(command_input, 1.0)?;
         ui.set_text(command_input, &self.command_line)?;
 
@@ -1499,6 +1502,7 @@ impl ProcessMonitorApp {
         ui.set_container_direction(controls_row, ContainerDirection::Horizontal)?;
         ui.set_container_gap(controls_row, 12)?;
         ui.attach(root, controls_row)?;
+        ui.set_min_size(controls_row, 0, 32)?;
 
         let start_button = ui.create(WidgetKind::Button, Some("Start"))?;
         ui.attach(controls_row, start_button)?;
