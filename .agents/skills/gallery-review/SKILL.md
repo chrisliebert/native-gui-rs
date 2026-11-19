@@ -64,6 +64,9 @@ Read the manifest `summary` (or run `--stats`). Every example must be evaluated 
 
 ## Step 3 — Visual sweep & defect taxonomy
 
+> [!NOTE]
+> **Improved Verification Protocol (B-1520)**: Any example utilizing `ThemeOverride::FontSize` or complex custom padding MUST include a layout verification step. Before review, ensure that the minimum size constraints (`set_min_size`) for such widgets are explicitly set in code, and verify that the layout bounds are sufficient to prevent text clipping across all supported backends.
+
 Open captures across the gallery. Do not look only at desktop OS frames: inspect the corresponding Web and TUI captures side-by-side.
 
 ### Defect Classes
