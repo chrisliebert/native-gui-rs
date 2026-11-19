@@ -11465,6 +11465,13 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             } else {
                 (false, false)
             };
+        if !vertical && !self.container_scrolls.contains_key(&widget_id) {
+            // Not natively scrolled before or now: leave the container to the
+            // shared layout untouched, as before native scrolling existed (a
+            // reflow here rearranged the WYSIWYG editor's panes).
+            self.demote_nested_scrolls();
+            return Ok(());
+        }
         if vertical {
             self.container_scrolls
                 .insert(widget_id, (vertical, horizontal));
