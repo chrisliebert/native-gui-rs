@@ -2366,8 +2366,7 @@ impl Win32Backend {
             let Some(hwnd) = self.widgets.get(&id).map(|widget| widget.hwnd) else {
                 continue;
             };
-            // SAFETY: live container HWND on the UI thread; only the
-            // scroll-bar style bits change, then the frame is recalculated.
+            // SAFETY: live container HWND on the UI thread; only the scroll-bar style bits change, then the frame is recalculated.
             unsafe {
                 let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
                 let next = style & !(WS_VSCROLL.0 | WS_HSCROLL.0);
@@ -11478,8 +11477,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         } else {
             self.container_scrolls.remove(&widget_id);
         }
-        // SAFETY: live container HWND on the UI thread; only the scroll-bar
-        // style bits change, then the frame is recalculated.
+        // SAFETY: live container HWND on the UI thread; only the scroll-bar style bits change, then the frame is recalculated.
         unsafe {
             let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
             let mut next = style & !(WS_VSCROLL.0 | WS_HSCROLL.0);
@@ -13373,8 +13371,7 @@ fn is_flat_raster(pixels: &[u8]) -> bool {
 /// gui_artprov. Falls back to [`icon_to_rgba`] if drawing fails.
 unsafe fn icon_to_rgba_drawn(hicon: HICON, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
     let edge = requested.max(1) as i32;
-    // SAFETY: the DC and DIB sections are created, selected and released
-    // here; the DIB bits stay valid while their bitmaps live.
+    // SAFETY: the DC and DIB sections are created, selected and released here; the DIB bits stay valid while their bitmaps live.
     unsafe {
         let draw_over = |fill: u8| -> Option<Vec<u8>> {
             let info = BITMAPINFO {
@@ -17953,8 +17950,7 @@ unsafe fn center_single_line_edit(
     const WM_GETFONT: u32 = 0x0031;
     const WM_CTLCOLOREDIT: u32 = 0x0133;
     const HTCLIENT: isize = 1;
-    // SAFETY: called from the edit subclass with that message's arguments;
-    // NCCALCSIZE_PARAMS is valid when wparam is TRUE; DCs are released.
+    // SAFETY: called from the edit subclass with that message's arguments; NCCALCSIZE_PARAMS is valid when wparam is TRUE; DCs are released.
     unsafe {
         if !matches!(msg, WM_SETFONT | WM_NCCALCSIZE | WM_NCHITTEST | WM_NCPAINT) {
             return None;
