@@ -144,4 +144,18 @@ mod tests {
             "undefined characters keep the box"
         );
     }
+
+    #[test]
+    fn example_cjk_text_has_generated_glyphs() {
+        // SQLite Explorer's sample customer and the Markdown/WYSIWYG samples
+        // used to render as hollow boxes (B-1557).
+        for ch in "田中太郎日本語こんにちは世界测试".chars().filter(|ch| *ch != '語') {
+            let rows = crate::cjk_glyphs::cjk_glyph(ch)
+                .unwrap_or_else(|| panic!("{ch:?} needs a generated CJK glyph"));
+            assert!(rows.iter().any(|row| *row != 0), "{ch:?} glyph is blank");
+        }
+        assert!(crate::cjk_glyphs::cjk_glyph('A').is_none());
+        let table = crate::cjk_glyphs::CJK_GLYPHS;
+        assert!(table.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    }
 }

@@ -366,6 +366,13 @@ impl<'c, 'a> Painter<'c, 'a> {
 
             let natural = self.natural_size(child);
             let (mut width, mut height) = match child.size {
+                // A push button is one line of text. Desktop scenes give
+                // buttons 24-36 px, which rounds to two rows and left the
+                // label on the top row of a half-empty block, so stacked
+                // buttons looked uneven and the last one fell off the
+                // frame (B-1559). Only a deliberately tall button keeps
+                // extra rows.
+                Some((w, h)) if child.kind == WidgetKind::Button && h < 40 => (px_to_cols(w), 1),
                 Some((w, h)) => (px_to_cols(w), px_to_rows_nearest(h)),
                 None => {
                     let (min_width, min_height) =
