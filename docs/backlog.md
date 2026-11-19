@@ -9797,6 +9797,27 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - Backlog verified fully drained of all host-dispatchable work items ($\mathcal{D}_{\text{macOS}} = \emptyset$).
   - Remaining 3 open rows are legitimately held or gated: `B-777` & `B-1236` (hardware optical/photodiode benchmark observer rig), `B-1148` (go-live monorepo split operator checkpoint).
 
+## Concurrent workstream dispatch (2026-11-18, Wave 213) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** macOS arm64 (`aarch64-apple-darwin`, Apple Silicon, cargo/rustc, Python 3, AppKit / Cocoa). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and working tree:** backlog hygiene clean (`python scripts/check_backlog.py` 48 rows checked, 0 issues, 0 warnings); working tree clean (`git status` reports working tree clean).
+- **Backlog Audit & Host Dispatchability:**
+  - Audited full live backlog table: 48 active rows (45 done, 3 open).
+  - Open rows classified:
+    - `B-777` (P2): Hardware benchmark observer rig gated (requires external optical camera / photodiode observer rig).
+    - `B-1236` (P2): Hardware benchmark display observer rig gated (requires calibrated observer on native Linux display server).
+    - `B-1148` (P1): Operator-gated checkpoint for monorepo split quarantine (requires owner coordination before directory rename and GitHub remote cutover per /go-live skill).
+  - Candidate host-dispatchable set: $\mathcal{D}_{\text{macOS}} = \emptyset$ (size 0).
+- **Verification of Recent Completions:**
+  - `B-1531` (P2): Calendar planner row 3 control overlap and geometry management verified complete on macOS Cocoa (explicit geometry set for date, time, import_ics, export_ics; 9/9 regression tests passed, screenshot recaptured).
+  - MarkPad & Photo Gallery Cocoa layout parity fixes verified complete (MarkPad `flex_grow = 1.0`, Cocoa `natural_size` for RichText/Canvas returning `None`, `SplitPane` divider position synchronized in `apply_frame_inner`; 71/71 cocoa lib tests, 8/8 cocoa contracts, 39/39 mock markdown editor, 113/113 mock photo gallery, clippy clean).
+- **Quiescence Re-Confirmed:**
+  - Zero active subagent lanes running or waiting.
+  - Zero unconfirmed launches or partial uncommitted edits.
+  - Backlog verified fully drained of all host-dispatchable work items ($\mathcal{D}_{\text{macOS}} = \emptyset$).
+  - Remaining 3 open rows are legitimately held or gated: `B-777` & `B-1236` (hardware optical/photodiode benchmark observer rig), `B-1148` (go-live monorepo split operator checkpoint).
+  - Visual regression suite: 111/111 macOS captures passed, 0 failures. Visual glitch audit: 419 captures scanned across all 5 lanes, 0 visual glitches detected. Repo hygiene: 26/26 checks passed.
+
 ## Development cycle (2026-11-17, macOS ARM64 2-iteration run) — /dev-cycle 2
 
 **Inputs:**
