@@ -14043,7 +14043,7 @@ unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
 }
 
 /// Whether a themed option control must drop visual styles so the theme
-/// text color is honored (B-1481). Visual-styled `BUTTON` checkboxes, radio
+/// text color is honored (B-1529). Visual-styled `BUTTON` checkboxes, radio
 /// buttons and group boxes ignore the DC text color set in
 /// `WM_CTLCOLORSTATIC`; that only matters when the theme text is not the
 /// system's default dark text, i.e. in dark mode.
@@ -14668,7 +14668,7 @@ impl Win32Backend {
                         // drawn with the uxtheme text color and ignore the
                         // `SetTextColor` answer to `WM_CTLCOLORSTATIC`, so on a
                         // dark theme the label painted black on the dark
-                        // surface (Figure 12.1, B-1481). Opt these controls out
+                        // surface (Figure 12.1, B-1529). Opt these controls out
                         // of visual styles so the themed text color applies.
                         disable_control_visual_styles(hwnd);
                         let _ = InvalidateRect(Some(hwnd), None, true);
@@ -18625,7 +18625,7 @@ mod tests {
 
     #[test]
     fn dark_theme_option_controls_drop_visual_styles_for_text_color() {
-        // B-1481: visual-styled checkbox/radio/group-box captions ignore the
+        // B-1529: visual-styled checkbox/radio/group-box captions ignore the
         // WM_CTLCOLORSTATIC text color, so dark themes must opt them out.
         for kind in [
             WidgetKind::Checkbox,
