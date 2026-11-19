@@ -2449,15 +2449,20 @@ impl Win32Backend {
                 .filter(|&(x, y)| x != 0 || y != 0);
             #[cfg(feature = "widgets-data")]
             let fills_cross_axis = Self::is_layout_container(widget.kind)
+                || parent_kind == Some(WidgetKind::SplitPane)
                 || matches!(
                     widget.kind,
                     WidgetKind::ListView
                         | WidgetKind::DataList
                         | WidgetKind::DataGrid
                         | WidgetKind::TreeView
+                        | WidgetKind::RichText
+                        | WidgetKind::TextArea
                 );
             #[cfg(not(feature = "widgets-data"))]
-            let fills_cross_axis = Self::is_layout_container(widget.kind);
+            let fills_cross_axis = Self::is_layout_container(widget.kind)
+                || parent_kind == Some(WidgetKind::SplitPane)
+                || matches!(widget.kind, WidgetKind::RichText | WidgetKind::TextArea);
             if anchored.is_none() {
                 if let Some((available_width, available_height)) = inner_available {
                     // Match GTK Box behavior: flow children without an
@@ -2905,6 +2910,21 @@ impl Win32Backend {
                     (*height).max(1),
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
+            }
+
+            if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
+                // SAFETY: The buddy HWND is a live control on the UI thread, managed in spin_buddies.
+                unsafe {
+                    let _ = SetWindowPos(
+                        buddy,
+                        Some(HWND(null_mut())),
+                        *x + (*width).max(1) - 16,
+                        *y,
+                        16,
+                        (*height).max(1),
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
             }
         }
 
