@@ -176,6 +176,39 @@ unsafe fn set_window_theme(hwnd: HWND, class: PCWSTR) {
     }
 }
 
+/// Drops visual styles from one control (`SetWindowTheme(hwnd, "", "")`),
+/// so it paints with the classic renderer and honours colour messages.
+unsafe fn remove_window_theme(hwnd: HWND) {
+    if let Some(set) = uxtheme().set_window_theme {
+        // SAFETY: live HWND; static empty wide literals.
+        unsafe {
+            let _ = set(hwnd, w!(""), w!(""));
+        }
+    }
+}
+
+/// Dark or light scroll bars on a scrolling container.
+///
+/// # Safety
+/// `hwnd` must be a live window.
+pub(crate) unsafe fn apply_scrollbars(hwnd: HWND, dark: bool) {
+    if !supported() {
+        return;
+    }
+    // SAFETY: live HWND; static theme class strings.
+    unsafe {
+        allow_dark(hwnd, dark);
+        set_window_theme(
+            hwnd,
+            if dark {
+                w!("DarkMode_Explorer")
+            } else {
+                w!("Explorer")
+            },
+        );
+    }
+}
+
 unsafe fn allow_dark(hwnd: HWND, dark: bool) {
     if let Some(allow) = uxtheme().allow_dark_mode_for_window {
         // SAFETY: live HWND; scalar flag.
@@ -284,7 +317,10 @@ pub(crate) unsafe fn apply_progress(hwnd: HWND, dark: bool, track: COLORREF, bar
     // SAFETY: live control HWND; the colour messages take scalar COLORREFs.
     unsafe {
         if dark {
-            set_window_theme(hwnd, w!(""));
+            // An empty class alone keeps the themed (light) renderer; both
+            // strings empty switch the bar to classic painting, which uses
+            // the colours below.
+            remove_window_theme(hwnd);
             let _ = SendMessageW(
                 hwnd,
                 PBM_SETBKCOLOR,
@@ -494,54 +530,54 @@ pub(crate) unsafe fn paint_menu_bar_bottom_line(hwnd: HWND) {
 /// Subclass id for the list view's header text color hook.
 const HEADER_SUBCLASS_ID: usize = 0x4E47_4844;
 
-/// Dark or light column header for a report-mode list view. The
-/// `DarkMode_ItemsView` class gives the header a dark face; its text keeps
-/// the light theme's black, so the list view (the header's parent) answers
-/// the header's `NM_CUSTOMDRAW` with the theme text color.
+/// Dark or light column header for a report-mode list view. The themed
+/// header stayed white in dark mode, so the list view (the header's
+/// parent) answers the header's `NM_CUSTOMDRAW` and paints each column
+/// face, its divider and its caption itself.
 ///
 /// # Safety
 /// `list` must be a live SysListView32 and `header` its header control.
-pub(crate) unsafe fn apply_list_header(list: HWND, header: HWND, dark: bool, text: COLORREF) {
-    if !supported() {
-        return;
-    }
+pub(crate) unsafe fn apply_list_header(
+    list: HWND,
+    header: HWND,
+    dark: bool,
+    text: COLORREF,
+    face: COLORREF,
+    divider: COLORREF,
+) {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::UI::WindowsAndMessaging::{RemovePropW, SetPropW};
     // SAFETY: live HWNDs on the UI thread; the subclass callback matches the
     // SUBCLASSPROC ABI and stays valid for the process lifetime.
     unsafe {
-        allow_dark(header, dark);
-        set_window_theme(
-            header,
-            if dark {
-                w!("DarkMode_ItemsView")
-            } else {
-                w!("Explorer")
-            },
-        );
         if dark {
-            let _ = windows::Win32::UI::WindowsAndMessaging::SetPropW(
-                list,
-                w!("NATIVE_GUI_HEADER_FG"),
-                Some(windows::Win32::Foundation::HANDLE(
-                    (text.0 as usize + 1) as *mut _,
-                )),
-            );
+            for (name, color) in [
+                (w!("NATIVE_GUI_HEADER_FG"), text),
+                (w!("NATIVE_GUI_HEADER_BG"), face),
+                (w!("NATIVE_GUI_HEADER_LINE"), divider),
+            ] {
+                let _ = SetPropW(list, name, Some(HANDLE((color.0 as usize + 1) as *mut _)));
+            }
             let _ = windows::Win32::UI::Shell::SetWindowSubclass(
                 list,
-                Some(header_text_subclass),
+                Some(header_paint_subclass),
                 HEADER_SUBCLASS_ID,
                 0,
             );
         } else {
-            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(
-                list,
+            for name in [
                 w!("NATIVE_GUI_HEADER_FG"),
-            );
+                w!("NATIVE_GUI_HEADER_BG"),
+                w!("NATIVE_GUI_HEADER_LINE"),
+            ] {
+                let _ = RemovePropW(list, name);
+            }
         }
         let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(header), None, true);
     }
 }
 
-unsafe extern "system" fn header_text_subclass(
+unsafe extern "system" fn header_paint_subclass(
     hwnd: HWND,
     msg: u32,
     wparam: WPARAM,
@@ -549,34 +585,102 @@ unsafe extern "system" fn header_text_subclass(
     _id: usize,
     _data: usize,
 ) -> LRESULT {
+    use windows::Win32::UI::Controls::{HDITEMW, HDI_FORMAT, HDI_TEXT, NMCUSTOMDRAW, NMHDR};
     const WM_NOTIFY: u32 = 0x004E;
     const NM_CUSTOMDRAW: i32 = -12;
     const CDDS_PREPAINT: u32 = 0x0000_0001;
     const CDDS_ITEMPREPAINT: u32 = 0x0001_0001;
     const CDRF_NOTIFYITEMDRAW: isize = 0x20;
+    const CDRF_SKIPDEFAULT: isize = 0x04;
+    const HDM_GETITEMW: u32 = 0x120B;
+    const HDF_RIGHT: i32 = 0x0001;
+    const HDF_CENTER: i32 = 0x0002;
     // SAFETY: WM_NOTIFY's lparam is an NMHDR, and an NMCUSTOMDRAW when the
     // code is NM_CUSTOMDRAW; both are borrowed only for this call.
     unsafe {
         if msg == WM_NOTIFY && lparam.0 != 0 {
-            let header = (*(lparam.0 as *const windows::Win32::UI::Controls::NMHDR)).code as i32;
-            let fg = GetPropW(hwnd, w!("NATIVE_GUI_HEADER_FG"));
-            if header == NM_CUSTOMDRAW && !fg.0.is_null() {
-                let draw = &*(lparam.0 as *const windows::Win32::UI::Controls::NMCUSTOMDRAW);
+            let code = (*(lparam.0 as *const NMHDR)).code as i32;
+            let fg = read_color(hwnd, w!("NATIVE_GUI_HEADER_FG"));
+            let bg = read_color(hwnd, w!("NATIVE_GUI_HEADER_BG"));
+            let line = read_color(hwnd, w!("NATIVE_GUI_HEADER_LINE"));
+            if let (NM_CUSTOMDRAW, Some(fg), Some(bg), Some(line)) = (code, fg, bg, line) {
+                let draw = &*(lparam.0 as *const NMCUSTOMDRAW);
                 let from = draw.hdr.hwndFrom;
-                let class_is_header = {
-                    let mut name = [0u16; 32];
-                    let len =
-                        windows::Win32::UI::WindowsAndMessaging::GetClassNameW(from, &mut name);
-                    String::from_utf16_lossy(&name[..len.max(0) as usize])
-                        .eq_ignore_ascii_case("SysHeader32")
-                };
-                if class_is_header {
+                let mut name = [0u16; 32];
+                let len = windows::Win32::UI::WindowsAndMessaging::GetClassNameW(from, &mut name);
+                if String::from_utf16_lossy(&name[..len.max(0) as usize])
+                    .eq_ignore_ascii_case("SysHeader32")
+                {
                     if draw.dwDrawStage.0 == CDDS_PREPAINT {
+                        // The strip right of the last column.
+                        let mut client = RECT::default();
+                        let _ = GetClientRect(from, &mut client);
+                        let brush = CreateSolidBrush(bg);
+                        let _ = FillRect(draw.hdc, &client, brush);
+                        let _ = DeleteObject(HGDIOBJ(brush.0));
                         return LRESULT(CDRF_NOTIFYITEMDRAW);
                     }
                     if draw.dwDrawStage.0 == CDDS_ITEMPREPAINT {
-                        SetTextColor(draw.hdc, COLORREF(fg.0 as usize as u32 - 1));
-                        return LRESULT(0);
+                        let rect = draw.rc;
+                        let brush = CreateSolidBrush(bg);
+                        let _ = FillRect(draw.hdc, &rect, brush);
+                        let _ = DeleteObject(HGDIOBJ(brush.0));
+                        let line_brush = CreateSolidBrush(line);
+                        let divider = RECT {
+                            left: rect.right - 1,
+                            top: rect.top + 4,
+                            right: rect.right,
+                            bottom: rect.bottom - 4,
+                        };
+                        let _ = FillRect(draw.hdc, &divider, line_brush);
+                        let bottom = RECT {
+                            left: rect.left,
+                            top: rect.bottom - 1,
+                            right: rect.right,
+                            bottom: rect.bottom,
+                        };
+                        let _ = FillRect(draw.hdc, &bottom, line_brush);
+                        let _ = DeleteObject(HGDIOBJ(line_brush.0));
+                        let mut buffer = [0u16; 260];
+                        let mut item = HDITEMW {
+                            mask: HDI_TEXT | HDI_FORMAT,
+                            pszText: windows::core::PWSTR(buffer.as_mut_ptr()),
+                            cchTextMax: buffer.len() as i32,
+                            ..Default::default()
+                        };
+                        let _ = SendMessageW(
+                            from,
+                            HDM_GETITEMW,
+                            Some(WPARAM(draw.dwItemSpec)),
+                            Some(LPARAM(&mut item as *mut _ as isize)),
+                        );
+                        let len = buffer.iter().position(|&c| c == 0).unwrap_or(0);
+                        let mut text_rect = RECT {
+                            left: rect.left + 6,
+                            top: rect.top,
+                            right: rect.right - 6,
+                            bottom: rect.bottom,
+                        };
+                        let align = if item.fmt.0 & HDF_CENTER != 0 {
+                            DT_CENTER
+                        } else if item.fmt.0 & HDF_RIGHT != 0 {
+                            windows::Win32::Graphics::Gdi::DT_RIGHT
+                        } else {
+                            windows::Win32::Graphics::Gdi::DT_LEFT
+                        };
+                        SetBkMode(draw.hdc, TRANSPARENT);
+                        SetTextColor(draw.hdc, fg);
+                        let _ = DrawTextW(
+                            draw.hdc,
+                            &mut buffer[..len],
+                            &mut text_rect,
+                            align
+                                | DT_VCENTER
+                                | DT_SINGLELINE
+                                | windows::Win32::Graphics::Gdi::DT_END_ELLIPSIS
+                                | DT_HIDEPREFIX,
+                        );
+                        return LRESULT(CDRF_SKIPDEFAULT);
                     }
                 }
             }

@@ -1571,6 +1571,22 @@ pub struct Win32Backend {
     pub active_popups: HashSet<WidgetId>,
 }
 
+/// Single-row controls whose height never shrinks in a column: squeezing
+/// them let the next control overlap them (gui_spin_control's checkbox
+/// under its spin box). Taller panes in the column give up the space.
+fn is_fixed_height_control(kind: WidgetKind) -> bool {
+    match kind {
+        WidgetKind::Checkbox => true,
+        #[cfg(feature = "widgets-choice")]
+        WidgetKind::RadioButton | WidgetKind::ComboBox => true,
+        #[cfg(feature = "widgets-range")]
+        WidgetKind::SpinBox | WidgetKind::Slider | WidgetKind::ProgressBar => true,
+        #[cfg(feature = "widgets-text")]
+        WidgetKind::TextInput => true,
+        _ => false,
+    }
+}
+
 /// `CCS_NORESIZE | CCS_NOPARENTALIGN | CCS_NODIVIDER`: a toolbar keeps the
 /// rectangle the layout gives it and draws no etched top line.
 const TOOLBAR_LAYOUT_STYLES: u32 = 0x0004 | 0x0008 | 0x0040;
@@ -2784,7 +2800,9 @@ impl Win32Backend {
                             return explicit_min;
                         }
                         if let Some(w) = self.widgets.get(&child.id) {
-                            if matches!(w.kind, WidgetKind::Button | WidgetKind::Label) {
+                            if matches!(w.kind, WidgetKind::Button | WidgetKind::Label)
+                                || (!horizontal && is_fixed_height_control(w.kind))
+                            {
                                 let (leaf_w, leaf_h) = self.leaf_size(w);
                                 return (if horizontal { leaf_w } else { leaf_h }).max(1);
                             }
@@ -7829,15 +7847,10 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                 self.container_gaps.insert(spec.id, gap.max(0));
             }
             if spec.kind == WidgetKind::Container
-                && (spec.container_scroll_vertical || spec.container_scroll_horizontal)
+                && spec.container_scroll_vertical
+                && !spec.container_scroll_horizontal
             {
-                self.container_scrolls.insert(
-                    spec.id,
-                    (
-                        spec.container_scroll_vertical,
-                        spec.container_scroll_horizontal,
-                    ),
-                );
+                self.container_scrolls.insert(spec.id, (true, false));
             }
             if let Some(padding) = spec.container_padding {
                 self.container_paddings.insert(spec.id, padding.max(0));
@@ -9821,6 +9834,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
             .get(&widget_id)
             .is_some_and(|parent| self.container_scrolls.contains_key(parent))
         {
+            // The native flow places children of a scrolling container, but
+            // it still needs to know which ones grow (a task list filling
+            // its column); `layout_plan` reads these sizes.
+            let flex = (expand_width || expand_height).then_some((
+                expand_width.then_some(width.max(1)),
+                expand_height.then_some(height.max(1)),
+            ));
+            let changed = self.flex_sizes.get(&widget_id).copied() != flex;
+            match flex {
+                Some(sizes) => {
+                    self.flex_sizes.insert(widget_id, sizes);
+                }
+                None => {
+                    self.flex_sizes.remove(&widget_id);
+                }
+            }
+            if changed {
+                if let Some(&parent) = self.widget_parents.get(&widget_id) {
+                    self.reflow_children(parent)?;
+                }
+            }
             return Ok(());
         }
 
@@ -9898,6 +9932,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
         #[cfg(feature = "widgets-containers")]
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
+        }
+
+        // The shared layout leaves a scrolling container's children to the
+        // native flow, so place them whenever the viewport changes size.
+        if self.container_scrolls.contains_key(&widget_id) {
+            self.reflow_children(widget_id)?;
         }
 
         Ok(())
@@ -11335,7 +11375,16 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         widget.ensure_property(WidgetProperty::ContainerScroll)?;
         let hwnd = widget.hwnd;
 
-        if vertical || horizontal {
+        // Only vertical-only scrolling is native so far: the rows of a log or
+        // a task column keep their natural height and a scroll bar appears.
+        // Containers that also scroll horizontally keep the shared layout
+        // (gui_wysiwyg_editor nests several and its panes vanished).
+        let (vertical, horizontal) = if vertical && !horizontal {
+            (true, false)
+        } else {
+            (false, false)
+        };
+        if vertical {
             self.container_scrolls
                 .insert(widget_id, (vertical, horizontal));
         } else {
@@ -11363,6 +11412,13 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                     0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
                 );
+            }
+            if vertical {
+                let dark = self
+                    .theme
+                    .as_ref()
+                    .is_some_and(|theme| theme.mode == ThemeMode::Dark);
+                dark::apply_scrollbars(hwnd, dark);
             }
         }
         self.reflow_from(widget_id)?;
@@ -13036,17 +13092,47 @@ unsafe fn load_shell_stock_icon(
             IconSize::Small => SHGSI_SMALLICON,
             IconSize::Large => SHGSI_LARGEICON,
         };
-        SHGetStockIconInfo(stock_id, SHGSI_ICON | variant, &mut info)
-            .map_err(|error| GuiError::Backend(format!("SHGetStockIconInfo failed: {error}")))?;
-        if info.hIcon.0.is_null() {
-            return Err(GuiError::Backend(
-                "SHGetStockIconInfo returned no icon".to_owned(),
-            ));
+        // Prefer extracting the icon from its file at the exact size: the
+        // `SHGSI_ICON` handle comes out of the system image list, which gave
+        // the settings icon as a solid black square on the hosted Windows
+        // runner (gui_artprov).
+        let mut from_file = None;
+        let mut location = SHSTOCKICONINFO {
+            cbSize: size_of::<SHSTOCKICONINFO>() as u32,
+            ..Default::default()
+        };
+        if SHGetStockIconInfo(stock_id, windows::Win32::UI::Shell::SHGSI_ICONLOCATION, &mut location).is_ok() {
+            let extent = size.pixels();
+            let mut large = HICON::default();
+            let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
+                PCWSTR(location.szPath.as_ptr()),
+                location.iIcon,
+                0,
+                Some(&mut large),
+                None,
+                extent & 0xFFFF,
+            );
+            if extracted.is_ok() && !large.0.is_null() {
+                let raster = icon_to_rgba_drawn(large, extent);
+                let _ = DestroyIcon(large);
+                from_file = raster.ok().filter(|(_, _, pixels)| !is_flat_raster(pixels));
+            }
         }
-
-        let raster = icon_to_rgba_drawn(info.hIcon, size.pixels());
-        let _ = DestroyIcon(info.hIcon);
-        let (width, height, pixels) = raster?;
+        let (width, height, pixels) = if let Some(raster) = from_file {
+            raster
+        } else {
+            SHGetStockIconInfo(stock_id, SHGSI_ICON | variant, &mut info).map_err(|error| {
+                GuiError::Backend(format!("SHGetStockIconInfo failed: {error}"))
+            })?;
+            if info.hIcon.0.is_null() {
+                return Err(GuiError::Backend(
+                    "SHGetStockIconInfo returned no icon".to_owned(),
+                ));
+            }
+            let raster = icon_to_rgba_drawn(info.hIcon, size.pixels());
+            let _ = DestroyIcon(info.hIcon);
+            raster?
+        };
         Ok(StockIcon {
             role,
             size,
@@ -13058,6 +13144,16 @@ unsafe fn load_shell_stock_icon(
             pixels,
         })
     }
+}
+
+/// Whether an RGBA raster is one opaque color everywhere (a broken icon
+/// rendition rather than artwork).
+fn is_flat_raster(pixels: &[u8]) -> bool {
+    let mut quads = pixels.chunks_exact(4);
+    let Some(first) = quads.next() else {
+        return true;
+    };
+    first[3] == 255 && quads.all(|quad| quad == first)
 }
 
 /// Converts a system `HICON` into straight-alpha RGBA by letting the system
@@ -14162,6 +14258,22 @@ unsafe fn enable_owner_draw_button(hwnd: HWND, kind: WidgetKind) {
     }
 }
 
+/// Outline and pressed-face colours for an owner-drawn button face
+/// (COLORREF values): a step away from the face towards mid grey.
+fn button_outline_colors(face: u32) -> (u32, u32) {
+    let (r, g, b) = (face & 0xFF, (face >> 8) & 0xFF, (face >> 16) & 0xFF);
+    let luminance = (r * 299 + g * 587 + b * 114) / 1000;
+    let shift = |channel: u32, amount: i32| -> u32 {
+        (channel as i32 + amount).clamp(0, 255) as u32
+    };
+    let pack = |amount: i32| shift(r, amount) | (shift(g, amount) << 8) | (shift(b, amount) << 16);
+    if luminance < 128 {
+        (pack(48), pack(24))
+    } else {
+        (pack(-64), pack(-24))
+    }
+}
+
 /// Paints an owner-drawn push button (B-360): fills the face with the
 /// attached background brush, draws the standard raised (or sunken while
 /// pressed) edge, and centers the window text in the control font using the
@@ -14173,7 +14285,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
 
         let hdc = item.hDC;
         let hwnd = item.hwndItem;
-        let mut rect = item.rcItem;
+        let rect = item.rcItem;
 
         let stored = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
         let brush = if stored.0.is_null() {
@@ -14181,19 +14293,33 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         } else {
             HBRUSH(stored.0)
         };
-        let _ = FillRect(hdc, &rect, brush);
-
-        let edge = if (item.itemState.0 & ODS_SELECTED.0) != 0 {
-            windows::Win32::Graphics::Gdi::EDGE_SUNKEN
+        // A flat face with a 1 px outline a step lighter (dark faces) or
+        // darker (light faces) than the fill. The classic raised edge drew a
+        // white bevel that glared on dark themes (gui_calculator,
+        // gui_todo_board, gui_wizard).
+        let mut logbrush = windows::Win32::Graphics::Gdi::LOGBRUSH::default();
+        let face = if GetObjectW(
+            HGDIOBJ(brush.0),
+            size_of::<windows::Win32::Graphics::Gdi::LOGBRUSH>() as i32,
+            Some(&mut logbrush as *mut _ as *mut core::ffi::c_void),
+        ) != 0
+        {
+            logbrush.lbColor.0
         } else {
-            windows::Win32::Graphics::Gdi::EDGE_RAISED
+            0x00FF_FFFF
         };
-        let _ = windows::Win32::Graphics::Gdi::DrawEdge(
-            hdc,
-            &mut rect as *mut _,
-            edge,
-            windows::Win32::Graphics::Gdi::BF_RECT,
-        );
+        let pressed = (item.itemState.0 & ODS_SELECTED.0) != 0;
+        let (outline, pressed_face) = button_outline_colors(face);
+        if pressed {
+            let pressed_brush = CreateSolidBrush(COLORREF(pressed_face));
+            let _ = FillRect(hdc, &rect, pressed_brush);
+            let _ = DeleteObject(HGDIOBJ(pressed_brush.0));
+        } else {
+            let _ = FillRect(hdc, &rect, brush);
+        }
+        let outline_brush = CreateSolidBrush(COLORREF(outline));
+        let _ = windows::Win32::Graphics::Gdi::FrameRect(hdc, &rect, outline_brush);
+        let _ = DeleteObject(HGDIOBJ(outline_brush.0));
 
         let mut text_w = to_wide(&window_text(hwnd));
         let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -15112,6 +15238,9 @@ impl Win32Backend {
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.background)?;
                     }
+                    if self.container_scrolls.contains_key(&widget_id) {
+                        dark::apply_scrollbars(hwnd, theme.mode == ThemeMode::Dark);
+                    }
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 #[cfg(feature = "widgets-text")]
@@ -15153,6 +15282,8 @@ impl Win32Backend {
                                 header,
                                 is_dark,
                                 colorref(theme.colors.text),
+                                colorref(theme.colors.surface),
+                                colorref(theme.colors.border),
                             );
                         }
                         let surface = colorref(theme.colors.surface);
@@ -17704,21 +17835,48 @@ unsafe fn center_single_line_edit(
                                 windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(5),
                             )
                         };
+                        // The themed border hugs the client area, so after
+                        // the inset it framed a short box in the middle.
+                        // Cover it with the field background and redraw the
+                        // frame, in the color the theme used, at the edge.
+                        let edge = (border - 1).max(0);
+                        let frame_color = windows::Win32::Graphics::Gdi::GetPixel(
+                            hdc,
+                            edge,
+                            top + client.bottom / 2,
+                        );
                         let top_band = RECT {
-                            left: border,
-                            top: border,
-                            right: width - border,
+                            left: edge + 1,
+                            top: edge + 1,
+                            right: width - edge - 1,
                             bottom: top,
                         };
                         let bottom_band = RECT {
-                            left: border,
+                            left: edge + 1,
                             top: top + client.bottom,
-                            right: width - border,
-                            bottom: height - border,
+                            right: width - edge - 1,
+                            bottom: height - edge - 1,
                         };
                         for band in [top_band, bottom_band] {
                             if band.bottom > band.top {
                                 FillRect(hdc, &band, brush);
+                            }
+                        }
+                        if frame_color.0 != u32::MAX && top > edge + 1 {
+                            let frame_brush = CreateSolidBrush(frame_color);
+                            if !frame_brush.0.is_null() {
+                                let frame = RECT {
+                                    left: edge,
+                                    top: edge,
+                                    right: width - edge,
+                                    bottom: height - edge,
+                                };
+                                let _ = windows::Win32::Graphics::Gdi::FrameRect(
+                                    hdc,
+                                    &frame,
+                                    frame_brush,
+                                );
+                                let _ = DeleteObject(HGDIOBJ(frame_brush.0));
                             }
                         }
                         let _ = ReleaseDC(Some(hwnd), hdc);
@@ -22429,6 +22587,44 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
     /// area, hidden dual-pane grid, progress, status) through the real
     /// `Ui::compute_layout` pipeline must keep the anchored rows apart - the
     /// flexible split pane may not swallow the progress/status row, and an
+    /// gui_widget_progress_bar showed an empty bar for its "80%" text: the
+    /// native position must be 80 once the window is shown and themed.
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn progress_bar_text_value_reaches_native_position() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiProgressProbe").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Probe")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        let bar = ui
+            .create(WidgetKind::ProgressBar, Some("80%"))
+            .expect("progress");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, bar).expect("attach bar");
+        ui.set_layout_root(window).expect("layout root");
+        ui.set_size(window, 400, 140).expect("size");
+        ui.show(window).expect("show");
+        let hwnd = ui.backend().widgets.get(&bar).expect("bar").hwnd;
+        const PBM_GETPOS: u32 = 0x0408;
+        const PBM_GETRANGE: u32 = 0x0407;
+        // SAFETY: live progress-bar HWND; integer query messages.
+        let (pos, high) = unsafe {
+            (
+                SendMessageW(hwnd, PBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0))).0,
+                SendMessageW(hwnd, PBM_GETRANGE, Some(WPARAM(0)), Some(LPARAM(0))).0,
+            )
+        };
+        let mut rect = RECT::default();
+        // SAFETY: live HWND, local RECT.
+        unsafe {
+            let _ = GetClientRect(hwnd, &mut rect);
+        }
+        eprintln!("progress probe: pos={pos} high={high} rect={rect:?}");
+        assert_eq!((pos, high), (80, 100));
+        assert!(rect.right > 100 && rect.bottom > 4, "bar has no room: {rect:?}");
+    }
+
     /// auto-sized anchored leaf (the folder tree) must stay inside the box
     /// its parent assigned.
     #[test]
