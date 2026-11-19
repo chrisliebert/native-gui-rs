@@ -1393,6 +1393,8 @@ pub struct Win32Backend {
     /// Every container that asked to scroll on any axis; a vertical-only
     /// container nested inside one keeps the shared layout.
     scroll_requests: HashSet<WidgetId>,
+    /// Widgets the shared layout has sized through `set_layout_size`.
+    core_sized: HashSet<WidgetId>,
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
     container_paddings: HashMap<WidgetId, i32>,
@@ -1705,6 +1707,7 @@ impl Win32Backend {
                 container_gaps: HashMap::new(),
                 container_scrolls: HashMap::new(),
                 scroll_requests: HashSet::new(),
+                core_sized: HashSet::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
                 split_last_positions: HashMap::new(),
@@ -9888,6 +9891,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
+        self.core_sized.insert(widget_id);
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
         if width <= 0 && height <= 0 {
             return Ok(());
         }
@@ -11818,7 +11825,17 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         }
         self.hidden_widgets.remove(&widget_id);
 
-        self.reflow_from(widget_id)?;
+        // When the shared layout already sized this window's children, its
+        // geometry is authoritative: the native flow pass gave cross-axis
+        // children their natural size instead (the example browser's cards
+        // collapsed to ~260 px and clipped their buttons, B-1567).
+        let core_laid_out = self
+            .widget_parents
+            .iter()
+            .any(|(child, parent)| *parent == widget_id && self.core_sized.contains(child));
+        if !core_laid_out {
+            self.reflow_from(widget_id)?;
+        }
 
         // A progress bar created from its "80%" text read back 0 once its
         // window was shown on the hosted runner (gui_widget_progress_bar
