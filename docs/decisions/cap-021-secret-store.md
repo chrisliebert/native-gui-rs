@@ -7,7 +7,7 @@
   plaintext fallback, and no silent no-ops. Implementation may not start until a dedicated
   security review accepts the threat model and rules below.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`secretstore` row),
-  `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
+  an internal research catalog of the upstream wxWidgets samples (2026-09-12; no longer kept in the repo),
   `book/part-2-building-applications/ch-16-persistence-settings.md`, `docs/quality/safety-evidence.md`,
   `docs/backlog.md` (B-268 echo-modes context), `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs`.
 
@@ -233,7 +233,7 @@ by the model and rules above; no code, dependency, or example is added by this d
 ## 12. References
 
 - `docs/audits/wxwidgets-sample-audit.md` - `secretstore` row and capability register entry (B-174).
-- `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
+- Internal wxWidgets upstream samples research catalog (2026-09-12; no longer kept in the repo) -
   `secretstore` sample scope (fail explicitly without a native backend); recommendation 12
   ("application example using a mature credential-store crate and capability errors, not as a
   mandatory GUI backend method").
