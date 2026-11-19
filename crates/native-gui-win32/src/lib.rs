@@ -224,6 +224,8 @@ use native_gui_core::{
 #[cfg(feature = "widgets-pickers")]
 use native_gui_core::{FontDescriptor, FontEffects, FontWeight, Rgba};
 
+mod dark;
+mod scroll;
 mod timer;
 mod tray;
 pub mod window;
@@ -722,14 +724,21 @@ fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap, text: &st
         LabelAlignment::Center => SS_CENTER.0,
         LabelAlignment::Right => SS_RIGHT.0,
     };
+    // A single-line label also centers vertically (SS_CENTERIMAGE), like a
+    // GTK label (yalign 0.5): in a row taller than the text it used to sit
+    // at the top while the edit box beside it was centered
+    // (gui_batch_renamer's form labels).
     alignment_style
         | SS_NOPREFIX
         | if wrap == LabelWrap::None && !text.contains('\n') {
-            SS_ENDELLIPSIS.0
+            SS_ENDELLIPSIS.0 | SS_CENTERIMAGE_TEXT
         } else {
             0
         }
 }
+
+/// `SS_CENTERIMAGE`: for a text static, centers its single line vertically.
+const SS_CENTERIMAGE_TEXT: u32 = 0x0000_0200;
 
 fn apply_label_static_style(
     hwnd: HWND,
@@ -740,7 +749,7 @@ fn apply_label_static_style(
     // The low five style bits select the STATIC alignment; SS_ENDELLIPSIS is
     // independently managed to keep no-wrap labels from expanding; SS_NOPREFIX
     // preserves literal ampersands (B-1441).
-    let managed = 0x1f | SS_ENDELLIPSIS.0 | SS_NOPREFIX;
+    let managed = 0x1f | SS_ENDELLIPSIS.0 | SS_NOPREFIX | SS_CENTERIMAGE_TEXT;
     // SAFETY: `hwnd` is a live label control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
     unsafe {
         let current = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
@@ -1379,6 +1388,8 @@ pub struct Win32Backend {
     /// Uniform flow spacing between container children (DX-006b); the planner
     /// falls back to `AUTO_LAYOUT_GAP` when unset.
     container_gaps: HashMap<WidgetId, i32>,
+    /// `set_container_scroll` axes `(vertical, horizontal)` per container.
+    container_scrolls: HashMap<WidgetId, (bool, bool)>,
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
     container_paddings: HashMap<WidgetId, i32>,
@@ -1560,6 +1571,10 @@ pub struct Win32Backend {
     pub active_popups: HashSet<WidgetId>,
 }
 
+/// `CCS_NORESIZE | CCS_NOPARENTALIGN | CCS_NODIVIDER`: a toolbar keeps the
+/// rectangle the layout gives it and draws no etched top line.
+const TOOLBAR_LAYOUT_STYLES: u32 = 0x0004 | 0x0008 | 0x0040;
+
 /// Native state of one `WidgetKind::Toolbar` widget (NPC-008a).
 #[derive(Debug, Clone)]
 struct ToolbarState {
@@ -1669,6 +1684,7 @@ impl Win32Backend {
                 container_directions: HashMap::new(),
                 container_wraps: HashMap::new(),
                 container_gaps: HashMap::new(),
+                container_scrolls: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
                 split_last_positions: HashMap::new(),
@@ -2306,6 +2322,28 @@ impl Win32Backend {
         let dpi = data_grid_window_dpi(widget.hwnd);
         let dpi_scale = (dpi as f32) / 96.0;
 
+        if widget.kind == WidgetKind::Toolbar {
+            // The toolbar is laid out like any other widget (it is created
+            // with CCS_NORESIZE | CCS_NOPARENTALIGN), so it reports the
+            // extent of its buttons instead of a fixed 320x32.
+            const TB_GETMAXSIZE: u32 = 0x0453;
+            let mut size = windows::Win32::Foundation::SIZE::default();
+            // SAFETY: live toolbar HWND; TB_GETMAXSIZE fills a local SIZE.
+            let answered = unsafe {
+                SendMessageW(
+                    widget.hwnd,
+                    TB_GETMAXSIZE,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut size as *mut _ as isize)),
+                )
+                .0
+            };
+            if answered != 0 && size.cx > 0 && size.cy > 0 {
+                return (size.cx + 2, size.cy.max(height));
+            }
+            return (width, height);
+        }
+
         #[cfg(feature = "widgets-text")]
         if widget.kind == WidgetKind::TextInput {
             // SAFETY: The HWND is live on the UI thread; measure_text selects the font and measures a sample.
@@ -2431,6 +2469,7 @@ impl Win32Backend {
                 ContainerDirection::Vertical
             });
         let horizontal = direction == ContainerDirection::Horizontal;
+        let horizontal_flow = horizontal;
         let wrap = self
             .container_wraps
             .get(&parent_id)
@@ -2696,130 +2735,140 @@ impl Win32Backend {
         // combined size (plus gaps) exceeds the space the parent assigned,
         // staying at >= 1 px each. Anchored children are never resized.
         let will_wrap = is_wrap && inner_available.is_some();
-        if !will_wrap {
-        if let Some((available_width, available_height)) = inner_available {
-            #[allow(unused_mut)]
-            let mut main_available = if horizontal {
-                available_width
-            } else {
-                available_height
-            };
-            #[cfg(feature = "widgets-containers")]
-            if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
-                main_available -= GROUPBOX_TITLE_INSET;
-            }
-            let flow_count = planned
-                .iter()
-                .filter(|child| child.anchored.is_none())
-                .count();
-            if flow_count > 0 {
-                let gaps = gap * (flow_count as i32 - 1);
-                let main_of = |child: &Planned| {
-                    if horizontal {
-                        child.width
+        // A scrolling container keeps its children at full size along the
+        // scroll axis; the scroll bar covers the overflow.
+        let scrolls_main_axis =
+            self.container_scrolls
+                .get(&parent_id)
+                .is_some_and(|&(vertical, horizontal)| {
+                    if horizontal_flow {
+                        horizontal
                     } else {
-                        child.height
+                        vertical
                     }
+                });
+        if !will_wrap && !scrolls_main_axis {
+            if let Some((available_width, available_height)) = inner_available {
+                #[allow(unused_mut)]
+                let mut main_available = if horizontal {
+                    available_width
+                } else {
+                    available_height
                 };
-                // B-883: the shrink stage never takes a flow child below its
-                // `set_min_size` floor (at least 1 px).
-                let min_of = |child: &Planned| {
-                    let explicit_min = if horizontal {
-                        child.min_width
-                    } else {
-                        child.min_height
-                    };
-                    if explicit_min > 0 {
-                        return explicit_min;
-                    }
-                    if let Some(w) = self.widgets.get(&child.id) {
-                        if matches!(w.kind, WidgetKind::Button | WidgetKind::Label) {
-                            let (leaf_w, leaf_h) = self.leaf_size(w);
-                            return (if horizontal { leaf_w } else { leaf_h }).max(1);
-                        }
-                    }
-                    1
-                };
-                let total: i32 = planned
+                #[cfg(feature = "widgets-containers")]
+                if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
+                    main_available -= GROUPBOX_TITLE_INSET;
+                }
+                let flow_count = planned
                     .iter()
                     .filter(|child| child.anchored.is_none())
-                    .map(main_of)
-                    .sum::<i32>()
-                    + gaps;
-                let mut overflow = total - main_available;
-                if overflow > 0 && total > 0 {
-                    let base: i64 = planned
+                    .count();
+                if flow_count > 0 {
+                    let gaps = gap * (flow_count as i32 - 1);
+                    let main_of = |child: &Planned| {
+                        if horizontal {
+                            child.width
+                        } else {
+                            child.height
+                        }
+                    };
+                    // B-883: the shrink stage never takes a flow child below its
+                    // `set_min_size` floor (at least 1 px).
+                    let min_of = |child: &Planned| {
+                        let explicit_min = if horizontal {
+                            child.min_width
+                        } else {
+                            child.min_height
+                        };
+                        if explicit_min > 0 {
+                            return explicit_min;
+                        }
+                        if let Some(w) = self.widgets.get(&child.id) {
+                            if matches!(w.kind, WidgetKind::Button | WidgetKind::Label) {
+                                let (leaf_w, leaf_h) = self.leaf_size(w);
+                                return (if horizontal { leaf_w } else { leaf_h }).max(1);
+                            }
+                        }
+                        1
+                    };
+                    let total: i32 = planned
                         .iter()
                         .filter(|child| child.anchored.is_none())
-                        .map(|child| main_of(child).max(1) as i64)
-                        .sum();
-                    for child in planned.iter_mut().filter(|child| child.anchored.is_none()) {
-                        let size = main_of(child).max(1);
-                        let share = (overflow as i64 * size as i64 / base.max(1)) as i32;
-                        let take = share.min((size - min_of(child)).max(0)).max(0);
-                        if horizontal {
-                            child.width -= take;
-                        } else {
-                            child.height -= take;
-                        }
-                        overflow -= take;
-                    }
-                    // Integer remainder: trim one pixel at a time while any
-                    // flow child can still give.
-                    while overflow > 0 {
-                        let mut reduced = false;
+                        .map(main_of)
+                        .sum::<i32>()
+                        + gaps;
+                    let mut overflow = total - main_available;
+                    if overflow > 0 && total > 0 {
+                        let base: i64 = planned
+                            .iter()
+                            .filter(|child| child.anchored.is_none())
+                            .map(|child| main_of(child).max(1) as i64)
+                            .sum();
                         for child in planned.iter_mut().filter(|child| child.anchored.is_none()) {
-                            if overflow <= 0 {
+                            let size = main_of(child).max(1);
+                            let share = (overflow as i64 * size as i64 / base.max(1)) as i32;
+                            let take = share.min((size - min_of(child)).max(0)).max(0);
+                            if horizontal {
+                                child.width -= take;
+                            } else {
+                                child.height -= take;
+                            }
+                            overflow -= take;
+                        }
+                        // Integer remainder: trim one pixel at a time while any
+                        // flow child can still give.
+                        while overflow > 0 {
+                            let mut reduced = false;
+                            for child in planned.iter_mut().filter(|child| child.anchored.is_none())
+                            {
+                                if overflow <= 0 {
+                                    break;
+                                }
+                                let can_give = if horizontal {
+                                    child.width > min_of(child)
+                                } else {
+                                    child.height > min_of(child)
+                                };
+                                if can_give {
+                                    if horizontal {
+                                        child.width -= 1;
+                                    } else {
+                                        child.height -= 1;
+                                    }
+                                    overflow -= 1;
+                                    reduced = true;
+                                }
+                            }
+                            if !reduced {
                                 break;
                             }
-                            let can_give = if horizontal {
-                                child.width > min_of(child)
-                            } else {
-                                child.height > min_of(child)
-                            };
-                            if can_give {
-                                if horizontal {
-                                    child.width -= 1;
-                                } else {
-                                    child.height -= 1;
-                                }
-                                overflow -= 1;
-                                reduced = true;
-                            }
-                        }
-                        if !reduced {
-                            break;
                         }
                     }
                 }
-            }
 
-            // Flexible panes consume unused main-axis space. A split pane is
-            // the primary flexible child in vertical shells; a one-child
-            // container also stretches its only child, matching GTK boxes.
-            let flow_count = planned
-                .iter()
-                .filter(|child| child.anchored.is_none())
-                .count();
-            let total: i32 = planned
-                .iter()
-                .filter(|child| child.anchored.is_none())
-                .map(|child| {
-                    if horizontal {
-                        child.width
-                    } else {
-                        child.height
-                    }
-                })
-                .sum::<i32>()
-                + gap * (flow_count.saturating_sub(1) as i32);
-            if total < main_available {
-                let split_index = planned.iter().position(|child| {
-                    child.anchored.is_none()
-                        && self
-                            .widgets
-                            .get(&child.id)
-                            .is_some_and(|widget| {
+                // Flexible panes consume unused main-axis space. A split pane is
+                // the primary flexible child in vertical shells; a one-child
+                // container also stretches its only child, matching GTK boxes.
+                let flow_count = planned
+                    .iter()
+                    .filter(|child| child.anchored.is_none())
+                    .count();
+                let total: i32 = planned
+                    .iter()
+                    .filter(|child| child.anchored.is_none())
+                    .map(|child| {
+                        if horizontal {
+                            child.width
+                        } else {
+                            child.height
+                        }
+                    })
+                    .sum::<i32>()
+                    + gap * (flow_count.saturating_sub(1) as i32);
+                if total < main_available {
+                    let split_index = planned.iter().position(|child| {
+                        child.anchored.is_none()
+                            && self.widgets.get(&child.id).is_some_and(|widget| {
                                 #[cfg(feature = "widgets-containers")]
                                 {
                                     widget.kind == WidgetKind::SplitPane
@@ -3023,8 +3072,32 @@ impl Win32Backend {
             return Err(GuiError::WidgetNotFound(parent_id.0));
         };
         let available = self.client_size(parent.hwnd)?;
+        let parent_hwnd = parent.hwnd;
 
-        let (placements, _content) = self.layout_plan(parent_id, Some(available))?;
+        let (mut placements, (content_width, content_height)) =
+            self.layout_plan(parent_id, Some(available))?;
+
+        if let Some(&(vertical, horizontal)) = self.container_scrolls.get(&parent_id) {
+            // SAFETY: live container HWND; scroll-bar updates are synchronous.
+            let (offset_x, offset_y) = unsafe {
+                (
+                    if horizontal {
+                        scroll::update_range(parent_hwnd, false, content_width, available.0)
+                    } else {
+                        0
+                    },
+                    if vertical {
+                        scroll::update_range(parent_hwnd, true, content_height, available.1)
+                    } else {
+                        0
+                    },
+                )
+            };
+            for (_, (x, y, _, _)) in placements.iter_mut() {
+                *x -= offset_x;
+                *y -= offset_y;
+            }
+        }
 
         for (child_id, (x, y, width, height)) in &placements {
             let Some(child) = self.widgets.get(child_id) else {
@@ -3386,6 +3459,23 @@ unsafe extern "system" fn window_proc(
 
         if msg == WM_DROPFILES {
             return LRESULT(0);
+        }
+
+        if let Some(result) = scroll::handle_message(hwnd, msg, wparam, lparam) {
+            return result;
+        }
+
+        if msg == dark::WM_UAHDRAWMENU || msg == dark::WM_UAHDRAWMENUITEM {
+            if let Some(result) = dark::handle_uah_message(hwnd, msg, lparam) {
+                return result;
+            }
+        }
+        // WM_NCPAINT / WM_NCACTIVATE: the default frame paint draws a light
+        // line under the menu bar; cover it when the window paints its own.
+        if (msg == 0x0085 || msg == 0x0086) && dark::custom_menu_bar(hwnd) {
+            let result = DefWindowProcW(hwnd, msg, wparam, lparam);
+            dark::paint_menu_bar_bottom_line(hwnd);
+            return result;
         }
 
         if msg == WM_CLOSE {
@@ -3836,11 +3926,18 @@ unsafe extern "system" fn window_proc(
             // colors as window props; per-widget overrides replace them.
             {
                 let hdc = HDC(wparam.0 as *mut _);
-                if let Some(foreground) = read_color_prop(child, w!("NATIVE_GUI_FG_COLOR")) {
+                let foreground = read_color_prop(child, w!("NATIVE_GUI_FG_COLOR"));
+                if let Some(foreground) = foreground {
                     let _ = SetTextColor(hdc, foreground);
                 }
                 if let Some(surface) = read_color_prop(child, w!("NATIVE_GUI_BG_COLOR")) {
                     let _ = SetBkColor(hdc, surface);
+                    // A background color without a text color used to keep
+                    // the system black text, which vanished on dark fills
+                    // (gui_tray_icon). Pick the readable text color instead.
+                    if foreground.is_none() {
+                        let _ = SetTextColor(hdc, contrasting_text_colorref(surface));
+                    }
                 }
             }
 
@@ -3890,7 +3987,9 @@ unsafe extern "system" fn window_proc(
                 let mut class_name = [0u16; 16];
                 let class_len = GetClassNameW(child, &mut class_name).max(0);
                 let class_name = String::from_utf16_lossy(&class_name[..class_len as usize]);
-                let transparent_background = if class_name.eq_ignore_ascii_case("static") {
+                let transparent_background = if class_name.eq_ignore_ascii_case("static")
+                    || class_name.eq_ignore_ascii_case("msctls_trackbar32")
+                {
                     true
                 } else if class_name.eq_ignore_ascii_case("button") {
                     let button_type =
@@ -3930,9 +4029,27 @@ unsafe extern "system" fn window_proc(
                         }
                         ancestor = GetParent(ancestor).unwrap_or_default();
                     }
+                    // No themed ancestor: fill with the window class
+                    // background (COLOR_WINDOW). A hollow brush let a label
+                    // repaint its new text over the old one ("1.0x" over
+                    // "1.00x" in gui_spin_control), and themed check boxes,
+                    // radios and sliders drew a grey button-face box on the
+                    // white window.
+                    const COLOR_WINDOW: i32 = 5;
                     let hdc = HDC(wparam.0 as *mut _);
                     let _ = SetBkMode(hdc, TRANSPARENT);
-                    return LRESULT(GetStockObject(NULL_BRUSH).0 as isize);
+                    let _ = SetBkColor(
+                        hdc,
+                        COLORREF(windows::Win32::Graphics::Gdi::GetSysColor(
+                            windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(COLOR_WINDOW),
+                        )),
+                    );
+                    return LRESULT(
+                        windows::Win32::Graphics::Gdi::GetSysColorBrush(
+                            windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(COLOR_WINDOW),
+                        )
+                        .0 as isize,
+                    );
                 }
             }
         }
@@ -7538,7 +7655,14 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                 #[cfg(feature = "widgets-pickers")]
                 WidgetKind::Calendar => (
                     MONTHCAL_CLASSW,
-                    WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                    // MCS_NOTODAY | MCS_NOTODAYCIRCLE: the shared Calendar
+                    // shows the app's selected date only, like GTK. The
+                    // "Today: <date>" footer and circle tracked the machine
+                    // clock, so every capture changed with the day it ran.
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_TABSTOP
+                        | windows::Win32::UI::WindowsAndMessaging::WINDOW_STYLE(0x0010 | 0x0008),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -7554,7 +7678,13 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     let mut style = WS_CHILD
                         | WS_VISIBLE
                         | WS_TABSTOP
-                        | WINDOW_STYLE(TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | TBSTYLE_LIST);
+                        | WINDOW_STYLE(TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | TBSTYLE_LIST)
+                        // The shared layout places and sizes the toolbar;
+                        // without these the control snapped itself to the
+                        // top of its parent at full width, covering
+                        // gui_file_manager's path and filter fields and
+                        // ignoring the window padding.
+                        | WINDOW_STYLE(TOOLBAR_LAYOUT_STYLES);
                     if spec.toolbar_orientation == ToolbarOrientation::Vertical {
                         style |= WINDOW_STYLE(CCS_VERT as u32);
                     }
@@ -7697,6 +7827,17 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
 
             if let Some(gap) = spec.container_gap {
                 self.container_gaps.insert(spec.id, gap.max(0));
+            }
+            if spec.kind == WidgetKind::Container
+                && (spec.container_scroll_vertical || spec.container_scroll_horizontal)
+            {
+                self.container_scrolls.insert(
+                    spec.id,
+                    (
+                        spec.container_scroll_vertical,
+                        spec.container_scroll_horizontal,
+                    ),
+                );
             }
             if let Some(padding) = spec.container_padding {
                 self.container_paddings.insert(spec.id, padding.max(0));
@@ -9144,13 +9285,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             WidgetKind::ProgressBar =>
             // SAFETY: The target HWND is live on the UI thread; synchronous PBM_SETPOS parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
-                const PBM_SETPOS: u32 = 0x0402;
-                SendMessageW(
-                    widget.hwnd,
-                    PBM_SETPOS,
-                    Some(WPARAM(value.max(0) as usize)),
-                    Some(LPARAM(0)),
-                );
+                set_progress_position(widget.hwnd, value.max(0));
             },
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider =>
@@ -9354,7 +9489,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
             )
             .0;
             for index in 0..count.min(items.len() as isize) {
-                let label = to_wide(&items[index as usize]);
+                // Tab strips draw `&` as a mnemonic underline; labels are literal.
+                let label = to_wide(&escape_mnemonic_ampersands(&items[index as usize]));
                 let mut item = TCITEMW {
                     mask: TCIF_TEXT,
                     pszText: PWSTR(label.as_ptr() as *mut u16),
@@ -9678,6 +9814,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
             return Ok(());
         }
         if self.explicit_sizes.contains_key(&widget_id) {
+            return Ok(());
+        }
+        if self
+            .widget_parents
+            .get(&widget_id)
+            .is_some_and(|parent| self.container_scrolls.contains_key(parent))
+        {
             return Ok(());
         }
 
@@ -10709,6 +10852,16 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
+        // Children of a scrolling container are placed by the native flow
+        // at the current scroll offset; the shared layout squeezes them
+        // into the viewport instead.
+        if self
+            .widget_parents
+            .get(&widget_id)
+            .is_some_and(|parent| self.container_scrolls.contains_key(parent))
+        {
+            return Ok(());
+        }
         if self.explicit_positions.contains_key(&widget_id) {
             return Ok(());
         }
@@ -11173,14 +11326,46 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     fn set_container_scroll(
         &mut self,
         widget_id: WidgetId,
-        _vertical: bool,
-        _horizontal: bool,
+        vertical: bool,
+        horizontal: bool,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::ContainerScroll)?;
+        let hwnd = widget.hwnd;
 
+        if vertical || horizontal {
+            self.container_scrolls
+                .insert(widget_id, (vertical, horizontal));
+        } else {
+            self.container_scrolls.remove(&widget_id);
+        }
+        // SAFETY: live container HWND on the UI thread; only the scroll-bar
+        // style bits change, then the frame is recalculated.
+        unsafe {
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            let mut next = style & !(WS_VSCROLL.0 | WS_HSCROLL.0);
+            if vertical {
+                next |= WS_VSCROLL.0;
+            }
+            if horizontal {
+                next |= WS_HSCROLL.0;
+            }
+            if next != style {
+                let _ = SetWindowLongW(hwnd, GWL_STYLE, next as i32);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND(null_mut())),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
+        self.reflow_from(widget_id)?;
         Ok(())
     }
 
@@ -12812,7 +12997,7 @@ unsafe fn load_native_stock_icon(
             ));
         }
 
-        let (width, height, pixels) = icon_to_rgba(HICON(handle.0), size.pixels())?;
+        let (width, height, pixels) = icon_to_rgba_drawn(HICON(handle.0), size.pixels())?;
         Ok(StockIcon {
             role,
             size,
@@ -12859,7 +13044,7 @@ unsafe fn load_shell_stock_icon(
             ));
         }
 
-        let raster = icon_to_rgba(info.hIcon, size.pixels());
+        let raster = icon_to_rgba_drawn(info.hIcon, size.pixels());
         let _ = DestroyIcon(info.hIcon);
         let (width, height, pixels) = raster?;
         Ok(StockIcon {
@@ -12872,6 +13057,96 @@ unsafe fn load_shell_stock_icon(
             height,
             pixels,
         })
+    }
+}
+
+/// Converts a system `HICON` into straight-alpha RGBA by letting the system
+/// draw it: `DrawIconEx` renders the icon over black and over white, the
+/// difference gives each pixel's coverage, and the black pass divided by
+/// it gives the color. This handles every icon format the shell hands out
+/// (alpha, mask-only, PNG-backed); reading the icon's bitmaps directly
+/// turned the Windows 11 settings icon into a solid black square in
+/// gui_artprov. Falls back to [`icon_to_rgba`] if drawing fails.
+unsafe fn icon_to_rgba_drawn(hicon: HICON, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
+    let edge = requested.max(1) as i32;
+    // SAFETY: the DC and DIB sections are created, selected and released
+    // here; the DIB bits stay valid while their bitmaps live.
+    unsafe {
+        let draw_over = |fill: u8| -> Option<Vec<u8>> {
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: edge,
+                    biHeight: -edge,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let dc = CreateCompatibleDC(None);
+            if dc.0.is_null() {
+                return None;
+            }
+            let mut bits: *mut core::ffi::c_void = null_mut();
+            let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0)
+            else {
+                let _ = DeleteDC(dc);
+                return None;
+            };
+            let mut out = None;
+            if !bits.is_null() {
+                let previous = SelectObject(dc, HGDIOBJ(bitmap.0));
+                let count = (edge * edge * 4) as usize;
+                std::ptr::write_bytes(bits as *mut u8, fill, count);
+                let drawn = windows::Win32::UI::WindowsAndMessaging::DrawIconEx(
+                    dc,
+                    0,
+                    0,
+                    hicon,
+                    edge,
+                    edge,
+                    0,
+                    None,
+                    windows::Win32::UI::WindowsAndMessaging::DI_NORMAL,
+                );
+                let _ = windows::Win32::Graphics::Gdi::GdiFlush();
+                if drawn.is_ok() {
+                    out = Some(std::slice::from_raw_parts(bits as *const u8, count).to_vec());
+                }
+                SelectObject(dc, previous);
+            }
+            let _ = DeleteObject(HGDIOBJ(bitmap.0));
+            let _ = DeleteDC(dc);
+            out
+        };
+        let (Some(black), Some(white)) = (draw_over(0), draw_over(255)) else {
+            return icon_to_rgba(hicon, requested);
+        };
+        let mut rgba = vec![0u8; black.len()];
+        for index in 0..(black.len() / 4) {
+            let at = index * 4;
+            let spread = (0..3)
+                .map(|c| i32::from(white[at + c]) - i32::from(black[at + c]))
+                .max()
+                .unwrap_or(255)
+                .clamp(0, 255);
+            let alpha = 255 - spread;
+            if alpha > 0 {
+                let unpremultiply = |value: u8| -> u8 {
+                    ((i32::from(value) * 255 + alpha / 2) / alpha).clamp(0, 255) as u8
+                };
+                rgba[at] = unpremultiply(black[at + 2]);
+                rgba[at + 1] = unpremultiply(black[at + 1]);
+                rgba[at + 2] = unpremultiply(black[at]);
+            }
+            rgba[at + 3] = alpha as u8;
+        }
+        if rgba.chunks_exact(4).all(|px| px[3] == 0) {
+            return icon_to_rgba(hicon, requested);
+        }
+        Ok((edge as u32, edge as u32, rgba))
     }
 }
 
@@ -13327,10 +13602,64 @@ unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
         const PBM_SETRANGE32: u32 = 0x0406;
 
         SendMessageW(hwnd, PBM_SETRANGE32, Some(WPARAM(0)), Some(LPARAM(100)));
+        let _ = PBM_SETPOS;
+        set_progress_position(hwnd, parse_progress_percent(spec));
+    }
+}
+
+/// Moves a progress bar to `value` without the visual-style fill
+/// animation. The themed bar glides toward a higher position over about a
+/// second, so a window shown and captured right away showed an empty bar
+/// (gui_widget_progress_bar at 80%). Moving down is drawn at once, so the
+/// bar steps one past the value and back, widening the range for a moment
+/// when the value is the maximum.
+#[cfg(feature = "widgets-range")]
+unsafe fn set_progress_position(hwnd: HWND, value: i32) {
+    const PBM_SETPOS: u32 = 0x0402;
+    const PBM_SETRANGE32: u32 = 0x0406;
+    const PBM_GETRANGE: u32 = 0x0407;
+    // SAFETY: live progress-bar HWND; plain integer messages.
+    unsafe {
+        let low = SendMessageW(hwnd, PBM_GETRANGE, Some(WPARAM(1)), Some(LPARAM(0))).0 as i32;
+        let high = SendMessageW(hwnd, PBM_GETRANGE, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+        let value = value.clamp(low, high.max(low));
+        if value >= high {
+            SendMessageW(
+                hwnd,
+                PBM_SETRANGE32,
+                Some(WPARAM(low as usize)),
+                Some(LPARAM(high as isize + 1)),
+            );
+            SendMessageW(
+                hwnd,
+                PBM_SETPOS,
+                Some(WPARAM(value as usize + 1)),
+                Some(LPARAM(0)),
+            );
+            SendMessageW(
+                hwnd,
+                PBM_SETPOS,
+                Some(WPARAM(value as usize)),
+                Some(LPARAM(0)),
+            );
+            SendMessageW(
+                hwnd,
+                PBM_SETRANGE32,
+                Some(WPARAM(low as usize)),
+                Some(LPARAM(high as isize)),
+            );
+        } else {
+            SendMessageW(
+                hwnd,
+                PBM_SETPOS,
+                Some(WPARAM(value as usize + 1)),
+                Some(LPARAM(0)),
+            );
+        }
         SendMessageW(
             hwnd,
             PBM_SETPOS,
-            Some(WPARAM(parse_progress_percent(spec) as usize)),
+            Some(WPARAM(value as usize)),
             Some(LPARAM(0)),
         );
     }
@@ -13772,6 +14101,20 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
     }
 }
 
+/// Black or white text, whichever reads better on `surface` (relative
+/// luminance, sRGB weights).
+fn contrasting_text_colorref(surface: COLORREF) -> COLORREF {
+    let r = (surface.0 & 0xFF) as f32;
+    let g = ((surface.0 >> 8) & 0xFF) as f32;
+    let b = ((surface.0 >> 16) & 0xFF) as f32;
+    let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if luminance < 140.0 {
+        COLORREF(0x00FF_FFFF)
+    } else {
+        COLORREF(0x0000_0000)
+    }
+}
+
 /// Releases the background brush and packed surface color attached by
 /// [`attach_background_brush`] (or an explicit `set_background_color`).
 unsafe fn detach_background_brush(hwnd: HWND) {
@@ -13963,8 +14306,15 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
 /// the stored font into its DC (B-500). The `Canvas` window paints no text
 /// and the owner-drawn Toolbar places its own.
 fn default_font_kind(kind: WidgetKind) -> bool {
+    // MultiSelect and the Tabs strip are plain common controls too; without
+    // `WM_SETFONT` they drew in the bold bitmap System font, so lists and
+    // tabs disagreed with every other control's text size.
     #[cfg(feature = "widgets-choice")]
-    if matches!(kind, WidgetKind::ComboBox) {
+    if matches!(kind, WidgetKind::ComboBox | WidgetKind::MultiSelect) {
+        return true;
+    }
+    #[cfg(feature = "widgets-containers")]
+    if kind == WidgetKind::Tabs {
         return true;
     }
     #[cfg(feature = "widgets-data")]
@@ -14714,7 +15064,39 @@ impl Win32Backend {
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.background)?;
                     }
-                    apply_immersive_dark_title_bar(hwnd, theme.mode == ThemeMode::Dark);
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_immersive_dark_title_bar(hwnd, is_dark);
+                    // Dark menu bar and popup menus (the light menu bar in
+                    // gui_calculator, gui_todo_board and gui_wizard).
+                    dark::set_menu_colors(
+                        hwnd,
+                        is_dark.then(|| {
+                            (
+                                colorref(theme.colors.background),
+                                colorref(theme.colors.text),
+                                colorref(theme.colors.surface),
+                            )
+                        }),
+                    );
+                    dark::apply_window(hwnd, is_dark);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                WidgetKind::Button => {
+                    attach_foreground_color(hwnd, theme.colors.text);
+                    // Themed push buttons kept the light face on a dark
+                    // theme; an explicit background already owner-draws.
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        dark::apply_button(hwnd, theme.mode == ThemeMode::Dark);
+                        let _ = InvalidateRect(Some(hwnd), None, true);
+                    }
+                }
+                WidgetKind::ProgressBar => {
+                    dark::apply_progress(
+                        hwnd,
+                        theme.mode == ThemeMode::Dark,
+                        colorref(theme.colors.surface),
+                        colorref(theme.colors.accent),
+                    );
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 #[cfg(feature = "widgets-containers")]
@@ -14745,6 +15127,7 @@ impl Win32Backend {
                 WidgetKind::ComboBox => {
                     let is_dark = theme.mode == ThemeMode::Dark;
                     apply_control_window_theme(hwnd, is_dark);
+                    dark::apply_combo(hwnd, is_dark);
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.surface)?;
                     }
@@ -14765,6 +15148,12 @@ impl Win32Backend {
                         );
                         if !header.0.is_null() {
                             apply_control_window_theme(header, is_dark);
+                            dark::apply_list_header(
+                                hwnd,
+                                header,
+                                is_dark,
+                                colorref(theme.colors.text),
+                            );
                         }
                         let surface = colorref(theme.colors.surface);
                         let text = colorref(theme.colors.text);
@@ -14875,11 +15264,10 @@ impl Win32Backend {
             }
         }
 
-        #[cfg(feature = "widgets-data")]
-        let is_grid = kind == WidgetKind::DataGrid;
-        #[cfg(not(feature = "widgets-data"))]
-        let is_grid = false;
-        if theme_text_kind(kind) || is_grid {
+        if default_font_kind(kind) {
+            // Every text-bearing control takes the theme body size, so lists,
+            // trees, combo boxes, tabs and the grid match labels and buttons
+            // (they used to keep the 9 pt message font while labels grew).
             // The custom-painted grid cannot take the font through
             // `WM_SETFONT`, but it follows theme typography through the
             // stored-font prop its paint selects into the DC (B-500).
@@ -15002,7 +15390,7 @@ impl Win32Backend {
             .tab_items
             .get(&tabs_id)
             .and_then(|items| items.get(position))
-            .map(|text| to_wide(text))
+            .map(|text| to_wide(&escape_mnemonic_ampersands(text)))
             .unwrap_or_else(|| to_wide("Tab"));
 
         // SAFETY: The target HWND is live on the UI thread; synchronous TCM_INSERTITEMW parameters obey that control message's ABI and pointed-to inputs remain live through the call.
@@ -17189,6 +17577,160 @@ impl IEnumString_Impl for CompletionEnumerator_Impl {
     }
 }
 
+/// Forwards one message to the text input's original edit procedure.
+#[cfg(feature = "widgets-text")]
+unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    // SAFETY: NATIVE_GUI_ORIG_PROC holds the edit's previous WNDPROC.
+    unsafe {
+        let original = GetPropW(hwnd, w!("NATIVE_GUI_ORIG_PROC"));
+        if original.0.is_null() {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let original_fn: WNDPROC = Some(std::mem::transmute::<
+            usize,
+            unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+        >(original.0 as usize));
+        CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
+    }
+}
+
+/// Single-line EDIT controls draw their text at the top of the box, so a
+/// field taller than its font (the 32 px rows in gui_batch_renamer and
+/// gui_form_validation) showed the text hugging the top border while the
+/// row's label sat lower. Shrinking the client area evenly in
+/// `WM_NCCALCSIZE` centers the text; the bands are painted with the edit's
+/// own background and count as client for hit testing.
+#[cfg(feature = "widgets-text")]
+unsafe fn center_single_line_edit(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> Option<LRESULT> {
+    const WM_SETFONT: u32 = 0x0030;
+    const WM_NCCALCSIZE: u32 = 0x0083;
+    const WM_NCHITTEST: u32 = 0x0084;
+    const WM_NCPAINT: u32 = 0x0085;
+    const WM_GETFONT: u32 = 0x0031;
+    const WM_CTLCOLOREDIT: u32 = 0x0133;
+    const HTCLIENT: isize = 1;
+    // SAFETY: called from the edit subclass with that message's arguments;
+    // NCCALCSIZE_PARAMS is valid when wparam is TRUE; DCs are released.
+    unsafe {
+        if !matches!(msg, WM_SETFONT | WM_NCCALCSIZE | WM_NCHITTEST | WM_NCPAINT) {
+            return None;
+        }
+        if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
+            return None;
+        }
+        match msg {
+            WM_SETFONT => {
+                let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+                Some(result)
+            }
+            WM_NCCALCSIZE if wparam.0 != 0 => {
+                let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
+                let params = &mut *(lparam.0
+                    as *mut windows::Win32::UI::WindowsAndMessaging::NCCALCSIZE_PARAMS);
+                let client = &mut params.rgrc[0];
+                let height = client.bottom - client.top;
+                let hdc = GetDC(Some(hwnd));
+                if !hdc.0.is_null() {
+                    let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                    let previous = (font != 0).then(|| SelectObject(hdc, HGDIOBJ(font as *mut _)));
+                    let mut metrics = windows::Win32::Graphics::Gdi::TEXTMETRICW::default();
+                    let measured =
+                        windows::Win32::Graphics::Gdi::GetTextMetricsW(hdc, &mut metrics).as_bool();
+                    if let Some(previous) = previous {
+                        let _ = SelectObject(hdc, previous);
+                    }
+                    let _ = ReleaseDC(Some(hwnd), hdc);
+                    // The edit keeps a 1 px margin above and below the line.
+                    let line = metrics.tmHeight + 2;
+                    if measured && height > line {
+                        let extra = height - line;
+                        client.top += extra / 2;
+                        client.bottom -= extra - extra / 2;
+                    }
+                }
+                Some(result)
+            }
+            WM_NCHITTEST => {
+                let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
+                // The centering bands are non-client; keep them clickable.
+                if result.0 == 0 || result.0 == 18 {
+                    Some(LRESULT(HTCLIENT))
+                } else {
+                    Some(result)
+                }
+            }
+            WM_NCPAINT => {
+                let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
+                let mut window = RECT::default();
+                let mut client = RECT::default();
+                if GetWindowRect(hwnd, &mut window).is_ok()
+                    && GetClientRect(hwnd, &mut client).is_ok()
+                {
+                    let mut origin = POINT { x: 0, y: 0 };
+                    let _ = windows::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut origin);
+                    let left = origin.x - window.left;
+                    let top = origin.y - window.top;
+                    let border = left.max(0);
+                    let width = window.right - window.left;
+                    let height = window.bottom - window.top;
+                    let hdc = GetWindowDC(Some(hwnd));
+                    if !hdc.0.is_null() {
+                        let parent = GetParent(hwnd).unwrap_or_default();
+                        let answered = SendMessageW(
+                            parent,
+                            WM_CTLCOLOREDIT,
+                            Some(WPARAM(hdc.0 as usize)),
+                            Some(LPARAM(hwnd.0 as isize)),
+                        )
+                        .0;
+                        let brush = if answered != 0 {
+                            HBRUSH(answered as *mut _)
+                        } else {
+                            windows::Win32::Graphics::Gdi::GetSysColorBrush(
+                                windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(5),
+                            )
+                        };
+                        let top_band = RECT {
+                            left: border,
+                            top: border,
+                            right: width - border,
+                            bottom: top,
+                        };
+                        let bottom_band = RECT {
+                            left: border,
+                            top: top + client.bottom,
+                            right: width - border,
+                            bottom: height - border,
+                        };
+                        for band in [top_band, bottom_band] {
+                            if band.bottom > band.top {
+                                FillRect(hdc, &band, brush);
+                            }
+                        }
+                        let _ = ReleaseDC(Some(hwnd), hdc);
+                    }
+                }
+                Some(result)
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Subclasses a text input so pressing Enter emits `TextSubmitted` through
 /// `WM_BRIDGED_TEXT_SUBMIT` while all other messages pass through untouched.
 #[cfg(feature = "widgets-text")]
@@ -17219,6 +17761,9 @@ unsafe extern "system" fn edit_subclass_proc(
     // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
     unsafe {
         const WM_KEYDOWN: u32 = 0x0100;
+        if let Some(result) = center_single_line_edit(hwnd, msg, wparam, lparam) {
+            return result;
+        }
         if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_TEXT_SUBMIT, WPARAM(0), LPARAM(0));
             // Swallow Enter so the control doesn't beep; the submit event
