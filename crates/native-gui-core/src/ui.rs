@@ -1715,7 +1715,19 @@ impl<B: Backend> Ui<B> {
         self.widgets.insert(id, spec);
 
         let mut owned_style = crate::layout::Style::default();
-        if let Some(direction) = container_direction {
+        // An unset direction follows every native backend's default (GTK,
+        // Win32, Cocoa, Web and TUI stack a Container or GroupBox vertically;
+        // only a SplitPane defaults to side-by-side panes). The layout
+        // style's own default is CSS's `row`, so without this an app that
+        // never called `set_container_direction` was stacked natively on GTK
+        // but crushed into one row by `compute_layout` on Win32 and Cocoa,
+        // which apply the computed geometry (`gui_widget_background_colors`
+        // captures, Figure 12.2).
+        let direction = container_direction.or(match kind {
+            WidgetKind::Container | WidgetKind::GroupBox => Some(ContainerDirection::Vertical),
+            _ => None,
+        });
+        if let Some(direction) = direction {
             owned_style.flex_direction = match direction {
                 ContainerDirection::Horizontal => crate::layout::FlexDirection::Row,
                 ContainerDirection::Vertical => crate::layout::FlexDirection::Column,
@@ -11440,6 +11452,44 @@ mod tests {
             .expect("set_container_direction should succeed");
         let style = ui.layout_tree.style(node).expect("style");
         assert_eq!(style.flex_direction, crate::layout::FlexDirection::Column);
+    }
+
+    #[test]
+    fn unset_container_direction_stacks_vertically_like_native_backends() {
+        // Figure 12.2 regression: Win32 and Cocoa apply `compute_layout`
+        // geometry, so a Container with no explicit direction must stack its
+        // children the way GTK/Win32/Cocoa/Web/TUI do natively, not as a row.
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let first = ui.create(WidgetKind::Button, Some("first")).expect("first");
+        let second = ui
+            .create(WidgetKind::Button, Some("second"))
+            .expect("second");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, first).expect("attach first");
+        ui.attach(container, second).expect("attach second");
+        for widget in [
+            container,
+            ui.create(WidgetKind::GroupBox, Some("g")).expect("group"),
+        ] {
+            let node = *ui.layout_nodes.get(&widget).expect("layout node");
+            let style = ui.layout_tree.style(node).expect("style");
+            assert_eq!(style.flex_direction, crate::layout::FlexDirection::Column);
+        }
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let node = *ui.layout_nodes.get(&split).expect("layout node");
+        let style = ui.layout_tree.style(node).expect("style");
+        assert_eq!(style.flex_direction, crate::layout::FlexDirection::Row);
+
+        ui.compute_layout(window, 420.0, 380.0).expect("layout");
+        let a = ui.layout_rect(first).expect("first rect");
+        let b = ui.layout_rect(second).expect("second rect");
+        assert!(
+            b.y >= a.y + a.height,
+            "children of an unset-direction container overlap or share a row: {a:?} vs {b:?}"
+        );
     }
 
     #[test]
