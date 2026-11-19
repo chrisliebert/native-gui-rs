@@ -15,15 +15,18 @@ When you use Tauri or Electron, you aren't just shipping your app's logic. You a
 ### The Footprint Problem
 Let's look at the memory profile of a simple "Hello World" application:
 
-| Framework | RAM Usage (Idle) | Binary/Bundle Size |
+| Framework | RAM in use, 3 s after the window shows | Executable |
 | :--- | :--- | :--- |
-| Electron | 315.36 MiB | 216.08 MiB |
-| Tauri (WebKit) | ~50 MB | ~10 MB |
-| **Native GUI (Win32)** | **≈16 MB (≈2.5 MB private)** | **≈0.7 MB** |
+| Electron 44 | 315.09 MiB (main process + 3 Chromium children) | 216.08 MiB launcher, 366.16 MiB unpacked runtime |
+| Tauri 2 (WebView2) | 30.00 MiB, not counting the WebView2 processes | 6.66 MiB |
+| **Native GUI (Win32)** | **20.43 MiB (2.98 MiB private)** | **0.89 MiB** |
 
-*Native GUI and Electron figures are measured (2026-09-13 / 2026-09-25; see [benchmark-results.md](../benchmarks/benchmark-results.md)). Tauri
-figures are vendor estimates for comparable minimal apps, and the working-set
-metric is used consistently across rows.*
+*All three rows are measured in the same run of `scripts/benchmarks/run_comparison.ps1`
+on Windows 11 ARM64 (2026-11-19, [comparison-arm64.md](../benchmarks/comparison-arm64.md)).
+Working set is used for every row. Tauri's row leaves out the WebView2 browser
+processes that draw its page, so its real footprint is larger.*
+
+<sub>Measured on: Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB) · Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale · Rust 1.97.1 · run 2026-11-19.</sub>
 
 Even with Tauri's massive improvements over Electron (by using the system's Edge/WebKit renderer), the operating system still has to spin up a heavily sandboxed browser engine process, allocate V8 memory, and bridge IPC calls back to your Rust backend.
 
