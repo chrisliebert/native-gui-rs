@@ -5884,7 +5884,7 @@ mod tests {
             .values()
             .filter(|spec| spec.kind == WidgetKind::Button)
             .count();
-        assert_eq!(buttons, 23, "4 + 6 + 6 + 5 + 2 keypad buttons");
+        assert_eq!(buttons, 27, "6 + 6 + 6 + 5 keys plus the 4-key memory row");
     }
 
     #[test]
