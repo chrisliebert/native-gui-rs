@@ -20,12 +20,14 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### What is Native GUI? (in 10 seconds)
 
-- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a smaller memory footprint than webview shells (26.3 MiB working set in the [framework comparison](docs/benchmarks/comparison.md)).
+- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a smaller memory footprint than webview shells (13.0 MiB working set and a 12.2 ms median to first window, against 24.2 MiB and 16.4 ms for a bare Tauri 2 window, in the [framework comparison](docs/benchmarks/comparison.md); Tauri's window is still blank at that moment and its page loads at about 202 ms).
 - 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - 🚀 **Compact binary & lean footprint:** Single-window apps compile to **~0.9 MB** stripped release binary (tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small), fitting comfortably in lightweight systems utilities or background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS; capability discovery and graceful degradation APIs are implemented.
 - 📜 **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
+
+<sub>Benchmark figures measured on: Intel Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 × 16 GB) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · run 2026-11-19. Release builds, 31 launches per framework after 3 warm-ups.</sub>
 
 ---
 
@@ -548,8 +550,10 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
 - **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
-- **Low runtime overhead:** Measured at **26.3 MiB working set** ([framework comparison](docs/benchmarks/comparison.md)) without a multi-process browser engine or heavyweight canvas backing store.
+- **Low runtime overhead:** Measured at **13.0 MiB working set** and **12.2 ms** median from launch to first window ([framework comparison](docs/benchmarks/comparison.md)) without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
+
+<sub>Measured on: Intel Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 × 16 GB) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · run 2026-11-19. Release builds, 31 launches per framework after 3 warm-ups.</sub>
 
 See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
 
