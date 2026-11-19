@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-19T20:31:06.946801+00:00",
+  "last_updated": "2026-11-19T23:13:57.744084+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -183,7 +183,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_batch_renamer.png",
-          "size_bytes": 66356
+          "size_bytes": 52797
         },
         "web": {
           "status": "captured",
@@ -387,7 +387,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_dialog_confirm.png",
-          "size_bytes": 10471
+          "size_bytes": 7893
         },
         "web": {
           "status": "captured",
@@ -625,7 +625,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_form_validation.png",
-          "size_bytes": 23654
+          "size_bytes": 19168
         },
         "web": {
           "status": "captured",
@@ -1135,7 +1135,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spin_control.png",
-          "size_bytes": 16297
+          "size_bytes": 12658
         },
         "web": {
           "status": "captured",
@@ -2087,7 +2087,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_multi_select.png",
-          "size_bytes": 7426
+          "size_bytes": 8294
         },
         "web": {
           "status": "captured",
