@@ -495,6 +495,7 @@ $DemoExamples = @(
     'gui_spreadsheet',
     'gui_form_validation',
     'gui_multi_state_tabs',
+    'gui_tray_icon',
     'gui_multi_select_dropdown'
 )
 
@@ -685,24 +686,24 @@ foreach ($ex in $TargetExamples) {
         # stay reproducible across machines. The fixture lives under the
         # shared Public profile, so even the breadcrumb/path input shows no
         # personal user name; it is removed again after the capture.
-        $fixture = Join-Path $env:PUBLIC "native-gui-capture-fixture"
+        # Same tree, names and dates as the Linux lane's /tmp/sample-home,
+        # so the two captures show the same listing.
+        $fixture = Join-Path $env:PUBLIC "sample-home"
         if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
-        foreach ($dir in 'Documents', 'Pictures', 'Projects', 'Downloads', 'src', 'docs') {
+        foreach ($dir in 'Documents', 'Projects') {
             New-Item -ItemType Directory -Force -Path (Join-Path $fixture $dir) | Out-Null
         }
         $fixtureFiles = @{
-            'readme.md'               = "# Fixture project`nDeterministic capture content.`n"
-            'notes.txt'               = "Synthetic notes for capture runs.`n"
-            'budget.csv'              = "item,amount`nwidgets,42`ngadgets,7`n"
-            'main.rs'                 = "fn main() { println!(`"fixture`"); }`n"
-            'Cargo.toml'              = "[package]`nname = `"fixture`"`nversion = `"0.1.0`"`n"
-            'Documents/quarterly.txt' = "Q1..Q4 fixture report.`n"
-            'src/app.rs'              = "pub fn run() { }`n"
-            'docs/design.md'          = "# Fixture design doc`n"
+            'Readme.txt'             = "Synthetic screenshot sample. No personal files.`n"
+            'Documents\Notes.txt'    = "Example project notes.`n"
+            'Projects\Tasks.csv'     = "task,status`nExample task,Done`n"
         }
         foreach ($name in $fixtureFiles.Keys) {
             [System.IO.File]::WriteAllText((Join-Path $fixture $name), $fixtureFiles[$name])
         }
+        $fixtureDate = Get-Date -Year 2024 -Month 1 -Day 1 -Hour 0 -Minute 0 -Second 0
+        Get-ChildItem -Path $fixture -Recurse | ForEach-Object { $_.LastWriteTime = $fixtureDate }
+        (Get-Item $fixture).LastWriteTime = $fixtureDate
         $scratchAppData = Join-Path $RootDir "target\capture-appdata"
         New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
         $envRestore['NATIVE_GUI_FILE_MANAGER_FOLDER'] = $env:NATIVE_GUI_FILE_MANAGER_FOLDER

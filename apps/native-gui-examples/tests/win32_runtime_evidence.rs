@@ -577,6 +577,7 @@ mod win32_evidence {
             "Split pane must expand without blank gutter (B-1062)"
         );
     }
+
 }
 
 #[cfg(not(all(target_os = "windows", feature = "windows-backend")))]
