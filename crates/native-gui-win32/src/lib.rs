@@ -5865,14 +5865,19 @@ fn uia_offers_pattern(role: AccessibleRole, pattern: UIA_PATTERN_ID) -> bool {
 
 /// The null-interface answer UIA documents for "no element in this
 /// direction" (and for optional out-parameters with nothing to return):
-/// success with a null out-parameter. The wrapper around the null pointer is
-/// moved straight into the caller's out-parameter by the generated vtable
-/// shim and is never dereferenced or dropped, so `Release` cannot run on it.
+/// `S_OK` with a null out-parameter.
+///
+/// `Error::empty()` carries `S_OK`, so the generated vtable shim returns
+/// success without writing the out-parameter, which UIA initializes to null
+/// before the call. This used to be `Ok(T::from_raw(null))`, but interface
+/// wrappers are non-null by construction, so that value was undefined
+/// behaviour: the optimizer treated every "nothing here" path as
+/// unreachable and dropped the null check in front of it. On Windows ARM64
+/// with an active UIA client that turned `Navigate(FirstChild)` on a plain
+/// window into a read through a null `GWLP_USERDATA` pointer (access
+/// violation a few hundred milliseconds after the window appeared).
 fn uia_null_interface<T: Interface>() -> windows::core::Result<T> {
-    Ok(
-        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
-        unsafe { T::from_raw(core::ptr::null_mut()) },
-    )
+    Err(windows::core::Error::empty())
 }
 
 /// Runtime id of a fragment (DEFENSE-007b): the `UiaAppendRuntimeId` marker
