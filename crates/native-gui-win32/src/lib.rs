@@ -9885,9 +9885,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         expand_width: bool,
         expand_height: bool,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
+        }
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
