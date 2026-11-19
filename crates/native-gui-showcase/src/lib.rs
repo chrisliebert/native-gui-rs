@@ -605,10 +605,14 @@ pub fn list<B: Backend>(ui: &mut Ui<B>, parent: WidgetId, rows: &[&str]) -> GuiR
     }
 }
 
-/// Creates a horizontal row with a checkbox and a visible text label.
+/// Creates a horizontal row holding one checkbox that carries its own text.
 ///
-/// The Web backend maps `Checkbox` to a bare `<input type="checkbox">`, so
-/// scenes pair it with the example's label to keep the control's text visible.
+/// Every lane draws a `Checkbox`'s text next to its box (the Web backend
+/// renders `<label><input><span>text</span></label>`, the TUI lane paints
+/// `[x] text`), so the row must not add a second `Label` with the same text.
+/// Before B-1533 this helper pinned the checkbox to 22x22 and appended a
+/// sibling label, which wrapped the checkbox's own text inside the 22 px box
+/// and drew it a second time over the sibling on the Web lane.
 pub fn checkbox_row<B: Backend>(
     ui: &mut Ui<B>,
     parent: WidgetId,
@@ -617,23 +621,24 @@ pub fn checkbox_row<B: Backend>(
 ) -> GuiResult<(WidgetId, WidgetId)> {
     let row_id = row(ui, parent)?;
     ui.set_container_gap(row_id, 6)?;
+    // A crowded column shrinks rows before leaves; without a floor the row
+    // collapsed to a few pixels and its checkbox overprinted the next widget
+    // (B-1533).
+    ui.set_min_size(row_id, 0, 22)?;
     #[cfg(feature = "widgets-choice")]
     let check = {
         let check = child(ui, row_id, WidgetKind::Checkbox, Some(text))?;
-        ui.set_size(check, 22, 22)?;
+        ui.set_min_size(check, 0, 22)?;
         ui.set_checked(check, checked)?;
         check
     };
     #[cfg(not(feature = "widgets-choice"))]
     let check = {
-        let _ = checked;
         let mark = if checked { "[x]" } else { "[ ]" };
-        let check = child(ui, row_id, WidgetKind::Label, Some(mark))?;
-        ui.set_size(check, 22, 22)?;
+        let check = child(ui, row_id, WidgetKind::Label, Some(&format!("{mark} {text}")))?;
+        ui.set_min_size(check, 0, 22)?;
         check
     };
-    let label = child(ui, row_id, WidgetKind::Label, Some(text))?;
-    ui.set_min_size(label, 0, 20)?;
     Ok((row_id, check))
 }
 
@@ -787,50 +792,50 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_calculator` — the dark scientific keypad.
 fn scene_calculator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, TITLE_CALCULATOR, Some((318, 322)))?;
+    // Mirrors `gui_calculator.rs` (B-1554): the 420x520 window, Undo/Clear on
+    // the first key row, the memory row and the history tape. The old scene
+    // was 318x322 with no memory row or tape. Keys use one fixed pitch (56 px
+    // keys, 10 px gaps; the wide `＝` spans two keys) so the columns line up
+    // in every lane; 56 px is a whole number of 8 px TUI cells, so the
+    // 80x24 capture keeps the same grid instead of rounding each key
+    // differently.
+    const KEY: i32 = 56;
+    const GAP: i32 = 10;
+    let (window, root) = frame(ui, TITLE_CALCULATOR, Some((420, 520)))?;
     menu_bar(ui, window, &[("View", &[]), ("Edit", &[]), ("Help", &[])])?;
     ui.set_theme_mode(ThemeMode::Dark)?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
     let display = child(ui, root, WidgetKind::Label, Some("0"))?;
-    ui.set_size(display, 286, 48)?;
+    ui.set_min_size(display, 0, 48)?;
     ui.set_background_color(display, Theme::dark().colors.surface)?;
     ui.set_theme_override(display, ThemeOverride::FontSize(28.0))?;
     let status = child(ui, root, WidgetKind::Label, Some(""))?;
-    ui.set_size(status, 286, 20)?;
+    ui.set_min_size(status, 0, 20)?;
     ui.set_background_color(status, Theme::dark().colors.surface)?;
     let keypad = column(ui, root)?;
     ui.set_flex_grow(keypad, 1.0)?;
     ui.set_container_gap(keypad, 6)?;
+    let wide = 2 * KEY + GAP - 2;
+    let memory = (6 * KEY + 5 * GAP - 3 * GAP) / 4 - 1;
     let rows: [&[(&str, i32)]; 5] = [
-        &[("7", 44), ("8", 44), ("9", 44), ("÷", 44)],
-        &[
-            ("4", 40),
-            ("5", 40),
-            ("6", 40),
-            ("×", 40),
-            ("(", 40),
-            (")", 40),
-        ],
-        &[
-            ("1", 40),
-            ("2", 40),
-            ("3", 40),
-            ("−", 40),
-            ("x²", 40),
-            ("√", 40),
-        ],
-        &[("0", 40), (".", 40), ("%", 40), ("+", 40), ("＝", 84)],
-        &[("Undo", 90), ("Clear", 90)],
+        &[("7", KEY), ("8", KEY), ("9", KEY), ("÷", KEY), ("Undo", KEY), ("Clear", KEY)],
+        &[("4", KEY), ("5", KEY), ("6", KEY), ("×", KEY), ("(", KEY), (")", KEY)],
+        &[("1", KEY), ("2", KEY), ("3", KEY), ("−", KEY), ("x²", KEY), ("√", KEY)],
+        &[("0", KEY), (".", KEY), ("%", KEY), ("+", KEY), ("＝", wide)],
+        &[("M+", memory), ("M−", memory), ("MR", memory), ("MC", memory)],
     ];
     for keys in rows {
         let key_row = row(ui, keypad)?;
-        ui.set_container_gap(key_row, 4)?;
+        ui.set_container_gap(key_row, GAP)?;
         for &(label, width) in keys {
             let button = child(ui, key_row, WidgetKind::Button, Some(label))?;
-            ui.set_size(button, width, 26)?;
+            ui.set_size(button, width, 32)?;
         }
     }
+    let tape = text_area(ui, keypad, Some(""))?;
+    ui.set_min_size(tape, 0, 48)?;
+    ui.set_flex_grow(tape, 1.0)?;
     Ok(window)
 }
 
@@ -1046,7 +1051,7 @@ fn scene_socket_chat<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_spin_control` — the spin checkbox, speed spin box, and preview pane.
 fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, TITLE_SPIN_CONTROL, Some((440, 220)))?;
+    let (window, root) = frame(ui, TITLE_SPIN_CONTROL, Some((460, 320)))?;
     child(ui, root, WidgetKind::Label, Some("Basic spin controls"))?;
     child(
         ui,
@@ -3254,7 +3259,10 @@ fn scene_todo_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_container_padding(column, 12)?;
         ui.set_container_gap(column, 8)?;
         ui.set_background_color(column, tint)?;
-        let label = child(ui, column, WidgetKind::Label, Some(heading))?;
+        // The desktop board titles each column with its task count
+        // ("To Do · 2"); the shared scene matches it (B-1551).
+        let title = format!("{heading} · {}", tasks.len());
+        let label = child(ui, column, WidgetKind::Label, Some(&title))?;
         ui.set_theme_override(label, ThemeOverride::FontSize(16.0))?;
         let actions = row(ui, column)?;
         ui.set_min_size(actions, 0, 32)?;
@@ -3607,7 +3615,7 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ];
     let readout = list(ui, root, &readout_rows)?;
     ui.set_position(readout, 20, 372)?;
-    ui.set_min_size(readout, 860, 160)?;
+    ui.set_min_size(readout, 860, 140)?;
     ui.set_flex_grow(readout, 1.0)?;
 
     let status = child(
@@ -3776,7 +3784,7 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_calendar_planner").unwrap(),
-        Some((640, 460)),
+        Some((640, 520)),
     )?;
     menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
     #[cfg(feature = "widgets-pickers")]
@@ -3918,7 +3926,7 @@ fn scene_event_dispatch<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_event_dispatch").unwrap(),
-        Some((620, 280)),
+        Some((620, 340)),
     )?;
     ui.set_container_padding(root, 18)?;
     ui.set_container_gap(root, 12)?;
@@ -3969,7 +3977,7 @@ fn scene_folder_watcher<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_form_validation` — the two-error registration form.
 fn scene_form_validation<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_form_validation").unwrap(), None)?;
+    let (window, root) = frame(ui, title_for("gui_form_validation").unwrap(), Some((480, 340)))?;
     child(
         ui,
         root,
@@ -4148,7 +4156,7 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_menu_example` — the menu structure and last-activation line.
 fn scene_menu_example<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_menu_example").unwrap(), Some((540, 270)))?;
+    let (window, root) = frame(ui, title_for("gui_menu_example").unwrap(), Some((540, 320)))?;
     menu_bar(
         ui,
         window,
@@ -4276,7 +4284,7 @@ fn scene_multi_state_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_multi_state_tabs").unwrap(),
-        Some((560, 320)),
+        Some((560, 340)),
     )?;
     #[cfg(feature = "widgets-containers")]
     let tabs = child(ui, root, WidgetKind::Tabs, None)?;
@@ -4402,6 +4410,12 @@ fn scene_spreadsheet<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_taborder` — the focus-traversal form.
 fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+    // The desktop example places its form on a 140 px label column with the
+    // button pairs side by side. The shared scenes lay out as a flex column,
+    // so stacking every control (the old scene) overflowed the 580 px window
+    // and the crowded column overprinted the Plan list (B-1562). Rows keep the
+    // desktop arrangement and fit.
+    const INDENT: i32 = 120;
     let (window, root) = frame(ui, title_for("gui_taborder").unwrap(), Some((780, 580)))?;
     ui.set_container_padding(root, 20)?;
     ui.set_container_gap(root, 8)?;
@@ -4412,63 +4426,62 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Focus visits focusable, enabled widgets in creation order; disabled/non-focusable are skipped."),
     )?;
-    ui.set_position(heading, 20, 16)?;
     ui.set_min_size(heading, 0, 20)?;
-    let name_label = child(ui, root, WidgetKind::Label, Some("Full name"))?;
-    ui.set_position(name_label, 20, 52)?;
-    ui.set_min_size(name_label, 110, 20)?;
-    let name = text_input(ui, root, Some("Ada Lovelace"))?;
-    ui.set_position(name, 140, 50)?;
-    ui.set_min_size(name, 280, 26)?;
-    let email_label = child(ui, root, WidgetKind::Label, Some("Email"))?;
-    ui.set_position(email_label, 20, 88)?;
-    ui.set_min_size(email_label, 110, 20)?;
-    let email = text_input(ui, root, Some("ada@example.com"))?;
-    ui.set_position(email, 140, 86)?;
-    ui.set_min_size(email, 280, 26)?;
-    let (newsletter_row, _) = checkbox_row(ui, root, "Send release notes", true)?;
-    ui.set_position(newsletter_row, 140, 122)?;
-    ui.set_size(newsletter_row, 320, 24)?;
-    let (legacy_row, legacy) = checkbox_row(ui, root, "Legacy renderer (disabled)", false)?;
-    ui.set_position(legacy_row, 140, 152)?;
-    ui.set_size(legacy_row, 360, 24)?;
+    let labelled = |ui: &mut Ui<B>, text: &str| -> GuiResult<WidgetId> {
+        let line = row(ui, root)?;
+        ui.set_container_gap(line, 20)?;
+        let label = child(ui, line, WidgetKind::Label, Some(text))?;
+        ui.set_size(label, INDENT - 20, 20)?;
+        Ok(line)
+    };
+    let indented = |ui: &mut Ui<B>| -> GuiResult<WidgetId> {
+        let line = row(ui, root)?;
+        ui.set_container_gap(line, 8)?;
+        let spacer = child(ui, line, WidgetKind::Container, None)?;
+        ui.set_size(spacer, INDENT - 8, 1)?;
+        Ok(line)
+    };
+    let name_row = labelled(ui, "Full name")?;
+    let name = text_input(ui, name_row, Some("Ada Lovelace"))?;
+    ui.set_size(name, 280, 26)?;
+    let email_row = labelled(ui, "Email")?;
+    let email = text_input(ui, email_row, Some("ada@example.com"))?;
+    ui.set_size(email, 280, 26)?;
+    let notes_row = indented(ui)?;
+    checkbox_row(ui, notes_row, "Send release notes", true)?;
+    let legacy_line = indented(ui)?;
+    let (_, legacy) = checkbox_row(ui, legacy_line, "Legacy renderer (disabled)", false)?;
     ui.set_enabled(legacy, false)?;
-    let plan_label = child(ui, root, WidgetKind::Label, Some("Plan"))?;
-    ui.set_position(plan_label, 20, 188)?;
-    ui.set_min_size(plan_label, 110, 20)?;
-    let plan = list(ui, root, &["Starter", "Team", "Enterprise"])?;
-    ui.set_position(plan, 140, 186)?;
-    ui.set_size(plan, 280, 86)?;
+    let plan_row = labelled(ui, "Plan")?;
+    // Three rows stay visible when the 80x24 TUI frame compresses the form.
+    ui.set_min_size(plan_row, 0, 52)?;
+    let plan = list(ui, plan_row, &["Starter", "Team", "Enterprise"])?;
+    ui.set_size(plan, 280, 76)?;
+    ui.set_min_size(plan, 280, 52)?;
     #[cfg(feature = "widgets-data")]
     ui.set_selected_index(plan, 1)?;
-    let delete = child(ui, root, WidgetKind::Button, Some("Delete (non-focusable)"))?;
-    ui.set_position(delete, 140, 286)?;
+    let actions = indented(ui)?;
+    let delete = child(ui, actions, WidgetKind::Button, Some("Delete (non-focusable)"))?;
     ui.set_size(delete, 200, 30)?;
     // Focusability is semantic only; the Web lane has no focusable setter
     // (B-1218), so a typed refusal here must not fail the whole scene.
     let _ = ui.set_focusable(delete, false);
-    let save = child(ui, root, WidgetKind::Button, Some("Save"))?;
-    ui.set_position(save, 360, 286)?;
+    let save = child(ui, actions, WidgetKind::Button, Some("Save"))?;
     ui.set_size(save, 200, 30)?;
+    let notes_line = indented(ui)?;
     let notes = child(
         ui,
-        root,
+        notes_line,
         WidgetKind::Label,
         Some("Notes: labels are decorative · focus never lands here."),
     )?;
-    ui.set_position(notes, 140, 326)?;
     ui.set_min_size(notes, 0, 20)?;
-    let next = child(ui, root, WidgetKind::Button, Some("Focus next (Tab)"))?;
-    ui.set_position(next, 140, 358)?;
-    ui.set_size(next, 180, 32)?;
-    // Focusability is semantic only; the Web lane has no focusable setter
-    // (B-1218), so a typed refusal here must not fail the whole scene.
+    let nav = indented(ui)?;
+    let next = child(ui, nav, WidgetKind::Button, Some("Focus next (Tab)"))?;
+    ui.set_size(next, 180, 30)?;
     let _ = ui.set_focusable(next, false);
-    let prev = child(ui, root, WidgetKind::Button, Some("Focus previous"))?;
-    ui.set_position(prev, 330, 358)?;
-    ui.set_size(prev, 180, 32)?;
-    // Focusability is semantic only; the Web lane has no focusable setter
-    // (B-1218), so a typed refusal here must not fail the whole scene.
+    let prev = child(ui, nav, WidgetKind::Button, Some("Focus previous"))?;
+    ui.set_size(prev, 180, 30)?;
     let _ = ui.set_focusable(prev, false);
     let status = child(
         ui,
@@ -4476,7 +4489,6 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Focused: none — press Tab or use the buttons below"),
     )?;
-    ui.set_position(status, 20, 404)?;
     ui.set_min_size(status, 0, 20)?;
     let order = child(
         ui,
@@ -4484,14 +4496,11 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Order: Full name → Email → Send release notes → Plan → Save"),
     )?;
-    ui.set_position(order, 20, 428)?;
     ui.set_min_size(order, 0, 20)?;
     let log_heading = child(ui, root, WidgetKind::Label, Some("Focus event log"))?;
-    ui.set_position(log_heading, 20, 458)?;
     ui.set_min_size(log_heading, 0, 20)?;
     let log = list(ui, root, &["(focus events appear here)"])?;
-    ui.set_position(log, 20, 482)?;
-    ui.set_size(log, 740, 76)?;
+    ui.set_min_size(log, 0, 44)?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(0xFF, 0xFF, 0xFF))?;
     // Focusability is semantic only; the Web lane has no focusable setter
@@ -4592,7 +4601,8 @@ fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
         title_for("gui_widget_alert_dialog").unwrap(),
-        Some((420, 200)),
+        // Same window size as the desktop example (B-1549).
+        Some((480, 240)),
     )?;
     ui.set_container_gap(container, 10)?;
     #[cfg(feature = "widgets-containers")]
@@ -4892,7 +4902,7 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         attach(ui, container, status)?;
         ui.set_flex_grow(container, 1.0)?;
         ui.set_flex_grow(grid, 1.0)?;
-        ui.set_size(window, 640, 320)?;
+        ui.set_size(window, 860, 420)?;
         // B-1407: same header row and task dataset as the desktop example
         // (`examples/common/data_grid_demo.rs`, `TaskTable::sample`). The scene
         // used to ship four header-less rows with different names, so the frozen
@@ -4925,7 +4935,7 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             WidgetKind::Label,
             Some("[DataGrid widget requires the widgets-data feature]"),
         )?;
-        ui.set_size(window, 640, 320)?;
+        ui.set_size(window, 860, 420)?;
         ui.set_flex_grow(placeholder, 1.0)?;
     }
     Ok(window)
@@ -5018,7 +5028,7 @@ fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_group_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_group_box").unwrap())?;
-    ui.set_size(window, 380, 180)?;
+    ui.set_size(window, 420, 220)?;
     #[cfg(feature = "widgets-containers")]
     let group = ui.create(WidgetKind::GroupBox, Some("Settings"))?;
     #[cfg(not(feature = "widgets-containers"))]
@@ -5035,17 +5045,46 @@ fn scene_group_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+/// The desktop `gui_widget_image` example's picture, compiled in.
+#[cfg(feature = "widgets-media")]
+const WIDGET_IMAGE_PNG: &[u8] =
+    include_bytes!("../../../apps/native-gui-examples/examples/assets/image.png");
+
+/// `data:image/png;base64,...` for the desktop `gui_widget_image` picture.
+#[cfg(feature = "widgets-media")]
+pub fn widget_image_data_uri() -> String {
+    format!("data:image/png;base64,{}", base64_encode(WIDGET_IMAGE_PNG))
+}
+
+/// Standard (RFC 4648) base64 with padding.
+#[cfg(feature = "widgets-media")]
+fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
 #[cfg(feature = "widgets-media")]
 fn scene_image<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(ui, title_for("gui_widget_image").unwrap(), Some((380, 260)))?;
     // The desktop example reads `examples/assets/image.png` from disk. The Web
     // shell stages only the `web/` directory, so a relative filesystem path
-    // cannot load. A self-contained SVG data URI gives the capture a real
-    // image surface without borrowing a desktop asset (B-1213).
-    const WEB_IMAGE_SOURCE: &str = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='300'%20viewBox='0%200%20480%20300'%3E%3Crect%20width='480'%20height='300'%20fill='%231f6feb'/%3E%3Crect%20x='40'%20y='40'%20width='400'%20height='220'%20rx='12'%20fill='%230d1117'/%3E%3Ccircle%20cx='140'%20cy='150'%20r='52'%20fill='%23ffd166'/%3E%3Cpath%20d='M120%20220%20L170%20170%20L210%20210%20L250%20160%20L330%20220%20Z'%20fill='%2358a6ff'/%3E%3Cpath%20d='M210%20190%20L270%20100%20L340%20190%20Z'%20fill='%233fb950'/%3E%3C/svg%3E";
+    // cannot load. The same PNG is compiled in and handed over as a data URI,
+    // so every lane shows the desktop example's picture (B-1552; the old
+    // stand-in SVG was a different image).
+    let source = widget_image_data_uri();
     let image = ui.create(WidgetKind::Image, Some("Native GUI Web image"))?;
     attach(ui, container, image)?;
-    match ui.set_image_source(image, WEB_IMAGE_SOURCE) {
+    ui.set_min_size(image, 320, 200)?;
+    match ui.set_image_source(image, &source) {
         Ok(()) | Err(GuiError::UnsupportedWidget(_)) | Err(GuiError::UnsupportedCapability(_)) => {}
         Err(error) => return Err(error),
     }
@@ -5128,11 +5167,18 @@ fn scene_list_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_metal_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_metal_canvas").unwrap(), None)?;
+    // Same window size as the desktop example (B-1552). Without one the Web
+    // window spread across the whole page and captured as a 1280x118 strip.
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_metal_canvas").unwrap(),
+        Some((960, 640)),
+    )?;
     #[cfg(feature = "widgets-canvas")]
     {
         let canvas = ui.create(WidgetKind::MetalCanvas, None)?;
         attach(ui, container, canvas)?;
+        ui.set_flex_grow(canvas, 1.0)?;
     }
     #[cfg(not(feature = "widgets-canvas"))]
     {
@@ -5539,7 +5585,7 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_theme").unwrap())?;
-    ui.set_size(window, 480, 480)?;
+    ui.set_size(window, 480, 650)?;
     let root = container(ui, ContainerDirection::Vertical)?;
     ui.set_container_padding(root, 20)?;
     ui.set_container_gap(root, 8)?;
@@ -5640,7 +5686,7 @@ fn scene_toolbar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, column) = frame(
         ui,
         title_for("gui_widget_toolbar").unwrap(),
-        Some((620, 220)),
+        Some((780, 220)),
     )?;
     ui.set_container_gap(column, 12)?;
     let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
@@ -5838,7 +5884,7 @@ mod tests {
             .values()
             .filter(|spec| spec.kind == WidgetKind::Button)
             .count();
-        assert_eq!(buttons, 23, "4 + 6 + 6 + 5 + 2 keypad buttons");
+        assert_eq!(buttons, 27, "6 + 6 + 6 + 5 keys plus the 4-key memory row");
     }
 
     #[test]

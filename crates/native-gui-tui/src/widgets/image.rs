@@ -20,6 +20,16 @@ pub(crate) fn draw_image(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
         return;
     }
     let source = spec.image_source.as_deref().unwrap_or("(no image source)");
+    // An inline data URI is kilobytes of base64/percent-encoding; printing
+    // its first cells said nothing useful (B-1560). Name the media type.
+    let source = match source.strip_prefix("data:") {
+        Some(rest) => {
+            let mime = rest.split([';', ',']).next().unwrap_or("");
+            let mime = if mime.is_empty() { "image" } else { mime };
+            format!("embedded {mime}")
+        }
+        None => source.to_owned(),
+    };
     painter.put_line(
         inner,
         0,
@@ -36,14 +46,18 @@ pub(crate) fn draw_image(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
             LabelAlignment::Left,
         );
     }
-    // Deterministic diagonal pattern stands in for the raster pixels.
+    // A sparse, staggered dot grid stands in for the raster pixels. The
+    // old dense '/' hatching read as stray text in captures (B-1560).
     let pattern_style = painter.muted_style(spec);
     for row in 2..inner.height {
         for col in 0..inner.width {
-            if (row + col) % 3 == 0 {
-                painter
-                    .grid
-                    .put(inner.row + row, inner.col + col, '/', pattern_style);
+            if col % 4 == (row % 2) * 2 {
+                painter.grid.put(
+                    inner.row + row,
+                    inner.col + col,
+                    '\u{00B7}',
+                    pattern_style,
+                );
             }
         }
     }

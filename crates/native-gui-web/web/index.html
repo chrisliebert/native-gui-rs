@@ -97,6 +97,75 @@
     .ng-window {
       font-family: inherit;
     }
+    /* Window menu bar (B-1546) */
+    .ng-menubar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 6px;
+      box-sizing: border-box;
+      background-color: #f6f8fa;
+      border-bottom: 1px solid #d0d7de;
+      font-size: 13px;
+      user-select: none;
+    }
+    .ng-menubar-item {
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: default;
+    }
+    .ng-menubar-item:hover {
+      background-color: #eaeef2;
+    }
+    /* Dark theme (B-1551): form controls follow the window theme instead of
+       staying light inside a dark window. */
+    body[data-theme-mode="dark"] .ng-window {
+      color-scheme: dark;
+    }
+    body[data-theme-mode="dark"] .ng-menubar {
+      background-color: #2d2d2d;
+      border-bottom-color: #3d3d3d;
+      color: #e6e6e6;
+    }
+    body[data-theme-mode="dark"] .ng-menubar-item:hover {
+      background-color: #3a3a3a;
+    }
+    body[data-theme-mode="dark"] .ng-window .ng-button,
+    body[data-theme-mode="dark"] .ng-window button[type="button"] {
+      background-color: #333333;
+      color: #e6e6e6;
+      border-color: #4a4a4a;
+    }
+    body[data-theme-mode="dark"] .ng-window .ng-button:hover,
+    body[data-theme-mode="dark"] .ng-window button[type="button"]:hover {
+      background-color: #3d3d3d;
+    }
+    body[data-theme-mode="dark"] .ng-window input[type="text"],
+    body[data-theme-mode="dark"] .ng-window input[type="number"],
+    body[data-theme-mode="dark"] .ng-window input[type="search"],
+    body[data-theme-mode="dark"] .ng-window textarea,
+    body[data-theme-mode="dark"] .ng-window select,
+    body[data-theme-mode="dark"] .ng-window .ng-text-input,
+    body[data-theme-mode="dark"] .ng-window .ng-spin-box,
+    body[data-theme-mode="dark"] .ng-window .ng-combo-box,
+    body[data-theme-mode="dark"] .ng-window .ng-data-list {
+      background-color: #262626;
+      color: #e6e6e6;
+      border-color: #4a4a4a;
+    }
+    body[data-theme-mode="dark"] .ng-window .ng-tab-button {
+      background-color: #2d2d2d !important;
+      color: #e6e6e6;
+      border-color: #4a4a4a !important;
+    }
+    body[data-theme-mode="dark"] .ng-window .ng-tab-button[aria-selected="true"] {
+      background-color: #3a3a3a !important;
+    }
     .ng-button, button[type="button"] {
       background-color: #f6f8fa;
       color: #24292f;

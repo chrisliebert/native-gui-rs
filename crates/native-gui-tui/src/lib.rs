@@ -21,6 +21,7 @@
 //! readiness loop. The `e2e` feature adds the capability/action/readback
 //! hooks; the crate stays dependency-free in both modes.
 
+mod cjk_glyphs;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod font;
@@ -3931,16 +3932,81 @@ mod tests {
     }
 
     #[test]
+    fn truncated_header_labels_end_with_a_gap() {
+        // B-1558: the clipped title ran into the next label ("DATADB:").
+        let ui = captured_scene("gui_sqlite_explorer");
+        let text = ui.backend().frame().text();
+        let header = text
+            .lines()
+            .find(|line| line.contains("DB:"))
+            .unwrap_or_else(|| panic!("header missing: {text}"));
+        assert!(header.contains(".. DB:"), "header must end in `.. `: {header}");
+    }
+
+    #[test]
+    fn example_browser_rule_and_image_stay_quiet() {
+        // B-1560: the 3 px rule filled a whole orange cell row and the logo
+        // printed its percent-encoded data URI and '/' hatching.
+        let ui = captured_scene("gui_example_browser");
+        let text = ui.backend().frame().text();
+        assert!(!text.contains("%3C"), "data URI leaked: {text}");
+        assert!(!text.contains("/ /"), "hatching still drawn: {text}");
+        let frame = ui.backend().frame();
+        let orange = native_gui_core::Color::rgb(247, 120, 48);
+        let full_orange_rows = (0..frame.rows())
+            .filter(|row| {
+                (0..frame.cols())
+                    .filter(|col| frame.cell(*row, *col).is_some_and(|c| c.style.bg == orange))
+                    .count()
+                    > frame.cols() / 2
+            })
+            .count();
+        assert_eq!(full_orange_rows, 0, "rule painted as a solid bar: {text}");
+    }
+
+    #[test]
+    fn tab_order_buttons_are_one_row_and_all_visible() {
+        // B-1559: 30-32 px buttons took two rows with the label on the top
+        // one, so stacked buttons looked uneven and the last was clipped.
+        let ui = captured_scene("gui_taborder");
+        let text = ui.backend().frame().text();
+        for label in ["Delete (non-focusable)", "Save", "Focus next (Tab)", "Focus previous"] {
+            let rows = text
+                .lines()
+                .filter(|line| line.contains(label) && line.contains('['))
+                .count();
+            assert_eq!(rows, 1, "`{label}` must be on exactly one row: {text}");
+        }
+        assert!(text.contains("Focused: none"), "status row clipped: {text}");
+    }
+
+    #[test]
     fn calculator_keypad_rows_use_uniform_key_spacing() {
         let ui = captured_scene("gui_calculator");
         let text = ui.backend().frame().text();
         let row = text
             .lines()
-            .find(|line| line.contains("[ 4 ]"))
+            .find(|line| line.contains("[  4  ]"))
             .unwrap_or_else(|| panic!("keypad row missing: {text}"));
         assert!(
-            row.contains("[ 4 ][ 5 ][ 6 ][ × ][ ( ][ ) ]"),
+            row.contains("[  4  ] [  5  ] [  6  ] [  ×  ] [  (  ] [  )  ]"),
             "keys must sit at one uniform pitch: {row}"
+        );
+        // B-1554: every key row, the wide `＝` row and the memory row end
+        // on the same column, like the desktop keypad.
+        let key_rows: Vec<&str> = text
+            .lines()
+            .filter(|line| line.trim_start_matches(['|', ' ']).starts_with('['))
+            .collect();
+        assert_eq!(key_rows.len(), 5, "five key rows expected: {text}");
+        assert!(key_rows[4].contains("M+") && key_rows[4].contains("MC"));
+        let right_edges: Vec<usize> = key_rows
+            .iter()
+            .map(|line| line.chars().collect::<Vec<_>>().iter().rposition(|c| *c == ']').unwrap_or(0))
+            .collect();
+        assert!(
+            right_edges.windows(2).all(|pair| pair[0] == pair[1]),
+            "key rows must share one right edge: {text}"
         );
     }
 

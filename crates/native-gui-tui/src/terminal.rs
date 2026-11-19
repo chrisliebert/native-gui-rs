@@ -350,7 +350,7 @@ pub fn install_panic_hook() {
 
 #[cfg(unix)]
 extern "C" {
-    fn write(fd: i32, buf: *const u8, count: usize) -> isize;
+    fn write(fd: i32, buf: *const std::ffi::c_void, count: usize) -> isize;
     fn signal(signum: i32, handler: Option<extern "C" fn(i32)>) -> usize;
     fn raise(sig: i32) -> i32;
     fn tcgetattr(fd: i32, termios_p: *mut u8) -> i32;
@@ -372,7 +372,7 @@ extern "C" fn emergency_signal_handler(sig: i32) {
         const EMERGENCY_LEAVE: &[u8] = b"\x1b[?25h\x1b[?1049l\x1b[0m\n";
         // SAFETY: write(2) to stdout (fd 1) is async-signal-safe under POSIX.1-2008.
         unsafe {
-            let _ = write(1, EMERGENCY_LEAVE.as_ptr(), EMERGENCY_LEAVE.len());
+            let _ = write(1, EMERGENCY_LEAVE.as_ptr().cast(), EMERGENCY_LEAVE.len());
         }
         // SAFETY: tcsetattr(3) on stdin (fd 0) is async-signal-safe under POSIX.1-2008 §2.4.3.
         // We restore original terminal mode without spawning processes or allocating memory (B-1484).

@@ -1711,6 +1711,11 @@ fn theme_css(theme: &Theme) -> String {
             "button:active {{ background-color: {background}; }}\n",
             "button:disabled, button:disabled label {{ color: {muted}; }}\n",
             "label {{ color: {text}; }}\n",
+            // B-1555: selected text keeps a solid accent with light text.
+            // Without these rules Adwaita's selection colour stayed under
+            // the themed `color`, so a selected entry in the dark theme read
+            // as dark text on a dark blue fill (Wizard "Jane Doe").
+            "entry > text > selection, spinbutton > text > selection, textview > text > selection, label > selection {{ background-color: {accent}; color: {selection_text}; }}\n",
             "separator {{ background-color: {border}; }}\n",
             "paned > separator {{ background-color: {border}; min-width: 4px; min-height: 4px; }}\n",
             "paned > separator:hover {{ background-color: {accent}; }}\n",
@@ -1754,6 +1759,7 @@ fn theme_css(theme: &Theme) -> String {
             colors.accent.r, colors.accent.g, colors.accent.b
         ),
         border = rgb(colors.border),
+        selection_text = "rgb(255, 255, 255)",
         warning = rgb(colors.warning),
         error = rgb(colors.error),
         body = typography.body_size,
@@ -12806,6 +12812,24 @@ mod tests {
         assert!(css.contains(".x > *:not(row)"), "{css}");
         let theme = theme_css(&Theme::dark());
         assert!(theme.contains("list > row:selected"), "{theme}");
+    }
+
+    /// B-1555: selected text in entries and text views keeps a solid accent
+    /// fill with light text in both themes, so a selected dark-theme entry
+    /// stays readable.
+    #[test]
+    fn selected_text_uses_solid_accent_with_light_text() {
+        for theme in [Theme::dark(), Theme::light()] {
+            let css = theme_css(&theme);
+            let accent = rgb(theme.colors.accent);
+            let rule = css
+                .lines()
+                .find(|line| line.starts_with("entry > text > selection"))
+                .unwrap_or_else(|| panic!("no selection rule in {css}"));
+            assert!(rule.contains("textview > text > selection"), "{rule}");
+            assert!(rule.contains(&format!("background-color: {accent};")), "{rule}");
+            assert!(rule.contains("color: rgb(255, 255, 255);"), "{rule}");
+        }
     }
 
     /// B-813: the flow `content` overlay of a positioning container must not
