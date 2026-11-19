@@ -409,9 +409,9 @@
     },
     "widgets/gui_calendar_planner.png": {
       "height": 1104,
-      "mean_gray": 250.6,
-      "phash": "ec6ef03139a03ee1",
-      "sha256": "c0eae86ebdbf3f554a7eb7454d422cf7f52ff7a469a7fe7a0570891f1f71fced",
+      "mean_gray": 251.8,
+      "phash": "dcb3796939e89281",
+      "sha256": "8b663989fe0641d7f65652dbb940043c12a877086250cdba352e46922ea5e657",
       "width": 1280
     },
     "widgets/gui_declarative_demo.png": {

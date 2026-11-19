@@ -87,33 +87,39 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     let date = ui.create(WidgetKind::DatePicker, None)?;
     ui.attach(root, date)?;
     ui.set_position(date, 20, 20)?;
+    ui.set_size(date, 160, 28)?;
     ui.set_min_size(date, 160, 28)?;
     ui.set_date_value(date, planner.selected_date())?;
     let title = ui.create(WidgetKind::TextInput, Some(""))?;
     ui.attach(root, title)?;
     ui.set_position(title, 200, 20)?;
+    ui.set_size(title, 400, 28)?;
     ui.set_min_size(title, 400, 28)?;
     ui.set_placeholder_text(title, "Appointment title")?;
     let notes = ui.create(WidgetKind::TextInput, Some(""))?;
     ui.attach(root, notes)?;
     ui.set_position(notes, 20, 60)?;
+    ui.set_size(notes, 580, 28)?;
     ui.set_min_size(notes, 580, 28)?;
     ui.set_placeholder_text(notes, "Notes")?;
     let time = ui.create(WidgetKind::TextInput, Some(""))?;
     ui.set_accessible_name(time, "Time HH:MM (empty for all day)")?;
     ui.attach(root, time)?;
-    ui.set_min_size(time, 160, 28)?;
     ui.set_position(time, 20, 100)?;
+    ui.set_size(time, 160, 28)?;
+    ui.set_min_size(time, 160, 28)?;
     ui.set_tooltip(time, "Time HH:MM, e.g. 14:30; blank means all day")?;
     let import_ics = ui.create(WidgetKind::FileChooserDialog, Some("Import ICS"))?;
     ui.set_file_chooser_mode(import_ics, native_gui::FileChooserMode::OpenFile)?;
     ui.attach(root, import_ics)?;
     ui.set_position(import_ics, 200, 100)?;
+    ui.set_size(import_ics, 160, 28)?;
     ui.set_min_size(import_ics, 160, 28)?;
     let export_ics = ui.create(WidgetKind::FileChooserDialog, Some("Export ICS"))?;
     ui.set_file_chooser_mode(export_ics, native_gui::FileChooserMode::SaveFile)?;
     ui.attach(root, export_ics)?;
     ui.set_position(export_ics, 380, 100)?;
+    ui.set_size(export_ics, 160, 28)?;
     ui.set_min_size(export_ics, 160, 28)?;
     let rows = ui.create(WidgetKind::DataList, None)?;
     ui.attach(root, rows)?;
@@ -198,8 +204,25 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, planner: &CalendarPlanner) {
 fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
     let content_width = (width - 40).max(420);
     let rows_height = (height - 236).max(120);
+
+    let _ = ui.set_position(ids.date, 20, 20);
+    let _ = ui.set_size(ids.date, 160, 28);
+
+    let _ = ui.set_position(ids.title, 200, 20);
     let _ = ui.set_size(ids.title, (content_width - 180).max(240), 28);
+
+    let _ = ui.set_position(ids.notes, 20, 60);
     let _ = ui.set_size(ids.notes, content_width, 28);
+
+    let _ = ui.set_position(ids.time, 20, 100);
+    let _ = ui.set_size(ids.time, 160, 28);
+
+    let _ = ui.set_position(ids.import_ics, 200, 100);
+    let _ = ui.set_size(ids.import_ics, 160, 28);
+
+    let _ = ui.set_position(ids.export_ics, 380, 100);
+    let _ = ui.set_size(ids.export_ics, 160, 28);
+
     let _ = ui.set_position(ids.rows, 20, 140);
     let _ = ui.set_size(ids.rows, content_width, rows_height);
 
@@ -527,5 +550,27 @@ mod polish_tests {
         assert_eq!(app.planner.appointments().len(), 2);
         assert_eq!(app.planner.appointments()[1].time, "09:45");
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn calendar_planner_row_controls_have_explicit_geometry() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = PlannerApp::new();
+        let _ = app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+
+        assert_eq!(ui.widget(ids.date).unwrap().size, Some((160, 28)));
+        assert_eq!(ui.widget(ids.date).unwrap().position, Some((20, 20)));
+
+        assert_eq!(ui.widget(ids.title).unwrap().position, Some((200, 20)));
+
+        assert_eq!(ui.widget(ids.time).unwrap().size, Some((160, 28)));
+        assert_eq!(ui.widget(ids.time).unwrap().position, Some((20, 100)));
+
+        assert_eq!(ui.widget(ids.import_ics).unwrap().size, Some((160, 28)));
+        assert_eq!(ui.widget(ids.import_ics).unwrap().position, Some((200, 100)));
+
+        assert_eq!(ui.widget(ids.export_ics).unwrap().size, Some((160, 28)));
+        assert_eq!(ui.widget(ids.export_ics).unwrap().position, Some((380, 100)));
     }
 }

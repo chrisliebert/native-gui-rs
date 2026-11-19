@@ -1523,11 +1523,13 @@ pub struct Ui<B: Backend> {
     #[cfg(feature = "async")]
     task_channel: Option<(UiProxy, std::sync::mpsc::Receiver<TaskCommand>)>,
     #[cfg(feature = "async")]
+    #[allow(clippy::type_complexity)]
     task_completions: Option<(
         std::sync::mpsc::Sender<(crate::async_ui::TaskId, Box<dyn std::any::Any + Send>)>,
         std::sync::mpsc::Receiver<(crate::async_ui::TaskId, Box<dyn std::any::Any + Send>)>,
     )>,
     #[cfg(feature = "async")]
+    #[allow(clippy::type_complexity)]
     task_callbacks: std::collections::HashMap<
         crate::async_ui::TaskId,
         Box<dyn FnOnce(&mut Ui<B>, Box<dyn std::any::Any + Send>) -> GuiResult<()>>,

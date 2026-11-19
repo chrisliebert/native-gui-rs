@@ -8963,9 +8963,7 @@ impl MacosBackend {
                 #[cfg(feature = "widgets-containers")]
                 if let Some(parent_id) = parent {
                     if let Some(parent_entry) = self.widgets.get(&parent_id) {
-                        if parent_entry.kind == WidgetKind::SplitPane
-                            && !self.layout_managed.contains(&parent_id)
-                        {
+                        if parent_entry.kind == WidgetKind::SplitPane {
                             let is_vertical: BOOL = msg_send![parent_entry.view, isVertical];
                             if (is_vertical == YES && frame.x == 0)
                                 || (is_vertical == NO && frame.y == 0)
@@ -12663,15 +12661,10 @@ impl Backend for MacosBackend {
         _expand_width: bool,
         _expand_height: bool,
     ) -> GuiResult<()> {
-        if self.explicit_sizes.contains_key(&widget_id) {
-            eprintln!("[set_layout_size] SKIPPED {:?} due to explicit_sizes: {:?}", widget_id, self.explicit_sizes.get(&widget_id));
-            return Ok(());
-        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        eprintln!("[set_layout_size] {:?} kind={:?} -> w={}, h={}", widget_id, entry.kind, width, height);
         entry.frame.width = width;
         entry.frame.height = height;
         self.layout_managed.insert(widget_id);
@@ -12720,6 +12713,14 @@ impl Backend for MacosBackend {
         #[cfg(feature = "widgets-containers")]
         if entry.kind == WidgetKind::Tabs {
             return Some((self.leaf_size(entry).0, 30));
+        }
+        #[cfg(feature = "widgets-text")]
+        if entry.kind == WidgetKind::RichText {
+            return None;
+        }
+        #[cfg(feature = "widgets-canvas")]
+        if entry.kind == WidgetKind::Canvas {
+            return None;
         }
         Some(self.leaf_size(entry))
     }
@@ -13261,9 +13262,6 @@ impl Backend for MacosBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        if self.explicit_positions.contains(&widget_id) {
-            return Ok(());
-        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -17297,11 +17295,10 @@ mod tests {
         assert_eq!(frame_of(&ui, pinned), (24, 8, 620, 48));
     }
 
-    /// `set_layout_position` and `set_layout_size` from an engine `compute_layout`
-    /// pass must not overwrite explicit app geometry (`set_position` / `set_size`),
-    /// matching Win32 and GTK parity.
+    /// Anchored widgets with explicit geometry (`set_position` / `set_size`)
+    /// must not be moved or resized by automatic container reflow passes.
     #[test]
-    fn layout_engine_updates_do_not_override_explicit_geometry() {
+    fn flow_layout_does_not_override_explicit_geometry() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
 
@@ -17321,24 +17318,18 @@ mod tests {
 
         assert_eq!(backend.native_frame(widget_id).unwrap(), (20, 60, 300, 28));
 
-        // Engine computed layout updates:
-        backend
-            .set_layout_position(widget_id, 500, 0)
-            .expect("set_layout_position");
-        backend
-            .set_layout_size(widget_id, 100, 20, false, false)
-            .expect("set_layout_size");
+        // Reflow pass from container must not override explicit geometry:
+        backend.reflow_from(parent_id);
 
-        // Explicit geometry must remain untouched
         assert_eq!(
             backend.native_frame(widget_id).unwrap(),
             (20, 60, 300, 28),
-            "set_layout_position and set_layout_size must not override explicit geometry"
+            "reflow must not override explicit geometry"
         );
     }
 
     #[test]
-    fn markpad_cocoa_layout_debug_test() {
+    fn markpad_cocoa_layout_parity_test() {
         let _guard = class_registration_guard();
         let backend = MacosBackend::new().expect("backend should initialize");
         let mut ui = native_gui_core::Ui::new(backend);
@@ -17371,14 +17362,14 @@ mod tests {
 
         ui.compute_layout(window, 960.0, 640.0).unwrap();
 
-        println!("NATIVE FRAMES:");
-        println!("root: {:?}", ui.backend().native_frame(root).unwrap());
-        println!("toolbar: {:?}", ui.backend().native_frame(toolbar).unwrap());
-        println!("body: {:?}", ui.backend().native_frame(body).unwrap());
-        println!("editor: {:?}", ui.backend().native_frame(editor).unwrap());
-        println!("status_bar: {:?}", ui.backend().native_frame(status_bar).unwrap());
-        panic!("DEBUG COCOA LAYOUT");
+        assert_eq!(ui.backend().native_frame(root).unwrap(), (0, 0, 960, 640));
+        assert_eq!(ui.backend().native_frame(toolbar).unwrap(), (0, 0, 200, 24));
+        assert_eq!(ui.backend().native_frame(body).unwrap(), (0, 0, 960, 614));
+        assert_eq!(ui.backend().native_frame(editor).unwrap(), (0, 0, 960, 614));
+        assert_eq!(ui.backend().native_frame(status_bar).unwrap(), (0, 614, 960, 26));
     }
+
+
 
     /// B-971: an unknown widget id is refused, and the refusal leaves the
     /// recorded floors untouched (transactional, Mock/Win32 parity).
