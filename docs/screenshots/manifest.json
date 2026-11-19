@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-19T09:23:51.455502+00:00",
+  "last_updated": "2026-11-19T15:27:01.888079+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1805,7 +1805,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 2519
+          "size_bytes": 3500
         },
         "macos": {
           "status": "captured",
