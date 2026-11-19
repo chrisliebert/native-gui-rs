@@ -257,7 +257,7 @@ impl Catalog {
                         entry.category = Category::from_manifest(category, id);
                     }
                     if let Some(description) = item["description"].as_str() {
-                        entry.summary = description.to_owned();
+                        entry.summary = strip_tracker_refs(description);
                     }
                     entry.widget_doc = item["widget_doc"].as_str().map(str::to_owned);
                     entry.shots = shots_from_manifest(&repo, &item["platforms"]);
@@ -349,7 +349,7 @@ fn shots_from_manifest(root: &Path, platforms: &serde_json::Value) -> Vec<Shot> 
 
 fn entry_from_source(examples_dir: &Path, id: &str, available: &BTreeSet<String>) -> ExampleEntry {
     let source = fs::read_to_string(examples_dir.join(format!("{id}.rs"))).unwrap_or_default();
-    let about = doc_header(&source);
+    let about = strip_tracker_refs(&doc_header(&source));
     let summary = first_sentence(&about)
         .unwrap_or_else(|| format!("Native `{id}` example built on the shared native-gui API."));
     let mock = id.replacen("gui_", "mock_", 1);
@@ -370,6 +370,52 @@ fn entry_from_source(examples_dir: &Path, id: &str, available: &BTreeSet<String>
         extra_features,
         widget_doc: None,
     }
+}
+
+/// Whether `token` is a tracker id such as `B-712`, `MD-006`, or `NPC-008d`.
+fn is_tracker_id(token: &str) -> bool {
+    let token = token.trim().trim_start_matches("backlog").trim();
+    let Some((prefix, number)) = token.split_once('-') else {
+        return false;
+    };
+    let digits = number.trim_end_matches(|ch: char| ch.is_ascii_lowercase());
+    (1..=5).contains(&prefix.len())
+        && prefix.chars().all(|ch| ch.is_ascii_uppercase())
+        && !digits.is_empty()
+        && digits.chars().all(|ch| ch.is_ascii_digit())
+}
+
+/// Drops tracker references such as ` (B-712)`, ` (PLAN-004 / B-295)` or
+/// the `B-483` in `(IconRole, B-483)` from doc text: they are notes for maintainers, and
+/// the browser's About pane showed them to users.
+pub fn strip_tracker_refs(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        let Some(close) = rest[open..].find(')').map(|offset| open + offset) else {
+            break;
+        };
+        let inner = &rest[open + 1..close];
+        let tokens: Vec<&str> = inner.split([',', '/', ';']).collect();
+        let kept: Vec<&str> = tokens
+            .iter()
+            .map(|token| token.trim())
+            .filter(|token| !is_tracker_id(token))
+            .collect();
+        if kept.len() == tokens.len() || inner.trim().is_empty() {
+            out.push_str(&rest[..=close]);
+        } else if kept.is_empty() {
+            out.push_str(rest[..open].trim_end_matches(' '));
+        } else {
+            let separator = if inner.contains(';') { "; " } else { ", " };
+            out.push_str(&rest[..=open]);
+            out.push_str(&kept.join(separator));
+            out.push(')');
+        }
+        rest = &rest[close + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Joins the leading `//!` block into paragraphs (blank `//!` lines split
