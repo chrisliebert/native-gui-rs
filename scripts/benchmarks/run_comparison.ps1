@@ -22,14 +22,22 @@
 #
 # Usage: powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
 #        [-Runs 31] [-WarmupRuns 3] [-SkipBuild] [-OutputDir docs/benchmarks]
+#        [-Label arm64]
+#
+# -Label adds a suffix to the output files so a second host does not
+# overwrite the first: `-Label arm64` writes comparison-arm64.md,
+# comparison-arm64.json and comparison-webview-arm64.json. Without it the
+# files are comparison.md / comparison.json / comparison-webview.json.
 
 [CmdletBinding()]
 param(
     [int]$Runs = 31,
     [int]$WarmupRuns = 3,
     [switch]$SkipBuild,
-    [string]$OutputDir = 'docs\benchmarks'
+    [string]$OutputDir = 'docs\benchmarks',
+    [string]$Label = ''
 )
+$fileSuffix = if ($Label) { '-' + $Label } else { '' }
 
 $ErrorActionPreference = 'Stop'
 
@@ -45,6 +53,28 @@ function Get-ExeBytes {
 function Format-MiB {
     param([long]$Bytes)
     return ('{0:N2}' -f ($Bytes / 1048576.0))
+}
+
+function Get-PeMachine {
+    # Machine type from the PE header, so a report can show that every
+    # benchmarked exe is native for the host (x64 vs ARM64 vs emulated).
+    param([string]$Path)
+    if (-not (Test-Path $Path)) { return $null }
+    $fs = [System.IO.File]::OpenRead($Path)
+    try {
+        $br = New-Object System.IO.BinaryReader($fs)
+        $fs.Seek(0x3C, 'Begin') | Out-Null
+        $peOffset = $br.ReadInt32()
+        $fs.Seek($peOffset + 4, 'Begin') | Out-Null
+        $machine = $br.ReadUInt16()
+    } finally { $fs.Dispose() }
+    switch ($machine) {
+        0x8664 { return 'x64' }
+        0xAA64 { return 'ARM64' }
+        0x014C { return 'x86' }
+        0xA641 { return 'ARM64EC' }
+        default { return ('0x{0:X4}' -f $machine) }
+    }
 }
 
 $isWindowsHost = ($env:OS -eq 'Windows_NT')
@@ -240,6 +270,30 @@ function Get-HostSpecs {
     if ($planLine -match '\(([^)]+)\)\s*$') { $plan = $Matches[1] }
     $dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI
     $rustc = (& rustc -V) 2>$null
+    # The OS architecture comes from the machine-wide environment, because an
+    # emulated (x64-on-ARM64) PowerShell reports AMD64 in its own environment.
+    $osArch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
+    if (-not $osArch) { $osArch = $env:PROCESSOR_ARCHITECTURE }
+    $powerSource = $null
+    $batteryPercent = $null
+    $battery = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($battery) {
+        # BatteryStatus 2 = on AC (charging or full); 1 = discharging.
+        $powerSource = if ([int]$battery.BatteryStatus -eq 1) { 'battery' } else { 'AC' }
+        $batteryPercent = [int]$battery.EstimatedChargeRemaining
+    }
+    $powerMode = $null
+    $schemes = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -ErrorAction SilentlyContinue
+    if ($schemes) {
+        $overlay = if ($powerSource -eq 'battery') { $schemes.ActiveOverlayDcPowerScheme } else { $schemes.ActiveOverlayAcPowerScheme }
+        $powerMode = switch ([string]$overlay) {
+            'ded574b5-45a0-4f42-8737-46345c09c238' { 'Best performance' }
+            '3af9b8d9-7c97-431d-ad78-34a8bfea439f' { 'Better performance' }
+            '961cc777-2547-4f9d-8174-7d86181b8a7a' { 'Best power efficiency' }
+            '00000000-0000-0000-0000-000000000000' { 'Balanced' }
+            default { $null }
+        }
+    }
     return [pscustomobject]@{
         cpu = $cpu.Name.Trim()
         cores = [int]$cpu.NumberOfCores
@@ -254,6 +308,10 @@ function Get-HostSpecs {
         os_display_version = $cv.DisplayVersion
         os_build = ('{0}.{1}' -f $cv.CurrentBuild, $cv.UBR)
         arch = $env:PROCESSOR_ARCHITECTURE
+        os_arch = $osArch
+        power_source = $powerSource
+        battery_percent = $batteryPercent
+        power_mode = $powerMode
         power_plan = $plan
         display = if ($video) { ('{0}x{1} @ {2} Hz' -f $video.CurrentHorizontalResolution, $video.CurrentVerticalResolution, $video.CurrentRefreshRate) } else { $null }
         display_scale_percent = if ($dpi) { [int][Math]::Round($dpi / 96.0 * 100) } else { $null }
@@ -276,8 +334,16 @@ function Format-HostFinePrint {
         $model = $HostSpecs.os_disk.model -replace '^NVMe\s+', ''
         $parts += ('OS drive {0} ({1}, {2:N0} GB)' -f $model, $kind, ($HostSpecs.os_disk.size_bytes / 1e9))
     }
-    $parts += ('{0} {1} (build {2})' -f $HostSpecs.os, $HostSpecs.os_display_version, $HostSpecs.os_build)
-    if ($HostSpecs.power_plan) { $parts += ('{0} power plan' -f $HostSpecs.power_plan) }
+    $osPart = '{0} {1} (build {2})' -f $HostSpecs.os, $HostSpecs.os_display_version, $HostSpecs.os_build
+    if ($HostSpecs.os_arch -and $HostSpecs.os_arch -ne 'AMD64') { $osPart = '{0} {1} {2} (build {3})' -f $HostSpecs.os, $HostSpecs.os_arch, $HostSpecs.os_display_version, $HostSpecs.os_build }
+    $parts += $osPart
+    if ($HostSpecs.power_plan) {
+        $power = '{0} power plan' -f $HostSpecs.power_plan
+        if ($HostSpecs.power_mode) { $power += (', {0} power mode' -f $HostSpecs.power_mode) }
+        if ($HostSpecs.power_source -eq 'AC') { $power += ', on AC power' }
+        elseif ($HostSpecs.power_source -eq 'battery') { $power += ', on battery' }
+        $parts += $power
+    }
     if ($HostSpecs.display) {
         $disp = $HostSpecs.display
         if ($HostSpecs.display_scale_percent) { $disp += (', {0}% scale' -f $HostSpecs.display_scale_percent) }
@@ -422,7 +488,9 @@ foreach ($target in $targets) {
     }
     Write-Host ("  size={0} bytes" -f $size)
     if ($null -ne $ws) { Write-Host ("  working set={0} MiB, peak={1} MiB" -f (Format-MiB $ws.working_set_bytes), (Format-MiB $ws.peak_working_set_bytes)) }
-    $results += [pscustomobject]@{ name = $target.name; status = $status; size = $size; ttw = $ttw; ws = $ws; note = $target.note; runtime = $target.runtime }
+    $peMachine = Get-PeMachine $exePath
+    Write-Host ("  pe machine={0}" -f $peMachine)
+    $results += [pscustomobject]@{ name = $target.name; status = $status; size = $size; ttw = $ttw; ws = $ws; note = $target.note; runtime = $target.runtime; pe_machine = $peMachine }
 }
 
 # Time-to-window for every measurable row, launched round-robin.
@@ -499,6 +567,7 @@ if (Test-Path $electronExe) {
         runtime_bytes = $runtimeBytes
         payload_bytes = $payloadBytes
         exe_bytes = $exeBytes
+        pe_machine = (Get-PeMachine $electronExe)
         ttw = $ttw
         ws = $ws
         note = 'electron npm runtime + minimal app (apps/electron-min)'
@@ -620,6 +689,7 @@ estimated. Cells that could not be exercised say `not-run` and why.
 __ROWS__
 
 __PAGE_LOADED__
+__PE_LINE__
 
 <sub>Measured on: __HOST__</sub>
 
@@ -732,15 +802,21 @@ foreach ($w in $webview) {
     }
 }
 
-$doc = $doc.Replace('__PAGE_LOADED__', $pageLoadedLine).Replace('__WARMUP__', [string]$WarmupRuns)
-$doc = $doc.Replace('__DATE__', $date).Replace('__HOST__', $host_info).Replace('__RUNS__', [string]$Runs).Replace('__ROWS__', ($rows -join "`n")).Replace('__WEBVIEW_ROWS__', ($webviewRows -join "`n")).Replace('__ELECTRON_VERSION__', $electronVersion).Replace('__PROCESSOR_ARCH__', $env:PROCESSOR_ARCHITECTURE)
+$electronArch = $env:PROCESSOR_ARCHITECTURE
+$electronRow = $webview | Where-Object { $_.name -eq 'Electron' } | Select-Object -First 1
+if ($null -ne $electronRow -and $electronRow.pe_machine -and $electronRow.pe_machine -ne 'x64') { $electronArch = $electronRow.pe_machine }
+$peParts = @($results | Where-Object { $_.pe_machine } | ForEach-Object { '{0} {1}' -f $_.name, $_.pe_machine })
+if ($null -ne $electronRow -and $electronRow.pe_machine) { $peParts += ('Electron {0}' -f $electronRow.pe_machine) }
+$peLine = if ($peParts.Count -gt 0) { '- **Executable architecture (PE header):** ' + ($peParts -join ', ') + '.' } else { '' }
+$doc = $doc.Replace('__PE_LINE__', $peLine).Replace('__PAGE_LOADED__', $pageLoadedLine).Replace('__WARMUP__', [string]$WarmupRuns)
+$doc = $doc.Replace('__DATE__', $date).Replace('__HOST__', $host_info).Replace('__RUNS__', [string]$Runs).Replace('__ROWS__', ($rows -join "`n")).Replace('__WEBVIEW_ROWS__', ($webviewRows -join "`n")).Replace('__ELECTRON_VERSION__', $electronVersion).Replace('__PROCESSOR_ARCH__', $electronArch)
 
-$docPath = Join-Path $OutputDir 'comparison.md'
+$docPath = Join-Path $OutputDir ('comparison{0}.md' -f $fileSuffix)
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $root $docPath), $doc, $utf8)
-$jsonPath = Join-Path $OutputDir 'comparison.json'
+$jsonPath = Join-Path $OutputDir ('comparison{0}.json' -f $fileSuffix)
 [System.IO.File]::WriteAllText((Join-Path $root $jsonPath), ($results | ConvertTo-Json -Depth 6), $utf8)
-$webviewJsonPath = Join-Path $OutputDir 'comparison-webview.json'
+$webviewJsonPath = Join-Path $OutputDir ('comparison-webview{0}.json' -f $fileSuffix)
 [System.IO.File]::WriteAllText((Join-Path $root $webviewJsonPath), ($webview | ConvertTo-Json -Depth 6), $utf8)
 
 Write-Host ''
