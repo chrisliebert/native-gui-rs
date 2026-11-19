@@ -7891,6 +7891,10 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
             #[cfg(feature = "widgets-range")]
             if spec.kind == WidgetKind::ProgressBar {
                 set_progress_bar_value(hwnd, spec);
+                if spec.value.is_none() {
+                    self.widget_values
+                        .insert(spec.id, parse_progress_percent(spec));
+                }
             }
 
             #[cfg(feature = "widgets-pickers")]
@@ -9841,7 +9845,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 expand_width.then_some(width.max(1)),
                 expand_height.then_some(height.max(1)),
             ));
-            let changed = self.flex_sizes.get(&widget_id).copied() != flex;
+            // Reflow only when which axes grow changes: comparing the sizes
+            // too re-flowed the whole list once per child on every core
+            // layout pass (the log viewer's 2000-row burst took 30 s).
+            let axes = |f: Option<(Option<i32>, Option<i32>)>| {
+                f.map(|(w, h)| (w.is_some(), h.is_some()))
+            };
+            let changed = axes(self.flex_sizes.get(&widget_id).copied()) != axes(flex);
             match flex {
                 Some(sizes) => {
                     self.flex_sizes.insert(widget_id, sizes);
@@ -11730,6 +11740,25 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         self.reflow_from(widget_id)?;
 
+        // A progress bar created from its "80%" text read back 0 once its
+        // window was shown on the hosted runner (gui_widget_progress_bar
+        // showed an empty bar); restore every bar's recorded position.
+        #[cfg(feature = "widgets-range")]
+        {
+            let bars: Vec<(HWND, i32)> = self
+                .widgets
+                .iter()
+                .filter(|(_, widget)| widget.kind == WidgetKind::ProgressBar)
+                .filter_map(|(id, widget)| {
+                    self.widget_values.get(id).map(|&value| (widget.hwnd, value))
+                })
+                .collect();
+            for (bar, value) in bars {
+                // SAFETY: live progress-bar HWND owned by this backend.
+                unsafe { set_progress_position(bar, value) };
+            }
+        }
+
         // Tab pages are child windows kept outside the automatic layout;
         // realign them with their control once it has its final size.
         if !self.tab_pages.is_empty() {
@@ -13103,19 +13132,29 @@ unsafe fn load_shell_stock_icon(
         };
         if SHGetStockIconInfo(stock_id, windows::Win32::UI::Shell::SHGSI_ICONLOCATION, &mut location).is_ok() {
             let extent = size.pixels();
-            let mut large = HICON::default();
-            let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
-                PCWSTR(location.szPath.as_ptr()),
-                location.iIcon,
-                0,
-                Some(&mut large),
-                None,
-                extent & 0xFFFF,
-            );
-            if extracted.is_ok() && !large.0.is_null() {
-                let raster = icon_to_rgba_drawn(large, extent);
-                let _ = DestroyIcon(large);
-                from_file = raster.ok().filter(|(_, _, pixels)| !is_flat_raster(pixels));
+            // The large settings icon still came out solid black at 32 px
+            // on the runner while the 16 px one was fine, so try other
+            // renditions and resample the first one that has artwork.
+            for source_extent in [extent, 48, 64, 256, 16, 24] {
+                let mut large = HICON::default();
+                let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
+                    PCWSTR(location.szPath.as_ptr()),
+                    location.iIcon,
+                    0,
+                    Some(&mut large),
+                    None,
+                    source_extent & 0xFFFF,
+                );
+                if extracted.is_ok() && !large.0.is_null() {
+                    let raster = icon_to_rgba_drawn(large, source_extent);
+                    let _ = DestroyIcon(large);
+                    if let Ok((w, h, pixels)) = raster {
+                        if !is_flat_raster(&pixels) {
+                            from_file = Some(resample_rgba(w, h, &pixels, extent));
+                            break;
+                        }
+                    }
+                }
             }
         }
         let (width, height, pixels) = if let Some(raster) = from_file {
@@ -13144,6 +13183,48 @@ unsafe fn load_shell_stock_icon(
             pixels,
         })
     }
+}
+
+/// Box-resamples a straight-alpha RGBA raster to `extent` x `extent`
+/// (premultiplied while averaging so transparent edges do not darken).
+fn resample_rgba(width: u32, height: u32, pixels: &[u8], extent: u32) -> (u32, u32, Vec<u8>) {
+    if width == extent && height == extent {
+        return (width, height, pixels.to_vec());
+    }
+    let (w, h, e) = (width.max(1) as usize, height.max(1) as usize, extent.max(1) as usize);
+    let mut out = vec![0u8; e * e * 4];
+    for oy in 0..e {
+        let y0 = oy * h / e;
+        let y1 = ((oy + 1) * h / e).max(y0 + 1).min(h);
+        for ox in 0..e {
+            let x0 = ox * w / e;
+            let x1 = ((ox + 1) * w / e).max(x0 + 1).min(w);
+            let mut acc = [0u64; 4];
+            let mut count = 0u64;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let i = (y * w + x) * 4;
+                    let Some(px) = pixels.get(i..i + 4) else {
+                        continue;
+                    };
+                    let a = px[3] as u64;
+                    acc[0] += px[0] as u64 * a;
+                    acc[1] += px[1] as u64 * a;
+                    acc[2] += px[2] as u64 * a;
+                    acc[3] += a;
+                    count += 1;
+                }
+            }
+            let o = (oy * e + ox) * 4;
+            if count > 0 && acc[3] > 0 {
+                out[o] = (acc[0] / acc[3]) as u8;
+                out[o + 1] = (acc[1] / acc[3]) as u8;
+                out[o + 2] = (acc[2] / acc[3]) as u8;
+                out[o + 3] = (acc[3] / count) as u8;
+            }
+        }
+    }
+    (extent, extent, out)
 }
 
 /// Whether an RGBA raster is one opaque color everywhere (a broken icon
