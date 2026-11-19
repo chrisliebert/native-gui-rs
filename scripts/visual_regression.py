@@ -73,7 +73,8 @@ POLICY_DOC = ROOT / "docs" / "quality" / "visual-regression.md"
 BLOCKING_LANES = ("linux", "windows", "macos")
 
 # Headless capture lanes added by B-1193..B-1198. Web is a real headless
-# browser render at the fixed 1280x800 viewport, so it keeps the platform
+# browser render at the fixed 1280x800 viewport (clipped to the example
+# window, B-1550), so it keeps the platform
 # tolerance. TUI is an in-memory 80x24 cell grid rasterized by the runner with
 # an embedded bitmap font (640x384), so identical pixels are expected across
 # captures and a zero-bit tolerance is correct: any perceptual drift is a

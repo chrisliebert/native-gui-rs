@@ -964,10 +964,26 @@ mod tests {
             .widget(image)
             .and_then(|spec| spec.image_source.as_deref())
             .expect("image source");
+        // B-1552: the scene embeds the desktop example's own picture
+        // (examples/assets/image.png) as a data URI, because the Web shell
+        // cannot serve that path; the old stand-in SVG showed a different
+        // image from every other lane.
         assert!(
-            source.starts_with("data:image/svg+xml"),
-            "the Web shell cannot serve examples/assets/image.png: {source}"
+            source.starts_with("data:image/png;base64,iVBORw0KGgo"),
+            "expected the embedded desktop PNG: {}",
+            &source[..source.len().min(48)]
         );
+    }
+
+    #[test]
+    fn menu_scene_attaches_its_menu_bar_to_the_window() {
+        // B-1546: the Web lane drew no menu bar; the scene must hand both
+        // menus to the backend so the bar can be rendered.
+        let (ui, scene) = build("gui_menu_example");
+        let submenus = ui.backend().menu_submenu_slots.len();
+        assert!(submenus >= 2, "Help and File menus expected, got {submenus}");
+        let window = ui.widget(scene.window).expect("window");
+        assert_eq!(window.size, Some((540, 320)));
     }
 
     #[test]

@@ -88,8 +88,14 @@ padding, scrollbars, and host window decorations are excluded.
 
 | Lane | Bare-mode entry | Fixed viewport |
 |---|---|---|
-| `web` | `index.html?mode=bare&example=<id>` | 1280 x 800 CSS px, device pixel ratio 1 |
+| `web` | `index.html?mode=bare&example=<id>` | 1280 x 800 CSS px, device pixel ratio 1; the PNG is clipped to the example window's box |
 | `tui` | headless runner `--bare --example <id>` | 80 x 24 cells, rasterized at 8 x 16 px per cell to 640 x 384 px |
+
+The Web image is clipped to the bounding box of the example's window
+(`#app-root .ng-window`) inside the fixed viewport (B-1550). The page around
+the window is presentation shell, so a full 1280 x 800 frame was mostly empty
+page; the clip keeps the image the size of the app, like the desktop lanes'
+window captures. The viewport the example lays out in does not change.
 
 The viewport is fixed for every capture of a lane. A capture script must not
 resize the browser window or terminal grid adaptively while a capture is in
