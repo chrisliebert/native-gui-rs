@@ -274,7 +274,7 @@ function Format-HostFinePrint {
     if ($HostSpecs.os_disk) {
         $kind = if ($HostSpecs.os_disk.bus -eq 'NVMe') { 'NVMe SSD' } elseif ($HostSpecs.os_disk.media) { $HostSpecs.os_disk.media } else { $HostSpecs.os_disk.bus }
         $model = $HostSpecs.os_disk.model -replace '^NVMe\s+', ''
-        $parts += ('OS drive {0} {1} ({2:N0} GB)' -f $model, $kind, ($HostSpecs.os_disk.size_bytes / 1e9))
+        $parts += ('OS drive {0} ({1}, {2:N0} GB)' -f $model, $kind, ($HostSpecs.os_disk.size_bytes / 1e9))
     }
     $parts += ('{0} {1} (build {2})' -f $HostSpecs.os, $HostSpecs.os_display_version, $HostSpecs.os_build)
     if ($HostSpecs.power_plan) { $parts += ('{0} power plan' -f $HostSpecs.power_plan) }
@@ -283,9 +283,9 @@ function Format-HostFinePrint {
         if ($HostSpecs.display_scale_percent) { $disp += (', {0}% scale' -f $HostSpecs.display_scale_percent) }
         $parts += $disp
     }
-    if ($HostSpecs.rustc) { $parts += $HostSpecs.rustc }
+    if ($HostSpecs.rustc -match '^rustc\s+(\S+)') { $parts += ('Rust {0}' -f $Matches[1]) }
     $parts += ('run {0}' -f $HostSpecs.run_date)
-    return ($parts -join ' · ')
+    return ($parts -join (' {0} ' -f [char]0x00B7))
 }
 
 function Get-DescendantProcessIds {
