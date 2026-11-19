@@ -53,8 +53,11 @@ pub struct EditorWidgets {
     /// do not measure containers, so the row height is taken from these
     /// children; otherwise a native control taller than [`ACTION_HEIGHT`]
     /// (GTK buttons are ~34 px) overflows the fixed row into the status bar
-    /// (B-1395). Empty when `toggle` is a single leaf control.
-    pub toggle_row: [Option<WidgetId>; 2],
+    /// (B-1395). Empty when `toggle` is a single leaf control. When `apply`
+    /// is listed here it shares the action row instead of taking a full-width
+    /// row of its own, which leaves that height to the canvas viewport
+    /// (B-1561: the GTK sample design's bottom buttons were clipped).
+    pub toggle_row: [Option<WidgetId>; 3],
     pub status: WidgetId,
 }
 
@@ -104,11 +107,19 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     let status_height = natural_height(widgets.status, STATUS_HEIGHT);
     let inspector_height = natural_height(widgets.inspector, INSPECTOR_HEIGHT);
     let input_height = natural_height(widgets.input, INPUT_HEIGHT);
+    let apply_in_row = widgets.toggle_row.contains(&Some(widgets.apply));
     let apply_height = natural_height(widgets.apply, ACTION_HEIGHT);
+    let apply_width = ui
+        .backend()
+        .natural_size(widgets.apply)
+        .map_or(120, |(w, _)| w.max(120));
     let toggle_height = widgets
         .toggle_row
         .iter()
         .flatten()
+        // Apply sized to its row-mates keeps the row even; GTK measures the
+        // lone Apply button taller than the other action buttons.
+        .filter(|&&child| !(apply_in_row && child == widgets.apply))
         .map(|&child| natural_height(child, ACTION_HEIGHT))
         .fold(natural_height(widgets.toggle, ACTION_HEIGHT), i32::max);
     let split_height = (height
@@ -123,9 +134,9 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     let canvas_viewport_height = (split_height
         - inspector_height
         - input_height
-        - apply_height
+        - if apply_in_row { 0 } else { apply_height + CENTER_GAP }
         - toggle_height
-        - 4 * CENTER_GAP)
+        - 3 * CENTER_GAP)
         .max(MIN_CANVAS_VIEWPORT_HEIGHT);
 
     for (id, gap) in [
@@ -155,7 +166,11 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
         (widgets.canvas, 720, 480),
         (widgets.inspector, right_width, inspector_height),
         (widgets.input, right_width, input_height),
-        (widgets.apply, right_width, apply_height),
+        if apply_in_row {
+            (widgets.apply, apply_width, toggle_height)
+        } else {
+            (widgets.apply, right_width, apply_height)
+        },
         (widgets.toggle, right_width, toggle_height),
         (widgets.status, width, status_height),
     ] {
@@ -385,7 +400,7 @@ mod tests {
             input,
             apply,
             toggle,
-            toggle_row: [None, None],
+            toggle_row: [None, None, None],
             status,
         };
         (ui, widgets)
@@ -573,6 +588,35 @@ mod tests {
         );
     }
 
+    /// B-1561: Apply Text listed in the action row shares it, so the canvas
+    /// viewport gains the full-width row Apply used to take.
+    #[test]
+    fn apply_in_action_row_gives_its_height_to_the_canvas() {
+        let (mut ui, mut widgets) = editor_on(MockBackend::with_natural_sizes());
+        apply_editor_layout(&mut ui, widgets, 960, 600).unwrap();
+        let before = ui.widget(widgets.canvas_viewport).unwrap().size.unwrap().1;
+        let row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        let picker = ui
+            .create(WidgetKind::Button, Some("Pick background color…"))
+            .unwrap();
+        ui.hide(widgets.toggle).unwrap();
+        ui.attach(widgets.center, row).unwrap();
+        ui.attach(row, widgets.apply).unwrap();
+        ui.attach(row, picker).unwrap();
+        widgets.toggle = row;
+        widgets.toggle_row = [Some(widgets.apply), Some(picker), None];
+        let layout = apply_editor_layout(&mut ui, widgets, 960, 600).unwrap();
+        assert!(
+            layout.canvas_viewport_height > before,
+            "canvas must gain Apply's row ({before} -> {})",
+            layout.canvas_viewport_height
+        );
+        let apply = ui.widget(widgets.apply).unwrap().size.unwrap();
+        assert!(apply.0 < layout.right_width, "Apply is no longer full width");
+    }
+
     /// B-1395: the example's bottom row is a horizontal container holding the
     /// Toggle Checked button and the colour picker. Backends do not measure
     /// containers, so the row used to be fixed at `ACTION_HEIGHT` (28 px) even
@@ -597,7 +641,7 @@ mod tests {
         ui.attach(row, toggle).unwrap();
         ui.attach(row, picker).unwrap();
         widgets.toggle = row;
-        widgets.toggle_row = [Some(toggle), Some(picker)];
+        widgets.toggle_row = [Some(toggle), Some(picker), None];
         let natural_button = MockBackend::mock_natural_size(ui.widget(picker).unwrap())
             .unwrap()
             .1;

@@ -211,6 +211,28 @@ impl WebTrayPlaceholder {
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 const TEXT_MEASURE_CACHE_CAPACITY: usize = 512;
 
+/// Height in CSS pixels of the menu bar a window draws above its content
+/// when the app attaches a menu (B-1546).
+pub const MENU_BAR_HEIGHT: i32 = 28;
+
+/// Removes Win32/GTK-style `&` mnemonic markers from a menu title (`&File`
+/// becomes `File`; `&&` keeps one literal `&`).
+pub fn strip_mnemonic(title: &str) -> String {
+    let mut out = String::with_capacity(title.len());
+    let mut chars = title.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '&' {
+            if chars.peek() == Some(&'&') {
+                out.push('&');
+                chars.next();
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
 /// Cache key for one DOM text measurement: the string plus the wrapping
 /// constraint. Fonts are fixed by the measurement element's styles.
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
@@ -289,6 +311,15 @@ pub struct WebBackend {
     event_queue: Rc<RefCell<VecDeque<UiEvent>>>,
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_items: HashMap<MenuItemId, String>,
+    /// Top-level menu titles, keyed by the submenu's slot in its parent menu
+    /// (B-1546). The menu bar renders these titles.
+    submenu_titles: HashMap<MenuItemId, String>,
+    /// Menu bar titles attached to each window (B-1546).
+    window_menu_titles: HashMap<WidgetId, Vec<String>>,
+    /// Content host below a window's menu bar (B-1546). Children of a window
+    /// with a menu bar mount here, so the layout's `top: 0` lands under the
+    /// bar instead of behind it.
+    window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
     closures: HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
     list_items: HashMap<WidgetId, Vec<String>>,
     tab_items: HashMap<WidgetId, Vec<String>>,
@@ -373,6 +404,9 @@ impl WebBackend {
             event_queue: Rc::new(RefCell::new(VecDeque::new())),
             menus: HashMap::new(),
             menu_items: HashMap::new(),
+            submenu_titles: HashMap::new(),
+            window_menu_titles: HashMap::new(),
+            window_bodies: HashMap::new(),
             closures: HashMap::new(),
             list_items: HashMap::new(),
             tab_items: HashMap::new(),
@@ -1032,6 +1066,20 @@ impl WebBackend {
         Some(html_span)
     }
 
+    /// Width of the box and gap a checkbox or radio button draws before its
+    /// text; zero for every other kind (B-1533).
+    fn choice_chrome_width(&self, widget_id: WidgetId) -> f32 {
+        #[cfg(feature = "widgets-choice")]
+        if matches!(
+            self.widget_kinds.get(&widget_id),
+            Some(WidgetKind::Checkbox | WidgetKind::RadioButton)
+        ) {
+            return 21.0;
+        }
+        let _ = widget_id;
+        0.0
+    }
+
     /// Measures text with the persistent off-screen probe and an LRU cache.
     ///
     /// A cache miss is the only path that reads geometry from the browser
@@ -1061,7 +1109,9 @@ impl WebBackend {
                     let _ = style.set_property("word-break", "break-word");
                 } else {
                     let _ = style.remove_property("max-width");
-                    let _ = style.set_property("white-space", "nowrap");
+                    // `pre` keeps explicit line breaks without wrapping, so a
+                    // multi-line label measures every line (B-1548).
+                    let _ = style.set_property("white-space", "pre");
                 }
                 probe.set_text_content(Some(text));
                 let rect = probe.get_bounding_client_rect();
@@ -1205,6 +1255,95 @@ impl WebBackend {
         }
         #[cfg(not(target_arch = "wasm32"))]
         let _ = (widget_id, element);
+        Ok(())
+    }
+
+    /// True when `widget_id` is a page of a `Tabs` widget (B-1547).
+    fn is_tab_page(&self, widget_id: WidgetId) -> bool {
+        #[cfg(feature = "widgets-containers")]
+        {
+            self.tabs_children
+                .values()
+                .any(|pages| pages.contains(&widget_id))
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = widget_id;
+            false
+        }
+    }
+
+    /// Menu bar titles attached to `window_id` with mnemonics removed
+    /// (B-1546). Empty when the window has no menu bar.
+    pub fn menu_bar_titles(&self, window_id: WidgetId) -> &[String] {
+        self.window_menu_titles
+            .get(&window_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// Draws the window's menu bar above a content host (B-1546).
+    #[cfg(target_arch = "wasm32")]
+    fn render_menu_bar(&mut self, window_id: WidgetId, titles: &[String]) -> GuiResult<()> {
+        let Some(window_el) = self.elements.get(&window_id).cloned() else {
+            return Ok(());
+        };
+        let document = Self::document()?;
+        let body = match self.window_bodies.get(&window_id) {
+            Some(body) => body.clone(),
+            None => {
+                let body: web_sys::HtmlElement = document
+                    .create_element("div")
+                    .map_err(|e| GuiError::Backend(format!("create_element div failed: {:?}", e)))?
+                    .dyn_into()
+                    .map_err(|e| GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e)))?;
+                body.set_class_name("ng-window-body");
+                let style = body.style();
+                let _ = style.set_property("position", "absolute");
+                let _ = style.set_property("left", "0");
+                let _ = style.set_property("right", "0");
+                let _ = style.set_property("bottom", "0");
+                let _ = style.set_property("top", &format!("{}px", MENU_BAR_HEIGHT));
+                // Move every child the window already holds into the host.
+                while let Some(child) = window_el.first_child() {
+                    let _ = body.append_child(&child);
+                }
+                let _ = window_el.append_child(&body);
+                self.window_bodies.insert(window_id, body.clone());
+                body
+            }
+        };
+        let _ = body;
+        let bar = match window_el.query_selector(":scope > .ng-menubar").ok().flatten() {
+            Some(bar) => bar,
+            None => {
+                let bar = document
+                    .create_element("nav")
+                    .map_err(|e| GuiError::Backend(format!("create_element nav failed: {:?}", e)))?;
+                bar.set_class_name("ng-menubar");
+                let _ = bar.set_attribute("role", "menubar");
+                let _ = window_el.prepend_with_node_1(&bar);
+                bar
+            }
+        };
+        bar.set_inner_html("");
+        for title in titles {
+            let item = document
+                .create_element("span")
+                .map_err(|e| GuiError::Backend(format!("create_element span failed: {:?}", e)))?;
+            item.set_class_name("ng-menubar-item");
+            let _ = item.set_attribute("role", "menuitem");
+            let _ = item.set_attribute("aria-haspopup", "true");
+            item.set_text_content(Some(title));
+            let _ = bar.append_child(&item);
+        }
+        // Grow the window by the bar so the layout keeps its full content box.
+        if let Some(&(_, _, w, h)) = self.layout_bounds.get(&window_id) {
+            if w > 0 && h > 0 {
+                let style = window_el.style();
+                let _ = style.set_property("height", &format!("{}px", h + MENU_BAR_HEIGHT));
+            }
+        }
         Ok(())
     }
 
@@ -1470,20 +1609,44 @@ impl TextMeasure for WebBackend {
         available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
     ) -> Option<native_gui_core::layout::Size<f32>> {
         let text = self.widget_text_or_fallback(widget_id)?;
+        // B-1533: a checkbox or radio button draws its 13 px box and a gap
+        // left of the text. Measuring the text alone gave the layout a box
+        // exactly as wide as the words, so the label wrapped its last word.
+        let chrome = self.choice_chrome_width(widget_id);
+        let known_dimensions = native_gui_core::layout::Size::new(
+            known_dimensions.width.map(|w| (w - chrome).max(0.0)),
+            known_dimensions.height,
+        );
+        let available_space = native_gui_core::layout::Size::new(
+            match available_space.width {
+                native_gui_core::layout::AvailableSpace::Definite(w) => {
+                    native_gui_core::layout::AvailableSpace::Definite((w - chrome).max(0.0))
+                }
+                other => other,
+            },
+            available_space.height,
+        );
+        let with_chrome = |size: native_gui_core::layout::Size<f32>| {
+            if chrome > 0.0 {
+                native_gui_core::layout::Size::new(size.width + chrome, size.height.max(20.0))
+            } else {
+                size
+            }
+        };
 
         #[cfg(target_arch = "wasm32")]
         {
             if let Some(measured) = self.measure_dom_text(&text, known_dimensions, available_space)
             {
-                return Some(measured);
+                return Some(with_chrome(measured));
             }
         }
 
-        Some(Self::measure_text_intrinsic(
+        Some(with_chrome(Self::measure_text_intrinsic(
             &text,
             known_dimensions,
             available_space,
-        ))
+        )))
     }
 }
 
@@ -1634,6 +1797,9 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("create_element span failed: {:?}", e))
                 })?;
                 el.set_class_name("ng-label");
+                // B-1548: keep the label's `\n` line breaks, like every
+                // desktop label, while still wrapping long lines.
+                let _ = el.set_attribute("style", "white-space: pre-line;");
                 if let Some(text) = &spec.text {
                     el.set_text_content(Some(text));
                 }
@@ -2360,12 +2526,19 @@ impl Backend for WebBackend {
                 // makes the real alert content visible without a modal.
                 let _ = html_el.set_attribute("open", "");
                 let _ = style.set_property("position", "relative");
-                let _ = style.set_property("display", "block");
-                let _ = style.set_property("margin", "4px 0");
+                // B-1549: message and OK share one row. The stacked layout
+                // (message, then a 12 px gap, then OK) needed about 95 px per
+                // alert, so three alerts in the example's window squeezed
+                // each box and pushed its OK button under the next one.
+                let _ = style.set_property("display", "flex");
+                let _ = style.set_property("flex-direction", "row");
+                let _ = style.set_property("align-items", "center");
+                let _ = style.set_property("gap", "12px");
+                let _ = style.set_property("margin", "0");
                 let _ = style.set_property("box-sizing", "border-box");
                 let _ = style.set_property("border", "1px solid #999");
                 let _ = style.set_property("border-radius", "6px");
-                let _ = style.set_property("padding", "16px");
+                let _ = style.set_property("padding", "6px 10px 6px 14px");
                 let _ = style.set_property("box-shadow", "0 4px 12px rgba(0,0,0,0.15)");
 
                 if let Some(level) = spec.alert_level {
@@ -2383,6 +2556,7 @@ impl Backend for WebBackend {
                         GuiError::Backend(format!("create_element p failed: {:?}", e))
                     })?;
                     msg.set_class_name("ng-alert-message");
+                    let _ = msg.set_attribute("style", "margin: 0; flex: 1 1 auto;");
                     msg.set_text_content(Some(text));
                     let _ = html_el.append_child(&msg);
                 }
@@ -2397,7 +2571,8 @@ impl Backend for WebBackend {
                 let form_style = form_el.style();
                 let _ = form_style.set_property("display", "flex");
                 let _ = form_style.set_property("justify-content", "flex-end");
-                let _ = form_style.set_property("margin-top", "12px");
+                let _ = form_style.set_property("margin", "0");
+                let _ = form_style.set_property("flex", "0 0 auto");
 
                 let btn = document.create_element("button").map_err(|e| {
                     GuiError::Backend(format!("create_element button failed: {:?}", e))
@@ -2735,6 +2910,11 @@ impl Backend for WebBackend {
             }
         }
 
+        if let Some(body) = self.window_bodies.get(&parent) {
+            body.append_child(child_el)
+                .map_err(|e| GuiError::Backend(format!("append_child failed: {:?}", e)))?;
+            return Ok(());
+        }
         parent_el
             .append_child(child_el)
             .map_err(|e| GuiError::Backend(format!("append_child failed: {:?}", e)))?;
@@ -3140,6 +3320,12 @@ impl Backend for WebBackend {
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        // B-1547: the shared layout keeps every Tabs page as a child of the
+        // Tabs row and places pages after the first beyond the visible box
+        // (see `Ui::style_tab_page`). Each page lives in the tab body, so it
+        // always starts at the body's origin; otherwise the selected page of
+        // a Tabs whose first tab is not selected was drawn off to the right.
+        let (x, y) = if self.is_tab_page(widget_id) { (0, 0) } else { (x, y) };
         let el = self.element_or_test_guard(widget_id)?;
         if let Some(el) = el {
             let style = el.style();
@@ -3156,11 +3342,16 @@ impl Backend for WebBackend {
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let menu_bar_extra = if self.window_bodies.contains_key(&widget_id) {
+            MENU_BAR_HEIGHT
+        } else {
+            0
+        };
         let el = self.element_or_test_guard(widget_id)?;
         if let Some(el) = el {
             let style = el.style();
             let _ = style.set_property("width", &format!("{}px", width));
-            let _ = style.set_property("height", &format!("{}px", height));
+            let _ = style.set_property("height", &format!("{}px", height + menu_bar_extra));
             let _ = style.set_property("box-sizing", "border-box");
             #[cfg(feature = "widgets-media")]
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Image) {
@@ -3174,8 +3365,28 @@ impl Backend for WebBackend {
             }
             #[cfg(target_arch = "wasm32")]
             if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
-                canvas.set_width(width.max(0) as u32);
-                canvas.set_height(height.max(0) as u32);
+                let (new_w, new_h) = (width.max(0) as u32, height.max(0) as u32);
+                if canvas.width() != new_w || canvas.height() != new_h {
+                    canvas.set_width(new_w);
+                    canvas.set_height(new_h);
+                    // B-1556: resizing a <canvas> clears it, and the layout
+                    // pass resizes every canvas after it was painted, so the
+                    // demo cube and retained scenes vanished from the frame.
+                    #[cfg(feature = "widgets-canvas")]
+                    {
+                        if self.demo_cubes.contains(&widget_id) {
+                            let _ = Self::paint_demo_cube_to_canvas(&canvas);
+                        } else if let Some(scene) = self.canvas_scenes.get(&widget_id) {
+                            if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                                if let Ok(ctx) =
+                                    ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>()
+                                {
+                                    Self::render_canvas_scene(&ctx, scene);
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -3306,7 +3517,85 @@ impl Backend for WebBackend {
         Ok(())
     }
 
+    fn min_compressed_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        // B-1553: a one-line control squeezed below its text height draws
+        // its text over the next row (Spin Control's "Spinning: on" over
+        // "Basic spin controls", the checkbox over its label). Keep these
+        // leaves at their natural height; long lists, text areas and
+        // canvases still give space back to a small window.
+        let kind = *self.widget_kinds.get(&widget_id)?;
+        let one_line = matches!(kind, WidgetKind::Label | WidgetKind::Button)
+            || {
+                #[cfg(feature = "widgets-choice")]
+                {
+                    matches!(
+                        kind,
+                        WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox
+                    )
+                }
+                #[cfg(not(feature = "widgets-choice"))]
+                {
+                    false
+                }
+            }
+            || {
+                #[cfg(feature = "widgets-text")]
+                {
+                    kind == WidgetKind::TextInput
+                }
+                #[cfg(not(feature = "widgets-text"))]
+                {
+                    false
+                }
+            }
+            || {
+                #[cfg(feature = "widgets-range")]
+                {
+                    kind == WidgetKind::SpinBox
+                }
+                #[cfg(not(feature = "widgets-range"))]
+                {
+                    false
+                }
+            };
+        if !one_line {
+            return None;
+        }
+        let (width, height) = self.natural_size(widget_id)?;
+        // Labels may wrap, so only their height is floored.
+        let width = if kind == WidgetKind::Label { 0 } else { width };
+        Some((width, height))
+    }
+
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        // B-1533: a checkbox's box is sized by the layout after the first
+        // pass, so reading its bounding box fed the squeezed width back in
+        // and its label wrapped by a word. Measure the element at
+        // `max-content` (its own font, box and gap included) and restore the
+        // layout width afterwards.
+        #[cfg(all(target_arch = "wasm32", feature = "widgets-choice"))]
+        if matches!(
+            self.widget_kinds.get(&widget_id),
+            Some(WidgetKind::Checkbox | WidgetKind::RadioButton)
+        ) {
+            if let Some(el) = self.elements.get(&widget_id) {
+                if let Some(html) = el.dyn_ref::<web_sys::HtmlElement>() {
+                    let style = html.style();
+                    let old_width = style.get_property_value("width").unwrap_or_default();
+                    let old_space = style.get_property_value("white-space").unwrap_or_default();
+                    let _ = style.set_property("width", "max-content");
+                    let _ = style.set_property("white-space", "nowrap");
+                    let rect = html.get_bounding_client_rect();
+                    let _ = style.set_property("width", &old_width);
+                    let _ = style.set_property("white-space", &old_space);
+                    let w = rect.width().ceil() as i32;
+                    let h = rect.height().ceil() as i32;
+                    if w > 0 && h > 0 {
+                        return Some((w + 1, h.max(20)));
+                    }
+                }
+            }
+        }
         #[cfg(target_arch = "wasm32")]
         {
             if let Some(el) = self.elements.get(&widget_id) {
@@ -3332,6 +3621,16 @@ impl Backend for WebBackend {
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
                 w = (w + 34).max(72);
                 h = (h + 14).max(30);
+            }
+            #[cfg(feature = "widgets-choice")]
+            if matches!(
+                self.widget_kinds.get(&widget_id),
+                Some(WidgetKind::Checkbox | WidgetKind::RadioButton)
+            ) {
+                // The box (13 px) plus the 6 px gap sit left of the text
+                // (B-1533); without them the label wrapped by one word.
+                w += 20;
+                h = h.max(20);
             }
             return Some((w, h));
         }
@@ -3471,9 +3770,10 @@ impl Backend for WebBackend {
         parent_id: MenuId,
         _submenu_id: MenuId,
         slot_id: MenuItemId,
-        _text: &str,
+        text: &str,
     ) -> GuiResult<()> {
         self.menus.entry(parent_id).or_default().push(slot_id);
+        self.submenu_titles.insert(slot_id, text.to_string());
         Ok(())
     }
 
@@ -3489,10 +3789,32 @@ impl Backend for WebBackend {
         Ok(())
     }
 
-    fn attach_menu_to_window(&mut self, window_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
-        if !self.elements.contains_key(&window_id) {
+    fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        if !self.elements.contains_key(&window_id)
+            && self.widget_kinds.get(&window_id) != Some(&WidgetKind::Window)
+        {
             return Err(GuiError::WidgetNotFound(window_id.0));
         }
+        // B-1546: the Web lane used to accept the menu and draw nothing, so
+        // every Web capture of an app with a desktop menu bar lost it.
+        let titles: Vec<String> = self
+            .menus
+            .get(&menu_id)
+            .map(|slots| {
+                slots
+                    .iter()
+                    .filter_map(|slot| {
+                        self.submenu_titles
+                            .get(slot)
+                            .or_else(|| self.menu_items.get(slot))
+                            .map(|title| strip_mnemonic(title))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.window_menu_titles.insert(window_id, titles.clone());
+        #[cfg(target_arch = "wasm32")]
+        self.render_menu_bar(window_id, &titles)?;
         Ok(())
     }
 
@@ -5702,4 +6024,40 @@ mod tests {
         assert_eq!(backend.radio_group(ra2), None);
         assert_eq!(backend.radio_group_members("ng-radio-group-630"), None);
     }
+
+    #[test]
+    fn menu_titles_drop_mnemonic_markers() {
+        assert_eq!(strip_mnemonic("&File"), "File");
+        assert_eq!(strip_mnemonic("Save && Quit"), "Save & Quit");
+        assert_eq!(strip_mnemonic("Help"), "Help");
+    }
+
+    #[cfg(feature = "widgets-choice")]
+    #[test]
+    fn checkbox_measure_includes_its_box_and_gap() {
+        // B-1533: measuring only the text let the label wrap its last word.
+        use native_gui_core::layout::{AvailableSpace, Size};
+        let mut backend = WebBackend::new();
+        let (check, label) = (WidgetId(7), WidgetId(8));
+        for id in [check, label] {
+            backend.set_measured_text(id, "Restore last session");
+        }
+        backend.widget_kinds.insert(check, WidgetKind::Checkbox);
+        backend.widget_kinds.insert(label, WidgetKind::Label);
+        let unbounded = Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+        let check_size = backend
+            .measure_text(check, Size::new(None, None), unbounded)
+            .unwrap();
+        let label_size = backend
+            .measure_text(label, Size::new(None, None), unbounded)
+            .unwrap();
+        assert!((check_size.width - label_size.width - 21.0).abs() < 1e-4);
+        assert!(check_size.height >= 20.0);
+        // A known width is shared with the box, so the text gets 21 px less.
+        let fixed = backend
+            .measure_text(check, Size::new(Some(100.0), None), unbounded)
+            .unwrap();
+        assert!((fixed.width - 100.0).abs() < 1e-4);
+    }
+
 }

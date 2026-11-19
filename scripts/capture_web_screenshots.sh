@@ -5,7 +5,9 @@
 #
 # The capture list is driven by docs/screenshots/manifest.json: every
 # application, demo, and widget entry is mounted in bare mode at the fixed
-# 1280x800 CSS-pixel viewport (device pixel ratio 1). The browser is asked for
+# 1280x800 CSS-pixel viewport (device pixel ratio 1), and the PNG is clipped to
+# the example's own window box (B-1550) so the image is the app, not a mostly
+# empty page. The browser is asked for
 # a screenshot only after the page publishes the settle signal
 # window.__NATIVE_GUI_CAPTURE_READY__ === true together with its example id and
 # viewport metadata. Runs are serialized with target/screenshot-capture.lock.
@@ -67,7 +69,8 @@ Usage: scripts/capture_web_screenshots.sh [options]
 
 Captures every Web (WASM) screenshot entry declared in
 docs/screenshots/manifest.json, in bare mode at the contract viewport of
-1280x800 CSS pixels (device pixel ratio 1).
+1280x800 CSS pixels (device pixel ratio 1). Each PNG is clipped to the
+example window's bounding box inside that viewport.
 
 Options:
   --category <all|application|demo|widget>  Capture one manifest category
@@ -590,7 +593,7 @@ function removeOutput(path) {
   }
 }
 
-function validatePng(buffer) {
+function validatePng(buffer, expectedWidth, expectedHeight) {
   if (buffer.length < MIN_PNG_BYTES) {
     throw new Error(`PNG is ${buffer.length} bytes, below the ${MIN_PNG_BYTES}-byte floor`);
   }
@@ -599,8 +602,8 @@ function validatePng(buffer) {
   }
   const imageWidth = buffer.readUInt32BE(16);
   const imageHeight = buffer.readUInt32BE(20);
-  if (imageWidth !== width || imageHeight !== height) {
-    throw new Error(`PNG is ${imageWidth}x${imageHeight}, expected ${width}x${height}`);
+  if (imageWidth !== expectedWidth || imageHeight !== expectedHeight) {
+    throw new Error(`PNG is ${imageWidth}x${imageHeight}, expected ${expectedWidth}x${expectedHeight}`);
   }
 }
 
@@ -724,8 +727,33 @@ const STATE_EXPRESSION = `JSON.stringify({
   innerWidth: window.innerWidth,
   innerHeight: window.innerHeight,
   dpr: window.devicePixelRatio,
-  href: window.location.href
+  href: window.location.href,
+  windowRect: (() => {
+    const el = document.querySelector("#app-root .ng-window");
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, width: r.width, height: r.height };
+  })()
 })`;
+
+// The image is clipped to the example's own window element (B-1550). The
+// page still renders at the fixed contract viewport; only the white page
+// around the window is left out, the same way the desktop lanes crop to the
+// example's top-level window.
+function windowClip(state) {
+  const rect = state.windowRect;
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) {
+    throw new Error("the example window element (#app-root .ng-window) has no box to clip to");
+  }
+  const x = Math.max(0, Math.floor(rect.x));
+  const y = Math.max(0, Math.floor(rect.y));
+  const right = Math.min(width, Math.ceil(rect.x + rect.width));
+  const bottom = Math.min(height, Math.ceil(rect.y + rect.height));
+  if (right - x < 1 || bottom - y < 1) {
+    throw new Error(`the example window box ${JSON.stringify(rect)} is outside the viewport`);
+  }
+  return { x, y, width: right - x, height: bottom - y };
+}
 
 async function readState(bidi, context) {
   const result = await bidi.send(
@@ -829,12 +857,14 @@ async function captureJob(bidi, context, job) {
     if (state.ready === true) {
       try {
         validateState(state, job);
+        const clip = windowClip(state);
         const screenshot = await bidi.send(
           "browsingContext.captureScreenshot",
           {
             context,
             origin: "viewport",
             format: { type: "image/png" },
+            clip: { type: "box", x: clip.x, y: clip.y, width: clip.width, height: clip.height },
           },
           15000,
         );
@@ -842,13 +872,13 @@ async function captureJob(bidi, context, job) {
           throw new Error("captureScreenshot returned no PNG data");
         }
         const buffer = Buffer.from(screenshot.data, "base64");
-        validatePng(buffer);
+        validatePng(buffer, clip.width * dpr, clip.height * dpr);
         mkdirSync(dirname(job.output), { recursive: true });
         const temporary = `${job.output}.tmp-${process.pid}`;
         writeFileSync(temporary, buffer);
         renameSync(temporary, job.output);
         job.ok = true;
-        log(`CAPTURE_OK\t${job.id}\t${job.display}\t${buffer.length}\t${width}x${height}`);
+        log(`CAPTURE_OK\t${job.id}\t${job.display}\t${buffer.length}\t${clip.width}x${clip.height}`);
         return true;
       } catch (error) {
         lastError = error.message;
