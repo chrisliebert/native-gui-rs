@@ -954,7 +954,7 @@ impl WysiwygApp {
             input: inspector_input,
             apply: inspector_apply,
             toggle: inspector_toggle,
-            toggle_row: [None, None],
+            toggle_row: [None, None, None],
             status,
         };
 

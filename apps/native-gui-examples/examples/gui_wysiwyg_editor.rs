@@ -286,6 +286,8 @@ fn main() {
     });
     let _ = ui.set_size(inspector_toggle, 210, 28);
     let _ = ui.set_size(color_control, 220, 28);
+    // Apply shares the action row (B-1561) so the canvas keeps the height.
+    let _ = ui.attach(inspector_actions, inspector_apply);
     let _ = ui.attach(inspector_actions, inspector_toggle);
     let _ = ui.attach(inspector_actions, color_control);
     let _ = ui.set_focusable(canvas, true);
@@ -318,8 +320,6 @@ fn main() {
     ui.attach(center, inspector).expect("attach inspector");
     ui.attach(center, inspector_input)
         .expect("attach inspector input");
-    ui.attach(center, inspector_apply)
-        .expect("attach inspector apply");
     ui.attach(center, inspector_actions)
         .expect("attach inspector toggle");
     let mut assistant = native_gui_builder::wysiwyg::ai_chat_ui::AssistantUi::new(
@@ -352,7 +352,7 @@ fn main() {
         input: inspector_input,
         apply: inspector_apply,
         toggle: inspector_actions,
-        toggle_row: [Some(inspector_toggle), Some(color_control)],
+        toggle_row: [Some(inspector_apply), Some(inspector_toggle), Some(color_control)],
         status,
     };
     native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
