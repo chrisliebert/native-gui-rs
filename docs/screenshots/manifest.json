@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-19T16:00:49.474382+00:00",
+  "last_updated": "2026-11-19T16:02:32.939685+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -2427,7 +2427,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_theme.png",
-          "size_bytes": 30064
+          "size_bytes": 33055
         },
         "web": {
           "status": "captured",
@@ -2597,7 +2597,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_wizard.png",
-          "size_bytes": 23309
+          "size_bytes": 23304
         },
         "web": {
           "status": "captured",
@@ -2631,7 +2631,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 61906
+          "size_bytes": 61408
         },
         "web": {
           "status": "captured",
