@@ -20,7 +20,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### What is Native GUI? (in 10 seconds)
 
-- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
+- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a smaller memory footprint than webview shells (26.3 MiB working set in the [framework comparison](docs/benchmarks/comparison.md)).
 - 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - 🚀 **Compact binary & lean footprint:** Single-window apps compile to **~0.9 MB** stripped release binary (tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small), fitting comfortably in lightweight systems utilities or background tools.
@@ -548,7 +548,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
 - **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
-- **Low runtime overhead:** Operates at **~16 MB RSS** without a multi-process browser engine or heavyweight canvas backing store.
+- **Low runtime overhead:** Measured at **26.3 MiB working set** ([framework comparison](docs/benchmarks/comparison.md)) without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
 See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
