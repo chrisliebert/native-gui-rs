@@ -577,6 +577,76 @@ mod win32_evidence {
             "Split pane must expand without blank gutter (B-1062)"
         );
     }
+
+    /// The example browser's sidebar and detail card fill the body on the
+    /// hosted Windows runner: at 100% DPI they collapsed to about 220 px,
+    /// hiding the preview frame, the action buttons and the status bar.
+    #[test]
+    fn example_browser_cards_fill_the_body_win32() {
+        use windows::Win32::Foundation::{HWND, RECT};
+        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let root = manifest_dir
+            .parent()
+            .and_then(|p| p.parent())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| manifest_dir.clone());
+        let mut browser = ExampleBrowser::new(root);
+        browser.dry_run = true;
+        let backend = Win32Backend::new("native_gui.test.browser_cards").expect("win32 backend");
+        let mut ui = Ui::new(backend);
+        let window = browser.build(&mut ui).expect("build");
+        ui.show(window).expect("show");
+        for _ in 0..50 {
+            if ui.poll_event().ok().flatten().is_none() {
+                break;
+            }
+        }
+        let rect_of = |ui: &Ui<Win32Backend>, id| {
+            let (hwnd, _) = ui.native_handle(id).expect("handle");
+            let mut rect = RECT::default();
+            // SAFETY: live HWND from the backend; local RECT.
+            unsafe {
+                let _ = GetWindowRect(HWND(hwnd as *mut _), &mut rect);
+            }
+            rect
+        };
+        let (window_hwnd, _) = ui.native_handle(window).expect("window handle");
+        let mut client = RECT::default();
+        // SAFETY: live top-level HWND; local RECT.
+        unsafe {
+            let _ = GetClientRect(HWND(window_hwnd as *mut _), &mut client);
+        }
+        let ids = browser.ids;
+        let mut report = format!("client={client:?}\n");
+        for (name, id) in [
+            ("search", ids.search),
+            ("list", ids.list),
+            ("summary", ids.summary),
+            ("screenshot", ids.screenshot),
+            ("about", ids.about),
+            ("launch", ids.launch),
+            ("status", ids.status),
+        ] {
+            let rect = rect_of(&ui, id);
+            report.push_str(&format!(
+                "{name}: {}x{} at {},{}\n",
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+                rect.left,
+                rect.top
+            ));
+        }
+        eprintln!("example browser layout:\n{report}");
+        let height = |id| {
+            let rect = rect_of(&ui, id);
+            rect.bottom - rect.top
+        };
+        assert!(height(ids.search) >= 28, "{report}");
+        assert!(height(ids.list) >= 300, "{report}");
+        assert!(height(ids.launch) >= 28, "{report}");
+        assert!(height(ids.status) >= 16, "{report}");
+    }
 }
 
 #[cfg(not(all(target_os = "windows", feature = "windows-backend")))]
