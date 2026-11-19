@@ -592,3 +592,47 @@ fn example_browser_cocoa_runtime_e2e_interactive_lifecycle() {
     assert!(browser.launched.is_empty(), "Enter in search must not launch on Cocoa");
     assert_eq!(ui.focused(), Some(ids.list));
 }
+
+/// The About pane and summaries are user-facing: maintainer tracker ids in
+/// parentheses are dropped, other parentheses stay.
+#[test]
+fn tracker_ids_are_stripped_from_card_text() {
+    use example_browser_core::strip_tracker_refs;
+    assert_eq!(
+        strip_tracker_refs("Native Log Viewer Application (B-712)."),
+        "Native Log Viewer Application."
+    );
+    assert_eq!(
+        strip_tracker_refs("a visual designer (backlog B-029/B-059) and (PLAN-004 / B-295) more"),
+        "a visual designer and more"
+    );
+    assert_eq!(
+        strip_tracker_refs("Native toolbar demo (NPC-008d, backlog B-393)."),
+        "Native toolbar demo."
+    );
+    assert_eq!(
+        strip_tracker_refs("keeps (the) words (x-1)"),
+        "keeps (the) words (x-1)"
+    );
+
+    let catalog = example_browser_core::Catalog::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    for entry in &catalog.entries {
+        assert!(
+            !entry.summary.contains("(B-") && !entry.about.contains("(B-"),
+            "{} card text still shows a tracker id: {}",
+            entry.id,
+            entry.summary
+        );
+    }
+}
+
+#[test]
+fn tracker_ids_inside_prose_parentheses_are_dropped() {
+    use example_browser_core::strip_tracker_refs;
+    assert_eq!(
+        strip_tracker_refs(
+            "vertical (B-400; Win32's `CCS_VERT` is creation-time only) and (`IconRole`, B-483)"
+        ),
+        "vertical (Win32's `CCS_VERT` is creation-time only) and (`IconRole`)"
+    );
+}

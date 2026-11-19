@@ -700,8 +700,13 @@ fn rebuild_breadcrumbs<B: native_gui::Backend>(
     let mut target = PathBuf::new();
     for component in dir.components() {
         match component {
-            Component::RootDir => target.push("/"),
-            Component::Prefix(prefix) => target.push(prefix.as_os_str()),
+            // A Windows drive prefix (`C:`) and the root after it form one
+            // `C:\` crumb; on their own they showed as two `/` buttons.
+            Component::Prefix(prefix) => {
+                target.push(prefix.as_os_str());
+                continue;
+            }
+            Component::RootDir => target.push(std::path::MAIN_SEPARATOR_STR),
             Component::Normal(name) => target.push(name),
             _ => continue,
         }
@@ -711,8 +716,8 @@ fn rebuild_breadcrumbs<B: native_gui::Backend>(
             target
                 .file_name()
                 .and_then(|name| name.to_str())
-                .unwrap_or("/")
-                .to_owned()
+                .map(str::to_owned)
+                .unwrap_or_else(|| target.display().to_string())
         };
         if let Ok(button) = ui.create(WidgetKind::Button, Some(&label)) {
             // Give adequate width/allocation and vertical height so breadcrumbs are not clipped (B-1360)
