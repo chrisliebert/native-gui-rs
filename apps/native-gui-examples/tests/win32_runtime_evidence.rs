@@ -584,7 +584,7 @@ mod win32_evidence {
     #[test]
     fn example_browser_cards_fill_the_body_win32() {
         use windows::Win32::Foundation::{HWND, RECT};
-        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
+        use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GetClientRect, GetWindowRect, GA_ROOT};
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let root = manifest_dir
             .parent()
@@ -603,19 +603,22 @@ mod win32_evidence {
             }
         }
         let rect_of = |ui: &Ui<Win32Backend>, id| {
-            let (hwnd, _) = ui.native_handle(id).expect("handle");
             let mut rect = RECT::default();
-            // SAFETY: live HWND from the backend; local RECT.
-            unsafe {
-                let _ = GetWindowRect(HWND(hwnd as *mut _), &mut rect);
+            if let Ok((hwnd, _)) = ui.native_handle(id) {
+                // SAFETY: live HWND from the backend; local RECT.
+                unsafe {
+                    let _ = GetWindowRect(HWND(hwnd as *mut _), &mut rect);
+                }
             }
             rect
         };
-        let (window_hwnd, _) = ui.native_handle(window).expect("window handle");
         let mut client = RECT::default();
-        // SAFETY: live top-level HWND; local RECT.
-        unsafe {
-            let _ = GetClientRect(HWND(window_hwnd as *mut _), &mut client);
+        if let Ok((search_hwnd, _)) = ui.native_handle(browser.ids.search) {
+            // SAFETY: live child HWND; its root is the browser window.
+            unsafe {
+                let root = GetAncestor(HWND(search_hwnd as *mut _), GA_ROOT);
+                let _ = GetClientRect(root, &mut client);
+            }
         }
         let ids = browser.ids;
         let mut report = format!("client={client:?}\n");
