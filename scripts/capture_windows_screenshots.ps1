@@ -54,6 +54,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# `Start-Process -Wait` also waits for every process the child started. The
+# MSVC linker leaves vctip.exe (Visual Studio telemetry) running for minutes
+# after cargo exits, which stalled each build step by up to 15 minutes. Wait
+# for cargo itself only.
+function Wait-CargoProcess([System.Diagnostics.Process]$Process) {
+    $null = $Process.Handle  # keep the handle so ExitCode stays readable
+    $Process.WaitForExit()
+}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
@@ -619,7 +628,8 @@ foreach ($ex in $TargetExamples) {
         $e2eSubfolder = if ($ex -in $AppExamples) { $AppsOutDir } elseif ($ex -eq 'gui_gpu_paint') { $DemosOutDir } else { $WidgetsOutDir }
         $e2eDest = Join-Path $e2eSubfolder "$ex.png"
         try {
-            $e2eProc = Start-Process -FilePath "cargo" -ArgumentList "test --features e2e,windows-backend --test e2e_gallery_scenarios test_seed_windows_gallery_captures -- --nocapture" -Wait -NoNewWindow -PassThru
+            $e2eProc = Start-Process -FilePath "cargo" -ArgumentList "test --features e2e,windows-backend --test e2e_gallery_scenarios test_seed_windows_gallery_captures -- --nocapture" -NoNewWindow -PassThru
+            Wait-CargoProcess $e2eProc
             if ($e2eProc.ExitCode -eq 0 -and (Test-Path $e2eDest)) {
                 Write-Host "  [OK] E2E scenario captured: $e2eDest" -ForegroundColor Green
                 $SuccessCount++
@@ -634,7 +644,8 @@ foreach ($ex in $TargetExamples) {
     if (-not $SkipBuild) {
         Write-Host "  Building $ex (windows-backend)..."
         try {
-            $buildProc = Start-Process -FilePath "cargo" -ArgumentList "build --features windows-backend --example $ex" -Wait -NoNewWindow -PassThru
+            $buildProc = Start-Process -FilePath "cargo" -ArgumentList "build --features windows-backend --example $ex" -NoNewWindow -PassThru
+            Wait-CargoProcess $buildProc
             $buildExitCode = $buildProc.ExitCode
         }
         catch {
