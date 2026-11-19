@@ -3150,8 +3150,10 @@ impl Win32Backend {
         // native pass does not stretch row children on the cross axis, so it
         // squeezed them and the shared layout, seeing no change in its own
         // numbers, never restored them (the example browser's cards stayed
-        // ~260 px tall, B-1567). Columns keep the native pass, which is what
-        // grows their flex children on resize (the calculator's history).
+        // ~260 px tall, B-1567). Only rows of containers are left alone:
+        // columns and rows of leaves keep the native pass, which is what grows
+        // flex children on resize (the calculator's history, the photo
+        // gallery's tile rows, the markdown editor's body).
         if !self.container_scrolls.contains_key(&parent_id)
             && self.container_directions.get(&parent_id).copied()
                 == Some(ContainerDirection::Horizontal)
@@ -3164,7 +3166,12 @@ impl Win32Backend {
                 .peekable();
             if children.peek().is_some()
                 && children.all(|child| {
-                    self.core_sized.contains(&child) || self.hidden_widgets.contains(&child)
+                    self.hidden_widgets.contains(&child)
+                        || (self.core_sized.contains(&child)
+                            && self
+                                .widgets
+                                .get(&child)
+                                .is_some_and(|widget| Self::is_layout_container(widget.kind)))
                 })
             {
                 return Ok(());
