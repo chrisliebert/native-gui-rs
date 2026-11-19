@@ -134,8 +134,10 @@ jobs:
         shell: powershell
         run: |
           New-Item -ItemType Directory -Force -Path target\screenshot-candidates | Out-Null
-          cargo test -p native-gui-win32 -p native-gui-core *>&1 | Tee-Object -FilePath target\screenshot-candidates\windows-tests.log
+          # cmd redirect: PowerShell 5.1 turns cargo's stderr into errors.
+          cmd /c "cargo test -p native-gui-win32 -p native-gui-core > target\screenshot-candidates\windows-tests.log 2>&1"
           Set-Content -Path target\screenshot-candidates\windows-tests.status -Value $LASTEXITCODE
+          Get-Content target\screenshot-candidates\windows-tests.log | Select-String -Pattern 'test result|FAILED|panicked|error'
           exit 0
       - name: Capture Win32 lane
         timeout-minutes: 45
