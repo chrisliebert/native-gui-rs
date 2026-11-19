@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-19T06:53:36.085845+00:00",
+  "last_updated": "2026-11-19T09:23:51.455502+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -173,7 +173,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_batch_renamer.png",
-          "size_bytes": 43200
+          "size_bytes": 25693
         },
         "macos": {
           "status": "captured",
@@ -1805,7 +1805,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 3500
+          "size_bytes": 2519
         },
         "macos": {
           "status": "captured",

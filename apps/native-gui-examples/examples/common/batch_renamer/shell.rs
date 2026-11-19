@@ -7,7 +7,7 @@ use super::{
 };
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, FileChooserMode, GuiError, GuiResult, IconRole, Ui, UiEvent,
+    Backend, ContainerDirection, ContainerWrap, FileChooserMode, GuiError, GuiResult, IconRole, Ui, UiEvent,
     WidgetId, WidgetKind,
 };
 use std::path::{Path, PathBuf};
@@ -69,10 +69,10 @@ fn field<B: Backend>(ui: &mut Ui<B>, root: WidgetId, label: &str) -> GuiResult<W
     ui.set_container_direction(row, ContainerDirection::Horizontal)?;
     ui.set_container_gap(row, 8)?;
     let label_id = child(ui, row, WidgetKind::Label, label)?;
-    ui.set_size(label_id, 180, 28)?;
+    ui.set_size(label_id, 220, 32)?;
     let input = child(ui, row, WidgetKind::TextInput, "")?;
     ui.set_accessible_name(input, label)?;
-    ui.set_size(input, 470, 28)?;
+    ui.set_size(input, 512, 32)?;
     Ok(input)
 }
 
@@ -299,7 +299,7 @@ impl<B: Backend> App<B> for RenamerApp {
             "Batch Renamer - Preview Only"
         };
         let window = ui.create(WidgetKind::Window, Some(title))?;
-        ui.set_size(window, 800, 820)?;
+        ui.set_size(window, 800, 880)?;
         let root = child(ui, window, WidgetKind::Container, "Batch renamer")?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.set_container_gap(root, 8)?;
@@ -313,6 +313,7 @@ impl<B: Backend> App<B> for RenamerApp {
         )?;
         ui.set_file_chooser_mode(folder, FileChooserMode::PickFolder)?;
         ui.set_icon(folder, Some(IconRole::Folder))?;
+        ui.set_size(folder, 740, 40)?;
         child(
             ui,
             root,
@@ -321,7 +322,7 @@ impl<B: Backend> App<B> for RenamerApp {
         )?;
         let selection = child(ui, root, WidgetKind::TextArea, "")?;
         ui.set_accessible_name(selection, "Selected basenames, one per line")?;
-        ui.set_size(selection, 680, 100)?;
+        ui.set_size(selection, 740, 120)?;
         let prefix = field(ui, root, "Prefix")?;
         let suffix = field(ui, root, "Suffix")?;
         let find = field(ui, root, "Literal search")?;
@@ -337,6 +338,7 @@ impl<B: Backend> App<B> for RenamerApp {
         let actions = child(ui, root, WidgetKind::Container, "Preview actions")?;
         ui.set_container_direction(actions, ContainerDirection::Horizontal)?;
         ui.set_container_gap(actions, 8)?;
+        ui.set_container_wrap(actions, ContainerWrap::Wrap)?;
         let preview = child(ui, actions, WidgetKind::Button, "Preview")?;
         ui.set_icon(preview, Some(IconRole::Search))?;
         let recheck = child(ui, actions, WidgetKind::Button, "Recheck metadata only")?;
@@ -363,7 +365,7 @@ impl<B: Backend> App<B> for RenamerApp {
             WidgetKind::DataList,
             "Original -> destination | conflicts",
         )?;
-        ui.set_size(rows, 680, 160)?;
+        ui.set_size(rows, 740, 160)?;
         let status = child(ui, root, WidgetKind::Label, APPLY_GATE)?;
         self.controls = Some(Controls {
             window,
