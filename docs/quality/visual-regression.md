@@ -30,7 +30,7 @@ The checker compares one *lane* at a time - a directory under
 | `linux` | blocking | 6 | exact |
 | `windows` | blocking | 6 | exact |
 | `macos` | blocking | 6 | exact |
-| `web` | blocking | 6 | exact (1280x800) |
+| `web` | blocking | 6 | exact (window clip) |
 | `tui` | blocking | 0 | exact (640x384) |
 
 The threshold table above is **machine-pinned**: `python
