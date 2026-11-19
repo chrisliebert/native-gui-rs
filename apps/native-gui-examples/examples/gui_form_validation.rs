@@ -37,6 +37,10 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("vertical direction");
+    // Keep the form off the window edges, like the other form examples.
+    ui.set_container_padding(container, 12)
+        .expect("container padding");
+    ui.set_container_gap(container, 4).expect("container gap");
 
     let banner = ui
         .create(
@@ -86,7 +90,7 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 480, 340).expect("set window size");
+    ui.set_size(window, 480, 380).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("run event loop");
 }
