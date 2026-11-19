@@ -1819,6 +1819,7 @@ impl<B: Backend> App<B> for MarkPad {
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_flex_grow(root, 1.0)?;
         ui.attach(window, root)?;
 
         let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
