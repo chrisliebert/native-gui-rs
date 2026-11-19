@@ -2,20 +2,20 @@
     {
         "name":  "native-gui",
         "status":  "measured",
-        "size":  703488,
+        "size":  1052160,
         "ttw":  {
-                    "median_ms":  443.5,
+                    "median_ms":  139.9,
                     "samples_ms":  [
-                                       1021,
-                                       443.5,
-                                       480.2,
-                                       439.3,
-                                       436
+                                       224.8,
+                                       109.9,
+                                       121.1,
+                                       209.5,
+                                       139.9
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  17137664,
-                   "peak_working_set_bytes":  17141760,
+                   "working_set_bytes":  27545600,
+                   "peak_working_set_bytes":  27545600,
                    "tree_working_set_bytes":  null,
                    "child_count":  0
                },
@@ -25,20 +25,20 @@
     {
         "name":  "egui",
         "status":  "measured",
-        "size":  3850240,
+        "size":  4211200,
         "ttw":  {
-                    "median_ms":  1738.6,
+                    "median_ms":  315.7,
                     "samples_ms":  [
-                                       2103.9,
-                                       1738.6,
-                                       1148.4,
-                                       1357.6,
-                                       3933.1
+                                       320,
+                                       334.3,
+                                       315.7,
+                                       312.1,
+                                       313.6
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  68243456,
-                   "peak_working_set_bytes":  72556544,
+                   "working_set_bytes":  78200832,
+                   "peak_working_set_bytes":  78200832,
                    "tree_working_set_bytes":  null,
                    "child_count":  0
                },
@@ -48,20 +48,20 @@
     {
         "name":  "iced",
         "status":  "measured",
-        "size":  9314816,
+        "size":  10506240,
         "ttw":  {
-                    "median_ms":  2011.2,
+                    "median_ms":  720.8,
                     "samples_ms":  [
-                                       1735.2,
-                                       2794.9,
-                                       7064,
-                                       2011.2,
-                                       960.5
+                                       728.6,
+                                       720.8,
+                                       697.6,
+                                       731.4,
+                                       100
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  135270400,
-                   "peak_working_set_bytes":  140754944,
+                   "working_set_bytes":  173297664,
+                   "peak_working_set_bytes":  173297664,
                    "tree_working_set_bytes":  null,
                    "child_count":  0
                },
@@ -71,20 +71,20 @@
     {
         "name":  "Tauri",
         "status":  "measured",
-        "size":  7024128,
+        "size":  8268288,
         "ttw":  {
-                    "median_ms":  686.9,
+                    "median_ms":  121.7,
                     "samples_ms":  [
-                                       755.8,
-                                       664.1,
-                                       646.3,
-                                       686.9,
-                                       797.8
+                                       242.8,
+                                       114.9,
+                                       121.7,
+                                       203.3,
+                                       96.3
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  30597120,
-                   "peak_working_set_bytes":  30670848,
+                   "working_set_bytes":  37675008,
+                   "peak_working_set_bytes":  37675008,
                    "tree_working_set_bytes":  null,
                    "child_count":  0
                },
