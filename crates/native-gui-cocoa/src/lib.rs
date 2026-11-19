@@ -439,6 +439,23 @@ fn scroll_document_size(
     )
 }
 
+/// Reads a progress label ("80%", "80" or "0.8") as a 0-100 value, the way
+/// the GTK and Win32 backends read the label they are created with.
+#[cfg(feature = "widgets-range")]
+fn progress_percent_from_text(text: Option<&str>) -> Option<f64> {
+    let trimmed = text?.trim();
+    if let Some(percent) = trimmed.strip_suffix('%') {
+        return percent
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .map(|value| value.clamp(0.0, 100.0));
+    }
+    let value = trimmed.parse::<f64>().ok()?;
+    let percent = if value <= 1.0 { value * 100.0 } else { value };
+    Some(percent.clamp(0.0, 100.0))
+}
+
 fn default_size(kind: WidgetKind) -> (i32, i32) {
     match kind {
         WidgetKind::Window => (800, 600),
@@ -10080,8 +10097,14 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let _: () = msg_send![bar, setIndeterminate: NO];
                 let _: () = msg_send![bar, setMinValue: 0.0f64];
                 let _: () = msg_send![bar, setMaxValue: 100.0f64];
-                if let Some(value) = spec.value {
-                    let _: () = msg_send![bar, setDoubleValue: value as f64];
+                // Like the GTK and Win32 backends, a bar created with a
+                // label such as "80%" starts at that value.
+                let initial = spec
+                    .value
+                    .map(f64::from)
+                    .or_else(|| progress_percent_from_text(spec.text.as_deref()));
+                if let Some(value) = initial {
+                    let _: () = msg_send![bar, setDoubleValue: value];
                 }
                 bar
             }
@@ -15014,6 +15037,17 @@ mod tests {
 
     use super::*;
     use native_gui_core::widgets::ALL_KINDS;
+
+    #[cfg(feature = "widgets-range")]
+    #[test]
+    fn progress_label_sets_the_initial_value() {
+        assert_eq!(progress_percent_from_text(Some("80%")), Some(80.0));
+        assert_eq!(progress_percent_from_text(Some(" 45 % ")), Some(45.0));
+        assert_eq!(progress_percent_from_text(Some("0.25")), Some(25.0));
+        assert_eq!(progress_percent_from_text(Some("150")), Some(100.0));
+        assert_eq!(progress_percent_from_text(Some("Loading")), None);
+        assert_eq!(progress_percent_from_text(None), None);
+    }
 
     #[test]
     fn scroll_document_extent_tracks_only_enabled_axes() {
