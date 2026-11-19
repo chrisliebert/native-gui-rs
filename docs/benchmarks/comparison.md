@@ -5,10 +5,8 @@ comparators (backlog **B-194**). Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
 
-> **Benchmark program strategy:** see the [Competitive Benchmark War Map](competitive-benchmark-war-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to extend these comparisons to task workloads and additional platforms.
-
-- **Date:** 2026-09-25 01:54 UTC
-- **Host:** ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors
+- **Date:** 2026-11-19 07:44 UTC
+- **Host:** Intel64 Family 6 Model 151 Stepping 2, GenuineIntel, 24 logical processors
 - **Protocol:** release builds; time-to-window = median of 5 cold
   launches from process start until the app's own visible window appears;
   working set sampled 3 s after the window is up (same delay as
@@ -20,10 +18,10 @@ estimated. Cells that could not be exercised say `not-run` and why.
 
 | Framework | Release exe | Time-to-window (median) | Working set | Peak working set | Comparator app |
 |---|---|---|---|---|---|
-| native-gui | 0.67 MiB | 443.5 ms | 16.34 MiB | 16.35 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
-| egui | 3.67 MiB | 1738.6 ms | 65.08 MiB | 69.20 MiB | eframe/egui 0.32 minimal app (glow renderer) |
-| iced | 8.88 MiB | 2011.2 ms | 129.00 MiB | 134.23 MiB | iced 0.13 minimal app (wgpu + tiny-skia features) |
-| Tauri | 6.70 MiB | 686.9 ms | 29.18 MiB | 29.25 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
+| native-gui | 1.00 MiB | 139.9 ms | 26.27 MiB | 26.27 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
+| egui | 4.02 MiB | 315.7 ms | 74.58 MiB | 74.58 MiB | eframe/egui 0.32 minimal app (glow renderer) |
+| iced | 10.02 MiB | 720.8 ms | 165.27 MiB | 165.27 MiB | iced 0.13 minimal app (wgpu + tiny-skia features) |
+| Tauri | 7.89 MiB | 121.7 ms | 35.93 MiB | 35.93 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
 
 Interpreting the columns:
 
@@ -54,19 +52,19 @@ cell is the produced installer.
 
 | Cell | Value | Notes |
 |---|---|---|
-| Electron runtime (unpacked, npm) | 366.16 MiB | electron npm runtime + minimal app (apps/electron-min) |
+| Electron runtime (unpacked, npm) | 367.40 MiB | electron npm runtime + minimal app (apps/electron-min) |
 | Electron app payload | 1425 bytes | `main.js` + `index.html` + `package.json` |
-| Electron launcher exe | 216.08 MiB | `electron.exe` alone (the process the protocol launches) |
-| Electron time-to-window (median of 5) | 245.1 ms | same window-title protocol as the rows above |
-| Electron working set (main process) | 105.12 MiB | protocol parity with the cargo rows; peak 105.18 MiB |
-| Electron working set (process tree) | 315.36 MiB | main process + 3 Chromium children - the honest runtime floor |
-| Tauri NSIS installer | 1.54 MiB | NSIS installer tauri-min_0.1.0_arm64-setup.exe (excludes the WebView2 system prerequisite) |
+| Electron launcher exe | 234.64 MiB | `electron.exe` alone (the process the protocol launches) |
+| Electron time-to-window (median of 5) | 91.4 ms | same window-title protocol as the rows above |
+| Electron working set (main process) | 110.75 MiB | protocol parity with the cargo rows; peak 110.75 MiB |
+| Electron working set (process tree) | 345.01 MiB | main process + 3 Chromium children - the honest runtime floor |
+| Tauri NSIS installer | 1.70 MiB | NSIS installer tauri-min_0.1.0_x64-setup.exe (excludes the WebView2 system prerequisite) |
 
 Caveats:
 
 - Electron's runtime size is the *unpacked* `node_modules/electron/dist`
   payload downloaded by npm (`electron@44.4.5`,
-  ARM64); an installer/distributable would add packaging overhead
+  AMD64); an installer/distributable would add packaging overhead
   and is not measured here.
 - The Tauri installer excludes the WebView2 runtime - a system prerequisite on
   current Windows 10/11 (`webviewInstallMode`) - which is why a bundled Tauri
