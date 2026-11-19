@@ -63,6 +63,10 @@ on:
         description: "Also run cargo test -p native-gui-win32 -p native-gui-core in the Windows job"
         type: boolean
         default: false
+      windows_showcase:
+        description: "Optional space-separated examples whose showcase tour the Windows job also captures (e.g. 'gui_sqlite_explorer gui_csv_editor')"
+        type: string
+        default: ""
       examples:
         description: "Optional space-separated example names (e.g. 'gui_calculator gui_widget_button'); empty = whole category"
         type: string
@@ -128,6 +132,45 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Raise the desktop to 1920x1080
+        # The hosted desktop is 1024x768, which clipped the larger windows
+        # (gui_example_browser, gui_artprov, gui_photo_gallery).
+        shell: powershell
+        run: |
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class NgDisplay {
+              [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+              public struct DEVMODE {
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+                  public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+                  public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+                  public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+                  public short dmLogPixels;
+                  public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+                  public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+              }
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+              public static extern bool EnumDisplaySettings(string name, int mode, ref DEVMODE dm);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+              public static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+              public static int Set(int w, int h) {
+                  DEVMODE dm = new DEVMODE();
+                  dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+                  if (!EnumDisplaySettings(null, -1, ref dm)) return -100;
+                  dm.dmPelsWidth = w; dm.dmPelsHeight = h; dm.dmFields = 0x80000 | 0x100000;
+                  return ChangeDisplaySettings(ref dm, 0);
+              }
+          }
+          '@
+          $result = [NgDisplay]::Set(1920, 1080)
+          if ($result -ne 0) {
+            try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; $result = 'Set-DisplayResolution' } catch { }
+          }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host "ChangeDisplaySettings: $result; screen now $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
       - name: Win32 and core tests
         if: inputs.win32_tests
         timeout-minutes: 30
@@ -155,6 +198,16 @@ jobs:
           $failed = Select-String -Path target\screenshot-candidates\windows-capture.log -Pattern 'Failed: (\d+)' | Select-Object -Last 1
           $code = if ($failed) { $failed.Matches[0].Groups[1].Value } else { 'unknown' }
           Set-Content -Path target\screenshot-candidates\windows.status -Value $code
+          exit 0
+      - name: Capture Win32 showcase tours
+        if: inputs.windows_showcase != ''
+        timeout-minutes: 20
+        shell: powershell
+        env:
+          SHOWCASE: ${{ inputs.windows_showcase }}
+        run: |
+          $list = $env:SHOWCASE.Trim() -split '\s+'
+          & .\scripts\capture_windows_screenshots.ps1 -Showcase -Example $list -OutputDir 'target\screenshot-candidates\windows' *>&1 | Tee-Object -FilePath target\screenshot-candidates\windows-showcase.log
           exit 0
       - name: Upload Windows captures
         if: always()
