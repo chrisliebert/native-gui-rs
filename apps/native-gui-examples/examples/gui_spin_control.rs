@@ -48,6 +48,12 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction should be set");
+    // Margins and spacing so the rows do not touch the window edge or
+    // each other.
+    ui.set_container_padding(container, 12)
+        .expect("container padding should be set");
+    ui.set_container_gap(container, 6)
+        .expect("container gap should be set");
 
     let title = ui
         .create(WidgetKind::Label, Some("Basic spin controls"))
