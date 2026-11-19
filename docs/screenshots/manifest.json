@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-19T23:13:57.744084+00:00",
+  "last_updated": "2026-11-19T23:58:14.292147+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -105,7 +105,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_artprov.png",
-          "size_bytes": 75936
+          "size_bytes": 81225
         },
         "macos": {
           "status": "captured",
@@ -173,7 +173,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_batch_renamer.png",
-          "size_bytes": 23789
+          "size_bytes": 25745
         },
         "macos": {
           "status": "captured",
@@ -513,7 +513,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_example_browser.png",
-          "size_bytes": 44736
+          "size_bytes": 89225
         },
         "macos": {
           "status": "captured",
@@ -1057,7 +1057,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_process_monitor.png",
-          "size_bytes": 16329
+          "size_bytes": 19562
         },
         "macos": {
           "status": "captured",
@@ -1295,7 +1295,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_todo_board.png",
-          "size_bytes": 25297
+          "size_bytes": 26206
         },
         "macos": {
           "status": "captured",
@@ -2621,7 +2621,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 36363
+          "size_bytes": 35996
         },
         "macos": {
           "status": "captured",
