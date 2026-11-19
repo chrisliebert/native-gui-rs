@@ -106,7 +106,7 @@ use windows::Win32::UI::Controls::Dialogs::{
     OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
+    ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
     BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
     BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
     HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR,
@@ -216,7 +216,7 @@ use native_gui_core::CanvasPrimitive;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData, ColumnSpec,
-    ContainerDirection, FileChooserMode, FontDialogData,
+    ContainerDirection, ContainerWrap, FileChooserMode, FontDialogData,
     ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason,
     RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
     TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
@@ -1375,6 +1375,7 @@ pub struct Win32Backend {
     widgets: HashMap<WidgetId, NativeWidget>,
     demo_cube_widgets: HashSet<WidgetId>,
     container_directions: HashMap<WidgetId, ContainerDirection>,
+    container_wraps: HashMap<WidgetId, ContainerWrap>,
     /// Uniform flow spacing between container children (DX-006b); the planner
     /// falls back to `AUTO_LAYOUT_GAP` when unset.
     container_gaps: HashMap<WidgetId, i32>,
@@ -1666,6 +1667,7 @@ impl Win32Backend {
                 widgets: HashMap::new(),
                 demo_cube_widgets: HashSet::new(),
                 container_directions: HashMap::new(),
+                container_wraps: HashMap::new(),
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
@@ -2238,7 +2240,7 @@ impl Win32Backend {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::SplitPane => (360, 240),
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog => (220, 36),
+            WidgetKind::FileChooserDialog => (240, 40),
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (180, 40),
             WidgetKind::Label => (120, 28),
@@ -2301,19 +2303,80 @@ impl Win32Backend {
     /// would otherwise clip at the shared defaults).
     fn leaf_size(&self, widget: &NativeWidget) -> (i32, i32) {
         let (mut width, mut height) = Self::default_widget_size(widget.kind);
+        let dpi = data_grid_window_dpi(widget.hwnd);
+        let dpi_scale = (dpi as f32) / 96.0;
+
+        #[cfg(feature = "widgets-text")]
+        if widget.kind == WidgetKind::TextInput {
+            // SAFETY: The HWND is live on the UI thread; measure_text selects the font and measures a sample.
+            let font_metrics = unsafe { measure_text(widget.hwnd, "Ag") };
+            let text_h = font_metrics.map(|(_, h)| h).unwrap_or(16);
+            let min_h = (text_h + (12.0 * dpi_scale).round() as i32).max((32.0 * dpi_scale).round() as i32);
+            height = height.max(min_h);
+            return (width, height);
+        }
+
         let (pad_x, pad_y) = match widget.kind {
             #[cfg(feature = "widgets-containers")]
-            WidgetKind::AlertDialog => (10, 10),
+            WidgetKind::AlertDialog => (
+                (10.0 * dpi_scale).round() as i32,
+                (10.0 * dpi_scale).round() as i32,
+            ),
             #[cfg(feature = "widgets-text")]
-            WidgetKind::Label | WidgetKind::LinkLabel => (10, 10),
+            WidgetKind::Label | WidgetKind::LinkLabel => (
+                (10.0 * dpi_scale).round() as i32,
+                (10.0 * dpi_scale).round() as i32,
+            ),
             #[cfg(not(feature = "widgets-text"))]
-            WidgetKind::Label => (10, 10),
+            WidgetKind::Label => (
+                (10.0 * dpi_scale).round() as i32,
+                (10.0 * dpi_scale).round() as i32,
+            ),
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::Button | WidgetKind::FileChooserDialog => (30, 18),
+            WidgetKind::Button | WidgetKind::FileChooserDialog => {
+                let mut px = (32.0 * dpi_scale).round() as i32;
+                let py = (18.0 * dpi_scale).round() as i32;
+                // SAFETY: The HWND is live on UI thread; BCM_GETIMAGELIST queries the attached button image list.
+                let has_icon = unsafe {
+                    let mut image_list = BUTTON_IMAGELIST::default();
+                    let answer = SendMessageW(
+                        widget.hwnd,
+                        BCM_GETIMAGELIST,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                    );
+                    answer.0 != 0 && image_list.himl.0 != 0
+                };
+                if has_icon {
+                    px += (24.0 * dpi_scale).round() as i32;
+                }
+                (px, py)
+            }
             #[cfg(not(feature = "widgets-pickers"))]
-            WidgetKind::Button => (30, 18),
+            WidgetKind::Button => {
+                let mut px = (32.0 * dpi_scale).round() as i32;
+                let py = (18.0 * dpi_scale).round() as i32;
+                // SAFETY: The HWND is live on UI thread; BCM_GETIMAGELIST queries the attached button image list.
+                let has_icon = unsafe {
+                    let mut image_list = BUTTON_IMAGELIST::default();
+                    let answer = SendMessageW(
+                        widget.hwnd,
+                        BCM_GETIMAGELIST,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                    );
+                    answer.0 != 0 && image_list.himl.0 != 0
+                };
+                if has_icon {
+                    px += (24.0 * dpi_scale).round() as i32;
+                }
+                (px, py)
+            }
             #[cfg(feature = "widgets-choice")]
-            WidgetKind::Checkbox | WidgetKind::RadioButton => (30, 10),
+            WidgetKind::Checkbox | WidgetKind::RadioButton => (
+                (30.0 * dpi_scale).round() as i32,
+                (10.0 * dpi_scale).round() as i32,
+            ),
             _ => return (width, height),
         };
         let text =
@@ -2368,6 +2431,12 @@ impl Win32Backend {
                 ContainerDirection::Vertical
             });
         let horizontal = direction == ContainerDirection::Horizontal;
+        let wrap = self
+            .container_wraps
+            .get(&parent_id)
+            .copied()
+            .unwrap_or(ContainerWrap::NoWrap);
+        let is_wrap = wrap == ContainerWrap::Wrap || wrap == ContainerWrap::WrapReverse;
 
         // DX-006b: the container's uniform flow spacing and content inset.
         // Top-level windows always default to AUTO_LAYOUT_GAP. Containers with
@@ -2420,7 +2489,8 @@ impl Win32Backend {
             if self.hidden_widgets.contains(&child_id) {
                 continue;
             }
-            let (mut width, mut height) = self.preferred_size(child_id)?;
+            let child_box = inner_available.map(|(w, h)| (w, h));
+            let (mut width, mut height) = self.preferred_size_constrained(child_id, child_box)?;
             if parent_kind != Some(WidgetKind::Window) {
                 if let Some(&(flex_w, flex_h)) = self.flex_sizes.get(&child_id) {
                     if horizontal {
@@ -2469,7 +2539,9 @@ impl Win32Backend {
                     // explicit size fill the assigned cross axis.
                     if horizontal {
                         let cross = available_height.max(1);
-                        height = if fills_cross_axis && !explicit_size {
+                        height = if is_wrap {
+                            height
+                        } else if fills_cross_axis && !explicit_size {
                             cross
                         } else {
                             height.min(cross).max(1)
@@ -2623,6 +2695,8 @@ impl Win32Backend {
         // Main-axis fit: shrink flow children proportionally when their
         // combined size (plus gaps) exceeds the space the parent assigned,
         // staying at >= 1 px each. Anchored children are never resized.
+        let will_wrap = is_wrap && inner_available.is_some();
+        if !will_wrap {
         if let Some((available_width, available_height)) = inner_available {
             #[allow(unused_mut)]
             let mut main_available = if horizontal {
@@ -2650,12 +2724,21 @@ impl Win32Backend {
                 // B-883: the shrink stage never takes a flow child below its
                 // `set_min_size` floor (at least 1 px).
                 let min_of = |child: &Planned| {
-                    if horizontal {
+                    let explicit_min = if horizontal {
                         child.min_width
                     } else {
                         child.min_height
+                    };
+                    if explicit_min > 0 {
+                        return explicit_min;
                     }
-                    .max(1)
+                    if let Some(w) = self.widgets.get(&child.id) {
+                        if matches!(w.kind, WidgetKind::Button | WidgetKind::Label) {
+                            let (leaf_w, leaf_h) = self.leaf_size(w);
+                            return (if horizontal { leaf_w } else { leaf_h }).max(1);
+                        }
+                    }
+                    1
                 };
                 let total: i32 = planned
                     .iter()
@@ -2816,6 +2899,7 @@ impl Win32Backend {
                 }
             }
         }
+        }
 
         let mut cursor_x = padding;
         // Group boxes draw their caption on the frame's top edge; start the
@@ -2825,11 +2909,35 @@ impl Win32Backend {
         if parent_kind == Some(WidgetKind::GroupBox) {
             cursor_y += GROUPBOX_TITLE_INSET;
         }
+        let mut row_height = 0;
         let mut content_width = 0;
         let mut content_height = 0;
         let mut placements = Vec::with_capacity(planned.len());
 
+        let max_flow_width = inner_available.map(|(w, _)| w).unwrap_or(0);
+        let max_flow_height = inner_available.map(|(_, h)| h).unwrap_or(0);
+
         for child in &planned {
+            if child.anchored.is_none() && is_wrap {
+                if horizontal {
+                    if max_flow_width > 0
+                        && cursor_x + child.width > padding + max_flow_width
+                        && cursor_x > padding
+                    {
+                        cursor_x = padding;
+                        cursor_y += row_height + gap;
+                        row_height = 0;
+                    }
+                } else if max_flow_height > 0
+                    && cursor_y + child.height > padding + max_flow_height
+                    && cursor_y > padding
+                {
+                    cursor_y = padding;
+                    cursor_x += row_height + gap;
+                    row_height = 0;
+                }
+            }
+
             let (x, y) = match child.anchored {
                 Some(position) => position,
                 None => (cursor_x, cursor_y),
@@ -2840,8 +2948,10 @@ impl Win32Backend {
             if child.anchored.is_none() {
                 if horizontal {
                     cursor_x = x + child.width + gap;
+                    row_height = row_height.max(child.height);
                 } else {
                     cursor_y = y + child.height + gap;
+                    row_height = row_height.max(child.width);
                 }
             }
         }
@@ -2854,14 +2964,20 @@ impl Win32Backend {
         ))
     }
 
-    /// Size a widget occupies in automatic layout: an explicit `set_size`
-    /// wins; containers size to their laid-out content; other widgets use
-    /// their natural size. Non-positive explicit sizes are "no preference"
-    /// (GTK parity): `Ui::compute_layout` emits `0x0` for nodes layout cannot
-    /// measure, which must not collapse the native window.
-    fn preferred_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
-        if let Some((width, height)) = self.explicit_sizes.get(&widget_id).copied() {
+    fn preferred_size_constrained(
+        &self,
+        widget_id: WidgetId,
+        available: Option<(i32, i32)>,
+    ) -> GuiResult<(i32, i32)> {
+        if let Some((width, mut height)) = self.explicit_sizes.get(&widget_id).copied() {
             if width > 0 && height > 0 {
+                if let Some(widget) = self.widgets.get(&widget_id) {
+                    #[cfg(feature = "widgets-text")]
+                    if widget.kind == WidgetKind::TextInput {
+                        let (_, min_h) = self.leaf_size(widget);
+                        height = height.max(min_h);
+                    }
+                }
                 return Ok((width, height));
             }
         }
@@ -2874,12 +2990,28 @@ impl Win32Backend {
             return Ok(self.leaf_size(widget));
         }
 
-        let (placements, (content_width, content_height)) = self.layout_plan(widget_id, None)?;
+        let (placements, (content_width, content_height)) = self.layout_plan(widget_id, available)?;
         if placements.is_empty() {
             return Ok((0, 0));
         }
 
         Ok((content_width.max(1), content_height.max(1)))
+    }
+
+    /// Size a widget occupies in automatic layout: an explicit `set_size`
+    /// wins; containers size to their laid-out content; other widgets use
+    /// their natural size. Non-positive explicit sizes are "no preference"
+    /// (GTK parity): `Ui::compute_layout` emits `0x0` for nodes layout cannot
+    /// measure, which must not collapse the native window.
+    #[allow(dead_code)]
+    fn preferred_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
+        let parent_box = self.widget_parents.get(&widget_id).and_then(|&pid| {
+            let p = self.widgets.get(&pid)?;
+            let (pw, ph) = self.client_size(p.hwnd).ok()?;
+            let pad = self.container_paddings.get(&pid).copied().unwrap_or(0);
+            Some(((pw - 2 * pad).max(1), (ph - 2 * pad).max(1)))
+        });
+        self.preferred_size_constrained(widget_id, parent_box)
     }
 
     /// Applies automatic layout to `parent_id` and all nested containers:
@@ -7349,6 +7481,7 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                         | WS_VISIBLE
                         | WS_BORDER
                         | WS_VSCROLL
+                        | WS_HSCROLL
                         | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
@@ -7531,6 +7664,10 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     spec.container_direction
                         .unwrap_or(ContainerDirection::Vertical),
                 );
+            }
+
+            if let Some(wrap) = spec.container_wrap {
+                self.container_wraps.insert(spec.id, wrap);
             }
 
             #[cfg(feature = "widgets-containers")]
@@ -11017,6 +11154,22 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         Ok(())
     }
 
+    fn set_container_wrap(
+        &mut self,
+        widget_id: WidgetId,
+        wrap: ContainerWrap,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ContainerWrap)?;
+
+        self.container_wraps.insert(widget_id, wrap);
+        self.reflow_from(widget_id)?;
+
+        Ok(())
+    }
+
     fn set_container_scroll(
         &mut self,
         widget_id: WidgetId,
@@ -13253,8 +13406,10 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
     unsafe {
         const LB_RESETCONTENT: u32 = 0x0184;
         const LB_ADDSTRING: u32 = 0x0180;
+        const LB_SETHORIZONTALEXTENT: u32 = 0x0194;
 
         SendMessageW(hwnd, LB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
+        let mut max_extent = 0;
         for item in items {
             let value = to_wide(item);
             SendMessageW(
@@ -13263,7 +13418,16 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
                 Some(WPARAM(0)),
                 Some(LPARAM(value.as_ptr() as isize)),
             );
+            if let Some((w, _)) = measure_text(hwnd, item) {
+                max_extent = max_extent.max(w + 16);
+            }
         }
+        SendMessageW(
+            hwnd,
+            LB_SETHORIZONTALEXTENT,
+            Some(WPARAM(max_extent as usize)),
+            Some(LPARAM(0)),
+        );
     }
 }
 
@@ -13282,6 +13446,7 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
         const LB_GETTOPINDEX: u32 = 0x018E;
         const LB_INSERTSTRING: u32 = 0x0181;
         const LB_SETTOPINDEX: u32 = 0x0197;
+        const LB_SETHORIZONTALEXTENT: u32 = 0x0194;
 
         let Some(previous) = previous.filter(|previous| previous.len() == items.len()) else {
             set_data_list_items(hwnd, items);
@@ -13314,6 +13479,18 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
                 Some(LPARAM(0)),
             );
         }
+        let mut max_extent = 0;
+        for item in items {
+            if let Some((w, _)) = measure_text(hwnd, item) {
+                max_extent = max_extent.max(w + 16);
+            }
+        }
+        SendMessageW(
+            hwnd,
+            LB_SETHORIZONTALEXTENT,
+            Some(WPARAM(max_extent as usize)),
+            Some(LPARAM(0)),
+        );
     }
 }
 
@@ -27962,5 +28139,102 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
         ui.remove(target_id).ok();
         ui.remove(window_id).ok();
+    }
+
+    #[test]
+    fn win32_set_container_wrap_stores_and_reflows() {
+        let mut ui = Ui::new(Win32Backend::new("TestWrapStore").unwrap());
+        let window = ui.create(WidgetKind::Window, Some("Wrap Test")).unwrap();
+        let container = ui.create(WidgetKind::Container, Some("Box")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.set_container_wrap(container, ContainerWrap::Wrap).unwrap();
+        assert_eq!(
+            ui.backend().container_wraps.get(&container).copied(),
+            Some(ContainerWrap::Wrap)
+        );
+        ui.remove(container).ok();
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_layout_container_wrapping_flow() {
+        let mut ui = Ui::new(Win32Backend::new("TestWrapFlow").unwrap());
+        let window = ui.create(WidgetKind::Window, Some("Wrap Flow")).unwrap();
+        ui.set_size(window, 500, 400).unwrap();
+        let container = ui.create(WidgetKind::Container, Some("Buttons")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_gap(container, 8).unwrap();
+        ui.set_container_padding(container, 0).unwrap();
+        ui.set_container_wrap(container, ContainerWrap::Wrap).unwrap();
+
+        let b1 = ui.create(WidgetKind::Button, Some("B1")).unwrap();
+        ui.attach(container, b1).unwrap();
+        ui.set_size(b1, 200, 40).unwrap();
+
+        let b2 = ui.create(WidgetKind::Button, Some("B2")).unwrap();
+        ui.attach(container, b2).unwrap();
+        ui.set_size(b2, 200, 40).unwrap();
+
+        let b3 = ui.create(WidgetKind::Button, Some("B3")).unwrap();
+        ui.attach(container, b3).unwrap();
+        ui.set_size(b3, 200, 40).unwrap();
+
+        // Inside 500px width: b1 (200) + gap (8) + b2 (200) = 408 <= 500 (row 1).
+        // b3 (200) does not fit on row 1 (408 + 8 + 200 = 616 > 500), so b3 wraps to row 2.
+        let (placements, (_w, h)) = ui.backend().layout_plan(container, Some((500, 400))).unwrap();
+        assert_eq!(placements.len(), 3);
+        assert_eq!(placements[0], (b1, (0, 0, 200, 40)));
+        assert_eq!(placements[1], (b2, (208, 0, 200, 40)));
+        assert_eq!(placements[2], (b3, (0, 48, 200, 40)));
+        assert_eq!(h, 88); // 40 + 8 + 40
+
+        ui.remove(b1).ok();
+        ui.remove(b2).ok();
+        ui.remove(b3).ok();
+        ui.remove(container).ok();
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_single_line_edit_preferred_height_respects_font_metrics() {
+        let mut ui = Ui::new(Win32Backend::new("TestEditHeight").unwrap());
+        let window = ui.create(WidgetKind::Window, Some("Edit Height")).unwrap();
+        let edit = ui.create(WidgetKind::TextInput, Some("prefix")).unwrap();
+        ui.attach(window, edit).unwrap();
+        ui.set_size(edit, 400, 20).unwrap(); // Attempt to squash height to 20
+
+        let (_w, h) = ui.backend().preferred_size(edit).unwrap();
+        assert!(h >= 32, "TextInput height must not be squashed below 32px, got {h}");
+
+        ui.remove(edit).ok();
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_data_list_has_horizontal_scroll_style() {
+        let mut ui = Ui::new(Win32Backend::new("TestDataListScroll").unwrap());
+        let window = ui.create(WidgetKind::Window, Some("List")).unwrap();
+        let list = ui.create(WidgetKind::DataList, Some("Rows")).unwrap();
+        ui.attach(window, list).unwrap();
+        ui.set_size(list, 200, 200).unwrap();
+
+        let long_item = "A very long list row that requires horizontal scrolling to read in full 1234567890 1234567890";
+        ui.set_data_list_items(list, &[long_item.to_string()]).unwrap();
+
+        let widget = ui.backend().widgets.get(&list).unwrap();
+        // SAFETY: The HWND is live on UI thread.
+        let extent = unsafe {
+            SendMessageW(
+                widget.hwnd,
+                0x0193, // LB_GETHORIZONTALEXTENT
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            ).0
+        };
+        assert!(extent > 200, "DataList horizontal extent must reflect long item width, got {extent}");
+
+        ui.remove(list).ok();
+        ui.remove(window).ok();
     }
 }
