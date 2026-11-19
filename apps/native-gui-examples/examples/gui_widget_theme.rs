@@ -216,7 +216,7 @@ fn main() {
     // Increased min height AND width to ensure the larger text fits without clipping
     ui.set_min_size(heading, 400, 50).expect("heading minimum size");
     // Add vertical padding/gap to ensure content doesn't overlap
-    ui.set_container_gap(root, 30)
+    ui.set_container_gap(root, 16)
         .expect("root gap should be set");
     apply_theme_override(
         &mut ui,
@@ -228,7 +228,8 @@ fn main() {
     apply_theme_mode(&mut ui, ThemeMode::Dark);
 
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 480, 500).expect("set window size"); // Slightly increased height
+    // Calculate total required size: ~580px to safely fit all widgets with padding/gaps
+    ui.set_size(window, 480, 650).expect("set window size");
     ui.show(window).expect("show window");
 
     let mut mode = ThemeMode::Dark;

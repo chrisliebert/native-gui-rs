@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-19T03:29:01.846669+00:00",
+  "last_updated": "2026-11-19T05:01:35.099656+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -2417,7 +2417,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_theme.png",
-          "size_bytes": 15496
+          "size_bytes": 13259
         },
         "macos": {
           "status": "captured",
