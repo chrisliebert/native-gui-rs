@@ -97,8 +97,7 @@ fn windows_build() -> u32 {
             csd: [u16; 128],
         }
         type RtlGetVersionFn = unsafe extern "system" fn(*mut OsVersionInfo) -> i32;
-        // SAFETY: ntdll is always loaded; RtlGetVersion writes only the
-        // caller-sized local structure.
+        // SAFETY: ntdll is always loaded; RtlGetVersion writes only the caller-sized local structure.
         unsafe {
             let Ok(ntdll) = LoadLibraryW(w!("ntdll.dll")) else {
                 return 0;
@@ -127,9 +126,7 @@ fn windows_build() -> u32 {
 fn uxtheme() -> &'static UxTheme {
     static UX: OnceLock<UxTheme> = OnceLock::new();
     UX.get_or_init(|| {
-        // SAFETY: uxtheme.dll is a system library; each export is looked up
-        // by name or ordinal and only transmuted to its known signature when
-        // the build is new enough for that ordinal to mean that function.
+        // SAFETY: uxtheme.dll is a system library; each export is looked up by name or ordinal and only transmuted to its known signature when the build is new enough for that ordinal to mean that function.
         unsafe {
             let empty = UxTheme {
                 set_preferred_app_mode: None,
@@ -228,8 +225,7 @@ pub(crate) unsafe fn apply_window(hwnd: HWND, dark: bool) {
     if !supported() {
         return;
     }
-    // SAFETY: live HWND on the UI thread; the ordinals were resolved for
-    // this build in `uxtheme()`.
+    // SAFETY: live HWND on the UI thread; the ordinals were resolved for this build in `uxtheme()`.
     unsafe {
         allow_dark(hwnd, dark);
         if let Some(set_mode) = uxtheme().set_preferred_app_mode {
@@ -402,8 +398,7 @@ pub(crate) fn custom_menu_bar(hwnd: HWND) -> bool {
 }
 
 unsafe fn fill(hdc: HDC, rect: &RECT, color: COLORREF) {
-    // SAFETY: the DC belongs to the current paint; the brush is deleted
-    // right after use.
+    // SAFETY: the DC belongs to the current paint; the brush is deleted right after use.
     unsafe {
         let brush = CreateSolidBrush(color);
         if !brush.0.is_null() {
@@ -440,8 +435,7 @@ pub(crate) unsafe fn handle_uah_message(hwnd: HWND, msg: u32, lparam: LPARAM) ->
     let background = read_color(hwnd, w!("NATIVE_GUI_MENU_BG"))?;
     let text = read_color(hwnd, w!("NATIVE_GUI_MENU_FG")).unwrap_or(COLORREF(0x00FF_FFFF));
     let hot = read_color(hwnd, w!("NATIVE_GUI_MENU_HOT")).unwrap_or(background);
-    // SAFETY: for these messages lparam points at the documented-by-usage
-    // UAH structures, valid for the duration of the call.
+    // SAFETY: for these messages lparam points at the documented-by-usage UAH structures, valid for the duration of the call.
     unsafe {
         match msg {
             WM_UAHDRAWMENU => {
@@ -547,8 +541,7 @@ pub(crate) unsafe fn apply_list_header(
 ) {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::UI::WindowsAndMessaging::{RemovePropW, SetPropW};
-    // SAFETY: live HWNDs on the UI thread; the subclass callback matches the
-    // SUBCLASSPROC ABI and stays valid for the process lifetime.
+    // SAFETY: live HWNDs on the UI thread; the subclass callback matches the SUBCLASSPROC ABI and stays valid for the process lifetime.
     unsafe {
         if dark {
             for (name, color) in [
@@ -595,8 +588,7 @@ unsafe extern "system" fn header_paint_subclass(
     const HDM_GETITEMW: u32 = 0x120B;
     const HDF_RIGHT: i32 = 0x0001;
     const HDF_CENTER: i32 = 0x0002;
-    // SAFETY: WM_NOTIFY's lparam is an NMHDR, and an NMCUSTOMDRAW when the
-    // code is NM_CUSTOMDRAW; both are borrowed only for this call.
+    // SAFETY: WM_NOTIFY's lparam is an NMHDR, and an NMCUSTOMDRAW when the code is NM_CUSTOMDRAW; both are borrowed only for this call.
     unsafe {
         if msg == WM_NOTIFY && lparam.0 != 0 {
             let code = (*(lparam.0 as *const NMHDR)).code as i32;

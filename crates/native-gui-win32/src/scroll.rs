@@ -140,8 +140,7 @@ pub(crate) unsafe fn handle_message(
             nPos: new,
             ..Default::default()
         };
-        // SAFETY: live HWND; SW_SCROLLCHILDREN moves the child windows by
-        // the same delta the layout subtracts on its next pass.
+        // SAFETY: live HWND; SW_SCROLLCHILDREN moves the child windows by the same delta the layout subtracts on its next pass.
         unsafe {
             SetScrollInfo(hwnd, bar, &update, true);
             let delta = old - new;
