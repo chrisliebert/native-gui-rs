@@ -920,7 +920,7 @@ struct Stats {
 fn calculate_stats(mut samples: Vec<f64>) -> Stats {
     samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let len = samples.len();
-    let median_us = if len % 2 == 0 {
+    let median_us = if len.is_multiple_of(2) {
         (samples[len / 2 - 1] + samples[len / 2]) / 2.0
     } else {
         samples[len / 2]
