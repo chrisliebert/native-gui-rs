@@ -3998,13 +3998,28 @@ mod tests {
                 || er_text.to_ascii_lowercase().contains("sql (read-only):"),
             "ER view SQL label missing: {er_text}"
         );
-        for needle in ["[Run]", "[Cancel]", "[Clear]", "[Join]", "[IDs]", "[First]", "[Prev]", "[Next]", "[Last]", "1/3 (24)"] {
+        for needle in ["[Run]", "[Cancel]", "[Clear]", "[Join]", "[IDs]", "SQL (read-only):"] {
             assert!(
                 er_text.contains(needle)
                     || er_text
                         .to_ascii_lowercase()
                         .contains(&needle.to_ascii_lowercase()),
                 "ER view missing `{needle}`: {er_text}"
+            );
+        }
+        let lower = er_text.to_ascii_lowercase();
+        // The narrow ER results grid ellipsizes "Alice" to "Al…".
+        assert!(
+            lower.contains("alice")
+                || lower.contains("al…")
+                || lower.contains("johnson"),
+            "ER view must show at least one result row, not only the column header:\n{er_text}"
+        );
+        // Page chrome was hidden so the rows could fit; don't regress mid-word clips.
+        for broken in ["[ CA ]", "[CA]", "[Fir…]", "[ SAMPL"] {
+            assert!(
+                !er_text.contains(broken),
+                "truncated button `{broken}`: {er_text}"
             );
         }
     }

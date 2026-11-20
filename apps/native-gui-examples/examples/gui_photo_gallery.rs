@@ -916,8 +916,10 @@ fn main() {
         .expect("folder picker");
     ui.set_icon(open_chooser, Some(IconRole::Folder))
         .expect("open icon");
-    ui.set_size(open_chooser, 130, 28)
+    ui.set_size(open_chooser, 180, 28)
         .expect("open chooser size");
+    ui.set_min_size(open_chooser, 180, 28)
+        .expect("open chooser min");
     let rescan_btn = ui
         .create(WidgetKind::Button, Some("Rescan"))
         .expect("create rescan");

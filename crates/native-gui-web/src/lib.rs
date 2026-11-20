@@ -301,6 +301,8 @@ impl TextMeasureCache {
     }
 }
 
+type EventClosures = HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>;
+
 /// WebAssembly and HTML5 DOM backend for Native GUI.
 pub struct WebBackend {
     elements: HashMap<WidgetId, web_sys::HtmlElement>,
@@ -321,7 +323,7 @@ pub struct WebBackend {
     /// with a menu bar mount here, so the layout's `top: 0` lands under the
     /// bar instead of behind it.
     window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
-    closures: HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
+    closures: EventClosures,
     list_items: HashMap<WidgetId, Vec<String>>,
     /// Last `scroll_to_row` index for list widgets (DX-009 / B-1620).
     list_scroll_anchors: HashMap<WidgetId, usize>,
@@ -1384,7 +1386,7 @@ impl WebBackend {
         items: &[String],
         selected_index: usize,
         event_queue: &Rc<RefCell<VecDeque<UiEvent>>>,
-        closures: &mut HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
+        closures: &mut EventClosures,
     ) -> GuiResult<()> {
         header.set_inner_html("");
         for (i, label) in items.iter().enumerate() {
