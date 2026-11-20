@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T03:09:27.006099+00:00",
+  "last_updated": "2026-11-20T03:22:28.718920+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -290,7 +290,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_controls_lab.png",
-          "size_bytes": 65041
+          "size_bytes": 64977
         },
         "tui": {
           "status": "captured",
@@ -547,7 +547,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_file_manager.png",
-          "size_bytes": 20964
+          "size_bytes": 21479
         },
         "macos": {
           "status": "captured",
@@ -557,12 +557,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_file_manager.png",
-          "size_bytes": 44834
+          "size_bytes": 45828
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_file_manager.png",
-          "size_bytes": 48636
+          "size_bytes": 48850
         },
         "tui": {
           "status": "captured",
