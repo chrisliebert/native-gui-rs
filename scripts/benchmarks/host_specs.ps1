@@ -30,7 +30,35 @@ function Get-HostSpecs {
     $plan = $null
     $planLine = (& powercfg /getactivescheme) 2>$null
     if ($planLine -match '\(([^)]+)\)\s*$') { $plan = $Matches[1] }
-    $dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI
+    # Effective DPI of the primary monitor, asked per-monitor-aware so Windows
+    # reports the real scale (AppliedDPI in the registry can lag behind a
+    # scale change until the next sign-in).
+    $dpi = $null
+    try {
+        if (-not ('HostDpiProbe' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class HostDpiProbe {
+    [StructLayout(LayoutKind.Sequential)] struct PT { public int X; public int Y; }
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(PT p, uint flags);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
+    public static uint PrimaryDpi() {
+        IntPtr old = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        try {
+            uint x, y;
+            IntPtr m = MonitorFromPoint(new PT(), 1);
+            return GetDpiForMonitor(m, 0, out x, out y) == 0 ? x : 0;
+        } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
+    }
+}
+'@
+        }
+        $probe = [HostDpiProbe]::PrimaryDpi()
+        if ($probe -gt 0) { $dpi = [int]$probe }
+    } catch { }
+    if (-not $dpi) { $dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI }
     $rustc = (& rustc -V) 2>$null
     # The OS architecture comes from the machine-wide environment, because an
     # emulated (x64-on-ARM64) PowerShell reports AMD64 in its own environment.
