@@ -43,6 +43,9 @@ APPROACH = {
 DIR = {"native-gui": "native-gui-grid", "Tauri": "tauri-grid", "iced": "iced-grid", "Slint": "slint-grid", "GPUI": "gpui-grid"}
 
 
+ARM64_NOTE: str | None = None
+
+
 def load(label: str) -> dict | None:
     p = BENCH / f"grid-comparison{'-' + label if label else ''}.json"
     if not p.exists():
@@ -76,7 +79,21 @@ def fw(run, name):
 
 
 def text_lines(png: Path) -> int | None:
-    """Count full lines of dark text in the first column (x 4..110 of the client)."""
+    lines = text_line_spans(png)
+    return None if lines is None else len(lines)
+
+
+def row_pitch(label: str, name: str, rows: int) -> int | None:
+    """Median distance in pixels between the tops of neighbouring text lines."""
+    lines = text_line_spans(SCREENS / label / f"{DIR.get(name, name)}-{rows}-populated.png")
+    if not lines or len(lines) < 3:
+        return None
+    d = sorted(b[0] - a[0] for a, b in zip(lines[1:], lines[2:]))  # skip the header
+    return d[len(d) // 2]
+
+
+def text_line_spans(png: Path) -> list[tuple[int, int]] | None:
+    """Lines of dark text in the first column (x 4..110 of the client)."""
     try:
         from PIL import Image
     except ImportError:
@@ -87,7 +104,7 @@ def text_lines(png: Path) -> int | None:
     w, h = im.size
     px = im.load()
     x0, x1 = 4, min(110, w)
-    ink = [any(px[x, y] < 110 for x in range(x0, x1)) for y in range(h)]
+    ink = [any(px[x, y] < 160 for x in range(x0, x1)) for y in range(h)]
     runs, y = [], 0
     while y < h:
         if ink[y]:
@@ -104,8 +121,7 @@ def text_lines(png: Path) -> int | None:
         else:
             merged.append((s, e))
     # Keep text-sized runs only; a line touching the bottom edge is clipped.
-    lines = [(s, e) for s, e in merged if 5 <= e - s <= 20 and e < h - 1]
-    return len(lines)
+    return [(s, e) for s, e in merged if 5 <= e - s <= 48 and e < h - 1]
 
 
 def rows_visible(label: str, name: str, rows: int) -> int | None:
@@ -118,6 +134,49 @@ def fmt_sum(s, unit="", digits=1):
         return "not-run"
     f = f"{{:,.{digits}f}}"
     return f"{f.format(s['median'])}{unit} ({f.format(s['p10'])}–{f.format(s['p90'])})"
+
+
+def stalls(run, rows) -> dict[str, list[float]]:
+    """Scroll runs that stopped early because the app froze, not because it
+    reached the last row. A run stops after 1 s without a screen change. The
+    pace comes from the same app at a smaller row count, where it did reach the
+    end: an app that needs t seconds for n rows should need about t * rows / n
+    seconds here. Runs that stopped before half of that are freezes.
+    Returns name -> seconds of scrolling before each such stop."""
+    cap = run["protocol"].get("scroll_cap_ms", 12000)
+    out = {}
+    for c in run["cells"]:
+        if c["rows"] != rows or not c.get("scroll_runs"):
+            continue
+        early = [r["active_ms"] for r in c["scroll_runs"] if r["reached_end"] and r["active_ms"] < cap * 0.9]
+        if not early:
+            continue
+        smaller = [s for s in run["cells"] if s["framework"] == c["framework"] and s["rows"] < rows and s.get("scroll_runs")
+                   and all(r["reached_end"] for r in s["scroll_runs"])]
+        if not smaller:
+            continue
+        s0 = max(smaller, key=lambda s: s["rows"])
+        t = sorted(r["active_ms"] for r in s0["scroll_runs"])[len(s0["scroll_runs"]) // 2]
+        expected = min(t * rows / s0["rows"], cap)
+        frozen = [ms / 1000 for ms in early if ms < expected * 0.5]
+        if frozen:
+            out[c["framework"]] = frozen
+    return out
+
+
+def stall_text(name, rows, secs, total) -> str:
+    lo, hi = min(secs), max(secs)
+    span = f"{lo:.1f} s" if round(lo, 1) == round(hi, 1) else f"{lo:.1f}–{hi:.1f} s"
+    return (f"{name} at {rows:,} rows stopped repainting for over 1 s after {span} of scrolling in "
+            f"{len(secs)} of {total} runs, long before it could reach the last row; its FPS only counts the moments it moved")
+
+
+def scrolled(c) -> str:
+    runs = c.get("scroll_runs") or []
+    if not runs:
+        return "not-run"
+    secs = sorted(r["active_ms"] / 1000 for r in runs)
+    return f"{secs[len(secs) // 2]:.1f} s" if secs[0] == secs[-1] or round(secs[0], 1) == round(secs[-1], 1) else f"{secs[0]:.1f}–{secs[-1]:.1f} s"
 
 
 def host_lines(run) -> list[str]:
@@ -164,7 +223,7 @@ def markdown(runs: list[dict]) -> str:
         "- **Scroll**: a mouse-wheel notch every 8 ms over the grid. Every screen change of the grid area is a frame.",
         "  FPS is frames per second while it moved. A jank frame is a gap longer than 1.5 display refreshes.",
         "  How far one wheel notch scrolls is each framework's own default, so FPS is the fair comparison, not distance.",
-        "- **Rows visible**: full data rows on screen in the populated screenshot, counted from lines of text in the first column.",
+        "- **Rows visible**: data rows whose text is on screen in the populated screenshot, counted from lines of text in the first column.",
         "",
         "Medians, with P10–P90 in brackets. Screen-reading limits the timing resolution to roughly 1–2 ms,",
         "and a frame counted by screen reading can't be faster than the display refresh.",
@@ -177,25 +236,28 @@ def markdown(runs: list[dict]) -> str:
             out += [
                 f"### {rows:,} rows",
                 "",
-                "| Framework | Render (ms) | First window (ms) | Memory, main (MiB) | Memory, tree (MiB) | Click (ms) | F2 edit (ms) | Scroll FPS | Jank frames | Rows visible | Misses |",
-                "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+                "| Framework | Render (ms) | First window (ms) | Memory, main (MiB) | Memory, tree (MiB) | Click (ms) | F2 edit (ms) | Scroll FPS | Jank frames | Scrolled for | Rows visible | Row height (px) | Misses |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
             ]
             for n in all_names:
                 f = fw(run, n)
                 c = cell(run, n, rows)
                 if not f or f.get("status") != "measured" or not c:
                     why = (f or {}).get("status", "not in this run")
-                    out.append(f"| {n} | {why} | | | | | | | | | |")
+                    out.append(f"| {n} | {why} | | | | | | | | | | | |")
                     continue
                 jank = f"{c['scroll_jank_frames']} of {c['scroll_frames']}" if c.get("scroll_frames") else "not-run"
                 rv = rows_visible(run["_label"], n, rows)
+                pitch = row_pitch(run["_label"], n, rows)
                 digest = "" if c.get("dataset_digest_ok") else " (digest mismatch)"
                 out.append(
                     f"| {n}{digest} | {fmt_sum(c.get('ready_ms'))} | {fmt_sum(c.get('window_ms'))} | {fmt_sum(c.get('memory_main_mib'))} | "
                     f"{fmt_sum(c.get('memory_tree_mib'))} | {fmt_sum(c.get('click_ms'))} | {fmt_sum(c.get('edit_ms'))} | "
-                    f"{fmt_sum(c.get('scroll_fps'))} | {jank} | {rv if rv is not None else 'not-run'} | {c.get('misses', 0)} |"
+                    f"{fmt_sum(c.get('scroll_fps'))} | {jank} | {scrolled(c)} | {rv if rv is not None else 'not-run'} | {pitch if pitch is not None else 'not-run'} | {c.get('misses', 0)} |"
                 )
             out.append("")
+            for n, secs in stalls(run, rows).items():
+                out += [f"**{stall_text(n, rows, secs, len(cell(run, n, rows)['scroll_runs']))}.**", ""]
         fails = [f for f in run["frameworks"] if f.get("status") != "measured"]
         for f in fails:
             out += [f"**{f['name']} not run on {lab}: {f['status']}.**", ""]
@@ -204,6 +266,8 @@ def markdown(runs: list[dict]) -> str:
         sizes = [f"{f['name']} {f['exe_bytes'] / cc.MIB:,.2f} MiB" for f in run["frameworks"] if f.get("exe_bytes")]
         if sizes:
             out += ["Release exe size of the grid apps: " + ", ".join(sizes) + ".", ""]
+    if ARM64_NOTE:
+        out += ["## ARM64 (YogaCL)", "", f"{ARM64_NOTE[0].upper()}{ARM64_NOTE[1:]}", ""]
     out += [
         "## Limits",
         "",
@@ -212,7 +276,17 @@ def markdown(runs: list[dict]) -> str:
         "- native-gui selects a single cell (its DataGrid is cell-based); the others highlight a whole row.",
         "- The iced table header scrolls with the rows; the other headers stay put.",
         "- GPUI's core crate has no text input, so its F2 editor is a small hand-written one.",
-        "- One wheel notch moves native-gui by one row; other frameworks move further per notch.",
+        "- One wheel notch moves native-gui by one row; other frameworks move further per notch. At 500 rows every",
+        "  app reaches the last row before the 12 s cap, so \"Scrolled for\" there is the time to reach the end.",
+        "- A scroll run stops after the screen hasn't changed for 1 s: either the last row is on screen or the app froze.",
+        "  A stop well before the time the same app needed per row at 500 rows is reported as a freeze.",
+        "- Every app asks for 24 px rows. \"Row height\" is what the screenshot shows: the distance between lines of",
+        "  text. Tauri's table uses collapsed borders, so its rows came out 1 px shorter and more of them fit; that is",
+        "  a mismatch in the Tauri app, not something the web engine needs. iced adds its own cell padding.",
+        "- Click and F2 trials aim at fixed points in the window. Where rows are tall enough that a point lands on the",
+        "  row selected by the previous trial, nothing changes on screen; that trial counts as a miss and is left out.",
+        "- Windows \"Text size\" (Settings > Accessibility) above 100% enlarges WebView2 text on top of the display",
+        "  scale, so on such a machine the Tauri rows grow and fewer fit. The native apps ignore that setting here.",
         "",
         "Re-run with `powershell -File scripts/benchmarks/run_grid_comparison.ps1` (add `-Label arm64` on ARM64),",
         "then `python scripts/benchmarks/generate_grid_report.py`.",
@@ -230,7 +304,7 @@ def charts(x, a) -> dict[str, str]:
             f"round-robin; {p['sessions']} sessions × {p['trials_per_session']} trials. Release builds.")
     tiers = sorted({c["rows"] for r in runs for c in r["cells"]})
     order = names(x, a)
-    missing = []
+    missing = [f"ARM64 (YogaCL): {ARM64_NOTE}"] if ARM64_NOTE else []
     for r in runs:
         lab = "x64" if r["_label"] == "x64" else "ARM64"
         for f in r["frameworks"]:
@@ -275,6 +349,11 @@ def charts(x, a) -> dict[str, str]:
         ("grid-latency.svg", "F2 to editor on screen", "injected F2 until the cell editor shows · median · lower is better",
          groups_for("edit_ms"), "ms", ms, ["Click-to-select latency is in docs/benchmarks/data-grid-comparison.md."]),
     ]
+    for r in runs:
+        lab = "x64" if r["_label"] == "x64" else "ARM64"
+        for rows in tiers:
+            for n, secs in stalls(r, rows).items():
+                specs[2][6].append(f"{lab}: " + stall_text(n, rows, secs, len(cell(r, n, rows)["scroll_runs"])) + ".")
     for name, title, subtitle, groups, unit, fmt, notes in specs:
         if not any(v is not None for g in groups for v in (g[1], g[2])):
             continue
@@ -328,8 +407,11 @@ def side_by_side(run, rows=500) -> Path | None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-images", action="store_true")
+    ap.add_argument("--arm64-note", default=None, help="leave ARM64 out and print this reason instead")
     args = ap.parse_args()
-    x, a = load(""), load("arm64")
+    global ARM64_NOTE
+    ARM64_NOTE = args.arm64_note
+    x, a = load(""), (None if args.arm64_note else load("arm64"))
     runs = [r for r in (x, a) if r]
     if not runs:
         raise SystemExit("no grid-comparison*.json found in docs/benchmarks")

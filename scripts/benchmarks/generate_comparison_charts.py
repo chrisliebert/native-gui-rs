@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import textwrap
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -66,8 +67,9 @@ def label_of(r: dict) -> str:
     name, note = r["name"], (r.get("note") or "")
     if name == "native-gui":
         return name
-    m = re.search(r"\(([\w-]+)", note)
-    if m and "minimal app" in note and not is_web(r):
+    # The renderer named right after "minimal app (", skipping filler words.
+    m = re.search(r"minimal app \((?:default features: )?(?:winit \+ )?([\w-]+)", note)
+    if m and not is_web(r):
         return f"{name} ({m.group(1)})"
     v = re.match(rf"(?i)(?:[\w-]+/)?{re.escape(name)} (\d+)\b", note)
     if v and is_web(r):
@@ -503,35 +505,48 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
             body.append(text(x0 + w + 6, by + 13, fmt(v), 12.5, "700" if bold else "600", "#1d4ed8" if bold else "#334155"))
     y = gy1 + 38
     for n in notes:
-        body.append(text(20, y, n, 11.5, None, "#475569"))
-        y += 16
+        for line in textwrap.wrap(n, 92):
+            body.append(text(20, y, line, 11.5, None, "#475569"))
+            y += 16
     y += 4
     for lab, h in hosts:
-        body.append(text(20, y, f"{lab}: {h}", 10.5, None, MUTED))
-        y += 14
+        for line in wrap(f"{lab}: {h}".split(" · "), 104):
+            body.append(text(20, y, line, 10.5, None, MUTED))
+            y += 14
     files = [f.strip().removeprefix("docs/benchmarks/") for f in sources.split("+")]
     for lab, _ in hosts:
         mine = [f for f in files if ("arm64" in f) == (lab == "ARM64")]
         body.append(text(20, y, f"{lab} data: docs/benchmarks/{', '.join(mine)}", 10.5, None, MUTED))
         y += 14
-    body.append(text(20, y, footer_line or "Measured by scripts/benchmarks/run_comparison.ps1, one run per machine. Release builds, bare windows.", 10.5, None, MUTED))
-    return body, y + 14
+    foot = footer_line or "Measured by scripts/benchmarks/run_comparison.ps1, one run per machine. Release builds, bare windows."
+    for line in textwrap.wrap(foot, 104):
+        body.append(text(20, y, line, 10.5, None, MUTED))
+        y += 14
+    return body, y
 
 
-def build_combined() -> dict[str, str]:
+def build_combined(arm64_note: str | None = None) -> dict[str, str]:
     """Four x64 + ARM64 charts. Every framework found in either run is drawn;
-    a comparator measured on one machine only gets a "not measured" bar on the other."""
+    a comparator measured on one machine only gets a "not measured" bar on the other.
+    With `arm64_note`, the ARM64 files are not read and every ARM64 bar says
+    "not measured", with the note explaining why."""
     x_rows, x_web, x_src = load("")
-    a_rows, a_web, a_src = load("arm64")
-    sources = f"{x_src} + {a_src}"
-    xn, an = row(x_rows, "native-gui"), row(a_rows, "native-gui")
-    hosts = [("x64", short_host(xn["host"])), ("ARM64", short_host(an["host"]))]
+    xn = row(x_rows, "native-gui")
+    hosts = [("x64", short_host(xn["host"]))]
     runs, warm = xn["ttw"]["runs"], xn["ttw"].get("warmup_runs")
-    assert (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")), "x64 and ARM64 runs used different launch counts"
+    if arm64_note:
+        a_rows, a_web, sources = [], [], x_src
+    else:
+        a_rows, a_web, a_src = load("arm64")
+        sources = f"{x_src} + {a_src}"
+        an = row(a_rows, "native-gui")
+        hosts.append(("ARM64", short_host(an["host"])))
+        assert (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")), "x64 and ARM64 runs used different launch counts"
     foot = (f"Measured by scripts/benchmarks/run_comparison.ps1, one run per machine: {runs} launches per framework after "
             f"{warm} warm-ups, round-robin. Release builds, bare windows.")
     # Frameworks that could not be built or run on a machine say so on the chart.
-    missing = []
+    arm_note = [f"ARM64 (YogaCL): {arm64_note}"] if arm64_note else []
+    missing = list(arm_note)
     for lab, rows_ in (("x64", x_rows), ("ARM64", a_rows)):
         for r in rows_:
             if r.get("status", "measured") != "measured":
@@ -587,7 +602,7 @@ def build_combined() -> dict[str, str]:
     body, h = grouped_chart(
         "Time to first window", f"median of {runs} launches after {warm} warm-ups · lower is better",
         groups, "ms", ms,
-        [f"Process start to the app's first visible window. {web_names} show an empty window first;",
+        [f"Process start to the app's first visible window. {web_names} show an empty window first; "
          "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md.", *missing],
         sources, hosts, footer_line=foot)
     charts["comparison-time-to-first-window.svg"] = combined_svg(h, "Time to first window, x64 and ARM64", desc_of(groups, ms), body)
@@ -601,8 +616,8 @@ def build_combined() -> dict[str, str]:
     body, h = grouped_chart(
         "Working set", "the app's own process, 3 s after the window shows · lower is better",
         groups, "MiB", mib,
-        ["Whole-process working set of the launched exe. Child processes are left out here;",
-         "the memory chart adds them where the harness measured them."],
+        ["Whole-process working set of the launched exe. Child processes are left out here; "
+         "the memory chart adds them where the harness measured them.", *arm_note],
         sources, hosts, footer_line=foot)
     charts["comparison-working-set.svg"] = combined_svg(h, "Working set, x64 and ARM64", desc_of(groups, mib), body)
 
@@ -619,7 +634,7 @@ def build_combined() -> dict[str, str]:
         groups.append((label_of(r) + (f"\n{runtime_short(r)} not included" if is_web(r) else ""),
                        g(lambda q: q["size"] / MIB, xr), g(lambda q: q["size"] / MIB, ar), kind_of(r), colors_of(r)))
     body, h = grouped_chart("Release executable size", "bare-window app, release build · lower is better", groups, "MiB", mib,
-                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale],
+                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale, *arm_note],
                             sources, hosts, footer_line=foot)
     charts["comparison-binary-size.svg"] = combined_svg(h, "Release executable size, x64 and ARM64", desc_of(groups, mib), body)
 
@@ -645,7 +660,7 @@ def build_combined() -> dict[str, str]:
         notes.append(f"{who}'s {rt} processes were not measured, so its real total is higher than shown.")
     body, h = grouped_chart(
         "Memory", "working set of the whole process tree, 3 s after the window shows · lower is better",
-        groups, "MiB", mib, notes, sources, hosts, footer_line=foot)
+        groups, "MiB", mib, notes + arm_note, sources, hosts, footer_line=foot)
     charts["comparison-memory.svg"] = combined_svg(h, "Memory including child processes, x64 and ARM64", desc_of(groups, mib), body)
     return charts
 
@@ -654,11 +669,12 @@ def main() -> None:
     ap.add_argument("--label", default="arm64", help="run label used by run_comparison.ps1 -Label ('' for the unlabelled x64 files)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--no-combined", action="store_true", help="skip the x64 + ARM64 README charts (comparison-*.svg)")
+    ap.add_argument("--arm64-note", default=None, help="leave ARM64 out of the README charts and print this reason instead")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    charts = build(args.label)
+    charts = build(args.label) if args.label is not None else {}
     if not args.no_combined:
-        charts.update(build_combined())
+        charts.update(build_combined(args.arm64_note))
     for name, content in charts.items():
         (args.out / name).write_text(content, encoding="utf-8", newline="\n")
         print(f"wrote {args.out / name}")

@@ -24544,8 +24544,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let row_h = data_grid_default_row_height(data_grid_window_dpi(grid_hwnd));
         let packed = |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
 
-        // SAFETY: The grid HWND is live for the whole test; state pointers are
-        // read synchronously on this thread and not kept past each check.
+        // SAFETY: The grid HWND is live for the whole test; state pointers are read synchronously on this thread and not kept past each check.
         unsafe {
             let point = LPARAM(packed(10, row_h * 2 + row_h / 2) as isize);
             SendMessageW(grid_hwnd, WM_LBUTTONDOWN, Some(WPARAM(1)), Some(point));
