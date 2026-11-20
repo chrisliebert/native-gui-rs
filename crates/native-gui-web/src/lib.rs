@@ -4121,7 +4121,7 @@ impl Backend for WebBackend {
     }
 
     fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
-        let _el = self.element_or_test_guard(widget_id)?;
+        let _ = self.element_or_test_guard(widget_id)?;
         if let Some(kind) = self.widget_kinds.get(&widget_id) {
             if !WidgetProperty::VisibleAnchor.supports(*kind) {
                 return Err(GuiError::UnsupportedWidget("scroll_to_row"));
@@ -4131,7 +4131,7 @@ impl Backend for WebBackend {
         }
         self.list_scroll_anchors.insert(widget_id, index);
         #[cfg(target_arch = "wasm32")]
-        if let Some(el) = _el {
+        if let Some(el) = self.elements.get(&widget_id) {
             apply_list_scroll_top(el, index);
         }
         Ok(())

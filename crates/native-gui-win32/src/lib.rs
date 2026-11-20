@@ -10506,10 +10506,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // It runs when poll_event resumes, after the whole layout returns
         // (B-1623). Do not rewrite the text here: mid-layout SetWindowTextW
         // blanked sibling chrome.
-        if let Some(hwnd) = edit_hwnd {
-            self.queue_edit_start_resync(hwnd);
-        }
-
         if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
             state.width = applied_width;
             let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
@@ -10535,6 +10531,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // box (the example browser's status label at 7 px, B-1567).
         if self.container_scrolls.contains_key(&widget_id) || resized_container {
             self.reflow_children(widget_id)?;
+        }
+
+        if let Some(hwnd) = edit_hwnd {
+            self.queue_edit_start_resync(hwnd);
         }
 
         Ok(())
