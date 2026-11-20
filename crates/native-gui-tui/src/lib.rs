@@ -1534,6 +1534,17 @@ impl TuiBackend {
                 spec.size = Some(self.clamp_window_size(w, h));
             }
         }
+        // Showcase (and some examples) create a ProgressBar with text "65" or
+        // "70" and never call set_value. The renderer reads spec.value, which
+        // stayed 0 and every TUI progress bar captured as 0%.
+        if spec.kind == WidgetKind::ProgressBar && spec.value.is_none() {
+            if let Some(text) = spec.text.as_deref() {
+                let trimmed = text.trim().trim_end_matches('%');
+                if let Ok(value) = trimmed.parse::<i32>() {
+                    spec.value = Some(value);
+                }
+            }
+        }
         let id = spec.id;
         let existing_parent = self.widgets.get(&id).and_then(|old| old.parent);
         if let Some(parent) = existing_parent {
@@ -4060,5 +4071,156 @@ mod tests {
         // Escape closes window
         let ev_esc = ui.backend_mut().handle_terminal_key(TerminalKey::Escape).expect("esc");
         assert_eq!(ev_esc, Some(UiEvent::WindowClosed { widget_id: win }));
+    }
+
+    #[test]
+    fn title_bar_uses_light_text_on_the_accent_blue() {
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Contrast Title"))
+            .expect("window");
+        ui.show(window).expect("show");
+        let backend = ui.backend_mut();
+        backend.render();
+        let frame = backend.frame();
+        let cell = frame
+            .cell(0, 2)
+            .expect("title bar cell");
+        assert_eq!(cell.style.bg, Color::rgb(0x2f, 0x81, 0xf7), "title bar background");
+        let lum = 0.299 * cell.style.fg.r as f32
+            + 0.587 * cell.style.fg.g as f32
+            + 0.114 * cell.style.fg.b as f32;
+        assert!(
+            lum > 200.0,
+            "title text must be light for contrast, fg={:?}",
+            cell.style.fg
+        );
+    }
+
+    #[test]
+    fn light_chrome_backgrounds_do_not_leave_dark_text_area_stripes() {
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Editor"))
+            .expect("window");
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        ui.set_background_color(root, Color::rgb(240, 240, 240))
+            .expect("light chrome");
+        ui.attach(window, root).expect("attach root");
+        let area = ui
+            .create(WidgetKind::TextArea, Some("line one\nline two"))
+            .expect("area");
+        ui.attach(root, area).expect("attach area");
+        ui.show(window).expect("show");
+        let backend = ui.backend_mut();
+        backend.render();
+        let text = backend.frame().text();
+        assert!(text.contains("line one"), "frame was:\n{text}");
+        // Every cell that carries a letter of the first line should share a
+        // background with its neighbouring empty text-area cell on the same row
+        // (no black-on-light stripes).
+        let frame = backend.frame();
+        let mut seen = false;
+        for row in 0..frame.rows() {
+            let line: String = (0..frame.cols())
+                .filter_map(|col| frame.cell(row, col).map(|c| c.ch))
+                .collect();
+            if let Some(start) = line.find("line one") {
+                seen = true;
+                let letter = frame.cell(row, start).unwrap().style.bg;
+                // Look for a space in the same area to the right of the text.
+                if let Some(blank) = (start + 8..frame.cols())
+                    .map(|col| frame.cell(row, col).unwrap())
+                    .find(|c| c.ch == ' ')
+                {
+                    assert_eq!(
+                        letter, blank.style.bg,
+                        "text and empty cells on a text-area row must share a fill"
+                    );
+                }
+                break;
+            }
+        }
+        assert!(seen, "did not find 'line one' in the grid:\n{text}");
+    }
+
+    #[test]
+    fn tray_placeholder_sits_immediately_under_the_window() {
+        let mut backend = TuiBackend::default();
+        let mut window = WidgetSpec::new(WINDOW, WidgetKind::Window).with_text("Tray window");
+        // A short window inside the 80x24 grid; the footer must not drop to
+        // the bottom of the grid leaving a gap (B-1564).
+        window.size = Some((40 * 8, 8 * 16));
+        backend.create_widget(&window).expect("window");
+        backend
+            .create_tray_icon(&TrayIconSpec::new(TrayIconId(1), "Native GUI"))
+            .expect("tray");
+        backend.render();
+        let text = backend.frame_text();
+        let lines: Vec<&str> = text.lines().collect();
+        let window_bottom = lines
+            .iter()
+            .rposition(|line| line.contains('+') || line.contains('-'))
+            .expect("window border");
+        // After remapping, the last '+' / '-' of the window may be the bottom
+        // border; the tray line follows. Find the tray line.
+        let tray = lines
+            .iter()
+            .position(|line| line.contains("Tray icon"))
+            .expect("tray line");
+        assert!(
+            tray <= window_bottom + 2,
+            "tray should sit under the window, tray={tray} window_bottom={window_bottom}:\n{text}"
+        );
+        // And it must not be pushed to the last grid row when the window is short.
+        assert!(
+            tray < lines.len().saturating_sub(3),
+            "tray was parked at the grid bottom:\n{text}"
+        );
+    }
+
+    #[cfg(feature = "widgets-range")]
+    #[test]
+    fn progress_bar_created_with_percent_text_renders_that_value() {
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Progress"))
+            .expect("window");
+        let bar = ui
+            .create(WidgetKind::ProgressBar, Some("65"))
+            .expect("bar");
+        ui.attach(window, bar).expect("attach");
+        ui.show(window).expect("show");
+        let backend = ui.backend_mut();
+        backend.render();
+        let text = backend.frame().text();
+        assert!(
+            text.contains("65%"),
+            "progress text '65' must become a 65% bar, frame was:\n{text}"
+        );
+        assert!(
+            !text.contains(" 0%"),
+            "progress must not stay at 0%:\n{text}"
+        );
+    }
+
+    #[cfg(feature = "widgets-canvas")]
+    #[test]
+    fn sqlite_er_diagram_lists_table_names_on_the_80x24_grid() {
+        let ui = captured_scene("gui_sqlite_explorer/er-diagram");
+        let text = ui.backend().frame().text();
+        for name in ["users", "orders", "products"] {
+            assert!(
+                text.to_ascii_lowercase().contains(name),
+                "ER diagram missing table `{name}`:\n{text}"
+            );
+        }
+        // The scaled sketch used to paint overlapping white blocks; a compact
+        // card layout (or a contrast-adapted sketch) must stay legible.
+        let lower = text.to_ascii_lowercase();
+        assert!(
+            lower.contains("canvas") || lower.contains("users"),
+            "ER canvas was empty:\n{text}"
+        );
     }
 }

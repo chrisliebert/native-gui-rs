@@ -22,6 +22,7 @@ const FALLBACK: [u8; GLYPH_HEIGHT] = [
 /// Each row uses the low five bits; bit 4 is the leftmost pixel.
 #[rustfmt::skip]
 pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
+    let ch = ascii_fallback(ch);
     match ch.to_ascii_uppercase() {
         ' ' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000],
         '!' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100],
@@ -115,13 +116,81 @@ pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
         // Multi-select LOV launcher: open/closed arrows.
         '\u{25B2}' => [0b00000, 0b00100, 0b01110, 0b11111, 0b00000, 0b00000, 0b00000],
         '\u{25BC}' => [0b00000, 0b11111, 0b01110, 0b00100, 0b00000, 0b00000, 0b00000],
+        // Drawing-board tool glyphs, so they do not fall through to the hollow box.
+        '\u{270F}' | '\u{2712}' => [0b00001, 0b00010, 0b10100, 0b01000, 0b01000, 0b10000, 0b10000],
+        '\u{232B}' => [0b00111, 0b01000, 0b11111, 0b01000, 0b00111, 0b00000, 0b00000],
+        '\u{2571}' | '\u{2215}' => [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000],
+        '\u{25AD}' | '\u{25A1}' => [0b00000, 0b11111, 0b10001, 0b10001, 0b10001, 0b11111, 0b00000],
+        '\u{25EF}' | '\u{25CB}' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        '\u{25BD}' | '\u{25B3}' => [0b00000, 0b00100, 0b01010, 0b10001, 0b11111, 0b00000, 0b00000],
+        '\u{2317}' | '\u{22A0}' => [0b01010, 0b11111, 0b01010, 0b01010, 0b11111, 0b01010, 0b00000],
+        '\u{2B1A}' | '\u{25A6}' => [0b10101, 0b00000, 0b10101, 0b00000, 0b10101, 0b00000, 0b10101],
         _ => FALLBACK,
     }
 }
 
+/// Maps Mathematical Alphanumeric Symbols to the ASCII letter they stand for,
+/// so a TUI frame can show "T" instead of a hollow box when an example uses
+/// U+1D413 (mathematical bold T).
+pub(crate) fn ascii_fallback(ch: char) -> char {
+    if ch.is_ascii() {
+        return ch;
+    }
+    math_alnum_to_ascii(ch).unwrap_or(ch)
+}
+
+fn math_alnum_to_ascii(ch: char) -> Option<char> {
+    let c = ch as u32;
+    // (start, end inclusive, first ASCII char) for in-order Mathematical
+    // Alphanumeric Symbols ranges.
+    const RANGES: &[(u32, u32, u8)] = &[
+        (0x1D400, 0x1D419, b'A'),
+        (0x1D41A, 0x1D433, b'a'),
+        (0x1D434, 0x1D44D, b'A'),
+        (0x1D44E, 0x1D467, b'a'),
+        (0x1D468, 0x1D481, b'A'),
+        (0x1D482, 0x1D49B, b'a'),
+        (0x1D4D0, 0x1D4E9, b'A'),
+        (0x1D4EA, 0x1D503, b'a'),
+        (0x1D5D4, 0x1D5ED, b'A'),
+        (0x1D5EE, 0x1D607, b'a'),
+        (0x1D608, 0x1D621, b'A'),
+        (0x1D622, 0x1D63B, b'a'),
+        (0x1D63C, 0x1D655, b'A'),
+        (0x1D656, 0x1D66F, b'a'),
+        (0x1D670, 0x1D689, b'A'),
+        (0x1D68A, 0x1D6A3, b'a'),
+        (0x1D7CE, 0x1D7D7, b'0'),
+        (0x1D7D8, 0x1D7E1, b'0'),
+        (0x1D7E2, 0x1D7EB, b'0'),
+        (0x1D7EC, 0x1D7F5, b'0'),
+        (0x1D7F6, 0x1D7FF, b'0'),
+    ];
+    for (start, end, base) in RANGES {
+        if c >= *start && c <= *end {
+            return Some((*base + (c - *start) as u8) as char);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{glyph, FALLBACK};
+    use super::{ascii_fallback, glyph, FALLBACK};
+
+    #[test]
+    fn math_bold_letters_and_drawing_tools_have_real_glyphs() {
+        assert_eq!(ascii_fallback('\u{1D413}'), 'T');
+        assert_eq!(ascii_fallback('\u{1D423}'), 'j');
+        assert_eq!(glyph('\u{1D413}'), glyph('T'));
+        assert_ne!(glyph('\u{1D413}'), FALLBACK);
+        for ch in [
+            '\u{270F}', '\u{232B}', '\u{2571}', '\u{25AD}', '\u{25EF}', '\u{25BD}',
+            '\u{2317}', '\u{2B1A}',
+        ] {
+            assert_ne!(glyph(ch), FALLBACK, "{ch:?} should not be a hollow box");
+        }
+    }
 
     #[test]
     fn calculator_operators_and_separators_have_real_glyphs() {
