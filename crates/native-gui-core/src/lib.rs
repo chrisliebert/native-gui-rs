@@ -106,8 +106,8 @@ pub use advanced::{BatchReport, BatchScope, PropertyGridBackend, PropertyGridCap
 pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 #[cfg(feature = "async")]
 pub use async_ui::{
-    TaskClass, TaskCommand, TaskDrainReport, TaskEvent, TaskHandle, TaskId, TaskSendError, TaskToken, UiProxy,
-    DEFAULT_TASK_QUEUE_CAPACITY,
+    TaskClass, TaskCommand, TaskDrainReport, TaskEvent, TaskHandle, TaskId, TaskSendError,
+    TaskToken, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
 };
 pub use autoclose::Autoclose;
 #[cfg(feature = "bindings")]
@@ -161,9 +161,10 @@ pub use widgets::{
     abstractable_widget_types, apply_row_ops_to_cells, apply_row_ops_to_items,
     apply_row_ops_to_rows, diff_row_ops, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RichTextImage, RowDelta, RowKey, RowOp,
-    RowSet, TextRun, TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RichTextImage,
+    RowDelta, RowKey, RowOp, RowSet, TextRun, TextStyle, TreeItem, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
 #[cfg(feature = "window-state")]
 pub use window_state::{clamp_to_displays, RectGeometry, WindowGeometry, WindowShowState};
