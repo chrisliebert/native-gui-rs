@@ -37,7 +37,7 @@ const RUST_ORANGE: Color = Color::rgb(0xCE, 0x42, 0x2B);
 const RUST_LIGHT: Color = Color::rgb(0xDE, 0xA5, 0x84);
 
 const WINDOW_W: f32 = 1220.0;
-const WINDOW_H: f32 = 800.0;
+const WINDOW_H: f32 = 840.0;
 const SIDEBAR_W: f32 = 360.0;
 const HEADER_H: f32 = 88.0;
 const STATUS_H: f32 = 36.0;
