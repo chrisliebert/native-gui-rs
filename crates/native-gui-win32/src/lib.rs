@@ -3,7 +3,6 @@
 
 use std::cell::{Cell, Ref, RefCell};
 #[cfg(feature = "widgets-canvas")]
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
@@ -9051,6 +9050,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // typed input; identical text is a no-op.
         let target_cmp = if kind == WidgetKind::Label { &text } else { &rendered };
         if old_text == *target_cmp {
+            #[cfg(feature = "widgets-text")]
+            if kind == WidgetKind::TextInput {
+                // SAFETY: hwnd is the live TextInput on the UI thread.
+                unsafe { resync_unfocused_single_line_edit(hwnd) };
+            }
             return Ok(());
         }
         let text_w = to_wide(&rendered);
@@ -9059,6 +9063,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         unsafe {
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
+            #[cfg(feature = "widgets-text")]
+            if kind == WidgetKind::TextInput {
+                resync_unfocused_single_line_edit(hwnd);
+            }
             #[cfg(feature = "widgets-text")]
             let needs_invalidate = matches!(kind, WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label);
             #[cfg(not(feature = "widgets-text"))]
@@ -18454,7 +18462,8 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 #[cfg(feature = "widgets-text")]
 unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
     const EM_SETSEL: u32 = 0x00B1;
-    // SAFETY: hwnd is the live edit being resized on the UI thread; the text buffer is owned for the synchronous SetWindowTextW/EM_SETSEL calls.
+    const EM_SCROLLCARET: u32 = 0x00B7;
+    // SAFETY: hwnd is the live edit being resized on the UI thread; SetFocus/EM_SETSEL/EM_SCROLLCARET take no borrowed pointers, and the previous focus HWND is restored before returning.
     unsafe {
         if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
             return;
@@ -18462,15 +18471,17 @@ unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
         if GetFocus() == hwnd {
             return;
         }
-        let text = window_text(hwnd);
-        let text_w = to_wide(&text);
-        let _ = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()));
-        let _ = SendMessageW(
-            hwnd,
-            EM_SETSEL,
-            Some(WPARAM(0)),
-            Some(LPARAM(0)),
-        );
+        // Unfocused single-line edits ignore EM_SCROLLCARET, and
+        // SetWindowTextW of identical text is a no-op, so shrink would
+        // leave the tail in view (B-1623). Briefly focus the field so
+        // EM_SCROLLCARET can run, then put focus back.
+        let previous = GetFocus();
+        let _ = SetFocus(Some(hwnd));
+        let _ = SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
+        let _ = SendMessageW(hwnd, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
+        if !previous.0.is_null() {
+            let _ = SetFocus(Some(previous));
+        }
     }
 }
 
@@ -28266,8 +28277,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.show(window).expect("show");
 
         let hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
-        // SAFETY: The edit is a live single-line HWND on the UI thread; EM_POSFROMCHAR returns a packed client point and takes no pointers.
+        // SAFETY: The edit is a live single-line HWND on the UI thread; EM_POSFROMCHAR/EM_CHARFROMPOS take no borrowed pointers.
         unsafe {
+            const EM_CHARFROMPOS: u32 = 0x00D7;
             let pos = SendMessageW(
                 hwnd,
                 EM_POSFROMCHAR,
@@ -28278,6 +28290,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
             assert!(
                 x >= 0,
                 "character 0 must stay in view after the field shrinks, got x={x}"
+            );
+            let mut client = RECT::default();
+            GetClientRect(hwnd, &mut client).expect("client");
+            let at_left = SendMessageW(
+                hwnd,
+                EM_CHARFROMPOS,
+                Some(WPARAM(0)),
+                Some(LPARAM(((2) | ((client.bottom / 2) << 16)) as isize)),
+            );
+            let index = (at_left.0 as u32 & 0xFFFF) as usize;
+            assert!(
+                index <= 1,
+                "the left edge must show the start of the path, not the tail (char index {index})"
             );
         }
 
