@@ -16,7 +16,7 @@ use native_gui_core::widgets::CanvasPrimitive;
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CanvasScene, CanvasSurface, Color, ContainerDirection, DataGridModel,
-    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, RichTextImage, TextRun, TreeItem, WidgetId, WidgetKind,
+    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, LabelWrap, RichTextImage, TextRun, TreeItem, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
 };
 use native_gui_core::{Backend, Theme, ThemeOverride, TrayIconId, TrayIconSpec};
@@ -306,6 +306,7 @@ pub struct WebBackend {
     elements: HashMap<WidgetId, web_sys::HtmlElement>,
     widget_kinds: HashMap<WidgetId, WidgetKind>,
     texts: HashMap<WidgetId, String>,
+    label_wraps: HashMap<WidgetId, LabelWrap>,
     layout_bounds: HashMap<WidgetId, (i32, i32, i32, i32)>,
     containers: HashMap<WidgetId, ContainerConfig>,
     event_queue: Rc<RefCell<VecDeque<UiEvent>>>,
@@ -399,6 +400,7 @@ impl WebBackend {
             elements: HashMap::new(),
             widget_kinds: HashMap::new(),
             texts: HashMap::new(),
+            label_wraps: HashMap::new(),
             layout_bounds: HashMap::new(),
             containers: HashMap::new(),
             event_queue: Rc::new(RefCell::new(VecDeque::new())),
@@ -1582,6 +1584,27 @@ impl WebBackend {
     }
 }
 
+/// CSS `white-space` for a label, honouring [`LabelWrap`].
+fn label_white_space_style(wrap: LabelWrap) -> &'static str {
+    if wrap.is_wrapping() {
+        "white-space: pre-wrap; overflow-wrap: anywhere;"
+    } else {
+        "white-space: pre; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis;"
+    }
+}
+
+/// Picks a black or white CSS color that stays readable on `background`.
+fn readable_css_foreground(background: Color) -> &'static str {
+    let lum = 0.299 * background.r as f32
+        + 0.587 * background.g as f32
+        + 0.114 * background.b as f32;
+    if lum > 150.0 {
+        "#1a1a1a"
+    } else {
+        "#f0f0f0"
+    }
+}
+
 /// Parses a hex color string like `"#ff8000"` or `"ff8000"` into RGB channels.
 pub fn parse_hex_color(hex: &str) -> Option<(u8, u8, u8)> {
     let hex = hex.strip_prefix('#').unwrap_or(hex);
@@ -1613,19 +1636,33 @@ impl TextMeasure for WebBackend {
         // left of the text. Measuring the text alone gave the layout a box
         // exactly as wide as the words, so the label wrapped its last word.
         let chrome = self.choice_chrome_width(widget_id);
+        let wrap = self
+            .label_wraps
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(LabelWrap::None);
         let known_dimensions = native_gui_core::layout::Size::new(
             known_dimensions.width.map(|w| (w - chrome).max(0.0)),
             known_dimensions.height,
         );
-        let available_space = native_gui_core::layout::Size::new(
-            match available_space.width {
-                native_gui_core::layout::AvailableSpace::Definite(w) => {
-                    native_gui_core::layout::AvailableSpace::Definite((w - chrome).max(0.0))
-                }
-                other => other,
-            },
-            available_space.height,
-        );
+        // Nowrap labels keep their natural width so a heading cannot wrap
+        // its last word into the next row (B-1564).
+        let available_space = if wrap.is_wrapping() {
+            native_gui_core::layout::Size::new(
+                match available_space.width {
+                    native_gui_core::layout::AvailableSpace::Definite(w) => {
+                        native_gui_core::layout::AvailableSpace::Definite((w - chrome).max(0.0))
+                    }
+                    other => other,
+                },
+                available_space.height,
+            )
+        } else {
+            native_gui_core::layout::Size::new(
+                native_gui_core::layout::AvailableSpace::MaxContent,
+                available_space.height,
+            )
+        };
         let with_chrome = |size: native_gui_core::layout::Size<f32>| {
             if chrome > 0.0 {
                 native_gui_core::layout::Size::new(size.width + chrome, size.height.max(20.0))
@@ -1797,9 +1834,14 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("create_element span failed: {:?}", e))
                 })?;
                 el.set_class_name("ng-label");
-                // B-1548: keep the label's `\n` line breaks, like every
-                // desktop label, while still wrapping long lines.
-                let _ = el.set_attribute("style", "white-space: pre-line;");
+                // Default LabelWrap::None must not wrap into the next row
+                // (B-1564). `pre` keeps explicit line breaks (B-1548) without
+                // wrapping long lines. Wrapping modes add .ng-label-wrap.
+                let _ = el.set_attribute("style", &label_white_space_style(spec.label_wrap));
+                if spec.label_wrap.is_wrapping() {
+                    el.set_class_name("ng-label ng-label-wrap");
+                }
+                self.label_wraps.insert(spec.id, spec.label_wrap);
                 if let Some(text) = &spec.text {
                     el.set_text_content(Some(text));
                 }
@@ -1815,7 +1857,7 @@ impl Backend for WebBackend {
                 let _ = el.set_attribute("type", "button");
                 let _ = el.set_attribute(
                     "style",
-                    "white-space: nowrap; align-self: flex-start; width: fit-content;",
+                    "white-space: nowrap; align-self: flex-start; box-sizing: border-box;",
                 );
                 if let Some(text) = &spec.text {
                     el.set_text_content(Some(text));
@@ -2604,32 +2646,45 @@ impl Backend for WebBackend {
             }
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => {
-                let el = document.create_element("input").map_err(|e| {
+                // A real `<input type=file>` stays behind a button-styled
+                // label so the capture shows "Open Log File" instead of the
+                // browser's raw "Browse… No file selected" chrome, while the
+                // picker itself remains a native control (contract §8, B-1213).
+                let label = document.create_element("label").map_err(|e| {
+                    GuiError::Backend(format!("create_element label failed: {:?}", e))
+                })?;
+                label.set_class_name("ng-file-chooser-button");
+                let caption = spec
+                    .text
+                    .as_deref()
+                    .filter(|text| !text.is_empty())
+                    .unwrap_or("Browse…");
+                let caption_span = document.create_element("span").map_err(|e| {
+                    GuiError::Backend(format!("create_element span failed: {:?}", e))
+                })?;
+                caption_span.set_class_name("ng-file-chooser-caption");
+                caption_span.set_text_content(Some(caption));
+                let input = document.create_element("input").map_err(|e| {
                     GuiError::Backend(format!("create_element input failed: {:?}", e))
                 })?;
-                el.set_class_name("ng-file-chooser");
-                let _ = el.set_attribute("type", "file");
-                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                input.set_class_name("ng-file-chooser");
+                let _ = input.set_attribute("type", "file");
+                let _ = label.append_child(&caption_span);
+                let _ = label.append_child(&input);
+                let html_el: web_sys::HtmlElement = label.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
-                let style = html_el.style();
-                // A browser-native file picker is a real control (contract
-                // §8), so keep it visible in the capture instead of hiding it
-                // with `display: none` (B-1213).
-                let _ = style.set_property("display", "inline-block");
-                let _ = style.set_property("margin", "4px 0");
-                let _ = style.set_property("font", "13px system-ui, sans-serif");
-                let _ = style.set_property("color", "#1f2328");
-                if let Some(text) = spec.text.as_deref() {
-                    let _ = html_el.set_attribute("aria-label", text);
-                    let _ = html_el.set_attribute("title", text);
-                }
+                let _ = html_el.set_attribute("aria-label", caption);
+                let _ = html_el.set_attribute("title", caption);
+                let input_el: web_sys::HtmlElement = input.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
                 if spec.file_chooser_mode == FileChooserMode::PickFolder {
-                    let _ = html_el.set_attribute("webkitdirectory", "");
+                    let _ = input_el.set_attribute("webkitdirectory", "");
                 }
                 self.file_chooser_modes
                     .insert(spec.id, spec.file_chooser_mode);
-                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                if let Ok(input) = input_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
                     let queue = Rc::clone(&self.event_queue);
                     let widget_id = spec.id;
                     let input_clone = input.clone();
@@ -3353,6 +3408,13 @@ impl Backend for WebBackend {
             let _ = style.set_property("width", &format!("{}px", width));
             let _ = style.set_property("height", &format!("{}px", height + menu_bar_extra));
             let _ = style.set_property("box-sizing", "border-box");
+            // Buttons also carry CSS min/max-width rules; pin both so a
+            // requested size (the wide calculator equals key, for example)
+            // is not clipped back to the label's fit-content width.
+            if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
+                let _ = style.set_property("min-width", &format!("{}px", width));
+                let _ = style.set_property("max-width", &format!("{}px", width));
+            }
             #[cfg(feature = "widgets-media")]
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Image) {
                 let min_h = style.get_property_value("min-height").unwrap_or_default();
@@ -3425,6 +3487,8 @@ impl Backend for WebBackend {
             "background-color",
             &format!("rgb({}, {}, {})", color.r, color.g, color.b),
         );
+        let fg = readable_css_foreground(color);
+        let _ = style.set_property("color", fg);
         Ok(())
     }
 
@@ -3434,6 +3498,22 @@ impl Backend for WebBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let _ = el.set_attribute("title", text);
+        Ok(())
+    }
+
+    fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        if !self.widget_kinds.contains_key(&widget_id) && !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.label_wraps.insert(widget_id, wrap);
+        if let Some(el) = self.elements.get(&widget_id) {
+            let _ = el.set_attribute("style", label_white_space_style(wrap));
+            if wrap.is_wrapping() {
+                el.set_class_name("ng-label ng-label-wrap");
+            } else if el.class_name().contains("ng-label") {
+                el.set_class_name("ng-label");
+            }
+        }
         Ok(())
     }
 

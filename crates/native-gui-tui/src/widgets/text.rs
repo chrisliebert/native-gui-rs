@@ -56,6 +56,10 @@ pub(crate) fn draw_text_area(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
         return;
     }
     let style = painter.style_for(spec);
+    // Fill the whole area first so glyphs and empty cells share one
+    // background. Drawing only the text cells left black per-line blocks on
+    // whatever the parent had painted (review T6).
+    painter.fill(rect, style);
     painter.draw_box(rect, style.with_fg(MUTED_FG), None);
     let inner = rect.inset(1);
     if inner.is_empty() {
