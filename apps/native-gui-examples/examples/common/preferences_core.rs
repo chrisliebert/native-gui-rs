@@ -13,6 +13,10 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
+#[path = "user_path.rs"]
+mod user_path;
+pub use user_path::abbreviate_user_path;
+
 /// Schema version written to disk; foreign versions are rejected on load.
 pub const SCHEMA_VERSION: u32 = 1;
 /// Application folder inside `Ui::app_data_dir()`.
@@ -422,7 +426,7 @@ impl Preferences {
         fs::write(&temp, self.to_json())?;
         fs::rename(&temp, path)?;
         self.saved = self.draft.clone();
-        self.message = format!("Saved to {}", path.display());
+        self.message = format!("Saved to {}", abbreviate_user_path(path));
         Ok(())
     }
 
@@ -447,7 +451,7 @@ impl Preferences {
 
         self.saved = settings.clone();
         self.draft = settings;
-        self.message = format!("Loaded from {}", path.display());
+        self.message = format!("Loaded from {}", abbreviate_user_path(path));
         Ok(LoadOutcome::Loaded)
     }
 }
