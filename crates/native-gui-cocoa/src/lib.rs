@@ -2710,8 +2710,35 @@ fn contrasting_text_is_white(surface: Color) -> bool {
     luminance < 140.0
 }
 
-/// Gives a label with a background fill a readable text color, unless its
-/// text color was already changed from AppKit's default label color.
+/// True when `color` is still AppKit's default label, control, or body text
+/// (including `NSTextView`'s default `textColor` / black), so a filled
+/// surface may replace it with a contrasting color.
+unsafe fn is_default_appkit_text_color(color: id) -> bool {
+    if color == nil {
+        return true;
+    }
+    // SAFETY: `color` is a live NSColor; named system colors are compared only on the main thread.
+    unsafe {
+        let candidates: [id; 4] = [
+            msg_send![class!(NSColor), labelColor],
+            msg_send![class!(NSColor), controlTextColor],
+            msg_send![class!(NSColor), textColor],
+            msg_send![class!(NSColor), blackColor],
+        ];
+        for candidate in candidates {
+            if candidate != nil {
+                let equal: BOOL = msg_send![color, isEqual: candidate];
+                if equal == YES {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Gives a label or text area with a background fill a readable text color,
+/// unless its text color was already changed from AppKit's default.
 unsafe fn apply_contrasting_label_text(view: id, surface: Color) {
     // SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSTextField.
     unsafe {
@@ -2721,14 +2748,8 @@ unsafe fn apply_contrasting_label_text(view: id, surface: Color) {
             return;
         }
         let current: id = msg_send![target, textColor];
-        if current != nil {
-            let label: id = msg_send![class!(NSColor), labelColor];
-            let control: id = msg_send![class!(NSColor), controlTextColor];
-            let is_default_label: BOOL = msg_send![current, isEqual: label];
-            let is_default_control: BOOL = msg_send![current, isEqual: control];
-            if is_default_label != YES && is_default_control != YES {
-                return;
-            }
+        if current != nil && !is_default_appkit_text_color(current) {
+            return;
         }
         let text: id = if contrasting_text_is_white(surface) {
             msg_send![class!(NSColor), whiteColor]
@@ -7238,6 +7259,23 @@ unsafe fn ns_date_from_iso(iso_date: &str) -> id {
     }
 }
 
+/// NSDatePicker's on-screen fields follow the picker locale's short date,
+/// not `NSFormatter` (`setFormatter:` changes `stringValue` only). A US
+/// locale space-pads single-digit fields ("3/ 6/2026"). `en_CA` uses a
+/// zero-padded ISO `yyyy-MM-dd`, which matches the DatePicker contract
+/// (B-1621 / X6).
+unsafe fn apply_date_picker_display_formatter(picker: id) {
+    // SAFETY: The caller keeps AppKit work on the main thread; the picker and locale string are live, and setLocale: is the NSDatePicker API.
+    unsafe {
+        let ident = make_nsstring("en_CA");
+        let locale: id = msg_send![class!(NSLocale), localeWithLocaleIdentifier: ident];
+        release_object(ident);
+        if locale != nil {
+            let _: () = msg_send![picker, setLocale: locale];
+        }
+    }
+}
+
 unsafe fn apply_date_value(picker: id, iso_date: &str) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe {
@@ -10597,6 +10635,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 // so show only the date fields, like the Win32 DTP and the GTK
                 // and Web pickers, instead of AppKit's default date-and-time.
                 let _: () = msg_send![picker, setDatePickerElements: NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY];
+                apply_date_picker_display_formatter(picker);
                 if let Some(iso_date) = &spec.date_value {
                     apply_date_value(picker, iso_date);
                 }
