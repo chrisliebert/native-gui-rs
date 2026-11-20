@@ -103,6 +103,17 @@ public sealed class Grabber : IDisposable {
 }
 
 public static class GridBench {
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    // Physical pixels everywhere: without this, Windows scales the harness's
+    // coordinates and screen reads on a display above 100%.
+    public static string MakeDpiAware() {
+        try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return "process per-monitor v2"; } catch { }
+        try { if (SetThreadDpiAwarenessContext(new IntPtr(-4)) != IntPtr.Zero) return "thread per-monitor v2"; } catch { }
+        return "unaware";
+    }
+    public static uint WindowDpi(IntPtr h) { try { return GetDpiForWindow(h); } catch { return 0; } }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
@@ -359,6 +370,7 @@ public static class Backdrop {
         IntPtr handle = IntPtr.Zero;
         var ready = new ManualResetEvent(false);
         var t = new Thread(() => {
+            GridBench.MakeDpiAware();
             form = new System.Windows.Forms.Form();
             form.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
             form.BackColor = System.Drawing.Color.White;

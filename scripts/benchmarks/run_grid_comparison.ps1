@@ -40,7 +40,7 @@
 
 [CmdletBinding()]
 param(
-    [int[]]$Rows = @(500, 5000),
+    [string[]]$Rows = @('500', '5000'),
     [int]$LaunchRuns = 31,
     [int]$Warmup = 3,
     [int]$Sessions = 5,
@@ -53,6 +53,9 @@ param(
     [string[]]$Frameworks = @()
 )
 $ErrorActionPreference = 'Stop'
+# `powershell -File` passes "500,5000" as one string, so split lists here.
+$Rows = [int[]]@($Rows | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
+$Frameworks = @($Frameworks | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $fileSuffix = if ($Label) { '-' + $Label } else { '' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
@@ -60,6 +63,7 @@ Set-Location $root
 
 Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'GridBench.cs'))) -ReferencedAssemblies System.Windows.Forms, System.Drawing
 
+$dpiMode = [GridBench]::MakeDpiAware()
 $expectedDigest = @{ 500 = '63ed9964'; 5000 = 'b1ba2dec' }
 
 $apps = @(
@@ -75,6 +79,7 @@ $apps = @(
         note = 'GPUI 0.2.2 uniform_list (virtualized), DirectX 11 renderer' }
 )
 if ($Frameworks.Count -gt 0) { $apps = @($apps | Where-Object { $Frameworks -contains $_.name }) }
+if ($apps.Count -eq 0) { throw "no frameworks selected (got: $($Frameworks -join ', '))" }
 
 function Get-Percentile { param([double[]]$Sorted, [double]$Fraction)
     if ($Sorted.Count -eq 1) { return $Sorted[0] }
@@ -147,7 +152,11 @@ $jankMs = 1.5 * $frameMs
 $shotDir = Join-Path $root (Join-Path $OutputDir ('grid-screens\' + $(if ($Label) { $Label } else { 'x64' })))
 if (-not $SkipScreenshots) { New-Item -ItemType Directory -Force -Path $shotDir | Out-Null }
 
-$null = [Backdrop]::Show()
+$backdrop = [Backdrop]::Show()
+$displayDpi = [int][GridBench]::WindowDpi($backdrop)
+$hostSpecs | Add-Member -NotePropertyName display_scale_percent -NotePropertyValue ([int][Math]::Round($displayDpi * 100.0 / 96)) -Force
+$hostSpecs | Add-Member -NotePropertyName harness_dpi_awareness -NotePropertyValue $dpiMode -Force
+Write-Host ("display {0} dpi ({1}%), harness {2}" -f $displayDpi, $hostSpecs.display_scale_percent, $dpiMode)
 Start-Sleep -Milliseconds 500
 $cells = @{}
 try {
