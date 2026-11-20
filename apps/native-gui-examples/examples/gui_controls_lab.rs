@@ -392,6 +392,12 @@ impl<B: Backend> App<B> for ControlsLabApp {
         let _ = ui.set_text(ids.status, &self.lab.status_line());
         self.last_layout_size = Some((960, 680));
         relayout(ui, &ids, 960, 680);
+        // set_selected_index scrolls the entry list so Button is visible,
+        // which hid Window/Container/Separator and could clip the first
+        // remaining row (X19). Start both lists at row 0; the Button
+        // selection and preview stay in place.
+        let _ = ui.scroll_to_row(ids.entries, 0);
+        let _ = ui.scroll_to_row(ids.categories, 0);
         let window = ids.window;
         self.ids = Some(ids);
         Ok(window)
