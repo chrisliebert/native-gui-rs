@@ -17848,10 +17848,14 @@ impl Win32Backend {
                 }
                 #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput if notification_code == EN_CHANGE => {
-                    Some(UiEvent::TextChanged {
-                        widget_id,
-                        text: window_text(source_hwnd),
-                    })
+                    if !GetPropW(source_hwnd, w!("NATIVE_GUI_IGNORE_EN_CHANGE")).0.is_null() {
+                        None
+                    } else {
+                        Some(UiEvent::TextChanged {
+                            widget_id,
+                            text: window_text(source_hwnd),
+                        })
+                    }
                 }
                 #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea if notification_code == EN_CHANGE => {
@@ -18939,7 +18943,7 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
     const EM_SETSEL: u32 = 0x00B1;
     const EM_SCROLLCARET: u32 = 0x00B7;
-    // SAFETY: hwnd is the live edit being resized on the UI thread; SetFocus/EM_SETSEL/EM_SCROLLCARET take no borrowed pointers, and the previous focus HWND is restored before returning.
+    // SAFETY: hwnd is the live edit being resized on the UI thread; SetWindowTextW/SetFocus/EM_SETSEL/EM_SCROLLCARET take no borrowed pointers, the ignore-change property is a presence marker, and the previous focus HWND is restored before returning.
     unsafe {
         if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
             return;
@@ -18949,8 +18953,20 @@ unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
         }
         // Unfocused single-line edits ignore EM_SCROLLCARET, and
         // SetWindowTextW of identical text is a no-op, so shrink would
-        // leave the tail in view (B-1623). Briefly focus the field so
-        // EM_SCROLLCARET can run, then put focus back.
+        // leave the tail in view (B-1623). Clear and re-apply the text
+        // at the current width (with EN_CHANGE suppressed), then briefly
+        // focus so EM_SCROLLCARET can run, and restore the previous focus.
+        let text = window_text(hwnd);
+        let empty_w = to_wide("");
+        let text_w = to_wide(&text);
+        let _ = SetPropW(
+            hwnd,
+            w!("NATIVE_GUI_IGNORE_EN_CHANGE"),
+            Some(HANDLE(1 as *mut core::ffi::c_void)),
+        );
+        let _ = SetWindowTextW(hwnd, PCWSTR(empty_w.as_ptr()));
+        let _ = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()));
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IGNORE_EN_CHANGE"));
         let previous = GetFocus();
         let _ = SetFocus(Some(hwnd));
         let _ = SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
