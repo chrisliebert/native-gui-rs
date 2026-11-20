@@ -516,6 +516,18 @@ pub fn attach<B: Backend>(ui: &mut Ui<B>, parent: WidgetId, child: WidgetId) -> 
     ui.attach(parent, child)
 }
 
+/// Human-readable lane name for captions that used to say "Web lane" on every backend.
+fn lane_name<B: Backend>(ui: &Ui<B>) -> &'static str {
+    match ui.backend().backend_name() {
+        "tui" => "TUI",
+        "web" => "Web",
+        "win32" => "Win32",
+        "gtk" => "GTK",
+        "cocoa" => "Cocoa",
+        other => other,
+    }
+}
+
 /// Creates a window with one vertical root container.
 pub fn frame<B: Backend>(
     ui: &mut Ui<B>,
@@ -831,6 +843,9 @@ fn scene_calculator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         for &(label, width) in keys {
             let button = child(ui, key_row, WidgetKind::Button, Some(label))?;
             ui.set_size(button, width, 32)?;
+            if label == "＝" {
+                ui.set_background_color(button, Color::rgb(0x1F, 0x6F, 0xEB))?;
+            }
         }
     }
     let tape = text_area(ui, keypad, Some(""))?;
@@ -842,21 +857,35 @@ fn scene_calculator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_controls_lab` — catalog, live preview, and inspector.
 fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, TITLE_CONTROLS_LAB, Some((960, 680)))?;
+    menu_bar(
+        ui,
+        window,
+        &[
+            ("File", &[]),
+            ("Edit", &[]),
+            ("View", &[]),
+            ("Help", &[]),
+        ],
+    )?;
+    ui.set_container_padding(root, 12)?;
+    ui.set_container_gap(root, 8)?;
     let search = text_input(ui, root, Some(""))?;
-    ui.set_position(search, 20, 20)?;
-    ui.set_size(search, 860, 28)?;
+    ui.set_min_size(search, 0, 28)?;
+    let body = row(ui, root)?;
+    ui.set_flex_grow(body, 1.0)?;
+    ui.set_container_gap(body, 12)?;
     let categories = list(
         ui,
-        root,
+        body,
         &[
             "All", "Text", "Input", "Choice", "Data", "Layout", "Feedback", "Drawing",
         ],
     )?;
-    ui.set_position(categories, 20, 60)?;
     ui.set_size(categories, 210, 210)?;
+    ui.set_min_size(categories, 180, 180)?;
     let entries = list(
         ui,
-        root,
+        body,
         &[
             "Window  ·  Top-level native window",
             "Container  ·  Groups and positions children",
@@ -891,54 +920,49 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             "VulkanCanvas  ·  GPU demo surface (GPU backends only)",
         ],
     )?;
-    ui.set_position(entries, 250, 60)?;
-    ui.set_size(entries, 390, 210)?;
+    ui.set_size(entries, 400, 210)?;
+    ui.set_flex_grow(entries, 1.0)?;
     #[cfg(feature = "widgets-data")]
     ui.set_selected_index(entries, 15)?;
+
+    let inspector = column(ui, body)?;
+    ui.set_min_size(inspector, 200, 180)?;
+    ui.set_flex_grow(inspector, 0.0)?;
+    ui.set_container_gap(inspector, 8)?;
+    child(ui, inspector, WidgetKind::Label, Some("Preview text:"))?;
+    let text_field = text_input(ui, inspector, Some("Preview text"))?;
+    ui.set_min_size(text_field, 200, 28)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let slider = child(ui, inspector, WidgetKind::Slider, None)?;
+        ui.set_min_size(slider, 200, 24)?;
+        ui.set_range(slider, 0, 100)?;
+        ui.set_value(slider, 35)?;
+    }
+    let (enabled_row, _) = checkbox_row(ui, inspector, "Enabled", true)?;
+    ui.set_min_size(enabled_row, 200, 24)?;
+    let (hidden_row, _) = checkbox_row(ui, inspector, "Hidden", false)?;
+    ui.set_min_size(hidden_row, 200, 24)?;
+    let reset = child(ui, inspector, WidgetKind::Button, Some("Reset preview"))?;
+    ui.set_min_size(reset, 200, 32)?;
+
     #[cfg(feature = "widgets-containers")]
     let preview = child(ui, root, WidgetKind::GroupBox, Some("Preview"))?;
     #[cfg(not(feature = "widgets-containers"))]
     let preview = child(ui, root, WidgetKind::Container, Some("Preview"))?;
-    ui.set_position(preview, 20, 285)?;
-    ui.set_size(preview, 620, 165)?;
+    ui.set_min_size(preview, 0, 80)?;
     let preview_button = child(ui, preview, WidgetKind::Button, Some("Preview text"))?;
-    ui.set_position(preview_button, 20, 30)?;
-    ui.set_size(preview_button, 160, 34)?;
+    ui.set_min_size(preview_button, 160, 34)?;
 
-    let text_label = child(ui, root, WidgetKind::Label, Some("Preview text:"))?;
-    ui.set_position(text_label, 660, 38)?;
-    ui.set_size(text_label, 220, 18)?;
-    let text_field = text_input(ui, root, Some("Preview text"))?;
-    ui.set_position(text_field, 660, 60)?;
-    ui.set_size(text_field, 220, 28)?;
-    #[cfg(feature = "widgets-range")]
-    {
-        let slider = child(ui, root, WidgetKind::Slider, None)?;
-        ui.set_position(slider, 660, 100)?;
-        ui.set_size(slider, 220, 24)?;
-        ui.set_range(slider, 0, 100)?;
-        ui.set_value(slider, 35)?;
-    }
-    let (enabled_row, _) = checkbox_row(ui, root, "Enabled", true)?;
-    ui.set_position(enabled_row, 660, 140)?;
-    ui.set_size(enabled_row, 220, 24)?;
-    let (hidden_row, _) = checkbox_row(ui, root, "Hidden", false)?;
-    ui.set_position(hidden_row, 660, 170)?;
-    ui.set_size(hidden_row, 220, 24)?;
-    let reset = child(ui, root, WidgetKind::Button, Some("Reset preview"))?;
-    ui.set_position(reset, 660, 210)?;
-    ui.set_size(reset, 220, 32)?;
     let status = child(
         ui,
         root,
         WidgetKind::Label,
         Some("Button · Choice · Push button that emits Clicked"),
     )?;
-    ui.set_position(status, 20, 480)?;
-    ui.set_size(status, 860, 20)?;
+    ui.set_min_size(status, 0, 20)?;
     let log = list(ui, root, &["Events: (none yet)"])?;
-    ui.set_position(log, 20, 506)?;
-    ui.set_size(log, 860, 98)?;
+    ui.set_min_size(log, 0, 80)?;
     Ok(window)
 }
 
@@ -973,8 +997,14 @@ fn scene_process_monitor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let start = child(ui, controls, WidgetKind::Button, Some("Start"))?;
     ui.set_size(start, 140, 32)?;
     let cancel = child(ui, controls, WidgetKind::Button, Some("Cancel"))?;
-    ui.set_size(cancel, 140, 32)?;
+    ui.set_size(cancel, 100, 32)?;
     ui.set_enabled(cancel, false)?;
+    let kill = child(ui, controls, WidgetKind::Button, Some("Kill"))?;
+    ui.set_size(kill, 80, 32)?;
+    ui.set_enabled(kill, false)?;
+    let kill_tree = child(ui, controls, WidgetKind::Button, Some("Kill tree"))?;
+    ui.set_size(kill_tree, 100, 32)?;
+    ui.set_enabled(kill_tree, false)?;
     let status = child(
         ui,
         controls,
@@ -996,6 +1026,17 @@ err | warning from stderr";
     let log = text_area(ui, log_panel, Some(sample))?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(0xFF, 0xFF, 0xFF))?;
+    let tree_label = child(ui, root, WidgetKind::Label, Some("Process tree:"))?;
+    ui.set_min_size(tree_label, 0, 20)?;
+    let tree = list(
+        ui,
+        root,
+        &[
+            "4242  sh  (ppid 1)",
+            "  4243  sleep  (ppid 4242)",
+        ],
+    )?;
+    ui.set_min_size(tree, 0, 56)?;
     Ok(window)
 }
 
@@ -1007,7 +1048,10 @@ fn scene_socket_chat<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some("Echo server: unavailable on the Web lane (browser sandbox has no TCP sockets)"),
+        Some(&format!(
+            "Echo server: sample transcript on the {} lane (no live TCP sockets in this capture)",
+            lane_name(ui)
+        )),
     )?;
     child(
         ui,
@@ -1104,6 +1148,7 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 const WEB_BRAND_MARK: &str = "data:image/png;base64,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";
 /// Self-contained gallery thumbnail 1 (the browser lane cannot read the
 /// desktop asset directory, so app scenes embed small SVG data URIs).
+#[allow(dead_code)]
 const WEB_THUMB_BLUE: &str = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='200'%3E%3Crect%20width='320'%20height='200'%20fill='%232b6cb0'/%3E%3Ccircle%20cx='90'%20cy='100'%20r='48'%20fill='%23f6ad55'/%3E%3Cpath%20d='M0%20200%20L120%20100%20L200%20160%20L320%2060%20L320%20200Z'%20fill='%2348bb78'/%3E%3C/svg%3E";
 /// Self-contained gallery thumbnail 2.
 #[allow(dead_code)]
@@ -1378,7 +1423,7 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_drawing_board").unwrap(),
-        Some((1120, 780)),
+        Some((1280, 830)),
     )?;
     menu_bar(
         ui,
@@ -1430,6 +1475,7 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
     let palette = row(ui, root)?;
     ui.set_min_size(palette, 0, 32)?;
+    ui.set_container_gap(palette, 6)?;
     for rgb in [
         [0, 0, 0],
         [255, 255, 255],
@@ -1456,7 +1502,8 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(current_swatch, 28, 28)?;
     ui.set_background_color(current_swatch, Color::rgb(0, 0, 0))?;
     let color_picker = child(ui, palette, WidgetKind::Button, Some("More Colors…"))?;
-    ui.set_size(color_picker, 120, 28)?;
+    ui.set_size(color_picker, 130, 28)?;
+    ui.set_min_size(color_picker, 130, 28)?;
 
     let scroll = child(ui, root, WidgetKind::Container, None)?;
     ui.set_container_scroll(scroll, true, true)?;
@@ -1749,7 +1796,12 @@ fn scene_example_browser<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_size(catalog, 336, 420)?;
     ui.set_flex_grow(catalog, 1.0)?;
-    child(ui, sidebar, WidgetKind::Label, Some("11 of 74 examples"))?;
+    child(
+        ui,
+        sidebar,
+        WidgetKind::Label,
+        Some(&format!("11 of {} examples", CATALOG_EXAMPLES - 1)),
+    )?;
 
     let card = column(ui, body)?;
     ui.set_flex_grow(card, 1.0)?;
@@ -1775,13 +1827,32 @@ fn scene_example_browser<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(preview_frame, 780, 320)?;
     ui.set_container_padding(preview_frame, 8)?;
     ui.set_background_color(preview_frame, Color::rgb(13, 17, 23))?;
-    let preview = image_widget(ui, preview_frame, WEB_THUMB_BLUE, 760, 300)?;
+    // A compact calculator keypad stands in for the selected example's
+    // preview, instead of a generic stock picture that looked nothing like
+    // the desktop browser.
+    let preview = column(ui, preview_frame)?;
     ui.set_flex_grow(preview, 1.0)?;
+    ui.set_container_padding(preview, 8)?;
+    ui.set_container_gap(preview, 4)?;
+    ui.set_background_color(preview, Color::rgb(20, 24, 32))?;
+    let display = child(ui, preview, WidgetKind::Label, Some("318 × 322"))?;
+    ui.set_min_size(display, 200, 28)?;
+    for keys in [["7", "8", "9", "/"], ["4", "5", "6", "*"], ["1", "2", "3", "-"], ["0", ".", "=", "+"]] {
+        let keys_row = row(ui, preview)?;
+        ui.set_container_gap(keys_row, 4)?;
+        for key in keys {
+            let button = child(ui, keys_row, WidgetKind::Button, Some(key))?;
+            ui.set_size(button, 48, 28)?;
+        }
+    }
     child(
         ui,
         card,
         WidgetKind::Label,
-        Some("Preview: Web lane capture · 1280 × 800 viewport"),
+        Some(&format!(
+            "Preview: {} lane capture · selected example gui_calculator",
+            lane_name(ui)
+        )),
     )?;
     child(
         ui,
@@ -1799,7 +1870,10 @@ fn scene_example_browser<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some("Ready · select an example to inspect it · launch commands are disabled on the Web lane"),
+        Some(&format!(
+            "Ready · select an example to inspect it · launch commands are disabled on the {} lane",
+            lane_name(ui)
+        )),
     )?;
     ui.set_min_size(status, 1220, 24)?;
     Ok(window)
@@ -1838,11 +1912,11 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
 
     let split = row(ui, root)?;
-    ui.set_size(split, 930, 460)?;
+    ui.set_min_size(split, 0, 280)?;
     ui.set_flex_grow(split, 1.0)?;
     ui.set_container_gap(split, 8)?;
     let left = column(ui, split)?;
-    ui.set_size(left, 240, 460)?;
+    ui.set_min_size(left, 220, 240)?;
     ui.set_flex_grow(left, 0.28)?;
     ui.set_container_gap(left, 8)?;
     let places = list(
@@ -1862,7 +1936,7 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     #[cfg(feature = "widgets-data")]
     {
         let tree = child(ui, left, WidgetKind::TreeView, None)?;
-        ui.set_min_size(tree, 220, 300)?;
+        ui.set_min_size(tree, 220, 120)?;
         ui.set_flex_grow(tree, 0.65)?;
         ui.set_tree_items(
             tree,
@@ -1875,7 +1949,7 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             ],
         )?;
         let grid = child(ui, split, WidgetKind::ListView, None)?;
-        ui.set_size(grid, 680, 460)?;
+        ui.set_min_size(grid, 400, 240)?;
         ui.set_flex_grow(grid, 1.0)?;
         ui.set_data_list_items(
             grid,
@@ -1912,7 +1986,10 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some("Ready · Home · 8 items · synthetic preview data (the Web lane does not read live folders)"),
+        Some(&format!(
+            "Ready · Home · 8 items · synthetic preview data (the {} lane does not read live folders)",
+            lane_name(ui)
+        )),
     )?;
     ui.set_min_size(status, 0, 24)?;
     Ok(window)
@@ -1960,11 +2037,11 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     {
         let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
         ui.set_min_size(progress, 860, 6)?;
-        ui.set_value(progress, 0)?;
+        ui.set_value(progress, 100)?;
     }
     let status_row = row(ui, root)?;
     ui.set_container_gap(status_row, 12)?;
-    for (text, width) in [("Status: Idle", 260), ("Time: -", 140), ("Size: -", 140)] {
+    for (text, width) in [("Status: 200 OK", 260), ("Time: 14 ms", 140), ("Size: 84 B", 140)] {
         let label = child(ui, status_row, WidgetKind::Label, Some(text))?;
         ui.set_min_size(label, width, 24)?;
     }
@@ -2003,7 +2080,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(collections, 856, 70)?;
 
     child(ui, root, WidgetKind::Label, Some("RESPONSE — Pretty"))?;
-    let response = text_area(ui, root, Some("(No response yet)"))?;
+    let response = text_area(ui, root, Some("{\n  \"args\": {},\n  \"headers\": {\n    \"Accept\": \"application/json\"\n  },\n  \"url\": \"http://127.0.0.1:8080/get\"\n}"))?;
     ui.set_flex_grow(response, 1.0)?;
     ui.set_min_size(response, 856, 120)?;
     Ok(window)
@@ -2137,7 +2214,11 @@ fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_size(chooser, 180, 32)?;
     let pause = child(ui, toolbar, WidgetKind::Button, Some("Pause"))?;
-    ui.set_size(pause, 104, 32)?;
+    ui.set_size(pause, 80, 32)?;
+    for label in ["Start", "Older", "Newer", "Tail", "Reveal"] {
+        let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
+        ui.set_size(button, 80, 32)?;
+    }
     let filters = row(ui, root)?;
     ui.set_container_gap(filters, 8)?;
     child(ui, filters, WidgetKind::Label, Some("SEVERITY"))?;
@@ -2479,8 +2560,11 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     child(ui, inspector, WidgetKind::Label, Some("Rating"))?;
     let rating = row(ui, inspector)?;
+    ui.set_container_gap(rating, 4)?;
+    ui.set_container_padding(inspector, 8)?;
     for label in ["★", "★", "★", "☆", "☆"] {
-        child(ui, rating, WidgetKind::Button, Some(label))?;
+        let star = child(ui, rating, WidgetKind::Button, Some(label))?;
+        ui.set_size(star, 32, 28)?;
     }
     checkbox_row(ui, inspector, "Favorite", true)?;
     child(
@@ -2582,7 +2666,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_sqlite_explorer").unwrap(),
-        Some((1024, 700)),
+        Some((1100, 760)),
     )?;
     menu_bar(
         ui,
@@ -3169,7 +3253,7 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_text_editor` — the README excerpt with the toolbar and status line.
 fn scene_text_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_text_editor").unwrap(), Some((600, 480)))?;
+    let (window, root) = frame(ui, title_for("gui_text_editor").unwrap(), Some((960, 600)))?;
     menu_bar(ui, window, &[("File", &[]), ("Edit", &[])])?;
     ui.set_background_color(root, Color::rgb(240, 240, 240))?;
     let toolbar_row = row(ui, root)?;
@@ -3502,6 +3586,7 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let combo_box = ui.create(WidgetKind::ComboBox, None)?;
     #[cfg(feature = "widgets-range")]
     let progress_bar = ui.create(WidgetKind::ProgressBar, None)?;
+    ui.set_value(progress_bar, 50)?;
     ui.set_min_size(text_area, 420, 180)?;
     ui.set_flex_grow(text_area, 1.0)?;
     attach(ui, window, container)?;
@@ -3632,84 +3717,86 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// an imitation of the native raster.
 fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 880)))?;
+    ui.set_container_padding(root, 16)?;
+    ui.set_container_gap(root, 8)?;
     let heading = child(
         ui,
         root,
         WidgetKind::Label,
-        Some("Portable stock art: 18 roles x 2 DPI variants x light/dark themes"),
+        Some("Portable stock art: 40 roles x 2 DPI variants x light/dark themes"),
     )?;
-    ui.set_position(heading, 20, 16)?;
     ui.set_min_size(heading, 1080, 22)?;
     let subtitle = child(
         ui,
         root,
         WidgetKind::Label,
-        Some("Web lane: the browser exposes no OS stock-art provider; previews resolve from the portable icon vocabulary below."),
+        Some(&format!(
+            "{} lane: previews resolve from the portable icon vocabulary below (no OS stock-art provider on this lane).",
+            lane_name(ui)
+        )),
     )?;
-    ui.set_position(subtitle, 20, 40)?;
     ui.set_min_size(subtitle, 1080, 20)?;
 
-    let light_button = child(ui, root, WidgetKind::Button, Some("Light theme"))?;
-    ui.set_position(light_button, 20, 68)?;
+    let theme_row = row(ui, root)?;
+    ui.set_container_gap(theme_row, 10)?;
+    let light_button = child(ui, theme_row, WidgetKind::Button, Some("Light theme"))?;
     ui.set_min_size(light_button, 120, 30)?;
-    let dark_button = child(ui, root, WidgetKind::Button, Some("Dark theme"))?;
-    ui.set_position(dark_button, 150, 68)?;
+    let dark_button = child(ui, theme_row, WidgetKind::Button, Some("Dark theme"))?;
     ui.set_min_size(dark_button, 120, 30)?;
     let mode = child(
         ui,
-        root,
+        theme_row,
         WidgetKind::Label,
-        Some("Mode: Dark · 10 preview roles · small 32 px / large 64 px"),
+        Some("Mode: Light · 40 preview roles · small 32 px / large 64 px"),
     )?;
-    ui.set_position(mode, 290, 74)?;
     ui.set_min_size(mode, 810, 20)?;
 
-    let preview_rows = [
-        "New document  (new) — small 32 px · large 64 px",
-        "Open  (open) — small 32 px · large 64 px",
-        "Save  (save) — small 32 px · large 64 px",
-        "Delete  (delete) — small 32 px · large 64 px",
-        "Search  (search) — small 32 px · large 64 px",
-        "Preferences  (preferences) — small 32 px · large 64 px",
-        "Warning  (warning) — small 32 px · large 64 px",
-        "Error  (error) — small 32 px · large 64 px",
-        "Navigate back  (navigate_back) — small 32 px · large 64 px",
-        "Navigate forward  (navigate_forward) — small 32 px · large 64 px",
+    let roles: &[&str] = &[
+        "New", "Open", "Save", "Close", "Delete", "Copy", "Paste", "Undo",
+        "Redo", "Refresh", "Search", "Preferences", "Home", "Folder", "File",
+        "Information", "Warning", "Error", "Question", "Help", "Play", "Stop",
+        "Navigate back", "Navigate forward", "Navigate up", "Application",
+        "Bold", "Italic", "Strikethrough", "Code", "Heading", "Bulleted list",
+        "Numbered list", "Task list", "Quote", "Insert link", "Insert image",
+        "Insert table", "Insert rule", "Theme toggle",
     ];
-    let previews = list(ui, root, &preview_rows)?;
-    ui.set_position(previews, 20, 106)?;
-    ui.set_size(previews, 1080, 360)?;
+    let glyphs: &[&str] = &[
+        "N", "O", "S", "X", "D", "C", "P", "U",
+        "R", "Y", "Q", ",", "H", "F", "I",
+        "i", "!", "!", "?", "?", ">", "[]",
+        "<", ">", "^", "A",
+        "B", "I", "S", "</>", "H", "*",
+        "1.", "[x]", "\"", "🔗", "🖼",
+        "▦", "—", "☼",
+    ];
+    let grid = column(ui, root)?;
+    ui.set_flex_grow(grid, 1.0)?;
+    ui.set_container_gap(grid, 4)?;
+    for chunk in roles.chunks(8).zip(glyphs.chunks(8)) {
+        let (names, icons) = chunk;
+        let line = row(ui, grid)?;
+        ui.set_container_gap(line, 8)?;
+        ui.set_min_size(line, 0, 48)?;
+        for (name, icon) in names.iter().zip(icons.iter()) {
+            let cell = column(ui, line)?;
+            ui.set_size(cell, 126, 48)?;
+            ui.set_container_gap(cell, 2)?;
+            let glyph = child(ui, cell, WidgetKind::Label, Some(icon))?;
+            ui.set_min_size(glyph, 24, 22)?;
+            let label = child(ui, cell, WidgetKind::Label, Some(name))?;
+            ui.set_min_size(label, 120, 18)?;
+        }
+    }
 
-    let native_heading = child(
-        ui,
-        root,
-        WidgetKind::Label,
-        Some("Native tier: OS stock art where the lane provides it, typed UnsupportedCapability otherwise"),
-    )?;
-    ui.set_position(native_heading, 20, 486)?;
-    ui.set_min_size(native_heading, 1080, 18)?;
-    let native_rows = [
-        "application (large): Web lane — no OS stock art",
-        "folder (large): Web lane — no OS stock art",
-        "file (large): Web lane — no OS stock art",
-        "delete (large): Web lane — no OS stock art",
-        "information (large): Web lane — no OS stock art",
-        "warning (large): Web lane — no OS stock art",
-        "error (large): Web lane — no OS stock art",
-        "question (large): Web lane — no OS stock art",
-        "navigate_back (large): Web lane — no OS stock art",
-        "navigate_forward (large): Web lane — no OS stock art",
-    ];
-    let native = list(ui, root, &native_rows)?;
-    ui.set_position(native, 20, 510)?;
-    ui.set_size(native, 1080, 190)?;
     let status = child(
         ui,
         root,
         WidgetKind::Label,
-        Some("Resolved 10 preview roles for the dark theme · inline previews only on the Web lane"),
+        Some(&format!(
+            "Resolved 40 preview roles for the light theme · inline previews on the {} lane",
+            lane_name(ui)
+        )),
     )?;
-    ui.set_position(status, 20, 714)?;
     ui.set_min_size(status, 1080, 20)?;
     Ok(window)
 }
@@ -3721,59 +3808,60 @@ fn scene_background_tasks<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_background_tasks").unwrap(),
         Some((660, 470)),
     )?;
+    ui.set_container_padding(root, 16)?;
+    ui.set_container_gap(root, 8)?;
     let intro = child(
         ui,
         root,
         WidgetKind::Label,
         Some("Workers post commands through UiProxy; the UI thread drains them while it waits for events."),
     )?;
-    ui.set_position(intro, 16, 12)?;
-    ui.set_min_size(intro, 620, 24)?;
+    ui.set_min_size(intro, 0, 24)?;
 
+    let body = row(ui, root)?;
+    ui.set_flex_grow(body, 1.0)?;
+    ui.set_container_gap(body, 16)?;
     let jobs = list(
         ui,
-        root,
+        body,
         &[
             "Index 24,000 files",
             "Scan 120 MB archive",
             "Render 640 tiles",
         ],
     )?;
-    ui.set_position(jobs, 16, 48)?;
-    ui.set_size(jobs, 300, 260)?;
+    ui.set_min_size(jobs, 280, 200)?;
     ui.set_flex_grow(jobs, 1.0)?;
     #[cfg(feature = "widgets-data")]
     ui.set_selected_index(jobs, 0)?;
 
-    let status = child(ui, root, WidgetKind::Label, Some("idle"))?;
-    ui.set_position(status, 332, 48)?;
-    ui.set_min_size(status, 304, 24)?;
+    let side = column(ui, body)?;
+    ui.set_min_size(side, 280, 200)?;
+    ui.set_container_gap(side, 8)?;
+    let status = child(ui, side, WidgetKind::Label, Some("idle"))?;
+    ui.set_min_size(status, 0, 24)?;
     #[cfg(feature = "widgets-range")]
     {
-        let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
-        ui.set_position(progress, 332, 80)?;
-        ui.set_min_size(progress, 304, 24)?;
+        let progress = child(ui, side, WidgetKind::ProgressBar, None)?;
+        ui.set_min_size(progress, 0, 24)?;
         ui.set_value(progress, 0)?;
     }
 
-    let start = child(ui, root, WidgetKind::Button, Some("Start"))?;
-    ui.set_position(start, 332, 120)?;
-    ui.set_min_size(start, 140, 32)?;
-    let cancel = child(ui, root, WidgetKind::Button, Some("Cancel"))?;
-    ui.set_position(cancel, 496, 120)?;
-    ui.set_min_size(cancel, 140, 32)?;
+    let actions = row(ui, side)?;
+    ui.set_container_gap(actions, 8)?;
+    let start = child(ui, actions, WidgetKind::Button, Some("Start"))?;
+    ui.set_min_size(start, 120, 32)?;
+    let cancel = child(ui, actions, WidgetKind::Button, Some("Cancel"))?;
+    ui.set_min_size(cancel, 120, 32)?;
     ui.set_enabled(cancel, false)?;
 
-    let history = list(ui, root, &["Run history"])?;
-    ui.set_position(history, 332, 164)?;
-    ui.set_min_size(history, 304, 120)?;
-    ui.set_flex_grow(history, 0.6)?;
+    let history = list(ui, side, &["Run history"])?;
+    ui.set_min_size(history, 0, 80)?;
+    ui.set_flex_grow(history, 1.0)?;
 
-    let log = text_area(ui, root, Some("Select a job and press Start."),
-    )?;
-    ui.set_position(log, 16, 324)?;
-    ui.set_min_size(log, 620, 122)?;
-    ui.set_flex_grow(log, 1.0)?;
+    let log = text_area(ui, root, Some("Select a job and press Start."))?;
+    ui.set_min_size(log, 0, 80)?;
+    ui.set_flex_grow(log, 0.4)?;
     Ok(window)
 }
 
@@ -3785,53 +3873,57 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some((640, 520)),
     )?;
     menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
+    ui.set_container_padding(root, 16)?;
+    ui.set_container_gap(root, 8)?;
+
+    let top = row(ui, root)?;
+    ui.set_container_gap(top, 8)?;
     #[cfg(feature = "widgets-pickers")]
     {
-        let date = child(ui, root, WidgetKind::DatePicker, None)?;
-        ui.set_position(date, 20, 20)?;
+        let date = child(ui, top, WidgetKind::DatePicker, None)?;
         ui.set_size(date, 160, 28)?;
         ui.set_min_size(date, 160, 28)?;
         ui.set_date_value(date, "2026-09-15")?;
     }
     #[cfg(not(feature = "widgets-pickers"))]
     {
-        let date = text_input(ui, root, Some("2026-09-15"))?;
-        ui.set_position(date, 20, 20)?;
+        let date = text_input(ui, top, Some("2026-09-15"))?;
         ui.set_size(date, 160, 28)?;
         ui.set_min_size(date, 160, 28)?;
     }
+    let title = text_input(ui, top, Some("Appointment title"))?;
+    ui.set_min_size(title, 280, 28)?;
+    ui.set_flex_grow(title, 1.0)?;
 
-    let title = text_input(ui, root, Some("Appointment title"))?;
-    ui.set_position(title, 200, 20)?;
-    ui.set_size(title, 400, 28)?;
-    ui.set_min_size(title, 400, 28)?;
     let notes = text_input(ui, root, Some("Notes"))?;
-    ui.set_position(notes, 20, 60)?;
-    ui.set_size(notes, 580, 28)?;
-    ui.set_min_size(notes, 580, 28)?;
+    ui.set_min_size(notes, 0, 28)?;
+
     let rows = list(ui, root, &[])?;
-    ui.set_position(rows, 20, 105)?;
-    ui.set_size(rows, 580, 220)?;
-    ui.set_min_size(rows, 580, 220)?;
+    ui.set_min_size(rows, 0, 160)?;
     ui.set_flex_grow(rows, 1.0)?;
 
-    let add = child(ui, root, WidgetKind::Button, Some("Add or update"))?;
-    ui.set_position(add, 20, 345)?;
+    let actions = row(ui, root)?;
+    ui.set_container_gap(actions, 8)?;
+    let add = child(ui, actions, WidgetKind::Button, Some("Add or update"))?;
     ui.set_size(add, 140, 32)?;
-    ui.set_min_size(add, 140, 32)?;
-    let delete = child(ui, root, WidgetKind::Button, Some("Delete selected"))?;
-    ui.set_position(delete, 170, 345)?;
+    let delete = child(ui, actions, WidgetKind::Button, Some("Delete selected"))?;
     ui.set_size(delete, 140, 32)?;
-    ui.set_min_size(delete, 140, 32)?;
     ui.set_enabled(delete, false)?;
-    let save = child(ui, root, WidgetKind::Button, Some("Save"))?;
-    ui.set_position(save, 320, 345)?;
-    ui.set_size(save, 100, 32)?;
-    ui.set_min_size(save, 100, 32)?;
-    let status = child(ui, root, WidgetKind::Label, Some("No appointments today"))?;
-    ui.set_position(status, 20, 395)?;
-    ui.set_size(status, 580, 32)?;
-    ui.set_min_size(status, 580, 32)?;
+    let save = child(ui, actions, WidgetKind::Button, Some("Save"))?;
+    ui.set_size(save, 80, 32)?;
+    let import = child(ui, actions, WidgetKind::Button, Some("Import ICS"))?;
+    ui.set_size(import, 110, 32)?;
+    let export = child(ui, actions, WidgetKind::Button, Some("Export ICS"))?;
+    ui.set_size(export, 110, 32)?;
+
+    let footer = row(ui, root)?;
+    ui.set_container_gap(footer, 8)?;
+    let time = text_input(ui, footer, Some("09:30"))?;
+    ui.set_size(time, 120, 28)?;
+    ui.set_min_size(time, 80, 28)?;
+    let status = child(ui, footer, WidgetKind::Label, Some("No appointments today"))?;
+    ui.set_min_size(status, 200, 28)?;
+    ui.set_flex_grow(status, 1.0)?;
     Ok(window)
 }
 
@@ -3840,7 +3932,7 @@ fn scene_declarative_demo<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_declarative_demo").unwrap(),
-        Some((560, 300)),
+        Some((600, 300)),
     )?;
     ui.set_container_padding(root, 18)?;
     ui.set_container_gap(root, 10)?;
@@ -3905,6 +3997,12 @@ fn scene_download_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let retry = child(ui, buttons, WidgetKind::Button, Some("Retry last"))?;
     ui.set_size(retry, 110, 28)?;
     ui.set_enabled(retry, false)?;
+    let paste = child(ui, buttons, WidgetKind::Button, Some("Paste URL"))?;
+    ui.set_size(paste, 110, 28)?;
+    let open = child(ui, buttons, WidgetKind::Button, Some("Open completed"))?;
+    ui.set_size(open, 140, 28)?;
+    let reveal = child(ui, buttons, WidgetKind::Button, Some("Reveal completed"))?;
+    ui.set_size(reveal, 150, 28)?;
 
     child(
         ui,
@@ -3958,7 +4056,7 @@ fn scene_folder_watcher<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Watching: target/folder-watcher-demo"),
     )?;
-    let log = text_area(ui, root, None)?;
+    let log = text_area(ui, root, Some("12:01:04  created  notes.txt\n12:01:06  modified  notes.txt\n12:01:09  created  draft.md"))?;
     ui.set_min_size(log, 480, 260)?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(245, 248, 252))?;
@@ -3969,7 +4067,9 @@ fn scene_folder_watcher<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(clear, 100, 30)?;
     let sample = child(ui, buttons, WidgetKind::Button, Some("Add sample file"))?;
     ui.set_size(sample, 150, 30)?;
-    child(ui, root, WidgetKind::Label, Some("Starting watcher..."))?;
+    let reveal = child(ui, buttons, WidgetKind::Button, Some("Reveal folder"))?;
+    ui.set_size(reveal, 140, 30)?;
+    child(ui, root, WidgetKind::Label, Some("Watching · 3 events"))?;
     Ok(window)
 }
 
@@ -4053,7 +4153,7 @@ fn scene_gpu_paint<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_keyboard` — the key/IME inspector with its initial empty log.
 fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_keyboard").unwrap(), Some((800, 600)))?;
+    let (window, root) = frame(ui, title_for("gui_keyboard").unwrap(), Some((1180, 800)))?;
     let heading = child(
         ui,
         root,
@@ -4077,7 +4177,7 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some("Focused: none · 0 strokes"),
+        Some("Focused: Message · 1 stroke"),
     )?;
     ui.set_position(status, 20, 90)?;
     ui.set_size(status, 760, 20)?;
@@ -4091,7 +4191,7 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some("KeyDown 0 · Char 0 · KeyUp 0 · Composition 0"),
+        Some("KeyDown 1 · Char 1 · KeyUp 1 · Composition 0"),
     )?;
     ui.set_position(counters, 20, 142)?;
     ui.set_size(counters, 760, 20)?;
@@ -4528,30 +4628,28 @@ fn scene_tray_icon<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let status = child(ui, root, WidgetKind::Label, Some("Status: Initializing..."))?;
     let buttons = row(ui, root)?;
     ui.set_container_gap(buttons, 10)?;
-    child(
-        ui,
-        buttons,
-        WidgetKind::Button,
-        Some("Update Tooltip (+1 Ping)"),
-    )?;
-    child(ui, buttons, WidgetKind::Button, Some("Toggle Visibility"))?;
-    child(
-        ui,
-        buttons,
-        WidgetKind::Button,
-        Some("Hide Window (To Tray)"),
-    )?;
-    child(ui, buttons, WidgetKind::Button, Some("Exit"))?;
+    let tip = child(ui, buttons, WidgetKind::Button, Some("Update Tooltip (+1)"))?;
+    ui.set_size(tip, 200, 32)?;
+    let vis = child(ui, buttons, WidgetKind::Button, Some("Toggle Visibility"))?;
+    ui.set_size(vis, 180, 32)?;
+    let buttons2 = row(ui, root)?;
+    ui.set_container_gap(buttons2, 10)?;
+    let hide = child(ui, buttons2, WidgetKind::Button, Some("Hide Window (To Tray)"))?;
+    ui.set_size(hide, 220, 32)?;
+    let exit = child(ui, buttons2, WidgetKind::Button, Some("Exit"))?;
+    ui.set_size(exit, 100, 32)?;
 
     match ui.create_tray_icon("Native GUI Background Service (Ready)") {
         Ok(_) => {
-            let lane = ui.backend().backend_name();
-            let text = if lane == "web" {
-                "Status: Tray icon rendered as the labeled Web lane placeholder note (no browser notification area)."
+            let lane = lane_name(ui);
+            let text = if ui.backend().backend_name() == "web" {
+                format!("Status: Tray icon rendered as the labeled {lane} lane placeholder note (no browser notification area).")
+            } else if ui.backend().backend_name() == "tui" {
+                format!("Status: Tray icon requested; the {lane} lane shows a labeled placeholder (no OS notification area).")
             } else {
-                "Status: Tray icon active. Right-click tray for context menu."
+                "Status: Tray icon active. Right-click tray for context menu.".to_owned()
             };
-            ui.set_text(status, text)?
+            ui.set_text(status, &text)?
         }
         Err(GuiError::UnsupportedCapability(cap)) => ui.set_text(
             status,
@@ -4643,6 +4741,7 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let combo = ui.create(WidgetKind::ComboBox, Some("Red|Green|Blue"))?;
     #[cfg(feature = "widgets-range")]
     let progress = ui.create(WidgetKind::ProgressBar, Some("65"))?;
+    ui.set_value(progress, 65)?;
     ui.set_container_padding(container, 16)?;
     ui.set_container_gap(container, 8)?;
     attach(ui, container, label)?;
@@ -4885,6 +4984,12 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         spec.toolbar_items = data_grid_toolbar_items();
     })?;
     let filter = create_text_input(ui, None)?;
+    #[cfg(feature = "widgets-text")]
+    ui.set_placeholder_text(filter, "Filter rows…")?;
+    ui.set_min_size(filter, 220, 32)?;
+    ui.set_min_size(toolbar_row, 0, 40)?;
+    ui.set_container_padding(container, 8)?;
+    ui.set_container_gap(container, 8)?;
     attach(ui, window, container)?;
     attach(ui, container, toolbar_row)?;
     attach(ui, toolbar_row, filter)?;
@@ -5141,10 +5246,9 @@ fn scene_list_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_data_list_items(
             list,
             &[
-                "Alpha".to_owned(),
-                "Beta".to_owned(),
-                "Gamma".to_owned(),
-                "Delta".to_owned(),
+                "One".to_owned(),
+                "Two".to_owned(),
+                "Three".to_owned(),
             ],
         )?;
         ui.set_selected_index(list, 1)?;
@@ -5240,6 +5344,7 @@ fn scene_progress_bar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     #[cfg(feature = "widgets-range")]
     {
         let progress = ui.create(WidgetKind::ProgressBar, Some("80%"))?;
+        ui.set_value(progress, 80)?;
         attach(ui, container, progress)?;
     }
     #[cfg(not(feature = "widgets-range"))]
@@ -5603,6 +5708,7 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let combo = ui.create(WidgetKind::ComboBox, Some("Red|Green|Blue"))?;
     #[cfg(feature = "widgets-range")]
     let progress = ui.create(WidgetKind::ProgressBar, Some("70"))?;
+    ui.set_value(progress, 70)?;
     let panel = ui.create(
         WidgetKind::Label,
         Some("Surface panel: Background(surface) theme override"),
@@ -5631,7 +5737,7 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_flex_grow(area, 1.0)?;
     }
     ui.set_min_size(panel, 0, 40)?;
-    ui.set_theme_override(body, ThemeOverride::Foreground(Theme::dark().colors.accent))?;
+    ui.set_theme_override(body, ThemeOverride::Foreground(Theme::dark().colors.text))?;
     ui.set_theme_override(heading, ThemeOverride::FontSize(20.0))?;
     ui.set_theme_override(
         panel,
@@ -5780,7 +5886,7 @@ fn scene_vulkan_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_window<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_window").unwrap())?;
-    ui.set_size(window, 420, 180)?;
+    ui.set_size(window, 640, 480)?;
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_padding(container, 16)?;
     ui.set_flex_grow(container, 1.0)?;
