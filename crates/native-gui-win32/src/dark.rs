@@ -551,7 +551,7 @@ pub(crate) unsafe fn apply_list_header(
             ] {
                 let _ = SetPropW(list, name, Some(HANDLE((color.0 as usize + 1) as *mut _)));
             }
-            let _ = windows::Win32::UI::Shell::SetWindowSubclass(
+            let _ = crate::comctl::set_window_subclass(
                 list,
                 Some(header_paint_subclass),
                 HEADER_SUBCLASS_ID,
@@ -677,6 +677,6 @@ unsafe extern "system" fn header_paint_subclass(
                 }
             }
         }
-        windows::Win32::UI::Shell::DefSubclassProc(hwnd, msg, wparam, lparam)
+        crate::comctl::def_subclass_proc(hwnd, msg, wparam, lparam)
     }
 }
