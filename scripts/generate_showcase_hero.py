@@ -64,57 +64,69 @@ def load_font(size: int, bold: bool = False) -> ImageFont.ImageFont:
 COMPARISON_JSON = Path(__file__).resolve().parent.parent / "docs/benchmarks/comparison.json"
 
 
-def benchmark_badge_text(path: Path = COMPARISON_JSON) -> str:
-    """Badge numbers come from the measured native-gui row in comparison.json.
+ARM64_JSON = COMPARISON_JSON.with_name("comparison-arm64.json")
 
-    The badge used to hard-code "~16 MB RSS" and "~0.9 MB Binary", which drifted
-    from the published comparison. Values use MiB like docs/benchmarks/comparison.md.
-    """
+
+def _native_row(path: Path) -> dict | None:
+    if not path.exists():
+        return None
     rows = json.loads(path.read_text(encoding="utf-8-sig"))
-    row = next(r for r in rows if r.get("name") == "native-gui")
+    return next((r for r in rows if r.get("name") == "native-gui"), None)
+
+
+def _short_cpu(host: dict) -> str:
+    cpu = host["cpu"].replace("(R)", "").replace("(TM)", "")
+    for gen in ("12th Gen ", "13th Gen ", "14th Gen "):
+        cpu = cpu.replace(gen, "")
+    cpu = cpu.split(" - ")[0] + (" " + cpu.split(" - ")[1] if " - " in cpu else "")
+    return " ".join(cpu.replace("Intel Core", "Core").split())
+
+
+def benchmark_badge_text(path: Path = COMPARISON_JSON, arm_path: Path = ARM64_JSON) -> str:
+    """Badge numbers come from the measured native-gui rows in comparison.json
+    (x64) and comparison-arm64.json (ARM64), each labelled with its machine so
+    the card matches the README headline. Values use MiB like comparison.md.
+    """
     mib = 1024 * 1024
-    size = row["size"] / mib
-    ws = row["ws"]["working_set_bytes"] / mib
-    ttw = row["ttw"]["median_ms"]
-    ttw_text = f"{ttw:.1f}" if ttw < 100 else f"{ttw:.0f}"
-    return (
-        f"{size:.2f} MiB binary  ·  {ws:.1f} MiB working set  ·  "
-        f"{ttw_text} ms to first window  ·  Deterministic headless Mock"
-    )
+    parts = []
+    for label, p in (("x64", path), ("ARM64", arm_path)):
+        row = _native_row(p)
+        if not row:
+            continue
+        ttw = row["ttw"]["median_ms"]
+        ttw_text = f"{ttw:.1f}" if ttw < 100 else f"{ttw:.0f}"
+        parts.append(
+            f"{label}: {ttw_text} ms to first window, {row['ws']['working_set_bytes'] / mib:.1f} MiB working set, "
+            f"{row['size'] / mib:.2f} MiB exe"
+        )
+    return "   |   ".join(parts)
 
 
-def benchmark_fine_print(path: Path = COMPARISON_JSON) -> str | None:
-    """Two short spec lines (hardware, then OS) for the machine the badge numbers were measured on.
+def benchmark_fine_print(path: Path = COMPARISON_JSON, arm_path: Path = ARM64_JSON) -> str | None:
+    """One short spec line per machine the badge numbers were measured on.
 
     Built from the `host` object run_comparison.ps1 writes into each row, so
     the card never states a spec that was not read from the benchmark host.
     """
-    rows = json.loads(path.read_text(encoding="utf-8-sig"))
-    row = next(r for r in rows if r.get("name") == "native-gui")
-    host = row.get("host")
-    if not host:
+    lines = []
+    for label, p in (("x64", path), ("ARM64", arm_path)):
+        row = _native_row(p)
+        host = row.get("host") if row else None
+        if not host:
+            continue
+        ram = f"{round(host['ram_bytes'] / 1024**3)} GB"
+        if host.get("ram_type") and host.get("ram_mts"):
+            ram += f" {host['ram_type']}-{host['ram_mts']}"
+        os_name = host["os"].removeprefix("Microsoft ")
+        lines.append(
+            f"{label}: {_short_cpu(host)} ({host['cores']}C/{host['threads']}T)  ·  {ram}  ·  "
+            f"{os_name} {host['os_display_version']} build {host['os_build']}  ·  measured {host['run_date']}"
+        )
+    if not lines:
         return None
-    cpu = host["cpu"].replace("(R)", "").replace("(TM)", "")
-    cpu = cpu.replace("12th Gen ", "").replace("13th Gen ", "").replace("14th Gen ", "")
-    parts = [f"{' '.join(cpu.split())} ({host['cores']}C/{host['threads']}T)"]
-    ram = f"{round(host['ram_bytes'] / 1024**3)} GB"
-    if host.get("ram_type") and host.get("ram_mts"):
-        ram += f" {host['ram_type']}-{host['ram_mts']}"
-    parts.append(ram)
-    if host.get("gpu"):
-        parts.append(host["gpu"].replace("NVIDIA ", ""))
-    disk = host.get("os_disk")
-    if disk:
-        kind = "NVMe" if disk.get("bus") == "NVMe" else (disk.get("media") or disk.get("bus"))
-        model = disk["model"].removeprefix("NVMe ")
-        parts.append(f"OS drive {model} ({kind})")
-    parts.append(f"{host['os'].removeprefix('Microsoft ')} {host['os_display_version']} build {host['os_build']}")
-    if host.get("power_plan"):
-        parts.append(f"{host['power_plan']} power plan")
-    parts.append(f"measured {host['run_date']}")
-    hardware = parts[:4]
-    system = parts[4:]
-    return "Measured on " + "  ·  ".join(hardware) + "\n" + "  ·  ".join(system)
+    runs = _native_row(path)["ttw"]
+    lines[-1] += f"  ·  release builds, median of {runs['runs']} launches after {runs.get('warmup_runs')} warm-ups"
+    return "\n".join(lines)
 
 
 def build_hero_showcase(
@@ -202,7 +214,7 @@ def build_hero_showcase(
             "footer": "user32.dll / comctl32 · Segoe UI · Direct FFI",
         },
         {
-            "name": "macOS Sequoia",
+            "name": "macOS 27",
             "pill": "Cocoa / AppKit",
             "color": COLOR_PURPLE,
             "path": mac_path,

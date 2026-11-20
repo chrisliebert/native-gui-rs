@@ -10,7 +10,11 @@ the JSON; nothing is typed in by hand. Re-run after a new comparison run:
 
 Charts written (overwritten in place):
     release-executable-size.svg, process-memory-breakdown.svg,
-    startup-samples.svg, competitive-benchmark-matrix.svg
+    startup-samples.svg, competitive-benchmark-matrix.svg   (one run, --label)
+    comparison-time-to-first-window.svg, comparison-working-set.svg,
+    comparison-binary-size.svg, comparison-memory.svg       (x64 + ARM64 side
+    by side, read from comparison.json, comparison-arm64.json and both
+    comparison-webview*.json files; shown at the top of README.md)
 """
 
 from __future__ import annotations
@@ -35,12 +39,54 @@ OTHER = "#94a3b8"
 WEBVIEW = "#f59e0b"
 WIDTH = 840
 
-# Display order and labels for the rows in comparison*.json.
-ORDER = ["native-gui", "Tauri", "egui", "iced"]
-LABELS = {"native-gui": "native-gui", "Tauri": "Tauri 2", "egui": "egui (glow)", "iced": "iced (wgpu)"}
+# Frameworks come from the JSON rows; nothing below lists today's comparators.
+# A row may carry optional chart hints that run_comparison.ps1 (or a later
+# harness) can add without touching this script:
+#   "label":        display name (default: "<name> <major version>" read from "note")
+#   "chart_color":  bar colour for the x64 bar
+#   "chart_color_alt": bar colour for the ARM64 bar
+# Rows whose "runtime" names a webview/browser engine are drawn in amber and
+# get the "window shown, still blank" caveat.
+WEB_ENGINES = ("webview", "chromium", "webkit", "gecko")
+
+
+def is_web(r: dict) -> bool:
+    return any(k in (r.get("runtime") or "").lower() for k in WEB_ENGINES)
+
+
+def label_of(r: dict) -> str:
+    """Display label: explicit "label", else name plus the version/renderer in "note".
+
+    "eframe/egui 0.32 minimal app (glow renderer)" -> "egui (glow)";
+    "tauri 2 minimal app, ..." -> "Tauri 2"; unknown notes fall back to the name.
+    """
+    import re
+    if r.get("label"):
+        return r["label"]
+    name, note = r["name"], (r.get("note") or "")
+    if name == "native-gui":
+        return name
+    m = re.search(r"\(([\w-]+)", note)
+    if m and "minimal app" in note and not is_web(r):
+        return f"{name} ({m.group(1)})"
+    v = re.match(rf"(?i)(?:[\w-]+/)?{re.escape(name)} (\d+)\b", note)
+    if v and is_web(r):
+        return f"{name} {v.group(1)}"
+    return name
+
+
+def runtime_short(r: dict) -> str:
+    return (r.get("runtime") or "runtime").split(" (")[0].split("/")[0]
+
+
+def ordered(rows: list[dict]) -> list[dict]:
+    """native-gui first, then everything else in the order the JSON lists it."""
+    native = [r for r in rows if r.get("name") == "native-gui"]
+    return native + [r for r in rows if r.get("name") != "native-gui"]
 
 
 def load(label: str) -> tuple[list[dict], list[dict], str]:
+    """Rows, webview rows, and a source line naming every JSON file that was read."""
     suffix = f"-{label}" if label else ""
     rows_path = BENCH / f"comparison{suffix}.json"
     web_path = BENCH / f"comparison-webview{suffix}.json"
@@ -50,7 +96,10 @@ def load(label: str) -> tuple[list[dict], list[dict], str]:
         rows = [rows]
     if isinstance(web, dict):
         web = [web]
-    return rows, web, f"docs/benchmarks/{rows_path.name}"
+    sources = [f"docs/benchmarks/{rows_path.name}"]
+    if web:
+        sources.append(f"docs/benchmarks/{web_path.name}")
+    return rows, web, " + ".join(sources)
 
 
 def row(rows: list[dict], name: str) -> dict | None:
@@ -194,8 +243,9 @@ def footer(y, lines, source):
     out = []
     for i, line in enumerate(lines):
         out.append(text(24, y + 14 * i, line, 10.5, None, MUTED))
-    out.append(text(24, y + 14 * len(lines) + 2, f"Source: {source} (scripts/benchmarks/run_comparison.ps1). One machine, one run.", 10.5, None, MUTED))
-    return out, 14 * len(lines) + 10
+    out.append(text(24, y + 14 * len(lines) + 2, f"Source: {source}", 10.5, None, MUTED))
+    out.append(text(24, y + 14 * len(lines) + 16, "Written by scripts/benchmarks/run_comparison.ps1. One machine, one run.", 10.5, None, MUTED))
+    return out, 14 * len(lines) + 24
 
 
 def ratio(a: float, b: float) -> str:
@@ -205,14 +255,16 @@ def ratio(a: float, b: float) -> str:
 
 def build(label: str) -> dict[str, str]:
     rows, web, source = load(label)
+    rows_source = source.split(" + ")[0]  # size and matrix charts read no webview rows
     native = row(rows, "native-gui")
     host = native["host"]
     fp = fine_print_lines(host, native["ttw"]["runs"], native["ttw"].get("warmup_runs"))
     arch = host.get("os_arch") or host.get("arch")
     machine = "Windows 11 ARM64" if arch == "ARM64" else "Windows 11 x64"
     run_date = host["run_date"]
-    present = [row(rows, n) for n in ORDER if row(rows, n)]
-    electron = next((w for w in web if w.get("name") == "Electron" and w.get("ttw")), None)
+    present = [r for r in ordered(rows) if r.get("status", "measured") == "measured" and r.get("ttw")]
+    web_rows = [w for w in web if w.get("ttw") and w.get("ttw", {}).get("median_ms") is not None]
+    electron = web_rows[0] if web_rows else None  # per-run charts draw the first measured webview-package row
     charts: dict[str, str] = {}
     fp_desc = " ".join(fp)
 
@@ -221,13 +273,13 @@ def build(label: str) -> dict[str, str]:
     items = []
     for r in present:
         v = r["size"] / MIB
-        note = "baseline" if r is native else f"{ratio(v, base)} larger" + (" (excl. WebView2)" if r["name"] == "Tauri" else "")
-        items.append((LABELS[r["name"]], v, NATIVE if r is native else OTHER, note, r is native, None))
+        note = "baseline" if r is native else f"{ratio(v, base)} larger" + (f" (excl. {runtime_short(r)})" if is_web(r) else "")
+        items.append((label_of(r), v, NATIVE if r is native else OTHER, note, r is native, None))
     body = [text(24, 34, "Bare-window release executable size", 20, "700"),
             text(24, 54, f"{machine} | {run_date} | single release exe, not a full install", 13, None, MUTED)]
     panel, h = bar_panel(68, "RELEASE EXECUTABLE (lower is better)", "target/release exe only; runtime prerequisites such as WebView2 are not included", items, "MiB", lambda v: f"{v:.2f} MiB")
     body += panel
-    f, fh = footer(68 + h + 22, fp, source)
+    f, fh = footer(68 + h + 22, fp, rows_source)
     body += f
     desc = f"{machine}, {run_date}. " + "; ".join(f"{l}: {v:.2f} MiB" for l, v, *_ in items) + f". {fp_desc}"
     charts["release-executable-size.svg"] = svg(68 + h + 22 + fh + 8, "Bare-window release executable size", desc, body)
@@ -239,14 +291,14 @@ def build(label: str) -> dict[str, str]:
         priv = r["ws"].get("private_bytes")
         priv = priv / MIB if priv else None
         note = f"private {priv:.2f} MiB" if priv is not None else ""
-        if r["name"] == "Tauri":
-            note = (note + "; " if note else "") + "no WebView2"
-        items.append((LABELS[r["name"]], ws, NATIVE if r is native else OTHER, note, r is native, priv))
+        if is_web(r):
+            note = (note + "; " if note else "") + f"no {runtime_short(r)}"
+        items.append((label_of(r), ws, NATIVE if r is native else OTHER, note, r is native, priv))
     if electron and electron.get("ws"):
         ews = electron["ws"]
-        items.append(("Electron (main)", ews["working_set_bytes"] / MIB, WEBVIEW, "main process only", False, None))
+        items.append((f"{label_of(electron)} (main)", ews["working_set_bytes"] / MIB, WEBVIEW, "main process only", False, None))
         if ews.get("tree_working_set_bytes"):
-            items.append(("Electron (tree)", ews["tree_working_set_bytes"] / MIB, WEBVIEW, f"main + {ews['child_count']} child processes", False, None))
+            items.append((f"{label_of(electron)} (tree)", ews["tree_working_set_bytes"] / MIB, WEBVIEW, f"main + {ews['child_count']} child processes", False, None))
     body = [text(24, 34, "Bare-window memory after the window appears", 20, "700"),
             text(24, 54, f"{machine} | {run_date} | working set sampled 3 s after the window shows", 13, None, MUTED)]
     panel, h = bar_panel(68, "WORKING SET (lower is better)", "wide bar: whole-process working set; thin dark bar: private commit (memory committed for this process alone)", items, "MiB", lambda v: f"{v:.2f} MiB", x1=540, note_x=650)
@@ -260,11 +312,11 @@ def build(label: str) -> dict[str, str]:
     # 3. Startup samples (log scale, every timed launch drawn).
     series = []
     for r in present:
-        series.append((LABELS[r["name"]] + (" window" if r["name"] == "Tauri" else ""), r["ttw"], NATIVE if r is native else OTHER, r is native))
-        if r["name"] == "Tauri" and r.get("ttl"):
-            series.append(("Tauri 2 page loaded", r["ttl"], WEBVIEW, False))
+        series.append((label_of(r) + (" window" if is_web(r) else ""), r["ttw"], NATIVE if r is native else OTHER, r is native))
+        if r.get("ttl"):
+            series.append((f"{label_of(r)} page loaded", r["ttl"], WEBVIEW, False))
     if electron:
-        series.append(("Electron window", electron["ttw"], WEBVIEW, False))
+        series.append((f"{label_of(electron)} window", electron["ttw"], WEBVIEW, False))
     lo = min(min(s["samples_ms"]) for _, s, _, _ in series)
     hi = max(max(s["samples_ms"]) for _, s, _, _ in series)
     steps = [m * 10 ** e for e in range(-1, 6) for m in (1, 2, 5)]
@@ -300,7 +352,7 @@ def build(label: str) -> dict[str, str]:
         body.append(f'<path d="M{mx:.2f} {cy - 11}V{cy + 11}" stroke="{INK}" stroke-width="2.5" data-median-ms="{s["median_ms"]}"/>')
         body.append(text(660, cy + 4, f"{s['median_ms']:,.1f} ms ({s['p10_ms']:,.1f}\u2013{s['p90_ms']:,.1f})", 12, "700" if bold else "600", "#1d4ed8" if bold else "#334155"))
     y = gy1 + 58
-    body.append(text(24, y, "Tauri and Electron show an empty window before their web page has loaded; the native-gui window already holds its real controls.", 10.5, None, MUTED))
+    body.append(text(24, y, "Webview apps show an empty window before their web page has loaded; the native-gui window already holds its real controls.", 10.5, None, MUTED))
     f, fh = footer(y + 16, fp, source)
     body += f
     desc = f"{machine}, {run_date}. Time from process start to the first visible window. " + "; ".join(
@@ -311,13 +363,13 @@ def build(label: str) -> dict[str, str]:
     body = [text(24, 34, "Bare-window comparison: size, memory, startup", 20, "700"),
             text(24, 54, f"{machine} | {run_date} | single-window release builds | lower is better in every panel", 13, None, MUTED)]
     y = 68
-    size_items = [(LABELS[r["name"]], r["size"] / MIB, NATIVE if r is native else OTHER,
+    size_items = [(label_of(r), r["size"] / MIB, NATIVE if r is native else OTHER,
                    "baseline" if r is native else f"{ratio(r['size'], native['size'])} larger", r is native, None) for r in present]
     p, h = bar_panel(y, "1. RELEASE EXECUTABLE", "single exe in target/release; excludes WebView2 and other system runtimes", size_items, "MiB", lambda v: f"{v:.2f} MiB")
     body += p
     y += h + 12
     nws = native["ws"]["working_set_bytes"]
-    ws_items = [(LABELS[r["name"]], r["ws"]["working_set_bytes"] / MIB, NATIVE if r is native else OTHER,
+    ws_items = [(label_of(r), r["ws"]["working_set_bytes"] / MIB, NATIVE if r is native else OTHER,
                  "baseline" if r is native else (f"{ratio(r['ws']['working_set_bytes'], nws)} more" if r["ws"]["working_set_bytes"] >= nws else f"{ratio(nws, r['ws']['working_set_bytes'])} less"),
                  r is native, None) for r in present]
     p, h = bar_panel(y, "2. WORKING SET 3 s AFTER THE WINDOW SHOWS", "whole process; Tauri's WebView2 processes are not counted", ws_items, "MiB", lambda v: f"{v:.2f} MiB")
@@ -328,13 +380,13 @@ def build(label: str) -> dict[str, str]:
     for r in present:
         m = r["ttw"]["median_ms"]
         note = "baseline" if r is native else (f"{ratio(m, nt)} slower" if m >= nt else f"{ratio(nt, m)} faster")
-        if r["name"] == "Tauri":
+        if is_web(r):
             note += ", blank window"
-        t_items.append((LABELS[r["name"]], m, NATIVE if r is native else OTHER, note, r is native, None))
+        t_items.append((label_of(r), m, NATIVE if r is native else OTHER, note, r is native, None))
     p, h = bar_panel(y, "3. TIME TO FIRST WINDOW (MEDIAN)", f"{native['ttw']['runs']} launches each; see startup-samples.svg for the spread", t_items, "ms", lambda v: f"{v:,.1f} ms")
     body += p
     y += h + 22
-    f, fh = footer(y, fp, source)
+    f, fh = footer(y, fp, rows_source)
     body += f
     desc = (f"{machine}, {run_date}. Release exe: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in size_items)
             + ". Working set: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in ws_items)
@@ -343,13 +395,240 @@ def build(label: str) -> dict[str, str]:
     return charts
 
 
+# ---------------------------------------------------------------------------
+# Combined x64 + ARM64 charts for the top of README.md.
+# ---------------------------------------------------------------------------
+
+CW = 640  # combined chart width
+X64_NATIVE, ARM_NATIVE = "#1d4ed8", "#60a5fa"
+X64_OTHER, ARM_OTHER = "#475569", "#a3b1c2"
+X64_WEB, ARM_WEB = "#d97706", "#fbbf24"
+
+
+def half_up(v: float, places: int) -> float:
+    """Round like comparison.md does (202.35 -> 202.4), not banker's/binary rounding."""
+    from decimal import ROUND_HALF_UP, Decimal
+    return float(Decimal(repr(v)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
+
+
+def short_host(host: dict) -> str:
+    """One short line: CPU, OS edition and build, run date."""
+    cpu = host["cpu"].replace("(R)", "").replace("(TM)", "").replace("12th Gen ", "")
+    cpu = cpu.split(" - ")[0] + (" " + cpu.split(" - ")[1] if " - " in cpu else "")
+    cpu = " ".join(cpu.replace("Intel Core", "Core").split())
+    os_name = host["os"].removeprefix("Microsoft ")
+    return f"{cpu} · {os_name} {host['os_display_version']} (build {host['os_build']}) · {round(host['ram_bytes'] / 1024**3)} GB · run {host['run_date']}"
+
+
+def combined_svg(height: int, title: str, desc: str, body: list[str]) -> str:
+    return "\n".join(
+        [
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{CW}" height="{height}" viewBox="0 0 {CW} {height}" role="img" aria-labelledby="title desc">',
+            f'  <title id="title">{escape(title)}</title>',
+            f'  <desc id="desc">{escape(desc)}</desc>',
+            "  <!-- Generated by scripts/benchmarks/generate_comparison_charts.py; do not edit by hand. -->",
+            f'  <rect width="{CW}" height="{height}" rx="12" fill="#ffffff" stroke="{GRID}" stroke-width="1"/>',
+            f'  <g font-family="{FONT}">',
+            *("    " + b for b in body),
+            "  </g>",
+            "</svg>",
+            "",
+        ]
+    )
+
+
+def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, legend_extra=None):
+    """groups: (label, x64 value|None, arm64 value|None, kind, (x64 colour, arm64 colour)).
+
+    kind is "native", "other" or "web"; native rows get bold blue labels.
+    """
+    x0, x1 = 196, CW - 112
+    vals = [v for g in groups for v in (g[1], g[2]) if v is not None]
+    top, step = nice_max(max(vals))
+    scale = (x1 - x0) / top
+    body = [text(20, 34, title, 21, "700"), text(20, 56, subtitle, 13.5, None, MUTED)]
+    ly = 80
+    lx = 20
+    for name, color in (("x64 (CyberRTX)", X64_NATIVE), ("ARM64 (YogaCL)", ARM_NATIVE)):
+        body.append(f'<rect x="{lx}" y="{ly - 11}" width="14" height="12" rx="2" fill="{color}"/>')
+        body.append(text(lx + 20, ly, name, 13, "600", "#334155"))
+        lx += 150
+    body.append(text(lx, ly, legend_extra or "blue: native-gui · grey: other toolkits · amber: webview", 12, None, MUTED))
+    gy0 = 96
+    row_h = 48
+    gy1 = gy0 + row_h * len(groups)
+    t = 0.0
+    while t <= top + 1e-9:
+        x = x0 + t * scale
+        body.append(f'<line x1="{x:.1f}" y1="{gy0}" x2="{x:.1f}" y2="{gy1}" stroke="{GRID}" stroke-dasharray="2 2"/>')
+        body.append(text(x, gy1 + 15, fmt_tick(t) + (f" {unit}" if t + step > top + 1e-9 else ""), 11, None, "#94a3b8", "middle"))
+        t += step
+    for i, (label, vx, va, kind, (cx, ca)) in enumerate(groups):
+        y = gy0 + 6 + row_h * i
+        bold = kind == "native"
+        lines = label.split("\n")
+        for k, part in enumerate(lines):
+            body.append(text(20, y + 15 + 15 * k - (7 if len(lines) > 1 else 0), part, 14 if k == 0 else 11.5,
+                             ("700" if bold else "600") if k == 0 else None, ("#1d4ed8" if bold else "#1e293b") if k == 0 else MUTED))
+        for j, (v, color) in enumerate(((vx, cx), (va, ca))):
+            by = y + j * 19
+            if v is None:
+                body.append(text(x0 + 4, by + 13, "not measured", 11.5, None, MUTED))
+                continue
+            w = max(v * scale, 2)
+            body.append(f'<rect x="{x0}" y="{by}" width="{w:.2f}" height="16" rx="3" fill="{color}" data-value="{v:.4f}"/>')
+            body.append(text(x0 + w + 6, by + 13, fmt(v), 12.5, "700" if bold else "600", "#1d4ed8" if bold else "#334155"))
+    y = gy1 + 38
+    for n in notes:
+        body.append(text(20, y, n, 11.5, None, "#475569"))
+        y += 16
+    y += 4
+    for lab, h in hosts:
+        body.append(text(20, y, f"{lab}: {h}", 10.5, None, MUTED))
+        y += 14
+    files = [f.strip().removeprefix("docs/benchmarks/") for f in sources.split("+")]
+    for lab, _ in hosts:
+        mine = [f for f in files if ("arm64" in f) == (lab == "ARM64")]
+        body.append(text(20, y, f"{lab} data: docs/benchmarks/{', '.join(mine)}", 10.5, None, MUTED))
+        y += 14
+    body.append(text(20, y, "Measured by scripts/benchmarks/run_comparison.ps1, one run per machine. Release builds, bare windows.", 10.5, None, MUTED))
+    return body, y + 14
+
+
+def build_combined() -> dict[str, str]:
+    """Four x64 + ARM64 charts. Every framework found in either run is drawn;
+    a comparator measured on one machine only gets a "not measured" bar on the other."""
+    x_rows, x_web, x_src = load("")
+    a_rows, a_web, a_src = load("arm64")
+    sources = f"{x_src} + {a_src}"
+    xn, an = row(x_rows, "native-gui"), row(a_rows, "native-gui")
+    hosts = [("x64", short_host(xn["host"])), ("ARM64", short_host(an["host"]))]
+    runs, warm = xn["ttw"]["runs"], xn["ttw"].get("warmup_runs")
+    assert (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")), "x64 and ARM64 runs used different launch counts"
+
+    def measured(rows, web):
+        out = [r for r in ordered(rows) if r.get("status", "measured") == "measured" and r.get("ttw")]
+        return out + [w for w in web if (w.get("ttw") or {}).get("median_ms") is not None]
+
+    xm, am = measured(x_rows, x_web), measured(a_rows, a_web)
+    names = []
+    for r in xm + am:
+        if r["name"] not in names:
+            names.append(r["name"])
+    pick = lambda rows, n: next((r for r in rows if r["name"] == n), None)
+    entries = [(pick(xm, n), pick(am, n)) for n in names]
+    # native-gui first, then fastest x64 (else ARM64) median first.
+    entries.sort(key=lambda e: (e[0] or e[1])["name"] != "native-gui" and ((e[0] or e[1])["ttw"]["median_ms"]) or -1)
+
+    def kind_of(r):
+        return "native" if r["name"] == "native-gui" else ("web" if is_web(r) else "other")
+
+    def colors_of(r):
+        c = {"native": (X64_NATIVE, ARM_NATIVE), "other": (X64_OTHER, ARM_OTHER), "web": (X64_WEB, ARM_WEB)}[kind_of(r)]
+        return (r.get("chart_color") or c[0], r.get("chart_color_alt") or c[1])
+
+    def g(f, r):
+        try:
+            return None if r is None else f(r)
+        except (KeyError, TypeError):
+            return None
+
+    def desc_of(groups, fmt):
+        return "; ".join(f"{lab.replace(chr(10), ', ')}: x64 {fmt(vx) if vx is not None else 'not measured'}, ARM64 {fmt(va) if va is not None else 'not measured'}"
+                         for lab, vx, va, *_ in groups)
+
+    charts: dict[str, str] = {}
+    ms = lambda v: f"{half_up(v, 1):,.1f} ms"
+    mib = lambda v: f"{half_up(v, 2):,.2f} MiB"
+    web_labels = [label_of(xr or ar).split(" ")[0] for xr, ar in entries if is_web(xr or ar)]
+    web_names = " and ".join(dict.fromkeys(web_labels)) or "Webview apps"
+
+    # 1. Time to first window.
+    groups = []
+    for xr, ar in entries:
+        r = xr or ar
+        web = is_web(r)
+        groups.append((label_of(r) + ("\nwindow shown, still blank" if web else ""),
+                       g(lambda q: q["ttw"]["median_ms"], xr), g(lambda q: q["ttw"]["median_ms"], ar), kind_of(r), colors_of(r)))
+        if (xr and xr.get("ttl")) or (ar and ar.get("ttl")):
+            groups.append((label_of(r) + "\npage loaded", g(lambda q: q["ttl"]["median_ms"], xr), g(lambda q: q["ttl"]["median_ms"], ar),
+                           "web", (X64_WEB, ARM_WEB)))
+    body, h = grouped_chart(
+        "Time to first window", f"median of {runs} launches after {warm} warm-ups · lower is better",
+        groups, "ms", ms,
+        [f"Process start to the app's first visible window. {web_names} show an empty window first;",
+         "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md."],
+        sources, hosts)
+    charts["comparison-time-to-first-window.svg"] = combined_svg(h, "Time to first window, x64 and ARM64", desc_of(groups, ms), body)
+
+    # 2. Working set of the app's own process.
+    groups = []
+    for xr, ar in entries:
+        r = xr or ar
+        groups.append((label_of(r) + ("\nmain process only" if is_web(r) else ""),
+                       g(lambda q: q["ws"]["working_set_bytes"] / MIB, xr), g(lambda q: q["ws"]["working_set_bytes"] / MIB, ar), kind_of(r), colors_of(r)))
+    body, h = grouped_chart(
+        "Working set", "the app's own process, 3 s after the window shows · lower is better",
+        groups, "MiB", mib,
+        ["Whole-process working set of the launched exe. Child processes are left out here;",
+         "the memory chart adds them where the harness measured them."],
+        sources, hosts)
+    charts["comparison-working-set.svg"] = combined_svg(h, "Working set, x64 and ARM64", desc_of(groups, mib), body)
+
+    # 3. Release executable size. Rows with a packaged runtime ("exe_bytes"
+    #    instead of "size") would flatten the scale, so they go in a note.
+    groups, off_scale = [], []
+    for xr, ar in entries:
+        r = xr or ar
+        if r.get("size") is None and (ar or {}).get("size") is None:
+            parts = [f"{q['exe_bytes'] / MIB:,.1f} MiB on {lab}" for lab, q in (("x64", xr), ("ARM64", ar)) if q and q.get("exe_bytes")]
+            if parts:
+                off_scale.append(f"{label_of(r)} is left off the scale: its exe alone is " + " and ".join(parts) + ".")
+            continue
+        groups.append((label_of(r) + (f"\n{runtime_short(r)} not included" if is_web(r) else ""),
+                       g(lambda q: q["size"] / MIB, xr), g(lambda q: q["size"] / MIB, ar), kind_of(r), colors_of(r)))
+    body, h = grouped_chart("Release executable size", "bare-window app, release build · lower is better", groups, "MiB", mib,
+                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale],
+                            sources, hosts)
+    charts["comparison-binary-size.svg"] = combined_svg(h, "Release executable size, x64 and ARM64", desc_of(groups, mib), body)
+
+    # 4. Memory including child processes.
+    def tree(q):
+        ws = q["ws"]
+        return (ws.get("tree_working_set_bytes") or ws["working_set_bytes"]) / MIB
+
+    groups, notes, uncounted = [], ["The app plus the child processes it started."], []
+    for xr, ar in entries:
+        r = xr or ar
+        kids = r["ws"].get("child_count") or 0
+        if r["ws"].get("tree_working_set_bytes"):
+            sub = f"\nmain + {kids} child processes"
+            notes[0] += f" {label_of(r).split(' ')[0]} runs {kids + 1} processes for one window."
+        elif is_web(r):
+            sub = f"\n{runtime_short(r)} not counted"
+            uncounted.append((label_of(r).split(" ")[0], runtime_short(r)))
+        else:
+            sub = ""
+        groups.append((label_of(r) + sub, g(tree, xr), g(tree, ar), kind_of(r), colors_of(r)))
+    for who, rt in uncounted:
+        notes.append(f"{who}'s {rt} processes were not measured, so its real total is higher than shown.")
+    body, h = grouped_chart(
+        "Memory", "working set of the whole process tree, 3 s after the window shows · lower is better",
+        groups, "MiB", mib, notes, sources, hosts)
+    charts["comparison-memory.svg"] = combined_svg(h, "Memory including child processes, x64 and ARM64", desc_of(groups, mib), body)
+    return charts
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--label", default="arm64", help="run label used by run_comparison.ps1 -Label ('' for the unlabelled x64 files)")
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--no-combined", action="store_true", help="skip the x64 + ARM64 README charts (comparison-*.svg)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for name, content in build(args.label).items():
+    charts = build(args.label)
+    if not args.no_combined:
+        charts.update(build_combined())
+    for name, content in charts.items():
         (args.out / name).write_text(content, encoding="utf-8", newline="\n")
         print(f"wrote {args.out / name}")
 

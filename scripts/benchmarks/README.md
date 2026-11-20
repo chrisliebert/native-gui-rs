@@ -77,6 +77,18 @@ One way is a scheduled task, which starts `powershell.exe` natively.
 included. It reads the ARM64 files by default; `--label ""` reads the
 unlabelled x64 files instead.
 
+Every run also writes the four x64 + ARM64 charts shown at the top of the
+main README: `comparison-time-to-first-window.svg`,
+`comparison-working-set.svg`, `comparison-binary-size.svg` and
+`comparison-memory.svg`. They read `comparison.json`,
+`comparison-webview.json`, `comparison-arm64.json` and
+`comparison-webview-arm64.json`, and draw every measured row they find, so a
+new comparator added by `run_comparison.ps1` shows up without editing the
+script. Rows can carry optional `label`, `chart_color` and `chart_color_alt`
+fields to override the display name and bar colours; rows whose `runtime`
+names a webview or browser engine are drawn in amber with the blank-window
+caveat. Pass `--no-combined` to skip them.
+
 ```sh
 python3 scripts/benchmarks/generate_comparison_charts.py
 ```
