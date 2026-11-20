@@ -552,6 +552,39 @@ fn from_multiline_text(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
+/// `CreateWindowExW` cannot take a window name longer than a 16-bit length
+/// (65,535 UTF-16 code units). A longer `lpWindowName` fails and often leaves
+/// `GetLastError` untouched, which we report as `ResourceExhausted { code: None }`.
+/// The Text Editor example opens `README.md` into a `TextArea`; once that file
+/// grew past the limit, the process exited before any window appeared.
+const CREATEWINDOW_NAME_MAX_CHARS: usize = 65_535;
+
+/// Default multiline `EDIT` cap. Passing `0` requests the documented maximum
+/// so a long document is not truncated after the control is created.
+const EM_SETLIMITTEXT: u32 = 0x00C5;
+const EM_EXLIMITTEXT: u32 = 0x0435;
+
+/// Raises the native edit limit so [`SetWindowTextW`] can store a document
+/// larger than the default 32,767-character cap.
+///
+/// # Safety
+///
+/// `hwnd` must be a live `EDIT` or Rich Edit control on the UI thread.
+unsafe fn raise_edit_text_limit(hwnd: HWND, kind: WidgetKind) {
+    #[cfg(feature = "widgets-text")]
+    if kind == WidgetKind::RichText {
+        // SAFETY: hwnd is a live Rich Edit (or an EDIT fallback) on the UI thread.
+        unsafe {
+            SendMessageW(hwnd, EM_EXLIMITTEXT, Some(WPARAM(0)), Some(LPARAM(0)));
+        }
+    }
+    let _ = kind;
+    // SAFETY: hwnd is a live edit-class control on the UI thread.
+    unsafe {
+        SendMessageW(hwnd, EM_SETLIMITTEXT, Some(WPARAM(0)), Some(LPARAM(0)));
+    }
+}
+
 /// Gives a `LinkLabel` static the GTK link affordance: an underlined variant
 /// of the system message font plus the marker property the `WM_CTLCOLORSTATIC`
 /// answer uses to paint the label in link blue, and a subclass that shows the
@@ -8118,12 +8151,26 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                 _ => return Err(GuiError::UnsupportedWidget("unsupported widget kind")),
             };
 
+            #[cfg(feature = "widgets-text")]
+            let defer_initial_text = is_multiline_text
+                || spec.kind == WidgetKind::TextInput
+                || text_w.len().saturating_sub(1) > CREATEWINDOW_NAME_MAX_CHARS;
+            #[cfg(not(feature = "widgets-text"))]
+            let defer_initial_text =
+                text_w.len().saturating_sub(1) > CREATEWINDOW_NAME_MAX_CHARS;
+            let empty_name_w = to_wide("");
+            let create_name = if defer_initial_text {
+                empty_name_w.as_ptr()
+            } else {
+                text_w.as_ptr()
+            };
+
             let hwnd = {
                 seed_creation_sentinel();
                 CreateWindowExW(
                     WINDOW_EX_STYLE(0),
                     class_ptr,
-                    PCWSTR(text_w.as_ptr()),
+                    PCWSTR(create_name),
                     style,
                     x,
                     y,
@@ -8156,6 +8203,22 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     kind: spec.kind,
                 },
             );
+
+            if defer_initial_text {
+                #[cfg(feature = "widgets-text")]
+                if is_multiline_text || spec.kind == WidgetKind::TextInput {
+                    raise_edit_text_limit(hwnd, spec.kind);
+                }
+                if let Err(error) = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())) {
+                    self.widgets.remove(&spec.id);
+                    return match DestroyWindow(hwnd) {
+                        Ok(()) => Err(GuiError::Backend(error.to_string())),
+                        Err(cleanup) => Err(GuiError::Backend(format!(
+                            "{error}; failed to destroy incomplete edit: {cleanup}"
+                        ))),
+                    };
+                }
+            }
 
             if spec.kind == WidgetKind::Window {
                 // B-1630: the 640x480 default is in logical pixels like every
@@ -9185,6 +9248,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
         // SAFETY: The control HWND is live on the UI thread; the UTF-16 buffer remains valid through the synchronous control call.
         unsafe {
+            #[cfg(feature = "widgets-text")]
+            if matches!(
+                kind,
+                WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+            ) {
+                raise_edit_text_limit(hwnd, kind);
+            }
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
             #[cfg(feature = "widgets-text")]
@@ -26597,6 +26667,36 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
             "EN_CHANGE surfaces text with LF line breaks"
         );
 
+        ui.remove(window).ok();
+    }
+
+    /// A `TextArea` whose initial text is longer than `CreateWindowExW`'s
+    /// 65,535-character window-name limit must still be created, and must
+    /// keep the full document (the Text Editor loads `README.md` this way).
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn text_area_accepts_text_longer_than_createwindow_name_limit() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiTextAreaLongDoc").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Long document"))
+            .expect("window should be created");
+        // 70,000 UTF-16 units plus a few newlines: above the CreateWindowExW
+        // name cap (65,535) and the default multiline EDIT cap (32,767).
+        let long = format!("{}\n{}", "abcdefghijklmnopqrstuvwxyz".repeat(2_600), "end");
+        assert!(long.len() > CREATEWINDOW_NAME_MAX_CHARS);
+        let area = ui
+            .create(WidgetKind::TextArea, Some(&long))
+            .expect("text area should accept a document larger than the CreateWindowExW name limit");
+        ui.attach(window, area).expect("attach text area");
+        ui.show(window).expect("show should succeed");
+        let stored = ui.text(area).expect("read text back");
+        assert_eq!(stored, long, "the full document must survive creation");
+        // set_text must also raise the default EDIT cap.
+        let longer = format!("{long}\n{}", "Z".repeat(1_000));
+        ui.set_text(area, &longer).expect("set_text of a long document");
+        assert_eq!(ui.text(area).expect("read updated text"), longer);
         ui.remove(window).ok();
     }
 
