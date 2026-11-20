@@ -249,7 +249,10 @@ function Get-DescendantProcessIds {
     while ($queue.Count -gt 0) {
         $current = $queue[0]
         $queue = @($queue | Select-Object -Skip 1)
-        $children = @($AllProcesses | Where-Object { $_.ParentProcessId -eq $current })
+        # conhost.exe is the console host Windows attaches to console-subsystem
+        # exes started without a console; it belongs to Windows, not to the
+        # framework, so it is left out of every tree.
+        $children = @($AllProcesses | Where-Object { $_.ParentProcessId -eq $current -and $_.Name -ne 'conhost.exe' })
         foreach ($child in $children) {
             $result += [int]$child.ProcessId
             $queue += [int]$child.ProcessId
@@ -395,7 +398,8 @@ foreach ($target in $targets) {
     $ttw = $null
     $ws = $null
     if ($isWindowsHost) {
-        $ws = Measure-WorkingSet -ExePath $exePath -Title $target.title
+        # Tree too, so WebView2's processes are counted for Tauri (B-1645).
+        $ws = Measure-WorkingSet -ExePath $exePath -Title $target.title -TreeWorkingSet
         $status = 'measured'
         $timingJobs += [pscustomobject]@{ name = $target.name; exe = $exePath; args = @(); title = $target.title; loaded_title = $target.loaded_title }
     } else {

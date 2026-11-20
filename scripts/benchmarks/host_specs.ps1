@@ -136,7 +136,8 @@ function Invoke-CargoBuild {
             # override is a no-op linker flag (link.exe already gets /NOLOGO).
             $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-Clink-arg=/NOLOGO'
             $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-Clink-arg=/NOLOGO'
-            if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -and -not (Get-Command clang -ErrorAction SilentlyContinue)) {
+            $osArch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
+            if ($osArch -eq 'ARM64' -and -not (Get-Command clang -ErrorAction SilentlyContinue)) {
                 $vsClang = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter clang.exe -ErrorAction SilentlyContinue |
                     Where-Object { $_.FullName -match '\\Llvm\\ARM64\\bin\\' } | Select-Object -First 1
                 if ($vsClang) { $env:PATH = $vsClang.DirectoryName + ';' + $env:PATH }

@@ -102,7 +102,7 @@ function Get-TreeWorkingSet { param([int]$RootPid)
     $queue.Enqueue($RootPid)
     while ($queue.Count -gt 0) {
         $cur = $queue.Dequeue()
-        foreach ($c in $all) { if ($c.ParentProcessId -eq $cur -and $c.ProcessId -ne $cur) { $ids.Add([int]$c.ProcessId); $queue.Enqueue([int]$c.ProcessId) } }
+        foreach ($c in $all) { if ($c.ParentProcessId -eq $cur -and $c.ProcessId -ne $cur -and $c.Name -ne 'conhost.exe') { $ids.Add([int]$c.ProcessId); $queue.Enqueue([int]$c.ProcessId) } }
     }
     $main = $all | Where-Object { $_.ProcessId -eq $RootPid } | Select-Object -First 1
     $tree = [long]$main.WorkingSetSize
