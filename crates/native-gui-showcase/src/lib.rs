@@ -2000,7 +2000,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_http_inspector").unwrap(),
-        Some((880, 680)),
+        Some((880, 820)),
     )?;
     ui.set_flex_grow(root, 1.0)?;
     let bar = row(ui, root)?;
@@ -4292,7 +4292,7 @@ fn scene_multi_select_dropdown<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId
     let (window, root) = frame(
         ui,
         title_for("gui_multi_select_dropdown").unwrap(),
-        Some((440, 420)),
+        Some((440, 480)),
     )?;
     ui.set_container_direction(root, ContainerDirection::Vertical)?;
     ui.set_container_padding(root, 12)?;

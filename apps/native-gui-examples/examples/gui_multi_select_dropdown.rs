@@ -91,7 +91,7 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 440, 420).expect("set window size");
+    ui.set_size(window, 440, 480).expect("set window size");
     ui.show(window).expect("show window");
 
     // Pre-select Rust and Python
