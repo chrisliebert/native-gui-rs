@@ -923,7 +923,13 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(entries, 400, 210)?;
     ui.set_flex_grow(entries, 1.0)?;
     #[cfg(feature = "widgets-data")]
-    ui.set_selected_index(entries, 15)?;
+    {
+        ui.set_selected_index(entries, 15)?;
+        // set_selected_index would otherwise scroll Button into view and
+        // hide Window at the top of the catalog (B-1620).
+        let _ = ui.scroll_to_row(entries, 0);
+        let _ = ui.scroll_to_row(categories, 0);
+    }
 
     let inspector = column(ui, body)?;
     ui.set_min_size(inspector, 200, 180)?;
@@ -1898,12 +1904,16 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 76, 30)?;
     }
-    let path = text_input(ui, toolbar, Some("/home/demo"))?;
-    ui.set_min_size(path, 300, 30)?;
-    ui.set_flex_grow(path, 0.8)?;
-    let filter = text_input(ui, toolbar, Some("Filter…"))?;
+    // Path + filter sit under the toolbar so the path is readable at the
+    // default size on Web and TUI as well as the desktop lanes (B-1623).
+    let path_row = row(ui, root)?;
+    ui.set_min_size(path_row, 0, 32)?;
+    ui.set_container_gap(path_row, 6)?;
+    let path = text_input(ui, path_row, Some("/home/demo"))?;
+    ui.set_min_size(path, 240, 30)?;
+    ui.set_flex_grow(path, 1.0)?;
+    let filter = text_input(ui, path_row, Some("Filter…"))?;
     ui.set_min_size(filter, 120, 30)?;
-    ui.set_flex_grow(filter, 0.2)?;
 
     let crumbs = row(ui, root)?;
     ui.set_min_size(crumbs, 0, 28)?;
