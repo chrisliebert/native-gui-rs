@@ -1707,7 +1707,7 @@ impl TextMeasure for WebBackend {
 
 
 #[cfg(target_arch = "wasm32")]
-fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
+fn apply_list_scroll_top_now(el: &web_sys::HtmlElement, index: usize) {
     if index == 0 {
         el.set_scroll_top(0);
         return;
@@ -1721,6 +1721,31 @@ fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
         }
     }
     el.set_scroll_top(0);
+}
+
+/// `set_selected_index` and the first layout can snap a `<select size>` to the
+/// selected option. Re-apply after this frame and the next so `scroll_to_row`
+/// sticks once the list has a viewport (B-1620).
+#[cfg(target_arch = "wasm32")]
+fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
+    apply_list_scroll_top_now(el, index);
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let el_frame = el.clone();
+    let first = Closure::once(move || {
+        apply_list_scroll_top_now(&el_frame, index);
+        if let Some(window) = web_sys::window() {
+            let el_next = el_frame.clone();
+            let second = Closure::once(move || {
+                apply_list_scroll_top_now(&el_next, index);
+            });
+            let _ = window.request_animation_frame(second.as_ref().unchecked_ref());
+            second.forget();
+        }
+    });
+    let _ = window.request_animation_frame(first.as_ref().unchecked_ref());
+    first.forget();
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -3530,6 +3555,14 @@ impl Backend for WebBackend {
         let entry = self.layout_bounds.entry(widget_id).or_insert((0, 0, 0, 0));
         entry.2 = width;
         entry.3 = height;
+        // scroll_to_row may have run before this list had a viewport; re-apply
+        // the stored anchor now that Set size has taken effect.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(&index) = self.list_scroll_anchors.get(&widget_id) {
+            if let Some(el) = self.elements.get(&widget_id) {
+                apply_list_scroll_top(el, index);
+            }
+        }
         Ok(())
     }
 
