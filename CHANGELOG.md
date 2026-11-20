@@ -12,6 +12,7 @@ The format is based on Keep a Changelog.
 
 ### Fixed
 
+- Cocoa: bold and italic rich-text runs keep the body size instead of jumping to a heading face; toolbar titles sit on their own row so they are not truncated; text-only toolbar tools no longer repeat their label under the pill; buttons with a stock icon hide a decorative title glyph so marks are not drawn twice; log-viewer rows use a flush bezel; labels and fields center in mixed-height rows; text areas on a dark fill pick a readable text color; an empty in-content toolbar host no longer leaves a grey band under a window toolbar; dialog and label natural sizes no longer overflow form rows (B-1579, B-1610–B-1616).
 - Win32: apps that depend on `native-gui` without embedding a Common Controls v6 manifest now get modern themed controls instead of the classic Windows 95 look. `Win32Backend::new` activates Common Controls 6.0 on its thread when the exe does not, and the backend's own comctl32 calls use that DLL. Apps with their own v6 manifest are unchanged. `scripts/check_downstream_comctl6.ps1` checks a manifest-less build (B-1580).
 
 ### Added (dogfood improvements)
