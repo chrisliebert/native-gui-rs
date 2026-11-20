@@ -29965,7 +29965,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             };
             assert_ne!(attached(prev_hwnd), 0, "prev keeps its image list");
             assert_ne!(attached(next_hwnd), 0, "next keeps its image list");
-            assert_eq!(
+            assert!(
                 attached(prev_hwnd) != 0
                     && {
                         let mut image_list = BUTTON_IMAGELIST::default();
@@ -29977,7 +29977,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
                         );
                         image_list.uAlign == BUTTON_IMAGELIST_ALIGN_CENTER
                     },
-                true,
                 "a hidden stand-in centres the icon"
             );
         }
