@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T05:47:35.339786+00:00",
+  "last_updated": "2026-11-20T05:56:13.755242+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1174,7 +1174,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_spreadsheet.png",
-          "size_bytes": 43925
+          "size_bytes": 48102
         },
         "tui": {
           "status": "captured",

@@ -1027,23 +1027,67 @@ pub(crate) fn aligned_col(rect: Rect, text: &str, alignment: LabelAlignment) -> 
     }
 }
 
-/// Truncates `text` to `width` cells, appending `…` when it does not fit.
+/// Truncates `text` to `width` cells, appending at most one `…` when it
+/// does not fit. A second pass (or a cell that was already ellipsized)
+/// must not turn `"EM…"` into `"EM……"`.
 pub(crate) fn fit(text: &str, width: usize) -> String {
     if width == 0 {
         return String::new();
     }
-    let count = text.chars().count();
-    if count <= width {
+    let core = text.trim_end_matches('…');
+    let text_count = text.chars().count();
+    let extra = text_count - core.chars().count();
+    if text_count <= width && extra <= 1 {
         return text.to_owned();
     }
-    // A single-character ellipsis plus a reserved blank cell (the caller
-    // typically passes width-1) is easier to read than a mid-word cut.
     if width == 1 {
         return "…".to_owned();
     }
-    let mut out: String = text.chars().take(width - 1).collect();
-    out.push('…');
+    if extra > 1 && core.chars().count() + 1 <= width {
+        let mut out = core.to_owned();
+        out.push('…');
+        return out;
+    }
+    let mut out: String = core.chars().take(width - 1).collect();
+    if !out.ends_with('…') {
+        out.push('…');
+    }
     out
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::fit;
+
+    #[test]
+    fn fit_leaves_short_text_alone() {
+        assert_eq!(fit("hello", 10), "hello");
+        assert_eq!(fit("hello", 5), "hello");
+    }
+
+    #[test]
+    fn fit_adds_a_single_ellipsis() {
+        assert_eq!(fit("hello", 4), "hel…");
+        assert_eq!(fit("hello", 1), "…");
+        assert_eq!(fit("hello", 0), "");
+    }
+
+    #[test]
+    fn fit_does_not_stack_ellipses() {
+        assert_eq!(fit("EM…", 4), "EM…");
+        assert_eq!(fit("EM…", 3), "EM…");
+        assert_eq!(fit("EM……", 4), "EM…");
+        assert_eq!(fit("alice.johnson@example.com", 4), "ali…");
+        // A line already ellipsized in each cell must not gain a second
+        // trailing ellipsis when the row is one cell too wide.
+        let line = "1 | AL… | EM…";
+        let out = fit(line, line.chars().count() - 1);
+        assert!(!out.contains("……"), "double ellipsis in {out:?}");
+        assert!(
+            out.chars().filter(|c| *c == '…').count() <= line.chars().filter(|c| *c == '…').count(),
+            "added an extra ellipsis: {out:?}"
+        );
+    }
 }
 
 /// Maps a value in `[min, max]` to a 0..=1 fraction.

@@ -933,12 +933,14 @@ fn main() {
     ui.set_icon(prev_btn, Some(IconRole::NavigateBack))
         .expect("prev icon");
     ui.set_size(prev_btn, 36, 28).expect("prev size");
+    ui.set_min_size(prev_btn, 36, 28).expect("prev min");
     let next_btn = ui
         .create(WidgetKind::Button, Some(">"))
         .expect("create next page");
     ui.set_icon(next_btn, Some(IconRole::NavigateForward))
         .expect("next icon");
     ui.set_size(next_btn, 36, 28).expect("next size");
+    ui.set_min_size(next_btn, 36, 28).expect("next min");
     let page_label = ui
         .create(WidgetKind::Label, Some("Page 1 / 1"))
         .expect("create page label");
