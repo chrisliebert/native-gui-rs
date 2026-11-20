@@ -78,6 +78,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 - ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a smaller memory footprint than webview shells (13.0 MiB working set and a 12.2 ms median to first window, against 24.2 MiB and 16.4 ms for a bare Tauri 2 window, in the [framework comparison](docs/benchmarks/comparison.md); Tauri's window is still blank at that moment and its page loads at about 202 ms).
 - 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
+- 🔍 **Sharp on high-DPI screens:** Windows, layout, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - 🚀 **Compact binary & lean footprint:** Single-window apps compile to **~0.9 MB** stripped release binary (tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small), fitting comfortably in lightweight systems utilities or background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
@@ -564,7 +565,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 ### Key Differentiators
 
 - **Zero-IPC, direct-FFI native control advantage:** Unlike webview wrappers (such as Tauri or Electron) that run application logic in one process and serialize state over an asynchronous IPC bridge to a multi-process browser engine, `native-gui` invokes platform controls directly via in-process FFI (`windows-rs`, `gtk4-rs`, `objc2`). There is zero IPC serialization overhead, zero DOM reconciliation latency, and no background browser process consuming hundreds of megabytes of RAM.
-- **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, high-DPI scaling, and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
+- **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, [high-DPI scaling](docs/guides/high-dpi.md), and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
 - **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `native-gui` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
 
 ### Lean & Embeddable
@@ -871,6 +872,7 @@ Other contributions are welcome! Contributions of all kinds—bug fixes, new wid
 - [Tutorial](docs/guides/tutorial.md)
 - [Embedding Guide](docs/guides/embedding-native-gui.md)
 - [Vulkan Surface Integration Guide](docs/guides/vulkan-surface.md)
+- [High-DPI Guide](docs/guides/high-dpi.md)
 - [User Stories](docs/prds/user-stories.md)
 - [Test Plan](docs/quality/test-plan.md)
 - [Widget Reference](docs/reference/widget-reference.md)

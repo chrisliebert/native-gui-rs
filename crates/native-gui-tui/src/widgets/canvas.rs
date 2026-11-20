@@ -274,6 +274,24 @@ fn draw_cramped_canvas(
         return;
     }
 
+    let n = unique.len();
+    let cols = if inner.width >= 42 {
+        3
+    } else if inner.width >= 28 {
+        2
+    } else {
+        1
+    };
+    let gap = 1;
+    let rows_needed = n.div_ceil(cols).max(1);
+    let fitted_height = inner
+        .height
+        .saturating_sub(gap * rows_needed.saturating_sub(1))
+        / rows_needed;
+    // Prefer a 3-cell card (title only) over dropping tables off the
+    // 80x24 grid; 4-cell cards keep a column line when they still fit.
+    let card_height = fitted_height.clamp(3, 4);
+    let all_fit = fitted_height >= 3;
     let card_width = unique
         .iter()
         .map(|(_, texts)| {
@@ -285,15 +303,13 @@ fn draw_cramped_canvas(
         })
         .max()
         .unwrap_or(16)
-        // Keep room for a second card when the pane is wide enough, so an
-        // ER diagram can show more than one table on an 80x24 grid.
-        .min(if inner.width >= 28 { (inner.width - 1) / 2 } else { inner.width })
+        .min((inner.width.saturating_sub(gap * cols.saturating_sub(1))) / cols)
         .max(12)
         .min(inner.width.max(12));
-    let gap = 1;
     let mut col = inner.col;
     let mut row = inner.row;
     let mut row_height = 0;
+    let mut drawn = 0usize;
     for (shape, mut texts) in unique {
         texts.sort_by_key(|(x, y, _, _)| (*y, *x));
         // ER labels are authored as several Text primitives on one row
@@ -311,30 +327,26 @@ fn draw_cramped_canvas(
             }
             lines.push((y, text, color));
         }
-        const MAX_LINES: usize = 2;
-        if lines.len() > MAX_LINES {
-            lines.truncate(MAX_LINES);
+        let max_lines = card_height.saturating_sub(2).max(1);
+        if lines.len() > max_lines {
+            lines.truncate(max_lines);
         }
-        let height = (lines.len() + 2).min(inner.height).max(3);
         if col + card_width > inner.right() && col > inner.col {
             col = inner.col;
             row = row.saturating_add(row_height + gap);
             row_height = 0;
         }
-        if row >= inner.bottom() {
-            break;
-        }
         let available = inner.bottom().saturating_sub(row);
-        if available < 3 {
+        if row >= inner.bottom() || available < 3 {
             break;
         }
         let card = Rect::new(
             row,
             col,
             card_width.min(inner.right().saturating_sub(col)),
-            height.min(available).max(3),
+            card_height.min(available),
         );
-        if card.is_empty() {
+        if card.is_empty() || card.height < 3 {
             break;
         }
         let bg = Color::rgb(0x1c, 0x24, 0x32);
@@ -342,6 +354,19 @@ fn draw_cramped_canvas(
         let card_style = CellStyle::new(fg, bg);
         painter.fill(card, card_style);
         painter.draw_box(card, card_style.with_fg(Color::rgb(0x6e, 0x8a, 0xa8)), None);
+        // If the pane clips a card's right edge, mark the cut instead of
+        // silently truncating the border mid-glyph.
+        if card.col + card_width > inner.right() && card.right() == inner.right() {
+            if card.height >= 1 {
+                painter.put_str(
+                    card.row + card.height / 2,
+                    inner.right().saturating_sub(1),
+                    "…",
+                    card_style.with_fg(Color::rgb(0xc0, 0xcb, 0xd8)),
+                    1,
+                );
+            }
+        }
         let mut text_row = card.row + 1;
         for (_, text, color) in lines {
             if text_row >= card.bottom().saturating_sub(1) {
@@ -353,18 +378,35 @@ fn draw_cramped_canvas(
             } else {
                 fg
             };
+            let budget = card.width.saturating_sub(2);
+            let display = ellipsize(&text, budget);
             painter.put_str(
                 text_row,
                 card.col + 1,
-                &text,
+                &display,
                 CellStyle::new(fg, bg),
-                card.width.saturating_sub(2),
+                budget,
             );
             text_row += 1;
         }
         let _ = shape;
+        drawn += 1;
         row_height = row_height.max(card.height);
         col = col.saturating_add(card.width + gap);
+    }
+    if !all_fit || drawn < n {
+        let remaining = n.saturating_sub(drawn);
+        if remaining > 0 && inner.height >= 1 {
+            let footer_row = inner.bottom().saturating_sub(1);
+            let msg = format!("▾ +{remaining} more");
+            painter.put_str(
+                footer_row,
+                inner.col,
+                &msg,
+                style.with_fg(Color::rgb(0xc0, 0xcb, 0xd8)),
+                inner.width,
+            );
+        }
     }
 }
 
@@ -393,4 +435,20 @@ fn draw_gpu_placeholder(
         detail.push_str("; degradation fallback");
     }
     draw_capability_placeholder(painter, spec, rect, capability, &detail);
+}
+
+fn ellipsize(text: &str, budget: usize) -> String {
+    let count = text.chars().count();
+    if budget == 0 {
+        String::new()
+    } else if count <= budget {
+        text.to_owned()
+    } else if budget == 1 {
+        "…".to_owned()
+    } else {
+        let keep = budget.saturating_sub(1);
+        let mut out: String = text.chars().take(keep).collect();
+        out.push('…');
+        out
+    }
 }
