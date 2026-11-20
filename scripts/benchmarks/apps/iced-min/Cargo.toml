@@ -2,6 +2,7 @@
 # Standalone crate: the empty [workspace] table keeps it out of the
 # Native GUI workspace so `cargo test`/`cargo check --examples` never build
 # it. Build with `cargo build --release` from this directory.
+# B-1645: moved from iced 0.13 to 0.14.0, the current release.
 [package]
 name = "iced-min"
 version = "0.1.0"
@@ -11,11 +12,11 @@ publish = false
 [workspace]
 
 [dependencies]
-iced = { version = "0.13", default-features = false, features = [
+iced = { version = "=0.14.0", default-features = false, features = [
     "wgpu",
     "tiny-skia",
-    "tokio",
-    "debug",
+    "crisp",
+    "thread-pool",
 ] }
 
 [profile.release]

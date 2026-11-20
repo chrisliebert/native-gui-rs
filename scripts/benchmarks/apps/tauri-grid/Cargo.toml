@@ -1,0 +1,20 @@
+# Data-grid comparator for the grid benchmark (B-1640): Tauri 2 with a plain
+# HTML table that renders every row (no virtualization library).
+# Standalone crate outside the Native GUI workspace, built with plain
+# `cargo build --release`; `custom-protocol` embeds `dist/` like a packaged app.
+[package]
+name = "tauri-grid"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+
+[profile.release]
+strip = true
