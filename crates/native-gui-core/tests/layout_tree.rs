@@ -16,7 +16,7 @@ use std::sync::Arc;
 use native_gui_core::error::GuiError;
 use native_gui_core::layout::tree::LayoutTree;
 use native_gui_core::layout::{
-    AvailableSpace, Dimension, FlexDirection, LayoutNodeId, LengthPercentage, Size, Style,
+    AvailableSpace, Dimension, FlexDirection, LayoutNodeId, LengthPercentage, Rect, Size, Style,
 };
 
 #[test]
@@ -25,10 +25,14 @@ fn test_node_creation_and_retrieval() {
     assert_eq!(tree.node_count(), 0);
     assert!(tree.roots().is_empty());
 
-    let mut style = Style::default();
-    style.flex_direction = FlexDirection::Column;
-    style.size.width = Dimension::length(300.0);
-    style.size.height = Dimension::length(200.0);
+    let style = Style {
+        flex_direction: FlexDirection::Column,
+        size: Size {
+            width: Dimension::length(300.0),
+            height: Dimension::length(200.0),
+        },
+        ..Style::default()
+    };
 
     let id = tree.create_node(style.clone());
     assert_eq!(id.index(), 0);
@@ -93,9 +97,14 @@ fn test_style_update_and_revisions() {
     assert_eq!(initial_node.revision(), 1);
     assert_eq!(initial_node.style_revision(), 1);
 
-    let mut new_style = Style::default();
-    new_style.size.width = Dimension::length(450.0);
-    new_style.flex_direction = FlexDirection::Row;
+    let new_style = Style {
+        size: Size {
+            width: Dimension::length(450.0),
+            ..Size::auto()
+        },
+        flex_direction: FlexDirection::Row,
+        ..Style::default()
+    };
 
     tree.set_style(node, new_style)
         .expect("style update succeeds");
@@ -234,21 +243,33 @@ fn test_stale_or_invalid_id_refusal() {
 #[test]
 fn test_style_validation_failure_atomicity() {
     let mut tree = LayoutTree::new();
-    let mut original_style = Style::default();
-    original_style.size.width = Dimension::length(120.0);
+    let original_style = Style {
+        size: Size {
+            width: Dimension::length(120.0),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
 
     let node = tree.create_node(original_style.clone());
 
     // Attempt to set style with negative flex_grow
-    let mut invalid_style = Style::default();
-    invalid_style.flex_grow = -2.0;
+    let invalid_style = Style {
+        flex_grow: -2.0,
+        ..Style::default()
+    };
 
     let res = tree.set_style(node, invalid_style);
     assert_eq!(res, Err(GuiError::InvalidNumericInput));
 
     // Attempt to set style with NaN width
-    let mut nan_style = Style::default();
-    nan_style.size.width = Dimension::Length(f32::NAN);
+    let nan_style = Style {
+        size: Size {
+            width: Dimension::Length(f32::NAN),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
 
     let res = tree.set_style(node, nan_style);
     assert_eq!(res, Err(GuiError::InvalidNumericInput));
@@ -361,8 +382,13 @@ fn test_multiple_root_isolation() {
     assert!(!tree.is_dirty(child_b).unwrap());
 
     // Mutate leaf in tree A
-    let mut new_style = Style::default();
-    new_style.size.width = Dimension::length(200.0);
+    let new_style = Style {
+        size: Size {
+            width: Dimension::length(200.0),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
     tree.set_style(child_a, new_style).unwrap();
 
     // Tree A becomes dirty
@@ -404,8 +430,13 @@ fn test_dirty_propagation_leaf_to_root() {
     assert!(!tree.is_dirty(l3).unwrap());
 
     // Mutating l3 marks entire ancestor chain dirty
-    let mut s = Style::default();
-    s.padding.left = LengthPercentage::Length(10.0);
+    let s = Style {
+        padding: Rect {
+            left: LengthPercentage::Length(10.0),
+            ..Rect::<LengthPercentage>::zero()
+        },
+        ..Style::default()
+    };
     tree.set_style(l3, s).unwrap();
 
     assert!(tree.is_dirty(l3).unwrap());
@@ -419,8 +450,10 @@ fn test_clean_pass_zero_measurements_and_cache_hits() {
     let mut tree = LayoutTree::new();
 
     let root = tree.create_node(Style::default());
-    let mut leaf_style = Style::default();
-    leaf_style.size = Size::auto(); // auto triggers measure_fn
+    let leaf_style = Style {
+        size: Size::auto(), // auto triggers measure_fn
+        ..Style::default()
+    };
     let leaf = tree.create_node(leaf_style);
     tree.attach_child(root, leaf).unwrap();
 
@@ -469,9 +502,13 @@ fn test_clean_pass_zero_measurements_and_cache_hits() {
 fn test_constraint_changes_and_root_bounded_cache() {
     let mut tree = LayoutTree::new();
 
-    let mut style = Style::default();
-    style.size.width = Dimension::length(250.0);
-    style.size.height = Dimension::length(150.0);
+    let style = Style {
+        size: Size {
+            width: Dimension::length(250.0),
+            height: Dimension::length(150.0),
+        },
+        ..Style::default()
+    };
     let root = tree.create_node(style);
 
     let space1 = Size::new(
@@ -530,8 +567,13 @@ fn test_constraint_changes_and_root_bounded_cache() {
 fn test_mutation_invalidates_cache_and_cleans_on_solve() {
     let mut tree = LayoutTree::new();
 
-    let mut style = Style::default();
-    style.size.width = Dimension::length(100.0);
+    let style = Style {
+        size: Size {
+            width: Dimension::length(100.0),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
     let node = tree.create_node(style);
 
     let space = Size::new(
@@ -549,8 +591,13 @@ fn test_mutation_invalidates_cache_and_cleans_on_solve() {
     assert_eq!(tree.metrics().cache_hits, 1);
 
     // Mutate width
-    let mut new_style = Style::default();
-    new_style.size.width = Dimension::length(220.0);
+    let new_style = Style {
+        size: Size {
+            width: Dimension::length(220.0),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
     tree.set_style(node, new_style).unwrap();
     assert!(tree.is_dirty(node).unwrap());
 

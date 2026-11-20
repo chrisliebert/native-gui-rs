@@ -1113,23 +1113,32 @@ mod tests {
         let mut tree = LayoutTree::new();
 
         // Root container: 300x200 with padding 10
-        let mut root_style = Style::default();
-        root_style.size = Size::new(Dimension::Length(300.0), Dimension::Length(200.0));
-        root_style.padding = Rect::all(LengthPercentage::Length(10.0));
+        let root_style = Style {
+            size: Size::new(Dimension::Length(300.0), Dimension::Length(200.0)),
+            padding: Rect::all(LengthPercentage::Length(10.0)),
+            ..Style::default()
+        };
         let root = tree.create_node(root_style);
 
         // Child 1: fixed 80x50
-        let mut c1_style = Style::default();
-        c1_style.size = Size::new(Dimension::Length(80.0), Dimension::Length(50.0));
+        let c1_style = Style {
+            size: Size::new(Dimension::Length(80.0), Dimension::Length(50.0)),
+            ..Style::default()
+        };
         let c1 = tree.create_node(c1_style);
         tree.attach_child(root, c1).unwrap();
 
         // Child 2: fixed 100x60 with relative offset (5, 5)
-        let mut c2_style = Style::default();
-        c2_style.size = Size::new(Dimension::Length(100.0), Dimension::Length(60.0));
-        c2_style.position = Position::Relative;
-        c2_style.inset.left = LengthPercentageAuto::Length(5.0);
-        c2_style.inset.top = LengthPercentageAuto::Length(5.0);
+        let c2_style = Style {
+            size: Size::new(Dimension::Length(100.0), Dimension::Length(60.0)),
+            position: Position::Relative,
+            inset: Rect {
+                left: LengthPercentageAuto::Length(5.0),
+                top: LengthPercentageAuto::Length(5.0),
+                ..Rect::auto()
+            },
+            ..Style::default()
+        };
         let c2 = tree.create_node(c2_style);
         tree.attach_child(root, c2).unwrap();
 

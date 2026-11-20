@@ -499,9 +499,7 @@ impl<'c, 'a> Painter<'c, 'a> {
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => (28, 6),
             #[cfg(feature = "widgets-choice")]
-            WidgetKind::Checkbox
-            | WidgetKind::RadioButton
-            | WidgetKind::ComboBox => {
+            WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox => {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
             }
@@ -511,9 +509,7 @@ impl<'c, 'a> Painter<'c, 'a> {
                 (text.chars().count().max(6) + 16, 1)
             }
             #[cfg(feature = "widgets-range")]
-            WidgetKind::Slider
-            | WidgetKind::SpinBox
-            | WidgetKind::ProgressBar => {
+            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar => {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
             }
@@ -1031,7 +1027,7 @@ pub(crate) fn aligned_col(rect: Rect, text: &str, alignment: LabelAlignment) -> 
     }
 }
 
-/// Truncates `text` to `width` cells, appending `..` when it does not fit.
+/// Truncates `text` to `width` cells, appending `…` when it does not fit.
 pub(crate) fn fit(text: &str, width: usize) -> String {
     if width == 0 {
         return String::new();
@@ -1040,11 +1036,13 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     if count <= width {
         return text.to_owned();
     }
-    if width <= 2 {
-        return text.chars().take(width).collect();
+    // A single-character ellipsis plus a reserved blank cell (the caller
+    // typically passes width-1) is easier to read than a mid-word cut.
+    if width == 1 {
+        return "…".to_owned();
     }
-    let mut out: String = text.chars().take(width - 2).collect();
-    out.push_str("..");
+    let mut out: String = text.chars().take(width - 1).collect();
+    out.push('…');
     out
 }
 

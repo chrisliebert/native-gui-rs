@@ -3943,15 +3943,70 @@ mod tests {
     }
 
     #[test]
-    fn truncated_header_labels_end_with_a_gap() {
-        // B-1558: the clipped title ran into the next label ("DATADB:").
+    fn sqlite_explorer_header_and_sql_chrome_read_in_full() {
+        // B-1558: the clipped title used to run into the next label ("DATADB:").
+        // The TUI scene now uses a compact header and short query buttons so
+        // nothing is cut mid-word on the 80x24 grid.
         let ui = captured_scene("gui_sqlite_explorer");
         let text = ui.backend().frame().text();
         let header = text
             .lines()
-            .find(|line| line.contains("DB:"))
+            .find(|line| line.to_ascii_lowercase().contains("northwind"))
             .unwrap_or_else(|| panic!("header missing: {text}"));
-        assert!(header.contains(".. DB:"), "header must end in `.. `: {header}");
+        assert!(
+            header
+                .to_ascii_lowercase()
+                .contains("northwind outfitters (sample)"),
+            "header must name the database in full: {header}"
+        );
+        assert!(
+            !header.contains("DATADB") && !header.contains("D.."),
+            "header must not collide mid-word: {header}"
+        );
+        for needle in [
+            "[Run]",
+            "[Cancel]",
+            "[Clear]",
+            "[Join]",
+            "[IDs]",
+            "[First]",
+            "[Prev]",
+            "[Next]",
+            "[Last]",
+            "SQL (read-only):",
+        ] {
+            assert!(
+                text.contains(needle)
+                    || text
+                        .to_ascii_lowercase()
+                        .contains(&needle.to_ascii_lowercase()),
+                "missing `{needle}`: {text}"
+            );
+        }
+        // No mid-word button leftovers like the old "CA" / "SAMPL" / "NE".
+        for broken in ["[ CA ]", "[CA]", "[Fir…]", "[ SAMPL", "[ NE ]"] {
+            assert!(
+                !text.contains(broken),
+                "truncated button `{broken}`: {text}"
+            );
+        }
+
+        let er = captured_scene("gui_sqlite_explorer/er-diagram");
+        let er_text = er.backend().frame().text();
+        assert!(
+            er_text.contains("SQL (read-only):")
+                || er_text.to_ascii_lowercase().contains("sql (read-only):"),
+            "ER view SQL label missing: {er_text}"
+        );
+        for needle in ["[Run]", "[Cancel]", "[Clear]", "[Join]", "[IDs]", "[First]", "[Prev]", "[Next]", "[Last]", "1/3 (24)"] {
+            assert!(
+                er_text.contains(needle)
+                    || er_text
+                        .to_ascii_lowercase()
+                        .contains(&needle.to_ascii_lowercase()),
+                "ER view missing `{needle}`: {er_text}"
+            );
+        }
     }
 
     #[test]
