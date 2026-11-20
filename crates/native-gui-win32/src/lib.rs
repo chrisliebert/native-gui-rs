@@ -26815,14 +26815,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
         unsafe {
             let hdc = CreateCompatibleDC(None);
             assert!(!hdc.0.is_null(), "memory DC");
-            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32);
+            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0);
             {
                 let _identity = CanvasDpiTransform::begin(hdc, 1.0);
-                assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32, "100% leaves the DC alone");
+                assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0, "100% leaves the DC alone");
             }
             {
                 let _scaled = CanvasDpiTransform::begin(hdc, 1.5);
-                assert_eq!(GetGraphicsMode(hdc), GM_ADVANCED.0 as i32);
+                assert_eq!(GetGraphicsMode(hdc), GM_ADVANCED.0);
                 let mut xform = XFORM::default();
                 assert!(GetWorldTransform(hdc, &mut xform).as_bool());
                 assert_eq!((xform.eM11, xform.eM22), (1.5, 1.5));
@@ -26830,7 +26830,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             let mut xform = XFORM::default();
             let _ = GetWorldTransform(hdc, &mut xform);
             assert_eq!((xform.eM11, xform.eM22, xform.eDx, xform.eDy), (1.0, 1.0, 0.0, 0.0));
-            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32, "mode restored");
+            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0, "mode restored");
             let _ = DeleteDC(hdc);
         }
     }
