@@ -8,9 +8,18 @@
 
 ## Fastest to a usable window, smallest in memory
 
-**A native-gui window shows its real controls 16 ms after launch. Electron takes 94 ms, egui 223 ms, Slint 268 ms, GPUI 348 ms and iced 521 ms, and Tauri's window stays blank until its page loads at 269 ms.**
-
-Load a 5,000-row data grid and native-gui has it on screen in 65 ms using 17 MiB. The next fastest, Slint, needs 316 ms, and the next leanest, GPUI, uses 62 MiB. The release exe is 1.08 MiB.
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="BENCHMARKS.md"><img src="docs/visualizations/comparison-time-to-first-window.svg" alt="Median time to first window on x64: native-gui 16.0 ms, Electron 94.0 ms, egui 222.9 ms, Slint 268.1 ms, Tauri page loaded 268.5 ms, GPUI 348.3 ms, iced 521.4 ms" width="100%"></a>
+<br>A native-gui window shows its real controls 16 ms after launch. Electron takes 94 ms, egui 223 ms, Slint 268 ms, GPUI 348 ms and iced 521 ms, and Tauri's window stays blank until its page loads at 269 ms.
+</td>
+<td width="50%" valign="top">
+<a href="BENCHMARKS.md"><img src="docs/visualizations/grid-render-time.svg" alt="Time until a populated 500 or 5,000-row data grid is on screen on x64: native-gui 63.6 and 65.3 ms, the others 306.2 to 729.5 ms" width="100%"></a>
+<br>Load a 5,000-row data grid and native-gui has it on screen in 65 ms using 17 MiB. The next fastest, Slint, needs 316 ms, and the next leanest, GPUI, uses 62 MiB. The release exe is 1.08 MiB.
+</td>
+</tr>
+</table>
 
 <sub>Release builds on x64 Windows 11 (Core i9-12900KS), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method and the spots where other toolkits come out ahead.</sub>
 
