@@ -8,7 +8,7 @@ Example: [`gui_sqlite_explorer`](../../apps/native-gui-examples/examples/gui_sql
 
 ## Actions
 
-- [Database overview](#overview) — *Launch*
+- [Database overview](#overview) — *Query › Sample: Join*
 - [Browse a table](#browse-table) — *Tables list › products*
 - [Open sample database](#open-sample) — *File › Open Sample Database*
 - [Refresh data](#refresh) — *File › Refresh Data (Ctrl+R)*
@@ -34,9 +34,9 @@ Example: [`gui_sqlite_explorer`](../../apps/native-gui-examples/examples/gui_sql
 
 ## Database overview
 
-**Trigger:** Launch · **Step id:** `overview`
+**Trigger:** Query › Sample: Join · **Step id:** `overview`
 
-The users table on first launch, with the table list, schema details, and the first page of results.
+A sample orders-and-users join, so this shot is not the same as the first-launch users table.
 
 | Windows | macOS | Linux |
 |---|---|---|
