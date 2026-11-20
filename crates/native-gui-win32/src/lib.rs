@@ -1619,6 +1619,9 @@ pub struct Win32Backend {
     /// icon-capable button (`Button`/`FileChooserDialog`), owned here so a
     /// replace or removal can destroy the previous list.
     button_icons: HashMap<WidgetId, HIMAGELIST>,
+    /// Role behind each `button_icons` entry, so a DPI change can rebuild
+    /// the art at the new scale (B-1633).
+    button_icon_roles: HashMap<WidgetId, IconRole>,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
@@ -1858,6 +1861,7 @@ impl Win32Backend {
                 toolbar_commands: HashMap::new(),
                 next_toolbar_command: 20_000,
                 button_icons: HashMap::new(),
+                button_icon_roles: HashMap::new(),
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
                 last_window_hwnd: None,
@@ -2021,7 +2025,9 @@ impl Win32Backend {
             .toolbars
             .get(&widget_id)
             .and_then(|state| state.image_list);
-        let icon_scale = (data_grid_window_dpi(hwnd) / 96).clamp(1, 4);
+        // B-1633: icons follow the real display scale (24 px at 150 %), not
+        // the whole-number part of it, which left 150 % toolbars at 16 px.
+        let icon_scale = f64::from(data_grid_window_dpi(hwnd)) / 96.0;
         let icon_mode = self
             .theme
             .as_ref()
@@ -2037,7 +2043,9 @@ impl Win32Backend {
         let mut image_list = if icon_tools == 0 {
             None
         } else {
-            let edge = (IconSize::Small.pixels() * icon_scale) as i32;
+            let edge =
+                native_gui_core::artprov::stock_icon_edge_for_scale(IconSize::Small, icon_scale)
+                    as i32;
             let list =
             // SAFETY: The image-list dimensions are positive; its returned handle is checked before use and remains owned until ImageList_Destroy.
             unsafe {
@@ -2092,7 +2100,7 @@ impl Win32Backend {
                     let mut bitmap = I_IMAGENONE;
                     if tool.display != ToolDisplay::TextOnly {
                         if let (Some(role), Some(list)) = (tool.icon, image_list) {
-                            let icon = native_gui_core::artprov::render_stock_icon(
+                            let icon = native_gui_core::artprov::render_stock_icon_for_scale(
                                 role,
                                 IconSize::Small,
                                 icon_mode,
@@ -11502,14 +11510,19 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         // failure mapping covers the constructor paths).
         let prepared = icon
             .map(|role| {
-                let scale = (data_grid_window_dpi(hwnd) / 96).clamp(1, 4);
+                // B-1633: the display's real scale, so 150 % gets 24 px art.
+                let scale = f64::from(data_grid_window_dpi(hwnd)) / 96.0;
                 let mode = self
                     .theme
                     .as_ref()
                     .map(|theme| theme.mode)
                     .unwrap_or(ThemeMode::Light);
-                let raster =
-                    native_gui_core::artprov::render_stock_icon(role, IconSize::Small, mode, scale);
+                let raster = native_gui_core::artprov::render_stock_icon_for_scale(
+                    role,
+                    IconSize::Small,
+                    mode,
+                    scale,
+                );
                 button_icon_list(&raster)
             })
             .transpose()?;
@@ -11541,6 +11554,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             }
         }
 
+        if icon.is_none() {
+            self.button_icon_roles.remove(&widget_id);
+        }
         let previous = self.button_icons.remove(&widget_id);
         let applied =
         // SAFETY: The HWND owns DataGridState in GWLP_USERDATA; the column index and positive width are validated before updating the width map.
@@ -11586,6 +11602,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                         false
                     } else {
                         self.button_icons.insert(widget_id, list);
+                        if let Some(role) = icon {
+                            self.button_icon_roles.insert(widget_id, role);
+                        }
                         true
                     }
                 }
@@ -12316,6 +12335,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         }
         // ARTPROV-UI-005 (B-586): a button's attached icon image list is
         // owned by the backend.
+        self.button_icon_roles.remove(&widget_id);
         if let Some(list) = self.button_icons.remove(&widget_id) {
             destroy_image_list(Some(list));
         }
@@ -14998,6 +15018,13 @@ fn default_font_kind(kind: WidgetKind) -> bool {
     // MultiSelect and the Tabs strip are plain common controls too; without
     // `WM_SETFONT` they drew in the bold bitmap System font, so lists and
     // tabs disagreed with every other control's text size.
+    // B-1634: the SpinBox edit too. The bitmap System font does not scale
+    // with the display, so at 150 % its digits were about two thirds the
+    // size of every other control's text.
+    #[cfg(feature = "widgets-range")]
+    if kind == WidgetKind::SpinBox {
+        return true;
+    }
     #[cfg(feature = "widgets-choice")]
     if matches!(kind, WidgetKind::ComboBox | WidgetKind::MultiSelect) {
         return true;
@@ -16219,6 +16246,16 @@ impl Win32Backend {
                 if let Some(position) = self.explicit_positions.get_mut(id) {
                     *position = (rescale_coord(position.0), rescale_coord(position.1));
                 }
+            }
+        }
+        // Icons are rasters built for one scale; rebuild them (B-1633).
+        for (id, _) in &members {
+            if let Some(role) = self.button_icon_roles.get(id).copied() {
+                let _ = Backend::set_icon(self, *id, Some(role));
+            }
+            if let Some(state) = self.toolbars.get(id) {
+                let (items, orientation) = (state.items.clone(), state.orientation);
+                let _ = self.apply_toolbar_items(*id, &items, orientation);
             }
         }
         for (id, hwnd) in &members {
@@ -26542,6 +26579,203 @@ use windows::Win32::UI::WindowsAndMessaging::{
         );
 
         ui.remove(window).ok();
+    }
+
+    /// B-1630: the logical/device conversions keep the layout sentinels and
+    /// round each value once.
+    #[test]
+    fn logical_device_conversions_keep_sentinels_and_round_once() {
+        assert_eq!(logical_to_device(100, 1.5), 150);
+        assert_eq!(logical_to_device(61, 1.5), 92, "91.5 rounds to 92");
+        assert_eq!(logical_to_device(0, 2.0), 0, "zero means no preference");
+        assert_eq!(logical_to_device(-1, 2.0), -1, "negative sentinels pass through");
+        assert_eq!(logical_to_device(37, 1.0), 37);
+        assert_eq!(logical_to_device_coord(-10, 1.5), -15, "coordinates may be negative");
+        assert_eq!(device_to_logical(150, 1.5), 100);
+        assert_eq!(device_to_logical(0, 1.5), 0);
+        assert_eq!(device_to_logical_ceil(91, 1.5), 61, "60.67 rounds up so text fits");
+        assert_eq!(device_to_logical_ceil(150, 1.5), 100, "exact values do not grow");
+        assert_eq!(device_to_logical_ceil(25, 1.25), 20);
+        for logical in 1..400 {
+            for scale in [1.25, 1.5, 1.75, 2.0, 2.25, 3.0] {
+                let device = logical_to_device(logical, scale);
+                assert_eq!(
+                    device_to_logical(device, scale),
+                    logical,
+                    "{logical} logical px at {scale} survives a round trip"
+                );
+                assert!(
+                    logical_to_device(device_to_logical_ceil(device, scale), scale) >= device,
+                    "a measured {device} px box never shrinks after the trip at {scale}"
+                );
+            }
+        }
+    }
+
+    /// B-1630 runtime evidence: sizes and positions from the shared layout are
+    /// logical pixels and land on the native window scaled by the window's
+    /// DPI; measured sizes come back in logical pixels. On a 100 % host the
+    /// scale is 1 and this checks the identity; on a scaled host it checks
+    /// the real factor.
+    #[test]
+    fn layout_geometry_is_scaled_to_the_window_dpi() {
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiLogicalGeometrySmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Logical geometry"))
+            .expect("window");
+        let button = ui
+            .create(WidgetKind::Button, Some("Scaled button"))
+            .expect("button");
+        ui.attach(window, button).expect("attach");
+        ui.set_size(window, 400, 300).expect("window size");
+        ui.set_size(button, 120, 32).expect("button size");
+        ui.set_position(button, 20, 10).expect("button position");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+        // SAFETY: live window handle; GetDpiForWindow reads a scalar.
+        let dpi = unsafe { GetDpiForWindow(window_hwnd) }.max(96);
+        let scale = f64::from(dpi) / 96.0;
+        let expect = |value: i32| (f64::from(value) * scale).round() as i32;
+
+        let mut client = RECT::default();
+        let mut rect = RECT::default();
+        // SAFETY: live handles; the RECTs are initialized locals.
+        unsafe {
+            GetClientRect(window_hwnd, &mut client).expect("client rect");
+            GetWindowRect(button_hwnd, &mut rect).expect("button rect");
+        }
+        assert_eq!(
+            (client.right - client.left, client.bottom - client.top),
+            (expect(400), expect(300)),
+            "the 400x300 logical client area at {dpi} DPI"
+        );
+        assert_eq!(
+            (rect.right - rect.left, rect.bottom - rect.top),
+            (expect(120), expect(32)),
+            "the 120x32 logical button at {dpi} DPI"
+        );
+        let mut origin = POINT {
+            x: rect.left,
+            y: rect.top,
+        };
+        // SAFETY: live parent handle; the POINT is an initialized local.
+        unsafe {
+            let _ = ScreenToClient(window_hwnd, &mut origin);
+        }
+        assert_eq!((origin.x, origin.y), (expect(20), expect(10)), "position at {dpi} DPI");
+
+        let natural = ui
+            .backend()
+            .natural_size(button)
+            .expect("button natural size");
+        let device_natural = Win32Backend::leaf_size(
+            ui.backend(),
+            ui.backend().widgets.get(&button).expect("button"),
+        );
+        assert_eq!(
+            natural,
+            (
+                device_to_logical_ceil(device_natural.0, scale),
+                device_to_logical_ceil(device_natural.1, scale)
+            ),
+            "natural size is reported in logical pixels"
+        );
+        eprintln!(
+            "B-1630 evidence: {dpi} DPI; 400x300 logical client -> {}x{} device; \
+             natural {natural:?} logical from {device_natural:?} device",
+            client.right - client.left,
+            client.bottom - client.top
+        );
+        ui.remove(window).ok();
+    }
+
+    /// B-1631: fonts are built for the window's own DPI (`GetDpiForWindow`),
+    /// not the sign-in system DPI that `GetDeviceCaps(LOGPIXELSY)` reports.
+    #[test]
+    fn widget_fonts_follow_the_window_dpi() {
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiWindowDpiFontSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Font DPI")).expect("window");
+        let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        // SAFETY: live window handle on the UI thread.
+        let (window_dpi, font_dpi) = unsafe { (GetDpiForWindow(hwnd).max(96), widget_dpi(hwnd)) };
+        assert_eq!(font_dpi, window_dpi as f32, "font DPI is the window's DPI");
+        ui.remove(window).ok();
+    }
+
+    /// B-1634: the SpinBox edit gets the system message font like every
+    /// other text control instead of the bitmap System font, which does not
+    /// scale with the display.
+    #[cfg(feature = "widgets-range")]
+    #[test]
+    fn spin_box_edit_uses_the_scaled_message_font() {
+        const WM_GETFONT: u32 = 0x0031;
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSpinFontSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Spin font")).expect("window");
+        let spin = ui.create(WidgetKind::SpinBox, None).expect("spin box");
+        ui.attach(window, spin).expect("attach");
+        let hwnd = ui.backend().widgets.get(&spin).expect("spin").hwnd;
+        // SAFETY: live edit handle; WM_GETFONT takes no pointers.
+        let font = unsafe { SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))) };
+        assert_ne!(font.0, 0, "the spin box edit has an explicit font");
+        let mut logfont = LOGFONTW::default();
+        // SAFETY: the HFONT is live (owned by the backend); GetObjectW fills a local LOGFONTW.
+        let copied = unsafe {
+            GetObjectW(
+                HGDIOBJ(font.0 as *mut core::ffi::c_void),
+                size_of::<LOGFONTW>() as i32,
+                Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+            )
+        };
+        assert!(copied > 0, "the font can be read back");
+        // SAFETY: live handle; builds the same message font the backend uses.
+        let expected = unsafe { scaled_message_logfont(hwnd) };
+        assert_eq!(logfont.lfHeight, expected.lfHeight, "message font at the window DPI");
+        ui.remove(window).ok();
+    }
+
+    /// B-1632: canvas painting goes through a DPI world transform that is
+    /// removed again when the paint ends.
+    #[cfg(feature = "widgets-canvas")]
+    #[test]
+    fn canvas_dpi_transform_scales_and_restores_the_dc() {
+        use windows::Win32::Graphics::Gdi::{
+            CreateCompatibleDC, DeleteDC, GetGraphicsMode, GetWorldTransform, GM_ADVANCED,
+            GM_COMPATIBLE, XFORM,
+        };
+        // SAFETY: a memory DC owned by this test and deleted at the end.
+        unsafe {
+            let hdc = CreateCompatibleDC(None);
+            assert!(!hdc.0.is_null(), "memory DC");
+            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32);
+            {
+                let _identity = CanvasDpiTransform::begin(hdc, 1.0);
+                assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32, "100% leaves the DC alone");
+            }
+            {
+                let _scaled = CanvasDpiTransform::begin(hdc, 1.5);
+                assert_eq!(GetGraphicsMode(hdc), GM_ADVANCED.0 as i32);
+                let mut xform = XFORM::default();
+                assert!(GetWorldTransform(hdc, &mut xform).as_bool());
+                assert_eq!((xform.eM11, xform.eM22), (1.5, 1.5));
+            }
+            let mut xform = XFORM::default();
+            let _ = GetWorldTransform(hdc, &mut xform);
+            assert_eq!((xform.eM11, xform.eM22, xform.eDx, xform.eDy), (1.0, 1.0, 0.0, 0.0));
+            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32, "mode restored");
+            let _ = DeleteDC(hdc);
+        }
     }
 
     /// B-559 (WINDPI-001) runtime evidence: creating a backend declares
