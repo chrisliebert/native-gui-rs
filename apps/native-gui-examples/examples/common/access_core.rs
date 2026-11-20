@@ -67,7 +67,7 @@ impl AccessDemo {
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
         let window = ui.create(
             WidgetKind::Window,
-            Some("Accessibility inspector — accessible names, roles, state (CAP-001)"),
+            Some("Accessibility inspector — accessible names, roles, state"),
         )?;
         ui.set_size(window, 900, 600)?;
 

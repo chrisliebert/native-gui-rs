@@ -65,7 +65,7 @@ impl KeyboardDemo {
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
         let window = ui.create(
             WidgetKind::Window,
-            Some("Keyboard & IME — key/char ordering (CAP-002c)"),
+            Some("Keyboard & IME — key/char ordering"),
         )?;
         ui.set_layout_root(window)?;
         ui.set_size(window, 1180, 800)?;
