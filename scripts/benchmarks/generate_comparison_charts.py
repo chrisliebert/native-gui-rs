@@ -429,9 +429,16 @@ def short_host(host: dict) -> str:
     if disk:
         parts.append(disk["model"].removeprefix("NVMe ") + (" NVMe" if disk.get("bus") == "NVMe" else ""))
     parts.append(f"{os_name} {host['os_display_version']} build {host['os_build']}")
+    if host.get("display_scale_percent"):
+        scale = f"{host['display_scale_percent']}% scale"
+        if host.get("text_scale_percent") and host["text_scale_percent"] != 100:
+            scale += f", text size {host['text_scale_percent']}%"
+        parts.append(scale)
     rustc = (host.get("rustc") or "").split()
     if len(rustc) > 1:
         parts.append(f"Rust {rustc[1]}")
+    if host.get("source_commit"):
+        parts.append(f"commit {host['source_commit']}")
     parts.append(f"run {host['run_date']}")
     return " · ".join(parts)
 

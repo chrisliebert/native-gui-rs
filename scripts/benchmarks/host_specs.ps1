@@ -84,6 +84,10 @@ public static class HostDpiProbe {
             default { $null }
         }
     }
+    $textScale = (Get-ItemProperty 'HKCU:\Software\Microsoft\Accessibility' -ErrorAction SilentlyContinue).TextScaleFactor
+    $textScale = if ($textScale) { [int]$textScale } else { 100 }
+    $commit = $null
+    try { $commit = (& git -C $PSScriptRoot rev-parse --short=8 HEAD 2>$null) } catch { }
     return [pscustomobject]@{
         cpu = $cpu.Name.Trim()
         cores = [int]$cpu.NumberOfCores
@@ -105,8 +109,13 @@ public static class HostDpiProbe {
         power_plan = $plan
         display = if ($video) { ('{0}x{1} @ {2} Hz' -f $video.CurrentHorizontalResolution, $video.CurrentVerticalResolution, $video.CurrentRefreshRate) } else { $null }
         display_scale_percent = if ($dpi) { [int][Math]::Round($dpi / 96.0 * 100) } else { $null }
+        # Windows "Text size" (Accessibility). WebView2 applies it on top of
+        # the display scale; Win32, iced, Slint and GPUI apps here do not.
+        text_scale_percent = $textScale
         rustc = $rustc
-        run_date = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+        source_commit = $commit
+        # Local date of the run (these machines are on Pacific time).
+        run_date = (Get-Date).ToString('yyyy-MM-dd')
     }
 }
 
@@ -137,9 +146,11 @@ function Format-HostFinePrint {
     if ($HostSpecs.display) {
         $disp = $HostSpecs.display
         if ($HostSpecs.display_scale_percent) { $disp += (', {0}% scale' -f $HostSpecs.display_scale_percent) }
+        if ($HostSpecs.text_scale_percent -and $HostSpecs.text_scale_percent -ne 100) { $disp += (', Windows text size {0}%' -f $HostSpecs.text_scale_percent) }
         $parts += $disp
     }
     if ($HostSpecs.rustc -match '^rustc\s+(\S+)') { $parts += ('Rust {0}' -f $Matches[1]) }
+    if ($HostSpecs.source_commit) { $parts += ('built from commit {0}' -f $HostSpecs.source_commit) }
     $parts += ('run {0}' -f $HostSpecs.run_date)
     return ($parts -join (' {0} ' -f [char]0x00B7))
 }
