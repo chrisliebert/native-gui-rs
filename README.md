@@ -6,11 +6,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
 
-## native-gui beats the competition on startup
+## Fastest to a usable window, smallest in memory
 
-**12.2 ms to first window vs Tauri's 16.4 ms on x64 (CyberRTX), and 14.7 ms vs 21.6 ms on ARM64 (YogaCL). Tauri's page doesn't finish loading until 202 ms / 283 ms. No other framework we measured (Tauri, Electron, egui, iced) opens a window faster on either machine.**
+**On x64 (CyberRTX), a native-gui window shows its real controls 16.0 ms after launch. Tauri's window appears at 31.4 ms but stays blank until its page loads at 268.5 ms. Electron takes 94.0 ms, egui 222.9 ms, Slint 268.1 ms, GPUI 348.3 ms and iced 521.4 ms. In a full data grid, native-gui draws 5,000 rows in 65 ms and uses 17 MiB; the next best are Slint at 316 ms and GPUI at 62 MiB. It does not win everything: Slint answers clicks and F2 just as fast, and iced scrolls more smoothly.**
 
-<sub>Bare-window comparison: release builds, median of 31 launches after 3 warm-ups, timed from process start to the first visible window. Tauri's window is still blank at its first-window time; the native-gui window already shows its real controls. On x64 the native-gui and Tauri spreads touch (native-gui P90 14.7 ms, Tauri P10 14.4 ms); on ARM64 they don't overlap. Full results: [x64 on CyberRTX](docs/benchmarks/comparison.md) (Intel Core i9-12900KS, Windows 11 Pro 26H2) · [ARM64 on YogaCL](docs/benchmarks/comparison-arm64.md) (Snapdragon X Elite X1E78100, Windows 11 Home 26H2) · both run 2026-11-19.</sub>
+<sub>Bare-window comparison: release builds, median of 31 launches after 3 warm-ups, timed from process start to the first visible window. The spreads touch: native-gui's P10–P90 is 14.9–31.1 ms (11 of its 31 launches took 23–63 ms) and Tauri's is 31.0–31.7 ms. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. Full results: [startup](docs/benchmarks/comparison.md) · [data grid](docs/benchmarks/data-grid-comparison.md).</sub>
 
 <p align="center">
   <a href="docs/screenshots/comparisons/showcase_hero.png">
@@ -24,30 +24,77 @@
 
 ### Bare window: startup, memory, and size
 
-Dark bars are the x64 machine (CyberRTX), light bars the ARM64 machine (YogaCL). Lower is better everywhere.
+Measured on x64 (CyberRTX). Lower is better everywhere.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-time-to-first-window.svg"><img src="docs/visualizations/comparison-time-to-first-window.svg" alt="Median time to first window on x64 and ARM64 for native-gui, Tauri, Electron, egui and iced" width="100%"></a>
-<br><sub>Time to first window: median of 31 launches after 3 warm-ups, process start to first visible window. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+<a href="docs/visualizations/comparison-time-to-first-window.svg"><img src="docs/visualizations/comparison-time-to-first-window.svg" alt="Median time to first window on x64 for native-gui, Tauri, Electron, egui, Slint, GPUI and iced" width="100%"></a>
+<br><sub>Time to first window: median of 31 launches after 3 warm-ups, process start to first visible window. Bare windows. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. Data: <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, report <a href="docs/benchmarks/comparison.md">comparison.md</a>.</sub>
 </td>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-working-set.svg"><img src="docs/visualizations/comparison-working-set.svg" alt="Working set of each app's own process on x64 and ARM64" width="100%"></a>
-<br><sub>Working set: the app's own process, sampled 3 s after the window shows. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+<a href="docs/visualizations/comparison-working-set.svg"><img src="docs/visualizations/comparison-working-set.svg" alt="Working set of each app's own process on x64" width="100%"></a>
+<br><sub>Working set: the app's own process, sampled 3 s after the window shows. Bare windows. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. Data: <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, report <a href="docs/benchmarks/comparison.md">comparison.md</a>.</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-binary-size.svg"><img src="docs/visualizations/comparison-binary-size.svg" alt="Release executable size on x64 and ARM64" width="100%"></a>
-<br><sub>Binary size: the single exe in target/release; WebView2 and GTK4 are not included. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+<a href="docs/visualizations/comparison-binary-size.svg"><img src="docs/visualizations/comparison-binary-size.svg" alt="Release executable size on x64" width="100%"></a>
+<br><sub>Binary size: the single exe in target/release; WebView2 and GTK4 are not included. Bare windows. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. Data: <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, report <a href="docs/benchmarks/comparison.md">comparison.md</a>.</sub>
 </td>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-memory.svg"><img src="docs/visualizations/comparison-memory.svg" alt="Memory of each app plus its child processes on x64 and ARM64" width="100%"></a>
-<br><sub>Memory: the app plus its child processes, sampled 3 s after the window shows; Tauri's WebView2 processes are not counted. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+<a href="docs/visualizations/comparison-memory.svg"><img src="docs/visualizations/comparison-memory.svg" alt="Memory of each app plus its child processes on x64" width="100%"></a>
+<br><sub>Memory: the app plus its child processes, sampled 3 s after the window shows; Tauri's and Electron's child processes are counted. Bare windows. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. Data: <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, report <a href="docs/benchmarks/comparison.md">comparison.md</a>.</sub>
 </td>
 </tr>
 </table>
+
+### Populated data grid: 500 and 5,000 rows
+
+Five apps show the same table: 8 typed columns (ID, name, city, department, date, score, yes/no, balance) in a 1000×640 window with 24 px rows, 120 px columns and 12 px Segoe UI. The harness watches the screen from outside each app and injects real mouse and keyboard input. Each app is written the normal way for its toolkit:
+
+- **native-gui:** its `DataGrid` widget, an owner-drawn Win32 control that paints only the rows on screen.
+- **Tauri 2:** a plain HTML `<table>` with every row in the page and no virtualization. A web app could add a virtual-scrolling library, which would cut its 5,000-row time and memory, but that is extra code the other apps don't need.
+- **iced:** the built-in `table` widget in a `scrollable`; it builds a widget for every cell.
+- **Slint:** a `ListView` of row components; only visible rows are created.
+- **GPUI:** a `uniform_list`; only visible rows are built each frame.
+
+<p align="center">
+  <a href="docs/benchmarks/grid-screens/side-by-side-x64.png"><img src="docs/benchmarks/grid-screens/side-by-side-x64.png" alt="The five grid apps side by side on CyberRTX, each showing the same 500-row table" width="100%"></a>
+  <br>
+  <sub>The populated 500-row grids as captured by the harness on CyberRTX, unedited. Each label gives the data rows visible. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 7:59–8:27 PM PT · release builds · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses each. Data: <a href="docs/benchmarks/grid-comparison.json">grid-comparison.json</a>, report <a href="docs/benchmarks/data-grid-comparison.md">data-grid-comparison.md</a>.</sub>
+</p>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visualizations/grid-render-time.svg"><img src="docs/visualizations/grid-render-time.svg" alt="Time from process start until the populated grid is on screen, 500 and 5,000 rows" width="100%"></a>
+<br><sub>Render time: process start until rows show in two bands of the grid. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 7:59–8:27 PM PT · release builds · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses each. Data: <a href="docs/benchmarks/grid-comparison.json">grid-comparison.json</a>, report <a href="docs/benchmarks/data-grid-comparison.md">data-grid-comparison.md</a>.</sub>
+</td>
+<td width="50%" valign="top">
+<a href="docs/visualizations/grid-memory.svg"><img src="docs/visualizations/grid-memory.svg" alt="Working set of each grid app and its child processes" width="100%"></a>
+<br><sub>Memory: the app and every child process it started (WebView2 for Tauri), 3 s after the grid shows. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 7:59–8:27 PM PT · release builds · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses each. Data: <a href="docs/benchmarks/grid-comparison.json">grid-comparison.json</a>, report <a href="docs/benchmarks/data-grid-comparison.md">data-grid-comparison.md</a>.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visualizations/grid-scroll.svg"><img src="docs/visualizations/grid-scroll.svg" alt="Frames per second while wheel-scrolling each grid" width="100%"></a>
+<br><sub>Scroll: a wheel notch every 8 ms; every screen change is a frame. Capped by the 59 Hz display. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 7:59–8:27 PM PT · release builds · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses each. Data: <a href="docs/benchmarks/grid-comparison.json">grid-comparison.json</a>, report <a href="docs/benchmarks/data-grid-comparison.md">data-grid-comparison.md</a>.</sub>
+</td>
+<td width="50%" valign="top">
+<a href="docs/visualizations/grid-latency.svg"><img src="docs/visualizations/grid-latency.svg" alt="Time from an injected F2 key until the cell editor shows" width="100%"></a>
+<br><sub>F2 to editor: injected F2 until the editor is on screen; click latency is in the report. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 7:59–8:27 PM PT · release builds · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses each. Data: <a href="docs/benchmarks/grid-comparison.json">grid-comparison.json</a>, report <a href="docs/benchmarks/data-grid-comparison.md">data-grid-comparison.md</a>.</sub>
+</td>
+</tr>
+</table>
+
+What the grid numbers say (medians; ranges are in the [report](docs/benchmarks/data-grid-comparison.md)):
+
+- **native-gui leads on render time and memory.** It shows the grid in 63.6 ms at 500 rows and 65.3 ms at 5,000. Next are Slint (306.2 / 316.2 ms), Tauri at 500 rows (366.8 ms), GPUI (382.6 / 384.0 ms) and iced (579.8 / 729.5 ms); Tauri needs 675.8 ms at 5,000 rows. The ranges don't overlap. Memory is 15.6 / 17.4 MiB, against GPUI 59.4 / 61.7, Slint 78.4 / 81.9, iced 179.4 / 332.8 and Tauri 378.9 / 667.0 MiB with WebView2. Its exe is also the smallest: 1.06 MiB, against 8.22 to 14.13 MiB.
+- **Clicks and F2 are a tie with Slint.** native-gui, Slint, Tauri and iced all show a click or the F2 editor about one display frame (about 17 ms) later at 500 rows, and their ranges overlap. At 5,000 rows native-gui and Slint stay at 17 ms, while Tauri (33.3 ms click, 50.3 ms F2) and iced (50.2 / 50.6 ms) slow down. GPUI takes two frames (33.4 ms) at both sizes.
+- **Scrolling is not a native-gui win.** iced kept 60.0 fps with no jank frames at all. native-gui ran 58.8 / 59.5 fps with 28 and 25 jank frames (a gap longer than 1.5 frames). At 500 rows Slint and GPUI had 7 each. At 5,000 rows Slint had 146 and GPUI 74, so native-gui is ahead of those two there, but behind iced.
+- **Tauri can't keep up at 5,000 rows.** Without virtualization its table scrolled at 21.1 fps, and 894 of its 967 frames were jank frames. It also used 667 MiB and needed 675.8 ms to show the grid. At 500 rows it scrolled at 33.9 fps.
+- **Density is not a native-gui win in this run.** native-gui, Slint and GPUI show 25 rows and iced 24. Tauri shows 27 because its table's collapsed borders made each row 1 px shorter than the 24 px the other apps use. That is a mismatch in our Tauri app, not something the web engine needs.
 
 ## Same code, three native systems
 
@@ -76,7 +123,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### What is Native GUI? (in 10 seconds)
 
-- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a smaller memory footprint than webview shells (13.0 MiB working set and a 12.2 ms median to first window, against 24.2 MiB and 16.4 ms for a bare Tauri 2 window, in the [framework comparison](docs/benchmarks/comparison.md); Tauri's window is still blank at that moment and its page loads at about 202 ms).
+- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, for real OS look-and-feel and a small memory footprint. A bare window uses a 13.1 MiB working set and shows up 16.0 ms after launch, against 24.3 MiB (303.7 MiB with its WebView2 processes) and 31.4 ms for a bare Tauri 2 window, whose page loads at 268.5 ms ([framework comparison](docs/benchmarks/comparison.md)). In a 5,000-row grid a click shows on screen one display frame (17 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
 - 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
 - 🔍 **Sharp on high-DPI screens:** Windows, layout, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
@@ -552,15 +599,30 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 
 ## How Native GUI Compares
 
-| Dimension | **native-gui** | iced | egui | Slint | Tauri |
-|---|:---:|:---:|:---:|:---:|:---:|
-| **Rendering** | **Native OS widgets**<br>(Win32 / GTK4 / Cocoa) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview**<br>(web UI) |
-| **Architecture & IPC** | **Zero-IPC, direct FFI**<br>(in-process controls) | Direct GPU | Direct GPU | Direct FFI / GPU | **Async IPC bridge**<br>(JSON over IPC) |
-| **Cross-platform** | Windows, Linux, macOS | ✅ | ✅ | ✅ | ✅ |
-| **Control appearance** | **Platform controls**<br>(Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
-| **Headless CI test backend** | ✅ built-in `Mock`<br>(no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
-| **Embedded GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa, WebGL on Web) | ✅ | ✅ | ✅ | ✅ (web) |
-| **Binary Footprint** | **~0.9 MB** stripped release binary<br>(tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small) | Small | Small | Small | Ships a webview<br>(~150+ MB RSS) |
+| Dimension | **native-gui** | iced | egui | Slint | Tauri | GPUI |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Rendering** | **OS controls**<br>(Win32 / GTK4 / Cocoa) | Own widgets, GPU (wgpu) or software | Immediate mode, GPU | Own widgets: FemtoVG, Skia or software renderer [S1] | **System webview**<br>(web UI) | Own widgets, GPU: DirectX 11, Metal, Vulkan [G1][G2] |
+| **Architecture** | **In-process calls**<br>into OS controls | Elm-style, in process | Immediate mode, in process | `.slint` markup compiled to Rust, in process [S1] | **Rust core + web page**<br>(messages over IPC) | Hybrid immediate/retained, in process [G1] |
+| **Cross-platform** | Windows, Linux, macOS | ✅ | ✅ | Windows, macOS, Linux, embedded, Android, iOS, web [S2][S3] | ✅ | macOS, Linux, Windows [G1] |
+| **Appearance** | **Platform controls**<br>(Win32, GTK4, AppKit) | ≈ own themes | ≈ own style | Fluent, Material, Cupertino or Cosmic look; Qt style draws with Qt [S4] | ❌ web styling | Own styling; no platform controls (not verified) |
+| **Headless testing** | ✅ built-in `Mock`<br>(no display server) | ⚠ via test harness | ✅ via egui | ⚠ preliminary testing backend, no pixels [S5] | ❌ needs browser | ⚠ `#[gpui::test]` with simulated input [G1]; display-free runs not verified |
+| **GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa, WebGL on Web) | ✅ | ✅ | WGPU textures (unstable) or OpenGL under the UI [S6][S7] | ✅ (web) | `canvas` element for custom painting [G3]; raw GPU surface not verified |
+| **Binary footprint (measured)** | **1.08 MiB** | 10.30 MiB | 4.02 MiB | 11.36 MiB | 7.89 MiB + WebView2 | 10.17 MiB |
+
+<sub>Binary footprint: the bare-window release exe on x64 (CyberRTX), from <a href="docs/benchmarks/comparison.json">comparison.json</a>; system runtimes (WebView2) not included. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. GPUI and Slint cells come from their docs (links below); "not verified" means we could not confirm it there.</sub>
+
+Sources for the GPUI and Slint cells:
+
+- [G1] GPUI README: <https://github.com/zed-industries/zed/blob/main/crates/gpui/README.md>
+- [G2] Zed, Windows progress report (DirectX 11 renderer): <https://zed.dev/blog/windows-progress-report>
+- [G3] GPUI `canvas` element (0.2.2): <https://docs.rs/gpui/0.2.2/gpui/fn.canvas.html>
+- [S1] Slint backends and renderers: <https://docs.slint.dev/latest/docs/slint/guide/backends-and-renderers/backends_and_renderers/>
+- [S2] Slint desktop platforms: <https://docs.slint.dev/latest/docs/slint/guide/platforms/desktop/general/>
+- [S3] Slint mobile, embedded and web: <https://docs.slint.dev/latest/docs/slint/guide/platforms/mobile/general/>, <https://docs.slint.dev/latest/docs/slint/guide/platforms/embedded/>, <https://docs.slint.dev/latest/docs/slint/guide/platforms/web/>
+- [S4] Slint widget styles: <https://docs.slint.dev/latest/docs/slint/reference/std-widgets/style/>
+- [S5] Slint testing backend: <https://docs.slint.dev/latest/docs/rust/i_slint_backend_testing/>
+- [S6] Slint WGPU integration: <https://docs.slint.dev/latest/docs/rust/slint/wgpu_30/>
+- [S7] Slint OpenGL underlay example (rendering notifier): <https://github.com/slint-ui/slint/tree/master/examples/opengl_underlay>
 
 ### Key Differentiators
 
@@ -573,10 +635,10 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
 - **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
-- **Low runtime overhead:** Measured at **13.0 MiB working set** and **12.2 ms** median from launch to first window ([framework comparison](docs/benchmarks/comparison.md)) without a multi-process browser engine or heavyweight canvas backing store.
+- **Low runtime overhead:** Measured at **13.1 MiB working set** and **16.0 ms** median from launch to first window ([framework comparison](docs/benchmarks/comparison.md)), and **17.4 MiB** with a 5,000-row grid on screen ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
-<sub>Measured on: Intel Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 × 16 GB) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · run 2026-11-19. Release builds, 31 launches per framework after 3 warm-ups.</sub>
+<sub>Measured on CyberRTX (x64): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.9974 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 9ece2cbe · run 2026-11-19, 8:29–8:34 PM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin. Grid run: 7:59–8:27 PM PT, same machine and build.</sub>
 
 See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
 

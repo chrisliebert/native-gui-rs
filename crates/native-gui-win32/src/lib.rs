@@ -919,6 +919,11 @@ const WM_BRIDGED_KEY_DOWN: u32 = 0x8009;
 const WM_BRIDGED_KEY_UP: u32 = 0x800A;
 const WM_BRIDGED_GRID_EDIT_FINISHED: u32 = 0x800B;
 const WM_BRIDGED_GRID_EDIT_CANCELED: u32 = 0x800C;
+/// WPARAM the in-place grid editor posts with its finish/cancel request (B-1656).
+/// The grid procedure resolves the real (row, column) from its active editor
+/// and re-posts `WM_BRIDGED_GRID_EDIT_FINISHED` with them; the event mapper
+/// skips the request itself, whose key/focus parameters are not a cell.
+const GRID_EDITOR_REQUEST: usize = usize::MAX;
 const WM_BRIDGED_HSCROLL: u32 = 0x800D;
 /// `SysTabControl32` selection change (`TCN_SELCHANGE`), bridged from
 /// `window_proc`'s `WM_NOTIFY` handling; wParam carries the tab handle.
@@ -17259,6 +17264,13 @@ impl Win32Backend {
                 return None;
             }
 
+            // The editor's own finish request carries key/focus parameters,
+            // not a cell; the grid re-posts the resolved cell (B-1656).
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED && msg.wParam.0 == GRID_EDITOR_REQUEST {
+                return None;
+            }
+
             #[cfg(feature = "widgets-data")]
             if msg.message == WM_BRIDGED_GRID_SELECT
                 || msg.message == WM_BRIDGED_GRID_CELLS
@@ -19252,8 +19264,8 @@ unsafe extern "system" fn grid_editor_subclass_proc(
             let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                 Some(parent),
                 WM_BRIDGED_GRID_EDIT_FINISHED,
-                wparam,
-                lparam,
+                WPARAM(GRID_EDITOR_REQUEST),
+                LPARAM(0),
             );
             return LRESULT(0);
         }
@@ -19263,8 +19275,8 @@ unsafe extern "system" fn grid_editor_subclass_proc(
             let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                 Some(parent),
                 WM_BRIDGED_GRID_EDIT_CANCELED,
-                wparam,
-                lparam,
+                WPARAM(GRID_EDITOR_REQUEST),
+                LPARAM(0),
             );
             return LRESULT(0);
         }
@@ -19274,8 +19286,8 @@ unsafe extern "system" fn grid_editor_subclass_proc(
             let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                 Some(parent),
                 WM_BRIDGED_GRID_EDIT_FINISHED,
-                wparam,
-                lparam,
+                WPARAM(GRID_EDITOR_REQUEST),
+                LPARAM(0),
             );
         }
 
@@ -19751,6 +19763,119 @@ unsafe fn choose_font_with_dialog(
             color: None,
         };
         Some((descriptor, result_effects))
+    }
+}
+
+/// Opens the in-place text editor over cell `(r, c)` when the model offers a
+/// text editor there (double-click or F2). Returns `false` when the cell is
+/// not editable, so a double-click can fall back to row activation.
+unsafe fn data_grid_open_editor(
+    hwnd: windows::Win32::Foundation::HWND,
+    state: &mut DataGridState,
+    r: usize,
+    c: usize,
+) -> bool {
+    // SAFETY: hwnd is the live owner-drawn grid on the UI thread and `state` is its GWLP_USERDATA DataGridState; the editor HWND is a child created and subclassed here.
+    unsafe {
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        if !matches!(
+            state.model.get_editor(r, c),
+            Some(native_gui_core::widgets::GridCellEditor::Text)
+        ) {
+            return false;
+        }
+        // The editor overlays the painted cell, so its geometry uses
+        // the same effective metrics as the paint pass (B-501).
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+        // The metrics borrow is confined to this block: editor
+        // creation below assigns `active_editor`, and a live `Ref`
+        // would keep the whole state borrowed (B-872).
+        let (rect_x, rect_y, cell_w, cell_h) = {
+            let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+            let scroll_y = GetScrollPos(hwnd, SB_VERT);
+            let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
+
+            // Determine if we clicked a frozen cell
+            let is_frozen_r = r < state.frozen_rows;
+            let is_frozen_c = c < state.frozen_cols;
+
+            let rect_x = if is_frozen_c {
+                metrics.col_tops[c]
+            } else {
+                metrics.col_tops[c] - scroll_x
+            };
+            let rect_y = if is_frozen_r {
+                metrics.row_tops[r]
+            } else {
+                metrics.row_tops[r] - scroll_y
+            };
+            let cell_w = metrics.col_widths.get(c).copied().unwrap_or(120).max(1);
+            let cell_h = metrics.row_heights.get(r).copied().unwrap_or(24).max(1);
+            (rect_x, rect_y, cell_w, cell_h)
+        };
+
+        let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
+            .unwrap_or_default();
+        let text = state.model.value_at(r, c);
+        let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+
+        use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
+            WS_CHILD, WS_VISIBLE,
+        };
+        let edit_hwnd = CreateWindowExW(
+            windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
+            w!("EDIT"),
+            windows::core::PCWSTR(text_w.as_ptr()),
+            WS_CHILD | WS_VISIBLE | WS_BORDER,
+            rect_x,
+            rect_y,
+            cell_w,
+            cell_h,
+            Some(hwnd),
+            None,
+            Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
+            None,
+        )
+        .unwrap_or_default();
+
+        if !edit_hwnd.is_invalid() {
+            let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
+            SetWindowLongPtrW(
+                edit_hwnd,
+                GWLP_WNDPROC,
+                grid_editor_subclass_proc as *const () as usize as isize,
+            );
+            let _ = SetPropW(
+                edit_hwnd,
+                w!("NATIVE_GUI_ORIG_PROC"),
+                Some(windows::Win32::Foundation::HANDLE(
+                    original as usize as *mut core::ffi::c_void,
+                )),
+            );
+
+            // B-1657: a new EDIT starts in the bitmap System font; give it the
+            // font the grid paints with so the text keeps its size and face
+            // (and DPI) when the editor opens.
+            let grid_font = windows::Win32::UI::WindowsAndMessaging::GetPropW(
+                hwnd,
+                w!("NATIVE_GUI_CONTROL_FONT"),
+            );
+            if !grid_font.0.is_null() {
+                apply_control_font(
+                    edit_hwnd,
+                    windows::Win32::Graphics::Gdi::HFONT(grid_font.0),
+                );
+            }
+
+            state.active_editor = Some((r, c, edit_hwnd));
+            let _ = SetFocus(Some(edit_hwnd));
+        }
+        true
     }
 }
 
@@ -20277,86 +20402,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                 let x = ((lparam.0 as u32) & 0xFFFF) as i32;
                 let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
                 let (r, c) = data_grid_cell_at(hwnd, state, x, y);
-                if let Some(native_gui_core::widgets::GridCellEditor::Text) =
-                    state.model.get_editor(r, c)
-                {
-                    // The editor overlays the painted cell, so its geometry uses
-                    // the same effective metrics as the paint pass (B-501).
-                    #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
-                    // The metrics borrow is confined to this block: editor
-                    // creation below assigns `active_editor`, and a live `Ref`
-                    // would keep the whole state borrowed (B-872).
-                    let (rect_x, rect_y, cell_w, cell_h) = {
-                        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-                        let scroll_y = GetScrollPos(hwnd, SB_VERT);
-                        let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
-
-                        // Determine if we clicked a frozen cell
-                        let is_frozen_r = r < state.frozen_rows;
-                        let is_frozen_c = c < state.frozen_cols;
-
-                        let rect_x = if is_frozen_c {
-                            metrics.col_tops[c]
-                        } else {
-                            metrics.col_tops[c] - scroll_x
-                        };
-                        let rect_y = if is_frozen_r {
-                            metrics.row_tops[r]
-                        } else {
-                            metrics.row_tops[r] - scroll_y
-                        };
-                        let cell_w = metrics.col_widths.get(c).copied().unwrap_or(120).max(1);
-                        let cell_h = metrics.row_heights.get(r).copied().unwrap_or(24).max(1);
-                        (rect_x, rect_y, cell_w, cell_h)
-                    };
-
-                    let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
-                        .unwrap_or_default();
-                    let text = state.model.value_at(r, c);
-                    let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-
-                    use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-                    #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
-                        CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
-                        WS_CHILD, WS_VISIBLE,
-                    };
-                    let edit_hwnd = CreateWindowExW(
-                        windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
-                        w!("EDIT"),
-                        windows::core::PCWSTR(text_w.as_ptr()),
-                        WS_CHILD | WS_VISIBLE | WS_BORDER,
-                        rect_x,
-                        rect_y,
-                        cell_w,
-                        cell_h,
-                        Some(hwnd),
-                        None,
-                        Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
-                        None,
-                    )
-                    .unwrap_or_default();
-
-                    if !edit_hwnd.is_invalid() {
-                        let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
-                        SetWindowLongPtrW(
-                            edit_hwnd,
-                            GWLP_WNDPROC,
-                            grid_editor_subclass_proc as *const () as usize as isize,
-                        );
-                        let _ = SetPropW(
-                            edit_hwnd,
-                            w!("NATIVE_GUI_ORIG_PROC"),
-                            Some(windows::Win32::Foundation::HANDLE(
-                                original as usize as *mut core::ffi::c_void,
-                            )),
-                        );
-
-                        state.active_editor = Some((r, c, edit_hwnd));
-                        let _ = SetFocus(Some(edit_hwnd));
-                    }
-                } else {
+                if !data_grid_open_editor(hwnd, state, r, c) {
                     let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                         Some(hwnd),
                         WM_BRIDGED_GRID_ACTIVATE,
@@ -20365,6 +20411,26 @@ use windows::Win32::UI::WindowsAndMessaging::{
                     );
                 }
             }
+        }
+
+        // B-1651: F2 edits the focused cell (the selection anchor), the same
+        // keyboard path as Excel and the Windows list view. The grid takes
+        // focus on click, so the key-down arrives here.
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_F2: usize = 0x71;
+        if msg == WM_KEYDOWN && wparam.0 == VK_F2 {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &mut *ptr;
+                if state.active_editor.is_none() {
+                    if let Some((r, c)) = state.selection_gesture.anchor() {
+                        if r < state.model.row_count() && c < state.model.col_count() {
+                            data_grid_open_editor(hwnd, state, r, c);
+                        }
+                    }
+                }
+            }
+            return LRESULT(0);
         }
 
         if msg == WM_BRIDGED_GRID_EDIT_FINISHED || msg == WM_BRIDGED_GRID_EDIT_CANCELED {
@@ -24529,6 +24595,94 @@ use windows::Win32::UI::WindowsAndMessaging::{
             finished,
             Some((1, 1, "r1c1".to_owned())),
             "the finished editor reports the clicked cell"
+        );
+    }
+
+    /// B-1651/B-1656/B-1657: F2 opens the in-place editor on the selected cell
+    /// in the grid's own font, and
+    /// finishing it with Enter reports that cell only. The editor's own finish
+    /// request (key parameters, or the next focus HWND on focus loss) must not
+    /// surface as a cell: models that index rows directly used to panic on it.
+    #[test]
+    fn data_grid_f2_edits_the_selected_cell_and_reports_only_that_cell() {
+        let _guard = native_test_guard();
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+        const WM_LBUTTONUP: u32 = 0x0202;
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_F2: usize = 0x71;
+        const VK_RETURN: usize = 0x0D;
+
+        struct RowsModel(Vec<String>);
+
+        impl native_gui_core::widgets::DataGridModel for RowsModel {
+            fn row_count(&self) -> usize {
+                self.0.len()
+            }
+            fn col_count(&self) -> usize {
+                2
+            }
+            fn value_at(&self, row: usize, col: usize) -> String {
+                // Indexes directly, like an app backed by a Vec would.
+                format!("{}:{col}", self.0[row])
+            }
+            fn get_editor(
+                &self,
+                _row: usize,
+                _col: usize,
+            ) -> Option<native_gui_core::widgets::GridCellEditor> {
+                Some(native_gui_core::widgets::GridCellEditor::Text)
+            }
+        }
+
+        let backend = Win32Backend::new("NativeGuiGridF2Smoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid F2"))
+            .expect("window");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_data_grid_model(
+            grid,
+            Box::new(RowsModel((0..4).map(|i| format!("row{i}")).collect())),
+        )
+        .expect("model");
+        ui.show(window).expect("show");
+
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let row_h = data_grid_default_row_height(data_grid_window_dpi(grid_hwnd));
+        let packed = |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
+
+        // SAFETY: The grid HWND is live for the whole test; state pointers are read synchronously on this thread and not kept past each check.
+        unsafe {
+            let point = LPARAM(packed(10, row_h * 2 + row_h / 2) as isize);
+            SendMessageW(grid_hwnd, WM_LBUTTONDOWN, Some(WPARAM(1)), Some(point));
+            SendMessageW(grid_hwnd, WM_LBUTTONUP, Some(WPARAM(0)), Some(point));
+            SendMessageW(grid_hwnd, WM_KEYDOWN, Some(WPARAM(VK_F2)), Some(LPARAM(0)));
+            let state = &*grid_state_ptr(grid_hwnd).expect("grid state");
+            let (r, c, edit_hwnd) = state.active_editor.expect("F2 opens the editor");
+            assert_eq!((r, c), (2, 0), "F2 edits the selected cell");
+            // The editor uses the grid's font, not the bitmap System font.
+            let grid_font = GetPropW(grid_hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
+            assert!(!grid_font.0.is_null(), "the grid has a stored UI font");
+            const WM_GETFONT: u32 = 0x0031;
+            let editor_font = SendMessageW(edit_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+            assert_eq!(editor_font.0 as usize, grid_font.0 as usize, "editor font matches the grid");
+            // Enter in the editor posts its finish request to the grid.
+            SendMessageW(edit_hwnd, WM_KEYDOWN, Some(WPARAM(VK_RETURN)), Some(LPARAM(0x001C_0001)));
+        }
+
+        let mut finished = Vec::new();
+        for _ in 0..64 {
+            if let Some(UiEvent::GridCellEditingFinished { row, col, new_value, .. }) =
+                ui.poll_event().expect("poll")
+            {
+                finished.push((row, col, new_value));
+            }
+        }
+        assert_eq!(
+            finished,
+            vec![(2, 0, "row2:0".to_owned())],
+            "only the edited cell is reported"
         );
     }
 
