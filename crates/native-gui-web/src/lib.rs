@@ -1516,65 +1516,16 @@ impl WebBackend {
         ctx.set_fill_style_str("#ffffff");
         ctx.fill_rect(0.0, 0.0, width, height);
 
-        let vertices = [
-            [-1.0, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ];
-
-        let yaw = 0.65_f64;
-        let pitch = -0.45_f64;
-        let (sy, cy) = yaw.sin_cos();
-        let (sx, cx) = pitch.sin_cos();
-
-        let transformed: Vec<[f64; 3]> = vertices
-            .iter()
-            .map(|v| {
-                let x1 = v[0] * cy + v[2] * sy;
-                let z1 = -v[0] * sy + v[2] * cy;
-                let y2 = v[1] * cx - z1 * sx;
-                let z2 = v[1] * sx + z1 * cx;
-                [x1, y2, z2]
-            })
-            .collect();
-
-        let projected: Vec<(f64, f64)> = transformed
-            .iter()
-            .map(|v| {
-                let depth = v[2] + 4.0;
-                let scale = (width.min(height) * 0.28) / depth;
-                (width * 0.5 + v[0] * scale, height * 0.52 - v[1] * scale)
-            })
-            .collect();
-
-        let mut faces = vec![
-            ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
-            ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
-            ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
-            ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
-            ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
-            ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
-        ];
-
-        faces.sort_by(|(a, _), (b, _)| {
-            let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
-            let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
-            az.partial_cmp(&bz).unwrap_or(std::cmp::Ordering::Equal)
-        });
-
-        for (face, (r, g, b)) in faces {
+        // Shared far-to-near painter (B-1622). Keep this on
+        // `native_gui_core::project_demo_cube` so the Web, Win32, and GTK
+        // fallback cubes stay aligned.
+        for face in native_gui_core::project_demo_cube(width, height) {
+            let (r, g, b) = face.color;
             ctx.set_fill_style_str(&format!("rgb({r}, {g}, {b})"));
             ctx.begin_path();
-            let (x0, y0) = projected[face[0]];
-            ctx.move_to(x0, y0);
-            for index in &face[1..] {
-                let (x, y) = projected[*index];
-                ctx.line_to(x, y);
+            ctx.move_to(face.points[0][0], face.points[0][1]);
+            for point in &face.points[1..] {
+                ctx.line_to(point[0], point[1]);
             }
             ctx.close_path();
             ctx.fill();
