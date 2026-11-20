@@ -1510,6 +1510,9 @@ impl WebBackend {
         let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() else {
             return Ok(());
         };
+        // The cube is laid out from the backing-store size, so it already
+        // fills every device pixel; drop any scene scale left on the context.
+        let _ = ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
 
         // B-1273: Fill canvas surface background with white (matching Win32/Web canvas presentation),
         // eliminating transparent gutters where the window background shows through unpainted.
@@ -1582,6 +1585,67 @@ impl WebBackend {
 
         Ok(())
     }
+}
+
+/// Backing-store pixels for `css` CSS pixels on a display with `ratio`
+/// device pixels per CSS pixel. A `<canvas>` whose backing store only
+/// matches its CSS size is stretched by the browser on a high-DPI screen,
+/// which blurs every line and letter drawn on it.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn canvas_backing_extent(css: u32, ratio: f64) -> u32 {
+    let ratio = if ratio.is_finite() && ratio > 0.0 { ratio } else { 1.0 };
+    ((f64::from(css) * ratio).round() as u32).max(css.min(1))
+}
+
+/// The page's current device pixel ratio (1 when it cannot be read).
+#[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
+fn page_device_pixel_ratio() -> f64 {
+    web_sys::window()
+        .map(|window| window.device_pixel_ratio())
+        .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
+        .unwrap_or(1.0)
+}
+
+/// Sizes a scene canvas: `css_w` x `css_h` CSS pixels on the page, backed
+/// by enough device pixels to stay sharp at the current device pixel ratio.
+/// The ratio is remembered on the element so scene painting can scale its
+/// logical coordinates to match.
+#[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
+fn size_canvas_backing(canvas: &web_sys::HtmlCanvasElement, css_w: u32, css_h: u32) {
+    let ratio = page_device_pixel_ratio();
+    canvas.set_width(canvas_backing_extent(css_w, ratio));
+    canvas.set_height(canvas_backing_extent(css_h, ratio));
+    let style = canvas.style();
+    let _ = style.set_property("width", &format!("{css_w}px"));
+    let _ = style.set_property("height", &format!("{css_h}px"));
+    let _ = canvas.set_attribute("data-ng-pixel-ratio", &ratio.to_string());
+}
+
+/// Marks a canvas whose backing store holds pixels 1:1 (a `CanvasSurface`).
+#[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
+fn mark_canvas_unscaled(canvas: &web_sys::HtmlCanvasElement) {
+    let _ = canvas.set_attribute("data-ng-pixel-ratio", "1");
+}
+
+/// The 2D context of a scene canvas with its transform set so scene
+/// primitives, which are in logical (CSS) pixels, land on device pixels.
+#[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
+fn scene_context(
+    canvas: &web_sys::HtmlCanvasElement,
+) -> Option<web_sys::CanvasRenderingContext2d> {
+    let ctx = canvas
+        .get_context("2d")
+        .ok()
+        .flatten()?
+        .dyn_into::<web_sys::CanvasRenderingContext2d>()
+        .ok()?;
+    let ratio = canvas
+        .get_attribute("data-ng-pixel-ratio")
+        .and_then(|value| value.parse::<f64>().ok())
+        .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
+        .unwrap_or(1.0);
+    let _ = ctx.set_transform(ratio, 0.0, 0.0, ratio, 0.0, 0.0);
+    Some(ctx)
 }
 
 /// CSS `white-space` for a label, honouring [`LabelWrap`].
@@ -2776,19 +2840,21 @@ impl Backend for WebBackend {
                 })?;
                 if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
                     let (w, h) = spec.size.unwrap_or((300, 150));
-                    canvas.set_width(w as u32);
-                    canvas.set_height(h as u32);
+                    #[cfg(target_arch = "wasm32")]
+                    size_canvas_backing(&canvas, w.max(0) as u32, h.max(0) as u32);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        canvas.set_width(w as u32);
+                        canvas.set_height(h as u32);
+                    }
                     let _ = canvas.get_context("2d");
                 }
                 if let Some(ref scene) = spec.canvas_scene {
                     self.canvas_scenes.insert(spec.id, scene.clone());
                     #[cfg(target_arch = "wasm32")]
                     if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
-                        if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>()
-                            {
-                                Self::render_canvas_scene(&ctx, scene);
-                            }
+                        if let Some(ctx) = scene_context(&canvas) {
+                            Self::render_canvas_scene(&ctx, scene);
                         }
                     }
                 }
@@ -2798,6 +2864,7 @@ impl Backend for WebBackend {
                     if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
                         canvas.set_width(surface.width());
                         canvas.set_height(surface.height());
+                        mark_canvas_unscaled(&canvas);
                         if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
                             if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
                                 let clamped = wasm_bindgen::Clamped(surface.pixels());
@@ -3428,9 +3495,35 @@ impl Backend for WebBackend {
             #[cfg(target_arch = "wasm32")]
             if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
                 let (new_w, new_h) = (width.max(0) as u32, height.max(0) as u32);
-                if canvas.width() != new_w || canvas.height() != new_h {
-                    canvas.set_width(new_w);
-                    canvas.set_height(new_h);
+                // Scene and demo canvases get a backing store at the device
+                // pixel ratio; a canvas showing a surface keeps 1:1 pixels.
+                #[cfg(feature = "widgets-canvas")]
+                let scaled = !self.canvas_surfaces.contains_key(&widget_id);
+                #[cfg(not(feature = "widgets-canvas"))]
+                let scaled = false;
+                #[cfg(feature = "widgets-canvas")]
+                let ratio = if scaled { page_device_pixel_ratio() } else { 1.0 };
+                #[cfg(not(feature = "widgets-canvas"))]
+                let ratio = 1.0;
+                let (backing_w, backing_h) = (
+                    canvas_backing_extent(new_w, ratio),
+                    canvas_backing_extent(new_h, ratio),
+                );
+                if canvas.width() != backing_w || canvas.height() != backing_h {
+                    #[cfg(feature = "widgets-canvas")]
+                    if scaled {
+                        size_canvas_backing(&canvas, new_w, new_h);
+                    } else {
+                        canvas.set_width(new_w);
+                        canvas.set_height(new_h);
+                        mark_canvas_unscaled(&canvas);
+                    }
+                    #[cfg(not(feature = "widgets-canvas"))]
+                    {
+                        let _ = scaled;
+                        canvas.set_width(new_w);
+                        canvas.set_height(new_h);
+                    }
                     // B-1556: resizing a <canvas> clears it, and the layout
                     // pass resizes every canvas after it was painted, so the
                     // demo cube and retained scenes vanished from the frame.
@@ -3439,12 +3532,8 @@ impl Backend for WebBackend {
                         if self.demo_cubes.contains(&widget_id) {
                             let _ = Self::paint_demo_cube_to_canvas(&canvas);
                         } else if let Some(scene) = self.canvas_scenes.get(&widget_id) {
-                            if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                                if let Ok(ctx) =
-                                    ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>()
-                                {
-                                    Self::render_canvas_scene(&ctx, scene);
-                                }
+                            if let Some(ctx) = scene_context(&canvas) {
+                                Self::render_canvas_scene(&ctx, scene);
                             }
                         }
                     }
@@ -4593,10 +4682,8 @@ impl Backend for WebBackend {
             #[cfg(target_arch = "wasm32")]
             if let Some(el) = _el {
                 if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
-                    if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                        if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
-                            Self::render_canvas_scene(&ctx, scene);
-                        }
+                    if let Some(ctx) = scene_context(&canvas) {
+                        Self::render_canvas_scene(&ctx, scene);
                     }
                 }
             }
@@ -4628,6 +4715,7 @@ impl Backend for WebBackend {
                 if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
                     canvas.set_width(surface.width());
                     canvas.set_height(surface.height());
+                    mark_canvas_unscaled(&canvas);
                     if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
                         if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
                             let clamped = wasm_bindgen::Clamped(surface.pixels());
@@ -5000,6 +5088,18 @@ pub fn start_web_widget(_name: &str, _root_element_id: Option<String>) -> Result
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn canvas_backing_store_follows_the_device_pixel_ratio() {
+        use super::canvas_backing_extent;
+        assert_eq!(canvas_backing_extent(800, 1.0), 800);
+        assert_eq!(canvas_backing_extent(800, 2.0), 1600);
+        assert_eq!(canvas_backing_extent(301, 1.5), 452, "rounds to the nearest pixel");
+        assert_eq!(canvas_backing_extent(1, 0.5), 1, "never collapses a visible canvas");
+        assert_eq!(canvas_backing_extent(0, 2.0), 0);
+        assert_eq!(canvas_backing_extent(640, f64::NAN), 640, "bad ratios fall back to 1");
+        assert_eq!(canvas_backing_extent(640, -2.0), 640);
+    }
+
     use super::*;
 
     #[test]
