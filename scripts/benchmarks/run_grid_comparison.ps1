@@ -141,6 +141,7 @@ foreach ($app in $apps) {
         } finally { Pop-Location }
     }
     if ($app.status -eq 'measured' -and -not (Test-Path $app.exe_path)) { $app.status = 'not-run (missing exe)' }
+    if ($app.status -eq 'measured' -and $app.name -eq 'Tauri' -and -not (Test-ComctlManifest $app.exe_path)) { $app.status = 'not-run (exe has no Common Controls v6 manifest)' }
 }
 $live = @($apps | Where-Object { $_.status -eq 'measured' })
 
