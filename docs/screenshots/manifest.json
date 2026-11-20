@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T03:22:28.718920+00:00",
+  "last_updated": "2026-11-20T03:34:15.615331+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -120,7 +120,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_artprov.png",
-          "size_bytes": 74747
+          "size_bytes": 87352
         },
         "tui": {
           "status": "captured",
@@ -698,7 +698,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_http_inspector.png",
-          "size_bytes": 49578
+          "size_bytes": 50362
         },
         "tui": {
           "status": "captured",
@@ -902,7 +902,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_multi_select_dropdown.png",
-          "size_bytes": 36546
+          "size_bytes": 36899
         },
         "tui": {
           "status": "captured",
@@ -2636,7 +2636,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 55217
+          "size_bytes": 55331
         },
         "tui": {
           "status": "captured",
