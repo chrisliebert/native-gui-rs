@@ -1492,10 +1492,16 @@ impl WebBackend {
                     ctx.set_fill_style_str(&format!("rgb({}, {}, {})", color.r, color.g, color.b));
                     ctx.set_font(&format!("{}px sans-serif", size));
                     // `pos` is the text box's top-left, as on Win32, Cocoa
-                    // and the TUI; the canvas default is the alphabetic
-                    // baseline.
-                    ctx.set_text_baseline("top");
-                    let _ = ctx.fill_text(text, pos.0 as f64, pos.1 as f64);
+                    // and the TUI. Canvas `textBaseline = "top"` uses the em
+                    // square, whose extra leading sat the glyphs too low in
+                    // the WYSIWYG Welcome/Continue boxes (B-1639). Draw from
+                    // the alphabetic baseline, offset by the tight ink ascent,
+                    // so the visible letters start at `pos.y`.
+                    ctx.set_text_baseline("alphabetic");
+                    // Same 0.8 em fallback GTK uses when font extents are
+                    // unavailable; avoids the extra leading of baseline "top".
+                    let ascent = *size as f64 * 0.8;
+                    let _ = ctx.fill_text(text, pos.0 as f64, pos.1 as f64 + ascent);
                 }
                 CanvasPrimitive::Image { .. } => {}
             }
@@ -3495,13 +3501,15 @@ impl Backend for WebBackend {
             }
             #[cfg(feature = "widgets-media")]
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Image) {
-                let min_h = style.get_property_value("min-height").unwrap_or_default();
-                if !min_h.is_empty() && min_h != "160px" {
-                    let _ = style.set_property("min-width", &format!("{}px", width));
-                    let _ = style.set_property("min-height", &format!("{}px", height));
-                    let _ = style.set_property("max-width", &format!("{}px", width));
-                    let _ = style.set_property("max-height", &format!("{}px", height));
-                }
+                // Unsized images start at a 160 px min-height placeholder.
+                // An explicit set_size must win, or a 32 px stock-art preview
+                // stretches into a tall empty well.
+                let _ = style.set_property("min-width", &format!("{}px", width));
+                let _ = style.set_property("min-height", &format!("{}px", height));
+                let _ = style.set_property("max-width", &format!("{}px", width));
+                let _ = style.set_property("max-height", &format!("{}px", height));
+                let _ = style.remove_property("background");
+                let _ = style.remove_property("border");
             }
             #[cfg(target_arch = "wasm32")]
             if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
