@@ -12,6 +12,8 @@ The format is based on Keep a Changelog.
 
 ### Fixed
 
+- Examples: the drawing board's Text tool uses a bold T instead of a small j; the process monitor log matches the echo command in the field and shows a sample process tree; todo-board captures always open on the same seeded board; the menu example lists File before Help; the multi-widget example fills its combo box and progress bar and keeps a margin above the window edge; capture mode shows a fixed demo path instead of a real user folder; many examples now have window padding; the job runner status line and form fields line up; the example browser About text no longer cuts mid-sentence or runs list items together, and the subtitle fits; SQLite result columns keep their planned width; the file manager focuses the file list so the path is not left selected (B-1581–B-1586).
+
 - Win32: apps that depend on `native-gui` without embedding a Common Controls v6 manifest now get modern themed controls instead of the classic Windows 95 look. `Win32Backend::new` activates Common Controls 6.0 on its thread when the exe does not, and the backend's own comctl32 calls use that DLL. Apps with their own v6 manifest are unchanged. `scripts/check_downstream_comctl6.ps1` checks a manifest-less build (B-1580).
 
 ### Added (dogfood improvements)

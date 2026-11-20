@@ -171,6 +171,38 @@ pub fn demo_command_line() -> &'static str {
     }
 }
 
+/// Transcript the demo command produces when it finishes successfully.
+///
+/// Kept in lockstep with [`demo_command_line`] so the example and the
+/// showcase scene never show a command that does not match the log (X3).
+pub fn demo_sample_output() -> &'static str {
+    "out | line one\n\
+out | line two\n\
+out | done\n\
+err | warning from stderr"
+}
+
+/// How many log lines [`demo_sample_output`] contains.
+pub fn demo_sample_output_line_count() -> usize {
+    demo_sample_output().lines().count()
+}
+
+/// A finished-job process tree that matches [`demo_command_line`], used to
+/// seed the tree list in the opening/showcase view so it is not empty.
+pub fn demo_sample_tree_rows() -> Vec<String> {
+    if cfg!(windows) {
+        vec![
+            "4242  cmd  (ppid 0)".to_owned(),
+            "  4243  ping  (ppid 4242)".to_owned(),
+        ]
+    } else {
+        vec![
+            "4242  sh  (ppid 1)".to_owned(),
+            "  4243  sleep  (ppid 4242)".to_owned(),
+        ]
+    }
+}
+
 /// Wraps a user-supplied command line in the platform shell (`cmd /C` or
 /// `sh -c`) so the native example can run whatever the user typed.
 pub fn shell_command(command_line: &str) -> CommandSpec {

@@ -85,6 +85,12 @@ fn main() {
         )
         .expect("label should be created");
     ui.attach(container, label).expect("attach label");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
+    ui.set_size(window, 640, 480)
+        .expect("window size should be set");
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");

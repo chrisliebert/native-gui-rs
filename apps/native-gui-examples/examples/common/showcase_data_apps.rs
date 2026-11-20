@@ -1400,7 +1400,8 @@ and grand total.",
 // ============================================================================
 
 use process_monitor::{
-    demo_command_line, running_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess,
+    demo_command_line, demo_sample_output, demo_sample_output_line_count, demo_sample_tree_rows,
+    running_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess,
     TreeRow,
 };
 
@@ -1523,7 +1524,11 @@ impl ProcessMonitorApp {
         ui.attach(controls_row, kill_tree_button)?;
         ui.set_size(kill_tree_button, 110, 32)?;
 
-        let status = ui.create(WidgetKind::Label, Some("exited 0 — 6 line(s)"))?;
+        let status_text = format!(
+            "exited 0 — {} line(s)",
+            demo_sample_output_line_count()
+        );
+        let status = ui.create(WidgetKind::Label, Some(&status_text))?;
         ui.attach(root, status)?;
         ui.set_min_size(status, 0, 24)?;
 
@@ -1549,14 +1554,7 @@ impl ProcessMonitorApp {
         ui.set_flex_grow(log_panel, 1.0)?;
         ui.set_background_color(log_panel, Color::rgb(0xFF, 0xFF, 0xFF))?;
 
-        let sample_output = "out | cargo check --workspace --all-targets\n\
-out |    Compiling native-gui-core v1.0.0\n\
-out |    Compiling native-gui-mock v1.0.0\n\
-out |    Compiling Native GUI v1.0.0\n\
-out |     Finished dev [unoptimized + debuginfo] target(s) in 1.24s\n\
-out | build finished successfully";
-
-        let log_widget = ui.create(WidgetKind::TextArea, Some(sample_output))?;
+        let log_widget = ui.create(WidgetKind::TextArea, Some(demo_sample_output()))?;
         ui.attach(log_panel, log_widget)?;
         ui.set_min_size(log_widget, 0, 0)?;
         ui.set_flex_grow(log_widget, 1.0)?;
@@ -1573,6 +1571,8 @@ out | build finished successfully";
         self.tree_list = Some(tree_list);
         self.status = Some(status);
         self.log_widget = Some(log_widget);
+
+        ui.set_data_list_items(tree_list, &demo_sample_tree_rows())?;
 
         Ok(window)
     }
@@ -1806,8 +1806,8 @@ pub fn process_monitor_tour() -> Tour<ProcessMonitorApp> {
     Tour {
         app: "gui_process_monitor",
         title: "Process Monitor",
-        sample_data: "6 captured compiler and test output lines from a workspace check, \
-with clean exit status code 0 and log tail scroll view.",
+        sample_data: "the demo echo command's four output lines, a finished-job process \
+tree, a clean exit status code 0, and the log tail scroll view.",
         steps: vec![
             Step {
                 id: "overview",

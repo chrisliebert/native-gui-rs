@@ -979,7 +979,7 @@ fn scene_process_monitor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         controls,
         WidgetKind::Label,
-        Some("exited 0 — 6 line(s)"),
+        Some("exited 0 — 4 line(s)"),
     )?;
     ui.set_min_size(status, 0, 24)?;
     ui.set_flex_grow(status, 1.0)?;
@@ -989,12 +989,10 @@ fn scene_process_monitor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(log_panel, 648, 300)?;
     ui.set_flex_grow(log_panel, 1.0)?;
     ui.set_background_color(log_panel, Color::rgb(0xFF, 0xFF, 0xFF))?;
-    let sample = "out | cargo check --workspace --all-targets\n\
-out |    Compiling native-gui-core v1.0.0\n\
-out |    Compiling native-gui-mock v1.0.0\n\
-out |    Compiling Native GUI v1.0.0\n\
-out |     Finished dev [unoptimized + debuginfo] target(s) in 1.24s\n\
-out | build finished successfully";
+    let sample = "out | line one\n\
+out | line two\n\
+out | done\n\
+err | warning from stderr";
     let log = text_area(ui, log_panel, Some(sample))?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(0xFF, 0xFF, 0xFF))?;
@@ -1401,7 +1399,7 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 60, 30)?;
     }
-    for label in ["✏", "⌫", "╱", "▭", "◯", "▽", "⌗", "⬚", "𝐣"] {
+    for label in ["✏", "⌫", "╱", "▭", "◯", "▽", "⌗", "⬚", "𝐓"] {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 40, 30)?;
     }
