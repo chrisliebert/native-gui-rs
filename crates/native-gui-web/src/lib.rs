@@ -16,8 +16,8 @@ use native_gui_core::widgets::CanvasPrimitive;
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CanvasScene, CanvasSurface, Color, ContainerDirection, DataGridModel,
-    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, LabelWrap, RichTextImage, TextRun, TreeItem, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, LabelWrap, RichTextImage,
+    TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use native_gui_core::{Backend, Theme, ThemeOverride, TrayIconId, TrayIconSpec};
 use native_gui_core::{LoopFlow, Ui};
@@ -1298,7 +1298,9 @@ impl WebBackend {
                     .create_element("div")
                     .map_err(|e| GuiError::Backend(format!("create_element div failed: {:?}", e)))?
                     .dyn_into()
-                    .map_err(|e| GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e)))?;
+                    .map_err(|e| {
+                        GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                    })?;
                 body.set_class_name("ng-window-body");
                 let style = body.style();
                 let _ = style.set_property("position", "absolute");
@@ -1316,12 +1318,16 @@ impl WebBackend {
             }
         };
         let _ = body;
-        let bar = match window_el.query_selector(":scope > .ng-menubar").ok().flatten() {
+        let bar = match window_el
+            .query_selector(":scope > .ng-menubar")
+            .ok()
+            .flatten()
+        {
             Some(bar) => bar,
             None => {
-                let bar = document
-                    .create_element("nav")
-                    .map_err(|e| GuiError::Backend(format!("create_element nav failed: {:?}", e)))?;
+                let bar = document.create_element("nav").map_err(|e| {
+                    GuiError::Backend(format!("create_element nav failed: {:?}", e))
+                })?;
                 bar.set_class_name("ng-menubar");
                 let _ = bar.set_attribute("role", "menubar");
                 let _ = window_el.prepend_with_node_1(&bar);
@@ -1595,9 +1601,8 @@ fn label_white_space_style(wrap: LabelWrap) -> &'static str {
 
 /// Picks a black or white CSS color that stays readable on `background`.
 fn readable_css_foreground(background: Color) -> &'static str {
-    let lum = 0.299 * background.r as f32
-        + 0.587 * background.g as f32
-        + 0.114 * background.b as f32;
+    let lum =
+        0.299 * background.r as f32 + 0.587 * background.g as f32 + 0.114 * background.b as f32;
     if lum > 150.0 {
         "#1a1a1a"
     } else {
@@ -2346,7 +2351,8 @@ impl Backend for WebBackend {
                             }
                         }
                     }
-                    self.multi_selected_indices.insert(spec.id, spec.selected_indices.clone());
+                    self.multi_selected_indices
+                        .insert(spec.id, spec.selected_indices.clone());
                     let queue = Rc::clone(&self.event_queue);
                     let widget_id = spec.id;
                     let select_clone = select.clone();
@@ -2356,17 +2362,18 @@ impl Backend for WebBackend {
                             let options = select_clone.options();
                             for i in 0..options.length() {
                                 if let Some(opt_node) = options.item(i) {
-                                    if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                                    if let Ok(opt) =
+                                        opt_node.dyn_into::<web_sys::HtmlOptionElement>()
+                                    {
                                         if opt.selected() {
                                             indices.push(i as usize);
                                         }
                                     }
                                 }
                             }
-                            queue.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                                widget_id,
-                                indices,
-                            });
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
                         },
                     ));
                     let _ = html_el.add_event_listener_with_callback(
@@ -2799,13 +2806,16 @@ impl Backend for WebBackend {
                         canvas.set_width(surface.width());
                         canvas.set_height(surface.height());
                         if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>()
+                            {
                                 let clamped = wasm_bindgen::Clamped(surface.pixels());
-                                if let Ok(image_data) = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
-                                    clamped,
-                                    surface.width(),
-                                    surface.height(),
-                                ) {
+                                if let Ok(image_data) =
+                                    web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+                                        clamped,
+                                        surface.width(),
+                                        surface.height(),
+                                    )
+                                {
                                     let _ = ctx.put_image_data(&image_data, 0.0, 0.0);
                                 }
                             }
@@ -2815,7 +2825,9 @@ impl Backend for WebBackend {
                 html_el
             }
             #[cfg(feature = "widgets-data")]
-            WidgetKind::DataGrid | WidgetKind::TreeView => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::DataGrid | WidgetKind::TreeView => {
+                widgets_remaining::create_widget(self, &document, spec)?
+            }
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => widgets_remaining::create_widget(self, &document, spec)?,
             WidgetKind::Toolbar => widgets_remaining::create_widget(self, &document, spec)?,
@@ -2828,9 +2840,7 @@ impl Backend for WebBackend {
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::MetalCanvas => {
-                widgets_remaining::create_widget(self, &document, spec)?
-            }
+            WidgetKind::MetalCanvas => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => widgets_remaining::create_widget(self, &document, spec)?,
             _ => unreachable!(),
@@ -3117,9 +3127,7 @@ impl Backend for WebBackend {
                             .get(&widget_id)
                             .cloned()
                             .unwrap_or_default();
-                        widgets_remaining::populate_rich_text_dom(
-                            &doc, &el, text, &runs, &images,
-                        )?;
+                        widgets_remaining::populate_rich_text_dom(&doc, &el, text, &runs, &images)?;
                     } else {
                         el.set_text_content(Some(text));
                     }
@@ -3182,11 +3190,13 @@ impl Backend for WebBackend {
                         if sibling_id != widget_id {
                             self.checked_states.insert(sibling_id, false);
                             if let Some(s_el) = self.elements.get(&sibling_id) {
-                                if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
+                                if let Ok(input) =
+                                    s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
                                 {
                                     input.set_checked(false);
                                 } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
-                                    if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>()
+                                    if let Ok(input) =
+                                        input_el.dyn_into::<web_sys::HtmlInputElement>()
                                     {
                                         input.set_checked(false);
                                     }
@@ -3380,7 +3390,11 @@ impl Backend for WebBackend {
         // (see `Ui::style_tab_page`). Each page lives in the tab body, so it
         // always starts at the body's origin; otherwise the selected page of
         // a Tabs whose first tab is not selected was drawn off to the right.
-        let (x, y) = if self.is_tab_page(widget_id) { (0, 0) } else { (x, y) };
+        let (x, y) = if self.is_tab_page(widget_id) {
+            (0, 0)
+        } else {
+            (x, y)
+        };
         let el = self.element_or_test_guard(widget_id)?;
         if let Some(el) = el {
             let style = el.style();
@@ -4631,11 +4645,13 @@ impl Backend for WebBackend {
                     if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
                         if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
                             let clamped = wasm_bindgen::Clamped(surface.pixels());
-                            if let Ok(image_data) = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
-                                clamped,
-                                surface.width(),
-                                surface.height(),
-                            ) {
+                            if let Ok(image_data) =
+                                web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+                                    clamped,
+                                    surface.width(),
+                                    surface.height(),
+                                )
+                            {
                                 let _ = ctx.put_image_data(&image_data, 0.0, 0.0);
                             }
                         }
@@ -5570,7 +5586,10 @@ mod tests {
         assert!(link_pieces[0].2.link.is_none());
         assert!(!link_pieces[0].2.underline);
         assert_eq!(link_pieces[1].1, "doc");
-        assert_eq!(link_pieces[1].2.link.as_deref(), Some("https://example.com"));
+        assert_eq!(
+            link_pieces[1].2.link.as_deref(),
+            Some("https://example.com")
+        );
         assert!(link_pieces[1].2.underline);
         assert_eq!(link_pieces[1].2.fg_color, Some(Color::rgb(11, 92, 171)));
         assert_eq!(link_pieces[2].1, "](https://example.com)");
@@ -6139,5 +6158,4 @@ mod tests {
             .unwrap();
         assert!((fixed.width - 100.0).abs() < 1e-4);
     }
-
 }

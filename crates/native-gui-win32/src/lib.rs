@@ -10,13 +10,13 @@ use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use windows::core::{s, w, IUnknown, IUnknownImpl, Interface, BSTR, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{
-    GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
-    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE,
-    S_FALSE, S_OK, VARIANT_FALSE, VARIANT_TRUE, WIN32_ERROR, WPARAM,
-};
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::Foundation::SYSTEMTIME;
+use windows::Win32::Foundation::{
+    GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
+    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, S_FALSE,
+    S_OK, VARIANT_FALSE, VARIANT_TRUE, WIN32_ERROR, WPARAM,
+};
 use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS,
     DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -106,18 +106,16 @@ use windows::Win32::UI::Controls::Dialogs::{
     OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
-    BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
-    BUTTON_IMAGELIST_ALIGN_CENTER, BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
-    HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR,
-    NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
-    ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN,
-    TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN,
-    TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS,
-    TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
-    TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW,
-    TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
-    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN,
+    BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST, BUTTON_IMAGELIST_ALIGN_CENTER,
+    BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT, HIMAGELIST, ILC_COLOR32, ILC_MASK,
+    I_IMAGENONE, NMHDR, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS,
+    ODS_SELECTED, ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN, TBN_GETINFOTIPW,
+    TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE,
+    TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS, TB_ADDSTRINGW, TB_AUTOSIZE,
+    TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
+    TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE,
+    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
 };
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::UI::Controls::{
@@ -125,10 +123,16 @@ use windows::Win32::UI::Controls::{
     DTS_SHORTDATEFORMAT, GDTR_MAX, GDTR_MIN, GDT_VALID, MCM_GETCURSEL, MCM_SETCURSEL,
     MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE, MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMSELCHANGE,
 };
-#[cfg(feature = "widgets-containers")]
 use windows::Win32::UI::Controls::{
-    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
-    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
+    LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
+    LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT, LVM_GETITEMTEXTW,
+    LVM_GETNEXTITEM, LVM_HITTEST, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETEXTENDEDLISTVIEWSTYLE,
+    LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT, LVS_REPORT,
+    LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
+};
+#[cfg(feature = "widgets-data")]
+use windows::Win32::UI::Controls::{
+    LVIR_BOUNDS, LVIS_FOCUSED, LVM_GETITEMRECT, LVM_GETTOPINDEX, LVM_SCROLL, LVM_SETITEMSTATE,
 };
 #[cfg(feature = "widgets-range")]
 use windows::Win32::UI::Controls::{
@@ -136,17 +140,10 @@ use windows::Win32::UI::Controls::{
     UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT,
     UPDOWN_CLASSW,
 };
+#[cfg(feature = "widgets-containers")]
 use windows::Win32::UI::Controls::{
-    LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
-    LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT,
-    LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_HITTEST,
-    LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETEXTENDEDLISTVIEWSTYLE,
-    LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT, LVS_REPORT,
-    LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
-};
-#[cfg(feature = "widgets-data")]
-use windows::Win32::UI::Controls::{
-    LVIR_BOUNDS, LVIS_FOCUSED, LVM_GETITEMRECT, LVM_GETTOPINDEX, LVM_SCROLL, LVM_SETITEMSTATE,
+    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
+    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -162,6 +159,10 @@ use windows::Win32::UI::Shell::{
     SIID_DOCNOASSOC, SIID_ERROR, SIID_FIND, SIID_FOLDER, SIID_HELP, SIID_INFO, SIID_SETTINGS,
     SIID_WARNING,
 };
+#[cfg(feature = "widgets-range")]
+use windows::Win32::UI::WindowsAndMessaging::ES_NUMBER;
+#[cfg(any(feature = "widgets-range", feature = "widgets-containers"))]
+use windows::Win32::UI::WindowsAndMessaging::WS_CLIPSIBLINGS;
 #[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
@@ -172,31 +173,26 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
-    BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON,
-    BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
-    ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
-    GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES,
-    IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONQUESTION,
-    MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
+    BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON, BS_LEFT, BS_OWNERDRAW,
+    BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE,
+    GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV,
+    HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED,
+    MB_ICONQUESTION, MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
     PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM,
-    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
+    WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 #[cfg(feature = "widgets-containers")]
 #[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_GROUPBOX, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
 };
-#[cfg(any(feature = "widgets-range", feature = "widgets-containers"))]
-use windows::Win32::UI::WindowsAndMessaging::WS_CLIPSIBLINGS;
 #[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_ALERT,
 };
-#[cfg(feature = "widgets-range")]
-use windows::Win32::UI::WindowsAndMessaging::ES_NUMBER;
 
 use native_gui_core::access::{AccessibilityState, AccessibleAction, AccessibleRole};
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
@@ -216,10 +212,10 @@ use native_gui_core::CanvasPrimitive;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData, ColumnSpec,
-    ContainerDirection, ContainerWrap, FileChooserMode, FontDialogData,
-    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason,
-    RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
-    TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ContainerDirection, ContainerWrap, FileChooserMode, FontDialogData, ImageFit, LabelAlignment,
+    LabelWrap, MenuId, MenuItemId, PopupDismissReason, RichTextImage, TextRun, TimerCapabilities,
+    TimerId, TimerSpec, TimerStopPolicy, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
 #[cfg(feature = "widgets-pickers")]
 use native_gui_core::{FontDescriptor, FontEffects, FontWeight, Rgba};
@@ -772,7 +768,6 @@ fn char_is_icon_standin(ch: char) -> bool {
         )
 }
 
-
 fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap, text: &str) -> u32 {
     let alignment_style = match alignment {
         LabelAlignment::Left => SS_LEFT.0,
@@ -1321,7 +1316,7 @@ unsafe fn data_grid_cell_at(
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
         // Scroll positions first: the cached-metrics borrow then spans only
         // pure math, never a native call that could re-enter (B-872).
@@ -1365,7 +1360,7 @@ unsafe fn grid_state_or_create(
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
         };
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -1396,7 +1391,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &DataGridState) {
     use windows::Win32::UI::Controls::SetScrollInfo;
     #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+    use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_RANGE,
     };
     let dpi = data_grid_window_dpi(hwnd);
@@ -2514,7 +2509,8 @@ impl Win32Backend {
             // SAFETY: The HWND is live on the UI thread; measure_text selects the font and measures a sample.
             let font_metrics = unsafe { measure_text(widget.hwnd, "Ag") };
             let text_h = font_metrics.map(|(_, h)| h).unwrap_or(16);
-            let min_h = (text_h + (12.0 * dpi_scale).round() as i32).max((32.0 * dpi_scale).round() as i32);
+            let min_h =
+                (text_h + (12.0 * dpi_scale).round() as i32).max((32.0 * dpi_scale).round() as i32);
             height = height.max(min_h);
             return (width, height);
         }
@@ -2661,7 +2657,11 @@ impl Win32Backend {
             .container_gaps
             .get(&parent_id)
             .copied()
-            .unwrap_or(if has_flex_children { 0 } else { AUTO_LAYOUT_GAP })
+            .unwrap_or(if has_flex_children {
+                0
+            } else {
+                AUTO_LAYOUT_GAP
+            })
             .max(0);
         let padding = self
             .container_paddings
@@ -2669,6 +2669,15 @@ impl Win32Backend {
             .copied()
             .unwrap_or(0)
             .max(0);
+        // B-1630: gaps and padding are logical pixels like every other
+        // layout length; the plan itself is in device pixels.
+        let layout_scale = self
+            .widgets
+            .get(&parent_id)
+            .map(|parent| hwnd_layout_scale(parent.hwnd))
+            .unwrap_or(1.0);
+        let gap = logical_to_device(gap, layout_scale);
+        let padding = logical_to_device(padding, layout_scale);
         let inner_available = available
             .map(|(width, height)| ((width - 2 * padding).max(1), (height - 2 * padding).max(1)));
 
@@ -3068,75 +3077,75 @@ impl Win32Backend {
                                     false
                                 }
                             })
-                });
-                let target = split_index.or_else(|| {
-                    // A container with exactly one child stretches it to fill
-                    // the assigned box (GTK box parity). Anchored siblings
-                    // (explicit positions, including the positions
-                    // `Ui::compute_layout` derives from layout) keep their own
-                    // rects, so a lone flow child must not be inflated over
-                    // them - that hid the In Progress/Done columns of
-                    // `gui_todo_board` under a full-width To Do column.
-                    if flow_count == 1
-                        && planned.len() == 1
-                        && planned.first().is_some_and(|child| {
-                            self.widgets
-                                .get(&child.id)
-                                .is_some_and(|widget| Self::is_layout_container(widget.kind))
-                        })
-                    {
-                        planned.iter().position(|child| child.anchored.is_none())
-                    } else {
-                        None
-                    }
-                });
-                if let Some(index) = target {
-                    // Growth must stop at any anchored sibling that starts
-                    // after the target: growing past it would paint the pane
-                    // over that sibling (B-482: the file manager's split
-                    // pane inflated over the anchored progress/status row).
-                    let mut target_start = 0;
-                    let mut cursor = 0;
-                    for (position, child) in planned.iter().enumerate() {
-                        if child.anchored.is_some() {
-                            continue;
-                        }
-                        if position == index {
-                            target_start = cursor;
-                            break;
-                        }
-                        cursor += if horizontal {
-                            child.width
+                    });
+                    let target = split_index.or_else(|| {
+                        // A container with exactly one child stretches it to fill
+                        // the assigned box (GTK box parity). Anchored siblings
+                        // (explicit positions, including the positions
+                        // `Ui::compute_layout` derives from layout) keep their own
+                        // rects, so a lone flow child must not be inflated over
+                        // them - that hid the In Progress/Done columns of
+                        // `gui_todo_board` under a full-width To Do column.
+                        if flow_count == 1
+                            && planned.len() == 1
+                            && planned.first().is_some_and(|child| {
+                                self.widgets
+                                    .get(&child.id)
+                                    .is_some_and(|widget| Self::is_layout_container(widget.kind))
+                            })
+                        {
+                            planned.iter().position(|child| child.anchored.is_none())
                         } else {
-                            child.height
-                        } + gap;
-                    }
-                    let target_end = target_start
-                        + if horizontal {
-                            planned[index].width
-                        } else {
-                            planned[index].height
-                        };
-                    let mut extra = main_available - total;
-                    for child in &planned {
-                        if let Some((x, y)) = child.anchored {
-                            let start = if horizontal { x } else { y };
-                            if start >= target_end {
-                                extra = extra.min(start - target_end);
+                            None
+                        }
+                    });
+                    if let Some(index) = target {
+                        // Growth must stop at any anchored sibling that starts
+                        // after the target: growing past it would paint the pane
+                        // over that sibling (B-482: the file manager's split
+                        // pane inflated over the anchored progress/status row).
+                        let mut target_start = 0;
+                        let mut cursor = 0;
+                        for (position, child) in planned.iter().enumerate() {
+                            if child.anchored.is_some() {
+                                continue;
+                            }
+                            if position == index {
+                                target_start = cursor;
+                                break;
+                            }
+                            cursor += if horizontal {
+                                child.width
+                            } else {
+                                child.height
+                            } + gap;
+                        }
+                        let target_end = target_start
+                            + if horizontal {
+                                planned[index].width
+                            } else {
+                                planned[index].height
+                            };
+                        let mut extra = main_available - total;
+                        for child in &planned {
+                            if let Some((x, y)) = child.anchored {
+                                let start = if horizontal { x } else { y };
+                                if start >= target_end {
+                                    extra = extra.min(start - target_end);
+                                }
                             }
                         }
-                    }
-                    let extra = extra.max(0);
-                    if extra > 0 {
-                        if horizontal {
-                            planned[index].width += extra;
-                        } else {
-                            planned[index].height += extra;
+                        let extra = extra.max(0);
+                        if extra > 0 {
+                            if horizontal {
+                                planned[index].width += extra;
+                            } else {
+                                planned[index].height += extra;
+                            }
                         }
                     }
                 }
             }
-        }
         }
 
         let mut cursor_x = padding;
@@ -3228,7 +3237,8 @@ impl Win32Backend {
             return Ok(self.leaf_size(widget));
         }
 
-        let (placements, (content_width, content_height)) = self.layout_plan(widget_id, available)?;
+        let (placements, (content_width, content_height)) =
+            self.layout_plan(widget_id, available)?;
         if placements.is_empty() {
             return Ok((0, 0));
         }
@@ -3367,14 +3377,16 @@ impl Win32Backend {
             }
 
             if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
+                // The 16 px stepper is a logical width (B-1630).
+                let stepper = logical_to_device(16, hwnd_layout_scale(buddy));
                 // SAFETY: The buddy HWND is a live control on the UI thread, managed in spin_buddies.
                 unsafe {
                     let _ = SetWindowPos(
                         buddy,
                         Some(HWND(null_mut())),
-                        *x + (*width).max(1) - 16,
+                        *x + (*width).max(1) - stepper,
                         *y,
-                        16,
+                        stepper,
                         (*height).max(1),
                         SWP_NOZORDER | SWP_NOACTIVATE,
                     );
@@ -3391,12 +3403,16 @@ impl Win32Backend {
                 .copied()
                 .unwrap_or(ContainerDirection::Horizontal);
             let horizontal = direction == ContainerDirection::Horizontal;
-            let padding = self
-                .container_paddings
-                .get(&parent_id)
-                .copied()
-                .unwrap_or(0)
-                .max(0);
+            // B-1630: padding is logical; the placements are device pixels.
+            let split_scale = hwnd_layout_scale(parent.hwnd);
+            let padding = logical_to_device(
+                self.container_paddings
+                    .get(&parent_id)
+                    .copied()
+                    .unwrap_or(0)
+                    .max(0),
+                split_scale,
+            );
             let extent = if horizontal {
                 (available.0 - 2 * padding).max(1)
             } else {
@@ -3415,10 +3431,12 @@ impl Win32Backend {
                 if changed {
                     self.split_last_positions
                         .insert(parent_id, (position, extent));
+                    // The event reports logical pixels like the layout
+                    // that produced it (B-1630).
                     self.pending_events.push_back(UiEvent::SplitPaneMoved {
                         widget_id: parent_id,
-                        position,
-                        extent,
+                        position: device_to_logical(position, split_scale),
+                        extent: device_to_logical(extent, split_scale),
                     });
                 }
             }
@@ -3584,10 +3602,8 @@ impl Win32Backend {
         if self.active_drag_session != Some(session) {
             return false;
         }
-        self.pending_events.push_back(UiEvent::DragExited {
-            target,
-            session,
-        });
+        self.pending_events
+            .push_back(UiEvent::DragExited { target, session });
         true
     }
 
@@ -3629,10 +3645,8 @@ impl Win32Backend {
         }
         self.active_drag_session = None;
         self.active_drag_source = None;
-        self.pending_events.push_back(UiEvent::DragCancelled {
-            session,
-            reason,
-        });
+        self.pending_events
+            .push_back(UiEvent::DragCancelled { session, reason });
         true
     }
 
@@ -3956,7 +3970,9 @@ unsafe extern "system" fn window_proc(
         }
 
         if msg == WM_LBUTTONDOWN
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
         {
             let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
             let _ = SetPropW(
@@ -3967,9 +3983,15 @@ unsafe extern "system" fn window_proc(
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
         }
         if msg == WM_MOUSEMOVE
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0.is_null()
-            && GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"))
+                .0
+                .is_null()
+            && GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"))
+                .0
+                .is_null()
         {
             let press = GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0 as usize;
             let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
@@ -3990,9 +4012,13 @@ unsafe extern "system" fn window_proc(
             }
         }
         if msg == WM_LBUTTONUP
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
         {
-            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"))
+                .0
+                .is_null();
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
             if dragging {
@@ -4486,10 +4512,7 @@ fn backend_owned_window(kind: WidgetKind) -> bool {
     if kind == WidgetKind::SplitPane {
         return true;
     }
-    matches!(
-        kind,
-        WidgetKind::Window | WidgetKind::Container
-    )
+    matches!(kind, WidgetKind::Window | WidgetKind::Container)
 }
 
 fn default_action_for(role: AccessibleRole) -> Option<&'static str> {
@@ -4766,7 +4789,9 @@ unsafe extern "system" fn control_subclass_proc(
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DRAG_ACTIVE"));
         }
         if msg == WM_LBUTTONDOWN
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
         {
             // Native drag arming (CAP-009/B-1518): remember press position.
             let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
@@ -4778,9 +4803,15 @@ unsafe extern "system" fn control_subclass_proc(
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
         }
         if msg == WM_MOUSEMOVE
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0.is_null()
-            && GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"))
+                .0
+                .is_null()
+            && GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"))
+                .0
+                .is_null()
         {
             let press = GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS")).0 as usize;
             let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
@@ -4801,9 +4832,13 @@ unsafe extern "system" fn control_subclass_proc(
             }
         }
         if msg == WM_LBUTTONUP
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
         {
-            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"))
+                .0
+                .is_null();
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
             if dragging {
@@ -4825,9 +4860,13 @@ unsafe extern "system" fn control_subclass_proc(
             }
         }
         if msg == WM_CAPTURECHANGED
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
         {
-            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"))
+                .0
+                .is_null();
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
             if dragging {
@@ -4841,9 +4880,13 @@ unsafe extern "system" fn control_subclass_proc(
         }
         if msg == WM_KEYDOWN
             && wparam.0 == VK_ESCAPE
-            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null()
+            && !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                .0
+                .is_null()
         {
-            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE")).0.is_null();
+            let dragging = !GetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"))
+                .0
+                .is_null();
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_ACTIVE"));
             if dragging {
@@ -6126,7 +6169,7 @@ unsafe fn grid_state_ptr(hwnd: HWND) -> Option<*mut DataGridState> {
     // SAFETY: GWLP_USERDATA is the Box<DataGridState> installed for this live grid HWND; the pointer is null-checked and borrowed only on the owning UI thread.
     unsafe {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         (!ptr.is_null()).then_some(ptr)
     }
@@ -6208,7 +6251,7 @@ unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
     // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates and scroll extents are checked against model dimensions before native state is read or updated.
     unsafe {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
+        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
 
         let ptr = grid_state_ptr(hwnd)?;
         let state = &*ptr;
@@ -6267,7 +6310,7 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
     unsafe {
         use windows::Win32::UI::Controls::SetScrollPos;
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL,
         };
 
@@ -7378,7 +7421,7 @@ impl Backend for Win32Backend {
     fn native_read_text(&self, widget_id: WidgetId) -> GuiResult<Option<String>> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTEXTLENGTH};
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             // SAFETY: `hwnd` is the live native handle of a widget this backend registered on the UI thread, and both messages are synchronous with the output buffer owned by this call and outliving the `WM_GETTEXT` that fills it.
@@ -7405,7 +7448,7 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETTEXT, WM_GETTE
         {
             use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
             #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
+            use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
             const BST_CHECKED: isize = 1;
             if let Ok(handle) = Backend::native_handle(self, widget_id) {
                 let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
@@ -7425,12 +7468,12 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_GETCHECK};
 
     fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        #[cfg(not(feature = "widgets-choice"))]
+        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
         use windows::Win32::UI::WindowsAndMessaging::BM_CLICK;
         #[cfg(feature = "widgets-choice")]
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_SETCHECK};
-        #[cfg(not(feature = "widgets-choice"))]
-        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_SETCHECK};
         #[cfg(feature = "widgets-choice")]
         const BST_CHECKED: usize = 1;
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
@@ -7480,7 +7523,7 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, BM_SETCHECK};
     fn native_close(&self, widget_id: WidgetId) -> GuiResult<bool> {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
         if let Ok(handle) = Backend::native_handle(self, widget_id) {
             let hwnd = HWND(handle.0 as *mut std::ffi::c_void);
             // SAFETY: `hwnd` is the live native handle of a window this backend created on the UI thread, and `WM_CLOSE` is a synchronous message that carries no pointers.
@@ -7520,7 +7563,8 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let display_text = spec.text.clone().unwrap_or_default();
         #[cfg(feature = "widgets-text")]
-        let is_multiline_text = spec.kind == WidgetKind::TextArea || spec.kind == WidgetKind::RichText;
+        let is_multiline_text =
+            spec.kind == WidgetKind::TextArea || spec.kind == WidgetKind::RichText;
         #[cfg(not(feature = "widgets-text"))]
         let is_multiline_text = false;
         let text_owned = if is_multiline_text {
@@ -8448,7 +8492,7 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
         // SAFETY: GetLastError reads the calling thread error slot immediately after the failed Win32 operation and takes no pointer arguments.
         unsafe {
             #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
+            use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
             let parent_handle = self.menus.get(&parent_id).copied().ok_or_else(|| {
                 GuiError::Backend(format!("Parent menu not found: {}", parent_id.0))
             })?;
@@ -8650,7 +8694,7 @@ use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
 
     fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             EnableMenuItem, MF_BYCOMMAND, MF_DISABLED, MF_ENABLED, MF_GRAYED,
         };
 
@@ -8697,7 +8741,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
     fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRING};
+        use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRING};
 
         let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
             return Err(GuiError::Backend(format!(
@@ -8740,7 +8784,7 @@ use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRI
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STRING};
+        use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STRING};
 
         reject_embedded_nul(text)?;
         if let Some(shortcut_val) = shortcut {
@@ -8788,7 +8832,7 @@ use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STR
 
     fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{DeleteMenu, MF_BYCOMMAND};
+        use windows::Win32::UI::WindowsAndMessaging::{DeleteMenu, MF_BYCOMMAND};
 
         let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
             return Err(GuiError::Backend(format!(
@@ -8816,7 +8860,7 @@ use windows::Win32::UI::WindowsAndMessaging::{DeleteMenu, MF_BYCOMMAND};
 
     fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             DestroyMenu, RemoveMenu, MF_BYCOMMAND, MF_POPUP,
         };
 
@@ -9013,7 +9057,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // B-809: SetWindowTextW on an edit control moves the caret to 0, so
         // echoing unchanged text from a TextChanged handler would reverse
         // typed input; identical text is a no-op.
-        let target_cmp = if kind == WidgetKind::Label { &text } else { &rendered };
+        let target_cmp = if kind == WidgetKind::Label {
+            &text
+        } else {
+            &rendered
+        };
         if old_text == *target_cmp {
             return Ok(());
         }
@@ -9024,7 +9072,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
             #[cfg(feature = "widgets-text")]
-            let needs_invalidate = matches!(kind, WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label);
+            let needs_invalidate = matches!(
+                kind,
+                WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label
+            );
             #[cfg(not(feature = "widgets-text"))]
             let needs_invalidate = kind == WidgetKind::Label;
             if needs_invalidate {
@@ -9739,24 +9790,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
             // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
-                SendMessageW(
-                    hwnd,
-                    LB_SETCURSEL,
-                    Some(WPARAM(index)),
-                    Some(LPARAM(0)),
-                );
+                SendMessageW(hwnd, LB_SETCURSEL, Some(WPARAM(index)), Some(LPARAM(0)));
             }
         }
         #[cfg(feature = "widgets-choice")]
         if kind == WidgetKind::ComboBox {
             // SAFETY: The target HWND is live on the UI thread; synchronous CB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
-                SendMessageW(
-                    hwnd,
-                    CB_SETCURSEL,
-                    Some(WPARAM(index)),
-                    Some(LPARAM(0)),
-                );
+                SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(index)), Some(LPARAM(0)));
             }
         }
         #[cfg(feature = "widgets-containers")]
@@ -9978,7 +10019,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         self.native_drag_sources.insert(widget_id, options.clone());
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"),
+                Some(HANDLE(hwnd.0)),
+            );
         }
         Ok(())
     }
@@ -10005,7 +10050,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         self.native_drop_targets.insert(widget_id, options.clone());
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"), Some(HANDLE(hwnd.0)));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_NATIVE_DROP_TARGET"),
+                Some(HANDLE(hwnd.0)),
+            );
         }
         Ok(())
     }
@@ -10034,7 +10083,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // B-1630: layout sizes are logical pixels; the native window is sized
         // in device pixels for the monitor it is on.
         let scale = self.widget_scale_factor(widget_id);
-        let (width, height) = (logical_to_device(width, scale), logical_to_device(height, scale));
+        let (width, height) = (
+            logical_to_device(width, scale),
+            logical_to_device(height, scale),
+        );
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -10153,7 +10205,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         }
         // B-1630: logical layout size to device pixels.
         let scale = self.widget_scale_factor(widget_id);
-        let (width, height) = (logical_to_device(width, scale), logical_to_device(height, scale));
+        let (width, height) = (
+            logical_to_device(width, scale),
+            logical_to_device(height, scale),
+        );
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
@@ -10181,9 +10236,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
             // Reflow only when which axes grow changes: comparing the sizes
             // too re-flowed the whole list once per child on every core
             // layout pass (the log viewer's 2000-row burst took 30 s).
-            let axes = |f: Option<(Option<i32>, Option<i32>)>| {
-                f.map(|(w, h)| (w.is_some(), h.is_some()))
-            };
+            let axes =
+                |f: Option<(Option<i32>, Option<i32>)>| f.map(|(w, h)| (w.is_some(), h.is_some()));
             let changed = axes(self.flex_sizes.get(&widget_id).copied()) != axes(flex);
             match flex {
                 Some(sizes) => {
@@ -10324,7 +10378,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         }
         // B-1630: the floor is logical; the native plan works in device pixels.
         let scale = self.widget_scale_factor(widget_id);
-        let (width, height) = (logical_to_device(width, scale), logical_to_device(height, scale));
+        let (width, height) = (
+            logical_to_device(width, scale),
+            logical_to_device(height, scale),
+        );
         // Pages hosted by a `Tabs` control are placed by `layout_tab_pages`;
         // a plan floor would be overwritten by that pass (B-862), so ignore
         // it here exactly like `set_size`.
@@ -10460,79 +10517,77 @@ use windows::Win32::UI::WindowsAndMessaging::{
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::ClearSelection)?;
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::ClearSelection)?;
 
-        match widget.kind {
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                // B-562: the report view clears item state for every item.
-                let hwnd = widget.hwnd;
+            match widget.kind {
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                    // B-562: the report view clears item state for every item.
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The clear_selection helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
-                unsafe {
-                    mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
+                    // SAFETY: The clear_selection helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+                    unsafe {
+                        mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
+                    }
                 }
-            }
-            #[cfg(feature = "widgets-choice")]
-            WidgetKind::MultiSelect => {
-                const LB_SETSEL: u32 = 0x0185;
-                const LB_SETCURSEL: u32 = 0x0186;
-                let hwnd = widget.hwnd;
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::MultiSelect => {
+                    const LB_SETSEL: u32 = 0x0185;
+                    const LB_SETCURSEL: u32 = 0x0186;
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
-                unsafe {
-                    SendMessageW(
-                        hwnd,
-                        LB_SETCURSEL,
-                        Some(WPARAM(usize::MAX)),
-                        Some(LPARAM(0)),
-                    );
-                    SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+                    unsafe {
+                        SendMessageW(
+                            hwnd,
+                            LB_SETCURSEL,
+                            Some(WPARAM(usize::MAX)),
+                            Some(LPARAM(0)),
+                        );
+                        SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    }
                 }
-            }
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataList
-            | WidgetKind::ListView
-            | WidgetKind::TreeView => {
-                const LB_SETSEL: u32 = 0x0185;
-                const LB_SETCURSEL: u32 = 0x0186;
-                let hwnd = widget.hwnd;
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                    const LB_SETSEL: u32 = 0x0185;
+                    const LB_SETCURSEL: u32 = 0x0186;
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
-                unsafe {
-                    // B-568: `-1` drops a single-selection box's current row;
-                    // `LB_SETSEL` clears the multi-select bits when the box
-                    // carries `LBS_MULTIPLESEL` (a no-op otherwise).
-                    SendMessageW(
-                        hwnd,
-                        LB_SETCURSEL,
-                        Some(WPARAM(usize::MAX)),
-                        Some(LPARAM(0)),
-                    );
-                    SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+                    unsafe {
+                        // B-568: `-1` drops a single-selection box's current row;
+                        // `LB_SETSEL` clears the multi-select bits when the box
+                        // carries `LBS_MULTIPLESEL` (a no-op otherwise).
+                        SendMessageW(
+                            hwnd,
+                            LB_SETCURSEL,
+                            Some(WPARAM(usize::MAX)),
+                            Some(LPARAM(0)),
+                        );
+                        SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    }
                 }
-            }
-            #[cfg(feature = "widgets-data")]
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataGrid => {
-                let hwnd = widget.hwnd;
+                #[cfg(feature = "widgets-data")]
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataGrid => {
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-                unsafe {
-                    let state = grid_state_or_create(hwnd)?;
-                    (*state).selection.clear();
-                    (*state).selection_gesture.reset(&(*state).selection);
-                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+                    unsafe {
+                        let state = grid_state_or_create(hwnd)?;
+                        (*state).selection.clear();
+                        (*state).selection_gesture.reset(&(*state).selection);
+                        let _ =
+                            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                    }
                 }
+                _ => return Err(GuiError::UnsupportedWidget("clear_selection")),
             }
-            _ => return Err(GuiError::UnsupportedWidget("clear_selection")),
-        }
-        self.widget_selected_indices.remove(&widget_id);
-        Ok(())
-    
+            self.widget_selected_indices.remove(&widget_id);
+            Ok(())
         }
         #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
         {
@@ -10544,91 +10599,90 @@ use windows::Win32::UI::WindowsAndMessaging::{
     fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
 
-        match widget.kind {
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                // B-562: the report view's topmost visible item.
-                let hwnd = widget.hwnd;
-                let count =
+            match widget.kind {
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                    // B-562: the report view's topmost visible item.
+                    let hwnd = widget.hwnd;
+                    let count =
                 // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
                 unsafe {
                     SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0)))
                 }
                 .0;
-                if count <= 0 {
-                    return Ok(None);
-                }
-                let top =
+                    if count <= 0 {
+                        return Ok(None);
+                    }
+                    let top =
                 // SAFETY: The target HWND is live on the UI thread; synchronous LVM_GETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                 unsafe {
                     SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0)))
                 }
                 .0;
-                if top < 0 {
-                    return Ok(None);
+                    if top < 0 {
+                        return Ok(None);
+                    }
+                    Ok(Some(top as usize))
                 }
-                Ok(Some(top as usize))
-            }
-            #[cfg(feature = "widgets-data")]
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataList | WidgetKind::ListView => {
-                const LB_GETCOUNT: u32 = 0x018B;
-                const LB_GETTOPINDEX: u32 = 0x018E;
-                let hwnd = widget.hwnd;
-                // B-568: the topmost visible row of a list box.
-                let count =
+                #[cfg(feature = "widgets-data")]
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    const LB_GETCOUNT: u32 = 0x018B;
+                    const LB_GETTOPINDEX: u32 = 0x018E;
+                    let hwnd = widget.hwnd;
+                    // B-568: the topmost visible row of a list box.
+                    let count =
                     // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETCOUNT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
-                if count <= 0 {
-                    return Ok(None);
-                }
-                let top =
+                    if count <= 0 {
+                        return Ok(None);
+                    }
+                    let top =
                     // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe { SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))) }
                         .0;
-                if top < 0 {
-                    return Ok(None);
+                    if top < 0 {
+                        return Ok(None);
+                    }
+                    Ok(Some(top as usize))
                 }
-                Ok(Some(top as usize))
-            }
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataGrid => {
-                let hwnd = widget.hwnd;
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataGrid => {
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The visible_anchor_index helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
-                unsafe {
-                    #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
-                        GetWindowLongPtrW, GWLP_USERDATA,
-                    };
-                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-                    if ptr.is_null() {
-                        return Ok(None);
+                    // SAFETY: The visible_anchor_index helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
+                    unsafe {
+                        #[allow(unused_imports)]
+                        use windows::Win32::UI::WindowsAndMessaging::{
+                            GetWindowLongPtrW, GWLP_USERDATA,
+                        };
+                        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                        if ptr.is_null() {
+                            return Ok(None);
+                        }
+                        let state = &*ptr;
+                        let row_count = state.model.row_count();
+                        if row_count == 0 {
+                            return Ok(None);
+                        }
+                        // B-568: the row whose band contains the grid's vertical
+                        // scroll offset (device pixels).
+                        let offset = grid_scroll_offset(hwnd);
+                        if offset <= 0 {
+                            return Ok(Some(0));
+                        }
+                        let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
+                        let tops = &metrics.row_tops;
+                        let row = tops.partition_point(|top| *top <= offset).saturating_sub(1);
+                        Ok(Some(row.min(row_count.saturating_sub(1))))
                     }
-                    let state = &*ptr;
-                    let row_count = state.model.row_count();
-                    if row_count == 0 {
-                        return Ok(None);
-                    }
-                    // B-568: the row whose band contains the grid's vertical
-                    // scroll offset (device pixels).
-                    let offset = grid_scroll_offset(hwnd);
-                    if offset <= 0 {
-                        return Ok(Some(0));
-                    }
-                    let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
-                    let tops = &metrics.row_tops;
-                    let row = tops.partition_point(|top| *top <= offset).saturating_sub(1);
-                    Ok(Some(row.min(row_count.saturating_sub(1))))
                 }
+                _ => Ok(None),
             }
-            _ => Ok(None),
-        }
-    
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -10640,73 +10694,73 @@ use windows::Win32::UI::WindowsAndMessaging::{
     fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
 
-        match widget.kind {
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                // B-562: the report view scrolls through `LVM_SCROLL`.
-                let hwnd = widget.hwnd;
+            match widget.kind {
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                    // B-562: the report view scrolls through `LVM_SCROLL`.
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
-                unsafe {
-                    list_view_scroll_to_index(hwnd, index);
+                    // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
+                    unsafe {
+                        list_view_scroll_to_index(hwnd, index);
+                    }
+                    Ok(())
                 }
-                Ok(())
-            }
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataList | WidgetKind::ListView => {
-                const LB_SETTOPINDEX: u32 = 0x0197;
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    const LB_SETTOPINDEX: u32 = 0x0197;
 
-                // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
-                unsafe {
-                    SendMessageW(
-                        widget.hwnd,
-                        LB_SETTOPINDEX,
-                        Some(WPARAM(index)),
-                        Some(LPARAM(0)),
-                    );
+                    // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETTOPINDEX parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+                    unsafe {
+                        SendMessageW(
+                            widget.hwnd,
+                            LB_SETTOPINDEX,
+                            Some(WPARAM(index)),
+                            Some(LPARAM(0)),
+                        );
+                    }
+                    Ok(())
                 }
-                Ok(())
-            }
-            WidgetKind::DataGrid => {
-                let hwnd = widget.hwnd;
+                WidgetKind::DataGrid => {
+                    let hwnd = widget.hwnd;
 
-                // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
-                unsafe {
-                    use windows::Win32::UI::Controls::SetScrollInfo;
-                    #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
-                        GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
-                    };
-                    let state = grid_state_or_create(hwnd)?;
-                    // Scoped: the cached-metrics borrow must not span the
-                    // scroll calls below, which can re-enter the window
-                    // procedure (B-872).
-                    let target = {
-                        let metrics = (*state).grid_metrics(data_grid_window_dpi(hwnd));
-                        let tops = &metrics.row_tops;
-                        tops[index.min(tops.len() - 1)]
-                    };
-                    let mut si = SCROLLINFO {
-                        cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
-                        fMask: SIF_ALL,
-                        ..Default::default()
-                    };
-                    let _ = GetScrollInfo(hwnd, SB_VERT, &mut si);
-                    let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
-                    si.fMask = SIF_POS;
-                    si.nPos = target.clamp(si.nMin, max_pos);
-                    SetScrollInfo(hwnd, SB_VERT, &si, true);
-                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                    // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
+                    unsafe {
+                        use windows::Win32::UI::Controls::SetScrollInfo;
+                        #[allow(unused_imports)]
+                        use windows::Win32::UI::WindowsAndMessaging::{
+                            GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
+                        };
+                        let state = grid_state_or_create(hwnd)?;
+                        // Scoped: the cached-metrics borrow must not span the
+                        // scroll calls below, which can re-enter the window
+                        // procedure (B-872).
+                        let target = {
+                            let metrics = (*state).grid_metrics(data_grid_window_dpi(hwnd));
+                            let tops = &metrics.row_tops;
+                            tops[index.min(tops.len() - 1)]
+                        };
+                        let mut si = SCROLLINFO {
+                            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                            fMask: SIF_ALL,
+                            ..Default::default()
+                        };
+                        let _ = GetScrollInfo(hwnd, SB_VERT, &mut si);
+                        let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
+                        si.fMask = SIF_POS;
+                        si.nPos = target.clamp(si.nMin, max_pos);
+                        SetScrollInfo(hwnd, SB_VERT, &si, true);
+                        let _ =
+                            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                    }
+                    Ok(())
                 }
-                Ok(())
+                _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
             }
-            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
-        }
-    
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -10718,97 +10772,102 @@ use windows::Win32::UI::WindowsAndMessaging::{
     fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        match widget.kind {
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                const LVM_GETITEMCOUNT: u32 = 0x1004;
-                const LVM_GETITEMRECT: u32 = 0x100E;
-                const LVIR_BOUNDS: i32 = 0;
-                let hwnd = widget.hwnd;
-                // SAFETY: The live report-view HWND is owned by this backend; the output RECT remains valid through the synchronous message call.
-                unsafe {
-                    let count =
-                        SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-                    if count <= 0 {
-                        return Ok(false);
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            match widget.kind {
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                    const LVM_GETITEMCOUNT: u32 = 0x1004;
+                    const LVM_GETITEMRECT: u32 = 0x100E;
+                    const LVIR_BOUNDS: i32 = 0;
+                    let hwnd = widget.hwnd;
+                    // SAFETY: The live report-view HWND is owned by this backend; the output RECT remains valid through the synchronous message call.
+                    unsafe {
+                        let count =
+                            SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0)))
+                                .0;
+                        if count <= 0 {
+                            return Ok(false);
+                        }
+                        let mut row = RECT {
+                            left: LVIR_BOUNDS,
+                            ..Default::default()
+                        };
+                        let result = SendMessageW(
+                            hwnd,
+                            LVM_GETITEMRECT,
+                            Some(WPARAM((count - 1) as usize)),
+                            Some(LPARAM(&mut row as *mut RECT as isize)),
+                        )
+                        .0;
+                        if result == 0 {
+                            return Err(GuiError::Backend(
+                                "LVM_GETITEMRECT failed while checking the last visible row"
+                                    .to_owned(),
+                            ));
+                        }
+                        let mut client = RECT::default();
+                        GetClientRect(hwnd, &mut client)
+                            .map_err(|error| GuiError::Backend(error.to_string()))?;
+                        Ok(row.bottom > client.top && row.top < client.bottom)
                     }
-                    let mut row = RECT {
-                        left: LVIR_BOUNDS,
-                        ..Default::default()
+                }
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    const LB_GETCOUNT: u32 = 0x018B;
+                    const LB_GETITEMRECT: u32 = 0x0198;
+                    let hwnd = widget.hwnd;
+                    // SAFETY: The list HWND is live on the UI thread; the output RECT remains valid through the synchronous message call.
+                    unsafe {
+                        let count =
+                            SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                        if count <= 0 {
+                            return Ok(false);
+                        }
+                        let mut row = RECT::default();
+                        let result = SendMessageW(
+                            hwnd,
+                            LB_GETITEMRECT,
+                            Some(WPARAM((count - 1) as usize)),
+                            Some(LPARAM(&mut row as *mut RECT as isize)),
+                        )
+                        .0;
+                        if result < 0 {
+                            return Err(GuiError::Backend(
+                                "LB_GETITEMRECT failed while checking the last visible row"
+                                    .to_owned(),
+                            ));
+                        }
+                        let mut client = RECT::default();
+                        GetClientRect(hwnd, &mut client)
+                            .map_err(|error| GuiError::Backend(error.to_string()))?;
+                        Ok(row.bottom > client.top && row.top < client.bottom)
+                    }
+                }
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataGrid => {
+                    // SAFETY: grid_state_ptr retrieves backend-owned state for the live HWND.
+                    let row_count = unsafe {
+                        let Some(state) = grid_state_ptr(widget.hwnd) else {
+                            return Ok(false);
+                        };
+                        (*state).model.row_count()
                     };
-                    let result = SendMessageW(
-                        hwnd,
-                        LVM_GETITEMRECT,
-                        Some(WPARAM((count - 1) as usize)),
-                        Some(LPARAM(&mut row as *mut RECT as isize)),
-                    )
-                    .0;
-                    if result == 0 {
-                        return Err(GuiError::Backend(
-                            "LVM_GETITEMRECT failed while checking the last visible row".to_owned(),
-                        ));
-                    }
-                    let mut client = RECT::default();
-                    GetClientRect(hwnd, &mut client)
-                        .map_err(|error| GuiError::Backend(error.to_string()))?;
-                    Ok(row.bottom > client.top && row.top < client.bottom)
-                }
-            }
-            WidgetKind::DataList | WidgetKind::ListView => {
-                const LB_GETCOUNT: u32 = 0x018B;
-                const LB_GETITEMRECT: u32 = 0x0198;
-                let hwnd = widget.hwnd;
-                // SAFETY: The list HWND is live on the UI thread; the output RECT remains valid through the synchronous message call.
-                unsafe {
-                    let count = SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-                    if count <= 0 {
+                    if row_count == 0 {
                         return Ok(false);
                     }
-                    let mut row = RECT::default();
-                    let result = SendMessageW(
-                        hwnd,
-                        LB_GETITEMRECT,
-                        Some(WPARAM((count - 1) as usize)),
-                        Some(LPARAM(&mut row as *mut RECT as isize)),
-                    )
-                    .0;
-                    if result < 0 {
-                        return Err(GuiError::Backend(
-                            "LB_GETITEMRECT failed while checking the last visible row".to_owned(),
-                        ));
-                    }
-                    let mut client = RECT::default();
-                    GetClientRect(hwnd, &mut client)
-                        .map_err(|error| GuiError::Backend(error.to_string()))?;
-                    Ok(row.bottom > client.top && row.top < client.bottom)
+                    // SAFETY: The grid HWND and its model are backend-owned; the helper clips the final row to the live client viewport.
+                    unsafe { Ok(grid_row_screen_rect(widget.hwnd, row_count - 1).is_some()) }
                 }
+                _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
             }
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataGrid => {
-                // SAFETY: grid_state_ptr retrieves backend-owned state for the live HWND.
-                let row_count = unsafe {
-                    let Some(state) = grid_state_ptr(widget.hwnd) else {
-                        return Ok(false);
-                    };
-                    (*state).model.row_count()
-                };
-                if row_count == 0 {
-                    return Ok(false);
-                }
-                // SAFETY: The grid HWND and its model are backend-owned; the helper clips the final row to the live client viewport.
-                unsafe { Ok(grid_row_screen_rect(widget.hwnd, row_count - 1).is_some()) }
-            }
-            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
-        }
-    
         }
         #[cfg(not(feature = "widgets-data"))]
         {
             let _ = (widget_id,);
-            Err(GuiError::UnsupportedCapability("rows_end_visible".to_owned()))
+            Err(GuiError::UnsupportedCapability(
+                "rows_end_visible".to_owned(),
+            ))
         }
     }
 
@@ -10819,90 +10878,89 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        let (hwnd, kind) = {
-            let Some(widget) = self.widgets.get(&widget_id) else {
-                return Err(GuiError::WidgetNotFound(widget_id.0));
-            };
-            match widget.kind {
-                #[cfg(feature = "widgets-data")]
-                WidgetKind::DataGrid => {
-                    widget.ensure_property(WidgetProperty::DataGridRows)?;
-                }
-                #[cfg(feature = "widgets-data")]
-                #[cfg(feature = "widgets-data")]
-            WidgetKind::DataList => {
-                    widget.ensure_property(WidgetProperty::DataListItems)?;
-                }
-                #[cfg(feature = "widgets-data")]
-                #[cfg(feature = "widgets-data")]
-            WidgetKind::ListView => {
-                    if self.columned_list_views.contains(&widget_id) {
-                        widget.ensure_property(WidgetProperty::ListViewRows)?;
-                    } else {
+            let (hwnd, kind) = {
+                let Some(widget) = self.widgets.get(&widget_id) else {
+                    return Err(GuiError::WidgetNotFound(widget_id.0));
+                };
+                match widget.kind {
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::DataGrid => {
+                        widget.ensure_property(WidgetProperty::DataGridRows)?;
+                    }
+                    #[cfg(feature = "widgets-data")]
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::DataList => {
                         widget.ensure_property(WidgetProperty::DataListItems)?;
                     }
-                }
-                _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
-            }
-            (widget.hwnd, widget.kind)
-        };
-
-        match kind {
-            #[cfg(feature = "widgets-data")]
-            WidgetKind::DataGrid => {
-                if let Some(applied) = self.data_grid_rows.get(&widget_id).cloned() {
-                    let mut rows = (*applied).clone();
-                    native_gui_core::widgets::apply_row_ops_to_cells(&mut rows, ops);
-                    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-                    unsafe {
-                        set_data_grid_rows(hwnd, &rows)
-                            .map_err(|e| GuiError::Backend(e.to_string()))?;
-                    }
-                    let arc_rows = std::sync::Arc::new(rows.clone());
-                    self.set_data_grid_model(
-                        widget_id,
-                        Box::new(native_gui_core::widgets::SimpleDataGridModel { rows }),
-                    )?;
-                    self.data_grid_rows.insert(widget_id, arc_rows);
-                }
-                Ok(())
-            }
-            WidgetKind::DataList => {
-                if let Some(items) = self.data_list_items.get_mut(&widget_id) {
-                    let previous = items.clone();
-                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
-                    let current = items.clone();
-                    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-                    unsafe {
-                        patch_data_list_items(hwnd, Some(&previous), &current);
-                    }
-                }
-                Ok(())
-            }
-            WidgetKind::ListView => {
-                if self.columned_list_views.contains(&widget_id) {
-                    if let Some(rows) = self.list_view_rows.get_mut(&widget_id) {
-                        native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
-                        let current = rows.clone();
-                        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
-                        unsafe {
-                            apply_list_view_rows(hwnd, &current);
+                    #[cfg(feature = "widgets-data")]
+                    #[cfg(feature = "widgets-data")]
+                    WidgetKind::ListView => {
+                        if self.columned_list_views.contains(&widget_id) {
+                            widget.ensure_property(WidgetProperty::ListViewRows)?;
+                        } else {
+                            widget.ensure_property(WidgetProperty::DataListItems)?;
                         }
                     }
-                } else if let Some(items) = self.data_list_items.get_mut(&widget_id) {
-                    let previous = items.clone();
-                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
-                    let current = items.clone();
-                    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-                    unsafe {
-                        patch_data_list_items(hwnd, Some(&previous), &current);
-                    }
+                    _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
                 }
-                Ok(())
+                (widget.hwnd, widget.kind)
+            };
+
+            match kind {
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataGrid => {
+                    if let Some(applied) = self.data_grid_rows.get(&widget_id).cloned() {
+                        let mut rows = (*applied).clone();
+                        native_gui_core::widgets::apply_row_ops_to_cells(&mut rows, ops);
+                        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                        unsafe {
+                            set_data_grid_rows(hwnd, &rows)
+                                .map_err(|e| GuiError::Backend(e.to_string()))?;
+                        }
+                        let arc_rows = std::sync::Arc::new(rows.clone());
+                        self.set_data_grid_model(
+                            widget_id,
+                            Box::new(native_gui_core::widgets::SimpleDataGridModel { rows }),
+                        )?;
+                        self.data_grid_rows.insert(widget_id, arc_rows);
+                    }
+                    Ok(())
+                }
+                WidgetKind::DataList => {
+                    if let Some(items) = self.data_list_items.get_mut(&widget_id) {
+                        let previous = items.clone();
+                        native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                        let current = items.clone();
+                        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                        unsafe {
+                            patch_data_list_items(hwnd, Some(&previous), &current);
+                        }
+                    }
+                    Ok(())
+                }
+                WidgetKind::ListView => {
+                    if self.columned_list_views.contains(&widget_id) {
+                        if let Some(rows) = self.list_view_rows.get_mut(&widget_id) {
+                            native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                            let current = rows.clone();
+                            // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
+                            unsafe {
+                                apply_list_view_rows(hwnd, &current);
+                            }
+                        }
+                    } else if let Some(items) = self.data_list_items.get_mut(&widget_id) {
+                        let previous = items.clone();
+                        native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                        let current = items.clone();
+                        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                        unsafe {
+                            patch_data_list_items(hwnd, Some(&previous), &current);
+                        }
+                    }
+                    Ok(())
+                }
+                _ => Err(GuiError::UnsupportedWidget("apply_row_delta")),
             }
-            _ => Err(GuiError::UnsupportedWidget("apply_row_delta")),
-        }
-    
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -10918,44 +10976,43 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::DataGridRows)?;
-        let hwnd = widget.hwnd;
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::DataGridRows)?;
+            let hwnd = widget.hwnd;
 
-        // B-568 (DX-009): an unchanged apply is free; a changed one swaps the
-        // owner-drawn grid's rows in the shared model - a pointer-level swap
-        // with no native item list - and `set_data_grid_model` preserves the
-        // selection, metric overrides and scroll position, so keyed applies
-        // never reflow.
-        if self
-            .data_grid_rows
-            .get(&widget_id)
-            .is_some_and(|applied| applied.as_ref() == rows.as_ref())
-        {
-            return Ok(());
-        }
+            // B-568 (DX-009): an unchanged apply is free; a changed one swaps the
+            // owner-drawn grid's rows in the shared model - a pointer-level swap
+            // with no native item list - and `set_data_grid_model` preserves the
+            // selection, metric overrides and scroll position, so keyed applies
+            // never reflow.
+            if self
+                .data_grid_rows
+                .get(&widget_id)
+                .is_some_and(|applied| applied.as_ref() == rows.as_ref())
+            {
+                return Ok(());
+            }
 
-        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-        unsafe {
-            set_data_grid_rows(hwnd, &rows).map_err(|e| GuiError::Backend(e.to_string()))?;
-        }
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+            unsafe {
+                set_data_grid_rows(hwnd, &rows).map_err(|e| GuiError::Backend(e.to_string()))?;
+            }
 
-        // The painter draws from the window's `DataGridState`, so the legacy
-        // rows setter must install the same model the create path uses — a
-        // window-text update alone leaves the grid visually empty.
-        self.set_data_grid_model(
-            widget_id,
-            Box::new(native_gui_core::widgets::SimpleDataGridModel {
-                rows: rows.as_ref().clone(),
-            }),
-        )?;
-        // Retain the manager's Arc as the last-applied matrix (one shared
-        // allocation, B-870); the fast path above still compares contents.
-        self.data_grid_rows.insert(widget_id, rows);
-        Ok(())
-    
+            // The painter draws from the window's `DataGridState`, so the legacy
+            // rows setter must install the same model the create path uses — a
+            // window-text update alone leaves the grid visually empty.
+            self.set_data_grid_model(
+                widget_id,
+                Box::new(native_gui_core::widgets::SimpleDataGridModel {
+                    rows: rows.as_ref().clone(),
+                }),
+            )?;
+            // Retain the manager's Arc as the last-applied matrix (one shared
+            // allocation, B-870); the fast path above still compares contents.
+            self.data_grid_rows.insert(widget_id, rows);
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -10971,61 +11028,60 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        self.widgets
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .ensure_property(WidgetProperty::DataGridModel)?;
+            self.widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+                .ensure_property(WidgetProperty::DataGridModel)?;
 
-        // B-568: a model installed through the virtual path resets the rows
-        // baseline, so the next `set_data_grid_rows` re-applies in full.
-        self.data_grid_rows.remove(&widget_id);
+            // B-568: a model installed through the virtual path resets the rows
+            // baseline, so the next `set_data_grid_rows` re-applies in full.
+            self.data_grid_rows.remove(&widget_id);
 
-        let hwnd = self.widgets[&widget_id].hwnd;
+            let hwnd = self.widgets[&widget_id].hwnd;
 
-        // SAFETY: The HWND property is removed before its Box pointer is reconstructed, so this backend-owned allocation is reclaimed exactly once.
-        unsafe {
-            #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
-                GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
-            };
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-            let (mut frozen_rows, mut frozen_cols) = (0, 0);
-            let mut selection = std::collections::HashSet::new();
-            let mut row_heights = std::collections::HashMap::new();
-            let mut col_widths = std::collections::HashMap::new();
-            if !ptr.is_null() {
-                let old_state = Box::from_raw(ptr);
-                frozen_rows = old_state.frozen_rows;
-                frozen_cols = old_state.frozen_cols;
-                selection = old_state.selection;
-                row_heights = old_state.row_heights;
-                col_widths = old_state.col_widths;
+            // SAFETY: The HWND property is removed before its Box pointer is reconstructed, so this backend-owned allocation is reclaimed exactly once.
+            unsafe {
+                #[allow(unused_imports)]
+                use windows::Win32::UI::WindowsAndMessaging::{
+                    GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
+                };
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                let (mut frozen_rows, mut frozen_cols) = (0, 0);
+                let mut selection = std::collections::HashSet::new();
+                let mut row_heights = std::collections::HashMap::new();
+                let mut col_widths = std::collections::HashMap::new();
+                if !ptr.is_null() {
+                    let old_state = Box::from_raw(ptr);
+                    frozen_rows = old_state.frozen_rows;
+                    frozen_cols = old_state.frozen_cols;
+                    selection = old_state.selection;
+                    row_heights = old_state.row_heights;
+                    col_widths = old_state.col_widths;
+                }
+
+                let state = Box::new(DataGridState {
+                    model,
+                    frozen_rows,
+                    frozen_cols,
+                    selection,
+                    selection_gesture: Default::default(),
+                    active_editor: None,
+                    row_heights,
+                    col_widths,
+                    // A model swap invalidates the metrics, so start with an empty
+                    // cache (B-872).
+                    metrics: RefCell::new(None),
+                    metrics_generation: Cell::new(0),
+                });
+                let thin_ptr = Box::into_raw(state);
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
+
+                refresh_data_grid_scrollbars(hwnd, &*thin_ptr);
+
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
 
-            let state = Box::new(DataGridState {
-                model,
-                frozen_rows,
-                frozen_cols,
-                selection,
-                selection_gesture: Default::default(),
-                active_editor: None,
-                row_heights,
-                col_widths,
-                // A model swap invalidates the metrics, so start with an empty
-                // cache (B-872).
-                metrics: RefCell::new(None),
-                metrics_generation: Cell::new(0),
-            });
-            let thin_ptr = Box::into_raw(state);
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
-
-            refresh_data_grid_scrollbars(hwnd, &*thin_ptr);
-
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
-        }
-
-        Ok(())
-    
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -11042,28 +11098,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::DataGridRowHeight)?;
-        let hwnd = widget.hwnd;
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::DataGridRowHeight)?;
+            let hwnd = widget.hwnd;
 
-        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-        unsafe {
-            let state = grid_state_or_create(hwnd)?;
-            if height > 0 {
-                (*state).row_heights.insert(row, height);
-            } else {
-                (*state).row_heights.remove(&row);
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+            unsafe {
+                let state = grid_state_or_create(hwnd)?;
+                if height > 0 {
+                    (*state).row_heights.insert(row, height);
+                } else {
+                    (*state).row_heights.remove(&row);
+                }
+                // B-872: the effective metrics changed, so drop the cached copy
+                // before the scroll ranges and paint read it back.
+                (*state).invalidate_grid_metrics();
+                refresh_data_grid_scrollbars(hwnd, &*state);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
-            // B-872: the effective metrics changed, so drop the cached copy
-            // before the scroll ranges and paint read it back.
-            (*state).invalidate_grid_metrics();
-            refresh_data_grid_scrollbars(hwnd, &*state);
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
-        }
-        Ok(())
-    
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -11080,28 +11135,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::DataGridColWidth)?;
-        let hwnd = widget.hwnd;
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::DataGridColWidth)?;
+            let hwnd = widget.hwnd;
 
-        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
-        unsafe {
-            let state = grid_state_or_create(hwnd)?;
-            if width > 0 {
-                (*state).col_widths.insert(col, width);
-            } else {
-                (*state).col_widths.remove(&col);
+            // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
+            unsafe {
+                let state = grid_state_or_create(hwnd)?;
+                if width > 0 {
+                    (*state).col_widths.insert(col, width);
+                } else {
+                    (*state).col_widths.remove(&col);
+                }
+                // B-872: the effective metrics changed, so drop the cached copy
+                // before the scroll ranges and paint read it back.
+                (*state).invalidate_grid_metrics();
+                refresh_data_grid_scrollbars(hwnd, &*state);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
-            // B-872: the effective metrics changed, so drop the cached copy
-            // before the scroll ranges and paint read it back.
-            (*state).invalidate_grid_metrics();
-            refresh_data_grid_scrollbars(hwnd, &*state);
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
-        }
-        Ok(())
-    
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -11118,26 +11172,25 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        self.widgets
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .ensure_property(WidgetProperty::DataGridFrozenPanes)?;
-        let hwnd = self.widgets[&widget_id].hwnd;
+            self.widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+                .ensure_property(WidgetProperty::DataGridFrozenPanes)?;
+            let hwnd = self.widgets[&widget_id].hwnd;
 
-        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
-        unsafe {
-            #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-            if !ptr.is_null() {
-                let state = &mut *ptr;
-                state.frozen_rows = rows;
-                state.frozen_cols = cols;
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+            // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
+            unsafe {
+                #[allow(unused_imports)]
+                use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                if !ptr.is_null() {
+                    let state = &mut *ptr;
+                    state.frozen_rows = rows;
+                    state.frozen_cols = cols;
+                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                }
             }
-        }
-        Ok(())
-    
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -11153,29 +11206,28 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        self.widgets
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .ensure_property(WidgetProperty::DataGridSelection)?;
-        let hwnd = self.widgets[&widget_id].hwnd;
+            self.widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+                .ensure_property(WidgetProperty::DataGridSelection)?;
+            let hwnd = self.widgets[&widget_id].hwnd;
 
-        // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
-        unsafe {
-            #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-            if !ptr.is_null() {
-                let state = &mut *ptr;
-                state.selection.clear();
-                for &(r, c) in selection {
-                    state.selection.insert((r, c));
+            // SAFETY: The live grid HWND owns its DataGridState; row/column coordinates are checked against model dimensions before native updates.
+            unsafe {
+                #[allow(unused_imports)]
+                use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                if !ptr.is_null() {
+                    let state = &mut *ptr;
+                    state.selection.clear();
+                    for &(r, c) in selection {
+                        state.selection.insert((r, c));
+                    }
+                    state.selection_gesture.reset(&state.selection);
+                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
                 }
-                state.selection_gesture.reset(&state.selection);
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
-        }
-        Ok(())
-    
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -11191,21 +11243,20 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     ) -> GuiResult<()> {
         #[cfg(feature = "widgets-data")]
         {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::TreeItems)?;
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::TreeItems)?;
 
-        let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
-        let previous = self.data_list_items.get(&widget_id).cloned();
+            let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
+            let previous = self.data_list_items.get(&widget_id).cloned();
 
-        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
-        unsafe {
-            patch_data_list_items(widget.hwnd, previous.as_deref(), &rows);
-        }
-        self.data_list_items.insert(widget_id, rows);
-        Ok(())
-    
+            // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
+            unsafe {
+                patch_data_list_items(widget.hwnd, previous.as_deref(), &rows);
+            }
+            self.data_list_items.insert(widget_id, rows);
+            Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
         {
@@ -11217,7 +11268,10 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
         // B-1630: logical offsets to device pixels.
         let scale = self.widget_scale_factor(widget_id);
-        let (x, y) = (logical_to_device_coord(x, scale), logical_to_device_coord(y, scale));
+        let (x, y) = (
+            logical_to_device_coord(x, scale),
+            logical_to_device_coord(y, scale),
+        );
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -11259,7 +11313,10 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
         // B-1630: logical offsets to device pixels.
         let scale = self.widget_scale_factor(widget_id);
-        let (x, y) = (logical_to_device_coord(x, scale), logical_to_device_coord(y, scale));
+        let (x, y) = (
+            logical_to_device_coord(x, scale),
+            logical_to_device_coord(y, scale),
+        );
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -11767,11 +11824,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         Ok(())
     }
 
-    fn set_container_wrap(
-        &mut self,
-        widget_id: WidgetId,
-        wrap: ContainerWrap,
-    ) -> GuiResult<()> {
+    fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -12179,7 +12232,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                 .iter()
                 .filter(|(_, widget)| widget.kind == WidgetKind::ProgressBar)
                 .filter_map(|(id, widget)| {
-                    self.widget_values.get(id).map(|&value| (widget.hwnd, value))
+                    self.widget_values
+                        .get(id)
+                        .map(|&value| (widget.hwnd, value))
                 })
                 .collect();
             for (bar, value) in bars {
@@ -12248,7 +12303,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                 if w > 0 && h > 0 && !self.flex_sizes.contains_key(&parent_id) {
                     if let Some(children) = self.child_order.get(&parent_id) {
                         if let Some(pos) = children.iter().rposition(|&id| id == widget_id) {
-                            children[pos + 1..].iter().all(|id| self.hidden_widgets.contains(id))
+                            children[pos + 1..]
+                                .iter()
+                                .all(|id| self.hidden_widgets.contains(id))
                         } else {
                             false
                         }
@@ -13560,7 +13617,13 @@ unsafe fn load_shell_stock_icon(
             cbSize: size_of::<SHSTOCKICONINFO>() as u32,
             ..Default::default()
         };
-        if SHGetStockIconInfo(stock_id, windows::Win32::UI::Shell::SHGSI_ICONLOCATION, &mut location).is_ok() {
+        if SHGetStockIconInfo(
+            stock_id,
+            windows::Win32::UI::Shell::SHGSI_ICONLOCATION,
+            &mut location,
+        )
+        .is_ok()
+        {
             let extent = size.pixels();
             // The large settings icon still came out solid black at 32 px
             // on the runner while the 16 px one was fine, so try other
@@ -13633,18 +13696,25 @@ unsafe fn load_shell_stock_icon(
                 // The large settings icon came out as an opaque black square
                 // on the hosted runner; try the other system-image-list
                 // rendition and resample it before settling for the tile.
-                let other = if variant == SHGSI_SMALLICON { SHGSI_LARGEICON } else { SHGSI_SMALLICON };
+                let other = if variant == SHGSI_SMALLICON {
+                    SHGSI_LARGEICON
+                } else {
+                    SHGSI_SMALLICON
+                };
                 let mut alt = SHSTOCKICONINFO {
                     cbSize: size_of::<SHSTOCKICONINFO>() as u32,
                     ..Default::default()
                 };
-                if SHGetStockIconInfo(stock_id, SHGSI_ICON | other, &mut alt).is_ok() && !alt.hIcon.0.is_null() {
+                if SHGetStockIconInfo(stock_id, SHGSI_ICON | other, &mut alt).is_ok()
+                    && !alt.hIcon.0.is_null()
+                {
                     let alt_extent = if other == SHGSI_SMALLICON { 16 } else { 32 };
                     let alt_raster = icon_to_rgba_drawn(alt.hIcon, alt_extent);
                     let _ = DestroyIcon(alt.hIcon);
                     if let Ok((w, h, pixels)) = alt_raster {
                         if !is_mostly_black(&pixels) && !is_flat_raster(&pixels) {
-                            let (width, height, pixels) = resample_rgba(w, h, &pixels, size.pixels());
+                            let (width, height, pixels) =
+                                resample_rgba(w, h, &pixels, size.pixels());
                             return Ok(StockIcon {
                                 role,
                                 size,
@@ -13680,7 +13750,11 @@ fn resample_rgba(width: u32, height: u32, pixels: &[u8], extent: u32) -> (u32, u
     if width == extent && height == extent {
         return (width, height, pixels.to_vec());
     }
-    let (w, h, e) = (width.max(1) as usize, height.max(1) as usize, extent.max(1) as usize);
+    let (w, h, e) = (
+        width.max(1) as usize,
+        height.max(1) as usize,
+        extent.max(1) as usize,
+    );
     let mut out = vec![0u8; e * e * 4];
     for oy in 0..e {
         let y0 = oy * h / e;
@@ -14508,7 +14582,7 @@ unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
     unsafe {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
         GetScrollPos(hwnd, SB_VERT)
     }
 }
@@ -14846,9 +14920,8 @@ unsafe fn enable_owner_draw_button(hwnd: HWND, kind: WidgetKind) {
 fn button_outline_colors(face: u32) -> (u32, u32) {
     let (r, g, b) = (face & 0xFF, (face >> 8) & 0xFF, (face >> 16) & 0xFF);
     let luminance = (r * 299 + g * 587 + b * 114) / 1000;
-    let shift = |channel: u32, amount: i32| -> u32 {
-        (channel as i32 + amount).clamp(0, 255) as u32
-    };
+    let shift =
+        |channel: u32, amount: i32| -> u32 { (channel as i32 + amount).clamp(0, 255) as u32 };
     let pack = |amount: i32| shift(r, amount) | (shift(g, amount) << 8) | (shift(b, amount) << 16);
     if luminance < 128 {
         (pack(48), pack(24))
@@ -14995,17 +15068,11 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-text")]
     let is_text = matches!(
         kind,
-        WidgetKind::TextInput
-            | WidgetKind::TextArea
-            | WidgetKind::RichText
+        WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
     );
     #[cfg(not(feature = "widgets-text"))]
     let is_text = false;
-    matches!(
-        kind,
-        WidgetKind::Button
-            | WidgetKind::Label
-    ) || is_text
+    matches!(kind, WidgetKind::Button | WidgetKind::Label) || is_text
 }
 
 /// Widget kinds that receive the system message font at creation: the
@@ -15036,10 +15103,7 @@ fn default_font_kind(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-data")]
     if matches!(
         kind,
-        WidgetKind::DataList
-            | WidgetKind::ListView
-            | WidgetKind::TreeView
-            | WidgetKind::DataGrid
+        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid
     ) {
         return true;
     }
@@ -15468,7 +15532,9 @@ impl CanvasDpiTransform {
     /// # Safety
     /// `hdc` must be a live paint DC that outlives the guard.
     unsafe fn begin(hdc: HDC, scale: f32) -> Self {
-        use windows::Win32::Graphics::Gdi::{SetGraphicsMode, SetWorldTransform, GM_ADVANCED, XFORM};
+        use windows::Win32::Graphics::Gdi::{
+            SetGraphicsMode, SetWorldTransform, GM_ADVANCED, XFORM,
+        };
         if !(scale.is_finite() && scale > 0.0) || (scale - 1.0).abs() < f32::EPSILON {
             return Self {
                 hdc,
@@ -16027,9 +16093,7 @@ impl Win32Backend {
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::DataList
-                | WidgetKind::ListView
-                | WidgetKind::TreeView => {
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
                     const LVM_SETBKCOLOR: u32 = 0x1001;
                     const LVM_SETTEXTCOLOR: u32 = 0x1024;
                     const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
@@ -16816,11 +16880,20 @@ impl Win32Backend {
                     let source_hwnd = HWND(msg.lParam.0 as *mut _);
                     if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
                         if native.kind == WidgetKind::Slider {
-                            let value =
-                                SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0)))
-                                    .0 as i32;
+                            let value = SendMessageW(
+                                source_hwnd,
+                                TBM_GETPOS,
+                                Some(WPARAM(0)),
+                                Some(LPARAM(0)),
+                            )
+                            .0 as i32;
                             self.widget_values.insert(widget_id, value);
-                            notify_win_event(EVENT_OBJECT_VALUECHANGE, source_hwnd, OBJID_CLIENT.0, 0);
+                            notify_win_event(
+                                EVENT_OBJECT_VALUECHANGE,
+                                source_hwnd,
+                                OBJID_CLIENT.0,
+                                0,
+                            );
                             uia_notify_value_changed(source_hwnd, None, value);
                             return Some(UiEvent::ValueChanged { widget_id, value });
                         }
@@ -16998,12 +17071,12 @@ impl Win32Backend {
                         shift,
                     };
                     #[cfg(feature = "widgets-text")]
-                    let is_text_widget = matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                    let is_text_widget =
+                        matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea);
                     #[cfg(not(feature = "widgets-text"))]
                     let is_text_widget = false;
                     let text_editing_stroke =
-                        is_text_widget
-                            && is_text_editing_stroke(key_code, ctrl, alt);
+                        is_text_widget && is_text_editing_stroke(key_code, ctrl, alt);
                     let claimed = if text_editing_stroke {
                         None
                     } else {
@@ -17186,27 +17259,41 @@ impl Win32Backend {
                     let source_id = self.active_drag_source.take();
                     let target_hwnd = HWND(msg.lParam.0 as *mut _);
                     if let Some((target_id, _)) = self.find_widget_by_hwnd(target_hwnd) {
-                        if let Some(target_options) = self.native_drop_targets.get(&target_id).cloned() {
+                        if let Some(target_options) =
+                            self.native_drop_targets.get(&target_id).cloned()
+                        {
                             let x = (((msg.wParam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
                             let y = ((((msg.wParam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
                             let source_kinds = source_id
                                 .and_then(|sid| self.native_drag_sources.get(&sid))
                                 .map(|o| o.kinds.clone())
                                 .unwrap_or_default();
-                            let payload = if target_options.kinds.iter().any(|k| matches!(k, DragPayloadKind::Text))
-                                && (source_kinds.is_empty() || source_kinds.iter().any(|k| matches!(k, DragPayloadKind::Text)))
+                            let payload = if target_options
+                                .kinds
+                                .iter()
+                                .any(|k| matches!(k, DragPayloadKind::Text))
+                                && (source_kinds.is_empty()
+                                    || source_kinds
+                                        .iter()
+                                        .any(|k| matches!(k, DragPayloadKind::Text)))
                             {
-                                DragPayload::Text { text: String::new() }
-                            } else if let Some(mime) = target_options.kinds.iter().find_map(|k| match k {
-                                DragPayloadKind::Custom { mime } => Some(mime.clone()),
-                                _ => None,
-                            }) {
+                                DragPayload::Text {
+                                    text: String::new(),
+                                }
+                            } else if let Some(mime) =
+                                target_options.kinds.iter().find_map(|k| match k {
+                                    DragPayloadKind::Custom { mime } => Some(mime.clone()),
+                                    _ => None,
+                                })
+                            {
                                 DragPayload::Custom {
                                     mime,
                                     bytes: Vec::new(),
                                 }
                             } else {
-                                DragPayload::Text { text: String::new() }
+                                DragPayload::Text {
+                                    text: String::new(),
+                                }
                             };
                             return Some(UiEvent::DragDropped {
                                 target: target_id,
@@ -17235,10 +17322,7 @@ impl Win32Backend {
                         4 => DropCancelReason::BackendFailed,
                         _ => DropCancelReason::Escape,
                     };
-                    return Some(UiEvent::DragCancelled {
-                        session,
-                        reason,
-                    });
+                    return Some(UiEvent::DragCancelled { session, reason });
                 }
                 return None;
             }
@@ -17575,9 +17659,7 @@ impl Win32Backend {
                     }
                 }
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::DataList
-                | WidgetKind::ListView
-                | WidgetKind::TreeView
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                     if notification_code == LBN_SELCHANGE =>
                 {
                     notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, 0);
@@ -19309,7 +19391,7 @@ unsafe extern "system" fn data_grid_window_proc(
         // moved to a monitor with a different DPI (B-872).
         const WM_DPICHANGED_AFTERPARENT: u32 = 0x02E3;
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         if msg == WM_DPICHANGED_AFTERPARENT {
             // B-872: the cached metrics were scaled for the old DPI, so drop
@@ -19370,7 +19452,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
             use windows::Win32::UI::Controls::SetScrollInfo;
             #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
+            use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
             let mut si = SCROLLINFO {
                 cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
                 fMask: SIF_PAGE,
@@ -19386,7 +19468,7 @@ use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_
         if msg == WM_VSCROLL || msg == WM_HSCROLL {
             use windows::Win32::UI::Controls::SetScrollInfo;
             #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+            use windows::Win32::UI::WindowsAndMessaging::{
                 GetScrollInfo, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP,
                 SB_THUMBTRACK, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
             };
@@ -19466,7 +19548,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
 
                 #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                 let scroll_x = GetScrollPos(hwnd, SB_HORZ);
                 let scroll_y = GetScrollPos(hwnd, SB_VERT);
 
@@ -19818,7 +19900,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                     // The editor overlays the painted cell, so its geometry uses
                     // the same effective metrics as the paint pass (B-501).
                     #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
                     // The metrics borrow is confined to this block: editor
                     // creation below assigns `active_editor`, and a live `Ref`
                     // would keep the whole state borrowed (B-872).
@@ -19853,7 +19935,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
                     use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
                     #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+                    use windows::Win32::UI::WindowsAndMessaging::{
                         CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
                         WS_CHILD, WS_VISIBLE,
                     };
@@ -20711,18 +20793,21 @@ mod tests {
             rect
         };
 
+        // Logical sizes land scaled by the window DPI (B-1630); identity at 100 %.
+        let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).expect("window").hwnd);
+        let px = |value: i32| logical_to_device(value, scale);
         let plan_rect = rect_of(plan_block);
         let plan_width = plan_rect.right - plan_rect.left;
         let plan_height = plan_rect.bottom - plan_rect.top;
         assert!(
-            plan_width >= 520 && plan_height >= 320,
+            plan_width >= px(520) && plan_height >= px(320),
             "min-size-only widget must lay out at least its floor: got {plan_width}x{plan_height}"
         );
 
         let delete_rect = rect_of(delete);
         assert_eq!(
             delete_rect.bottom - delete_rect.top,
-            30,
+            px(30),
             "the anchored sibling keeps its explicit box"
         );
         assert!(
@@ -20735,7 +20820,7 @@ mod tests {
         let natural_rect = rect_of(natural);
         let natural_width = natural_rect.right - natural_rect.left;
         assert!(
-            natural_width >= 320,
+            natural_width >= px(320),
             "a minimum below the natural size must not shrink it: got {natural_width}"
         );
 
@@ -20962,9 +21047,22 @@ mod tests {
     #[test]
     fn test_win32_label_and_button_ampersand_handling() {
         // 1. Verify label_static_style_bits includes SS_NOPREFIX across alignments and wraps.
-        for alignment in [LabelAlignment::Left, LabelAlignment::Center, LabelAlignment::Right] {
-            for wrap in [LabelWrap::None, LabelWrap::Word, LabelWrap::Char, LabelWrap::WordChar] {
-                let bits = label_static_style_bits(alignment, wrap, "native-gui Job Runner & Build Dashboard");
+        for alignment in [
+            LabelAlignment::Left,
+            LabelAlignment::Center,
+            LabelAlignment::Right,
+        ] {
+            for wrap in [
+                LabelWrap::None,
+                LabelWrap::Word,
+                LabelWrap::Char,
+                LabelWrap::WordChar,
+            ] {
+                let bits = label_static_style_bits(
+                    alignment,
+                    wrap,
+                    "native-gui Job Runner & Build Dashboard",
+                );
                 assert_ne!(
                     bits & SS_NOPREFIX,
                     0,
@@ -21016,7 +21114,9 @@ mod tests {
         assert_eq!(native_btn_text, "Run && Build");
 
         // Test updating text via set_text
-        backend.set_text(button_id, "Save & Exit").expect("set_text");
+        backend
+            .set_text(button_id, "Save & Exit")
+            .expect("set_text");
         // SAFETY: button_hwnd is a live button control on this test thread.
         let updated_btn_text = unsafe { window_text(button_hwnd) };
         assert_eq!(updated_btn_text, "Save && Exit");
@@ -21125,7 +21225,7 @@ mod tests {
     #[test]
     fn keyed_grid_clear_anchor_and_scroll() {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_VERT, SCROLLINFO, SIF_POS,
         };
 
@@ -21697,6 +21797,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         };
 
         let window_hwnd = hwnd_of(window);
+        // Logical lengths (sizes, offsets and the flow gap) land scaled by
+        // the window DPI (B-1630); the identity at 100 %.
+        let scale = hwnd_layout_scale(window_hwnd);
+        let px = |value: i32| logical_to_device(value, scale);
+        let gap = px(AUTO_LAYOUT_GAP);
         let (client_width, _client_height) =
             ui.backend().client_size(window_hwnd).expect("client size");
 
@@ -21711,7 +21816,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         );
         assert_eq!(
             sized_rect.top - first_rect.bottom,
-            AUTO_LAYOUT_GAP,
+            gap,
             "vertical flow leaves one gap between stacked children: first={first_rect:?} sized={sized_rect:?}"
         );
         assert_eq!(
@@ -21719,13 +21824,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 sized_rect.right - sized_rect.left,
                 sized_rect.bottom - sized_rect.top
             ),
-            (150, 40),
+            (px(150), px(40)),
             "explicit set_size wins over the natural label size"
         );
         let column_rect = rect_of(column);
         assert_eq!(
             column_rect.bottom - column_rect.top,
-            (first_rect.bottom - first_rect.top) + AUTO_LAYOUT_GAP + 40,
+            (first_rect.bottom - first_rect.top) + gap + px(40),
             "the container is as tall as its laid-out content"
         );
 
@@ -21736,7 +21841,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 pinned_rect.left - first_rect.left,
                 pinned_rect.top - first_rect.top
             ),
-            (240, 12),
+            (px(240), px(12)),
             "a non-origin set_position pins the child: pinned={pinned_rect:?}"
         );
 
@@ -21746,7 +21851,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         assert_eq!(left_rect.top, right_rect.top, "row children share a line");
         assert_eq!(
             right_rect.left - left_rect.right,
-            AUTO_LAYOUT_GAP,
+            gap,
             "horizontal flow leaves one gap between packed children: left={left_rect:?} right={right_rect:?}"
         );
 
@@ -21765,7 +21870,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         );
         assert_eq!(
             row_rect.top - column_rect.bottom,
-            AUTO_LAYOUT_GAP,
+            gap,
             "the window stacks the row below the column: column={column_rect:?} row={row_rect:?}"
         );
     }
@@ -21809,6 +21914,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
             rect
         }
 
+        // Gap and padding are logical pixels scaled by the window DPI
+        // (B-1630); the identity at 100 %.
+        let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).expect("window").hwnd);
+        let px = |value: i32| logical_to_device(value, scale);
         // Defaults: no content inset and the historical flow gap.
         let column_rect = rect_of(&ui, column);
         let first_rect = rect_of(&ui, first);
@@ -21819,7 +21928,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         );
         assert_eq!(
             second_rect.top - first_rect.bottom,
-            AUTO_LAYOUT_GAP,
+            px(AUTO_LAYOUT_GAP),
             "the default flow gap stays 8 px"
         );
 
@@ -21831,17 +21940,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let second_rect = rect_of(&ui, second);
         assert_eq!(
             first_rect.top - column_rect.top,
-            13,
+            px(13),
             "padding insets the first flow child: first={first_rect:?} column={column_rect:?}"
         );
         assert_eq!(
             first_rect.left - column_rect.left,
-            13,
+            px(13),
             "padding insets the leading edge"
         );
         assert_eq!(
             second_rect.top - first_rect.bottom,
-            21,
+            px(21),
             "the configured gap spaces stacked children"
         );
         // The window's one-child rule stretches the column itself, so the
@@ -21850,7 +21959,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             ui.backend().layout_plan(column, None).expect("layout plan");
         assert_eq!(
             content_height,
-            (second_rect.bottom - column_rect.top) + 13,
+            (second_rect.bottom - column_rect.top) + px(13),
             "the content box carries both insets: second={second_rect:?} column={column_rect:?}"
         );
     }
@@ -21912,10 +22021,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
             .backend()
             .client_size(board_hwnd)
             .expect("board client size");
+        // Logical sizes and offsets land scaled by the window DPI (B-1630).
+        let scale = hwnd_layout_scale(hwnd_of(window));
+        let px = |value: i32| logical_to_device(value, scale);
         let first_rect = rect_of(first);
         let first_width = first_rect.right - first_rect.left;
         assert_eq!(
-            first_width, 304,
+            first_width,
+            px(304),
             "the lone flow child keeps its explicit size: {first_rect:?}"
         );
         assert!(
@@ -21927,7 +22040,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let third_rect = rect_of(third);
         assert_eq!(
             second_rect.left - first_rect.right,
-            AUTO_LAYOUT_GAP,
+            px(312) - px(304),
             "anchored siblings keep their computed offsets: first={first_rect:?} second={second_rect:?}"
         );
         assert!(third_rect.left >= second_rect.right);
@@ -22191,12 +22304,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let event =
         // SAFETY: The bridged_resize_maps_to_window_resized_and_reflows test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        // The event reports logical pixels (B-1630); the identity at 100 %.
+        let scale = hwnd_layout_scale(window_hwnd);
         assert_eq!(
             event,
             Some(UiEvent::WindowResized {
                 widget_id: window,
-                width: new_width,
-                height: new_height,
+                width: device_to_logical(new_width, scale),
+                height: device_to_logical(new_height, scale),
             })
         );
 
@@ -22784,7 +22899,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             UIA_ScrollItemPatternId, UIA_SelectionItemPatternId, UIA_SelectionPatternId,
         };
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
 
         let _guard = native_test_guard();
         let initialized =
@@ -23359,7 +23474,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiProgressProbe").expect("backend");
         let mut ui = Ui::new(backend);
-        let window = ui.create(WidgetKind::Window, Some("Probe")).expect("window");
+        let window = ui
+            .create(WidgetKind::Window, Some("Probe"))
+            .expect("window");
         let column = ui.create(WidgetKind::Container, None).expect("column");
         let bar = ui
             .create(WidgetKind::ProgressBar, Some("80%"))
@@ -23386,7 +23503,10 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
         }
         eprintln!("progress probe: pos={pos} high={high} rect={rect:?}");
         assert_eq!((pos, high), (80, 100));
-        assert!(rect.right > 100 && rect.bottom > 4, "bar has no room: {rect:?}");
+        assert!(
+            rect.right > 100 && rect.bottom > 4,
+            "bar has no room: {rect:?}"
+        );
     }
 
     /// B-1567 runtime evidence: the example browser's header row and status
@@ -23443,12 +23563,14 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
             );
         ui.render(&mut tree).expect("render");
         for (container, padding, gap) in [(header, 14, 14), (status_row, 6, 0)] {
-            ui.set_container_padding(container, padding).expect("padding");
+            ui.set_container_padding(container, padding)
+                .expect("padding");
             ui.set_container_gap(container, gap).expect("gap");
         }
         // First pass at a smaller size, then the real one, as a window that
         // is shown before its first resize goes through.
-        ui.compute_layout(window, 640.0, 480.0).expect("small layout");
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("small layout");
         ui.set_size(window, 1220, 800).expect("size");
         ui.compute_layout(window, 1220.0, 800.0).expect("layout");
         ui.set_layout_root(window).expect("layout root");
@@ -23463,14 +23585,17 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
             }
             (rect.right - rect.left, rect.bottom - rect.top)
         };
+        // Logical layout lengths land scaled by the window DPI (B-1630).
+        let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).expect("window").hwnd);
+        let px = |value: i32| logical_to_device(value, scale);
         let (_, status_height) = client(status);
         assert!(
-            status_height >= 20,
+            status_height >= px(20),
             "the status label keeps a full text line: {status_height} px"
         );
         let (_, column_height) = client(header_column);
         assert!(
-            column_height <= 60,
+            column_height <= px(60),
             "the header column stays inside its 88 px row: {column_height} px"
         );
     }
@@ -23817,7 +23942,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
     #[test]
     fn data_grid_metric_overrides_drive_scroll_geometry() {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_HORZ, SB_VERT, SCROLLINFO, SIF_RANGE,
         };
 
@@ -24099,7 +24224,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     #[test]
     fn data_grid_cached_metrics_track_mutations() {
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         let _guard = native_test_guard();
         const WM_LBUTTONDOWN: u32 = 0x0201;
@@ -24486,7 +24611,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     fn data_grid_rows_install_the_paint_model() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         let backend = Win32Backend::new("NativeGuiDataGridRowsSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -24544,7 +24669,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     fn focus_moves_between_standard_controls_and_reports_events() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         let backend = Win32Backend::new("NativeGuiFocusSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -26324,7 +26449,16 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         let (client_width, client_height) =
             ui.backend().client_size(window_hwnd).expect("client size");
-        ui.compute_layout(window, client_width as f32, client_height as f32)
+        // The shared layout runs in logical pixels (B-1630): hand it the
+        // client size in logical pixels; one logical truncation pixel is
+        // `scale` device pixels (the identity at 100 %).
+        let host_scale = hwnd_layout_scale(window_hwnd);
+        let truncation = host_scale.ceil() as i32;
+        let (logical_width, logical_height) = (
+            device_to_logical(client_width, host_scale),
+            device_to_logical(client_height, host_scale),
+        );
+        ui.compute_layout(window, logical_width as f32, logical_height as f32)
             .expect("layout");
         let first_pass: Vec<RECT> = children.iter().map(|id| rect_of(&ui, *id)).collect();
 
@@ -26343,7 +26477,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
                 pair[1]
             );
             assert!(
-                pair[1].left - pair[0].right <= 1,
+                pair[1].left - pair[0].right <= truncation,
                 "at most one truncation pixel between children: {:?} then {:?}",
                 pair[0],
                 pair[1]
@@ -26353,7 +26487,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
         for (index, rect) in first_pass.iter().enumerate() {
             let width = f64::from(rect.right - rect.left);
             assert!(
-                (width - exact_share).abs() <= 1.0,
+                (width - exact_share).abs() <= f64::from(truncation),
                 "child {index} carries its fractional share within a pixel: {width} vs {exact_share}"
             );
         }
@@ -26361,7 +26495,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
         // A repeated layout pass must land on identical rectangles: reflowing
         // cannot drift. Then map the applied geometry to 150% device space and
         // check the boundary error stays bounded there too.
-        ui.compute_layout(window, client_width as f32, client_height as f32)
+        ui.compute_layout(window, logical_width as f32, logical_height as f32)
             .expect("second layout pass");
         let second_pass: Vec<RECT> = children.iter().map(|id| rect_of(&ui, *id)).collect();
         assert_eq!(
@@ -26416,7 +26550,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_CONTEXT_UNAWARE,
         };
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_HORZ, SB_VERT, SCROLLBAR_CONSTANTS, SCROLLINFO, SIF_RANGE,
         };
 
@@ -26588,13 +26722,29 @@ use windows::Win32::UI::WindowsAndMessaging::{
         assert_eq!(logical_to_device(100, 1.5), 150);
         assert_eq!(logical_to_device(61, 1.5), 92, "91.5 rounds to 92");
         assert_eq!(logical_to_device(0, 2.0), 0, "zero means no preference");
-        assert_eq!(logical_to_device(-1, 2.0), -1, "negative sentinels pass through");
+        assert_eq!(
+            logical_to_device(-1, 2.0),
+            -1,
+            "negative sentinels pass through"
+        );
         assert_eq!(logical_to_device(37, 1.0), 37);
-        assert_eq!(logical_to_device_coord(-10, 1.5), -15, "coordinates may be negative");
+        assert_eq!(
+            logical_to_device_coord(-10, 1.5),
+            -15,
+            "coordinates may be negative"
+        );
         assert_eq!(device_to_logical(150, 1.5), 100);
         assert_eq!(device_to_logical(0, 1.5), 0);
-        assert_eq!(device_to_logical_ceil(91, 1.5), 61, "60.67 rounds up so text fits");
-        assert_eq!(device_to_logical_ceil(150, 1.5), 100, "exact values do not grow");
+        assert_eq!(
+            device_to_logical_ceil(91, 1.5),
+            61,
+            "60.67 rounds up so text fits"
+        );
+        assert_eq!(
+            device_to_logical_ceil(150, 1.5),
+            100,
+            "exact values do not grow"
+        );
         assert_eq!(device_to_logical_ceil(25, 1.25), 20);
         for logical in 1..400 {
             for scale in [1.25, 1.5, 1.75, 2.0, 2.25, 3.0] {
@@ -26668,7 +26818,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         unsafe {
             let _ = ScreenToClient(window_hwnd, &mut origin);
         }
-        assert_eq!((origin.x, origin.y), (expect(20), expect(10)), "position at {dpi} DPI");
+        assert_eq!(
+            (origin.x, origin.y),
+            (expect(20), expect(10)),
+            "position at {dpi} DPI"
+        );
 
         let natural = ui
             .backend()
@@ -26704,7 +26858,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiWindowDpiFontSmoke").expect("backend");
         let mut ui = Ui::new(backend);
-        let window = ui.create(WidgetKind::Window, Some("Font DPI")).expect("window");
+        let window = ui
+            .create(WidgetKind::Window, Some("Font DPI"))
+            .expect("window");
         let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
         // SAFETY: live window handle on the UI thread.
         let (window_dpi, font_dpi) = unsafe { (GetDpiForWindow(hwnd).max(96), widget_dpi(hwnd)) };
@@ -26722,7 +26878,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiSpinFontSmoke").expect("backend");
         let mut ui = Ui::new(backend);
-        let window = ui.create(WidgetKind::Window, Some("Spin font")).expect("window");
+        let window = ui
+            .create(WidgetKind::Window, Some("Spin font"))
+            .expect("window");
         let spin = ui.create(WidgetKind::SpinBox, None).expect("spin box");
         ui.attach(window, spin).expect("attach");
         let hwnd = ui.backend().widgets.get(&spin).expect("spin").hwnd;
@@ -26741,7 +26899,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         assert!(copied > 0, "the font can be read back");
         // SAFETY: live handle; builds the same message font the backend uses.
         let expected = unsafe { scaled_message_logfont(hwnd) };
-        assert_eq!(logfont.lfHeight, expected.lfHeight, "message font at the window DPI");
+        assert_eq!(
+            logfont.lfHeight, expected.lfHeight,
+            "message font at the window DPI"
+        );
         ui.remove(window).ok();
     }
 
@@ -26761,7 +26922,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
             assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32);
             {
                 let _identity = CanvasDpiTransform::begin(hdc, 1.0);
-                assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32, "100% leaves the DC alone");
+                assert_eq!(
+                    GetGraphicsMode(hdc),
+                    GM_COMPATIBLE.0 as i32,
+                    "100% leaves the DC alone"
+                );
             }
             {
                 let _scaled = CanvasDpiTransform::begin(hdc, 1.5);
@@ -26772,8 +26937,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
             }
             let mut xform = XFORM::default();
             let _ = GetWorldTransform(hdc, &mut xform);
-            assert_eq!((xform.eM11, xform.eM22, xform.eDx, xform.eDy), (1.0, 1.0, 0.0, 0.0));
-            assert_eq!(GetGraphicsMode(hdc), GM_COMPATIBLE.0 as i32, "mode restored");
+            assert_eq!(
+                (xform.eM11, xform.eM22, xform.eDx, xform.eDy),
+                (1.0, 1.0, 0.0, 0.0)
+            );
+            assert_eq!(
+                GetGraphicsMode(hdc),
+                GM_COMPATIBLE.0 as i32,
+                "mode restored"
+            );
             let _ = DeleteDC(hdc);
         }
     }
@@ -26796,7 +26968,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_CONTEXT_UNAWARE,
         };
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_VERT, SCROLLINFO, SIF_RANGE,
         };
 
@@ -27481,7 +27653,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     fn image_click_activate_and_keyboard_events() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         const WM_COMMAND: u32 = 0x0111;
         const WM_KEYDOWN: u32 = 0x0100;
@@ -27614,7 +27786,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
     fn menu_shortcuts_render_by_menu_level() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
+        use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
 
         let backend = Win32Backend::new("NativeGuiMenuSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -27733,7 +27905,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYP
     fn menu_item_enable_state_round_trips() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetMenuState, MF_BYCOMMAND, MF_DISABLED, MF_GRAYED,
         };
 
@@ -27800,7 +27972,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     fn dynamic_menu_items_rebuild_the_native_bar() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             GetMenuItemCount, GetMenuStringW, GetSubMenu, MF_BYPOSITION,
         };
 
@@ -27883,7 +28055,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::UpdateWindow;
         #[allow(unused_imports)]
-use windows::Win32::UI::WindowsAndMessaging::{
+        use windows::Win32::UI::WindowsAndMessaging::{
             SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
         };
 
@@ -27913,6 +28085,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.show(window).expect("show");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        // The canvas and its scene are logical pixels drawn at the window DPI
+        // (B-1630, B-1632); probes sample the device pixel under each logical
+        // point. Identity at 100 %.
+        let scale = hwnd_layout_scale(canvas_hwnd);
+        let px = |value: i32| logical_to_device(value, scale) as u32;
         let artifacts = std::path::Path::new("target")
             .join("canvas-evidence")
             .join("win32");
@@ -27927,15 +28104,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let (width, height, show_pixels) =
         // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe { capture_client_rgba(canvas_hwnd) };
-        assert_eq!((width, height), (64, 48));
+        assert_eq!((width, height), (px(64), px(48)));
         write_png_artifact(&artifacts.join("01-show.png"), width, height, &show_pixels);
         assert_eq!(
-            rgba_at(&show_pixels, width, 6, 6),
+            rgba_at(&show_pixels, width, px(6), px(6)),
             [220, 30, 30, 255],
             "the red fill must be on screen after show"
         );
         assert_eq!(
-            rgba_at(&show_pixels, width, 50, 40),
+            rgba_at(&show_pixels, width, px(50), px(40)),
             [255, 255, 255, 255],
             "the canvas background must be painted"
         );
@@ -27969,9 +28146,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
             height,
             &replace_pixels,
         );
-        assert_eq!(rgba_at(&replace_pixels, width, 35, 15), [40, 80, 200, 255]);
         assert_eq!(
-            rgba_at(&replace_pixels, width, 6, 6),
+            rgba_at(&replace_pixels, width, px(35), px(15)),
+            [40, 80, 200, 255]
+        );
+        assert_eq!(
+            rgba_at(&replace_pixels, width, px(6), px(6)),
             [255, 255, 255, 255],
             "the replaced shape must be gone"
         );
@@ -28007,8 +28187,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 None,
                 0,
                 0,
-                96,
-                72,
+                px(96) as i32,
+                px(72) as i32,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
             )
             .expect("resize canvas");
@@ -28023,14 +28203,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
             height,
             &resize_pixels,
         );
-        assert_eq!((width, height), (96, 72), "the canvas client area grew");
         assert_eq!(
-            rgba_at(&resize_pixels, width, 90, 66),
+            (width, height),
+            (px(96), px(72)),
+            "the canvas client area grew"
+        );
+        assert_eq!(
+            rgba_at(&resize_pixels, width, px(90), px(66)),
             [255, 255, 255, 255],
             "the background covers the new area"
         );
         assert_eq!(
-            rgba_at(&resize_pixels, width, 35, 15),
+            rgba_at(&resize_pixels, width, px(35), px(15)),
             [40, 80, 200, 255],
             "the scene survives the resize"
         );
@@ -28084,14 +28268,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.show(window).expect("show could succeed");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        // Scene and surface are logical pixels drawn at the window DPI
+        // (B-1632); sample the device pixel under each logical point.
+        let scale = hwnd_layout_scale(canvas_hwnd);
+        let px = |value: i32| logical_to_device(value, scale);
 
         // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
         unsafe {
             let _ = UpdateWindow(canvas_hwnd);
             let hdc = GetDC(Some(canvas_hwnd));
             assert!(!hdc.0.is_null(), "canvas device context");
-            let surface_pixel = GetPixel(hdc, 1, 1);
-            let scene_pixel = GetPixel(hdc, 5, 5);
+            let surface_pixel = GetPixel(hdc, px(1), px(1));
+            let scene_pixel = GetPixel(hdc, px(5), px(5));
             let _ = ReleaseDC(Some(canvas_hwnd), hdc);
             assert_eq!(
                 surface_pixel,
@@ -28649,7 +28837,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
         ui.set_theme_mode(ThemeMode::Dark).expect("dark theme");
 
-        let container_hwnd = ui.backend().widgets.get(&container).expect("container").hwnd;
+        let container_hwnd = ui
+            .backend()
+            .widgets
+            .get(&container)
+            .expect("container")
+            .hwnd;
         let list_hwnd = ui.backend().widgets.get(&list).expect("list").hwnd;
         let combo_hwnd = ui.backend().widgets.get(&combo).expect("combo").hwnd;
 
@@ -28686,8 +28879,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
             // Verify first item is selected
             const CB_GETCURSEL: u32 = 0x0147;
-            let cursel =
-                SendMessageW(combo_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            let cursel = SendMessageW(combo_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0;
             assert_eq!(cursel, 0, "first item selected when items non-empty");
 
             // Verify unsupported widget error
@@ -29410,17 +29602,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
             assert_ne!(attached(prev_hwnd), 0, "prev keeps its image list");
             assert_ne!(attached(next_hwnd), 0, "next keeps its image list");
             assert_eq!(
-                attached(prev_hwnd) != 0
-                    && {
-                        let mut image_list = BUTTON_IMAGELIST::default();
-                        SendMessageW(
-                            prev_hwnd,
-                            BCM_GETIMAGELIST,
-                            Some(WPARAM(0)),
-                            Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
-                        );
-                        image_list.uAlign == BUTTON_IMAGELIST_ALIGN_CENTER
-                    },
+                attached(prev_hwnd) != 0 && {
+                    let mut image_list = BUTTON_IMAGELIST::default();
+                    SendMessageW(
+                        prev_hwnd,
+                        BCM_GETIMAGELIST,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                    );
+                    image_list.uAlign == BUTTON_IMAGELIST_ALIGN_CENTER
+                },
                 true,
                 "a hidden stand-in centres the icon"
             );
@@ -29496,7 +29687,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let dpi =
         // SAFETY: hwnd is the live test toolbar and GetDpiForWindow consumes only its scalar handle, returning a scalar DPI value.
         unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);
-        let expected = 16 * (dpi / 96).clamp(1, 4) as i32;
+        // B-1633: the real scale, so 150 % gets 24 px rather than 16 px.
+        let expected = ((16.0 * f64::from(dpi) / 96.0).round() as i32).clamp(16, 64);
         assert_eq!(
             (edge_x, edge_y),
             (expected, expected),
@@ -29844,8 +30036,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let caps = ui.drag_capabilities();
         assert!(caps.text, "Win32 must report text capability");
         assert!(caps.custom_mime, "Win32 must report custom_mime capability");
-        assert!(caps.drop_feedback, "Win32 must report drop_feedback capability");
-        assert!(!caps.preview, "Win32 preview remains false until typed image resources");
+        assert!(
+            caps.drop_feedback,
+            "Win32 must report drop_feedback capability"
+        );
+        assert!(
+            !caps.preview,
+            "Win32 preview remains false until typed image resources"
+        );
 
         // 2. Options storage and removal
         let window_id = ui
@@ -29879,13 +30077,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
             .expect("enable source");
         assert!(ui.backend().has_native_drag_source(source_id));
         assert_eq!(
-            ui.backend().native_drag_source_options(source_id).unwrap().kinds.len(),
+            ui.backend()
+                .native_drag_source_options(source_id)
+                .unwrap()
+                .kinds
+                .len(),
             2
         );
         // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
         unsafe {
             assert!(
-                !GetPropW(source_hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null(),
+                !GetPropW(source_hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                    .0
+                    .is_null(),
                 "NATIVE_GUI_NATIVE_DRAG_SOURCE prop must be attached"
             );
         }
@@ -29896,7 +30100,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
         unsafe {
             assert!(
-                GetPropW(source_hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE")).0.is_null(),
+                GetPropW(source_hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"))
+                    .0
+                    .is_null(),
                 "NATIVE_GUI_NATIVE_DRAG_SOURCE prop must be removed"
             );
         }
@@ -29912,13 +30118,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
             .expect("enable target");
         assert!(ui.backend().has_native_drop_target(target_id));
         assert_eq!(
-            ui.backend().native_drop_target_options(target_id).unwrap().effect,
+            ui.backend()
+                .native_drop_target_options(target_id)
+                .unwrap()
+                .effect,
             DropEffect::Move
         );
         // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
         unsafe {
             assert!(
-                !GetPropW(target_hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET")).0.is_null(),
+                !GetPropW(target_hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"))
+                    .0
+                    .is_null(),
                 "NATIVE_GUI_NATIVE_DROP_TARGET prop must be attached"
             );
         }
@@ -29935,7 +30146,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // SAFETY: The target HWND is obtained from live backend-owned state and inspected on the UI thread.
         unsafe {
             assert!(
-                GetPropW(target_hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET")).0.is_null(),
+                GetPropW(target_hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"))
+                    .0
+                    .is_null(),
                 "NATIVE_GUI_NATIVE_DROP_TARGET prop must be removed"
             );
         }
@@ -30097,7 +30310,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let window = ui.create(WidgetKind::Window, Some("Wrap Test")).unwrap();
         let container = ui.create(WidgetKind::Container, Some("Box")).unwrap();
         ui.attach(window, container).unwrap();
-        ui.set_container_wrap(container, ContainerWrap::Wrap).unwrap();
+        ui.set_container_wrap(container, ContainerWrap::Wrap)
+            .unwrap();
         assert_eq!(
             ui.backend().container_wraps.get(&container).copied(),
             Some(ContainerWrap::Wrap)
@@ -30113,10 +30327,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.set_size(window, 500, 400).unwrap();
         let container = ui.create(WidgetKind::Container, Some("Buttons")).unwrap();
         ui.attach(window, container).unwrap();
-        ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_direction(container, ContainerDirection::Horizontal)
+            .unwrap();
         ui.set_container_gap(container, 8).unwrap();
         ui.set_container_padding(container, 0).unwrap();
-        ui.set_container_wrap(container, ContainerWrap::Wrap).unwrap();
+        ui.set_container_wrap(container, ContainerWrap::Wrap)
+            .unwrap();
 
         let b1 = ui.create(WidgetKind::Button, Some("B1")).unwrap();
         ui.attach(container, b1).unwrap();
@@ -30132,12 +30348,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
         // Inside 500px width: b1 (200) + gap (8) + b2 (200) = 408 <= 500 (row 1).
         // b3 (200) does not fit on row 1 (408 + 8 + 200 = 616 > 500), so b3 wraps to row 2.
-        let (placements, (_w, h)) = ui.backend().layout_plan(container, Some((500, 400))).unwrap();
+        // The plan is in device pixels: every logical length above is scaled
+        // by the window DPI (B-1630); the identity at 100 %.
+        let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).unwrap().hwnd);
+        let px = |value: i32| logical_to_device(value, scale);
+        let (placements, (_w, h)) = ui
+            .backend()
+            .layout_plan(container, Some((px(500), px(400))))
+            .unwrap();
         assert_eq!(placements.len(), 3);
-        assert_eq!(placements[0], (b1, (0, 0, 200, 40)));
-        assert_eq!(placements[1], (b2, (208, 0, 200, 40)));
-        assert_eq!(placements[2], (b3, (0, 48, 200, 40)));
-        assert_eq!(h, 88); // 40 + 8 + 40
+        assert_eq!(placements[0], (b1, (0, 0, px(200), px(40))));
+        assert_eq!(placements[1], (b2, (px(208), 0, px(200), px(40))));
+        assert_eq!(placements[2], (b3, (0, px(48), px(200), px(40))));
+        assert_eq!(h, px(88)); // 40 + 8 + 40
 
         ui.remove(b1).ok();
         ui.remove(b2).ok();
@@ -30155,7 +30378,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.set_size(edit, 400, 20).unwrap(); // Attempt to squash height to 20
 
         let (_w, h) = ui.backend().preferred_size(edit).unwrap();
-        assert!(h >= 32, "TextInput height must not be squashed below 32px, got {h}");
+        assert!(
+            h >= 32,
+            "TextInput height must not be squashed below 32px, got {h}"
+        );
 
         ui.remove(edit).ok();
         ui.remove(window).ok();
@@ -30170,7 +30396,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.set_size(list, 200, 200).unwrap();
 
         let long_item = "A very long list row that requires horizontal scrolling to read in full 1234567890 1234567890";
-        ui.set_data_list_items(list, &[long_item.to_string()]).unwrap();
+        ui.set_data_list_items(list, &[long_item.to_string()])
+            .unwrap();
 
         let widget = ui.backend().widgets.get(&list).unwrap();
         // SAFETY: The HWND is live on UI thread.
@@ -30180,9 +30407,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 0x0193, // LB_GETHORIZONTALEXTENT
                 Some(WPARAM(0)),
                 Some(LPARAM(0)),
-            ).0
+            )
+            .0
         };
-        assert!(extent > 200, "DataList horizontal extent must reflect long item width, got {extent}");
+        assert!(
+            extent > 200,
+            "DataList horizontal extent must reflect long item width, got {extent}"
+        );
 
         ui.remove(list).ok();
         ui.remove(window).ok();

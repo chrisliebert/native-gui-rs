@@ -1253,16 +1253,26 @@ mod tests {
     /// fractional path matches the integer one at whole factors.
     #[test]
     fn fractional_scale_icons_render_at_the_scaled_edge() {
-        let icon = render_stock_icon_for_scale(IconRole::Save, IconSize::Small, ThemeMode::Light, 1.5);
+        let icon =
+            render_stock_icon_for_scale(IconRole::Save, IconSize::Small, ThemeMode::Light, 1.5);
         assert_eq!((icon.width, icon.height), (24, 24));
         assert_eq!(icon.pixels.len(), 24 * 24 * 4);
         assert!(icon.has_visible_pixels());
         assert_eq!(stock_icon_edge_for_scale(IconSize::Small, 1.25), 20);
-        assert_eq!(stock_icon_edge_for_scale(IconSize::Small, 0.5), 16, "never below 1x");
-        assert_eq!(stock_icon_edge_for_scale(IconSize::Small, 9.0), 64, "never above 4x");
+        assert_eq!(
+            stock_icon_edge_for_scale(IconSize::Small, 0.5),
+            16,
+            "never below 1x"
+        );
+        assert_eq!(
+            stock_icon_edge_for_scale(IconSize::Small, 9.0),
+            64,
+            "never above 4x"
+        );
         assert_eq!(stock_icon_edge_for_scale(IconSize::Small, f64::NAN), 16);
         for whole in 1..=4u32 {
-            let integer = render_stock_icon(IconRole::Save, IconSize::Small, ThemeMode::Dark, whole);
+            let integer =
+                render_stock_icon(IconRole::Save, IconSize::Small, ThemeMode::Dark, whole);
             let fractional = render_stock_icon_for_scale(
                 IconRole::Save,
                 IconSize::Small,

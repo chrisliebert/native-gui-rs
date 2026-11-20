@@ -503,9 +503,7 @@ impl WidgetProperty {
                 WidgetKind::MultiSelect,
             ],
             #[cfg(all(feature = "widgets-choice", not(feature = "widgets-data")))]
-            WidgetProperty::SelectedIndices => &[
-                WidgetKind::MultiSelect,
-            ],
+            WidgetProperty::SelectedIndices => &[WidgetKind::MultiSelect],
             #[cfg(all(not(feature = "widgets-choice"), feature = "widgets-data"))]
             WidgetProperty::SelectedIndices => &[
                 WidgetKind::ListView,
@@ -530,14 +528,9 @@ impl WidgetProperty {
                 WidgetKind::MultiSelect,
             ],
             #[cfg(all(feature = "widgets-choice", not(feature = "widgets-data")))]
-            WidgetProperty::DataListItems => &[
-                WidgetKind::MultiSelect,
-            ],
+            WidgetProperty::DataListItems => &[WidgetKind::MultiSelect],
             #[cfg(all(not(feature = "widgets-choice"), feature = "widgets-data"))]
-            WidgetProperty::DataListItems => &[
-                WidgetKind::DataList,
-                WidgetKind::ListView,
-            ],
+            WidgetProperty::DataListItems => &[WidgetKind::DataList, WidgetKind::ListView],
             #[cfg(all(not(feature = "widgets-choice"), not(feature = "widgets-data")))]
             WidgetProperty::DataListItems => &[],
             #[cfg(feature = "widgets-data")]
@@ -712,7 +705,7 @@ impl WidgetProperty {
                     WidgetKind::RichText,
                 ];
                 KINDS
-            },
+            }
             #[cfg(feature = "widgets-canvas")]
             WidgetProperty::MetalHandle => &[WidgetKind::MetalCanvas],
             #[cfg(not(feature = "widgets-canvas"))]
@@ -808,9 +801,9 @@ impl WidgetKind {
         match self {
             WidgetKind::Window => true,
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog
-            | WidgetKind::ColorDialog
-            | WidgetKind::FontDialog => true,
+            WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+                true
+            }
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => true,
             _ => false,
@@ -821,9 +814,9 @@ impl WidgetKind {
     pub fn is_dialog(self) -> bool {
         match self {
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog
-            | WidgetKind::ColorDialog
-            | WidgetKind::FontDialog => true,
+            WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+                true
+            }
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => true,
             _ => false,
@@ -3958,9 +3951,9 @@ mod tests {
         }
 
         if !cfg!(feature = "widgets-choice") {
-            assert!(ALL_KINDS.iter().all(|kind| {
-                !WidgetProperty::Checked.supports(*kind)
-            }));
+            assert!(ALL_KINDS
+                .iter()
+                .all(|kind| { !WidgetProperty::Checked.supports(*kind) }));
         }
     }
 
