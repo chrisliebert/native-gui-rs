@@ -4209,7 +4209,14 @@ mod tests {
     fn sqlite_er_diagram_lists_table_names_on_the_80x24_grid() {
         let ui = captured_scene("gui_sqlite_explorer/er-diagram");
         let text = ui.backend().frame().text();
-        for name in ["users", "orders", "products"] {
+        for name in [
+            "users",
+            "categories",
+            "orders",
+            "products",
+            "order_items",
+            "tricky",
+        ] {
             assert!(
                 text.to_ascii_lowercase().contains(name),
                 "ER diagram missing table `{name}`:\n{text}"

@@ -141,9 +141,11 @@ fn test_style_mutation_synchronization() {
     assert_eq!(ui.preferred_width(btn).unwrap(), Some(120));
 
     // set_layout_style
-    let mut custom_style = Style::default();
-    custom_style.flex_grow = 3.0;
-    custom_style.size = Size::from_lengths(200.0, 50.0);
+    let custom_style = Style {
+        flex_grow: 3.0,
+        size: Size::from_lengths(200.0, 50.0),
+        ..Style::default()
+    };
     ui.set_layout_style(btn, custom_style).unwrap();
 
     let queried = ui.layout_style(btn).unwrap();
