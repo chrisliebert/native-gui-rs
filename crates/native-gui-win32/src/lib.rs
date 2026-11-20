@@ -1643,6 +1643,9 @@ pub struct Win32Backend {
     pub transient_parents: HashMap<WidgetId, WidgetId>,
     /// Active popups currently tracked by this backend (B-1046).
     pub active_popups: HashSet<WidgetId>,
+    /// Single-line edits that were resized during layout and still need a
+    /// start-of-text resync after layout returns (B-1623).
+    pending_edit_start_resync: Vec<HWND>,
 }
 
 /// Single-row controls whose height never shrinks in a column: squeezing
@@ -1873,6 +1876,7 @@ impl Win32Backend {
                 window_options: HashMap::new(),
                 transient_parents: HashMap::new(),
                 active_popups: HashSet::new(),
+                pending_edit_start_resync: Vec::new(),
             })
         }
     }
@@ -7458,6 +7462,29 @@ impl native_gui_core::ui::TextMeasure for Win32Backend {
     }
 }
 
+impl Win32Backend {
+    fn queue_edit_start_resync(&mut self, hwnd: HWND) {
+        #[cfg(feature = "widgets-text")]
+        if !self.pending_edit_start_resync.iter().any(|&h| h == hwnd) {
+            self.pending_edit_start_resync.push(hwnd);
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        let _ = hwnd;
+    }
+
+    fn flush_pending_edit_start_resync(&mut self) {
+        #[cfg(feature = "widgets-text")]
+        {
+            let hwnds = std::mem::take(&mut self.pending_edit_start_resync);
+            for hwnd in hwnds {
+                // SAFETY: each hwnd was recorded from a live TextInput on this UI thread after its SetWindowPos returned.
+                unsafe { resync_unfocused_single_line_edit(hwnd) };
+            }
+        }
+    }
+
+}
+
 impl Backend for Win32Backend {
     type NativeHandle = (usize, usize);
 
@@ -10447,6 +10474,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 .insert(widget_id, (applied_width, applied_height));
         }
 
+        let edit_hwnd = {
+            #[cfg(feature = "widgets-text")]
+            {
+                if widget.kind == WidgetKind::TextInput {
+                    Some(widget.hwnd)
+                } else {
+                    None
+                }
+            }
+            #[cfg(not(feature = "widgets-text"))]
+            {
+                None
+            }
+        };
+
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             SetWindowPos(
@@ -10460,7 +10502,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
-
+        // After this widget's final size, queue a start-of-text resync.
+        // It runs when poll_event resumes, after the whole layout returns
+        // (B-1623). Do not rewrite the text here: mid-layout SetWindowTextW
+        // blanked sibling chrome.
         if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
             state.width = applied_width;
             let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
@@ -10486,6 +10531,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // box (the example browser's status label at 7 px, B-1567).
         if self.container_scrolls.contains_key(&widget_id) || resized_container {
             self.reflow_children(widget_id)?;
+        }
+
+        if let Some(hwnd) = edit_hwnd {
+            self.queue_edit_start_resync(hwnd);
         }
 
         Ok(())
@@ -13410,6 +13459,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.flush_pending_edit_start_resync();
         self.service_due_timers()?;
         // Queued responses (e.g. from modal confirm dialogs or timer events) come first.
         if let Some(event) = self.pending_events.pop_front() {
@@ -18934,19 +18984,18 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 }
 
 
-/// After a single-line edit is resized, `ES_AUTOHSCROLL` can leave the
-/// viewport on the tail of a long string (the file manager path field).
-/// Re-apply the text at the final width and put the caret at column 0 so
-/// the start stays visible (B-1623). Unfocused edits ignore `EM_SCROLLCARET`,
-/// so this goes through `SetWindowTextW` + `EM_SETSEL`. Focused edits keep
-/// their caret, which `EM_SCROLLCARET` can already follow.
+/// After a single-line edit is resized, re-apply its text at the final
+/// width and put the caret at column 0 so the start stays visible
+/// (B-1623). This must not run mid-layout: `SetWindowTextW` or `SetFocus`
+/// during `WM_SIZE` can re-enter layout and blank siblings. Call it only
+/// after the last `SetWindowPos` of a layout pass has returned.
+/// `SetWindowTextW` of identical text is a no-op (B-809), so a shrink
+/// that left the tail in view may not move; the file manager layout
+/// gives the path field a row of its own so the start is visible anyway.
 #[cfg(feature = "widgets-text")]
 unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
     const EM_SETSEL: u32 = 0x00B1;
-    const EM_SCROLLCARET: u32 = 0x00B7;
-    const WM_HSCROLL: u32 = 0x0114;
-    const SB_LEFT: usize = 6;
-    // SAFETY: hwnd is a live edit on the UI thread; SetFocus/EM_SETSEL/EM_SCROLLCARET/WM_HSCROLL take no borrowed pointers, and the previous focus HWND is restored before returning.
+    // SAFETY: hwnd is a live unfocused single-line edit on the UI thread; window_text/to_wide buffers stay valid through SetWindowTextW, and EM_SETSEL takes no borrowed pointers.
     unsafe {
         if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
             return;
@@ -18954,20 +19003,10 @@ unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
         if GetFocus() == hwnd {
             return;
         }
-        // Unfocused single-line edits ignore EM_SCROLLCARET, and
-        // SetWindowTextW of identical text is a no-op, so shrink would
-        // leave the tail in view (B-1623). Do not call this from WM_SIZE:
-        // SetFocus mid-layout is ignored or re-enters layout. After layout
-        // has returned, briefly focus the field so EM_SCROLLCARET can run,
-        // then put focus back.
-        let previous = GetFocus();
-        let _ = SetFocus(Some(hwnd));
+        let text = window_text(hwnd);
+        let text_w = to_wide(&text);
+        let _ = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()));
         let _ = SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
-        let _ = SendMessageW(hwnd, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
-        let _ = SendMessageW(hwnd, WM_HSCROLL, Some(WPARAM(SB_LEFT)), Some(LPARAM(0)));
-        if !previous.0.is_null() {
-            let _ = SetFocus(Some(previous));
-        }
     }
 }
 

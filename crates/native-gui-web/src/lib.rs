@@ -323,6 +323,8 @@ pub struct WebBackend {
     window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
     closures: HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
     list_items: HashMap<WidgetId, Vec<String>>,
+    /// Last `scroll_to_row` index for list widgets (DX-009 / B-1620).
+    list_scroll_anchors: HashMap<WidgetId, usize>,
     tab_items: HashMap<WidgetId, Vec<String>>,
     selected_indices: HashMap<WidgetId, usize>,
     multi_selected_indices: HashMap<WidgetId, Vec<usize>>,
@@ -411,6 +413,7 @@ impl WebBackend {
             window_bodies: HashMap::new(),
             closures: HashMap::new(),
             list_items: HashMap::new(),
+            list_scroll_anchors: HashMap::new(),
             tab_items: HashMap::new(),
             selected_indices: HashMap::new(),
             multi_selected_indices: HashMap::new(),
@@ -1700,6 +1703,63 @@ impl TextMeasure for WebBackend {
             available_space,
         )))
     }
+}
+
+
+#[cfg(target_arch = "wasm32")]
+fn apply_list_scroll_top_now(el: &web_sys::HtmlElement, index: usize) {
+    if index == 0 {
+        el.set_scroll_top(0);
+        return;
+    }
+    if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+        if let Some(node) = select.options().item(index as u32) {
+            if let Ok(opt) = node.dyn_into::<web_sys::HtmlElement>() {
+                el.set_scroll_top(opt.offset_top());
+                return;
+            }
+        }
+    }
+    el.set_scroll_top(0);
+}
+
+/// `set_selected_index` and the first layout can snap a `<select size>` to the
+/// selected option. Re-apply after this frame and the next so `scroll_to_row`
+/// sticks once the list has a viewport (B-1620).
+#[cfg(target_arch = "wasm32")]
+fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
+    apply_list_scroll_top_now(el, index);
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let el_frame = el.clone();
+    let first = Closure::once(move || {
+        apply_list_scroll_top_now(&el_frame, index);
+        if let Some(window) = web_sys::window() {
+            let el_next = el_frame.clone();
+            let second = Closure::once(move || {
+                apply_list_scroll_top_now(&el_next, index);
+            });
+            let _ = window.request_animation_frame(second.as_ref().unchecked_ref());
+            second.forget();
+        }
+    });
+    let _ = window.request_animation_frame(first.as_ref().unchecked_ref());
+    first.forget();
+}
+
+#[cfg(target_arch = "wasm32")]
+fn list_visible_anchor_index(el: &web_sys::HtmlElement) -> usize {
+    let top = el.scroll_top().max(0);
+    if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+        if let Some(node) = select.options().item(0) {
+            if let Ok(opt) = node.dyn_into::<web_sys::HtmlElement>() {
+                let height = opt.offset_height().max(1);
+                return (top / height) as usize;
+            }
+        }
+    }
+    0
 }
 
 impl Backend for WebBackend {
@@ -3495,6 +3555,14 @@ impl Backend for WebBackend {
         let entry = self.layout_bounds.entry(widget_id).or_insert((0, 0, 0, 0));
         entry.2 = width;
         entry.3 = height;
+        // scroll_to_row may have run before this list had a viewport; re-apply
+        // the stored anchor now that Set size has taken effect.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(&index) = self.list_scroll_anchors.get(&widget_id) {
+            if let Some(el) = self.elements.get(&widget_id) {
+                apply_list_scroll_top(el, index);
+            }
+        }
         Ok(())
     }
 
@@ -4083,6 +4151,59 @@ impl Backend for WebBackend {
         }
         self.list_items.insert(widget_id, items.to_vec());
         Ok(())
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let _ = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::VisibleAnchor.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("scroll_to_row"));
+            }
+        } else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.list_scroll_anchors.insert(widget_id, index);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = self.elements.get(&widget_id) {
+            apply_list_scroll_top(el, index);
+        }
+        Ok(())
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::VisibleAnchor.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("visible_anchor"));
+            }
+        } else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            return Ok(Some(list_visible_anchor_index(el)));
+        }
+        Ok(self.list_scroll_anchors.get(&widget_id).copied())
+    }
+
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::VisibleAnchor.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("visible_anchor"));
+            }
+        } else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            let client = el.client_height();
+            let scroll = el.scroll_height();
+            return Ok(el.scroll_top() + client >= scroll - 1);
+        }
+        let items = self.list_items.get(&widget_id).map(Vec::len).unwrap_or(0);
+        let anchor = self.list_scroll_anchors.get(&widget_id).copied().unwrap_or(0);
+        Ok(items == 0 || anchor + 1 >= items)
     }
 
     fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
@@ -5813,6 +5934,12 @@ mod tests {
             Some(&["Item 1".to_string(), "Item 2".to_string()][..])
         );
         backend.set_selected_indices(list_id, &[0, 1]).unwrap();
+        backend.scroll_to_row(list_id, 0).unwrap();
+        assert_eq!(
+            backend.visible_anchor_index(list_id).unwrap(),
+            Some(0),
+            "scroll_to_row records the list's top row on the web backend"
+        );
 
         // 8. SplitPane container direction
         #[cfg(feature = "widgets-containers")]
