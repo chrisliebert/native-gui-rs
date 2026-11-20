@@ -20873,7 +20873,7 @@ mod tests {
         let first_width = width_of(first);
         let trailing_width = width_of(trailing);
         assert_eq!(
-            first_width + trailing_width + AUTO_LAYOUT_GAP,
+            first_width + trailing_width + split_gap,
             clamped_width,
             "ratio 100 still partitions the pane plus the flow gap"
         );
