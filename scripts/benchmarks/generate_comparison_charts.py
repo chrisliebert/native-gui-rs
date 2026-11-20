@@ -468,19 +468,22 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
     kind is "native", "other" or "web"; native rows get bold blue labels.
     """
     x0, x1 = 196, CW - 112
+    # Draw only the machines that have data: a run that is not in the JSON
+    # gets no legend entry and no bars.
+    machines = [j for j in (0, 1) if any(g[1 + j] is not None for g in groups)]
     vals = [v for g in groups for v in (g[1], g[2]) if v is not None]
     top, step = nice_max(max(vals))
     scale = (x1 - x0) / top
     body = [text(20, 34, title, 21, "700"), text(20, 56, subtitle, 13.5, None, MUTED)]
     ly = 80
     lx = 20
-    for name, color in (("x64 (CyberRTX)", X64_NATIVE), ("ARM64 (YogaCL)", ARM_NATIVE)):
+    for name, color in [(("x64 (CyberRTX)", X64_NATIVE), ("ARM64 (YogaCL)", ARM_NATIVE))[j] for j in machines]:
         body.append(f'<rect x="{lx}" y="{ly - 11}" width="14" height="12" rx="2" fill="{color}"/>')
         body.append(text(lx + 20, ly, name, 13, "600", "#334155"))
         lx += 150
     body.append(text(lx, ly, legend_extra or "blue: native-gui · grey: other toolkits · amber: webview", 12, None, MUTED))
     gy0 = 96
-    row_h = 48
+    row_h = 48 if len(machines) > 1 else 34
     gy1 = gy0 + row_h * len(groups)
     t = 0.0
     while t <= top + 1e-9:
@@ -495,8 +498,10 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
         for k, part in enumerate(lines):
             body.append(text(20, y + 15 + 15 * k - (7 if len(lines) > 1 else 0), part, 14 if k == 0 else 11.5,
                              ("700" if bold else "600") if k == 0 else None, ("#1d4ed8" if bold else "#1e293b") if k == 0 else MUTED))
-        for j, (v, color) in enumerate(((vx, cx), (va, ca))):
-            by = y + j * 19
+        pairs = ((vx, cx), (va, ca))
+        for k, j in enumerate(machines):
+            v, color = pairs[j]
+            by = y + k * 19 + (3 if len(machines) == 1 else 0)
             if v is None:
                 body.append(text(x0 + 4, by + 13, "not measured", 11.5, None, MUTED))
                 continue
@@ -525,28 +530,32 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
     return body, y
 
 
-def build_combined(arm64_note: str | None = None) -> dict[str, str]:
-    """Four x64 + ARM64 charts. Every framework found in either run is drawn;
-    a comparator measured on one machine only gets a "not measured" bar on the other.
-    With `arm64_note`, the ARM64 files are not read and every ARM64 bar says
-    "not measured", with the note explaining why."""
+def build_combined() -> dict[str, str]:
+    """README charts: x64, plus ARM64 when the ARM64 run measured the same
+    frameworks with the same launch counts. A run that doesn't match (an older
+    run without some frameworks, for example) is left off rather than shown
+    beside numbers it can't be compared with."""
     x_rows, x_web, x_src = load("")
     xn = row(x_rows, "native-gui")
     hosts = [("x64", short_host(xn["host"]))]
     runs, warm = xn["ttw"]["runs"], xn["ttw"].get("warmup_runs")
-    if arm64_note:
-        a_rows, a_web, sources = [], [], x_src
-    else:
-        a_rows, a_web, a_src = load("arm64")
-        sources = f"{x_src} + {a_src}"
-        an = row(a_rows, "native-gui")
-        hosts.append(("ARM64", short_host(an["host"])))
-        assert (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")), "x64 and ARM64 runs used different launch counts"
+    a_rows, a_web, sources = [], [], x_src
+    try:
+        ar, aw, a_src = load("arm64")
+    except (FileNotFoundError, StopIteration, KeyError):
+        ar = None
+    if ar:
+        an = row(ar, "native-gui")
+        same = ({r["name"] for r in ar} == {r["name"] for r in x_rows}
+                and (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")))
+        if same:
+            a_rows, a_web = ar, aw
+            sources = f"{x_src} + {a_src}"
+            hosts.append(("ARM64", short_host(an["host"])))
     foot = (f"Measured by scripts/benchmarks/run_comparison.ps1, one run per machine: {runs} launches per framework after "
             f"{warm} warm-ups, round-robin. Release builds, bare windows.")
     # Frameworks that could not be built or run on a machine say so on the chart.
-    arm_note = [f"ARM64 (YogaCL): {arm64_note}"] if arm64_note else []
-    missing = list(arm_note)
+    missing = []
     for lab, rows_ in (("x64", x_rows), ("ARM64", a_rows)):
         for r in rows_:
             if r.get("status", "measured") != "measured":
@@ -579,9 +588,13 @@ def build_combined(arm64_note: str | None = None) -> dict[str, str]:
         except (KeyError, TypeError):
             return None
 
+    on = "x64 and ARM64" if a_rows else "x64"
+
     def desc_of(groups, fmt):
-        return "; ".join(f"{lab.replace(chr(10), ', ')}: x64 {fmt(vx) if vx is not None else 'not measured'}, ARM64 {fmt(va) if va is not None else 'not measured'}"
-                         for lab, vx, va, *_ in groups)
+        def one(lab, v):
+            return f"{lab} {fmt(v) if v is not None else 'not measured'}"
+        return "; ".join(f"{lab.replace(chr(10), ', ')}: " + ", ".join(
+            [one("x64", vx)] + ([one("ARM64", va)] if a_rows else [])) for lab, vx, va, *_ in groups)
 
     charts: dict[str, str] = {}
     ms = lambda v: f"{half_up(v, 1):,.1f} ms"
@@ -605,7 +618,7 @@ def build_combined(arm64_note: str | None = None) -> dict[str, str]:
         [f"Process start to the app's first visible window. {web_names} show an empty window first; "
          "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md.", *missing],
         sources, hosts, footer_line=foot)
-    charts["comparison-time-to-first-window.svg"] = combined_svg(h, "Time to first window, x64 and ARM64", desc_of(groups, ms), body)
+    charts["comparison-time-to-first-window.svg"] = combined_svg(h, f"Time to first window, {on}", desc_of(groups, ms), body)
 
     # 2. Working set of the app's own process.
     groups = []
@@ -617,9 +630,9 @@ def build_combined(arm64_note: str | None = None) -> dict[str, str]:
         "Working set", "the app's own process, 3 s after the window shows · lower is better",
         groups, "MiB", mib,
         ["Whole-process working set of the launched exe. Child processes are left out here; "
-         "the memory chart adds them where the harness measured them.", *arm_note],
+         "the memory chart adds them where the harness measured them."],
         sources, hosts, footer_line=foot)
-    charts["comparison-working-set.svg"] = combined_svg(h, "Working set, x64 and ARM64", desc_of(groups, mib), body)
+    charts["comparison-working-set.svg"] = combined_svg(h, f"Working set, {on}", desc_of(groups, mib), body)
 
     # 3. Release executable size. Rows with a packaged runtime ("exe_bytes"
     #    instead of "size") would flatten the scale, so they go in a note.
@@ -634,9 +647,9 @@ def build_combined(arm64_note: str | None = None) -> dict[str, str]:
         groups.append((label_of(r) + (f"\n{runtime_short(r)} not included" if is_web(r) else ""),
                        g(lambda q: q["size"] / MIB, xr), g(lambda q: q["size"] / MIB, ar), kind_of(r), colors_of(r)))
     body, h = grouped_chart("Release executable size", "bare-window app, release build · lower is better", groups, "MiB", mib,
-                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale, *arm_note],
+                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale],
                             sources, hosts, footer_line=foot)
-    charts["comparison-binary-size.svg"] = combined_svg(h, "Release executable size, x64 and ARM64", desc_of(groups, mib), body)
+    charts["comparison-binary-size.svg"] = combined_svg(h, f"Release executable size, {on}", desc_of(groups, mib), body)
 
     # 4. Memory including child processes.
     def tree(q):
@@ -647,9 +660,11 @@ def build_combined(arm64_note: str | None = None) -> dict[str, str]:
     for xr, ar in entries:
         r = xr or ar
         kids = r["ws"].get("child_count") or 0
-        if r["ws"].get("tree_working_set_bytes"):
+        if r["ws"].get("tree_working_set_bytes") and kids:
             sub = f"\nmain + {kids} child processes"
             notes[0] += f" {label_of(r).split(' ')[0]} runs {kids + 1} processes for one window."
+        elif r["ws"].get("tree_working_set_bytes"):
+            sub = ""
         elif is_web(r):
             sub = f"\n{runtime_short(r)} not counted"
             uncounted.append((label_of(r).split(" ")[0], runtime_short(r)))
@@ -660,8 +675,8 @@ def build_combined(arm64_note: str | None = None) -> dict[str, str]:
         notes.append(f"{who}'s {rt} processes were not measured, so its real total is higher than shown.")
     body, h = grouped_chart(
         "Memory", "working set of the whole process tree, 3 s after the window shows · lower is better",
-        groups, "MiB", mib, notes + arm_note, sources, hosts, footer_line=foot)
-    charts["comparison-memory.svg"] = combined_svg(h, "Memory including child processes, x64 and ARM64", desc_of(groups, mib), body)
+        groups, "MiB", mib, notes, sources, hosts, footer_line=foot)
+    charts["comparison-memory.svg"] = combined_svg(h, f"Memory including child processes, {on}", desc_of(groups, mib), body)
     return charts
 
 def main() -> None:
@@ -669,12 +684,11 @@ def main() -> None:
     ap.add_argument("--label", default="arm64", help="run label used by run_comparison.ps1 -Label ('' for the unlabelled x64 files)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--no-combined", action="store_true", help="skip the x64 + ARM64 README charts (comparison-*.svg)")
-    ap.add_argument("--arm64-note", default=None, help="leave ARM64 out of the README charts and print this reason instead")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     charts = build(args.label) if args.label is not None else {}
     if not args.no_combined:
-        charts.update(build_combined(args.arm64_note))
+        charts.update(build_combined())
     for name, content in charts.items():
         (args.out / name).write_text(content, encoding="utf-8", newline="\n")
         print(f"wrote {args.out / name}")
