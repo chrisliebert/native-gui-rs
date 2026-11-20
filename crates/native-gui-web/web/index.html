@@ -638,9 +638,9 @@
           example: example,
           width: 1280,
           height: 800,
-          devicePixelRatio: 1,
+          devicePixelRatio: window.devicePixelRatio || 1,
         };
-        window.__NATIVE_GUI_CAPTURE_VIEWPORT__ = "1280x800@1";
+        window.__NATIVE_GUI_CAPTURE_VIEWPORT__ = "1280x800@" + (window.devicePixelRatio || 1);
 
         try {
           if (document.fonts && document.fonts.ready) {

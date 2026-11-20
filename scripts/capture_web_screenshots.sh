@@ -82,6 +82,11 @@ Options:
   --output-dir <path>                        Write captures below <path> instead
                                              of docs/screenshots/web (scratch
                                              runs never regenerate the gallery)
+  --device-pixel-ratio <n>                   Device pixel ratio for a scratch run
+                                             (needs --output-dir; default 1).
+                                             The PNG then has n device pixels
+                                             per CSS pixel, as on a high-DPI
+                                             screen. The gallery is always 1.
   --dry-run                                  Print the selected manifest ids and
                                              exit without building or capturing
   --skip-build                               Use the existing wasm32 artifact and
@@ -144,6 +149,15 @@ while [[ $# -gt 0 ]]; do
       OUTPUT_DIR="$2"
       shift 2
       ;;
+    --device-pixel-ratio)
+      if [[ $# -lt 2 ]] || ! [[ "$2" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        echo "--device-pixel-ratio needs a positive number such as 1.5 or 2" >&2
+        usage >&2
+        exit 1
+      fi
+      VIEWPORT_DPR="$2"
+      shift 2
+      ;;
     --dry-run)
       DRY_RUN=1
       shift
@@ -167,6 +181,15 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+# Normalise the ratio the way JavaScript prints it ("2.0" -> "2"), since the
+# page reports window.devicePixelRatio and the tags are compared as text.
+VIEWPORT_DPR="$(python3 -c 'import sys; v = float(sys.argv[1]); print(int(v) if v.is_integer() else v)' "${VIEWPORT_DPR}")"
+if [[ "${VIEWPORT_DPR}" == "0" ]]; then
+  echo "Error: --device-pixel-ratio must be greater than 0." >&2
+  exit 1
+fi
+VIEWPORT_TAG="${VIEWPORT_WIDTH}x${VIEWPORT_HEIGHT}@${VIEWPORT_DPR}"
 
 if ! [[ "${SETTLE_TIMEOUT_MS}" =~ ^[0-9]+$ ]] || [[ "${SETTLE_TIMEOUT_MS}" -lt 1000 ]]; then
   echo "Error: NATIVE_GUI_CAPTURE_SETTLE_TIMEOUT_MS must be an integer >= 1000 (got '${SETTLE_TIMEOUT_MS}')." >&2
@@ -222,6 +245,10 @@ PY
 
 OUTPUT_DIR="$(normalize_path "${OUTPUT_DIR}")"
 CANONICAL_OUTPUT_DIR="$(normalize_path "${CANONICAL_OUTPUT_DIR}")"
+if [[ "${VIEWPORT_DPR}" != "1" && "${OUTPUT_DIR}" == "${CANONICAL_OUTPUT_DIR}" ]]; then
+  echo "Error: --device-pixel-ratio ${VIEWPORT_DPR} needs --output-dir; the gallery is captured at 1." >&2
+  exit 1
+fi
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/native-gui-web-capture.XXXXXX")"
 KEEP_TMP="${NATIVE_GUI_CAPTURE_KEEP_TMP:-0}"
