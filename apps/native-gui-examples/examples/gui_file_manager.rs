@@ -1459,8 +1459,10 @@ fn main() {
         &home_dir,
     );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
-    // Leave the path field unselected; focus the file list so captures do
-    // not show a highlighted home path (X21).
+    // Leave the path field unselected and scrolled to the start; focus the
+    // file list so captures do not show a highlighted home path or the
+    // tail of a path that no longer fits beside the toolbar (X21, W1).
+    let _ = ui.set_text_selection(path_input, 0, 0);
     let _ = ui.focus(grid);
     // Incremental grid population state (FS-320): `grid_dirty` starts true so
     // the first epilogue pass renders, and `render_limit` grows per frame.
@@ -1487,6 +1489,9 @@ fn main() {
     let mut window_width = 960.0f32;
     let mut window_height = 600.0f32;
     let _ = ui.compute_layout(window, window_width, window_height);
+    // Re-assert after layout: shrinking the path field to fit beside the
+    // toolbar otherwise keeps the tail of the path visible (W1).
+    let _ = ui.set_text_selection(path_input, 0, 0);
 
     // --- Event loop ----------------------------------------------------
     enum Action {
@@ -1978,6 +1983,9 @@ fn main() {
                 | Action::CloseTabAt(_) => {}
                 Action::WindowResized => {
                     let _ = ui.compute_layout(window, window_width, window_height);
+    // Re-assert after layout: shrinking the path field to fit beside the
+    // toolbar otherwise keeps the tail of the path visible (W1).
+    let _ = ui.set_text_selection(path_input, 0, 0);
                 }
                 Action::DialogResized(width, height) => {
                     resize_dialog(&mut ui, &dialog, width, height)
@@ -2600,6 +2608,9 @@ fn main() {
                         tab.model.last_action = "Dual pane off".to_owned();
                     }
                     let _ = ui.compute_layout(window, window_width, window_height);
+    // Re-assert after layout: shrinking the path field to fit beside the
+    // toolbar otherwise keeps the tail of the path visible (W1).
+    let _ = ui.set_text_selection(path_input, 0, 0);
                 }
                 Action::BookmarkAdd => {
                     let path = tab.model.current_dir().to_path_buf();
@@ -2786,6 +2797,7 @@ fn main() {
                 path_input,
                 &tabs[active_tab].model.current_dir().display().to_string(),
             );
+            let _ = ui.set_text_selection(path_input, 0, 0);
             entries_dirty = true;
             rebuild_tree(&home_dir, &expanded, &mut tree_items, &mut tree_paths);
             let _ = ui.set_tree_items(tree, &tree_items);
@@ -2802,6 +2814,9 @@ fn main() {
             );
             tab_bar_dirty = false;
             let _ = ui.compute_layout(window, window_width, window_height);
+    // Re-assert after layout: shrinking the path field to fit beside the
+    // toolbar otherwise keeps the tail of the path visible (W1).
+    let _ = ui.set_text_selection(path_input, 0, 0);
         }
         if entries_dirty {
             // Restart the incremental population for the new view (FS-320).
@@ -2849,6 +2864,9 @@ fn main() {
             }
             banner_text_shown = banner_wanted;
             let _ = ui.compute_layout(window, window_width, window_height);
+    // Re-assert after layout: shrinking the path field to fit beside the
+    // toolbar otherwise keeps the tail of the path visible (W1).
+    let _ = ui.set_text_selection(path_input, 0, 0);
         }
         if !tabs[active_tab].is_searching() {
             search_cursor = None;

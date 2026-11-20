@@ -3985,6 +3985,18 @@ impl<B: Backend> Ui<B> {
         self.backend.rows_end_visible(widget_id)
     }
 
+    /// Scrolls a row widget so `index` is the topmost visible row (DX-009).
+    ///
+    /// Forwarded to the backend's [`Backend::scroll_to_row`] capability
+    /// (the same `"scroll_anchor"` family as [`Self::visible_anchor`]). A
+    /// lane that cannot move the viewport reports the typed
+    /// [`GuiError::UnsupportedCapability`] refusal.
+    pub fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::VisibleAnchor)?;
+        self.backend.scroll_to_row(widget_id, index)
+    }
+
     /// Returns the keyed selection of a row widget, if any (DX-009).
     ///
     /// Populated when [`Self::set_selected_index`]/[`Self::set_selected_indices`]
@@ -9759,6 +9771,31 @@ mod tests {
         assert_eq!(
             ui.visible_anchor(button).expect_err("button rejected"),
             GuiError::UnsupportedWidget("visible_anchor")
+        );
+        assert_eq!(
+            ui.scroll_to_row(button, 0).expect_err("button rejected"),
+            GuiError::UnsupportedWidget("visible_anchor")
+        );
+    }
+
+    #[test]
+    fn scroll_to_row_moves_the_mock_anchor() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui
+            .create(WidgetKind::DataList, None)
+            .expect("list");
+        ui.set_data_list_items(list, &["a".into(), "b".into(), "c".into()])
+            .expect("items");
+        ui.scroll_to_row(list, 2).expect("scroll");
+        assert_eq!(
+            ui.backend().scroll_requests,
+            vec![(list, 2)],
+            "Ui::scroll_to_row is recorded on the mock"
+        );
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(2)
         );
     }
 
