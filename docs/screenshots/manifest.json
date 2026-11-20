@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T03:04:59.263625+00:00",
+  "last_updated": "2026-11-20T03:09:27.006099+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -285,7 +285,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_controls_lab.png",
-          "size_bytes": 44738
+          "size_bytes": 55491
         },
         "web": {
           "status": "captured",
@@ -557,7 +557,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_file_manager.png",
-          "size_bytes": 15147
+          "size_bytes": 44834
         },
         "web": {
           "status": "captured",
@@ -591,7 +591,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_folder_watcher.png",
-          "size_bytes": 18574
+          "size_bytes": 22394
         },
         "web": {
           "status": "captured",
@@ -659,12 +659,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/demos/gui_gpu_paint.png",
-          "size_bytes": 13746
+          "size_bytes": 15324
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_gpu_paint.png",
-          "size_bytes": 20470
+          "size_bytes": 20972
         },
         "tui": {
           "status": "captured",
@@ -2529,12 +2529,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 7448
+          "size_bytes": 7515
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 10878
+          "size_bytes": 11326
         },
         "tui": {
           "status": "captured",
