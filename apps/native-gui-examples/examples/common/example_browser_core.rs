@@ -419,10 +419,13 @@ pub fn strip_tracker_refs(text: &str) -> String {
 }
 
 /// Joins the leading `//!` block into paragraphs (blank `//!` lines split
-/// paragraphs; tool-inserted `filepath:` lines are dropped).
+/// paragraphs; tool-inserted `filepath:` lines are dropped). Markdown list
+/// items (`- `, `* `, or `1. `) stay on their own lines so the About pane
+/// does not run bullets together (X9).
 pub fn doc_header(source: &str) -> String {
     let mut paragraphs: Vec<String> = Vec::new();
     let mut current = String::new();
+    let mut current_is_list = false;
     for line in source.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("// filepath:") {
@@ -439,17 +442,40 @@ pub fn doc_header(source: &str) -> String {
             if !current.is_empty() {
                 paragraphs.push(std::mem::take(&mut current));
             }
+            current_is_list = false;
             continue;
         }
+        let is_list = is_markdown_list_item(text);
+        if is_list != current_is_list && !current.is_empty() {
+            paragraphs.push(std::mem::take(&mut current));
+        }
         if !current.is_empty() {
-            current.push(' ');
+            current.push(if is_list { '\n' } else { ' ' });
         }
         current.push_str(text);
+        current_is_list = is_list;
     }
     if !current.is_empty() {
         paragraphs.push(current);
     }
     paragraphs.join("\n\n")
+}
+
+fn is_markdown_list_item(text: &str) -> bool {
+    let text = text.trim_start();
+    if text.starts_with("- ") || text.starts_with("* ") || text.starts_with("+ ") {
+        return true;
+    }
+    let mut chars = text.chars();
+    let mut saw_digit = false;
+    while let Some(ch) = chars.next() {
+        if ch.is_ascii_digit() {
+            saw_digit = true;
+            continue;
+        }
+        return saw_digit && ch == '.' && chars.next() == Some(' ');
+    }
+    false
 }
 
 fn first_sentence(text: &str) -> Option<String> {

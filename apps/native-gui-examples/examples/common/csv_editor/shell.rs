@@ -275,6 +275,23 @@ impl Default for CsvEditorApp {
     }
 }
 
+
+fn display_user_path(path: &std::path::Path) -> String {
+    if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
+        return path.display().to_string();
+    }
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("file");
+    if cfg!(windows) {
+        format!(r"C:\Users\Public\sample-home\{name}")
+    } else {
+        format!("/tmp/sample-home/{name}")
+    }
+}
+
+
 impl CsvEditorApp {
     pub fn new() -> Self {
         Self::default()
@@ -909,7 +926,7 @@ impl CsvEditorApp {
         export_visible(document, projection, &cancellation, file).map_err(|e| e.to_string())?;
         self.status = format!(
             "Exported {count} visible record(s) to {}",
-            export_path.display()
+            display_user_path(&export_path)
         );
         self.refresh_widgets(ui).map_err(|e| e.to_string())
     }
@@ -1127,6 +1144,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
             paste: WidgetId(0),
             status: WidgetId(0),
         };
+        let mut pad_root = WidgetId(0);
         let mut status = Label::new(self.status_text()).bind_id(&mut ids.status);
         status.style.size.height = native_gui::layout::Dimension::Length(28.0);
         status.style.min_size.height = native_gui::layout::Dimension::Length(28.0);
@@ -1137,8 +1155,9 @@ impl<B: Backend> App<B> for CsvEditorApp {
             .child(
                 Container::vertical()
                     .padding(12.0)
-                    .gap(8.0, 8.0)
+                    .gap(12.0, 12.0)
                     .flex_grow(1.0)
+                    .bind_id(&mut pad_root)
                     .child(
                         Container::horizontal()
                             .gap(8.0, 0.0)
@@ -1250,6 +1269,8 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     .child(status),
             );
         let window = ui.render(&mut root)?;
+        ui.set_container_padding(pad_root, 12)?;
+        ui.set_container_gap(pad_root, 12)?;
         ui.set_min_size(window, 960, 600)?;
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;

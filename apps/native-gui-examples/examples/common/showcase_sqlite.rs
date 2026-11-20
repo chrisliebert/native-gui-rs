@@ -312,10 +312,10 @@ reference real users and line items use catalogue prices, so joins and sorts ret
             Step {
                 id: "overview",
                 title: "Database overview",
-                trigger: "Launch",
-                description: "The users table on first launch, with the table list, schema details, and the first page of results.",
-                script: |_| Vec::new(),
-                expect: Some(Expect { widget: header, contains: "6 tables" }),
+                trigger: "Query › Sample: Join",
+                description: "A sample orders-and-users join, so this shot is not the same as the first-launch users table.",
+                script: |app| vec![Input::Click(ids(app).btn_sample_join)],
+                expect: Some(Expect { widget: query, contains: "JOIN" }),
             },
             Step {
                 id: "browse-table",
