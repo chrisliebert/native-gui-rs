@@ -124,8 +124,7 @@ reuse old version recommendations.
 
 After migration, establish a fresh baseline and follow the acceptance steps of
 the highest-priority eligible active Cocoa row. The capture script remains
-window-scoped; use `scripts/crop_macos_screenshots.py` only to audit legacy
-captures, never to crop a fresh capture.
+window-scoped, so fresh captures never need cropping.
 
 ## Known pitfalls
 
@@ -134,5 +133,5 @@ captures, never to crop a fresh capture.
 - Module gating changed in B-178: it now requires `cocoa`, so default-feature macOS builds no longer compile it (matching GTK/Win32 and AGENTS.md's "no backend enabled by default" rule). The `mock-macos` cell still passes; use `--features cocoa` for the `cocoa-macos` target lanes.
 - `sel_impl` import in the stub is an `objc` 0.2 macro workaround; unnecessary after objc2 migration.
 - Don't put `#[cfg(target_os = "macos")]` workarounds in `apps/native-gui-examples/examples/` — platform work belongs in the library (`AGENTS.md`).
-- **Capture lane:** never commit a full-desktop grab. The hardened capture script validates each PNG against the window bounds and deletes mismatches (B-446/B-448); new captures are window-only — do not crop them. Legacy desktop assets are repaired with `scripts/crop_macos_screenshots.py`.
+- **Capture lane:** never commit a full-desktop grab. The hardened capture script validates each PNG against the window bounds and deletes mismatches (B-446/B-448); new captures are window-only — do not crop them.
 - **Toolbar:** Cocoa `WidgetKind::Toolbar` intentionally returns `UnsupportedWidget("toolbar")` until B-392; the toolbar example surfacing that refusal is correct behavior.
