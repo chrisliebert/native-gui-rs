@@ -14456,6 +14456,60 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
     }
 }
 
+/// Re-measures a list box's horizontal scroll extent from its current rows
+/// and font. Lists that never set an extent (and non-list windows, which
+/// answer 0) are left alone.
+unsafe fn remeasure_list_horizontal_extent(hwnd: HWND) {
+    // SAFETY: the HWND is live on the UI thread; row text is copied into a
+    // buffer sized from LB_GETTEXTLEN before LB_GETTEXT writes it.
+    unsafe {
+        const LB_GETCOUNT: u32 = 0x018B;
+        const LB_GETTEXT: u32 = 0x0189;
+        const LB_GETTEXTLEN: u32 = 0x018A;
+        const LB_GETHORIZONTALEXTENT: u32 = 0x0193;
+        const LB_SETHORIZONTALEXTENT: u32 = 0x0194;
+        let mut class = [0u16; 16];
+        let len = GetClassNameW(hwnd, &mut class);
+        if len <= 0 || !String::from_utf16_lossy(&class[..len as usize]).eq_ignore_ascii_case("ListBox") {
+            return;
+        }
+        let current = SendMessageW(hwnd, LB_GETHORIZONTALEXTENT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+        if current <= 0 {
+            return;
+        }
+        let count = SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0.max(0);
+        let mut max_extent = 0;
+        for index in 0..count as usize {
+            let text_len =
+                SendMessageW(hwnd, LB_GETTEXTLEN, Some(WPARAM(index)), Some(LPARAM(0))).0;
+            if text_len < 0 {
+                continue;
+            }
+            let mut buffer = vec![0u16; text_len as usize + 1];
+            let copied = SendMessageW(
+                hwnd,
+                LB_GETTEXT,
+                Some(WPARAM(index)),
+                Some(LPARAM(buffer.as_mut_ptr() as isize)),
+            )
+            .0;
+            if copied < 0 {
+                continue;
+            }
+            let row = String::from_utf16_lossy(&buffer[..copied as usize]);
+            if let Some((w, _)) = measure_text(hwnd, &row) {
+                max_extent = max_extent.max(w + 16);
+            }
+        }
+        SendMessageW(
+            hwnd,
+            LB_SETHORIZONTALEXTENT,
+            Some(WPARAM(max_extent as usize)),
+            Some(LPARAM(0)),
+        );
+    }
+}
+
 /// B-568 (DX-009): applies a new item list with the smallest native work.
 ///
 /// A row whose text is unchanged is left alone; a changed row is rewritten in
@@ -16289,6 +16343,13 @@ impl Win32Backend {
                 Some(points) => self.apply_widget_font(*id, *hwnd, points),
                 None => self.apply_default_font(*id, *hwnd),
             };
+        }
+        // A list's scroll width was measured in the old font; without a
+        // re-measure, moving to a lower scale left a needless horizontal
+        // scrollbar under rows that now fit.
+        for (_, hwnd) in &members {
+            // SAFETY: each member HWND is live on the UI thread.
+            unsafe { remeasure_list_horizontal_extent(*hwnd) };
         }
         let _ = self.reflow_from(window_id);
         // SAFETY: live top-level window on the UI thread; repaint everything at the new scale.
@@ -26805,6 +26866,65 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // SAFETY: live handle; builds the same message font the backend uses.
         let expected = unsafe { scaled_message_logfont(hwnd) };
         assert_eq!(logfont.lfHeight, expected.lfHeight, "message font at the window DPI");
+        ui.remove(window).ok();
+    }
+
+    /// A DPI change re-measures list scroll widths in the new font, and a
+    /// change to the same DPI leaves the window's geometry alone.
+    #[test]
+    fn dpi_change_remeasures_list_extents_and_keeps_same_dpi_geometry() {
+        const LB_GETHORIZONTALEXTENT: u32 = 0x0193;
+        const LB_SETHORIZONTALEXTENT: u32 = 0x0194;
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiDpiChangeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("DPI change")).expect("window");
+        ui.set_size(window, 420, 300).expect("window size");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.attach(window, list).expect("attach");
+        let items: Vec<String> = (0..6)
+            .map(|index| format!("row {index} with a fairly long description"))
+            .collect();
+        ui.set_data_list_items(list, &items).expect("items");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let list_hwnd = ui.backend().widgets.get(&list).expect("list").hwnd;
+        let extent = |hwnd: HWND| {
+            // SAFETY: live list handle; the message takes no pointers.
+            unsafe {
+                SendMessageW(hwnd, LB_GETHORIZONTALEXTENT, Some(WPARAM(0)), Some(LPARAM(0))).0
+            }
+        };
+        let measured = extent(list_hwnd);
+        assert!(measured > 0, "the list measured its rows");
+        // Stand in for a width measured in a different font.
+        // SAFETY: live list handle; the message takes no pointers.
+        unsafe {
+            SendMessageW(
+                list_hwnd,
+                LB_SETHORIZONTALEXTENT,
+                Some(WPARAM(5000)),
+                Some(LPARAM(0)),
+            );
+        }
+        let window_rect = |hwnd: HWND| {
+            let mut rect = RECT::default();
+            // SAFETY: live window handle; GetWindowRect fills a local RECT.
+            unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+            rect
+        };
+        let before = window_rect(window_hwnd);
+        // SAFETY: GetDpiForWindow consumes only the scalar window handle.
+        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(window_hwnd) };
+        ui.backend_mut().apply_window_dpi_change(window, window_hwnd, dpi);
+        assert_eq!(extent(list_hwnd), measured, "the scroll width is measured again");
+        let after = window_rect(window_hwnd);
+        assert_eq!(
+            (after.right - after.left, after.bottom - after.top),
+            (before.right - before.left, before.bottom - before.top),
+            "the same DPI keeps the window size"
+        );
         ui.remove(window).ok();
     }
 
