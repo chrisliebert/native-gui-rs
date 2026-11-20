@@ -54,7 +54,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # `powershell -File` passes "500,5000" as one string, so split lists here.
-$Rows = [int[]]@($Rows | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
+$RowCounts = [int[]]@($Rows | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
 $Frameworks = @($Frameworks | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $fileSuffix = if ($Label) { '-' + $Label } else { '' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -161,7 +161,7 @@ Write-Host ("display {0} dpi ({1}%), harness {2}" -f $displayDpi, $hostSpecs.dis
 Start-Sleep -Milliseconds 500
 $cells = @{}
 try {
-    foreach ($n in $Rows) {
+    foreach ($n in $RowCounts) {
         $argLine = "--rows $n"
         # --- Phase A: render time, round-robin ------------------------------
         $ready = @{}; $window = @{}; $miss = @{}; $titles = @{}; $clients = @{}
@@ -233,7 +233,8 @@ try {
         }
         foreach ($app in $live) {
             $title = $titles[$app.name]
-            $digestOk = $title -match ('\b{0}\b' -f $expectedDigest[$n])
+            $want = $expectedDigest[[int]$n]
+            $digestOk = [bool]($want -and $title -and $title.Contains(" $n $want"))
             $sc = @($scrolls[$app.name])
             $allGaps = [double[]]@($sc | ForEach-Object { $_.gaps_ms } | ForEach-Object { $_ })
             $cells["$($app.name)|$n"] = [pscustomobject]@{
@@ -269,7 +270,7 @@ $out = [pscustomobject]@{
     host_fine_print = (Format-HostFinePrint $hostSpecs)
     protocol = [pscustomobject]@{
         launch_runs = $LaunchRuns; warmup_runs = $Warmup; sessions = $Sessions; warmup_sessions = $WarmupSessions; trials_per_session = $Trials
-        rows = $Rows; refresh_hz = $refresh; jank_threshold_ms = [Math]::Round($jankMs, 2); wheel_notch_interval_ms = 8; scroll_cap_ms = 12000
+        rows = $RowCounts; refresh_hz = $refresh; jank_threshold_ms = [Math]::Round($jankMs, 2); wheel_notch_interval_ms = 8; scroll_cap_ms = 12000
     }
     frameworks = @($apps | ForEach-Object {
         [pscustomobject]@{ name = $_.name; note = $_.note; status = $_.status; build_error = $_.build_error

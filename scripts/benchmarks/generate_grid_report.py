@@ -48,6 +48,8 @@ def load(label: str) -> dict | None:
     if not p.exists():
         return None
     d = json.loads(p.read_text(encoding="utf-8-sig"))
+    for c in d["cells"]:
+        c["rows"] = int(c["rows"])
     d["_file"] = p.name
     d["_label"] = label or "x64"
     return d
