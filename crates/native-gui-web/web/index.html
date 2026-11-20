@@ -180,8 +180,8 @@
       align-items: center;
       justify-content: center;
       align-self: flex-start;
-      width: fit-content;
-      max-width: fit-content;
+      min-width: fit-content;
+      box-sizing: border-box;
       box-shadow: 0 1px 0 rgba(27, 31, 36, 0.04);
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
@@ -197,6 +197,7 @@
     .ng-toolbar {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 2px;
       padding: 3px 6px;
       background-color: #f6f8fa;
@@ -205,6 +206,7 @@
       box-sizing: border-box;
       user-select: none;
       width: fit-content;
+      max-width: 100%;
     }
     .ng-toolbar-separator {
       background-color: #d0d7de;
@@ -339,14 +341,79 @@
       border: 1px solid #d0d7de;
       border-radius: 6px;
       margin: 0;
+      padding: 12px 14px 14px 14px;
       font-family: inherit;
       color: #24292f;
+      box-sizing: border-box;
     }
     .ng-group-box-legend {
       font-weight: 600;
       padding: 0 6px;
+      margin-left: 2px;
       font-size: 14px;
       color: #24292f;
+    }
+    .ng-label {
+      white-space: pre;
+      flex-shrink: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ng-label.ng-label-wrap {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      flex-shrink: 1;
+      overflow: visible;
+      text-overflow: unset;
+    }
+    .ng-file-chooser-button {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #f6f8fa;
+      color: #24292f;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 5px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      width: fit-content;
+      box-sizing: border-box;
+      box-shadow: 0 1px 0 rgba(27, 31, 36, 0.04);
+    }
+    .ng-file-chooser-button .ng-file-chooser {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    input[type="date"] {
+      margin: 4px 8px;
+      padding: 4px 8px;
+    }
+    .ng-multi-select,
+    select.ng-multi-select {
+      background-color: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 4px;
+      color: #24292f;
+    }
+    .ng-multi-select option:checked,
+    .ng-multi-select option:checked:not(:disabled),
+    select[multiple] option:checked {
+      background-color: #0969da !important;
+      background: #0969da linear-gradient(0deg, #0969da 0%, #0969da 100%);
+      color: #ffffff !important;
+    }
+    .ng-multi-select option:hover,
+    select[multiple] option:hover {
+      background-color: #ddf4ff;
     }
     .ng-combo-box {
       background-color: #f6f8fa;
