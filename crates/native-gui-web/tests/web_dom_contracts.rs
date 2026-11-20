@@ -797,7 +797,10 @@ fn test_wasm_font_dialog_renders_semantic_picker_affordance() {
 fn test_wasm_gpu_placeholders_create_no_canvas_surface() {
     let mut backend = WebBackend::new();
 
-    for (index, kind) in [WidgetKind::MetalCanvas].into_iter().enumerate() {
+    for (index, kind) in [WidgetKind::MetalCanvas]
+        .into_iter()
+        .enumerate()
+    {
         let id = WidgetId(700 + index as u64);
         backend
             .create_widget(&WidgetSpec::new(id, kind))
@@ -846,11 +849,12 @@ fn test_wasm_vulkan_canvas_creates_canvas_surface_and_draws_cube() {
         element.get_attribute("data-kind").as_deref(),
         Some("vulkan-canvas")
     );
-    assert_eq!(element.get_attribute("data-degraded").as_deref(), None);
+    assert_eq!(
+        element.get_attribute("data-degraded").as_deref(),
+        None
+    );
 
-    backend
-        .draw_demo_cube(id)
-        .expect("draw_demo_cube must succeed");
+    backend.draw_demo_cube(id).expect("draw_demo_cube must succeed");
     backend.remove(id).expect("cleanup");
 }
 
@@ -1724,10 +1728,7 @@ fn test_host_multi_select_contracts() {
 
     // Dynamic set_selected_indices records indices
     assert!(backend.set_selected_indices(multi_id, &[0, 2, 3]).is_ok());
-    assert_eq!(
-        backend.multi_selected_indices(multi_id),
-        Some(vec![0, 2, 3])
-    );
+    assert_eq!(backend.multi_selected_indices(multi_id), Some(vec![0, 2, 3]));
 
     // Updating selection
     assert!(backend.set_selected_indices(multi_id, &[1]).is_ok());
@@ -1780,9 +1781,7 @@ fn test_host_full_catalog_and_property_contracts() {
     // 4. LinkLabel: link URL contract
     let link_id = WidgetId(913);
     backend.register_test_widget(link_id, WidgetKind::LinkLabel);
-    assert!(backend
-        .set_link_url(link_id, "https://nativegui.dev")
-        .is_ok());
+    assert!(backend.set_link_url(link_id, "https://nativegui.dev").is_ok());
     assert_eq!(backend.link_url(link_id), Some("https://nativegui.dev"));
 
     // 5. ListView: list items and selection contract

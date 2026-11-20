@@ -152,7 +152,9 @@ pub(crate) fn create_widget(
         #[cfg(feature = "widgets-text")]
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
-        WidgetKind::MetalCanvas => create_gpu_placeholder(document, spec),
+        WidgetKind::MetalCanvas => {
+            create_gpu_placeholder(document, spec)
+        }
         _ => Err(GuiError::UnsupportedWidget(
             "WidgetKind not yet implemented in native-gui-web",
         )),
@@ -942,15 +944,7 @@ fn create_toolbar(
                 set_css(&button, "background", "transparent");
                 set_css(&button, "color", "#24292f");
                 set_css(&button, "font", "12px system-ui, -apple-system, sans-serif");
-                set_css(
-                    &button,
-                    "cursor",
-                    if tool.enabled {
-                        "pointer"
-                    } else {
-                        "not-allowed"
-                    },
-                );
+                set_css(&button, "cursor", if tool.enabled { "pointer" } else { "not-allowed" });
                 set_css(&button, "box-sizing", "border-box");
                 set_css(&button, "user-select", "none");
 
@@ -1174,11 +1168,7 @@ fn create_font_dialog_affordance(
 ) -> GuiResult<web_sys::HtmlElement> {
     let root = html_element(document, "div", "ng-font-picker ng-font-dialog")?;
     set_attr(&root, "role", "group");
-    set_attr(
-        &root,
-        "aria-label",
-        &accessible_name(spec, "Font Selection"),
-    );
+    set_attr(&root, "aria-label", &accessible_name(spec, "Font Selection"));
 
     set_css(&root, "display", "inline-flex");
     set_css(&root, "flex-direction", "column");
@@ -1191,13 +1181,10 @@ fn create_font_dialog_affordance(
     set_css(&root, "min-width", "260px");
     set_css(&root, "max-width", "360px");
 
-    let initial_data = spec
-        .font_dialog_data
-        .clone()
-        .unwrap_or_else(|| FontDialogData::new(FontDescriptor::new("system-ui", 12.0)));
-    backend
-        .font_dialog_data
-        .insert(spec.id, initial_data.clone());
+    let initial_data = spec.font_dialog_data.clone().unwrap_or_else(|| {
+        FontDialogData::new(FontDescriptor::new("system-ui", 12.0))
+    });
+    backend.font_dialog_data.insert(spec.id, initial_data.clone());
 
     // 1. Family Select Label & Select
     let family_label = html_element(document, "label", "ng-font-family-label")?;
@@ -1228,9 +1215,9 @@ fn create_font_dialog_affordance(
 
     let mut matched_family = false;
     for (val, label) in standard_families {
-        let opt = document
-            .create_element("option")
-            .map_err(|e| GuiError::Backend(format!("create_element option failed: {:?}", e)))?;
+        let opt = document.create_element("option").map_err(|e| {
+            GuiError::Backend(format!("create_element option failed: {:?}", e))
+        })?;
         let _ = opt.set_attribute("value", val);
         opt.set_text_content(Some(label));
         if initial_data.initial.family.eq_ignore_ascii_case(val) {
@@ -1241,9 +1228,9 @@ fn create_font_dialog_affordance(
     }
 
     if !matched_family && !initial_data.initial.family.is_empty() {
-        let opt = document
-            .create_element("option")
-            .map_err(|e| GuiError::Backend(format!("create_element option failed: {:?}", e)))?;
+        let opt = document.create_element("option").map_err(|e| {
+            GuiError::Backend(format!("create_element option failed: {:?}", e))
+        })?;
         let _ = opt.set_attribute("value", &initial_data.initial.family);
         opt.set_text_content(Some(&initial_data.initial.family));
         let _ = opt.set_attribute("selected", "selected");
@@ -1313,9 +1300,9 @@ fn create_font_dialog_affordance(
         FontWeight::Bold | FontWeight::Black | FontWeight::Semibold
     );
 
-    let opt_regular = document
-        .create_element("option")
-        .map_err(|e| GuiError::Backend(format!("create_element option failed: {:?}", e)))?;
+    let opt_regular = document.create_element("option").map_err(|e| {
+        GuiError::Backend(format!("create_element option failed: {:?}", e))
+    })?;
     let _ = opt_regular.set_attribute("value", "400");
     opt_regular.set_text_content(Some("Regular (400)"));
     if !is_bold {
@@ -1323,9 +1310,9 @@ fn create_font_dialog_affordance(
     }
     let _ = weight_select_el.append_child(&opt_regular);
 
-    let opt_bold = document
-        .create_element("option")
-        .map_err(|e| GuiError::Backend(format!("create_element option failed: {:?}", e)))?;
+    let opt_bold = document.create_element("option").map_err(|e| {
+        GuiError::Backend(format!("create_element option failed: {:?}", e))
+    })?;
     let _ = opt_bold.set_attribute("value", "700");
     opt_bold.set_text_content(Some("Bold (700)"));
     if is_bold {
@@ -1344,11 +1331,7 @@ fn create_font_dialog_affordance(
     set_attr(
         &root,
         "data-font-effects",
-        if initial_data.show_effects {
-            "shown"
-        } else {
-            "hidden"
-        },
+        if initial_data.show_effects { "shown" } else { "hidden" },
     );
 
     // Event listeners: wire changes to UiEvent::FontSelected

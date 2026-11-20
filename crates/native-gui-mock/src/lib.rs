@@ -16,10 +16,10 @@ use native_gui_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, Toolb
 use native_gui_core::widgets::{DataGridModel, RichTextImage};
 use native_gui_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, ContainerWrap, DragCapabilities, DragPayload, DragPayloadKind,
-    DragSessionId, DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode,
-    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageData, ImageFit, ImageResourceCapabilities,
-    ImageResourceId, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, MotionCapabilities,
+    ColumnSpec, ContainerDirection, ContainerWrap, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
+    DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, ImageData, ImageFit, ImageResourceCapabilities, ImageResourceId,
+    LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, MotionCapabilities,
     PopupDismissReason, ShowEffect, TextRun, TimerCapabilities, TimerFire, TimerId, TimerSpec,
     TimerStopPolicy, TrayIconId, TrayIconSpec, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
     WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
@@ -2276,8 +2276,7 @@ impl Backend for MockBackend {
             .created
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .kind
-            == WidgetKind::Checkbox;
+            .kind == WidgetKind::Checkbox;
         #[cfg(not(feature = "widgets-choice"))]
         let is_checkbox = false;
 
@@ -3153,7 +3152,11 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
+    fn set_container_wrap(
+        &mut self,
+        widget_id: WidgetId,
+        wrap: ContainerWrap,
+    ) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
