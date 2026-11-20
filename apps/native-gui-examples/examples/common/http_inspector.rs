@@ -1690,7 +1690,7 @@ impl InspectorApp {
         }
 
         let window = ui.create(WidgetKind::Window, Some("HTTP Inspector"))?;
-        ui.set_size(window, 880, 680)?;
+        ui.set_size(window, 880, 820)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
