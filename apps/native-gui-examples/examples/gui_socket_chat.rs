@@ -135,6 +135,8 @@ impl<B: Backend> App<B> for SocketChatApp {
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
         ui.set_flex_grow(root, 1.0)?;
+        ui.set_container_padding(root, 12)?;
+        ui.set_container_gap(root, 8)?;
 
         let server_label = ui.create(WidgetKind::Label, Some("Echo server: starting…"))?;
         ui.attach(root, server_label)?;

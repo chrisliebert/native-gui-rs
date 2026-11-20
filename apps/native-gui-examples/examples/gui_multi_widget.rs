@@ -48,20 +48,30 @@ fn main() {
         .create(WidgetKind::Checkbox, Some("Checkbox"))
         .expect("checkbox should be created");
     let combo_box = ui
-        .create(WidgetKind::ComboBox, None)
+        .create(WidgetKind::ComboBox, Some("Option A|Option B|Option C"))
         .expect("combo box should be created");
     let progress_bar = ui
         .create(WidgetKind::ProgressBar, None)
         .expect("progress bar should be created");
 
-    ui.set_size(window, 640, 420)
+    ui.set_size(window, 640, 440)
         .expect("window size should be set");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction should be set");
+    ui.set_container_padding(container, 16)
+        .expect("container padding should be set");
+    ui.set_container_gap(container, 8)
+        .expect("container gap should be set");
     ui.set_min_size(text_area, 420, 180)
         .expect("text area minimum size should be set");
     ui.set_flex_grow(text_area, 1.0)
         .expect("text area should grow");
+    ui.set_min_size(progress_bar, 0, 20)
+        .expect("progress bar height should be set");
+    ui.set_selected_index(combo_box, 0)
+        .expect("combo box should have a selection");
+    ui.set_value(progress_bar, 60)
+        .expect("progress bar should show a value");
 
     ui.attach(window, container)
         .expect("attach window->container");

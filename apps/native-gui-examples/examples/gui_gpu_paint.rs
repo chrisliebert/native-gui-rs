@@ -1927,6 +1927,8 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction should be set");
+    ui.set_container_padding(container, 12)
+        .expect("container padding");
     ui.set_container_gap(container, 8)
         .expect("container gap should be set");
 
