@@ -3,7 +3,6 @@
 
 use std::cell::{Cell, Ref, RefCell};
 #[cfg(feature = "widgets-canvas")]
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
@@ -174,7 +173,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
     BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON,
     BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
-    ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
+    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
     GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES,
     IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONQUESTION,
     MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
@@ -4348,9 +4347,14 @@ unsafe extern "system" fn window_proc(
                 }
             }
             if msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC {
-                let mut class_name = [0u16; 16];
+                // "msctls_trackbar32" is 17 characters; a 16-WCHAR buffer
+                // truncated it to "msctls_trackbar" and the parent fell
+                // through to DefWindowProc's COLOR_BTNFACE brush, which is
+                // the grey band behind the channel (W13 / B-1589).
+                let mut class_name = [0u16; 64];
                 let class_len = GetClassNameW(child, &mut class_name).max(0);
-                let class_name = String::from_utf16_lossy(&class_name[..class_len as usize]);
+                let class_len = (class_len as usize).min(class_name.len());
+                let class_name = String::from_utf16_lossy(&class_name[..class_len]);
                 let transparent_background = if class_name.eq_ignore_ascii_case("static")
                     || class_name.eq_ignore_ascii_case("msctls_trackbar32")
                 {
@@ -9132,6 +9136,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // typed input; identical text is a no-op.
         let target_cmp = if kind == WidgetKind::Label { &text } else { &rendered };
         if old_text == *target_cmp {
+            #[cfg(feature = "widgets-text")]
+            if kind == WidgetKind::TextInput {
+                // SAFETY: hwnd is the live TextInput on the UI thread.
+                unsafe { resync_unfocused_single_line_edit(hwnd) };
+            }
             return Ok(());
         }
         let text_w = to_wide(&rendered);
@@ -9140,6 +9149,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
         unsafe {
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
+            #[cfg(feature = "widgets-text")]
+            if kind == WidgetKind::TextInput {
+                resync_unfocused_single_line_edit(hwnd);
+            }
             #[cfg(feature = "widgets-text")]
             let needs_invalidate = matches!(kind, WidgetKind::TextArea | WidgetKind::RichText | WidgetKind::Label);
             #[cfg(not(feature = "widgets-text"))]
@@ -9343,8 +9356,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // SAFETY: The target HWND is live on the UI thread; synchronous EM_SETSEL / EM_SCROLLCARET / WM_HSCROLL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             const EM_SCROLLCARET: u32 = 0x00B7;
-            const WM_HSCROLL: u32 = 0x0114;
-            const SB_LEFT: usize = 6;
             SendMessageW(
                 widget.hwnd,
                 EM_SETSEL,
@@ -9359,13 +9370,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
             );
             // Unfocused single-line edits ignore EM_SCROLLCARET, so a path
             // field shrunk beside a toolbar would keep showing its tail (W1).
+            // Brief focus after layout (not during WM_SIZE) is what actually
+            // scrolls the caret into view (B-1623).
             if start_units == 0 {
-                let _ = SendMessageW(
-                    widget.hwnd,
-                    WM_HSCROLL,
-                    Some(WPARAM(SB_LEFT)),
-                    Some(LPARAM(0)),
-                );
+                resync_unfocused_single_line_edit(widget.hwnd);
             }
         }
         Ok(())
@@ -10171,6 +10179,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // in device pixels for the monitor it is on.
         let scale = self.widget_scale_factor(widget_id);
         let (width, height) = (logical_to_device(width, scale), logical_to_device(height, scale));
+        let min_size = self.min_sizes.get(&widget_id).copied().unwrap_or((0, 0));
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -10235,6 +10244,25 @@ use windows::Win32::UI::WindowsAndMessaging::{
             )
         };
 
+        // B-1638: a 200% window can be taller than the screen if we honour
+        // the requested logical size raw. Clamp the outer frame to the
+        // monitor work area; keep a configured min size unless it also
+        // overflows the work area.
+        let mut applied_width = applied_width;
+        let mut applied_height = applied_height;
+        if widget.kind == WidgetKind::Window {
+            if let Some(display) = display_info_for_window(widget.hwnd) {
+                (applied_width, applied_height) = clamp_outer_size_to_work_area(
+                    applied_width,
+                    applied_height,
+                    display.work_area.width,
+                    display.work_area.height,
+                    min_size.0,
+                    min_size.1,
+                );
+            }
+        }
+
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             SetWindowPos(
@@ -10273,6 +10301,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
             let _ = self.layout_tab_pages(widget_id);
         }
         self.reflow_from(widget_id)?;
+        #[cfg(feature = "widgets-text")]
+        if self
+            .widgets
+            .get(&widget_id)
+            .is_some_and(|widget| widget.kind == WidgetKind::TextInput)
+        {
+            let hwnd = self.widgets[&widget_id].hwnd;
+            // SAFETY: hwnd is the live TextInput just resized by set_size, after reflow has returned.
+            unsafe { resync_unfocused_single_line_edit(hwnd) };
+        }
         Ok(())
     }
 
@@ -14902,70 +14940,20 @@ unsafe fn paint_colored_cube(hdc: HDC, width: i32, height: i32) {
         let width = width.max(1) as f64;
         let height = height.max(1) as f64;
 
-        let vertices = [
-            [-1.0, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ];
-
-        let yaw = 0.65_f64;
-        let pitch = -0.45_f64;
-        let (sy, cy) = yaw.sin_cos();
-        let (sx, cx) = pitch.sin_cos();
-
-        let transformed: Vec<[f64; 3]> = vertices
-            .iter()
-            .map(|v| {
-                let x1 = v[0] * cy + v[2] * sy;
-                let z1 = -v[0] * sy + v[2] * cy;
-                let y2 = v[1] * cx - z1 * sx;
-                let z2 = v[1] * sx + z1 * cx;
-                [x1, y2, z2]
-            })
-            .collect();
-
-        let projected: Vec<POINT> = transformed
-            .iter()
-            .map(|v| {
-                let depth = v[2] + 4.0;
-                let scale = (width.min(height) * 0.28) / depth;
-                POINT {
-                    x: (width * 0.5 + v[0] * scale) as i32,
-                    y: (height * 0.52 - v[1] * scale) as i32,
-                }
-            })
-            .collect();
-
-        let mut faces = vec![
-            ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
-            ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
-            ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
-            ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
-            ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
-            ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
-        ];
-
-        faces.sort_by(|(a, _), (b, _)| {
-            let az = a.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
-            let bz = b.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
-            az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
-        });
-
-        for (face, (r, g, b)) in faces {
+        // Shared far-to-near painter (B-1622): larger z is farther, so the
+        // top face stays in front of the floor. Keep this path on
+        // `native_gui_core::project_demo_cube` so Win32, GTK, and Web match.
+        for face in native_gui_core::project_demo_cube(width, height) {
+            let (r, g, b) = face.color;
             let color = (r as u32) | ((g as u32) << 8) | ((b as u32) << 16);
             let brush = CreateSolidBrush(COLORREF(color));
             let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
 
             let points = [
-                projected[face[0]],
-                projected[face[1]],
-                projected[face[2]],
-                projected[face[3]],
+                POINT { x: face.points[0][0] as i32, y: face.points[0][1] as i32 },
+                POINT { x: face.points[1][0] as i32, y: face.points[1][1] as i32 },
+                POINT { x: face.points[2][0] as i32, y: face.points[2][1] as i32 },
+                POINT { x: face.points[3][0] as i32, y: face.points[3][1] as i32 },
             ];
             let _ = Polygon(hdc, &points);
 
@@ -16637,7 +16625,24 @@ impl Win32Backend {
             // SAFETY: each member HWND is live on the UI thread.
             unsafe { remeasure_list_horizontal_extent(*hwnd) };
         }
+        // Relayout and font changes can move a list's top row (controls_lab
+        // at 150%/200% opened mid-list even after scroll_to_row(0)). Remember
+        // the visible anchors and put them back after the reflow.
+        #[cfg(feature = "widgets-data")]
+        let anchors: Vec<(WidgetId, usize)> = members
+            .iter()
+            .filter_map(|(id, _)| {
+                self.visible_anchor_index(*id)
+                    .ok()
+                    .flatten()
+                    .map(|index| (*id, index))
+            })
+            .collect();
         let _ = self.reflow_from(window_id);
+        #[cfg(feature = "widgets-data")]
+        for (id, index) in anchors {
+            let _ = self.scroll_to_row(id, index);
+        }
         // SAFETY: live top-level window on the UI thread; repaint everything at the new scale.
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
@@ -18928,6 +18933,44 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
+
+/// After a single-line edit is resized, `ES_AUTOHSCROLL` can leave the
+/// viewport on the tail of a long string (the file manager path field).
+/// Re-apply the text at the final width and put the caret at column 0 so
+/// the start stays visible (B-1623). Unfocused edits ignore `EM_SCROLLCARET`,
+/// so this goes through `SetWindowTextW` + `EM_SETSEL`. Focused edits keep
+/// their caret, which `EM_SCROLLCARET` can already follow.
+#[cfg(feature = "widgets-text")]
+unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
+    const EM_SETSEL: u32 = 0x00B1;
+    const EM_SCROLLCARET: u32 = 0x00B7;
+    const WM_HSCROLL: u32 = 0x0114;
+    const SB_LEFT: usize = 6;
+    // SAFETY: hwnd is a live edit on the UI thread; SetFocus/EM_SETSEL/EM_SCROLLCARET/WM_HSCROLL take no borrowed pointers, and the previous focus HWND is restored before returning.
+    unsafe {
+        if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
+            return;
+        }
+        if GetFocus() == hwnd {
+            return;
+        }
+        // Unfocused single-line edits ignore EM_SCROLLCARET, and
+        // SetWindowTextW of identical text is a no-op, so shrink would
+        // leave the tail in view (B-1623). Do not call this from WM_SIZE:
+        // SetFocus mid-layout is ignored or re-enters layout. After layout
+        // has returned, briefly focus the field so EM_SCROLLCARET can run,
+        // then put focus back.
+        let previous = GetFocus();
+        let _ = SetFocus(Some(hwnd));
+        let _ = SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
+        let _ = SendMessageW(hwnd, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
+        let _ = SendMessageW(hwnd, WM_HSCROLL, Some(WPARAM(SB_LEFT)), Some(LPARAM(0)));
+        if !previous.0.is_null() {
+            let _ = SetFocus(Some(previous));
+        }
+    }
+}
+
 /// Single-line EDIT controls draw their text at the top of the box, so a
 /// field taller than its font (the 32 px rows in gui_batch_renamer and
 /// gui_form_validation) showed the text hugging the top border while the
@@ -19123,6 +19166,14 @@ unsafe extern "system" fn edit_subclass_proc(
         const WM_KEYDOWN: u32 = 0x0100;
         if let Some(result) = center_single_line_edit(hwnd, msg, wparam, lparam) {
             return result;
+        }
+        const WM_SIZE: u32 = 0x0005;
+        if msg == WM_SIZE {
+            // Do not SetFocus here: mid-layout focus is ignored or re-enters
+            // layout and can blank siblings (B-1623). The scroll-to-start
+            // happens after layout returns, from set_text, set_text_selection,
+            // and set_size.
+            return call_original_edit_proc(hwnd, msg, wparam, lparam);
         }
         if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_TEXT_SUBMIT, WPARAM(0), LPARAM(0));
@@ -20389,6 +20440,24 @@ impl native_gui_core::advanced::PropertyGridBackend for Win32Backend {
         }
         Ok(())
     }
+}
+
+/// Clamps an outer window size to the monitor work area. The logical
+/// `min_width`/`min_height` (already converted to device pixels) are kept
+/// unless they themselves would exceed the work area (B-1638).
+fn clamp_outer_size_to_work_area(
+    width: i32,
+    height: i32,
+    work_width: i32,
+    work_height: i32,
+    min_width: i32,
+    min_height: i32,
+) -> (i32, i32) {
+    let max_w = work_width.max(1);
+    let max_h = work_height.max(1);
+    let min_w = min_width.clamp(0, max_w);
+    let min_h = min_height.clamp(0, max_h);
+    (width.max(min_w).min(max_w), height.max(min_h).min(max_h))
 }
 
 /// Win32 `MONITORINFOF_PRIMARY` flag (the pinned windows-crate surface does
@@ -27253,6 +27322,101 @@ use windows::Win32::UI::WindowsAndMessaging::{
         ui.remove(window).ok();
     }
 
+    /// B-1638: the outer-size clamp keeps a window inside the work area
+    /// and will not shrink it below a min size that already fits.
+    #[test]
+    fn clamp_outer_size_to_work_area_keeps_min_and_fits() {
+        assert_eq!(
+            clamp_outer_size_to_work_area(4000, 3000, 2944, 1760, 0, 0),
+            (2944, 1760),
+            "a window taller than the 200% work area is clamped"
+        );
+        assert_eq!(
+            clamp_outer_size_to_work_area(800, 600, 2944, 1760, 400, 300),
+            (800, 600),
+            "a window that already fits is unchanged"
+        );
+        assert_eq!(
+            clamp_outer_size_to_work_area(200, 100, 2944, 1760, 400, 300),
+            (400, 300),
+            "a configured min size that fits is kept"
+        );
+        assert_eq!(
+            clamp_outer_size_to_work_area(4000, 3000, 800, 600, 2000, 2000),
+            (800, 600),
+            "a min size larger than the work area still clamps to the work area"
+        );
+    }
+
+    /// B-1638: `set_size` will not open a top-level window larger than the
+    /// monitor work area (verified in device pixels, no display-scale change).
+    #[test]
+    fn set_size_clamps_a_window_to_the_monitor_work_area() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiWorkAreaClampSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Work area clamp"))
+            .expect("window");
+        ui.show(window).expect("show");
+        ui.set_size(window, 20_000, 20_000).expect("huge size");
+        let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let display = display_info_for_window(hwnd).expect("monitor");
+        let mut rect = RECT::default();
+        // SAFETY: live window handle; GetWindowRect fills a local RECT.
+        unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+        let width = rect.right - rect.left;
+        let height = rect.bottom - rect.top;
+        assert!(
+            width <= display.work_area.width,
+            "width {width} exceeds work area {}",
+            display.work_area.width
+        );
+        assert!(
+            height <= display.work_area.height,
+            "height {height} exceeds work area {}",
+            display.work_area.height
+        );
+        ui.remove(window).ok();
+    }
+
+    /// A `scroll_to_row` / visible anchor survives the font rebuild and
+    /// reflow that `apply_window_dpi_change` performs, so controls_lab
+    /// stays at row 0 after a scale change instead of opening mid-list.
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn scroll_to_row_survives_a_dpi_change() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiDpiScrollSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("DPI scroll"))
+            .expect("window");
+        ui.set_size(window, 320, 160).expect("window size");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.attach(window, list).expect("attach");
+        let items: Vec<String> = (0..40).map(|index| format!("row {index}")).collect();
+        ui.set_data_list_items(list, &items).expect("items");
+        ui.show(window).expect("show");
+        ui.scroll_to_row(list, 0).expect("scroll to start");
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(0),
+            "the list starts at row 0"
+        );
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        // SAFETY: GetDpiForWindow consumes only the scalar window handle.
+        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(window_hwnd) };
+        ui.backend_mut()
+            .apply_window_dpi_change(window, window_hwnd, dpi.saturating_mul(2).max(192));
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(0),
+            "row 0 stays visible after a DPI relayout"
+        );
+        ui.remove(window).ok();
+    }
+
     /// The date picker draws its text in the scaled message font rather
     /// than the bitmap System font.
     #[cfg(feature = "widgets-pickers")]
@@ -28951,9 +29115,139 @@ use windows::Win32::UI::WindowsAndMessaging::{
             let red = (pixel.0 & 0xFF) as u8;
             let green = ((pixel.0 >> 8) & 0xFF) as u8;
             let blue = ((pixel.0 >> 16) & 0xFF) as u8;
+
             assert!(
                 !(red > 240 && green > 240 && blue > 240),
                 "a repaint erased the demo cube (centre pixel {red},{green},{blue})"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// W13 / B-1589: `WM_CTLCOLORSTATIC` for a trackbar must answer with the
+    /// window (COLOR_WINDOW) background, not the default COLOR_BTNFACE grey
+    /// band. The class-name buffer must be long enough for
+    /// `msctls_trackbar32`.
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn slider_ctlcolorstatic_uses_window_background() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetBkColor, GetSysColor, GetSysColorBrush, ReleaseDC};
+
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+        const COLOR_WINDOW: i32 = 5;
+        const COLOR_BTNFACE: i32 = 15;
+
+        let backend = Win32Backend::new("NativeGuiSliderCtlColorSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Slider widget example"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let slider = ui
+            .create(WidgetKind::Slider, Some("Value"))
+            .expect("slider");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, slider).expect("attach slider");
+        ui.set_flex_grow(container, 1.0).expect("flex");
+        ui.set_size(window, 400, 160).expect("size");
+        ui.show(window).expect("show");
+
+        let slider_hwnd = ui.backend().widgets.get(&slider).expect("slider").hwnd;
+        // SAFETY: The slider and its parent are live HWNDs on the UI thread; GetDC/ReleaseDC are paired and the CTLCOLOR message is answered synchronously.
+        unsafe {
+            let parent = GetParent(slider_hwnd).unwrap_or_default();
+            assert!(!parent.0.is_null(), "slider has a parent container");
+            let mut class_name = [0u16; 64];
+            let class_len = GetClassNameW(slider_hwnd, &mut class_name).max(0) as usize;
+            let class_name = String::from_utf16_lossy(&class_name[..class_len.min(64)]);
+            assert_eq!(
+                class_name.to_ascii_lowercase(),
+                "msctls_trackbar32",
+                "the CTLCOLOR class check must see the full trackbar class name"
+            );
+
+            let hdc = GetDC(Some(parent));
+            let answer = SendMessageW(
+                parent,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(slider_hwnd.0 as isize)),
+            );
+            let background = GetBkColor(hdc);
+            let _ = ReleaseDC(Some(parent), hdc);
+
+            let window_color = COLORREF(GetSysColor(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(
+                COLOR_WINDOW,
+            )));
+            let btnface = GetSysColorBrush(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(
+                COLOR_BTNFACE,
+            ));
+            assert_ne!(
+                answer.0, btnface.0 as isize,
+                "trackbar CTLCOLOR must not fall through to COLOR_BTNFACE"
+            );
+            assert_eq!(
+                background, window_color,
+                "trackbar DC background must match COLOR_WINDOW, got {background:?}"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// B-1623: shrinking an unfocused single-line edit with a long string
+    /// must keep the start of the text in view, not the tail.
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn single_line_edit_shows_start_after_shrink() {
+        let _guard = native_test_guard();
+        const EM_POSFROMCHAR: u32 = 0x00D4;
+
+        let backend = Win32Backend::new("NativeGuiEditScrollSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Path field"))
+            .expect("window");
+        let input = ui
+            .create(
+                WidgetKind::TextInput,
+                Some(r"C:\Users\Public\sample-home"),
+            )
+            .expect("input");
+        ui.attach(window, input).expect("attach");
+        ui.set_size(window, 400, 120).expect("window size");
+        ui.set_size(input, 80, 32).expect("narrow field");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+        // SAFETY: The edit is a live single-line HWND on the UI thread; EM_POSFROMCHAR/EM_CHARFROMPOS take no borrowed pointers.
+        unsafe {
+            const EM_CHARFROMPOS: u32 = 0x00D7;
+            let pos = SendMessageW(
+                hwnd,
+                EM_POSFROMCHAR,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            );
+            let x = (pos.0 as u32 & 0xFFFF) as i16;
+            assert!(
+                x >= 0,
+                "character 0 must stay in view after the field shrinks, got x={x}"
+            );
+            let mut client = RECT::default();
+            GetClientRect(hwnd, &mut client).expect("client");
+            let at_left = SendMessageW(
+                hwnd,
+                EM_CHARFROMPOS,
+                Some(WPARAM(0)),
+                Some(LPARAM(((2) | ((client.bottom / 2) << 16)) as isize)),
+            );
+            let index = (at_left.0 as u32 & 0xFFFF) as usize;
+            assert!(
+                index <= 1,
+                "the left edge must show the start of the path, not the tail (char index {index})"
             );
         }
 
