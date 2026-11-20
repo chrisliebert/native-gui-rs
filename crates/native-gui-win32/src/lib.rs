@@ -7462,6 +7462,29 @@ impl native_gui_core::ui::TextMeasure for Win32Backend {
     }
 }
 
+impl Win32Backend {
+    fn queue_edit_start_resync(&mut self, hwnd: HWND) {
+        #[cfg(feature = "widgets-text")]
+        if !self.pending_edit_start_resync.iter().any(|&h| h == hwnd) {
+            self.pending_edit_start_resync.push(hwnd);
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        let _ = hwnd;
+    }
+
+    fn flush_pending_edit_start_resync(&mut self) {
+        #[cfg(feature = "widgets-text")]
+        {
+            let hwnds = std::mem::take(&mut self.pending_edit_start_resync);
+            for hwnd in hwnds {
+                // SAFETY: each hwnd was recorded from a live TextInput on this UI thread after its SetWindowPos returned.
+                unsafe { resync_unfocused_single_line_edit(hwnd) };
+            }
+        }
+    }
+
+}
+
 impl Backend for Win32Backend {
     type NativeHandle = (usize, usize);
 
@@ -13433,26 +13456,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
     fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         self.dismiss_popup(widget_id)
-    }
-
-    fn queue_edit_start_resync(&mut self, hwnd: HWND) {
-        #[cfg(feature = "widgets-text")]
-        if !self.pending_edit_start_resync.iter().any(|&h| h == hwnd) {
-            self.pending_edit_start_resync.push(hwnd);
-        }
-        #[cfg(not(feature = "widgets-text"))]
-        let _ = hwnd;
-    }
-
-    fn flush_pending_edit_start_resync(&mut self) {
-        #[cfg(feature = "widgets-text")]
-        {
-            let hwnds = std::mem::take(&mut self.pending_edit_start_resync);
-            for hwnd in hwnds {
-                // SAFETY: each hwnd was recorded from a live TextInput on this UI thread after its SetWindowPos returned.
-                unsafe { resync_unfocused_single_line_edit(hwnd) };
-            }
-        }
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
