@@ -1259,7 +1259,10 @@ impl ShellState {
         if self.root.is_none() && self.model.photos.is_empty() {
             return "No folder open - use File > Open Folder (Ctrl+O)".to_owned();
         }
-        let shown = self.model.visible(ratings).len();
+        // "Shown" is the number of tiles on the current page, not the
+        // number of photos that match the filter (those are still counted
+        // in the leading "{n} photos" total and in the page label).
+        let shown = self.page_positions(ratings).len();
         let unreadable_str = if self.unreadable_count > 0 {
             format!(" · {} unreadable", self.unreadable_count)
         } else {
@@ -1616,12 +1619,12 @@ mod tests {
         let ratings = Ratings::default();
         assert_eq!(
             state.status_line(&ratings),
-            "10 photos · 10 shown · Page 1 / 3"
+            "10 photos · 4 shown · Page 1 / 3"
         );
         state.apply(&ratings, ShellCommand::SelectPageRow(1));
         assert_eq!(
             state.status_line(&ratings),
-            "10 photos · 10 shown · Page 1 / 3 · 01.jpg selected"
+            "10 photos · 4 shown · Page 1 / 3 · 01.jpg selected"
         );
         state.apply(&ratings, ShellCommand::SetFilter(Filter::MinRating(5)));
         assert_eq!(
@@ -1635,7 +1638,7 @@ mod tests {
         state.apply(&ratings, ShellCommand::SetFilter(Filter::All));
         assert_eq!(
             state.status_line(&ratings),
-            "10 photos · 10 shown · 2 unreadable · Page 1 / 3 · 01.jpg selected"
+            "10 photos · 4 shown · 2 unreadable · Page 1 / 3 · 01.jpg selected"
         );
     }
 
@@ -2115,12 +2118,12 @@ mod tests {
         state.apply(&ratings, ShellCommand::OpenViewer);
         assert_eq!(
             state.status_line(&ratings),
-            "10 photos · 10 shown · Page 1 / 3 · 00.jpg selected · 1 / 10"
+            "10 photos · 4 shown · Page 1 / 3 · 00.jpg selected · 1 / 10"
         );
         state.toggle_slideshow(&ratings);
         assert_eq!(
             state.status_line(&ratings),
-            "10 photos · 10 shown · Page 1 / 3 · 00.jpg selected · ▶ 5 s · 1 / 10"
+            "10 photos · 4 shown · Page 1 / 3 · 00.jpg selected · ▶ 5 s · 1 / 10"
         );
     }
 }

@@ -359,16 +359,45 @@ fn honor_paned_child_minimum(child: &gtk::Widget) {
         .is_some_and(|start| start == *child);
     if is_start {
         paned.set_shrink_start_child(false);
-        paned.set_position(paned.position().max(min).min(extent.saturating_sub(1)));
+        let end_min = paned
+            .end_child()
+            .map(|end| paned_child_request(&paned, &end))
+            .unwrap_or(0);
+        paned.set_position(clamp_split_position(paned.position(), extent, min, end_min));
     } else if paned.end_child().is_some_and(|end| end == *child) {
         paned.set_shrink_end_child(false);
-        let max_pos = (extent - min).max(0);
-        paned.set_position(paned.position().min(max_pos));
+        let start_min = paned
+            .start_child()
+            .map(|start| paned_child_request(&paned, &start))
+            .unwrap_or(0);
+        paned.set_position(clamp_split_position(paned.position(), extent, start_min, min));
     }
 }
 
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
+}
+
+/// Minimum size request of a paned child along the sash axis.
+fn paned_child_request(paned: &gtk::Paned, child: &gtk::Widget) -> i32 {
+    if paned.orientation() == gtk::Orientation::Horizontal {
+        child.width_request()
+    } else {
+        child.height_request()
+    }
+    .max(0)
+}
+
+/// Clamps a divider position so both children keep their minimums when the
+/// allocation is large enough, and never sits on the far edge (a first-frame
+/// extent with only the start minimum honored used to collapse the end pane).
+fn clamp_split_position(desired: i32, extent: i32, start_min: i32, end_min: i32) -> i32 {
+    if extent <= 0 {
+        return 0;
+    }
+    let max_pos = (extent - end_min.max(0)).max(0).min(extent.saturating_sub(1));
+    let min_pos = start_min.max(0).min(max_pos);
+    desired.max(min_pos).min(max_pos)
 }
 
 fn gtk_toolbar_orientation(orientation: ToolbarOrientation) -> gtk::Orientation {
@@ -6095,7 +6124,18 @@ impl Backend for GtkBackend {
                 // result to the children's minimum sizes). Afterwards the
                 // divider follows the user's drags.
                 let ratio = i32::from(spec.split_ratio.unwrap_or(50).min(100));
+                // Re-apply the ratio until the user drags, including after the
+                // first allocation. A single tick at the first non-zero extent
+                // (sometimes the unconstrained natural width) left the sash at
+                // the far edge once the window settled, collapsing the end pane.
+                let user_dragged = Rc::new(Cell::new(false));
+                let applying = Rc::new(Cell::new(false));
+                let tick_dragged = Rc::clone(&user_dragged);
+                let tick_applying = Rc::clone(&applying);
                 paned.add_tick_callback(move |paned, _clock| {
+                    if tick_dragged.get() {
+                        return gtk::glib::ControlFlow::Break;
+                    }
                     let extent = match paned.orientation() {
                         gtk::Orientation::Horizontal => paned.width(),
                         _ => paned.height(),
@@ -6105,30 +6145,38 @@ impl Backend for GtkBackend {
                     }
                     let start_min = paned
                         .start_child()
-                        .map(|child| {
-                            if paned.orientation() == gtk::Orientation::Horizontal {
-                                child.width_request()
-                            } else {
-                                child.height_request()
-                            }
-                        })
-                        .unwrap_or(0)
-                        .max(0);
-                    paned.set_position(
-                        split_position(ratio, extent)
-                            .max(start_min)
-                            .min(extent.saturating_sub(1)),
+                        .map(|child| paned_child_request(paned, &child))
+                        .unwrap_or(0);
+                    let end_min = paned
+                        .end_child()
+                        .map(|child| paned_child_request(paned, &child))
+                        .unwrap_or(0);
+                    let desired = clamp_split_position(
+                        split_position(ratio, extent),
+                        extent,
+                        start_min,
+                        end_min,
                     );
-                    gtk::glib::ControlFlow::Break
+                    if paned.position() != desired {
+                        tick_applying.set(true);
+                        paned.set_position(desired);
+                        tick_applying.set(false);
+                    }
+                    gtk::glib::ControlFlow::Continue
                 });
                 let widget_id = spec.id;
                 let split_events = Rc::clone(&events);
+                let notify_dragged = Rc::clone(&user_dragged);
+                let notify_applying = Rc::clone(&applying);
                 paned.connect_position_notify(move |paned| {
                     let extent = match paned.orientation() {
                         gtk::Orientation::Horizontal => paned.width(),
                         _ => paned.height(),
                     };
                     if extent > 0 {
+                        if !notify_applying.get() {
+                            notify_dragged.set(true);
+                        }
                         split_events
                             .borrow_mut()
                             .push_back(UiEvent::SplitPaneMoved {
@@ -15326,6 +15374,73 @@ mod tests {
         assert_eq!(split_position(100, 860), 860);
         assert_eq!(split_position(50, 1), 0);
         assert_eq!(split_position(100, 1_000_000), 1_000_000);
+    }
+
+    #[cfg(feature = "widgets-containers")]
+    #[test]
+    fn clamp_split_position_keeps_both_child_minimums() {
+        // 72% of 870 is 626, which would leave the end pane only 244 px; the
+        // inspector minimum of 260 must win, without pinning the sash to the
+        // far edge.
+        assert_eq!(clamp_split_position(626, 870, 0, 260), 610);
+        assert_eq!(clamp_split_position(869, 870, 0, 260), 610);
+        assert_eq!(clamp_split_position(0, 870, 500, 260), 500);
+        assert_eq!(clamp_split_position(2000, 870, 0, 260), 610);
+        assert_eq!(clamp_split_position(72, 100, 0, 0), 72);
+        assert_eq!(clamp_split_position(0, 0, 10, 10), 0);
+    }
+
+    /// A start-child minimum almost as wide as the first allocation must not
+    /// leave the end pane collapsed after the window settles at its real size.
+    #[cfg(feature = "widgets-containers")]
+    #[test]
+    fn split_pane_end_pane_stays_open_after_a_late_resize() {
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Split"));
+        backend.set_size(window, 200, 320).unwrap();
+        let mut spec = WidgetSpec::new(WidgetId(71), WidgetKind::SplitPane);
+        spec.split_ratio = Some(72);
+        backend.create_widget(&spec).unwrap();
+        let split = spec.id;
+        backend.set_size(split, 200, 320).unwrap();
+        let first = create(&mut backend, 72, WidgetKind::Label, Some("Left"));
+        let second = create(&mut backend, 73, WidgetKind::Label, Some("Inspector"));
+        backend.set_min_size(second, 260, 0).unwrap();
+        backend.add_child(window, split).unwrap();
+        backend.add_child(split, first).unwrap();
+        backend.add_child(split, second).unwrap();
+        backend.show(window).unwrap();
+        let _ = pump_until(&mut backend, |backend| {
+            matches!(
+                backend.widgets.get(&split),
+                Some(NativeWidget::SplitPane(paned)) if paned.width() > 0
+            )
+        });
+        backend.set_size(window, 900, 320).unwrap();
+        backend.set_size(split, 900, 320).unwrap();
+        let landed = pump_until(&mut backend, |backend| {
+            matches!(
+                backend.widgets.get(&split),
+                Some(NativeWidget::SplitPane(paned))
+                    if paned.width() >= 800
+                        && paned.position() <= paned.width() - 260
+                        && paned.position() >= paned.width() / 2
+            )
+        });
+        let NativeWidget::SplitPane(paned) = backend.widgets.get(&split).unwrap() else {
+            panic!()
+        };
+        assert!(
+            landed,
+            "the end pane stays at least 260 px after resize (width {}, position {})",
+            paned.width(),
+            paned.position()
+        );
+        assert!(
+            paned.width() - paned.position() >= 250,
+            "inspector width {} is collapsed",
+            paned.width() - paned.position()
+        );
     }
 
     /// B-546: `split_ratio` is the portable 0..=100 percentage. The GTK lane
