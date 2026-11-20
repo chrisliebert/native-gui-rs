@@ -337,19 +337,16 @@ fn column_node<'a>(col: Column, theme: &Theme, widgets: &'a mut ColumnWidgets) -
         .gap(spacing.sm as f32, spacing.sm as f32);
     action_row.children.push(
         Node::new(WidgetKind::Button)
-            .text("←")
             .icon(IconRole::NavigateBack)
             .bind_id(&mut widgets.move_left),
     );
     action_row.children.push(
         Node::new(WidgetKind::Button)
-            .text("→")
             .icon(IconRole::NavigateForward)
             .bind_id(&mut widgets.move_right),
     );
     action_row.children.push(
         Node::new(WidgetKind::Button)
-            .text("✕")
             .icon(IconRole::Delete)
             .bind_id(&mut widgets.delete),
     );
@@ -595,6 +592,11 @@ impl TodoBoard {
                 ),
             )?;
             ui.set_tooltip(column_widgets.delete, "Delete the selected task")?;
+            // The buttons show only their stock icon; an arrow glyph next to
+            // the arrow icon read as a doubled label. Screen readers get a name.
+            ui.set_accessible_name(column_widgets.move_left, "Move left")?;
+            ui.set_accessible_name(column_widgets.move_right, "Move right")?;
+            ui.set_accessible_name(column_widgets.delete, "Delete task")?;
         }
         ui.set_tooltip(widgets.input, "Type a task, then press Enter")?;
         ui.set_tooltip(widgets.add_button, "Add the task from the input")?;

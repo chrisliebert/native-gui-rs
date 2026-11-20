@@ -108,7 +108,7 @@ use windows::Win32::UI::Controls::Dialogs::{
 use windows::Win32::UI::Controls::{
     ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
     BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
-    BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
+    BUTTON_IMAGELIST_ALIGN_CENTER, BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
     HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR,
     NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED,
     ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN,
@@ -1393,6 +1393,11 @@ pub struct Win32Backend {
     /// Every container that asked to scroll on any axis; a vertical-only
     /// container nested inside one keeps the shared layout.
     scroll_requests: HashSet<WidgetId>,
+    /// The size the shared layout last gave each widget through
+    /// `set_layout_size`. A container whose children are all in here is left
+    /// to that layout, and the native pass plans these children at this size
+    /// instead of their natural size (B-1567).
+    core_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
     container_paddings: HashMap<WidgetId, i32>,
@@ -1705,6 +1710,7 @@ impl Win32Backend {
                 container_gaps: HashMap::new(),
                 container_scrolls: HashMap::new(),
                 scroll_requests: HashSet::new(),
+                core_sizes: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
                 split_last_positions: HashMap::new(),
@@ -2600,7 +2606,7 @@ impl Win32Backend {
             if self.hidden_widgets.contains(&child_id) {
                 continue;
             }
-            let child_box = inner_available.map(|(w, h)| (w, h));
+            let child_box = inner_available;
             let (mut width, mut height) = self.preferred_size_constrained(child_id, child_box)?;
             if parent_kind != Some(WidgetKind::Window) {
                 if let Some(&(flex_w, flex_h)) = self.flex_sizes.get(&child_id) {
@@ -2623,6 +2629,28 @@ impl Win32Backend {
                 .explicit_sizes
                 .get(&child_id)
                 .is_some_and(|&(w, h)| w > 0 && h > 0);
+            // A container or image the shared layout has sized is planned at
+            // that size: its native measure (content extent, bitmap size) is
+            // not what the layout asked for, and the core only resends sizes
+            // that changed, so the example browser's header column stayed
+            // ~450 px tall after a pass at the window's initial size (B-1567).
+            // A label takes the core's height only: its natural Win32 height
+            // carries extra leading, which pushed the example browser's
+            // subtitle below its 60 px header column. Other controls keep
+            // their natural size; examples that place them by position rely
+            // on it (gui_taborder's fields, which the core stretches across
+            // the window). A window's direct children keep the native
+            // content measure, like flex sizes below.
+            if !explicit_size && parent_kind != Some(WidgetKind::Window) {
+                if let Some(&(core_width, core_height)) = self.core_sizes.get(&child_id) {
+                    if Self::is_layout_container(widget.kind) || widget.kind == WidgetKind::Image {
+                        width = core_width;
+                        height = core_height;
+                    } else if widget.kind == WidgetKind::Label {
+                        height = core_height;
+                    }
+                }
+            }
             let anchored = self
                 .explicit_positions
                 .get(&child_id)
@@ -3142,6 +3170,66 @@ impl Win32Backend {
     /// rects, then lays out nested containers inside the sizes they were just
     /// given. Anchored children keep their explicit positions and sizes.
     fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
+        // The shared layout already sized every child of this row: the
+        // native pass does not stretch row children on the cross axis, so it
+        // squeezed them and the shared layout, seeing no change in its own
+        // numbers, never restored them (the example browser's cards stayed
+        // ~260 px tall, B-1567). Only rows of containers are left alone:
+        // columns and rows of leaves keep the native pass, which is what grows
+        // flex children on resize (the calculator's history, the photo
+        // gallery's tile rows, the markdown editor's body). A split pane
+        // always keeps the native pass: it owns its divider position, which
+        // the shared layout cannot see (the photo gallery lost its 72% split
+        // and fell to two tile columns).
+        #[cfg(feature = "widgets-containers")]
+        let split_pane = self
+            .widgets
+            .get(&parent_id)
+            .is_some_and(|widget| widget.kind == WidgetKind::SplitPane);
+        #[cfg(not(feature = "widgets-containers"))]
+        let split_pane = false;
+        if !split_pane
+            && !self.container_scrolls.contains_key(&parent_id)
+            && self.container_directions.get(&parent_id).copied()
+                == Some(ContainerDirection::Horizontal)
+        {
+            let children: Vec<WidgetId> = self
+                .widget_parents
+                .iter()
+                .filter(|(_, parent)| **parent == parent_id)
+                .map(|(child, _)| *child)
+                .collect();
+            if !children.is_empty()
+                && children.iter().all(|child| {
+                    self.hidden_widgets.contains(child)
+                        || (self.core_sizes.contains_key(child)
+                            && self
+                                .widgets
+                                .get(child)
+                                .is_some_and(|widget| Self::is_layout_container(widget.kind)))
+                })
+            {
+                // The row itself is left alone, but a split pane in it still
+                // places its two panes by its divider ratio, which only the
+                // native pass knows (the photo gallery's 72% split fell back
+                // to the core's even widths and showed two tile columns).
+                // Other containers keep the shared layout's placement.
+                #[cfg(feature = "widgets-containers")]
+                for child in children {
+                    if !self.hidden_widgets.contains(&child)
+                        && self
+                            .widgets
+                            .get(&child)
+                            .is_some_and(|widget| widget.kind == WidgetKind::SplitPane)
+                    {
+                        self.reflow_children(child)?;
+                    }
+                }
+                #[cfg(not(feature = "widgets-containers"))]
+                let _ = children;
+                return Ok(());
+            }
+        }
         let Some(parent) = self.widgets.get(&parent_id) else {
             return Err(GuiError::WidgetNotFound(parent_id.0));
         };
@@ -5865,14 +5953,19 @@ fn uia_offers_pattern(role: AccessibleRole, pattern: UIA_PATTERN_ID) -> bool {
 
 /// The null-interface answer UIA documents for "no element in this
 /// direction" (and for optional out-parameters with nothing to return):
-/// success with a null out-parameter. The wrapper around the null pointer is
-/// moved straight into the caller's out-parameter by the generated vtable
-/// shim and is never dereferenced or dropped, so `Release` cannot run on it.
+/// `S_OK` with a null out-parameter.
+///
+/// `Error::empty()` carries `S_OK`, so the generated vtable shim returns
+/// success without writing the out-parameter, which UIA initializes to null
+/// before the call. This used to be `Ok(T::from_raw(null))`, but interface
+/// wrappers are non-null by construction, so that value was undefined
+/// behaviour: the optimizer treated every "nothing here" path as
+/// unreachable and dropped the null check in front of it. On Windows ARM64
+/// with an active UIA client that turned `Navigate(FirstChild)` on a plain
+/// window into a read through a null `GWLP_USERDATA` pointer (access
+/// violation a few hundred milliseconds after the window appeared).
 fn uia_null_interface<T: Interface>() -> windows::core::Result<T> {
-    Ok(
-        // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
-        unsafe { T::from_raw(core::ptr::null_mut()) },
-    )
+    Err(windows::core::Error::empty())
 }
 
 /// Runtime id of a fragment (DEFENSE-007b): the `UiaAppendRuntimeId` marker
@@ -9866,6 +9959,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             self.explicit_sizes.remove(&widget_id);
         }
         self.flex_sizes.remove(&widget_id);
+        self.core_sizes.remove(&widget_id);
         #[cfg(feature = "widgets-containers")]
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
@@ -9882,12 +9976,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
         expand_width: bool,
         expand_height: bool,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
+        if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
+        }
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
         if width <= 0 && height <= 0 {
             return Ok(());
         }
@@ -9973,6 +10070,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
         } else {
             self.flex_sizes.remove(&widget_id);
         }
+        let resized_container = widget.kind != WidgetKind::Window
+            && Self::is_layout_container(widget.kind)
+            && self
+                .core_sizes
+                .get(&widget_id)
+                .is_some_and(|&previous| previous != (applied_width, applied_height));
+        if widget.kind != WidgetKind::Window {
+            self.core_sizes
+                .insert(widget_id, (applied_width, applied_height));
+        }
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
@@ -10007,7 +10114,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
         // The shared layout leaves a scrolling container's children to the
         // native flow, so place them whenever the viewport changes size.
-        if self.container_scrolls.contains_key(&widget_id) {
+        // Other containers re-plan their children too when the core gives
+        // them a new size: a child whose own size did not change is not
+        // resent, so it kept the clamp from the container's earlier, smaller
+        // box (the example browser's status label at 7 px, B-1567).
+        if self.container_scrolls.contains_key(&widget_id) || resized_container {
             self.reflow_children(widget_id)?;
         }
 
@@ -11239,7 +11350,13 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                             right: 2,
                             bottom: 0,
                         },
-                        uAlign: BUTTON_IMAGELIST_ALIGN_LEFT,
+                        // Icon-only buttons (todo_board's move/delete) drew
+                        // their icon against the left edge; centre it there.
+                        uAlign: if window_text(hwnd).is_empty() {
+                            BUTTON_IMAGELIST_ALIGN_CENTER
+                        } else {
+                            BUTTON_IMAGELIST_ALIGN_LEFT
+                        },
                     };
                     let answer = SendMessageW(
                         hwnd,
@@ -13229,10 +13346,38 @@ unsafe fn load_shell_stock_icon(
                     let raster = icon_to_rgba_drawn(large, source_extent);
                     let _ = DestroyIcon(large);
                     if let Ok((w, h, pixels)) = raster {
-                        if !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
+                        // An extraction that draws nothing is all transparent;
+                        // written to a BMP it showed as a black square.
+                        let visible = pixels.chunks_exact(4).any(|px| px[3] > 0);
+                        if visible && !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
                             from_file = Some(resample_rgba(w, h, &pixels, extent));
                             break;
                         }
+                    }
+                }
+            }
+        }
+        if from_file.is_none() && stock_id == SIID_SETTINGS {
+            // Windows 11 no longer ships the SIID_SETTINGS artwork
+            // (imageres.dll,-121 extracts nothing and the image-list copy is a
+            // black square, B-1568); shell32.dll keeps a gear at -16826.
+            let extent = size.pixels();
+            let mut gear = HICON::default();
+            let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
+                w!("shell32.dll"),
+                -16826,
+                0,
+                Some(&mut gear),
+                None,
+                extent & 0xFFFF,
+            );
+            if extracted.is_ok() && !gear.0.is_null() {
+                let raster = icon_to_rgba_drawn(gear, extent);
+                let _ = DestroyIcon(gear);
+                if let Ok((w, h, pixels)) = raster {
+                    let visible = pixels.chunks_exact(4).any(|px| px[3] > 0);
+                    if visible && !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
+                        from_file = Some(resample_rgba(w, h, &pixels, extent));
                     }
                 }
             }
@@ -15535,6 +15680,17 @@ impl Win32Backend {
                         );
                         if !header.0.is_null() {
                             apply_control_window_theme(header, is_dark);
+                            // Report-mode lists (the example browser) kept a
+                            // light header in dark mode; paint it like the
+                            // multi-select header (B-1567).
+                            dark::apply_list_header(
+                                hwnd,
+                                header,
+                                is_dark,
+                                colorref(theme.colors.text),
+                                colorref(theme.colors.surface),
+                                colorref(theme.colors.border),
+                            );
                         }
                         let surface = colorref(theme.colors.surface);
                         let text = colorref(theme.colors.text);
@@ -22827,6 +22983,92 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
         eprintln!("progress probe: pos={pos} high={high} rect={rect:?}");
         assert_eq!((pos, high), (80, 100));
         assert!(rect.right > 100 && rect.bottom > 4, "bar has no room: {rect:?}");
+    }
+
+    /// B-1567 runtime evidence: the example browser's header row and status
+    /// bar were first laid out at the window's initial size, and when the
+    /// shared layout then grew them it did not resend the unchanged child
+    /// sizes, so the status label stayed 1 px tall and the header column
+    /// ~450 px tall. A container the core resizes re-plans its children, and
+    /// a core-sized container keeps the core's size in the native plan.
+    #[test]
+    fn core_resized_rows_replan_their_children() {
+        use native_gui_core::declarative::{Container, DeclarativeUi, Label, Window};
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiRowReplanProbe").expect("backend");
+        let mut ui = Ui::new(backend);
+        let mut window = WidgetId(0);
+        let mut header = WidgetId(0);
+        let mut header_column = WidgetId(0);
+        let mut status_row = WidgetId(0);
+        let mut status = WidgetId(0);
+        let mut tree = Window::new("Probe")
+            .size(1220.0, 800.0)
+            .bind_id(&mut window)
+            .child(
+                Container::vertical()
+                    .percent_size(1.0, 1.0)
+                    .child(
+                        Container::horizontal()
+                            .size(1220.0, 88.0)
+                            .padding(14.0)
+                            .gap(14.0, 0.0)
+                            .bind_id(&mut header)
+                            .child(
+                                Container::vertical()
+                                    .size(720.0, 60.0)
+                                    .bind_id(&mut header_column)
+                                    .child(Label::new("Title").size(720.0, 32.0))
+                                    .child(Label::new("Subtitle").size(720.0, 26.0)),
+                            )
+                            .child(Label::new("Badge").size(190.0, 34.0)),
+                    )
+                    .child(Container::horizontal().size(1220.0, 676.0).flex_grow(1.0))
+                    .child(
+                        Container::horizontal()
+                            .size(1220.0, 36.0)
+                            .padding(6.0)
+                            .bind_id(&mut status_row)
+                            .child(
+                                Label::new("Select an example to read about it.")
+                                    .size(1196.0, 26.0)
+                                    .flex_grow(1.0)
+                                    .bind_id(&mut status),
+                            ),
+                    ),
+            );
+        ui.render(&mut tree).expect("render");
+        for (container, padding, gap) in [(header, 14, 14), (status_row, 6, 0)] {
+            ui.set_container_padding(container, padding).expect("padding");
+            ui.set_container_gap(container, gap).expect("gap");
+        }
+        // First pass at a smaller size, then the real one, as a window that
+        // is shown before its first resize goes through.
+        ui.compute_layout(window, 640.0, 480.0).expect("small layout");
+        ui.set_size(window, 1220, 800).expect("size");
+        ui.compute_layout(window, 1220.0, 800.0).expect("layout");
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+
+        let client = |id: WidgetId| {
+            let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: live HWND, local RECT.
+            unsafe {
+                let _ = GetClientRect(hwnd, &mut rect);
+            }
+            (rect.right - rect.left, rect.bottom - rect.top)
+        };
+        let (_, status_height) = client(status);
+        assert!(
+            status_height >= 20,
+            "the status label keeps a full text line: {status_height} px"
+        );
+        let (_, column_height) = client(header_column);
+        assert!(
+            column_height <= 60,
+            "the header column stays inside its 88 px row: {column_height} px"
+        );
     }
 
     /// auto-sized anchored leaf (the folder tree) must stay inside the box

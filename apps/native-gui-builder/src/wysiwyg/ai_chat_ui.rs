@@ -99,6 +99,10 @@ impl AssistantUi {
         // A proxy command wakes the platform event loop. This unattached label
         // is not presentation state: the UI thread owns all streamed content.
         let wake_target = ui.create(WidgetKind::Label, None)?;
+        // Win32 creates an unattached label as a 640x480 child of the window;
+        // once labels paint an opaque background it blanked the editor's left
+        // column and canvas (B-1566). Keep it hidden: set_text still wakes.
+        ui.hide(wake_target)?;
         let proxy = ui.task_proxy();
         let wake = Arc::new(move || {
             let _ = proxy.set_text(wake_target, "");

@@ -1,3 +1,9 @@
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/MANIFEST:EMBED", "-C", "link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"]
 
+# Same Common Controls v6 manifest for Windows on ARM64:
+# without it ARM64 builds load comctl32 v5, so native controls draw in the
+# classic style and anything importing TaskDialogIndirect (Tauri via muda)
+# fails to start with "entry point not found".
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/MANIFEST:EMBED", "-C", "link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"]
