@@ -323,6 +323,8 @@ pub struct WebBackend {
     window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
     closures: HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
     list_items: HashMap<WidgetId, Vec<String>>,
+    /// Last `scroll_to_row` index for list widgets (DX-009 / B-1620).
+    list_scroll_anchors: HashMap<WidgetId, usize>,
     tab_items: HashMap<WidgetId, Vec<String>>,
     selected_indices: HashMap<WidgetId, usize>,
     multi_selected_indices: HashMap<WidgetId, Vec<usize>>,
@@ -411,6 +413,7 @@ impl WebBackend {
             window_bodies: HashMap::new(),
             closures: HashMap::new(),
             list_items: HashMap::new(),
+            list_scroll_anchors: HashMap::new(),
             tab_items: HashMap::new(),
             selected_indices: HashMap::new(),
             multi_selected_indices: HashMap::new(),
@@ -1489,10 +1492,16 @@ impl WebBackend {
                     ctx.set_fill_style_str(&format!("rgb({}, {}, {})", color.r, color.g, color.b));
                     ctx.set_font(&format!("{}px sans-serif", size));
                     // `pos` is the text box's top-left, as on Win32, Cocoa
-                    // and the TUI; the canvas default is the alphabetic
-                    // baseline.
-                    ctx.set_text_baseline("top");
-                    let _ = ctx.fill_text(text, pos.0 as f64, pos.1 as f64);
+                    // and the TUI. Canvas `textBaseline = "top"` uses the em
+                    // square, whose extra leading sat the glyphs too low in
+                    // the WYSIWYG Welcome/Continue boxes (B-1639). Draw from
+                    // the alphabetic baseline, offset by the tight ink ascent,
+                    // so the visible letters start at `pos.y`.
+                    ctx.set_text_baseline("alphabetic");
+                    // Same 0.8 em fallback GTK uses when font extents are
+                    // unavailable; avoids the extra leading of baseline "top".
+                    let ascent = *size as f64 * 0.8;
+                    let _ = ctx.fill_text(text, pos.0 as f64, pos.1 as f64 + ascent);
                 }
                 CanvasPrimitive::Image { .. } => {}
             }
@@ -1519,65 +1528,16 @@ impl WebBackend {
         ctx.set_fill_style_str("#ffffff");
         ctx.fill_rect(0.0, 0.0, width, height);
 
-        let vertices = [
-            [-1.0, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ];
-
-        let yaw = 0.65_f64;
-        let pitch = -0.45_f64;
-        let (sy, cy) = yaw.sin_cos();
-        let (sx, cx) = pitch.sin_cos();
-
-        let transformed: Vec<[f64; 3]> = vertices
-            .iter()
-            .map(|v| {
-                let x1 = v[0] * cy + v[2] * sy;
-                let z1 = -v[0] * sy + v[2] * cy;
-                let y2 = v[1] * cx - z1 * sx;
-                let z2 = v[1] * sx + z1 * cx;
-                [x1, y2, z2]
-            })
-            .collect();
-
-        let projected: Vec<(f64, f64)> = transformed
-            .iter()
-            .map(|v| {
-                let depth = v[2] + 4.0;
-                let scale = (width.min(height) * 0.28) / depth;
-                (width * 0.5 + v[0] * scale, height * 0.52 - v[1] * scale)
-            })
-            .collect();
-
-        let mut faces = vec![
-            ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
-            ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
-            ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
-            ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
-            ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
-            ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
-        ];
-
-        faces.sort_by(|(a, _), (b, _)| {
-            let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
-            let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
-            az.partial_cmp(&bz).unwrap_or(std::cmp::Ordering::Equal)
-        });
-
-        for (face, (r, g, b)) in faces {
+        // Shared far-to-near painter (B-1622). Keep this on
+        // `native_gui_core::project_demo_cube` so the Web, Win32, and GTK
+        // fallback cubes stay aligned.
+        for face in native_gui_core::project_demo_cube(width, height) {
+            let (r, g, b) = face.color;
             ctx.set_fill_style_str(&format!("rgb({r}, {g}, {b})"));
             ctx.begin_path();
-            let (x0, y0) = projected[face[0]];
-            ctx.move_to(x0, y0);
-            for index in &face[1..] {
-                let (x, y) = projected[*index];
-                ctx.line_to(x, y);
+            ctx.move_to(face.points[0][0], face.points[0][1]);
+            for point in &face.points[1..] {
+                ctx.line_to(point[0], point[1]);
             }
             ctx.close_path();
             ctx.fill();
@@ -1749,6 +1709,63 @@ impl TextMeasure for WebBackend {
             available_space,
         )))
     }
+}
+
+
+#[cfg(target_arch = "wasm32")]
+fn apply_list_scroll_top_now(el: &web_sys::HtmlElement, index: usize) {
+    if index == 0 {
+        el.set_scroll_top(0);
+        return;
+    }
+    if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+        if let Some(node) = select.options().item(index as u32) {
+            if let Ok(opt) = node.dyn_into::<web_sys::HtmlElement>() {
+                el.set_scroll_top(opt.offset_top());
+                return;
+            }
+        }
+    }
+    el.set_scroll_top(0);
+}
+
+/// `set_selected_index` and the first layout can snap a `<select size>` to the
+/// selected option. Re-apply after this frame and the next so `scroll_to_row`
+/// sticks once the list has a viewport (B-1620).
+#[cfg(target_arch = "wasm32")]
+fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
+    apply_list_scroll_top_now(el, index);
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let el_frame = el.clone();
+    let first = Closure::once(move || {
+        apply_list_scroll_top_now(&el_frame, index);
+        if let Some(window) = web_sys::window() {
+            let el_next = el_frame.clone();
+            let second = Closure::once(move || {
+                apply_list_scroll_top_now(&el_next, index);
+            });
+            let _ = window.request_animation_frame(second.as_ref().unchecked_ref());
+            second.forget();
+        }
+    });
+    let _ = window.request_animation_frame(first.as_ref().unchecked_ref());
+    first.forget();
+}
+
+#[cfg(target_arch = "wasm32")]
+fn list_visible_anchor_index(el: &web_sys::HtmlElement) -> usize {
+    let top = el.scroll_top().max(0);
+    if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+        if let Some(node) = select.options().item(0) {
+            if let Ok(opt) = node.dyn_into::<web_sys::HtmlElement>() {
+                let height = opt.offset_height().max(1);
+                return (top / height) as usize;
+            }
+        }
+    }
+    0
 }
 
 impl Backend for WebBackend {
@@ -3484,13 +3501,15 @@ impl Backend for WebBackend {
             }
             #[cfg(feature = "widgets-media")]
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Image) {
-                let min_h = style.get_property_value("min-height").unwrap_or_default();
-                if !min_h.is_empty() && min_h != "160px" {
-                    let _ = style.set_property("min-width", &format!("{}px", width));
-                    let _ = style.set_property("min-height", &format!("{}px", height));
-                    let _ = style.set_property("max-width", &format!("{}px", width));
-                    let _ = style.set_property("max-height", &format!("{}px", height));
-                }
+                // Unsized images start at a 160 px min-height placeholder.
+                // An explicit set_size must win, or a 32 px stock-art preview
+                // stretches into a tall empty well.
+                let _ = style.set_property("min-width", &format!("{}px", width));
+                let _ = style.set_property("min-height", &format!("{}px", height));
+                let _ = style.set_property("max-width", &format!("{}px", width));
+                let _ = style.set_property("max-height", &format!("{}px", height));
+                let _ = style.remove_property("background");
+                let _ = style.remove_property("border");
             }
             #[cfg(target_arch = "wasm32")]
             if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
@@ -3544,6 +3563,14 @@ impl Backend for WebBackend {
         let entry = self.layout_bounds.entry(widget_id).or_insert((0, 0, 0, 0));
         entry.2 = width;
         entry.3 = height;
+        // scroll_to_row may have run before this list had a viewport; re-apply
+        // the stored anchor now that Set size has taken effect.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(&index) = self.list_scroll_anchors.get(&widget_id) {
+            if let Some(el) = self.elements.get(&widget_id) {
+                apply_list_scroll_top(el, index);
+            }
+        }
         Ok(())
     }
 
@@ -4132,6 +4159,59 @@ impl Backend for WebBackend {
         }
         self.list_items.insert(widget_id, items.to_vec());
         Ok(())
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let _ = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::VisibleAnchor.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("scroll_to_row"));
+            }
+        } else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.list_scroll_anchors.insert(widget_id, index);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = self.elements.get(&widget_id) {
+            apply_list_scroll_top(el, index);
+        }
+        Ok(())
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::VisibleAnchor.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("visible_anchor"));
+            }
+        } else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            return Ok(Some(list_visible_anchor_index(el)));
+        }
+        Ok(self.list_scroll_anchors.get(&widget_id).copied())
+    }
+
+    fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::VisibleAnchor.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("visible_anchor"));
+            }
+        } else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            let client = el.client_height();
+            let scroll = el.scroll_height();
+            return Ok(el.scroll_top() + client >= scroll - 1);
+        }
+        let items = self.list_items.get(&widget_id).map(Vec::len).unwrap_or(0);
+        let anchor = self.list_scroll_anchors.get(&widget_id).copied().unwrap_or(0);
+        Ok(items == 0 || anchor + 1 >= items)
     }
 
     fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
@@ -5862,6 +5942,12 @@ mod tests {
             Some(&["Item 1".to_string(), "Item 2".to_string()][..])
         );
         backend.set_selected_indices(list_id, &[0, 1]).unwrap();
+        backend.scroll_to_row(list_id, 0).unwrap();
+        assert_eq!(
+            backend.visible_anchor_index(list_id).unwrap(),
+            Some(0),
+            "scroll_to_row records the list's top row on the web backend"
+        );
 
         // 8. SplitPane container direction
         #[cfg(feature = "widgets-containers")]

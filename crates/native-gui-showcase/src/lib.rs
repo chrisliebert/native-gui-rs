@@ -39,6 +39,7 @@ use native_gui_core::{
 use native_gui_core::TreeItem;
 #[cfg(feature = "widgets-media")]
 use native_gui_core::ImageFit;
+use native_gui_core::artprov::{render_stock_icon, IconSize};
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect, CanvasScene};
 
@@ -923,7 +924,13 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(entries, 400, 210)?;
     ui.set_flex_grow(entries, 1.0)?;
     #[cfg(feature = "widgets-data")]
-    ui.set_selected_index(entries, 15)?;
+    {
+        ui.set_selected_index(entries, 15)?;
+        // set_selected_index would otherwise scroll Button into view and
+        // hide Window at the top of the catalog (B-1620).
+        let _ = ui.scroll_to_row(entries, 0);
+        let _ = ui.scroll_to_row(categories, 0);
+    }
 
     let inspector = column(ui, body)?;
     ui.set_min_size(inspector, 200, 180)?;
@@ -1898,12 +1905,16 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 76, 30)?;
     }
-    let path = text_input(ui, toolbar, Some("/home/demo"))?;
-    ui.set_min_size(path, 300, 30)?;
-    ui.set_flex_grow(path, 0.8)?;
-    let filter = text_input(ui, toolbar, Some("Filter…"))?;
+    // Path + filter sit under the toolbar so the path is readable at the
+    // default size on Web and TUI as well as the desktop lanes (B-1623).
+    let path_row = row(ui, root)?;
+    ui.set_min_size(path_row, 0, 32)?;
+    ui.set_container_gap(path_row, 6)?;
+    let path = text_input(ui, path_row, Some("/home/demo"))?;
+    ui.set_min_size(path, 240, 30)?;
+    ui.set_flex_grow(path, 1.0)?;
+    let filter = text_input(ui, path_row, Some("Filter…"))?;
     ui.set_min_size(filter, 120, 30)?;
-    ui.set_flex_grow(filter, 0.2)?;
 
     let crumbs = row(ui, root)?;
     ui.set_min_size(crumbs, 0, 28)?;
@@ -2000,7 +2011,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_http_inspector").unwrap(),
-        Some((880, 820)),
+        Some((880, 780)),
     )?;
     ui.set_flex_grow(root, 1.0)?;
     let bar = row(ui, root)?;
@@ -3507,8 +3518,10 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             stroke: None,
             stroke_width: 0,
         });
+        // pos is the top-left of the text. Centre "Welcome" in the 48 px
+        // band (y=56..104) and "Continue" in the 40 px button (y=136..176).
         scene.primitives.push(CanvasPrimitive::Text {
-            pos: (72, 86),
+            pos: (72, 69),
             text: "Welcome".to_owned(),
             color: Color::rgb(20, 40, 90),
             size: 22,
@@ -3525,7 +3538,7 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             stroke_width: 0,
         });
         scene.primitives.push(CanvasPrimitive::Text {
-            pos: (104, 162),
+            pos: (104, 148),
             text: "Continue".to_owned(),
             color: Color::rgb(255, 255, 255),
             size: 16,
@@ -3715,8 +3728,56 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_artprov` — the stock-art provider demo. The Web lane has no OS
 /// stock-art provider, so the preview rows name each role instead of drawing
 /// an imitation of the native raster.
+
+fn artprov_role_label(role: IconRole) -> &'static str {
+    match role {
+        IconRole::New => "New",
+        IconRole::Open => "Open",
+        IconRole::Save => "Save",
+        IconRole::Close => "Close",
+        IconRole::Delete => "Delete",
+        IconRole::Copy => "Copy",
+        IconRole::Paste => "Paste",
+        IconRole::Undo => "Undo",
+        IconRole::Redo => "Redo",
+        IconRole::Refresh => "Refresh",
+        IconRole::Search => "Search",
+        IconRole::Preferences => "Preferences",
+        IconRole::Home => "Home",
+        IconRole::Folder => "Folder",
+        IconRole::File => "File",
+        IconRole::Information => "Information",
+        IconRole::Warning => "Warning",
+        IconRole::Error => "Error",
+        IconRole::Question => "Question",
+        IconRole::Help => "Help",
+        IconRole::Play => "Play",
+        IconRole::Stop => "Stop",
+        IconRole::NavigateBack => "Navigate back",
+        IconRole::NavigateForward => "Navigate forward",
+        IconRole::NavigateUp => "Navigate up",
+        IconRole::Application => "Application",
+        IconRole::FormatBold => "Bold",
+        IconRole::FormatItalic => "Italic",
+        IconRole::FormatStrikethrough => "Strikethrough",
+        IconRole::FormatCode => "Code",
+        IconRole::FormatHeading => "Heading",
+        IconRole::ListBulleted => "Bulleted list",
+        IconRole::ListNumbered => "Numbered list",
+        IconRole::ListTask => "Task list",
+        IconRole::Quote => "Quote",
+        IconRole::InsertLink => "Insert link",
+        IconRole::InsertImage => "Insert image",
+        IconRole::InsertTable => "Insert table",
+        IconRole::InsertRule => "Insert rule",
+        IconRole::ThemeToggle => "Theme toggle",
+    }
+}
+
 fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 880)))?;
+    // 740 px tall so the window, including the status line, fits in the
+    // 1280x800 Web capture viewport (the previous 880 px frame was clipped).
+    let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 740)))?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
     let heading = child(
@@ -3771,20 +3832,48 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ];
     let grid = column(ui, root)?;
     ui.set_flex_grow(grid, 1.0)?;
-    ui.set_container_gap(grid, 4)?;
-    for chunk in roles.chunks(8).zip(glyphs.chunks(8)) {
-        let (names, icons) = chunk;
-        let line = row(ui, grid)?;
-        ui.set_container_gap(line, 8)?;
-        ui.set_min_size(line, 0, 48)?;
-        for (name, icon) in names.iter().zip(icons.iter()) {
-            let cell = column(ui, line)?;
-            ui.set_size(cell, 126, 48)?;
-            ui.set_container_gap(cell, 2)?;
-            let glyph = child(ui, cell, WidgetKind::Label, Some(icon))?;
-            ui.set_min_size(glyph, 24, 22)?;
-            let label = child(ui, cell, WidgetKind::Label, Some(name))?;
-            ui.set_min_size(label, 120, 18)?;
+    ui.set_container_gap(grid, 8)?;
+    let use_portable_rasters = lane_name(ui) == "Web";
+    if use_portable_rasters {
+        // Letter stand-ins looked like missing icons (N, O, S, …). The Web
+        // lane cannot read the BMP files the live example writes, so embed
+        // the portable provider's rasters as data URIs (B-1552 same trick).
+        let background = Color::rgb(255, 255, 255);
+        for chunk in IconRole::ALL.chunks(8) {
+            let line = row(ui, grid)?;
+            ui.set_container_gap(line, 8)?;
+            ui.set_min_size(line, 0, 58)?;
+            for role in chunk {
+                let name = artprov_role_label(*role);
+                let cell = column(ui, line)?;
+                ui.set_size(cell, 126, 58)?;
+                ui.set_container_gap(cell, 2)?;
+                let icon = render_stock_icon(*role, IconSize::Small, ThemeMode::Light, 2);
+                let source = format!(
+                    "data:image/bmp;base64,{}",
+                    base64_encode(&icon.to_bmp(background))
+                );
+                let image = image_widget(ui, cell, &source, 32, 32)?;
+                let _ = ui.set_accessible_name(image, name);
+                let label = child(ui, cell, WidgetKind::Label, Some(name))?;
+                ui.set_min_size(label, 120, 18)?;
+            }
+        }
+    } else {
+        for chunk in roles.chunks(8).zip(glyphs.chunks(8)) {
+            let (names, icons) = chunk;
+            let line = row(ui, grid)?;
+            ui.set_container_gap(line, 8)?;
+            ui.set_min_size(line, 0, 48)?;
+            for (name, icon) in names.iter().zip(icons.iter()) {
+                let cell = column(ui, line)?;
+                ui.set_size(cell, 126, 48)?;
+                ui.set_container_gap(cell, 2)?;
+                let glyph = child(ui, cell, WidgetKind::Label, Some(icon))?;
+                ui.set_min_size(glyph, 24, 22)?;
+                let label = child(ui, cell, WidgetKind::Label, Some(name))?;
+                ui.set_min_size(label, 120, 18)?;
+            }
         }
     }
 

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T02:27:13.986072+00:00",
+  "last_updated": "2026-11-20T03:34:15.615331+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -120,7 +120,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_artprov.png",
-          "size_bytes": 74747
+          "size_bytes": 87352
         },
         "tui": {
           "status": "captured",
@@ -241,7 +241,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_calendar_planner.png",
-          "size_bytes": 12377
+          "size_bytes": 12976
         },
         "macos": {
           "status": "captured",
@@ -275,7 +275,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_controls_lab.png",
-          "size_bytes": 26825
+          "size_bytes": 26833
         },
         "macos": {
           "status": "captured",
@@ -285,12 +285,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_controls_lab.png",
-          "size_bytes": 44738
+          "size_bytes": 55491
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_controls_lab.png",
-          "size_bytes": 65041
+          "size_bytes": 64977
         },
         "tui": {
           "status": "captured",
@@ -445,7 +445,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_drawing_board.png",
-          "size_bytes": 24057
+          "size_bytes": 24253
         },
         "macos": {
           "status": "captured",
@@ -547,7 +547,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_file_manager.png",
-          "size_bytes": 20965
+          "size_bytes": 21479
         },
         "macos": {
           "status": "captured",
@@ -557,12 +557,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_file_manager.png",
-          "size_bytes": 15147
+          "size_bytes": 45828
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_file_manager.png",
-          "size_bytes": 48636
+          "size_bytes": 48850
         },
         "tui": {
           "status": "captured",
@@ -591,7 +591,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_folder_watcher.png",
-          "size_bytes": 18574
+          "size_bytes": 22394
         },
         "web": {
           "status": "captured",
@@ -649,7 +649,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/demos/gui_gpu_paint.png",
-          "size_bytes": 11281
+          "size_bytes": 11396
         },
         "macos": {
           "status": "captured",
@@ -659,12 +659,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/demos/gui_gpu_paint.png",
-          "size_bytes": 13746
+          "size_bytes": 15324
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_gpu_paint.png",
-          "size_bytes": 20470
+          "size_bytes": 20972
         },
         "tui": {
           "status": "captured",
@@ -698,7 +698,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_http_inspector.png",
-          "size_bytes": 49578
+          "size_bytes": 50362
         },
         "tui": {
           "status": "captured",
@@ -902,7 +902,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_multi_select_dropdown.png",
-          "size_bytes": 36546
+          "size_bytes": 36899
         },
         "tui": {
           "status": "captured",
@@ -1023,7 +1023,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_preferences.png",
-          "size_bytes": 14111
+          "size_bytes": 13898
         },
         "macos": {
           "status": "captured",
@@ -1125,7 +1125,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_spin_control.png",
-          "size_bytes": 7974
+          "size_bytes": 7893
         },
         "macos": {
           "status": "captured",
@@ -1771,7 +1771,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_date_picker.png",
-          "size_bytes": 3682
+          "size_bytes": 3861
         },
         "macos": {
           "status": "captured",
@@ -2213,7 +2213,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_slider.png",
-          "size_bytes": 3141
+          "size_bytes": 2868
         },
         "macos": {
           "status": "captured",
@@ -2247,7 +2247,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_spin_box.png",
-          "size_bytes": 3196
+          "size_bytes": 3155
         },
         "macos": {
           "status": "captured",
@@ -2519,7 +2519,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 7863
+          "size_bytes": 7845
         },
         "macos": {
           "status": "unsupported",
@@ -2529,12 +2529,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 7448
+          "size_bytes": 7515
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 10878
+          "size_bytes": 11326
         },
         "tui": {
           "status": "captured",
@@ -2636,7 +2636,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 55217
+          "size_bytes": 55331
         },
         "tui": {
           "status": "captured",
