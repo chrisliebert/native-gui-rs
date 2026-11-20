@@ -165,8 +165,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
     DestroyIcon, DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect,
-    GetAncestor, GetIconInfo, GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow,
-    GA_ROOT,
+    GetIconInfo, GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow,
     GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW,
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
@@ -991,10 +990,6 @@ const WM_BRIDGED_NATIVE_DRAG_START: u32 = 0x8022;
 const WM_BRIDGED_NATIVE_DROP: u32 = 0x8023;
 /// CAP-009 native drag session cancelled (B-1518).
 const WM_BRIDGED_NATIVE_DRAG_CANCEL: u32 = 0x8024;
-/// Posted from a single-line edit's `WM_SIZE` so the field can be
-/// scrolled to the start *after* layout returns (SetFocus during `WM_SIZE`
-/// is ignored or re-enters layout; B-1623).
-const WM_BRIDGED_RESYNC_EDITS: u32 = 0x8025;
 
 const WM_SETREDRAW: u32 = 0x000B;
 const EM_EXGETSEL: u32 = 0x0434;
@@ -3569,24 +3564,7 @@ impl Win32Backend {
                 }
             }
         }
-        self.resync_all_unfocused_single_line_edits();
         Ok(())
-    }
-
-    fn resync_all_unfocused_single_line_edits(&self) {
-        #[cfg(feature = "widgets-text")]
-        {
-            let hwnds: Vec<HWND> = self
-                .widgets
-                .values()
-                .filter(|widget| widget.kind == WidgetKind::TextInput)
-                .map(|widget| widget.hwnd)
-                .collect();
-            for hwnd in hwnds {
-                // SAFETY: each hwnd is a live TextInput recorded in this backend.
-                unsafe { resync_unfocused_single_line_edit(hwnd) };
-            }
-        }
     }
 
     /// Returns true if a native drag source is registered for the widget (B-1518 verification).
@@ -9378,8 +9356,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // SAFETY: The target HWND is live on the UI thread; synchronous EM_SETSEL / EM_SCROLLCARET / WM_HSCROLL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             const EM_SCROLLCARET: u32 = 0x00B7;
-            const WM_HSCROLL: u32 = 0x0114;
-            const SB_LEFT: usize = 6;
             SendMessageW(
                 widget.hwnd,
                 EM_SETSEL,
@@ -10325,6 +10301,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
             let _ = self.layout_tab_pages(widget_id);
         }
         self.reflow_from(widget_id)?;
+        #[cfg(feature = "widgets-text")]
+        if self
+            .widgets
+            .get(&widget_id)
+            .is_some_and(|widget| widget.kind == WidgetKind::TextInput)
+        {
+            let hwnd = self.widgets[&widget_id].hwnd;
+            // SAFETY: hwnd is the live TextInput just resized by set_size, after reflow has returned.
+            unsafe { resync_unfocused_single_line_edit(hwnd) };
+        }
         Ok(())
     }
 
@@ -17665,11 +17651,6 @@ impl Win32Backend {
                 return None;
             }
 
-            if msg.message == WM_BRIDGED_RESYNC_EDITS {
-                self.resync_all_unfocused_single_line_edits();
-                return None;
-            }
-
             if msg.message == WM_BRIDGED_RESIZE {
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let width = msg.wParam.0 as i32;
@@ -19188,15 +19169,11 @@ unsafe extern "system" fn edit_subclass_proc(
         }
         const WM_SIZE: u32 = 0x0005;
         if msg == WM_SIZE {
-            let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
-            // Defer the focus-based scroll until after layout returns;
-            // SetFocus during WM_SIZE is ignored or re-enters layout (B-1623).
-            // SAFETY: GetAncestor reads the live window tree on the UI thread.
-            let root = GetAncestor(hwnd, GA_ROOT);
-            if !root.0.is_null() {
-                let _ = PostMessageW(Some(root), WM_BRIDGED_RESYNC_EDITS, WPARAM(0), LPARAM(0));
-            }
-            return result;
+            // Do not SetFocus here: mid-layout focus is ignored or re-enters
+            // layout and can blank siblings (B-1623). The scroll-to-start
+            // happens after layout returns, from set_text, set_text_selection,
+            // and set_size.
+            return call_original_edit_proc(hwnd, msg, wparam, lparam);
         }
         if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_TEXT_SUBMIT, WPARAM(0), LPARAM(0));
