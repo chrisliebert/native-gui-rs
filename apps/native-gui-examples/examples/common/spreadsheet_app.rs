@@ -115,7 +115,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         ui.set_icon(copy, Some(IconRole::Copy))?;
         let hint = ui.create(
             WidgetKind::Label,
-            Some("Drag or Shift-click to select; Ctrl-click toggles; Ctrl+C copies"),
+            Some("Drag or Shift-click to select; Ctrl+C copies"),
         )?;
         ui.attach(toolbar, hint)?;
         ui.set_min_size(hint, 0, 30)?;

@@ -154,6 +154,7 @@ fn main() {
         size: (i32, i32),
         split_pane: WidgetId,
         split_ratio: u8,
+        inspector: WidgetId,
         grid: WidgetId,
         tile_grid: &mut TileGrid,
         inspector_preview: WidgetId,
@@ -172,13 +173,28 @@ fn main() {
                     .and_then(|spec| spec.size)
                     .filter(|(width, height)| *width > 0 && *height > 0)
             };
-            if let (Some((split_width, split_height)), Some((_, height))) =
+            if let (Some((split_width, split_height)), Some((grid_width, height))) =
                 (computed(ui, split_pane), computed(ui, grid))
             {
                 // The native SplitPane owns its child allocation. The shared
                 // flex tree cannot observe a user's divider drag, so use the
                 // split position reported by the backend to size the tiles.
-                let width = ((split_width as u32 * u32::from(split_ratio)) / 100).max(1);
+                // Prefer the grid's own laid-out width and the inspector's
+                // share when either is narrower than the requested ratio:
+                // otherwise tiles are sized past the visible column and the
+                // last tile is clipped (M4).
+                let ratio_width = ((split_width as u32 * u32::from(split_ratio)) / 100).max(1);
+                let inspector_share = computed(ui, inspector)
+                    .map(|(width, _)| width)
+                    .filter(|w| *w > 0);
+                let pane_width = inspector_share
+                    .map(|inspector_width| (split_width - inspector_width - 1).max(1) as u32)
+                    .unwrap_or(ratio_width);
+                let mut width = ratio_width.min(pane_width);
+                if grid_width > 0 {
+                    width = width.min(grid_width as u32);
+                }
+                let width = width.max(1);
                 let fit = photo_gallery::layout::fit_tile_grid(
                     (width, height as u32),
                     shell::TILE_SIZE,
@@ -383,7 +399,10 @@ fn main() {
             return;
         };
         if let Some(reason) = unreadable.get(&photo.id) {
-            let _ = ui.set_text(meta_label, &format!("{} · Can't open ({reason})", info.size));
+            let _ = ui.set_text(
+                meta_label,
+                &format!("{} · Can't open ({reason})", info.size),
+            );
             let _ = ui.set_text(stars_label, &format!("{}  {}/5", info.stars, info.rating));
             let _ = ui.set_checked(favorite_check, info.favorite);
             let placeholder = ensure_placeholder_image(cache.root());
@@ -1150,7 +1169,8 @@ fn main() {
     // being discarded as stale - `fresh_results` drops older generations and
     // the grid would stay hidden while the status line counted the photos.
     pool.set_generation(generation);
-    let mut unreadable: std::collections::BTreeMap<PhotoId, String> = std::collections::BTreeMap::new();
+    let mut unreadable: std::collections::BTreeMap<PhotoId, String> =
+        std::collections::BTreeMap::new();
     let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tile_grid.active.len()];
     let mut inspector_preview_id: Option<PhotoId> = None;
     let mut viewed_photo: Option<PhotoId> = None;
@@ -1250,6 +1270,7 @@ fn main() {
         window_size,
         content_row,
         gallery_split_ratio,
+        inspector,
         grid,
         &mut tile_grid,
         inspector_preview,
@@ -1823,7 +1844,8 @@ fn main() {
                                 {
                                     let tile = tile_grid.active[index];
                                     let placeholder = ensure_placeholder_image(cache.root());
-                                    let _ = ui.set_image_source(tile, &placeholder.display().to_string());
+                                    let _ = ui
+                                        .set_image_source(tile, &placeholder.display().to_string());
                                     let _ = ui.show(tile);
                                 }
                                 if state.model.selection.as_ref() == Some(&result.id) {
@@ -1915,6 +1937,7 @@ fn main() {
                 window_size,
                 content_row,
                 gallery_split_ratio,
+                inspector,
                 grid,
                 &mut tile_grid,
                 inspector_preview,
