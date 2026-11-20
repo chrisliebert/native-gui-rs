@@ -1247,6 +1247,11 @@ fn main() {
     // The toolbar lives on its own row; path and filter are already in
     // `path_row` from the declarative tree (B-1623).
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
+    // Cocoa hosts the toolbar in the window chrome (`NSToolbar`), so its
+    // in-content row stays empty there. Hiding it keeps that blank band from
+    // pushing the tab row up under the toolbar.
+    #[cfg(target_os = "macos")]
+    let _ = ui.hide(toolbar_row);
     let _ = ui.set_min_size(tab_bar, 0, 36);
     let _ = ui.set_placeholder_text(path_input, "Path...");
     let _ = ui.set_placeholder_text(filter_input, "Filter...");
