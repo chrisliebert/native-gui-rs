@@ -165,7 +165,8 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
     DestroyIcon, DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect,
-    GetIconInfo, GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow,
+    GetAncestor, GetIconInfo, GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow,
+    GA_ROOT,
     GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW,
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
@@ -173,7 +174,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
     BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON,
     BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
-    ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
+    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
     GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES,
     IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONQUESTION,
     MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
@@ -990,6 +991,10 @@ const WM_BRIDGED_NATIVE_DRAG_START: u32 = 0x8022;
 const WM_BRIDGED_NATIVE_DROP: u32 = 0x8023;
 /// CAP-009 native drag session cancelled (B-1518).
 const WM_BRIDGED_NATIVE_DRAG_CANCEL: u32 = 0x8024;
+/// Posted from a single-line edit's `WM_SIZE` so the field can be
+/// scrolled to the start *after* layout returns (SetFocus during `WM_SIZE`
+/// is ignored or re-enters layout; B-1623).
+const WM_BRIDGED_RESYNC_EDITS: u32 = 0x8025;
 
 const WM_SETREDRAW: u32 = 0x000B;
 const EM_EXGETSEL: u32 = 0x0434;
@@ -3564,7 +3569,24 @@ impl Win32Backend {
                 }
             }
         }
+        self.resync_all_unfocused_single_line_edits();
         Ok(())
+    }
+
+    fn resync_all_unfocused_single_line_edits(&self) {
+        #[cfg(feature = "widgets-text")]
+        {
+            let hwnds: Vec<HWND> = self
+                .widgets
+                .values()
+                .filter(|widget| widget.kind == WidgetKind::TextInput)
+                .map(|widget| widget.hwnd)
+                .collect();
+            for hwnd in hwnds {
+                // SAFETY: each hwnd is a live TextInput recorded in this backend.
+                unsafe { resync_unfocused_single_line_edit(hwnd) };
+            }
+        }
     }
 
     /// Returns true if a native drag source is registered for the widget (B-1518 verification).
@@ -9372,13 +9394,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
             );
             // Unfocused single-line edits ignore EM_SCROLLCARET, so a path
             // field shrunk beside a toolbar would keep showing its tail (W1).
+            // Brief focus after layout (not during WM_SIZE) is what actually
+            // scrolls the caret into view (B-1623).
             if start_units == 0 {
-                let _ = SendMessageW(
-                    widget.hwnd,
-                    WM_HSCROLL,
-                    Some(WPARAM(SB_LEFT)),
-                    Some(LPARAM(0)),
-                );
+                resync_unfocused_single_line_edit(widget.hwnd);
             }
         }
         Ok(())
@@ -17646,6 +17665,11 @@ impl Win32Backend {
                 return None;
             }
 
+            if msg.message == WM_BRIDGED_RESYNC_EDITS {
+                self.resync_all_unfocused_single_line_edits();
+                return None;
+            }
+
             if msg.message == WM_BRIDGED_RESIZE {
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let width = msg.wParam.0 as i32;
@@ -17848,14 +17872,10 @@ impl Win32Backend {
                 }
                 #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput if notification_code == EN_CHANGE => {
-                    if !GetPropW(source_hwnd, w!("NATIVE_GUI_IGNORE_EN_CHANGE")).0.is_null() {
-                        None
-                    } else {
-                        Some(UiEvent::TextChanged {
-                            widget_id,
-                            text: window_text(source_hwnd),
-                        })
-                    }
+                    Some(UiEvent::TextChanged {
+                        widget_id,
+                        text: window_text(source_hwnd),
+                    })
                 }
                 #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea if notification_code == EN_CHANGE => {
@@ -18943,7 +18963,9 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
     const EM_SETSEL: u32 = 0x00B1;
     const EM_SCROLLCARET: u32 = 0x00B7;
-    // SAFETY: hwnd is the live edit being resized on the UI thread; SetWindowTextW/SetFocus/EM_SETSEL/EM_SCROLLCARET take no borrowed pointers, the ignore-change property is a presence marker, and the previous focus HWND is restored before returning.
+    const WM_HSCROLL: u32 = 0x0114;
+    const SB_LEFT: usize = 6;
+    // SAFETY: hwnd is a live edit on the UI thread; SetFocus/EM_SETSEL/EM_SCROLLCARET/WM_HSCROLL take no borrowed pointers, and the previous focus HWND is restored before returning.
     unsafe {
         if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
             return;
@@ -18953,24 +18975,15 @@ unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
         }
         // Unfocused single-line edits ignore EM_SCROLLCARET, and
         // SetWindowTextW of identical text is a no-op, so shrink would
-        // leave the tail in view (B-1623). Clear and re-apply the text
-        // at the current width (with EN_CHANGE suppressed), then briefly
-        // focus so EM_SCROLLCARET can run, and restore the previous focus.
-        let text = window_text(hwnd);
-        let empty_w = to_wide("");
-        let text_w = to_wide(&text);
-        let _ = SetPropW(
-            hwnd,
-            w!("NATIVE_GUI_IGNORE_EN_CHANGE"),
-            Some(HANDLE(1 as *mut core::ffi::c_void)),
-        );
-        let _ = SetWindowTextW(hwnd, PCWSTR(empty_w.as_ptr()));
-        let _ = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()));
-        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IGNORE_EN_CHANGE"));
+        // leave the tail in view (B-1623). Do not call this from WM_SIZE:
+        // SetFocus mid-layout is ignored or re-enters layout. After layout
+        // has returned, briefly focus the field so EM_SCROLLCARET can run,
+        // then put focus back.
         let previous = GetFocus();
         let _ = SetFocus(Some(hwnd));
         let _ = SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
         let _ = SendMessageW(hwnd, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
+        let _ = SendMessageW(hwnd, WM_HSCROLL, Some(WPARAM(SB_LEFT)), Some(LPARAM(0)));
         if !previous.0.is_null() {
             let _ = SetFocus(Some(previous));
         }
@@ -19176,7 +19189,13 @@ unsafe extern "system" fn edit_subclass_proc(
         const WM_SIZE: u32 = 0x0005;
         if msg == WM_SIZE {
             let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
-            resync_unfocused_single_line_edit(hwnd);
+            // Defer the focus-based scroll until after layout returns;
+            // SetFocus during WM_SIZE is ignored or re-enters layout (B-1623).
+            // SAFETY: GetAncestor reads the live window tree on the UI thread.
+            let root = GetAncestor(hwnd, GA_ROOT);
+            if !root.0.is_null() {
+                let _ = PostMessageW(Some(root), WM_BRIDGED_RESYNC_EDITS, WPARAM(0), LPARAM(0));
+            }
             return result;
         }
         if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
