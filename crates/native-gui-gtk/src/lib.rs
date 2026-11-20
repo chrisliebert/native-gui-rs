@@ -350,22 +350,27 @@ fn honor_paned_child_minimum(child: &gtk::Widget) {
     if min <= 0 {
         return;
     }
-    let extent = if horizontal { paned.width() } else { paned.height() };
-    if extent <= 0 {
-        return;
-    }
     let is_start = paned
         .start_child()
         .is_some_and(|start| start == *child);
     if is_start {
         paned.set_shrink_start_child(false);
+    } else if paned.end_child().is_some_and(|end| end == *child) {
+        paned.set_shrink_end_child(false);
+    } else {
+        return;
+    }
+    let extent = if horizontal { paned.width() } else { paned.height() };
+    if extent <= 0 {
+        return;
+    }
+    if is_start {
         let end_min = paned
             .end_child()
             .map(|end| paned_child_request(&paned, &end))
             .unwrap_or(0);
         paned.set_position(clamp_split_position(paned.position(), extent, min, end_min));
-    } else if paned.end_child().is_some_and(|end| end == *child) {
-        paned.set_shrink_end_child(false);
+    } else {
         let start_min = paned
             .start_child()
             .map(|start| paned_child_request(&paned, &start))
@@ -6114,6 +6119,11 @@ impl Backend for GtkBackend {
                     .container_direction
                     .unwrap_or(ContainerDirection::Horizontal);
                 let paned = gtk::Paned::new(gtk_orientation(direction));
+                // Do not let either child shrink to a sliver. A first-frame
+                // position at the far edge used to collapse the photo gallery
+                // inspector even after the default ratio was applied.
+                paned.set_shrink_start_child(false);
+                paned.set_shrink_end_child(false);
                 // `split_ratio` is the portable 0..=100 percentage
                 // (`WidgetSpec::split_ratio`), but `GtkPaned::position` is a
                 // pixel offset and the paned has no allocation at creation
@@ -9904,12 +9914,20 @@ impl Backend for GtkBackend {
     fn set_layout_size(
         &mut self,
         widget_id: WidgetId,
-        width: i32,
-        height: i32,
+        mut width: i32,
+        mut height: i32,
         expand_width: bool,
         expand_height: bool,
     ) -> GuiResult<()> {
         self.enable_data_list_scrolling(widget_id)?;
+        if let Some(&(min_w, min_h)) = self.min_sizes.get(&widget_id) {
+            if min_w > 0 {
+                width = width.max(min_w);
+            }
+            if min_h > 0 {
+                height = height.max(min_h);
+            }
+        }
         self.layout_sizes.insert(widget_id, (width, height));
         // B-970: a flow child the shared layout pinned into the fixed layer
         // keeps the computed rect verbatim - a `GtkFixed` parent never
