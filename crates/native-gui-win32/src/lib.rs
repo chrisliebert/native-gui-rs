@@ -719,6 +719,60 @@ fn escape_mnemonic_ampersands(text: &str) -> String {
     text.replace('&', "&&")
 }
 
+/// True when a button caption is only a typographic stand-in for a
+/// directional icon (`"<"`, `"→"`, …). Labels that also contain letters
+/// (`"▶ Launch example"`) stay visible so the words are not hidden.
+///
+/// `Button_SetImageList` draws the raster *beside* the caption, so a
+/// stand-in next to `NavigateBack` / `NavigateForward` (photo_gallery)
+/// would otherwise appear as a doubled glyph (B-1576 follow-up / W10).
+fn caption_is_icon_standin(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    trimmed.chars().all(char_is_icon_standin)
+}
+
+fn char_is_icon_standin(ch: char) -> bool {
+    ch.is_whitespace()
+        || matches!(
+            ch,
+            '<'
+                | '>'
+                | '^'
+                | '\u{00AB}' // «
+                | '\u{00BB}' // »
+                | '\u{2039}' // ‹
+                | '\u{203A}' // ›
+                | '\u{2190}' // ←
+                | '\u{2191}' // ↑
+                | '\u{2192}' // →
+                | '\u{2193}' // ↓
+                | '\u{21D0}' // ⇐
+                | '\u{21D2}' // ⇒
+                | '\u{21E6}' // ⇦
+                | '\u{21E7}' // ⇧
+                | '\u{21E8}' // ⇨
+                | '\u{21E9}' // ⇩
+                | '\u{25B2}' // ▲
+                | '\u{25B6}' // ▶
+                | '\u{25B7}' // ▷
+                | '\u{25B8}' // ▸
+                | '\u{25BC}' // ▼
+                | '\u{25C0}' // ◀
+                | '\u{25C1}' // ◁
+                | '\u{25C2}' // ◂
+                | '\u{27F5}' // ⟵
+                | '\u{27F6}' // ⟶
+                | '\u{2B05}' // ⬅
+                | '\u{2B06}' // ⬆
+                | '\u{2B07}' // ⬇
+                | '\u{2B95}' // ⮕
+        )
+}
+
+
 fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap, text: &str) -> u32 {
     let alignment_style = match alignment {
         LabelAlignment::Left => SS_LEFT.0,
@@ -8877,7 +8931,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
             })?;
             render_label_text(hwnd, &text, state.width, state.wrap)?
         } else if is_button_class_control(kind) {
-            escape_mnemonic_ampersands(&text)
+            // Match set_icon (W10): a directional stand-in next to an
+            // attached image list must not become visible caption.
+            if self.button_icons.contains_key(&widget_id) && caption_is_icon_standin(&text) {
+                String::new()
+            } else {
+                escape_mnemonic_ampersands(&text)
+            }
         } else {
             text.clone()
         };
@@ -8911,6 +8971,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 .get_mut(&widget_id)
                 .expect("label state checked before native update")
                 .text = text.clone();
+        }
+        if is_button_class_control(kind)
+            && self.button_icons.contains_key(&widget_id)
+            && caption_is_icon_standin(&text)
+        {
+            let standin = text.trim().to_owned();
+            if !self.tooltips.contains_key(&widget_id) {
+                let _ = self.set_tooltip(widget_id, &standin);
+            }
+            let has_name =
+            // SAFETY: the UIA snapshot is read from the live control.
+            unsafe { read_a11y_snapshot(hwnd).and_then(|s| s.name).is_some() };
+            if !has_name {
+                let _ = self.set_accessible_name(widget_id, &standin);
+            }
         }
         let has_explicit_name =
         // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
@@ -11337,6 +11412,33 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             })
             .transpose()?;
 
+        // B-1576 follow-up (W10): `Button_SetImageList` draws the raster
+        // beside the caption. When the caption is only a typographic
+        // stand-in for the same directional icon, hide the glyph so the
+        // art is not doubled. Keep the stand-in as the tooltip and
+        // accessible name when the caller has not set either.
+        if prepared.is_some() {
+            // SAFETY: hwnd is the live button whose caption we may replace.
+            let caption = unsafe { window_text(hwnd) };
+            if caption_is_icon_standin(&caption) {
+                let standin = caption.trim().to_owned();
+                if !self.tooltips.contains_key(&widget_id) {
+                    let _ = self.set_tooltip(widget_id, &standin);
+                }
+                let has_name =
+                // SAFETY: the UIA snapshot is read from the live control.
+                unsafe { read_a11y_snapshot(hwnd).and_then(|s| s.name).is_some() };
+                if !has_name {
+                    let _ = self.set_accessible_name(widget_id, &standin);
+                }
+                let empty_w = to_wide("");
+                // SAFETY: hwnd is the live button; an empty caption is a valid SetWindowTextW payload.
+                unsafe {
+                    let _ = SetWindowTextW(hwnd, PCWSTR(empty_w.as_ptr()));
+                }
+            }
+        }
+
         let previous = self.button_icons.remove(&widget_id);
         let applied =
         // SAFETY: The HWND owns DataGridState in GWLP_USERDATA; the column index and positive width are validated before updating the width map.
@@ -11359,6 +11461,8 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
                         },
                         // Icon-only buttons (todo_board's move/delete) drew
                         // their icon against the left edge; centre it there.
+                        // Directional stand-in captions are cleared above so
+                        // they take the same centred path (W10).
                         uAlign: if window_text(hwnd).is_empty() {
                             BUTTON_IMAGELIST_ALIGN_CENTER
                         } else {
@@ -28673,6 +28777,111 @@ use windows::Win32::UI::WindowsAndMessaging::{
         assert_eq!(
             ui.backend_mut().set_icon(label, Some(IconRole::Save)),
             Err(GuiError::UnsupportedWidget("set_icon"))
+        );
+    }
+
+    /// B-1576 follow-up (W10): a directional stand-in caption (`"<"`, `"→"`)
+    /// next to a `NavigateBack` / `NavigateForward` image list would draw as
+    /// a doubled glyph. The backend hides the stand-in, centres the icon,
+    /// and keeps the glyph as the tooltip / accessible name when the caller
+    /// has not set either. Captions that also contain words stay visible.
+    #[test]
+    fn button_icon_hides_directional_standin_caption() {
+        use windows::Win32::UI::Controls::BCM_GETIMAGELIST;
+
+        let _guard = native_test_guard();
+
+        let backend = Win32Backend::new("NativeGuiButtonIconStandin").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Stand-in captions"))
+            .expect("window should be created");
+
+        let prev = ui
+            .create(WidgetKind::Button, Some("<"))
+            .expect("prev button");
+        ui.attach(window, prev).expect("attach prev");
+        ui.set_icon(prev, Some(IconRole::NavigateBack))
+            .expect("prev icon");
+
+        let next = ui
+            .create(WidgetKind::Button, Some("→"))
+            .expect("next button");
+        ui.attach(window, next).expect("attach next");
+        ui.set_tooltip(next, "Next photo").expect("next tooltip");
+        ui.set_icon(next, Some(IconRole::NavigateForward))
+            .expect("next icon");
+
+        let save = ui
+            .create(WidgetKind::Button, Some("Save"))
+            .expect("save button");
+        ui.attach(window, save).expect("attach save");
+        ui.set_icon(save, Some(IconRole::Save)).expect("save icon");
+
+        let launch = ui
+            .create(WidgetKind::Button, Some("▶ Launch example"))
+            .expect("launch button");
+        ui.attach(window, launch).expect("attach launch");
+        ui.set_icon(launch, Some(IconRole::Play))
+            .expect("launch icon");
+
+        ui.show(window).expect("show should succeed");
+
+        let prev_hwnd = ui.backend().widgets.get(&prev).expect("prev").hwnd;
+        let next_hwnd = ui.backend().widgets.get(&next).expect("next").hwnd;
+        let save_hwnd = ui.backend().widgets.get(&save).expect("save").hwnd;
+        let launch_hwnd = ui.backend().widgets.get(&launch).expect("launch").hwnd;
+
+        // SAFETY: each HWND is the live test button; GetWindowText / image-list
+        // queries are synchronous reads of backend-owned state.
+        unsafe {
+            assert_eq!(window_text(prev_hwnd), "", "stand-in '<' is hidden");
+            assert_eq!(window_text(next_hwnd), "", "stand-in arrow is hidden");
+            assert_eq!(window_text(save_hwnd), "Save", "word captions stay visible");
+            assert_eq!(
+                window_text(launch_hwnd),
+                "▶ Launch example",
+                "captions that include words stay visible"
+            );
+
+            let attached = |hwnd: HWND| {
+                let mut image_list = BUTTON_IMAGELIST::default();
+                SendMessageW(
+                    hwnd,
+                    BCM_GETIMAGELIST,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                );
+                image_list.himl.0 as usize
+            };
+            assert_ne!(attached(prev_hwnd), 0, "prev keeps its image list");
+            assert_ne!(attached(next_hwnd), 0, "next keeps its image list");
+            assert_eq!(
+                attached(prev_hwnd) != 0
+                    && {
+                        let mut image_list = BUTTON_IMAGELIST::default();
+                        SendMessageW(
+                            prev_hwnd,
+                            BCM_GETIMAGELIST,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                        );
+                        image_list.uAlign == BUTTON_IMAGELIST_ALIGN_CENTER
+                    },
+                true,
+                "a hidden stand-in centres the icon"
+            );
+        }
+
+        assert_eq!(
+            ui.backend().tooltips.get(&prev).map(String::as_str),
+            Some("<"),
+            "a stand-in with no caller tooltip becomes the tooltip"
+        );
+        assert_eq!(
+            ui.backend().tooltips.get(&next).map(String::as_str),
+            Some("Next photo"),
+            "an explicit tooltip is left alone"
         );
     }
 
