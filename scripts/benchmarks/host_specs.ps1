@@ -189,6 +189,7 @@ function Test-ComctlManifest {
     # True when the exe embeds a manifest that asks for Common Controls v6.
     param([string]$ExePath)
     if (-not (Test-Path $ExePath)) { return $false }
+    $ExePath = (Resolve-Path $ExePath).Path
     $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($ExePath))
     return $text.Contains("name='Microsoft.Windows.Common-Controls'") -or $text.Contains('name="Microsoft.Windows.Common-Controls"')
 }
