@@ -663,19 +663,17 @@ def format_matrix_cell(
     Each backend's native window autosizes differently (Cocoa Retina capture is
     roughly 2x a GTK capture; Win32 sits in between depending on host DPI), so
     plain ``![]()`` markdown renders columns at wildly different sizes side by
-    side. Explicit ``width`` and ``height`` attributes on an ``<img>`` with
-    ``object-fit: contain`` normalize the inline previews across all platforms to
-    the exact same uniform dimensions, while preserving aspect ratio and allowing
-    click-through to full-resolution captures.
+    side. Only a ``width`` attribute is set: GitHub strips inline ``style``, so
+    a fixed ``height`` would stretch or squash each capture. With width alone the
+    browser scales the height to keep each screenshot's own aspect ratio, and
+    the thumbnail still links to the full-resolution capture.
     """
     status = platform_rec.get("status")
     path = platform_rec.get("path")
     if status == "captured" and path:
         alt = f"{title} {platform_meta['name']}"
         return (
-            f'[<img src="{path}" alt="{alt}" width="{thumbnail_width}" height="{thumbnail_height}" '
-            f'style="width: {thumbnail_width}px; height: {thumbnail_height}px; max-width: 100%; '
-            f'object-fit: contain;">]({path})'
+            f'[<img src="{path}" alt="{alt}" width="{thumbnail_width}">]({path})'
         )
     elif status == "unsupported":
         return f"*Unsupported ({platform_meta['badge']})*"
@@ -717,7 +715,7 @@ def generate_matrix_markdown(
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
     lines.append("- Widget rows link to `widget-reference.md` sections; that reference reuses these captures")
     lines.append("  as cross-lane inline previews. This gallery remains the complete generated capture inventory.")
-    lines.append(f"- Thumbnails render at a normalized display size ({thumbnail_width}x{thumbnail_height}px) so all comparable screenshots across platforms show up uniform in the gallery regardless of")
+    lines.append(f"- Thumbnails share one display width ({thumbnail_width}px) and keep each screenshot's own aspect ratio, whatever")
     lines.append("  each platform's native capture resolution (Cocoa Retina captures are roughly 2x GTK's); click a thumbnail for full resolution.")
     lines.append("- Hover over an example title to view its full description, or click the title to view its documentation.")
     lines.append("- Each section separates the Primary Desktop Matrix (Win32 / Cocoa / GTK4) from Web & Terminal targets to maximize image width and readability.")
