@@ -20651,8 +20651,13 @@ mod tests {
             (left_width - expected_left).abs() <= 2,
             "unset ratio splits the pane evenly: left={left_width} expected={expected_left} split={split_width}"
         );
+        // The flow gap is a logical length scaled by the window DPI (B-1630).
+        let split_gap = logical_to_device(
+            AUTO_LAYOUT_GAP,
+            hwnd_layout_scale(ui.backend().widgets.get(&split).expect("split").hwnd),
+        );
         assert_eq!(
-            left_width + right_width + AUTO_LAYOUT_GAP,
+            left_width + right_width + split_gap,
             split_width,
             "the panes partition the split pane plus the flow gap"
         );
@@ -20842,8 +20847,13 @@ mod tests {
             (left_width - expected_left).abs() <= 2,
             "ratio 30 gives the first pane 30%: left={left_width} expected={expected_left} split={split_width}"
         );
+        // The flow gap is a logical length scaled by the window DPI (B-1630).
+        let split_gap = logical_to_device(
+            AUTO_LAYOUT_GAP,
+            hwnd_layout_scale(ui.backend().widgets.get(&split).expect("split").hwnd),
+        );
         assert_eq!(
-            left_width + right_width + AUTO_LAYOUT_GAP,
+            left_width + right_width + split_gap,
             split_width,
             "the panes partition the split pane plus the flow gap"
         );
