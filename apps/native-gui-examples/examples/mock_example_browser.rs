@@ -151,6 +151,12 @@ fn check_model(root: &Path, report: &mut Report) {
         doc_header(source) == "First line continues.\n\nSecond.",
         format!("{:?}", doc_header(source)),
     );
+    let listed = "//! Intro sentence.\n//!\n//! - First bullet\n//! - Second bullet\n\nfn main() {}";
+    report.check(
+        "doc header keeps list items on their own lines",
+        doc_header(listed) == "Intro sentence.\n\n- First bullet\n- Second bullet",
+        format!("{:?}", doc_header(listed)),
+    );
     report.check(
         "widget kind scan",
         widget_kinds(

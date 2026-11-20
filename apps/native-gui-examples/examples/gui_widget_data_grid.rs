@@ -140,6 +140,10 @@ fn main() {
         .expect("status should be created");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 12)
+        .expect("container padding");
+    ui.set_container_gap(container, 8)
+        .expect("container gap");
     ui.attach(container, toolbar_row)
         .expect("attach toolbar row");
     ui.attach(toolbar_row, filter).expect("attach filter");

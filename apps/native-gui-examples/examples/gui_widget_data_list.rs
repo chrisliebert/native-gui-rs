@@ -40,6 +40,8 @@ fn main() {
         .expect("data list should be created");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
     ui.attach(container, data_list).expect("attach data list");
     ui.set_min_size(data_list, 320, 180)
         .expect("data list minimum size");

@@ -1236,7 +1236,7 @@ impl PaintTool {
             PaintTool::FloodFill => "\u{25BD}",
             PaintTool::Eyedropper => "\u{2697}",
             PaintTool::Select => "\u{2B1A}",
-            PaintTool::Text => "\u{1D423}",
+            PaintTool::Text => "\u{1D413}",
         }
     }
 
