@@ -304,6 +304,16 @@ fn column_widths(
         widths[index] -= 1;
         total -= 1;
     }
+    // If every remaining column is already at the 3-cell floor and the
+    // row still overflows the pane, drop trailing columns rather than
+    // stacking a second ellipsis on the last cell with a line-level fit.
+    while widths.len() > 1 {
+        total = widths.iter().sum::<usize>() + widths.len().saturating_sub(1) * 3;
+        if total <= max_width {
+            break;
+        }
+        widths.pop();
+    }
     widths
 }
 
