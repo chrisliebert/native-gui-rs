@@ -236,7 +236,16 @@ pub(crate) fn draw_toolbar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rec
             if col >= rect.right() {
                 break;
             }
-            let written = painter.put_str(row, col, &text, entry_style, rect.right() - col);
+            let need = text.chars().count();
+            let remain = rect.right() - col;
+            // Don't start a tool that cannot fit; show ".." if anything remains.
+            if need > remain {
+                if remain >= 2 {
+                    painter.put_str(row, col, "..", entry_style, remain);
+                }
+                break;
+            }
+            let written = painter.put_str(row, col, &text, entry_style, remain);
             col = col.saturating_add(written).saturating_add(1);
         }
     }
