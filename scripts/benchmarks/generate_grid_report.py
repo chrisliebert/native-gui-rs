@@ -43,9 +43,6 @@ APPROACH = {
 DIR = {"native-gui": "native-gui-grid", "Tauri": "tauri-grid", "iced": "iced-grid", "Slint": "slint-grid", "GPUI": "gpui-grid"}
 
 
-ARM64_NOTE: str | None = None
-
-
 def load(label: str) -> dict | None:
     p = BENCH / f"grid-comparison{'-' + label if label else ''}.json"
     if not p.exists():
@@ -133,7 +130,8 @@ def fmt_sum(s, unit="", digits=1):
     if not s or s.get("median") is None:
         return "not-run"
     f = f"{{:,.{digits}f}}"
-    return f"{f.format(s['median'])}{unit} ({f.format(s['p10'])}–{f.format(s['p90'])})"
+    r = lambda v: f.format(cc.half_up(v, digits))  # same rounding as the charts
+    return f"{r(s['median'])}{unit} ({r(s['p10'])}–{r(s['p90'])})"
 
 
 def stalls(run, rows) -> dict[str, list[float]]:
@@ -202,6 +200,8 @@ def markdown(runs: list[dict]) -> str:
         "24 px rows, 120 px columns and 12 px Segoe UI. Each app puts the row count and a digest of the data",
         "in its title once the grid is built, and the harness checks the digest.",
         "",
+        "Measured on " + " and ".join("x64 (CyberRTX)" if r["_label"] == "x64" else "ARM64 (YogaCL)" for r in runs) + ".",
+        "",
         "| Framework | How the grid is built |",
         "| --- | --- |",
     ]
@@ -266,8 +266,6 @@ def markdown(runs: list[dict]) -> str:
         sizes = [f"{f['name']} {f['exe_bytes'] / cc.MIB:,.2f} MiB" for f in run["frameworks"] if f.get("exe_bytes")]
         if sizes:
             out += ["Release exe size of the grid apps: " + ", ".join(sizes) + ".", ""]
-    if ARM64_NOTE:
-        out += ["## ARM64 (YogaCL)", "", f"{ARM64_NOTE[0].upper()}{ARM64_NOTE[1:]}", ""]
     out += [
         "## Limits",
         "",
@@ -304,7 +302,7 @@ def charts(x, a) -> dict[str, str]:
             f"round-robin; {p['sessions']} sessions × {p['trials_per_session']} trials. Release builds.")
     tiers = sorted({c["rows"] for r in runs for c in r["cells"]})
     order = names(x, a)
-    missing = [f"ARM64 (YogaCL): {ARM64_NOTE}"] if ARM64_NOTE else []
+    missing = []
     for r in runs:
         lab = "x64" if r["_label"] == "x64" else "ARM64"
         for f in r["frameworks"]:
@@ -358,8 +356,8 @@ def charts(x, a) -> dict[str, str]:
         if not any(v is not None for g in groups for v in (g[1], g[2])):
             continue
         body, h = cc.grouped_chart(title, subtitle, groups, unit, fmt, notes + missing, sources, hosts, footer_line=foot)
-        desc = "; ".join(f"{g[0].replace(chr(10), ', ')}: x64 {fmt(g[1]) if g[1] is not None else 'not measured'}, "
-                         f"ARM64 {fmt(g[2]) if g[2] is not None else 'not measured'}" for g in groups)
+        desc = "; ".join(f"{g[0].replace(chr(10), ', ')}: x64 {fmt(g[1]) if g[1] is not None else 'not measured'}"
+                         + (f", ARM64 {fmt(g[2]) if g[2] is not None else 'not measured'}" if a else "") for g in groups)
         out[name] = cc.combined_svg(h, title, desc, body).replace("generate_comparison_charts.py", "generate_grid_report.py")
     return out
 
@@ -407,11 +405,8 @@ def side_by_side(run, rows=500) -> Path | None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-images", action="store_true")
-    ap.add_argument("--arm64-note", default=None, help="leave ARM64 out and print this reason instead")
     args = ap.parse_args()
-    global ARM64_NOTE
-    ARM64_NOTE = args.arm64_note
-    x, a = load(""), (None if args.arm64_note else load("arm64"))
+    x, a = load(""), load("arm64")
     runs = [r for r in (x, a) if r]
     if not runs:
         raise SystemExit("no grid-comparison*.json found in docs/benchmarks")
