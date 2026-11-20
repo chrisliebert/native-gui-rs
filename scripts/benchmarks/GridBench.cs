@@ -1,5 +1,5 @@
 // Win32 measurement helpers for scripts/benchmarks/run_grid_comparison.ps1
-// (B-1640). Everything here looks at the screen from outside the app: it reads
+// (B-1650). Everything here looks at the screen from outside the app: it reads
 // the composed desktop with GDI BitBlt (what DWM shows, the same pixels a
 // screenshot sees) and injects real mouse/keyboard input with mouse_event /
 // keybd_event, so every framework is timed by one framework-neutral method.

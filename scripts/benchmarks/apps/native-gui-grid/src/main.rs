@@ -1,4 +1,4 @@
-//! native-gui data-grid comparator (B-1640).
+//! native-gui data-grid comparator (B-1650).
 //!
 //! One window, client area 1000x640, filled by a `WidgetKind::DataGrid`. The
 //! grid's model holds every row of the shared dataset (row 0 is the frozen

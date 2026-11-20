@@ -404,7 +404,7 @@ foreach ($target in $targets) {
     $ttw = $null
     $ws = $null
     if ($isWindowsHost) {
-        # Tree too, so WebView2's processes are counted for Tauri (B-1645).
+        # Tree too, so WebView2's processes are counted for Tauri (B-1655).
         $ws = Measure-WorkingSet -ExePath $exePath -Title $target.title -TreeWorkingSet
         $status = 'measured'
         $timingJobs += [pscustomobject]@{ name = $target.name; exe = $exePath; args = @(); title = $target.title; loaded_title = $target.loaded_title }

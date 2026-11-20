@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build the data-grid comparison report from the JSON that
-scripts/benchmarks/run_grid_comparison.ps1 writes (B-1643, B-1644).
+scripts/benchmarks/run_grid_comparison.ps1 writes (B-1653, B-1654).
 
 Reads docs/benchmarks/grid-comparison.json (x64) and, when present,
 grid-comparison-arm64.json, plus the screenshots in

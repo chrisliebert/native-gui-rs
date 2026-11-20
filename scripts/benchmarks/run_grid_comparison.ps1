@@ -1,4 +1,4 @@
-# Data-grid comparison runner (B-1640..B-1644)
+# Data-grid comparison runner (B-1650..B-1654)
 #
 # Five apps show the same dataset (scripts/benchmarks/apps/grid_dataset.rs) in
 # a grid: native-gui (its DataGrid widget), Tauri 2 (a plain HTML table),

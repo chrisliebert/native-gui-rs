@@ -1,4 +1,4 @@
-# Data-grid comparator for the grid benchmark (B-1640): Slint with a
+# Data-grid comparator for the grid benchmark (B-1650): Slint with a
 # `ListView` of row components (ListView instantiates only visible rows).
 # Standalone crate outside the Native GUI workspace; `cargo build --release`.
 # Default Slint features: winit backend, FemtoVG (OpenGL) renderer with the

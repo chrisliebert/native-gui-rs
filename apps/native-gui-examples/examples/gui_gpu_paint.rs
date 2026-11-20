@@ -1056,7 +1056,7 @@ mod vulkan_cube {
             .polygon_mode(vk::PolygonMode::FILL)
             .line_width(1.0)
             .cull_mode(vk::CullModeFlags::BACK)
-            .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+            .front_face(vk::FrontFace::CLOCKWISE) // Vulkan y-down + unflipped Y in cube.vert
             .depth_bias_enable(false);
 
         let multisample_state = vk::PipelineMultisampleStateCreateInfo::default()
@@ -1861,8 +1861,12 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let encoder: Id = msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
                 let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
-                let _: () = msg_send![encoder, setCullMode: 0u64]; // MTLCullModeNone
-                let _: () = msg_send![encoder, setFrontFacingWinding: 1u64]; // MTLWindingCounterClockwise
+                // Back-face cull + clockwise winding: CCW with no culling let
+                // the closer floor (orange) occlude the purple top on Metal.
+                // CLOCKWISE matches the Vulkan cube.vert / y-down convention
+                // that shows the convex top face on this camera.
+                let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
+                let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
                 let _: () = msg_send![
                     encoder,
                     setVertexBuffer: self.vertex_buffer,

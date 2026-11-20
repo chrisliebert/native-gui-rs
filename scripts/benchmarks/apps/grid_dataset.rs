@@ -1,4 +1,4 @@
-//! Deterministic dataset shared by the data-grid comparators (B-1640).
+//! Deterministic dataset shared by the data-grid comparators (B-1650).
 //!
 //! Every grid app (native-gui, Tauri, iced, Slint, GPUI) shows the same rows:
 //! row `i` is computed from `i` alone with a small integer hash, so no RNG
