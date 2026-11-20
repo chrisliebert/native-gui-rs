@@ -591,7 +591,7 @@ prepare_batch_renamer_fixture() {
 # lane uses (B-363) so the Linux cell shows the gallery instead of the
 # empty-library state. Fixtures and persisted settings are private per run.
 prepare_gallery_fixture() {
-  GALLERY_FIXTURE_DIR="${profile_dir}/gallery-samples"
+  GALLERY_FIXTURE_DIR="${profile_dir}/sample-photos"
   mkdir -p "${GALLERY_FIXTURE_DIR}"
   local index=0 color
   for color in "#c0392b" "#e67e22" "#f1c40f" "#2ecc71" "#1abc9c" "#3498db" "#9b59b6" "#34495e" "#e74c3c" "#16a085" "#8e44ad" "#d35400"; do

@@ -674,7 +674,7 @@ foreach ($ex in $TargetExamples) {
     $envRestore = @{}
     $extraSettle = 0
     if ($ex -eq 'gui_photo_gallery') {
-        $samples = Join-Path $RootDir "target\capture-samples\b243-samples"
+        $samples = Join-Path $RootDir "target\capture-samples\sample-photos"
         if (Test-Path $samples) { Remove-Item -Path $samples -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $samples | Out-Null
         $makeSamples = Join-Path $RootDir "scripts\make_gallery_samples.py"

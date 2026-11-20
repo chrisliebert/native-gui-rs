@@ -207,6 +207,9 @@ fn contrast_ok(fg: Color, bg: Color) -> bool {
     (lum(fg) - lum(bg)).abs() >= 80.0
 }
 
+type CanvasCardLine = (i32, i32, String, Color);
+type CanvasCard = (native_gui_core::CanvasRect, Vec<CanvasCardLine>);
+
 /// Packs filled boxes and their captions into a readable card grid when the
 /// cell surface is too small for a scaled sketch.
 fn draw_cramped_canvas(
@@ -215,7 +218,7 @@ fn draw_cramped_canvas(
     inner: Rect,
     style: CellStyle,
 ) {
-    let mut cards: Vec<(native_gui_core::CanvasRect, Vec<(i32, i32, String, Color)>)> = Vec::new();
+    let mut cards: Vec<CanvasCard> = Vec::new();
     for primitive in &scene.primitives {
         if let CanvasPrimitive::Rect { rect: shape, fill, .. } = primitive {
             if fill.is_none() {
@@ -356,19 +359,19 @@ fn draw_cramped_canvas(
         painter.draw_box(card, card_style.with_fg(Color::rgb(0x6e, 0x8a, 0xa8)), None);
         // If the pane clips a card's right edge, mark the cut instead of
         // silently truncating the border mid-glyph.
-        if card.col + card_width > inner.right() && card.right() == inner.right() {
-            if card.height >= 1 {
-                painter.put_str(
-                    card.row + card.height / 2,
-                    inner.right().saturating_sub(1),
-                    "…",
-                    card_style.with_fg(Color::rgb(0xc0, 0xcb, 0xd8)),
-                    1,
-                );
-            }
+        if card.col + card_width > inner.right()
+            && card.right() == inner.right()
+            && card.height >= 1
+        {
+            painter.put_str(
+                card.row + card.height / 2,
+                inner.right().saturating_sub(1),
+                "…",
+                card_style.with_fg(Color::rgb(0xc0, 0xcb, 0xd8)),
+                1,
+            );
         }
-        let mut text_row = card.row + 1;
-        for (_, text, color) in lines {
+        for (text_row, (_, text, color)) in (card.row + 1..).zip(lines) {
             if text_row >= card.bottom().saturating_sub(1) {
                 break;
             }
@@ -387,7 +390,6 @@ fn draw_cramped_canvas(
                 CellStyle::new(fg, bg),
                 budget,
             );
-            text_row += 1;
         }
         let _ = shape;
         drawn += 1;
