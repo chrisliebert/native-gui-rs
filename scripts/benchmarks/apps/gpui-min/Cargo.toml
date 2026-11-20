@@ -1,0 +1,17 @@
+# Minimal comparator app for the BIZ-003 benchmark suite (B-194, B-1655):
+# GPUI, Zed's UI framework, from its crates.io release.
+# Standalone crate: the empty [workspace] table keeps it out of the
+# Native GUI workspace. Build with `cargo build --release` from this directory.
+[package]
+name = "gpui-min"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+gpui = "=0.2.2"
+
+[profile.release]
+strip = true
