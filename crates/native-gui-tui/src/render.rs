@@ -224,7 +224,10 @@ impl<'c, 'a> Painter<'c, 'a> {
 
     /// Returns the base style for a widget.
     pub(crate) fn style_for(&self, spec: &WidgetSpec) -> CellStyle {
-        let bg = spec.background_color.unwrap_or(CellStyle::DEFAULT.bg);
+        let bg = spec
+            .background_color
+            .map(adapt_terminal_background)
+            .unwrap_or(CellStyle::DEFAULT.bg);
         let fg = readable_foreground(bg);
         let style = CellStyle::new(fg, bg);
         if spec.enabled == Some(false) {
@@ -755,7 +758,22 @@ impl<'c, 'a> Painter<'c, 'a> {
             return;
         }
         let row_count = tray_placeholder_rows(self.ctx.tray_placeholders.len(), self.grid.rows());
-        let start_row = self.grid.rows().saturating_sub(row_count);
+        // Sit the footer immediately under the window, not at the bottom of a
+        // taller capture grid. window_rect already reserves these rows so the
+        // two never overlap (B-1564).
+        let start_row = self
+            .ctx
+            .roots
+            .iter()
+            .find_map(|&id| {
+                let spec = self.ctx.widgets.get(&id)?;
+                if spec.kind != WidgetKind::Window {
+                    return None;
+                }
+                Some(self.window_rect(spec).bottom())
+            })
+            .unwrap_or_else(|| self.grid.rows().saturating_sub(row_count))
+            .min(self.grid.rows().saturating_sub(row_count));
         let label_style =
             CellStyle::new(Color::rgb(0xff, 0xd7, 0x8a), Color::rgb(0x2a, 0x1f, 0x14))
                 .with_bold(true);
@@ -791,7 +809,9 @@ impl<'c, 'a> Painter<'c, 'a> {
         self.draw_border(rect, border_style);
 
         let title = spec.text.as_deref().unwrap_or("Native GUI TUI");
-        let bar_style = CellStyle::new(Color::rgb(0x0d, 0x11, 0x17), Color::rgb(0x2f, 0x81, 0xf7));
+        // White on the accent blue, not near-black: dark caption text on this
+        // bar failed contrast in every TUI capture (review T4).
+        let bar_style = CellStyle::new(Color::rgb(0xff, 0xff, 0xff), Color::rgb(0x2f, 0x81, 0xf7));
         let bar_width = rect.width.saturating_sub(2);
         if bar_width > 0 {
             self.fill(Rect::new(rect.row, rect.col + 1, bar_width, 1), bar_style);
@@ -963,6 +983,27 @@ pub(crate) fn clamp_rect(rect: Rect, bounds: Rect) -> Rect {
     let width = rect.right().min(bounds.right()) - col;
     let height = rect.bottom().min(bounds.bottom()) - row;
     Rect::new(row, col, width, height)
+}
+
+/// Remaps near-white / light-grey chrome fills to the dark cell palette.
+///
+/// Desktop scenes often paint the window or a root container white. Honouring
+/// that on a dark terminal washed out the frame and left text-area glyphs on
+/// a dark default background (black bars on a light fill). Colourful
+/// backgrounds (the background-colors widget, swatches) are kept.
+pub(crate) fn adapt_terminal_background(color: Color) -> Color {
+    let r = color.r as f32;
+    let g = color.g as f32;
+    let b = color.b as f32;
+    let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let sat = if max <= 0.0 { 0.0 } else { (max - min) / max };
+    if lum > 180.0 && sat < 0.25 {
+        CellStyle::DEFAULT.bg
+    } else {
+        color
+    }
 }
 
 /// Picks a legible foreground for `background`.
