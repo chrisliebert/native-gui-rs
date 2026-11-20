@@ -58,7 +58,7 @@ const PREVIEW_H: f32 = 180.0;
 const ABOUT_H: f32 = 130.0;
 /// Header title/subtitle column. Wide enough for the platform list
 /// ("native Win32 · GTK4 · Cocoa controls") at body size (X10).
-const HEADER_TEXT_W: f32 = 900.0;
+const HEADER_TEXT_W: f32 = 880.0;
 #[derive(Clone, Copy)]
 pub struct Ids {
     pub window: WidgetId,
