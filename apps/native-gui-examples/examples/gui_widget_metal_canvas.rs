@@ -401,7 +401,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
                 let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
                 let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
-                let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
+                let _: () = msg_send![encoder, setFrontFacingWinding: 1u64]; // MTLWindingCounterClockwise
                 let _: () = msg_send![
                     encoder,
                     setVertexBuffer: self.vertex_buffer,

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T02:00:35.671375+00:00",
+  "last_updated": "2026-11-20T02:27:13.986072+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -71,7 +71,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_access.png",
-          "size_bytes": 35151
+          "size_bytes": 35071
         },
         "macos": {
           "status": "captured",
@@ -105,7 +105,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_artprov.png",
-          "size_bytes": 81137
+          "size_bytes": 81225
         },
         "macos": {
           "status": "captured",
@@ -139,7 +139,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_background_tasks.png",
-          "size_bytes": 12903
+          "size_bytes": 12781
         },
         "macos": {
           "status": "captured",
@@ -173,7 +173,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_batch_renamer.png",
-          "size_bytes": 25972
+          "size_bytes": 25745
         },
         "macos": {
           "status": "captured",
@@ -207,7 +207,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_calculator.png",
-          "size_bytes": 11655
+          "size_bytes": 11374
         },
         "macos": {
           "status": "captured",
@@ -241,7 +241,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_calendar_planner.png",
-          "size_bytes": 12548
+          "size_bytes": 12377
         },
         "macos": {
           "status": "captured",
@@ -275,7 +275,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_controls_lab.png",
-          "size_bytes": 27098
+          "size_bytes": 26825
         },
         "macos": {
           "status": "captured",
@@ -309,7 +309,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_csv_editor.png",
-          "size_bytes": 55454
+          "size_bytes": 55441
         },
         "macos": {
           "status": "captured",
@@ -343,7 +343,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_declarative_demo.png",
-          "size_bytes": 8564
+          "size_bytes": 8552
         },
         "macos": {
           "status": "captured",
@@ -377,7 +377,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_dialog_confirm.png",
-          "size_bytes": 6031
+          "size_bytes": 6237
         },
         "macos": {
           "status": "captured",
@@ -411,7 +411,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_download_manager.png",
-          "size_bytes": 16902
+          "size_bytes": 16780
         },
         "macos": {
           "status": "captured",
@@ -445,7 +445,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_drawing_board.png",
-          "size_bytes": 24063
+          "size_bytes": 24057
         },
         "macos": {
           "status": "captured",
@@ -479,7 +479,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_event_dispatch.png",
-          "size_bytes": 6492
+          "size_bytes": 6626
         },
         "macos": {
           "status": "captured",
@@ -513,7 +513,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_example_browser.png",
-          "size_bytes": 94996
+          "size_bytes": 95113
         },
         "macos": {
           "status": "captured",
@@ -547,7 +547,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_file_manager.png",
-          "size_bytes": 20739
+          "size_bytes": 20965
         },
         "macos": {
           "status": "captured",
@@ -581,7 +581,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_folder_watcher.png",
-          "size_bytes": 10971
+          "size_bytes": 10727
         },
         "macos": {
           "status": "captured",
@@ -615,7 +615,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_form_validation.png",
-          "size_bytes": 9869
+          "size_bytes": 10048
         },
         "macos": {
           "status": "captured",
@@ -649,7 +649,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/demos/gui_gpu_paint.png",
-          "size_bytes": 11519
+          "size_bytes": 11281
         },
         "macos": {
           "status": "captured",
@@ -683,7 +683,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_http_inspector.png",
-          "size_bytes": 24322
+          "size_bytes": 25567
         },
         "macos": {
           "status": "captured",
@@ -717,7 +717,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_job_runner.png",
-          "size_bytes": 40749
+          "size_bytes": 40953
         },
         "macos": {
           "status": "captured",
@@ -751,7 +751,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_keyboard.png",
-          "size_bytes": 30519
+          "size_bytes": 30664
         },
         "macos": {
           "status": "captured",
@@ -785,7 +785,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_log_viewer.png",
-          "size_bytes": 45103
+          "size_bytes": 45224
         },
         "macos": {
           "status": "captured",
@@ -819,7 +819,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_markdown_editor.png",
-          "size_bytes": 43450
+          "size_bytes": 43264
         },
         "macos": {
           "status": "captured",
@@ -853,7 +853,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_menu_example.png",
-          "size_bytes": 7442
+          "size_bytes": 7578
         },
         "macos": {
           "status": "captured",
@@ -887,7 +887,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_multi_select_dropdown.png",
-          "size_bytes": 13857
+          "size_bytes": 14062
         },
         "macos": {
           "status": "captured",
@@ -921,7 +921,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_multi_state_tabs.png",
-          "size_bytes": 10828
+          "size_bytes": 10950
         },
         "macos": {
           "status": "captured",
@@ -955,7 +955,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_multi_widget.png",
-          "size_bytes": 7775
+          "size_bytes": 7703
         },
         "macos": {
           "status": "captured",
@@ -989,7 +989,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_photo_gallery.png",
-          "size_bytes": 96985
+          "size_bytes": 99061
         },
         "macos": {
           "status": "captured",
@@ -1023,7 +1023,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_preferences.png",
-          "size_bytes": 14395
+          "size_bytes": 14111
         },
         "macos": {
           "status": "captured",
@@ -1057,7 +1057,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_process_monitor.png",
-          "size_bytes": 16717
+          "size_bytes": 16644
         },
         "macos": {
           "status": "captured",
@@ -1091,7 +1091,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_socket_chat.png",
-          "size_bytes": 13687
+          "size_bytes": 13662
         },
         "macos": {
           "status": "captured",
@@ -1125,7 +1125,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_spin_control.png",
-          "size_bytes": 7874
+          "size_bytes": 7974
         },
         "macos": {
           "status": "captured",
@@ -1159,7 +1159,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_spreadsheet.png",
-          "size_bytes": 16832
+          "size_bytes": 16934
         },
         "macos": {
           "status": "captured",
@@ -1193,7 +1193,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
-          "size_bytes": 55364
+          "size_bytes": 55853
         },
         "macos": {
           "status": "captured",
@@ -1227,7 +1227,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_taborder.png",
-          "size_bytes": 20283
+          "size_bytes": 20226
         },
         "macos": {
           "status": "captured",
@@ -1261,7 +1261,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_text_editor.png",
-          "size_bytes": 32533
+          "size_bytes": 32537
         },
         "macos": {
           "status": "captured",
@@ -1295,7 +1295,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_todo_board.png",
-          "size_bytes": 26267
+          "size_bytes": 26206
         },
         "macos": {
           "status": "captured",
@@ -1329,7 +1329,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_tray_icon.png",
-          "size_bytes": 12846
+          "size_bytes": 12782
         },
         "macos": {
           "status": "captured",
@@ -1363,7 +1363,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_alert_dialog.png",
-          "size_bytes": 5150
+          "size_bytes": 5086
         },
         "macos": {
           "status": "captured",
@@ -1397,7 +1397,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_background_colors.png",
-          "size_bytes": 6240
+          "size_bytes": 6470
         },
         "macos": {
           "status": "captured",
@@ -1431,7 +1431,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_button.png",
-          "size_bytes": 3323
+          "size_bytes": 3111
         },
         "macos": {
           "status": "captured",
@@ -1465,7 +1465,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_calendar.png",
-          "size_bytes": 8515
+          "size_bytes": 8623
         },
         "macos": {
           "status": "captured",
@@ -1499,7 +1499,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_checkbox.png",
-          "size_bytes": 3236
+          "size_bytes": 3134
         },
         "macos": {
           "status": "captured",
@@ -1533,7 +1533,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_color_dialog.png",
-          "size_bytes": 4732
+          "size_bytes": 4615
         },
         "macos": {
           "status": "captured",
@@ -1567,7 +1567,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_combo_box.png",
-          "size_bytes": 3159
+          "size_bytes": 3298
         },
         "macos": {
           "status": "captured",
@@ -1601,7 +1601,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_container.png",
-          "size_bytes": 4175
+          "size_bytes": 3891
         },
         "macos": {
           "status": "captured",
@@ -1635,7 +1635,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_container_directions.png",
-          "size_bytes": 6820
+          "size_bytes": 6805
         },
         "macos": {
           "status": "captured",
@@ -1669,7 +1669,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_container_scroll.png",
-          "size_bytes": 10173
+          "size_bytes": 10325
         },
         "macos": {
           "status": "captured",
@@ -1703,7 +1703,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_data_grid.png",
-          "size_bytes": 16103
+          "size_bytes": 15955
         },
         "macos": {
           "status": "captured",
@@ -1737,7 +1737,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_data_list.png",
-          "size_bytes": 4849
+          "size_bytes": 4818
         },
         "macos": {
           "status": "captured",
@@ -1771,7 +1771,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_date_picker.png",
-          "size_bytes": 3600
+          "size_bytes": 3682
         },
         "macos": {
           "status": "captured",
@@ -1805,7 +1805,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 3519
+          "size_bytes": 3426
         },
         "macos": {
           "status": "captured",
@@ -1839,7 +1839,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 4899
+          "size_bytes": 4783
         },
         "macos": {
           "status": "captured",
@@ -1873,7 +1873,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_group_box.png",
-          "size_bytes": 4850
+          "size_bytes": 4582
         },
         "macos": {
           "status": "captured",
@@ -1907,7 +1907,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_image.png",
-          "size_bytes": 11083
+          "size_bytes": 11037
         },
         "macos": {
           "status": "captured",
@@ -1941,7 +1941,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_label.png",
-          "size_bytes": 3081
+          "size_bytes": 3149
         },
         "macos": {
           "status": "captured",
@@ -1975,7 +1975,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_link_label.png",
-          "size_bytes": 3434
+          "size_bytes": 3465
         },
         "macos": {
           "status": "captured",
@@ -2009,7 +2009,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_list_view.png",
-          "size_bytes": 4669
+          "size_bytes": 4877
         },
         "macos": {
           "status": "captured",
@@ -2077,7 +2077,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_multi_select.png",
-          "size_bytes": 5685
+          "size_bytes": 5763
         },
         "macos": {
           "status": "captured",
@@ -2111,7 +2111,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_progress_bar.png",
-          "size_bytes": 2782
+          "size_bytes": 2818
         },
         "macos": {
           "status": "captured",
@@ -2145,7 +2145,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_radio_button.png",
-          "size_bytes": 4548
+          "size_bytes": 4526
         },
         "macos": {
           "status": "captured",
@@ -2179,7 +2179,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_separator.png",
-          "size_bytes": 3621
+          "size_bytes": 3696
         },
         "macos": {
           "status": "captured",
@@ -2213,7 +2213,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_slider.png",
-          "size_bytes": 3142
+          "size_bytes": 3141
         },
         "macos": {
           "status": "captured",
@@ -2247,7 +2247,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_spin_box.png",
-          "size_bytes": 3129
+          "size_bytes": 3196
         },
         "macos": {
           "status": "captured",
@@ -2281,7 +2281,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_split_pane.png",
-          "size_bytes": 5322
+          "size_bytes": 5773
         },
         "macos": {
           "status": "captured",
@@ -2315,7 +2315,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_tabs.png",
-          "size_bytes": 4488
+          "size_bytes": 4544
         },
         "macos": {
           "status": "captured",
@@ -2349,7 +2349,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_text_area.png",
-          "size_bytes": 5033
+          "size_bytes": 4886
         },
         "macos": {
           "status": "captured",
@@ -2383,7 +2383,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_text_input.png",
-          "size_bytes": 15392
+          "size_bytes": 15656
         },
         "macos": {
           "status": "captured",
@@ -2417,7 +2417,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_theme.png",
-          "size_bytes": 15019
+          "size_bytes": 14582
         },
         "macos": {
           "status": "captured",
@@ -2451,7 +2451,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_toolbar.png",
-          "size_bytes": 9467
+          "size_bytes": 9480
         },
         "macos": {
           "status": "captured",
@@ -2519,7 +2519,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 8062
+          "size_bytes": 7863
         },
         "macos": {
           "status": "unsupported",
@@ -2553,7 +2553,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_window.png",
-          "size_bytes": 6280
+          "size_bytes": 6419
         },
         "macos": {
           "status": "captured",
@@ -2587,7 +2587,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wizard.png",
-          "size_bytes": 12396
+          "size_bytes": 12406
         },
         "macos": {
           "status": "captured",
@@ -2621,7 +2621,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 36068
+          "size_bytes": 35132
         },
         "macos": {
           "status": "captured",
