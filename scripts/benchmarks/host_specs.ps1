@@ -155,7 +155,7 @@ function Invoke-CargoBuild {
     # used if it is installed.
     param([string[]]$BuildArgs, [switch]$ClearWorkspaceRustflags)
     $saved = @{}
-    foreach ($name in 'RUSTFLAGS', 'PATH') {
+    foreach ($name in 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'PATH') {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
     try {
@@ -172,8 +172,23 @@ function Invoke-CargoBuild {
                 if ($vsClang) { $env:PATH = $vsClang.DirectoryName + ';' + $env:PATH }
             }
         }
+        else {
+            # A RUSTFLAGS left in the environment would replace the workspace
+            # manifest flags; Tauri then loads comctl32 v5 and dies at start
+            # with "TaskDialogIndirect ... entry point not found".
+            Remove-Item Env:RUSTFLAGS, Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
+        }
         return @(& cargo @BuildArgs 2>&1 | ForEach-Object { "$_" })
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
     }
+}
+
+
+function Test-ComctlManifest {
+    # True when the exe embeds a manifest that asks for Common Controls v6.
+    param([string]$ExePath)
+    if (-not (Test-Path $ExePath)) { return $false }
+    $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($ExePath))
+    return $text.Contains("name='Microsoft.Windows.Common-Controls'") -or $text.Contains('name="Microsoft.Windows.Common-Controls"')
 }

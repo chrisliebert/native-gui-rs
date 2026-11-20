@@ -395,6 +395,12 @@ foreach ($target in $targets) {
         $results += [pscustomobject]@{ name = $target.name; status = 'not-run (missing exe)'; size = $null; ttw = $null; ws = $null; note = $target.note; runtime = $target.runtime }
         continue
     }
+    if ($isWindowsHost -and $target.name -eq 'Tauri' -and -not (Test-ComctlManifest $exePath)) {
+        # Without the Common Controls v6 manifest, Tauri's TaskDialogIndirect
+        # import fails and Windows shows "Entry Point Not Found" instead.
+        $results += [pscustomobject]@{ name = $target.name; status = 'not-run (exe has no Common Controls v6 manifest)'; size = $size; ttw = $null; ws = $null; note = $target.note; runtime = $target.runtime }
+        continue
+    }
     $ttw = $null
     $ws = $null
     if ($isWindowsHost) {
