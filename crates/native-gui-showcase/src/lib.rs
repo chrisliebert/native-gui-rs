@@ -757,7 +757,7 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ] {
         let field_row = row(ui, root)?;
         let name = child(ui, field_row, WidgetKind::Label, Some(label))?;
-        ui.set_size(name, 150, 24)?;
+        ui.set_size(name, 220, 24)?;
         let input = text_input(ui, field_row, Some(value))?;
         ui.set_min_size(input, 520, 26)?;
         ui.set_flex_grow(input, 1.0)?;
@@ -979,7 +979,7 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_process_monitor` — the process dashboard with bundled sample output.
 fn scene_process_monitor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, TITLE_PROCESS_MONITOR, Some((680, 540)))?;
+    let (window, root) = frame(ui, TITLE_PROCESS_MONITOR, Some((760, 580)))?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 10)?;
     let intro = child(
@@ -992,14 +992,17 @@ fn scene_process_monitor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_min_size(intro, 0, 24)?;
     let command_row = row(ui, root)?;
+    ui.set_min_size(command_row, 0, 32)?;
     ui.set_container_gap(command_row, 8)?;
     let command_label = child(ui, command_row, WidgetKind::Label, Some("Command:"))?;
-    ui.set_size(command_label, 80, 24)?;
+    ui.set_min_size(command_label, 90, 24)?;
+    ui.set_size(command_label, 90, 24)?;
     let command = text_input(ui, command_row, Some("echo line one; sleep 1; echo line two; sleep 1; echo done; echo warning from stderr 1>&2"),
     )?;
     ui.set_min_size(command, 360, 28)?;
     ui.set_flex_grow(command, 1.0)?;
     let controls = row(ui, root)?;
+    ui.set_min_size(controls, 0, 36)?;
     ui.set_container_gap(controls, 12)?;
     let start = child(ui, controls, WidgetKind::Button, Some("Start"))?;
     ui.set_size(start, 140, 32)?;
@@ -1043,7 +1046,7 @@ err | warning from stderr";
             "  4243  sleep  (ppid 4242)",
         ],
     )?;
-    ui.set_min_size(tree, 0, 56)?;
+    ui.set_min_size(tree, 0, 80)?;
     Ok(window)
 }
 
@@ -1918,9 +1921,10 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
     let crumbs = row(ui, root)?;
     ui.set_min_size(crumbs, 0, 28)?;
-    for crumb in ["Home", "›", "Documents"] {
-        child(ui, crumbs, WidgetKind::Label, Some(crumb))?;
-    }
+    // Path is /home/demo (Home). A "Home › Documents" trail disagreed with
+    // the path and clipped to "Home>Docume…" on the Web lane (round 11).
+    let home_crumb = child(ui, crumbs, WidgetKind::Label, Some("Home"))?;
+    ui.set_min_size(home_crumb, 80, 24)?;
 
     let split = row(ui, root)?;
     ui.set_min_size(split, 0, 280)?;
@@ -1971,7 +1975,7 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
                 "📁 Projects".to_owned(),
                 "📄 notes.txt".to_owned(),
                 "📄 report.pdf".to_owned(),
-                "🖼 photo.png".to_owned(),
+                "photo.png".to_owned(),
                 "📄 budget.csv".to_owned(),
             ],
         )?;
@@ -3790,6 +3794,60 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_artprov` — the stock-art provider demo. The Web lane has no OS
 /// stock-art provider, so the preview rows name each role instead of drawing
 /// an imitation of the native raster.
+fn artprov_tui_glyph(role: IconRole) -> char {
+    let idx = IconRole::ALL
+        .iter()
+        .position(|item| *item == role)
+        .expect("IconRole::ALL is exhaustive");
+    char::from_u32(0xE000 + idx as u32).expect("U+E000..=U+E027 is a valid char")
+}
+
+/// Short whole labels that fit a 5-column TUI artprov grid at 80x24.
+fn artprov_tui_label(role: IconRole) -> &'static str {
+    match role {
+        IconRole::New => "New",
+        IconRole::Open => "Open",
+        IconRole::Save => "Save",
+        IconRole::Close => "Close",
+        IconRole::Delete => "Delete",
+        IconRole::Copy => "Copy",
+        IconRole::Paste => "Paste",
+        IconRole::Undo => "Undo",
+        IconRole::Redo => "Redo",
+        IconRole::Refresh => "Refresh",
+        IconRole::Search => "Search",
+        IconRole::Preferences => "Prefs",
+        IconRole::Home => "Home",
+        IconRole::Folder => "Folder",
+        IconRole::File => "File",
+        IconRole::Information => "Info",
+        IconRole::Warning => "Warning",
+        IconRole::Error => "Error",
+        IconRole::Question => "Question",
+        IconRole::Help => "Help",
+        IconRole::Play => "Play",
+        IconRole::Stop => "Stop",
+        IconRole::NavigateBack => "Back",
+        IconRole::NavigateForward => "Forward",
+        IconRole::NavigateUp => "Up",
+        IconRole::Application => "App",
+        IconRole::FormatBold => "Bold",
+        IconRole::FormatItalic => "Italic",
+        IconRole::FormatStrikethrough => "Strike",
+        IconRole::FormatCode => "Code",
+        IconRole::FormatHeading => "Heading",
+        IconRole::ListBulleted => "Bullets",
+        IconRole::ListNumbered => "Numbers",
+        IconRole::ListTask => "Tasks",
+        IconRole::Quote => "Quote",
+        IconRole::InsertLink => "Link",
+        IconRole::InsertImage => "Image",
+        IconRole::InsertTable => "Table",
+        IconRole::InsertRule => "Rule",
+        IconRole::ThemeToggle => "Theme",
+    }
+}
+
 fn artprov_role_label(role: IconRole) -> &'static str {
     match role {
         IconRole::New => "New",
@@ -3841,23 +3899,32 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 740)))?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
+    let is_tui = lane_name(ui) == "TUI";
     let heading = child(
         ui,
         root,
         WidgetKind::Label,
-        Some("Portable stock art: 40 roles x 2 DPI variants x light/dark themes"),
+        Some(if is_tui {
+            "Portable stock art: 40 roles, light theme"
+        } else {
+            "Portable stock art: 40 roles x 2 DPI variants x light/dark themes"
+        }),
     )?;
-    ui.set_min_size(heading, 1080, 22)?;
+    ui.set_min_size(heading, if is_tui { 0 } else { 1080 }, 22)?;
     let subtitle = child(
         ui,
         root,
         WidgetKind::Label,
-        Some(&format!(
-            "{} lane: previews resolve from the portable icon vocabulary below (no OS stock-art provider on this lane).",
-            lane_name(ui)
-        )),
+        Some(&if is_tui {
+            "TUI lane: font glyphs for each role (no OS stock-art provider).".to_owned()
+        } else {
+            format!(
+                "{} lane: previews resolve from the portable icon vocabulary below (no OS stock-art provider on this lane).",
+                lane_name(ui)
+            )
+        }),
     )?;
-    ui.set_min_size(subtitle, 1080, 20)?;
+    ui.set_min_size(subtitle, if is_tui { 0 } else { 1080 }, 20)?;
 
     let theme_row = row(ui, root)?;
     ui.set_container_gap(theme_row, 10)?;
@@ -3869,9 +3936,13 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         theme_row,
         WidgetKind::Label,
-        Some("Mode: Light · 40 preview roles · small 32 px / large 64 px"),
+        Some(if is_tui {
+            "Mode: Light · 40 roles"
+        } else {
+            "Mode: Light · 40 preview roles · small 32 px / large 64 px"
+        }),
     )?;
-    ui.set_min_size(mode, 810, 20)?;
+    ui.set_min_size(mode, if is_tui { 0 } else { 810 }, 20)?;
 
     let roles: &[&str] = &[
         "New", "Open", "Save", "Close", "Delete", "Copy", "Paste", "Undo",
@@ -3922,6 +3993,28 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
                 ui.set_min_size(label, 164, 18)?;
             }
         }
+    } else if lane_name(ui) == "TUI" {
+        // Letter stand-ins (N, O, S, …) and emoji that the 5x7 font cannot
+        // paint looked like missing icons. Use pictograms the TUI font
+        // defines (U+E000..) plus short whole labels in five columns so the
+        // 80x24 capture stays readable.
+        // One text cell per role (glyph + short label) so all 40 roles
+        // fit in 80x24: five columns by eight rows, plus the chrome.
+        for chunk in IconRole::ALL.chunks(5) {
+            let line = row(ui, grid)?;
+            ui.set_container_gap(line, 2)?;
+            ui.set_min_size(line, 0, 16)?;
+            for role in chunk {
+                let cell_text = format!(
+                    "{} {}",
+                    artprov_tui_glyph(*role),
+                    artprov_tui_label(*role)
+                );
+                let cell = child(ui, line, WidgetKind::Label, Some(&cell_text))?;
+                ui.set_min_size(cell, 120, 16)?;
+                ui.set_flex_grow(cell, 1.0)?;
+            }
+        }
     } else {
         for chunk in roles.chunks(8).zip(glyphs.chunks(8)) {
             let (names, icons) = chunk;
@@ -3944,12 +4037,16 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some(&format!(
-            "Resolved 40 preview roles for the light theme · inline previews on the {} lane",
-            lane_name(ui)
-        )),
+        Some(&if is_tui {
+            "Resolved 40 preview roles · TUI font glyphs".to_owned()
+        } else {
+            format!(
+                "Resolved 40 preview roles for the light theme · inline previews on the {} lane",
+                lane_name(ui)
+            )
+        }),
     )?;
-    ui.set_min_size(status, 1080, 20)?;
+    ui.set_min_size(status, if is_tui { 0 } else { 1080 }, 20)?;
     Ok(window)
 }
 
@@ -3958,7 +4055,7 @@ fn scene_background_tasks<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_background_tasks").unwrap(),
-        Some((660, 470)),
+        Some((760, 470)),
     )?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
@@ -3968,7 +4065,7 @@ fn scene_background_tasks<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Workers post commands through UiProxy; the UI thread drains them while it waits for events."),
     )?;
-    ui.set_min_size(intro, 0, 24)?;
+    ui.set_min_size(intro, 0, 40)?;
 
     let body = row(ui, root)?;
     ui.set_flex_grow(body, 1.0)?;
@@ -4228,7 +4325,7 @@ fn scene_folder_watcher<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_form_validation` — the two-error registration form.
 fn scene_form_validation<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_form_validation").unwrap(), Some((480, 340)))?;
+    let (window, root) = frame(ui, title_for("gui_form_validation").unwrap(), Some((640, 360)))?;
     child(
         ui,
         root,
@@ -4268,7 +4365,8 @@ fn scene_gpu_paint<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let controls = row(ui, root)?;
     ui.set_container_gap(controls, 16)?;
     checkbox_row(ui, controls, "Spin cube", true)?;
-    child(ui, controls, WidgetKind::Label, Some("Speed:"))?;
+    let speed_label = child(ui, controls, WidgetKind::Label, Some("Speed:"))?;
+    ui.set_min_size(speed_label, 56, 24)?;
     #[cfg(feature = "widgets-range")]
     {
         let speed = child(ui, controls, WidgetKind::SpinBox, None)?;
@@ -4781,7 +4879,7 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_tray_icon` — the tray lifecycle surface plus the Web lane's labeled
 /// tray note (contract §8.2).
 fn scene_tray_icon<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_tray_icon").unwrap(), Some((560, 320)))?;
+    let (window, root) = frame(ui, title_for("gui_tray_icon").unwrap(), Some((1080, 400)))?;
     ui.set_container_padding(root, 20)?;
     ui.set_container_gap(root, 12)?;
     child(
@@ -4790,13 +4888,15 @@ fn scene_tray_icon<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Native System Tray & Notification Area Service"),
     )?;
-    child(
+    let tray_desc = child(
         ui,
         root,
         WidgetKind::Label,
         Some("Demonstrates portable tray icon lifecycle, tooltip dynamic updates, context menu activation, and minimize-to-tray window management."),
     )?;
+    ui.set_min_size(tray_desc, 1040, 24)?;
     let status = child(ui, root, WidgetKind::Label, Some("Status: Initializing..."))?;
+    ui.set_min_size(status, 1040, 24)?;
     let buttons = row(ui, root)?;
     ui.set_container_gap(buttons, 10)?;
     let tip = child(ui, buttons, WidgetKind::Button, Some("Update Tooltip (+1)"))?;
@@ -5106,6 +5206,8 @@ fn scene_container_directions<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId>
     attach(ui, vertical, v_one)?;
     attach(ui, vertical, v_two)?;
 
+    // Web was shrinking "Horizontal" to "Horizon…" beside the buttons.
+    ui.set_min_size(h_title, 90, 24)?;
     attach(ui, horizontal, h_title)?;
     attach(ui, horizontal, h_one)?;
     attach(ui, horizontal, h_two)?;
