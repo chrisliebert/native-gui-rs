@@ -350,6 +350,8 @@ const TRAY_ICON_MAX_SIDE: u32 = 1024;
 /// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
 /// (ARTPROV-UI-005). AppKit `NSCellImagePosition::NSImageLeft` is 2 (`NSImageOnly` is 1).
 const NS_IMAGE_LEFT: u64 = 2;
+/// `NSImageOnly`: the button shows its image without the title.
+const NS_IMAGE_ONLY: u64 = 1;
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
 /// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
@@ -358,6 +360,8 @@ const NS_MODAL_RESPONSE_OK: i64 = 1;
 const NS_ALERT_STYLE_WARNING: i64 = 0;
 const NS_ALERT_STYLE_INFORMATIONAL: i64 = 1;
 const NS_ALERT_STYLE_CRITICAL: i64 = 2;
+/// Narrowest natural width (points) of a text push button.
+const BUTTON_MIN_WIDTH: i32 = 64;
 /// `NSDatePickerStyleClockAndCalendar`.
 const NS_DATE_PICKER_STYLE_CLOCK_AND_CALENDAR: u64 = 1;
 /// `NSDatePickerElementFlagYearMonthDay`; excludes the time-of-day elements.
@@ -2612,6 +2616,44 @@ unsafe fn reset_control_font(view: id) {
             let font: id = msg_send![class!(NSFont), systemFontOfSize: size];
             let _: () = msg_send![target, setFont: font];
         }
+    }
+}
+
+/// Black or white, whichever reads better on `surface` (relative luminance,
+/// sRGB weights; the same split as the Win32 backend).
+fn contrasting_text_is_white(surface: Color) -> bool {
+    let luminance = 0.2126 * f32::from(surface.r)
+        + 0.7152 * f32::from(surface.g)
+        + 0.0722 * f32::from(surface.b);
+    luminance < 140.0
+}
+
+/// Gives a label with a background fill a readable text color, unless its
+/// text color was already changed from AppKit's default label color.
+unsafe fn apply_contrasting_label_text(view: id, surface: Color) {
+    // SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSTextField.
+    unsafe {
+        let target = resolve_text_target(view);
+        let responds: bool = msg_send![target, respondsToSelector: sel!(textColor)];
+        if !responds {
+            return;
+        }
+        let current: id = msg_send![target, textColor];
+        if current != nil {
+            let label: id = msg_send![class!(NSColor), labelColor];
+            let control: id = msg_send![class!(NSColor), controlTextColor];
+            let is_default_label: BOOL = msg_send![current, isEqual: label];
+            let is_default_control: BOOL = msg_send![current, isEqual: control];
+            if is_default_label != YES && is_default_control != YES {
+                return;
+            }
+        }
+        let text: id = if contrasting_text_is_white(surface) {
+            msg_send![class!(NSColor), whiteColor]
+        } else {
+            msg_send![class!(NSColor), blackColor]
+        };
+        apply_control_text_color(view, text);
     }
 }
 
@@ -7002,6 +7044,25 @@ unsafe fn apply_image_source(image_view: id, source: &str) {
     }
 }
 
+/// Native frame for controls that only draw at their own fixed height.
+///
+/// Returns the size to give the view and the inset (in points) that centers
+/// it vertically inside the laid-out `slot`. Every other kind keeps the slot.
+unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize, f64) {
+    #[cfg(feature = "widgets-pickers")]
+    if kind == WidgetKind::DatePicker {
+        // SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSDatePicker.
+        let fitting: NSSize = unsafe { msg_send![view, fittingSize] };
+        let native = fitting.height.ceil();
+        if native > 0.0 && slot.height > native {
+            let inset = ((slot.height - native) / 2.0).floor();
+            return (NSSize::new(slot.width, native), inset);
+        }
+    }
+    let _ = (view, kind);
+    (slot, 0.0)
+}
+
 /// Applies an ISO `YYYY-MM-DD` date to an `NSDatePicker`.
 unsafe fn ns_date_from_iso(iso_date: &str) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
@@ -8621,12 +8682,24 @@ impl MacosBackend {
                     default_h.max(fitting.height.ceil() as i32),
                 )
             }
-            WidgetKind::Label
-            | WidgetKind::Button => {
+            WidgetKind::Label => {
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
                 (
                     default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
+            WidgetKind::Button => {
+                // A push button is as wide as its title plus the bezel, like
+                // the Win32 and GTK buttons, with a small floor so one-word
+                // buttons ("OK", "Exit") keep a clickable size. The old
+                // 100 pt floor made short buttons eat row space, so a row of
+                // buttons overflowed and AppKit truncated the long titles.
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    BUTTON_MIN_WIDTH.max(fitting.width.ceil() as i32),
                     default_h.max(fitting.height.ceil() as i32),
                 )
             }
@@ -8919,6 +8992,12 @@ impl MacosBackend {
                         entry_mut.frame.height = content_rect.size.height as i32;
                     }
                 } else {
+                    // A text-field `NSDatePicker` draws a fixed-height bezel
+                    // pinned to the bottom of whatever frame it gets, so a
+                    // picker stretched by flex-grow showed an empty band above
+                    // the field. Keep its native height and center it in the
+                    // slot the layout gave it.
+                    let (size, center_inset) = fixed_height_fit(view, kind, size);
                     let _: () = msg_send![view, setFrameSize: size];
                     let origin = match parent {
                         Some(parent_id) => {
@@ -8951,6 +9030,7 @@ impl MacosBackend {
                         }
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
                     };
+                    let origin = NSPoint::new(origin.x, origin.y + center_inset);
                     let _: () = msg_send![view, setFrameOrigin: origin];
                     #[cfg(feature = "widgets-canvas")]
                     if kind == WidgetKind::MetalCanvas {
@@ -9934,11 +10014,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     }
                     _ => {}
                 }
-                if let Some(text) = &spec.text {
-                    let title = make_nsstring(text);
-                    let _: () = msg_send![button, setTitle: title];
-                    release_object(title);
-                }
+                // `-[NSButton initWithFrame:]` titles a new button "Button";
+                // a button created without text (an icon-only button such as
+                // the todo board's move and delete buttons) must stay blank.
+                let title = make_nsstring(spec.text.as_deref().unwrap_or(""));
+                let _: () = msg_send![button, setTitle: title];
+                release_object(title);
                 if let Some(checked) = spec.checked {
                     let state = if checked {
                         NS_CONTROL_STATE_ON
@@ -9963,11 +10044,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let uninit: id = msg_send![class!(NSButton), alloc];
                 let button: id = msg_send![uninit, initWithFrame: rect];
                 let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
-                if let Some(text) = &spec.text {
-                    let title = make_nsstring(text);
-                    let _: () = msg_send![button, setTitle: title];
-                    release_object(title);
-                }
+                // `-[NSButton initWithFrame:]` titles a new button "Button";
+                // a button created without text (an icon-only button such as
+                // the todo board's move and delete buttons) must stay blank.
+                let title = make_nsstring(spec.text.as_deref().unwrap_or(""));
+                let _: () = msg_send![button, setTitle: title];
+                release_object(title);
                 if let Some(checked) = spec.checked {
                     let state = if checked {
                         NS_CONTROL_STATE_ON
@@ -10196,6 +10278,10 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::DatePicker => {
                 let picker: id = msg_send![class!(NSDatePicker), alloc];
                 let picker: id = msg_send![picker, initWithFrame: rect];
+                // The DatePicker contract is a calendar date (ISO `YYYY-MM-DD`),
+                // so show only the date fields, like the Win32 DTP and the GTK
+                // and Web pickers, instead of AppKit's default date-and-time.
+                let _: () = msg_send![picker, setDatePickerElements: NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY];
                 if let Some(iso_date) = &spec.date_value {
                     apply_date_value(picker, iso_date);
                 }
@@ -12684,6 +12770,13 @@ impl Backend for MacosBackend {
         _expand_width: bool,
         _expand_height: bool,
     ) -> GuiResult<()> {
+        // App geometry from `set_size` wins over the shared layout pass, as
+        // on Win32 and GTK. Without this guard `compute_layout` re-flowed
+        // every explicitly placed example (gui_background_tasks, gui_access,
+        // gui_calendar_planner) into one vertical stack.
+        if self.explicit_sizes.contains_key(&widget_id) {
+            return Ok(());
+        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -13285,6 +13378,11 @@ impl Backend for MacosBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        // `set_position` pins a widget; the layout pass must not move it
+        // (Win32 `explicit_positions` parity).
+        if self.explicit_positions.contains(&widget_id) {
+            return Ok(());
+        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -13331,7 +13429,14 @@ impl Backend for MacosBackend {
             // is applied to a layer-backed view (mirrors the Mock/Win32
             // behaviour of painting behind the widget). Composites such as the
             // SpinBox paint their wrapper so the whole control is covered.
-            apply_view_background(outer, color)
+            apply_view_background(outer, color)?;
+            // A label given a fill but no text color kept AppKit's default
+            // label color, so black text vanished on a dark fill
+            // (gui_tray_icon). Pick the readable text color, like Win32.
+            if kind == WidgetKind::Label {
+                apply_contrasting_label_text(view, color);
+            }
+            Ok(())
         }
     }
 
@@ -13504,8 +13609,12 @@ impl Backend for MacosBackend {
                         ));
                     };
                     // Keep the button title visible beside the art: the icon
-                    // is additive, like the GTK/Win32 mappings.
-                    let _: () = msg_send![view, setImagePosition: NS_IMAGE_LEFT];
+                    // is additive, like the GTK/Win32 mappings. A button with
+                    // no title shows the art alone, centred.
+                    let title: id = msg_send![view, title];
+                    let title_len: usize = if title == nil { 0 } else { msg_send![title, length] };
+                    let position = if title_len == 0 { NS_IMAGE_ONLY } else { NS_IMAGE_LEFT };
+                    let _: () = msg_send![view, setImagePosition: position];
                     let _: () = msg_send![view, setImage: image];
                 }
                 None => {
@@ -15503,6 +15612,17 @@ mod tests {
         assert_eq!(content, (324, 52));
     }
 
+    /// A label fill picks white text on dark fills and black on light ones
+    /// (the gui_tray_icon header, description and status rows).
+    #[test]
+    fn contrasting_label_text_follows_fill_luminance() {
+        assert!(contrasting_text_is_white(Color::rgb(30, 41, 59)));
+        assert!(contrasting_text_is_white(Color::rgb(100, 116, 139)));
+        assert!(!contrasting_text_is_white(Color::rgb(16, 185, 129)));
+        assert!(!contrasting_text_is_white(Color::rgb(255, 255, 255)));
+        assert!(contrasting_text_is_white(Color::rgb(0, 0, 0)));
+    }
+
     /// Collections/containers fill the cross axis; a lone container grows
     /// to fill its parent; overflow shrinks children proportionally.
     #[test]
@@ -17359,6 +17479,19 @@ mod tests {
             backend.native_frame(widget_id).unwrap(),
             (20, 60, 300, 28),
             "reflow must not override explicit geometry"
+        );
+
+        // Nor may the shared `compute_layout` pass (Win32 and GTK parity).
+        backend
+            .set_layout_position(widget_id, 500, 0)
+            .expect("set_layout_position");
+        backend
+            .set_layout_size(widget_id, 100, 20, false, false)
+            .expect("set_layout_size");
+        assert_eq!(
+            backend.native_frame(widget_id).unwrap(),
+            (20, 60, 300, 28),
+            "set_layout_position and set_layout_size must not override explicit geometry"
         );
     }
 
