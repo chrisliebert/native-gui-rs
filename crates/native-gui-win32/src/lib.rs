@@ -10184,6 +10184,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // in device pixels for the monitor it is on.
         let scale = self.widget_scale_factor(widget_id);
         let (width, height) = (logical_to_device(width, scale), logical_to_device(height, scale));
+        let min_size = self.min_sizes.get(&widget_id).copied().unwrap_or((0, 0));
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -10247,6 +10248,25 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 if height > 0 { height } else { current_height },
             )
         };
+
+        // B-1638: a 200% window can be taller than the screen if we honour
+        // the requested logical size raw. Clamp the outer frame to the
+        // monitor work area; keep a configured min size unless it also
+        // overflows the work area.
+        let mut applied_width = applied_width;
+        let mut applied_height = applied_height;
+        if widget.kind == WidgetKind::Window {
+            if let Some(display) = display_info_for_window(widget.hwnd) {
+                (applied_width, applied_height) = clamp_outer_size_to_work_area(
+                    applied_width,
+                    applied_height,
+                    display.work_area.width,
+                    display.work_area.height,
+                    min_size.0,
+                    min_size.1,
+                );
+            }
+        }
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
@@ -16600,7 +16620,24 @@ impl Win32Backend {
             // SAFETY: each member HWND is live on the UI thread.
             unsafe { remeasure_list_horizontal_extent(*hwnd) };
         }
+        // Relayout and font changes can move a list's top row (controls_lab
+        // at 150%/200% opened mid-list even after scroll_to_row(0)). Remember
+        // the visible anchors and put them back after the reflow.
+        #[cfg(feature = "widgets-data")]
+        let anchors: Vec<(WidgetId, usize)> = members
+            .iter()
+            .filter_map(|(id, _)| {
+                self.visible_anchor_index(*id)
+                    .ok()
+                    .flatten()
+                    .map(|index| (*id, index))
+            })
+            .collect();
         let _ = self.reflow_from(window_id);
+        #[cfg(feature = "widgets-data")]
+        for (id, index) in anchors {
+            let _ = self.scroll_to_row(id, index);
+        }
         // SAFETY: live top-level window on the UI thread; repaint everything at the new scale.
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
@@ -20391,6 +20428,24 @@ impl native_gui_core::advanced::PropertyGridBackend for Win32Backend {
         }
         Ok(())
     }
+}
+
+/// Clamps an outer window size to the monitor work area. The logical
+/// `min_width`/`min_height` (already converted to device pixels) are kept
+/// unless they themselves would exceed the work area (B-1638).
+fn clamp_outer_size_to_work_area(
+    width: i32,
+    height: i32,
+    work_width: i32,
+    work_height: i32,
+    min_width: i32,
+    min_height: i32,
+) -> (i32, i32) {
+    let max_w = work_width.max(1);
+    let max_h = work_height.max(1);
+    let min_w = min_width.clamp(0, max_w);
+    let min_h = min_height.clamp(0, max_h);
+    (width.max(min_w).min(max_w), height.max(min_h).min(max_h))
 }
 
 /// Win32 `MONITORINFOF_PRIMARY` flag (the pinned windows-crate surface does
@@ -27251,6 +27306,101 @@ use windows::Win32::UI::WindowsAndMessaging::{
             (after.right - after.left, after.bottom - after.top),
             (before.right - before.left, before.bottom - before.top),
             "the same DPI keeps the window size"
+        );
+        ui.remove(window).ok();
+    }
+
+    /// B-1638: the outer-size clamp keeps a window inside the work area
+    /// and will not shrink it below a min size that already fits.
+    #[test]
+    fn clamp_outer_size_to_work_area_keeps_min_and_fits() {
+        assert_eq!(
+            clamp_outer_size_to_work_area(4000, 3000, 2944, 1760, 0, 0),
+            (2944, 1760),
+            "a window taller than the 200% work area is clamped"
+        );
+        assert_eq!(
+            clamp_outer_size_to_work_area(800, 600, 2944, 1760, 400, 300),
+            (800, 600),
+            "a window that already fits is unchanged"
+        );
+        assert_eq!(
+            clamp_outer_size_to_work_area(200, 100, 2944, 1760, 400, 300),
+            (400, 300),
+            "a configured min size that fits is kept"
+        );
+        assert_eq!(
+            clamp_outer_size_to_work_area(4000, 3000, 800, 600, 2000, 2000),
+            (800, 600),
+            "a min size larger than the work area still clamps to the work area"
+        );
+    }
+
+    /// B-1638: `set_size` will not open a top-level window larger than the
+    /// monitor work area (verified in device pixels, no display-scale change).
+    #[test]
+    fn set_size_clamps_a_window_to_the_monitor_work_area() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiWorkAreaClampSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Work area clamp"))
+            .expect("window");
+        ui.show(window).expect("show");
+        ui.set_size(window, 20_000, 20_000).expect("huge size");
+        let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let display = display_info_for_window(hwnd).expect("monitor");
+        let mut rect = RECT::default();
+        // SAFETY: live window handle; GetWindowRect fills a local RECT.
+        unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+        let width = rect.right - rect.left;
+        let height = rect.bottom - rect.top;
+        assert!(
+            width <= display.work_area.width,
+            "width {width} exceeds work area {}",
+            display.work_area.width
+        );
+        assert!(
+            height <= display.work_area.height,
+            "height {height} exceeds work area {}",
+            display.work_area.height
+        );
+        ui.remove(window).ok();
+    }
+
+    /// A `scroll_to_row` / visible anchor survives the font rebuild and
+    /// reflow that `apply_window_dpi_change` performs, so controls_lab
+    /// stays at row 0 after a scale change instead of opening mid-list.
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn scroll_to_row_survives_a_dpi_change() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiDpiScrollSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("DPI scroll"))
+            .expect("window");
+        ui.set_size(window, 320, 160).expect("window size");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.attach(window, list).expect("attach");
+        let items: Vec<String> = (0..40).map(|index| format!("row {index}")).collect();
+        ui.set_data_list_items(list, &items).expect("items");
+        ui.show(window).expect("show");
+        ui.scroll_to_row(list, 0).expect("scroll to start");
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(0),
+            "the list starts at row 0"
+        );
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        // SAFETY: GetDpiForWindow consumes only the scalar window handle.
+        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(window_hwnd) };
+        ui.backend_mut()
+            .apply_window_dpi_change(window, window_hwnd, dpi.saturating_mul(2).max(192));
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(0),
+            "row 0 stays visible after a DPI relayout"
         );
         ui.remove(window).ok();
     }
