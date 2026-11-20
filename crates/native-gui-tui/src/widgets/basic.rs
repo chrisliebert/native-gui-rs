@@ -48,7 +48,7 @@ pub(crate) fn draw_label(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
     let lines = wrap_lines(text, rect.width, spec.label_wrap);
     for (offset, line) in lines.iter().take(rect.height).enumerate() {
         let row = rect.row + offset;
-        // A line wider than its cell box ends in ".." plus one blank cell
+        // A line wider than its cell box ends in "…" plus one blank cell
         // instead of running straight into the next widget's text, which
         // printed SQLite Explorer's header as "READ-ONLY DATADB:" (B-1558).
         let line = if line.chars().count() > rect.width && rect.width > 3 {
@@ -90,11 +90,15 @@ pub(crate) fn draw_button(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
         painter.put_str(row, rect.col, "[", style, 1);
         painter.put_str(row, rect.right() - 1, "]", style, 1);
         let inner_width = rect.width.saturating_sub(2);
-        let text_width = text.chars().count();
+        // Mid-word cuts like "CA" look like a broken label; ellipsize so a
+        // squeezed button still reads as a button.
+        let display = fit(text, inner_width);
+        let text_width = display.chars().count();
         let col = rect.col + 1 + inner_width.saturating_sub(text_width) / 2;
-        write_clipped(painter, row, col, text, style, rect);
-    } else {
-        write_clipped(painter, row, rect.col, text, style, rect);
+        write_clipped(painter, row, col, &display, style, rect);
+    } else if rect.width >= 1 {
+        let display = fit(text, rect.width);
+        write_clipped(painter, row, rect.col, &display, style, rect);
     }
 }
 
