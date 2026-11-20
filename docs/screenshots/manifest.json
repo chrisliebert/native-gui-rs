@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T04:17:12.160521+00:00",
+  "last_updated": "2026-11-20T05:47:35.339786+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -241,7 +241,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_calendar_planner.png",
-          "size_bytes": 12976
+          "size_bytes": 12438
         },
         "macos": {
           "status": "captured",
@@ -251,12 +251,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_calendar_planner.png",
-          "size_bytes": 18459
+          "size_bytes": 16164
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_calendar_planner.png",
-          "size_bytes": 22565
+          "size_bytes": 22574
         },
         "tui": {
           "status": "captured",
@@ -994,7 +994,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_photo_gallery.png",
-          "size_bytes": 323964
+          "size_bytes": 323579
         },
         "linux": {
           "status": "captured",
@@ -1004,7 +1004,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_photo_gallery.png",
-          "size_bytes": 90024
+          "size_bytes": 86843
         },
         "tui": {
           "status": "captured",
@@ -1159,7 +1159,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_spreadsheet.png",
-          "size_bytes": 16934
+          "size_bytes": 16616
         },
         "macos": {
           "status": "captured",
@@ -1169,12 +1169,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spreadsheet.png",
-          "size_bytes": 29294
+          "size_bytes": 27914
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_spreadsheet.png",
-          "size_bytes": 45151
+          "size_bytes": 43925
         },
         "tui": {
           "status": "captured",
