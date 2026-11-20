@@ -459,6 +459,14 @@ if (-not (Test-Path $electronExe) -and -not $SkipBuild) {
         Write-Host '== Electron (npm install) =='
         Push-Location $electronApp
         try { & npm install --no-audit --no-fund --loglevel=error } finally { Pop-Location }
+        # npm install does not always run electron's install script, so the
+        # runtime download (node_modules/electron/install.js) may not have run.
+        $electronInstall = Join-Path $electronApp 'node_modules\electron\install.js'
+        if (-not (Test-Path $electronExe) -and (Test-Path $electronInstall)) {
+            Write-Host '== Electron (runtime download: node install.js) =='
+            Push-Location (Split-Path $electronInstall)
+            try { & node install.js } finally { Pop-Location }
+        }
     }
 }
 
@@ -499,7 +507,7 @@ if (Test-Path $electronExe) {
         runtime = 'Chromium/Node runtime included in the npm package'
     }
 } else {
-    $reason = if ($npmAvailable) { 'not-run (no npm install; re-run without -SkipBuild)' } else { 'not-run (npm/Node.js unavailable on this host)' }
+    $reason = if ($npmAvailable) { 'not-run (Electron runtime missing in node_modules/electron/dist; re-run without -SkipBuild)' } else { 'not-run (npm/Node.js unavailable on this host)' }
     $webview += [pscustomobject]@{
         name = 'Electron'
         status = $reason
