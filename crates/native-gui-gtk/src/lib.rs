@@ -330,6 +330,44 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
 /// B-546: maps the portable 0..=100 `split_ratio` percentage onto the pixel
 /// position `GtkPaned` expects for an allocated extent.
 #[cfg(feature = "widgets-containers")]
+
+/// Keeps a `GtkPaned` sash outside a child's minimum so a later
+/// `set_min_size` (the SQLite ER diagram widening the left pane) cannot
+/// leave the child wider than its allocation and overflow off the start
+/// edge (B-1599).
+fn honor_paned_child_minimum(child: &gtk::Widget) {
+    let Some(parent) = child.parent() else {
+        return;
+    };
+    let Ok(paned) = parent.downcast::<gtk::Paned>() else {
+        return;
+    };
+    let horizontal = paned.orientation() == gtk::Orientation::Horizontal;
+    let min = if horizontal {
+        child.width_request()
+    } else {
+        child.height_request()
+    };
+    if min <= 0 {
+        return;
+    }
+    let extent = if horizontal { paned.width() } else { paned.height() };
+    if extent <= 0 {
+        return;
+    }
+    let is_start = paned
+        .start_child()
+        .is_some_and(|start| start == *child);
+    if is_start {
+        paned.set_shrink_start_child(false);
+        paned.set_position(paned.position().max(min).min(extent.saturating_sub(1)));
+    } else if paned.end_child().is_some_and(|end| end == *child) {
+        paned.set_shrink_end_child(false);
+        let max_pos = (extent - min).max(0);
+        paned.set_position(paned.position().min(max_pos));
+    }
+}
+
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
 }
@@ -6116,7 +6154,22 @@ impl Backend for GtkBackend {
                     if extent <= 0 {
                         return gtk::glib::ControlFlow::Continue;
                     }
-                    paned.set_position(split_position(ratio, extent));
+                    let start_min = paned
+                        .start_child()
+                        .map(|child| {
+                            if paned.orientation() == gtk::Orientation::Horizontal {
+                                child.width_request()
+                            } else {
+                                child.height_request()
+                            }
+                        })
+                        .unwrap_or(0)
+                        .max(0);
+                    paned.set_position(
+                        split_position(ratio, extent)
+                            .max(start_min)
+                            .min(extent.saturating_sub(1)),
+                    );
                     gtk::glib::ControlFlow::Break
                 });
                 let widget_id = spec.id;
@@ -9819,14 +9872,34 @@ impl Backend for GtkBackend {
         if width <= 0 && height <= 0 {
             self.min_sizes.remove(&widget_id);
             widget.widget().set_size_request(-1, -1);
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                area.scroller.set_min_content_height(-1);
+                area.scroller.set_min_content_width(-1);
+            }
         } else {
             self.min_sizes
                 .insert(widget_id, (width.max(0), height.max(0)));
             let req_w = if width <= 0 { -1 } else { width };
             let req_h = if height <= 0 { -1 } else { height };
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                // A hard height request on the scroller (Pretty JSON's 220 px
+                // min) plus padding can overflow a fixed window and clip the
+                // last line with no scrollbar (B-1598). Keep the min as a
+                // content hint and let set_layout_size / vexpand assign the
+                // allocation so the scroller can shrink and scroll.
+                area.scroller.set_min_content_width(req_w);
+                area.scroller.set_min_content_height(req_h);
+                area.scroller.set_size_request(req_w, -1);
+                area.scroller.set_propagate_natural_height(false);
+                honor_paned_child_minimum(widget.widget());
+                return Ok(());
+            }
             widget
                 .widget()
                 .set_size_request(req_w, req_h);
+            honor_paned_child_minimum(widget.widget());
         }
         Ok(())
     }
