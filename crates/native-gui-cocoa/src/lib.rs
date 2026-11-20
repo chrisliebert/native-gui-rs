@@ -350,6 +350,8 @@ const TRAY_ICON_MAX_SIDE: u32 = 1024;
 /// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
 /// (ARTPROV-UI-005). AppKit `NSCellImagePosition::NSImageLeft` is 2 (`NSImageOnly` is 1).
 const NS_IMAGE_LEFT: u64 = 2;
+/// `NSImageOnly`: the button shows its image without the title.
+const NS_IMAGE_ONLY: u64 = 1;
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
 /// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
@@ -10012,11 +10014,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     }
                     _ => {}
                 }
-                if let Some(text) = &spec.text {
-                    let title = make_nsstring(text);
-                    let _: () = msg_send![button, setTitle: title];
-                    release_object(title);
-                }
+                // `-[NSButton initWithFrame:]` titles a new button "Button";
+                // a button created without text (an icon-only button such as
+                // the todo board's move and delete buttons) must stay blank.
+                let title = make_nsstring(spec.text.as_deref().unwrap_or(""));
+                let _: () = msg_send![button, setTitle: title];
+                release_object(title);
                 if let Some(checked) = spec.checked {
                     let state = if checked {
                         NS_CONTROL_STATE_ON
@@ -10041,11 +10044,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let uninit: id = msg_send![class!(NSButton), alloc];
                 let button: id = msg_send![uninit, initWithFrame: rect];
                 let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
-                if let Some(text) = &spec.text {
-                    let title = make_nsstring(text);
-                    let _: () = msg_send![button, setTitle: title];
-                    release_object(title);
-                }
+                // `-[NSButton initWithFrame:]` titles a new button "Button";
+                // a button created without text (an icon-only button such as
+                // the todo board's move and delete buttons) must stay blank.
+                let title = make_nsstring(spec.text.as_deref().unwrap_or(""));
+                let _: () = msg_send![button, setTitle: title];
+                release_object(title);
                 if let Some(checked) = spec.checked {
                     let state = if checked {
                         NS_CONTROL_STATE_ON
@@ -13605,8 +13609,12 @@ impl Backend for MacosBackend {
                         ));
                     };
                     // Keep the button title visible beside the art: the icon
-                    // is additive, like the GTK/Win32 mappings.
-                    let _: () = msg_send![view, setImagePosition: NS_IMAGE_LEFT];
+                    // is additive, like the GTK/Win32 mappings. A button with
+                    // no title shows the art alone, centred.
+                    let title: id = msg_send![view, title];
+                    let title_len: usize = if title == nil { 0 } else { msg_send![title, length] };
+                    let position = if title_len == 0 { NS_IMAGE_ONLY } else { NS_IMAGE_LEFT };
+                    let _: () = msg_send![view, setImagePosition: position];
                     let _: () = msg_send![view, setImage: image];
                 }
                 None => {
