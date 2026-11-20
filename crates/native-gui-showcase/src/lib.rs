@@ -3292,6 +3292,14 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
         .collect();
         ui.set_data_grid_rows(grid, &rows)?;
+        // The ER canvas draws a bottom border on the last row of the split.
+        // A one-cell spacer keeps the last result row inside the pane so it
+        // does not sit on that frame line.
+        if sqlite_is_tui(ui) {
+            let spacer = child(ui, right, WidgetKind::Label, Some(""))?;
+            ui.set_min_size(spacer, 0, 8)?;
+            ui.set_size(spacer, 8, 8)?;
+        }
     }
     #[cfg(not(feature = "widgets-data"))]
     {
@@ -3305,7 +3313,7 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_flex_grow(placeholder, 1.0)?;
     }
     let footer = row(ui, root)?;
-    ui.set_min_size(footer, 0, 24)?;
+    ui.set_min_size(footer, 0, if sqlite_is_tui(ui) { 8 } else { 24 })?;
     child(
         ui,
         footer,
@@ -4586,14 +4594,31 @@ fn scene_multi_state_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_spreadsheet` — the sample invoice sheet from `spreadsheet_core`.
 fn scene_spreadsheet<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_spreadsheet").unwrap(), Some((720, 420)))?;
+    // Web needs a little more than the 720 px live-example width: three
+    // 120 px toolbar buttons plus gaps left the hint clipped to
+    // "Ctrl+C …" in the 720 px window box. TUI is constrained to 80x24
+    // regardless of this size.
+    let size = if lane_name(ui) == "Web" { (840, 420) } else { (720, 420) };
+    let (window, root) = frame(ui, title_for("gui_spreadsheet").unwrap(), Some(size))?;
     menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 10)?;
     let toolbar = row(ui, root)?;
     ui.set_container_gap(toolbar, 12)?;
-    let copy = child(ui, toolbar, WidgetKind::Button, Some("Copy cells"))?;
-    ui.set_size(copy, 120, 30)?;
+    // Match the live example: Open/Save/Copy share a 120x30 size so the
+    // shorter hint can flex-grow into the leftover toolbar space. The TUI
+    // 80x24 pane cannot fit three 120 px labels beside the hint, so that
+    // lane uses short whole words at a width that still reads in full.
+    let buttons: &[(&str, i32)] = if lane_name(ui) == "TUI" {
+        &[("Open", 48), ("Save", 48), ("Copy", 48)]
+    } else {
+        &[("Open CSV", 120), ("Save CSV", 120), ("Copy cells", 120)]
+    };
+    for (label, width) in buttons {
+        let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
+        ui.set_size(button, *width, 30)?;
+        ui.set_min_size(button, *width, 30)?;
+    }
     let hint = child(
         ui,
         toolbar,
@@ -4601,6 +4626,7 @@ fn scene_spreadsheet<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("Drag or Shift-click to select; Ctrl+C copies"),
     )?;
     ui.set_min_size(hint, 0, 30)?;
+    ui.set_flex_grow(hint, 1.0)?;
     #[cfg(feature = "widgets-data")]
     {
         let grid = child(ui, root, WidgetKind::DataGrid, None)?;

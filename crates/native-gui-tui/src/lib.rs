@@ -4022,6 +4022,38 @@ mod tests {
                 "truncated button `{broken}`: {er_text}"
             );
         }
+        assert!(
+            !er_text.contains("……"),
+            "a grid cell was ellipsized twice:\n{er_text}"
+        );
+        // A result row must not share a cell-row with the schema pane's
+        // long bottom border (a card edge of 16 dashes is fine; the pane
+        // rule is much longer and used to run through `3 | …`).
+        for line in er_text.lines() {
+            let mut run = 0usize;
+            let mut max_run = 0usize;
+            for ch in line.chars() {
+                if ch == '-' {
+                    run += 1;
+                    max_run = max_run.max(run);
+                } else {
+                    run = 0;
+                }
+            }
+            if max_run < 24 {
+                continue;
+            }
+            let has_row = line.contains('|')
+                && line.chars().any(|c| c.is_ascii_digit())
+                && (line.to_ascii_lowercase().contains('…')
+                    || line.to_ascii_lowercase().contains("al")
+                    || line.to_ascii_lowercase().contains("bo")
+                    || line.contains("田"));
+            assert!(
+                !has_row,
+                "result row sits on the schema pane's bottom border:\n{line}\n{er_text}"
+            );
+        }
     }
 
     #[test]
