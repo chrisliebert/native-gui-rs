@@ -87,8 +87,8 @@ pub(crate) fn module_major_version(module: HMODULE) -> Option<u32> {
     }
     // SAFETY: `module` is a live module handle and the export name a static null-terminated literal.
     let proc = unsafe { GetProcAddress(module, s!("DllGetVersion")) }?;
-    // SAFETY: comctl32's DllGetVersion has the documented `HRESULT (DLLVERSIONINFO*)` signature.
     let get_version: unsafe extern "system" fn(*mut DllVersionInfo) -> i32 =
+        // SAFETY: comctl32's DllGetVersion has the documented `HRESULT (DLLVERSIONINFO*)` signature.
         unsafe { std::mem::transmute(proc) };
     let mut info = DllVersionInfo {
         cb_size: size_of::<DllVersionInfo>() as u32,
