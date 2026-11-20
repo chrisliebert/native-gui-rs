@@ -74,14 +74,13 @@ PLATFORMS = [
     },
 ]
 
-# Fixed inline display width and height (px) for every gallery thumbnail.
-# Native capture resolution differs per backend (Cocoa Retina ~2x GTK, Win32
-# in between depending on host DPI, Web viewport vs TUI cell grid); normalizing
-# both width and height ensures all comparable screenshots across platforms show up
-# at the exact same uniform box dimensions side-by-side in the gallery without
-# stretching, distortion, or column jitter.
+# Fixed inline display width (px) for gallery thumbnails.
+# Only width is specified without a fixed height: GitHub strips inline styles
+# (such as object-fit: contain), so specifying an explicit height forces the image
+# to stretch or squash whenever table column widths adjust or differ from that ratio.
+# Setting width alone lets the browser scale height proportionally, preserving each
+# screenshot's native aspect ratio.
 GALLERY_THUMBNAIL_WIDTH = 260
-GALLERY_THUMBNAIL_HEIGHT = 180
 
 # Primary native desktop platforms vs web and terminal targets
 DESKTOP_PLATFORMS = [p for p in PLATFORMS if p["id"] in ("windows", "macos", "linux")]
@@ -656,7 +655,6 @@ def format_matrix_cell(
     platform_meta: Dict[str, Any],
     title: str,
     thumbnail_width: int = GALLERY_THUMBNAIL_WIDTH,
-    thumbnail_height: int = GALLERY_THUMBNAIL_HEIGHT,
 ) -> str:
     """Format markdown table cell for a platform column.
 
@@ -688,7 +686,6 @@ def format_matrix_cell(
 def generate_matrix_markdown(
     manifest: Dict[str, Any],
     thumbnail_width: int = GALLERY_THUMBNAIL_WIDTH,
-    thumbnail_height: int = GALLERY_THUMBNAIL_HEIGHT,
 ) -> str:
     """Generate the single Screenshot Gallery Markdown document."""
     lines = []
@@ -768,7 +765,7 @@ def generate_matrix_markdown(
             for p in platform_group:
                 pid = p["id"]
                 p_cell = format_matrix_cell(
-                    e["platforms"][pid], p, e["title"], thumbnail_width=thumbnail_width, thumbnail_height=thumbnail_height
+                    e["platforms"][pid], p, e["title"], thumbnail_width=thumbnail_width
                 )
                 row.append(p_cell)
             t_lines.append("| " + " | ".join(row) + " |")
@@ -1153,7 +1150,6 @@ def main():
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
     parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-gallery.md", help="Output path for gallery markdown")
     parser.add_argument("--thumbnail-width", type=int, default=GALLERY_THUMBNAIL_WIDTH, help="Fixed inline display width (px) for gallery thumbnails")
-    parser.add_argument("--thumbnail-height", type=int, default=GALLERY_THUMBNAIL_HEIGHT, help="Fixed inline display height (px) for gallery thumbnails")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
     parser.add_argument("--examples-index-out", type=Path, default=DOCS_DIR / "examples-index.md", help="Output path for the examples index markdown")
     args = parser.parse_args()
@@ -1202,7 +1198,7 @@ def main():
     print(f"Wrote legacy widget manifest to {legacy_manifest_path}")
 
     # Write Markdown gallery
-    gallery_md = generate_matrix_markdown(manifest_data, thumbnail_width=args.thumbnail_width, thumbnail_height=args.thumbnail_height)
+    gallery_md = generate_matrix_markdown(manifest_data, thumbnail_width=args.thumbnail_width)
     with open(args.gallery_out, "w", encoding="utf-8") as f:
         f.write(gallery_md)
     print(f"Wrote matrix gallery document to {args.gallery_out}")
