@@ -1,6 +1,9 @@
 // macos_cocoa.rs
 #![cfg_attr(not(feature = "widgets-data"), allow(dead_code, unused_variables))]
-#![cfg_attr(not(feature = "widgets-containers"), allow(dead_code, unused_variables))]
+#![cfg_attr(
+    not(feature = "widgets-containers"),
+    allow(dead_code, unused_variables)
+)]
 // macOS (AppKit) backend — core milestones B-178/B-179/B-190/B-191 in `docs/backlog.md`.
 //
 // Implements the shared `Backend` contract with real AppKit controls for the
@@ -97,7 +100,6 @@
 // All AppKit calls must run on the main thread.
 
 // Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
-
 #![warn(unsafe_op_in_unsafe_fn)]
 
 use std::cell::RefCell;
@@ -352,6 +354,89 @@ const TRAY_ICON_MAX_SIDE: u32 = 1024;
 const NS_IMAGE_LEFT: u64 = 2;
 /// `NSImageOnly`: the button shows its image without the title.
 const NS_IMAGE_ONLY: u64 = 1;
+/// `NSWindowToolbarStyleExpanded`: title on its own row so a busy toolbar
+/// does not truncate the window title (gui_markdown_editor, gui_widget_toolbar).
+const NS_WINDOW_TOOLBAR_STYLE_EXPANDED: u64 = 1;
+
+/// True when `ch` is a typographic arrow or triangle often used as a button
+/// glyph. Pairing those characters with an `IconRole` stock image doubles
+/// the mark (example browser "Launch example", photo gallery nav buttons).
+fn is_decorative_glyph(ch: char) -> bool {
+    matches!(
+        ch,
+        '<' | '>'
+            | '«'
+            | '»'
+            | '‹'
+            | '›'
+            | '◀'
+            | '▶'
+            | '◁'
+            | '▷'
+            | '◄'
+            | '►'
+            | '◂'
+            | '▸'
+            | '▴'
+            | '▾'
+            | '▲'
+            | '▼'
+            | '△'
+            | '▽'
+            | '⬅'
+            | '➡'
+            | '➔'
+            | '➜'
+    ) || ('\u{2190}'..='\u{21FF}').contains(&ch)
+}
+
+/// Title with leading decorative glyphs (and the spaces after them) removed.
+fn title_without_leading_glyphs(title: &str) -> &str {
+    let mut rest = title.trim_start();
+    while let Some(ch) = rest.chars().next() {
+        if is_decorative_glyph(ch) {
+            rest = rest[ch.len_utf8()..].trim_start();
+        } else {
+            break;
+        }
+    }
+    rest
+}
+
+/// True when the title is only arrows/triangles (e.g. "<", play triangle).
+fn title_is_only_decorative(title: &str) -> bool {
+    !title.trim().is_empty() && title_without_leading_glyphs(title).is_empty()
+}
+
+/// When a button has both a stock image and a title that already starts
+/// with a matching glyph, hide the glyph (or the whole title if it is only
+/// a glyph) so AppKit does not draw the mark twice.
+unsafe fn apply_button_image_title(view: id) {
+    // SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSButton.
+    unsafe {
+        let image: id = msg_send![view, image];
+        let title: id = msg_send![view, title];
+        let title_str = if title == nil {
+            String::new()
+        } else {
+            nsstring_to_string(title)
+        };
+        if image == nil {
+            return;
+        }
+        if title_str.trim().is_empty() || title_is_only_decorative(&title_str) {
+            let _: () = msg_send![view, setImagePosition: NS_IMAGE_ONLY];
+            return;
+        }
+        let stripped = title_without_leading_glyphs(&title_str);
+        if stripped != title_str.as_str() {
+            let new_title = make_nsstring(stripped);
+            let _: () = msg_send![view, setTitle: new_title];
+            release_object(new_title);
+        }
+        let _: () = msg_send![view, setImagePosition: NS_IMAGE_LEFT];
+    }
+}
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
 /// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
@@ -551,10 +636,7 @@ fn is_flow_parent(kind: WidgetKind) -> bool {
     if kind == WidgetKind::GroupBox {
         return true;
     }
-    matches!(
-        kind,
-        WidgetKind::Window | WidgetKind::Container
-    )
+    matches!(kind, WidgetKind::Window | WidgetKind::Container)
 }
 
 /// Children that stretch across the parent's cross axis unless sized
@@ -570,20 +652,14 @@ fn fills_cross_axis(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-containers")]
     if matches!(
         kind,
-        WidgetKind::GroupBox
-            | WidgetKind::SplitPane
-            | WidgetKind::Tabs
-            | WidgetKind::Separator
+        WidgetKind::GroupBox | WidgetKind::SplitPane | WidgetKind::Tabs | WidgetKind::Separator
     ) {
         return true;
     }
     #[cfg(feature = "widgets-data")]
     if matches!(
         kind,
-        WidgetKind::ListView
-            | WidgetKind::DataList
-            | WidgetKind::DataGrid
-            | WidgetKind::TreeView
+        WidgetKind::ListView | WidgetKind::DataList | WidgetKind::DataGrid | WidgetKind::TreeView
     ) {
         return true;
     }
@@ -827,7 +903,10 @@ fn is_control(kind: WidgetKind) -> bool {
         return true;
     }
     #[cfg(feature = "widgets-choice")]
-    if matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
+    if matches!(
+        kind,
+        WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox
+    ) {
         return true;
     }
     #[cfg(feature = "widgets-containers")]
@@ -838,11 +917,7 @@ fn is_control(kind: WidgetKind) -> bool {
     if kind == WidgetKind::TextInput {
         return true;
     }
-    if matches!(
-        kind,
-        WidgetKind::Button
-            | WidgetKind::Label
-    ) {
+    if matches!(kind, WidgetKind::Button | WidgetKind::Label) {
         return true;
     }
     #[cfg(feature = "widgets-pickers")]
@@ -1137,24 +1212,25 @@ fn registered_custom_mimes() -> Vec<String> {
 }
 
 fn get_or_create_active_drag_session() -> DragSessionId {
-    ACTIVE_COCOA_DRAG_SESSION.with(|s| {
-        match *s.borrow() {
-            Some(existing) => existing,
-            None => {
-                let next = NEXT_COCOA_DRAG_SESSION_ID.with(|id| {
-                    let mut v = id.borrow_mut();
-                    *v = v.saturating_add(1);
-                    *v
-                });
-                let sid = DragSessionId(next);
-                *s.borrow_mut() = Some(sid);
-                sid
-            }
+    ACTIVE_COCOA_DRAG_SESSION.with(|s| match *s.borrow() {
+        Some(existing) => existing,
+        None => {
+            let next = NEXT_COCOA_DRAG_SESSION_ID.with(|id| {
+                let mut v = id.borrow_mut();
+                *v = v.saturating_add(1);
+                *v
+            });
+            let sid = DragSessionId(next);
+            *s.borrow_mut() = Some(sid);
+            sid
         }
     })
 }
 
-fn compatible_offered_types(target_kinds: &[DragPayloadKind], pasteboard_types: &[String]) -> Vec<String> {
+fn compatible_offered_types(
+    target_kinds: &[DragPayloadKind],
+    pasteboard_types: &[String],
+) -> Vec<String> {
     target_kinds
         .iter()
         .map(|k| k.mime_type().to_string())
@@ -1219,7 +1295,8 @@ unsafe fn dragging_native_drop_target(
             curr_view = msg_send![curr_view, superview];
         }
         let target_id = resolve_native_drop_target(&chain, window_id)?;
-        let options = NATIVE_DRAG_TARGET_OPTIONS.with(|opts| opts.borrow().get(&target_id).cloned())?;
+        let options =
+            NATIVE_DRAG_TARGET_OPTIONS.with(|opts| opts.borrow().get(&target_id).cloned())?;
         let pos = if target_id == window_id || deepest_view == nil {
             (location.x as i32, location.y as i32)
         } else {
@@ -1254,7 +1331,10 @@ unsafe fn dragging_pasteboard_types(pasteboard: id) -> Vec<String> {
 }
 
 /// Reads text or custom MIME bytes from the dragging pasteboard matching `kinds`.
-unsafe fn extract_payload_from_pasteboard(pasteboard: id, kinds: &[DragPayloadKind]) -> DragPayload {
+unsafe fn extract_payload_from_pasteboard(
+    pasteboard: id,
+    kinds: &[DragPayloadKind],
+) -> DragPayload {
     // SAFETY: AppKit passes a live NSPasteboard on the main thread; data is copied before returning.
     unsafe {
         if pasteboard != nil {
@@ -1290,7 +1370,9 @@ unsafe fn extract_payload_from_pasteboard(pasteboard: id, kinds: &[DragPayloadKi
                 }
             }
         }
-        DragPayload::Text { text: String::new() }
+        DragPayload::Text {
+            text: String::new(),
+        }
     }
 }
 
@@ -1390,7 +1472,8 @@ unsafe fn dragging_file_drop_target(this: id, info: id) -> Option<u64> {
 unsafe extern "C-unwind" fn handle_window_dragging_entered(this: id, _cmd: Sel, info: id) -> u64 {
     // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
     unsafe {
-        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty() {
+        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty()
+        {
             return NS_DRAG_OPERATION_COPY;
         }
         if let Some((target_id, pos, options)) = dragging_native_drop_target(this, info) {
@@ -1422,7 +1505,8 @@ unsafe extern "C-unwind" fn handle_window_dragging_entered(this: id, _cmd: Sel, 
 unsafe extern "C-unwind" fn handle_window_dragging_updated(this: id, _cmd: Sel, info: id) -> u64 {
     // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
     unsafe {
-        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty() {
+        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty()
+        {
             return NS_DRAG_OPERATION_COPY;
         }
         if let Some((target_id, pos, options)) = dragging_native_drop_target(this, info) {
@@ -2510,9 +2594,7 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-text")]
     if matches!(
         kind,
-        WidgetKind::TextInput
-            | WidgetKind::TextArea
-            | WidgetKind::RichText
+        WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
     ) {
         return true;
     }
@@ -4364,6 +4446,44 @@ fn utf8_range_to_utf16_nsrange(text: &str, byte_range: &std::ops::Range<usize>) 
     NSRange::new(loc, len)
 }
 
+/// The given font (or the system UI font) with bold/italic traits applied
+/// and `size` forced in points. Uses the descriptor path, not
+/// `NSFontManager convertFont:toHaveTrait:`, which can swap in a heading
+/// face at a different size.
+// SAFETY: The caller keeps AppKit work on the main thread; fonts and descriptors are live, and `fontWithDescriptor:size:` matches its ABI.
+unsafe fn font_with_traits(base_font: id, size: f64, bold: bool, italic: bool) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; fonts and descriptors are live, and `fontWithDescriptor:size:` matches its ABI.
+    unsafe {
+        let fallback: id = msg_send![class!(NSFont), systemFontOfSize: size];
+        let source = if base_font != nil {
+            base_font
+        } else {
+            fallback
+        };
+        if source == nil {
+            return fallback;
+        }
+        let descriptor: id = msg_send![source, fontDescriptor];
+        if descriptor == nil {
+            return fallback;
+        }
+        let mut traits: u32 = msg_send![descriptor, symbolicTraits];
+        if italic {
+            traits |= NS_ITALIC_FONT_MASK as u32;
+        }
+        if bold {
+            traits |= NS_BOLD_FONT_MASK as u32;
+        }
+        let styled: id = msg_send![descriptor, fontDescriptorWithSymbolicTraits: traits];
+        let desc = if styled != nil { styled } else { descriptor };
+        let font: id = msg_send![class!(NSFont), fontWithDescriptor: desc, size: size];
+        if font == nil {
+            return fallback;
+        }
+        font
+    }
+}
+
 /// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d, B-798).
 unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -4409,7 +4529,11 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
 
             let attrs: id = msg_send![class!(NSMutableDictionary), dictionary];
 
-            // 1. Font styling (traits, monospace, scale)
+            // 1. Font styling (traits, monospace, scale).
+            // `NSFontManager convertFont:toHaveTrait:` can substitute a
+            // display/heading face at a much larger size, so bold/italic
+            // body text blew up to ~2.5x (gui_markdown_editor). Derive
+            // traits from the font descriptor and pin the point size.
             let base_font: id = msg_send![text_view, font];
             let base_size: f64 = if base_font != nil {
                 msg_send![base_font, pointSize]
@@ -4423,33 +4547,14 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
             };
             let mut font: id = if run.style.monospace {
                 msg_send![class!(NSFont), userFixedPitchFontOfSize: size]
-            } else if base_font != nil && (size - base_size).abs() > 0.001 {
-                let font_name: id = msg_send![base_font, fontName];
-                msg_send![class!(NSFont), fontWithName: font_name, size: size]
-            } else if base_font != nil {
-                base_font
             } else {
-                msg_send![class!(NSFont), systemFontOfSize: size]
+                font_with_traits(base_font, size, run.style.bold, run.style.italic)
             };
             if font == nil {
                 font = msg_send![class!(NSFont), systemFontOfSize: size];
             }
-            if run.style.bold || run.style.italic {
-                let manager: id = msg_send![class!(NSFontManager), sharedFontManager];
-                if run.style.bold && manager != nil {
-                    let converted: id =
-                        msg_send![manager, convertFont: font, toHaveTrait: NS_BOLD_FONT_MASK];
-                    if converted != nil {
-                        font = converted;
-                    }
-                }
-                if run.style.italic && manager != nil {
-                    let converted: id =
-                        msg_send![manager, convertFont: font, toHaveTrait: NS_ITALIC_FONT_MASK];
-                    if converted != nil {
-                        font = converted;
-                    }
-                }
+            if font != nil && run.style.monospace && (run.style.bold || run.style.italic) {
+                font = font_with_traits(font, size, run.style.bold, run.style.italic);
             }
             if font != nil {
                 let _: () = msg_send![attrs, setObject: font, forKey: NSFontAttributeName];
@@ -4713,10 +4818,20 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         if item == nil {
             return nil;
         }
-        let label = make_nsstring(&tool.label);
-        let _: () = msg_send![item, setLabel: label];
-        let _: () = msg_send![item, setPaletteLabel: label];
-        release_object(label);
+        let palette = make_nsstring(&tool.label);
+        let _: () = msg_send![item, setPaletteLabel: palette];
+        // Text-only items draw their name on a bordered bezel (`setTitle:`).
+        // Putting the same string in `setLabel:` also paints a caption under
+        // the pill ("Left / Left" in gui_widget_toolbar). Icon items keep
+        // the label as the caption under the art.
+        if tool.display == ToolDisplay::TextOnly {
+            let empty = make_nsstring("");
+            let _: () = msg_send![item, setLabel: empty];
+            release_object(empty);
+        } else {
+            let _: () = msg_send![item, setLabel: palette];
+        }
+        release_object(palette);
         let accessible_name = make_nsstring(&tool.accessible_name());
         // NSToolbarItem gained setAccessibilityLabel: on newer AppKit; older
         // runners (and some NSMenuToolbarItem subclasses) do not implement it.
@@ -7044,17 +7159,58 @@ unsafe fn apply_image_source(image_view: id, source: &str) {
     }
 }
 
+/// A standard push bezel stays at its intrinsic height inside a tall or
+/// very wide frame, so a log-viewer row painted a grey capsule offset from
+/// its text. Borderless buttons fill the slot and line up with the text.
+// SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSButton.
+unsafe fn apply_list_row_button_bezel(view: id, slot: NSSize) {
+    // SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSButton. Width-only (no fittingSize): create_widget tests run off the main thread, and a fitting-size query trips Auto Layout there.
+    unsafe {
+        if slot.width >= 400.0 {
+            let _: () = msg_send![view, setBordered: NO];
+        } else {
+            let _: () = msg_send![view, setBordered: YES];
+            let _: () = msg_send![view, setBezelStyle: NSBezelStyle::Push];
+        }
+    }
+}
+
 /// Native frame for controls that only draw at their own fixed height.
 ///
 /// Returns the size to give the view and the inset (in points) that centers
 /// it vertically inside the laid-out `slot`. Every other kind keeps the slot.
 unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize, f64) {
-    #[cfg(feature = "widgets-pickers")]
-    if kind == WidgetKind::DatePicker {
-        // SAFETY: The caller keeps AppKit work on the main thread and `view` is a live NSDatePicker.
+    let center_fixed_height = {
+        #[cfg(feature = "widgets-pickers")]
+        {
+            kind == WidgetKind::DatePicker
+        }
+        #[cfg(not(feature = "widgets-pickers"))]
+        {
+            false
+        }
+    } || matches!(kind, WidgetKind::Label)
+        || {
+            #[cfg(feature = "widgets-text")]
+            {
+                kind == WidgetKind::LinkLabel || kind == WidgetKind::TextInput
+            }
+            #[cfg(not(feature = "widgets-text"))]
+            {
+                false
+            }
+        };
+    if center_fixed_height {
+        // SAFETY: `isMainThread` is process-wide and has no object ABI issues.
+        let on_main: BOOL = unsafe { msg_send![class!(NSThread), isMainThread] };
+        if on_main != YES {
+            let _ = (view, kind);
+            return (slot, 0.0);
+        }
+        // SAFETY: The caller is on the main thread and `view` is a live control with fittingSize.
         let fitting: NSSize = unsafe { msg_send![view, fittingSize] };
         let native = fitting.height.ceil();
-        if native > 0.0 && slot.height > native {
+        if native > 0.0 && slot.height > native + 1.0 {
             let inset = ((slot.height - native) / 2.0).floor();
             return (NSSize::new(slot.width, native), inset);
         }
@@ -7738,7 +7894,11 @@ impl MacosBackend {
 
     /// Readback of the native visible column bounds `rect(ofColumn:)` for DataGrid verification (B-1404).
     #[doc(hidden)]
-    pub fn native_grid_column_rect(&self, widget_id: WidgetId, col: usize) -> Option<(f64, f64, f64, f64)> {
+    pub fn native_grid_column_rect(
+        &self,
+        widget_id: WidgetId,
+        col: usize,
+    ) -> Option<(f64, f64, f64, f64)> {
         let table = collection_view(widget_id)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
@@ -7751,7 +7911,12 @@ impl MacosBackend {
                 return None;
             }
             let rect: NSRect = msg_send![table, rectOfColumn: col as isize];
-            Some((rect.origin.x, rect.origin.y, rect.size.width, rect.size.height))
+            Some((
+                rect.origin.x,
+                rect.origin.y,
+                rect.size.width,
+                rect.size.height,
+            ))
         }
     }
 
@@ -7808,8 +7973,9 @@ impl MacosBackend {
         let entry = self.widgets.get(&widget_id)?;
         #[cfg(feature = "widgets-text")]
         {
-            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-            (entry.kind == WidgetKind::LinkLabel).then(|| unsafe { link_title_is_styled(entry.view) })
+            (entry.kind == WidgetKind::LinkLabel)
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                .then(|| unsafe { link_title_is_styled(entry.view) })
         }
         #[cfg(not(feature = "widgets-text"))]
         {
@@ -7980,10 +8146,8 @@ impl MacosBackend {
             return false;
         }
         LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
-        self.events.push_back(UiEvent::DragExited {
-            target,
-            session,
-        });
+        self.events
+            .push_back(UiEvent::DragExited { target, session });
         true
     }
 
@@ -8030,10 +8194,8 @@ impl MacosBackend {
         ACTIVE_COCOA_DRAG_SESSION.with(|s| *s.borrow_mut() = None);
         ACTIVE_COCOA_DRAG_SOURCE.with(|s| *s.borrow_mut() = None);
         LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
-        self.events.push_back(UiEvent::DragCancelled {
-            session,
-            reason,
-        });
+        self.events
+            .push_back(UiEvent::DragCancelled { session, reason });
         true
     }
 
@@ -8547,6 +8709,104 @@ impl MacosBackend {
         }
     }
 
+    /// A container whose only visible children are window-owned `Toolbar`
+    /// widgets: the tools live in the title bar, so the host would otherwise
+    /// keep an empty strip (the grey band in gui_text_editor).
+    fn is_toolbar_host(&self, widget_id: WidgetId) -> bool {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return false;
+        };
+        if entry.kind != WidgetKind::Container {
+            return false;
+        }
+        let mut saw_toolbar = false;
+        for (id, child) in &self.widgets {
+            if child.parent != Some(widget_id) {
+                continue;
+            }
+            if self.hidden_widgets.contains(id) {
+                continue;
+            }
+            if child.kind == WidgetKind::Toolbar {
+                saw_toolbar = true;
+            } else {
+                return false;
+            }
+        }
+        saw_toolbar
+    }
+
+    /// Collapses empty toolbar-host containers and shifts later siblings up,
+    /// giving the stolen height to a text area or growing container.
+    fn compact_toolbar_hosts(&mut self, start: WidgetId) {
+        let mut root = start;
+        while let Some(parent) = self.widgets.get(&root).and_then(|entry| entry.parent) {
+            root = parent;
+        }
+        let hosts: Vec<WidgetId> = self
+            .widgets
+            .keys()
+            .copied()
+            .filter(|id| self.is_toolbar_host(*id))
+            .filter(|id| *id == root || self.ancestor_chain_contains(*id, root))
+            .collect();
+        for host in hosts {
+            let Some(entry) = self.widgets.get(&host) else {
+                continue;
+            };
+            let parent = entry.parent;
+            let y = entry.frame.y;
+            let stolen = entry.frame.height;
+            if stolen <= 0 {
+                continue;
+            }
+            if let Some(entry) = self.widgets.get_mut(&host) {
+                entry.frame.height = 0;
+            }
+            self.apply_frame_inner(host, false);
+            let Some(parent) = parent else {
+                continue;
+            };
+            let Some(order) = self.child_order.get(&parent).cloned() else {
+                continue;
+            };
+            let mut grow_text = None;
+            let mut grow_container = None;
+            for sib in order {
+                if sib == host {
+                    continue;
+                }
+                let Some(kind) = self.widgets.get(&sib).map(|entry| entry.kind) else {
+                    continue;
+                };
+                let below = self
+                    .widgets
+                    .get(&sib)
+                    .is_some_and(|entry| entry.frame.y >= y);
+                if !below {
+                    continue;
+                }
+                #[cfg(feature = "widgets-text")]
+                if matches!(kind, WidgetKind::TextArea | WidgetKind::RichText) {
+                    grow_text = Some(sib);
+                }
+                if kind == WidgetKind::Container {
+                    grow_container = Some(sib);
+                }
+                if let Some(entry) = self.widgets.get_mut(&sib) {
+                    entry.frame.y -= stolen;
+                }
+                self.apply_frame_inner(sib, false);
+            }
+            if let Some(sib) = grow_text.or(grow_container) {
+                if let Some(entry) = self.widgets.get_mut(&sib) {
+                    entry.frame.height += stolen;
+                }
+                self.apply_frame_inner(sib, false);
+            }
+        }
+    }
+
     /// The flow planner's view of `parent`'s visible view-tree children.
     fn flow_children(&self, parent: WidgetId) -> Vec<FlowChild> {
         let Some(order) = self.child_order.get(&parent) else {
@@ -8571,16 +8831,17 @@ impl MacosBackend {
                     .or_else(|| self.layout_managed.contains(&child).then_some(entry.frame));
                 let is_separator = {
                     #[cfg(feature = "widgets-containers")]
-                    { entry.kind == WidgetKind::Separator }
+                    {
+                        entry.kind == WidgetKind::Separator
+                    }
                     #[cfg(not(feature = "widgets-containers"))]
-                    { false }
+                    {
+                        false
+                    }
                 };
                 let (width, height) = if anchored.is_some() {
                     (entry.frame.width, entry.frame.height)
-                } else if is_separator
-                    && horizontal
-                    && !self.explicit_sizes.contains_key(&child)
-                {
+                } else if is_separator && horizontal && !self.explicit_sizes.contains_key(&child) {
                     // A separator in a row is a vertical rule (B-652).
                     let (w, h) = self.preferred_size(child);
                     (h, w)
@@ -8606,9 +8867,7 @@ impl MacosBackend {
                             {
                                 matches!(
                                     entry.kind,
-                                    WidgetKind::GroupBox
-                                        | WidgetKind::SplitPane
-                                        | WidgetKind::Tabs
+                                    WidgetKind::GroupBox | WidgetKind::SplitPane | WidgetKind::Tabs
                                 )
                             }
                             #[cfg(not(feature = "widgets-containers"))]
@@ -8618,9 +8877,17 @@ impl MacosBackend {
                         }
                     },
                     width,
-                    height,
+                    height: if self.is_toolbar_host(child) {
+                        0
+                    } else {
+                        height
+                    },
                     min_width: floor.0,
-                    min_height: floor.1,
+                    min_height: if self.is_toolbar_host(child) {
+                        0
+                    } else {
+                        floor.1
+                    },
                 })
             })
             .collect()
@@ -8636,14 +8903,21 @@ impl MacosBackend {
         if let Some(&(w, h)) = self.explicit_sizes.get(&widget_id) {
             return (w, h);
         }
+        if self.is_toolbar_host(widget_id) {
+            return (0, 0);
+        }
         let is_container_or_group = {
             if entry.kind == WidgetKind::Container {
                 true
             } else {
                 #[cfg(feature = "widgets-containers")]
-                { entry.kind == WidgetKind::GroupBox }
+                {
+                    entry.kind == WidgetKind::GroupBox
+                }
                 #[cfg(not(feature = "widgets-containers"))]
-                { false }
+                {
+                    false
+                }
             }
         };
         if is_container_or_group {
@@ -8683,10 +8957,12 @@ impl MacosBackend {
                 )
             }
             WidgetKind::Label => {
+                // Fitting width only: a 200 pt floor made short labels eat
+                // a form row so fields ran off the right edge (gui_taborder).
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
                 (
-                    default_w.max(fitting.width.ceil() as i32),
+                    (fitting.width.ceil() as i32).max(1),
                     default_h.max(fitting.height.ceil() as i32),
                 )
             }
@@ -8704,14 +8980,17 @@ impl MacosBackend {
                 )
             }
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::ColorDialog
-            | WidgetKind::FontDialog
-            | WidgetKind::FileChooserDialog => {
+            WidgetKind::ColorDialog | WidgetKind::FontDialog | WidgetKind::FileChooserDialog => {
+                // These kinds are the trigger buttons in a form or toolbar,
+                // not the dialog itself. The 220x36 default made
+                // "Pick background color…" taller than "Apply Text" and
+                // pushed action rows past the field column.
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                let button_h = default_size(WidgetKind::Button).1;
                 (
-                    default_w.max(fitting.width.ceil() as i32),
-                    default_h.max(fitting.height.ceil() as i32),
+                    BUTTON_MIN_WIDTH.max(fitting.width.ceil() as i32),
+                    button_h.max(fitting.height.ceil() as i32),
                 )
             }
             #[cfg(feature = "widgets-choice")]
@@ -8977,9 +9256,13 @@ impl MacosBackend {
                     .and_then(|p| self.widgets.get(&p))
                     .map(|pe| {
                         #[cfg(feature = "widgets-containers")]
-                        { pe.kind == WidgetKind::Tabs }
+                        {
+                            pe.kind == WidgetKind::Tabs
+                        }
                         #[cfg(not(feature = "widgets-containers"))]
-                        { false }
+                        {
+                            false
+                        }
                     })
                     .unwrap_or(false);
 
@@ -8999,6 +9282,9 @@ impl MacosBackend {
                     // slot the layout gave it.
                     let (size, center_inset) = fixed_height_fit(view, kind, size);
                     let _: () = msg_send![view, setFrameSize: size];
+                    if kind == WidgetKind::Button {
+                        apply_list_row_button_bezel(view, size);
+                    }
                     let origin = match parent {
                         Some(parent_id) => {
                             let parent_kind = self.widgets.get(&parent_id).map(|e| e.kind);
@@ -9154,9 +9440,13 @@ impl MacosBackend {
         let child_view = child_entry.outer_view();
         let is_tabs = {
             #[cfg(feature = "widgets-containers")]
-            { parent_kind == WidgetKind::Tabs }
+            {
+                parent_kind == WidgetKind::Tabs
+            }
             #[cfg(not(feature = "widgets-containers"))]
-            { false }
+            {
+                false
+            }
         };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
@@ -9200,6 +9490,16 @@ impl MacosBackend {
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 unsafe {
                     let _: () = msg_send![window, setToolbar: entry.toolbar];
+                    // Keep the window title on its own row so a crowded
+                    // unified toolbar cannot truncate it to "Untitled.md — M…".
+                    let style_sel = sel!(setToolbarStyle:);
+                    let responds: bool = msg_send![window, respondsToSelector: style_sel];
+                    if responds {
+                        let _: () = msg_send![
+                            window,
+                            setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
+                        ];
+                    }
                 }
                 entry.attached_to = Some(window);
             }
@@ -10058,8 +10358,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     };
                     let _: () = msg_send![button, setState: state];
                 }
-                if spec.label_alignment != LabelAlignment::Center
-                {
+                if spec.label_alignment != LabelAlignment::Center {
                     let alignment_val: i64 = match spec.label_alignment {
                         LabelAlignment::Left => 0,
                         LabelAlignment::Right => 1,
@@ -10198,6 +10497,22 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let _: () = msg_send![scroll, setBorderType: NS_BEZEL_BORDER];
                 let text: id = msg_send![class!(NSTextView), alloc];
                 let text: id = msg_send![text, initWithFrame: rect];
+                let _: () = msg_send![text, setVerticallyResizable: YES];
+                let _: () = msg_send![text, setHorizontallyResizable: NO];
+                // NSViewWidthSizable: the document view tracks the scroll
+                // view's width so text does not sit in a leftover creation
+                // frame (flush left with a grey band beside it).
+                let _: () = msg_send![text, setAutoresizingMask: 2u64];
+                let container: id = msg_send![text, textContainer];
+                if container != nil {
+                    let _: () = msg_send![container, setWidthTracksTextView: YES];
+                    let _: () = msg_send![
+                        container,
+                        setContainerSize: NSSize::new(rect.size.width.max(1.0), 10_000_000.0)
+                    ];
+                }
+                // A small inset keeps body text off the bezel.
+                let _: () = msg_send![text, setTextContainerInset: NSSize::new(6.0, 8.0)];
                 if let Some(value) = &spec.text {
                     let string = make_nsstring(value);
                     let _: () = msg_send![text, setString: string];
@@ -10327,9 +10642,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 button
             }
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog
-            | WidgetKind::ColorDialog
-            | WidgetKind::FontDialog => {
+            WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
                 let uninit: id = msg_send![class!(NSButton), alloc];
                 let button: id = msg_send![uninit, initWithFrame: rect];
                 let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
@@ -10492,14 +10805,19 @@ impl MacosBackend {
         let view = {
             let entry = self.native(widget_id)?;
             #[cfg(feature = "widgets-choice")]
-            let is_choice_click = matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
+            let is_choice_click =
+                matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
             #[cfg(not(feature = "widgets-choice"))]
             let is_choice_click = false;
             let is_alert = {
                 #[cfg(feature = "widgets-containers")]
-                { entry.kind == WidgetKind::AlertDialog }
+                {
+                    entry.kind == WidgetKind::AlertDialog
+                }
                 #[cfg(not(feature = "widgets-containers"))]
-                { false }
+                {
+                    false
+                }
             };
             let is_picker_click = {
                 #[cfg(feature = "widgets-pickers")]
@@ -11710,9 +12028,13 @@ impl Backend for MacosBackend {
                 true
             } else {
                 #[cfg(feature = "widgets-containers")]
-                { spec.kind == WidgetKind::GroupBox }
+                {
+                    spec.kind == WidgetKind::GroupBox
+                }
                 #[cfg(not(feature = "widgets-containers"))]
-                { false }
+                {
+                    false
+                }
             }
         };
         if is_container_or_group {
@@ -12053,6 +12375,7 @@ impl Backend for MacosBackend {
                     let label = make_nsstring(text);
                     let _: () = msg_send![view, setTitle: label];
                     release_object(label);
+                    apply_button_image_title(view);
                 }
                 #[cfg(feature = "widgets-pickers")]
                 WidgetKind::FileChooserDialog
@@ -12459,7 +12782,11 @@ impl Backend for MacosBackend {
         };
         ensure_property(kind, WidgetProperty::SelectedIndex)?;
         let _ = (view, index);
-        #[cfg(any(feature = "widgets-choice", feature = "widgets-containers", feature = "widgets-data"))]
+        #[cfg(any(
+            feature = "widgets-choice",
+            feature = "widgets-containers",
+            feature = "widgets-data"
+        ))]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
@@ -12785,6 +13112,7 @@ impl Backend for MacosBackend {
         entry.frame.height = height;
         self.layout_managed.insert(widget_id);
         self.apply_frame(widget_id);
+        self.compact_toolbar_hosts(widget_id);
         Ok(())
     }
 
@@ -12815,9 +13143,13 @@ impl Backend for MacosBackend {
                 true
             } else {
                 #[cfg(feature = "widgets-containers")]
-                { matches!(entry.kind, WidgetKind::GroupBox | WidgetKind::SplitPane) }
+                {
+                    matches!(entry.kind, WidgetKind::GroupBox | WidgetKind::SplitPane)
+                }
                 #[cfg(not(feature = "widgets-containers"))]
-                { false }
+                {
+                    false
+                }
             }
         };
         if is_none_container {
@@ -13423,6 +13755,12 @@ impl Backend for MacosBackend {
                         let _: () = msg_send![target, setBackgroundColor: ns_color];
                     }
                 }
+                // Labels already pick a readable fill contrast; text areas
+                // used to keep AppKit's default black, which vanished on a
+                // dark purple fill (gui_widget_background_colors).
+                if text != nil {
+                    apply_contrasting_label_text(text, color);
+                }
                 return Ok(());
             }
             // AppKit views have no background color of their own, so the color
@@ -13610,12 +13948,10 @@ impl Backend for MacosBackend {
                     };
                     // Keep the button title visible beside the art: the icon
                     // is additive, like the GTK/Win32 mappings. A button with
-                    // no title shows the art alone, centred.
-                    let title: id = msg_send![view, title];
-                    let title_len: usize = if title == nil { 0 } else { msg_send![title, length] };
-                    let position = if title_len == 0 { NS_IMAGE_ONLY } else { NS_IMAGE_LEFT };
-                    let _: () = msg_send![view, setImagePosition: position];
+                    // no title (or a title that is only a decorative glyph)
+                    // shows the art alone, centred.
                     let _: () = msg_send![view, setImage: image];
+                    apply_button_image_title(view);
                 }
                 None => {
                     let _: () = msg_send![view, setImage: nil];
@@ -14121,6 +14457,7 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
+                self.compact_toolbar_hosts(widget_id);
                 let _: () = msg_send![view, makeKeyAndOrderFront: nil];
                 let _: () = msg_send![self.app, activateIgnoringOtherApps: true];
                 // Watch screen-parameter changes so a display transition
@@ -14487,9 +14824,13 @@ impl Backend for MacosBackend {
         let is_choice_activate = false;
         let is_alert = {
             #[cfg(feature = "widgets-containers")]
-            { kind == WidgetKind::AlertDialog }
+            {
+                kind == WidgetKind::AlertDialog
+            }
             #[cfg(not(feature = "widgets-containers"))]
-            { false }
+            {
+                false
+            }
         };
         let is_picker_activate = {
             #[cfg(feature = "widgets-pickers")]
@@ -14502,15 +14843,14 @@ impl Backend for MacosBackend {
                 )
             }
             #[cfg(not(feature = "widgets-pickers"))]
-            { false }
+            {
+                false
+            }
         };
         if !is_choice_activate
             && !is_alert
             && !is_picker_activate
-            && !matches!(
-                kind,
-                WidgetKind::Button
-            )
+            && !matches!(kind, WidgetKind::Button)
         {
             return Err(GuiError::UnsupportedWidget("activate"));
         }
@@ -14983,7 +15323,8 @@ impl Backend for MacosBackend {
             Operation::Check | Operation::Checked => false,
             Operation::Text => {
                 #[cfg(feature = "widgets-choice")]
-                let is_choice = matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
+                let is_choice =
+                    matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
                 #[cfg(not(feature = "widgets-choice"))]
                 let is_choice = false;
                 is_choice
@@ -15094,14 +15435,12 @@ impl Backend for MacosBackend {
                     let str_obj: id = msg_send![doc, string];
                     Ok(nsstring_to_string(str_obj))
                 }
-                WidgetKind::Button
-                | WidgetKind::Window => {
+                WidgetKind::Button | WidgetKind::Window => {
                     let str_obj: id = msg_send![entry.view, title];
                     Ok(nsstring_to_string(str_obj))
                 }
                 #[cfg(feature = "widgets-choice")]
-                WidgetKind::Checkbox
-                | WidgetKind::RadioButton => {
+                WidgetKind::Checkbox | WidgetKind::RadioButton => {
                     let str_obj: id = msg_send![entry.view, title];
                     Ok(nsstring_to_string(str_obj))
                 }
@@ -17467,7 +17806,9 @@ mod tests {
         backend.create_widget(&spec).expect("create text input");
         backend.add_child(parent_id, widget_id).expect("add child");
 
-        backend.set_position(widget_id, 20, 60).expect("set_position");
+        backend
+            .set_position(widget_id, 20, 60)
+            .expect("set_position");
         backend.set_size(widget_id, 300, 28).expect("set_size");
 
         assert_eq!(backend.native_frame(widget_id).unwrap(), (20, 60, 300, 28));
@@ -17505,7 +17846,8 @@ mod tests {
         ui.set_size(window, 960, 640).unwrap();
 
         let root = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(root, ContainerDirection::Vertical).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
         ui.set_flex_grow(root, 1.0).unwrap();
         ui.attach(window, root).unwrap();
 
@@ -17513,7 +17855,8 @@ mod tests {
         ui.attach(root, toolbar).unwrap();
 
         let body = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(body, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_direction(body, ContainerDirection::Horizontal)
+            .unwrap();
         ui.set_flex_grow(body, 1.0).unwrap();
         ui.attach(root, body).unwrap();
 
@@ -17523,7 +17866,8 @@ mod tests {
         ui.attach(body, editor).unwrap();
 
         let status_bar = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(status_bar, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_direction(status_bar, ContainerDirection::Horizontal)
+            .unwrap();
         ui.set_min_size(status_bar, 0, 26).unwrap();
         ui.attach(root, status_bar).unwrap();
 
@@ -17533,10 +17877,11 @@ mod tests {
         assert_eq!(ui.backend().native_frame(toolbar).unwrap(), (0, 0, 200, 24));
         assert_eq!(ui.backend().native_frame(body).unwrap(), (0, 0, 960, 614));
         assert_eq!(ui.backend().native_frame(editor).unwrap(), (0, 0, 960, 614));
-        assert_eq!(ui.backend().native_frame(status_bar).unwrap(), (0, 614, 960, 26));
+        assert_eq!(
+            ui.backend().native_frame(status_bar).unwrap(),
+            (0, 614, 960, 26)
+        );
     }
-
-
 
     /// B-971: an unknown widget id is refused, and the refusal leaves the
     /// recorded floors untouched (transactional, Mock/Win32 parity).
@@ -18079,9 +18424,18 @@ mod tests {
         let mut backend = CocoaBackend::new().expect("backend");
         let caps = backend.drag_capabilities();
         assert!(caps.text, "Cocoa must report text drag capability");
-        assert!(caps.custom_mime, "Cocoa must report custom MIME drag capability");
-        assert!(caps.drop_feedback, "Cocoa must report drop feedback capability");
-        assert!(!caps.preview, "Cocoa drag preview remains false until typed image resources");
+        assert!(
+            caps.custom_mime,
+            "Cocoa must report custom MIME drag capability"
+        );
+        assert!(
+            caps.drop_feedback,
+            "Cocoa must report drop feedback capability"
+        );
+        assert!(
+            !caps.preview,
+            "Cocoa drag preview remains false until typed image resources"
+        );
 
         let container_id = WidgetId(9301);
         let button_id = WidgetId(9302);
@@ -18344,5 +18698,121 @@ mod tests {
                 reason: DropCancelReason::Escape,
             })
         );
+    }
+
+    #[test]
+    fn decorative_button_titles_strip_leading_glyphs() {
+        assert!(title_is_only_decorative("<"));
+        assert!(title_is_only_decorative(" > "));
+        assert!(title_is_only_decorative("<<"));
+        assert_eq!(
+            title_without_leading_glyphs("Launch example"),
+            "Launch example"
+        );
+        assert_eq!(title_without_leading_glyphs("< Back"), "Back");
+        let play = "\u{25B6}";
+        assert_eq!(
+            title_without_leading_glyphs(&format!("{play}  Launch example")),
+            "Launch example"
+        );
+        assert!(!title_is_only_decorative(&format!(
+            "{play}  Launch example"
+        )));
+    }
+
+    #[test]
+    fn font_with_traits_keeps_the_requested_point_size() {
+        let _guard = class_registration_guard();
+        // SAFETY: The test runs on the main thread and only inspects fonts created here.
+        unsafe {
+            let base: id = msg_send![class!(NSFont), systemFontOfSize: 13.0f64];
+            assert!(!base.is_null());
+            for (bold, italic) in [(true, false), (false, true), (true, true)] {
+                let font = font_with_traits(base, 13.0, bold, italic);
+                assert!(!font.is_null(), "bold={bold} italic={italic}");
+                let size: f64 = msg_send![font, pointSize];
+                assert!(
+                    (size - 13.0).abs() < 0.05,
+                    "bold={bold} italic={italic} produced {size} pt, want 13"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn text_only_toolbar_items_do_not_duplicate_their_label() {
+        let _guard = class_registration_guard();
+        if !is_appkit_main_thread() {
+            // `NSToolbarItem setTitle:` uses Auto Layout; libtest worker
+            // threads cannot safely construct a titled item.
+            return;
+        }
+        // SAFETY: AppKit stays on the main thread; the item is created and released in this test.
+        unsafe {
+            let tool = ToolSpec::new(ToolId(11), "Left").with_display(ToolDisplay::TextOnly);
+            let item = make_toolbar_item(WidgetId(1), &tool);
+            assert!(!item.is_null());
+            let label: id = msg_send![item, label];
+            let label = if label.is_null() {
+                String::new()
+            } else {
+                nsstring_to_string(label)
+            };
+            let title: id = msg_send![item, title];
+            let title = if title.is_null() {
+                String::new()
+            } else {
+                nsstring_to_string(title)
+            };
+            assert_eq!(
+                title, "Left",
+                "text-only tools draw their name on the bezel"
+            );
+            assert_eq!(
+                label, "",
+                "text-only tools must not also show a caption under the bezel"
+            );
+        }
+    }
+
+    #[test]
+    fn button_icon_hides_a_title_that_is_only_a_glyph() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("create backend");
+        let btn_id = WidgetId(9101);
+        let mut spec = WidgetSpec::new(btn_id, WidgetKind::Button);
+        spec.text = Some("<".to_owned());
+        backend.create_widget(&spec).expect("create button");
+        backend
+            .set_icon(btn_id, Some(IconRole::NavigateBack))
+            .expect("set icon");
+        let entry = backend.widgets.get(&btn_id).expect("btn entry");
+        // SAFETY: The test runs on the main thread and inspects the live button.
+        let pos: u64 = unsafe { msg_send![entry.view, imagePosition] };
+        assert_eq!(
+            pos, NS_IMAGE_ONLY,
+            "a title that is only a chevron should hide behind the stock image"
+        );
+    }
+
+    #[test]
+    fn button_icon_strips_a_leading_glyph_from_a_titled_button() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("create backend");
+        let btn_id = WidgetId(9102);
+        let mut spec = WidgetSpec::new(btn_id, WidgetKind::Button);
+        spec.text = Some(format!("{}  Launch example", '\u{25B6}'));
+        backend.create_widget(&spec).expect("create button");
+        backend
+            .set_icon(btn_id, Some(IconRole::Play))
+            .expect("set icon");
+        let entry = backend.widgets.get(&btn_id).expect("btn entry");
+        // SAFETY: The test runs on the main thread and inspects the live button.
+        unsafe {
+            let pos: u64 = msg_send![entry.view, imagePosition];
+            assert_eq!(pos, NS_IMAGE_LEFT);
+            let title: id = msg_send![entry.view, title];
+            assert_eq!(nsstring_to_string(title), "Launch example");
+        }
     }
 }
