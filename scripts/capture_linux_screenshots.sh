@@ -349,6 +349,12 @@ capture_window() {
   local output_file="$2"
   local hex_wid
   hex_wid="$(printf '0x%x' "${wid}")"
+  if [[ "${WINDOW_TOOL}" == "xdotool" ]]; then
+    # GtkEntry::grab_focus selects the whole field; drop that highlight so
+    # captures do not show selected text in the first focused entry.
+    xdotool windowactivate "${wid}" >/dev/null 2>&1 || true
+    xdotool key --window "${wid}" --clearmodifiers End >/dev/null 2>&1 || true
+  fi
   case "${SCREENSHOT_TOOL}" in
     import)
       import -window "${hex_wid}" "${output_file}"
