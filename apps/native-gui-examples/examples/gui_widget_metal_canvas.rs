@@ -400,8 +400,11 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let encoder: Id = msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
                 let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
+                // CLOCKWISE + back-face cull: CCW showed the interior/floor
+                // of the cube on this camera. CLOCKWISE matches the Vulkan
+                // convention that shows a convex box with the top face visible.
                 let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
-                let _: () = msg_send![encoder, setFrontFacingWinding: 1u64]; // MTLWindingCounterClockwise
+                let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
                 let _: () = msg_send![
                     encoder,
                     setVertexBuffer: self.vertex_buffer,

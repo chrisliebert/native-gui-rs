@@ -89,7 +89,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         .chunks_exact(surface.width() as usize * 4)
         .enumerate()
     {
-        for (column, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+        for (column, pixel) in pixels.chunks_exact(4).enumerate() {
             let alpha = f64::from(pixel[3]) / 255.0;
             let offset = row * stride as usize + column * 4;
             data[offset] = (f64::from(pixel[2]) * alpha) as u8;
@@ -2174,67 +2174,15 @@ fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
     cr.rectangle(0.0, 0.0, width, height);
     let _ = cr.fill();
 
-    let vertices = [
-        [-1.0, -1.0, -1.0],
-        [1.0, -1.0, -1.0],
-        [1.0, 1.0, -1.0],
-        [-1.0, 1.0, -1.0],
-        [-1.0, -1.0, 1.0],
-        [1.0, -1.0, 1.0],
-        [1.0, 1.0, 1.0],
-        [-1.0, 1.0, 1.0],
-    ];
-
-    let yaw = 0.65_f64;
-    let pitch = -0.45_f64;
-    let (sy, cy) = yaw.sin_cos();
-    let (sx, cx) = pitch.sin_cos();
-
-    let transformed: Vec<[f64; 3]> = vertices
-        .iter()
-        .map(|v| {
-            let x1 = v[0] * cy + v[2] * sy;
-            let z1 = -v[0] * sy + v[2] * cy;
-            let y2 = v[1] * cx - z1 * sx;
-            let z2 = v[1] * sx + z1 * cx;
-            [x1, y2, z2]
-        })
-        .collect();
-
-    let projected: Vec<(f64, f64)> = transformed
-        .iter()
-        .map(|v| {
-            let depth = v[2] + 4.0;
-            let scale = (width.min(height) * 0.28) / depth;
-            (width * 0.5 + v[0] * scale, height * 0.52 - v[1] * scale)
-        })
-        .collect();
-
-    let mut faces = vec![
-        ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
-        ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
-        ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
-        ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
-        ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
-        ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
-    ];
-    faces.sort_by(|(a, _), (b, _)| {
-        let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
-        let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
-        az.partial_cmp(&bz).unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    for (face, (r, g, b)) in faces {
-        cr.set_source_rgb(
-            f64::from(r) / 255.0,
-            f64::from(g) / 255.0,
-            f64::from(b) / 255.0,
-        );
-        let (x0, y0) = projected[face[0]];
-        cr.move_to(x0, y0);
-        for index in &face[1..] {
-            let (x, y) = projected[*index];
-            cr.line_to(x, y);
+    // Shared far-to-near painter (B-1622). Keep this on
+    // `native_gui_core::project_demo_cube` so the GTK, Win32, and Web
+    // fallback cubes stay aligned.
+    for face in native_gui_core::project_demo_cube(width, height) {
+        let (r, g, b) = face.color;
+        cr.set_source_rgb(f64::from(r) / 255.0, f64::from(g) / 255.0, f64::from(b) / 255.0);
+        cr.move_to(face.points[0][0], face.points[0][1]);
+        for point in &face.points[1..] {
+            cr.line_to(point[0], point[1]);
         }
         cr.close_path();
         let _ = cr.fill();
@@ -5676,7 +5624,7 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
         };
         for name in candidates {
             if theme.has_icon(name) {
-                let image = gtk::Image::from_icon_name(*name);
+                let image = gtk::Image::from_icon_name(name);
                 image.set_pixel_size(IconSize::Small.pixels() as i32);
                 return Ok(image);
             }
@@ -9984,7 +9932,7 @@ impl Backend for GtkBackend {
         } else {
             width
         };
-        let parent_scrolls_v = parent_scrolls_vertically(&native);
+        let parent_scrolls_v = parent_scrolls_vertically(native);
         let explicit = self.explicit_sizes.get(&widget_id).copied();
         let is_multi_select = {
             #[cfg(feature = "widgets-choice")]
@@ -18787,7 +18735,7 @@ mod tests {
         // Verify removing window clears options and transient link
         assert!(backend.remove(child_win).is_ok());
         assert!(backend.window_options(child_win).is_none());
-        assert!(backend.transient_parents.get(&child_win).is_none());
+        assert!(!backend.transient_parents.contains_key(&child_win));
     }
 
     #[test]

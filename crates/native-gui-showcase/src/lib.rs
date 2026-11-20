@@ -39,6 +39,7 @@ use native_gui_core::{
 use native_gui_core::TreeItem;
 #[cfg(feature = "widgets-media")]
 use native_gui_core::ImageFit;
+use native_gui_core::artprov::{render_stock_icon, IconSize};
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect, CanvasScene};
 
@@ -923,7 +924,13 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_size(entries, 400, 210)?;
     ui.set_flex_grow(entries, 1.0)?;
     #[cfg(feature = "widgets-data")]
-    ui.set_selected_index(entries, 15)?;
+    {
+        ui.set_selected_index(entries, 15)?;
+        // set_selected_index would otherwise scroll Button into view and
+        // hide Window at the top of the catalog (B-1620).
+        let _ = ui.scroll_to_row(entries, 0);
+        let _ = ui.scroll_to_row(categories, 0);
+    }
 
     let inspector = column(ui, body)?;
     ui.set_min_size(inspector, 200, 180)?;
@@ -1898,12 +1905,16 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 76, 30)?;
     }
-    let path = text_input(ui, toolbar, Some("/home/demo"))?;
-    ui.set_min_size(path, 300, 30)?;
-    ui.set_flex_grow(path, 0.8)?;
-    let filter = text_input(ui, toolbar, Some("Filter…"))?;
+    // Path + filter sit under the toolbar so the path is readable at the
+    // default size on Web and TUI as well as the desktop lanes (B-1623).
+    let path_row = row(ui, root)?;
+    ui.set_min_size(path_row, 0, 32)?;
+    ui.set_container_gap(path_row, 6)?;
+    let path = text_input(ui, path_row, Some("/home/demo"))?;
+    ui.set_min_size(path, 240, 30)?;
+    ui.set_flex_grow(path, 1.0)?;
+    let filter = text_input(ui, path_row, Some("Filter…"))?;
     ui.set_min_size(filter, 120, 30)?;
-    ui.set_flex_grow(filter, 0.2)?;
 
     let crumbs = row(ui, root)?;
     ui.set_min_size(crumbs, 0, 28)?;
@@ -2000,7 +2011,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_http_inspector").unwrap(),
-        Some((880, 820)),
+        Some((880, 780)),
     )?;
     ui.set_flex_grow(root, 1.0)?;
     let bar = row(ui, root)?;
@@ -2661,6 +2672,134 @@ fn scene_preferences<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
+
+fn sqlite_is_tui<B: Backend>(ui: &Ui<B>) -> bool {
+    lane_name(ui) == "TUI"
+}
+
+/// Header over the explorer body. The TUI 80×24 grid cannot fit the
+/// desktop's two long labels, so that lane uses one compact line that
+/// names the sample database in full.
+fn sqlite_explorer_header<B: Backend>(ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<()> {
+    let header = row(ui, parent)?;
+    ui.set_min_size(header, 0, 36)?;
+    if sqlite_is_tui(ui) {
+        child(
+            ui,
+            header,
+            WidgetKind::Label,
+            Some("Northwind Outfitters (sample) · 6 tables, 168 rows"),
+        )?;
+    } else {
+        child(
+            ui,
+            header,
+            WidgetKind::Label,
+            Some("  SQLite Explorer — Read-Only Database Browser  |  "),
+        )?;
+        child(
+            ui,
+            header,
+            WidgetKind::Label,
+            Some("DB: 'Northwind Outfitters (sample)' (6 tables, 168 total rows)"),
+        )?;
+    }
+    Ok(())
+}
+
+/// SQL pane chrome (label, editor, query buttons, page bar).
+///
+/// On the TUI lane the buttons wrap onto short rows and the labels are
+/// abbreviated so a squeezed pane never mid-word-cuts a control (`CA`).
+fn sqlite_sql_chrome<B: Backend>(
+    ui: &mut Ui<B>,
+    right: WidgetId,
+    query_min_width: i32,
+) -> GuiResult<()> {
+    let compact = sqlite_is_tui(ui);
+    child(
+        ui,
+        right,
+        WidgetKind::Label,
+        Some(if compact {
+            "SQL (read-only):"
+        } else {
+            "SQL Query (Read-Only):"
+        }),
+    )?;
+    let query = text_area(ui, right, Some("SELECT * FROM users;"))?;
+    let _ = ui.set_monospace(query, true);
+    ui.set_min_size(query, if compact { 160 } else { query_min_width }, if compact { 32 } else { 70 })?;
+
+    if compact {
+        // Two buttons per row, plus a lone IDs / page-label row, so a
+        // ~18-cell ER-side pane still shows every control in full.
+        let query_bar = row(ui, right)?;
+        ui.set_container_gap(query_bar, 6)?;
+        for (label, width) in [("Run", 40), ("Cancel", 64)] {
+            let button = child(ui, query_bar, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 16)?;
+        }
+        let sample_bar = row(ui, right)?;
+        ui.set_container_gap(sample_bar, 6)?;
+        for (label, width) in [("Clear", 56), ("Join", 48)] {
+            let button = child(ui, sample_bar, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 16)?;
+        }
+        let ids_bar = row(ui, right)?;
+        ui.set_container_gap(ids_bar, 6)?;
+        let ids = child(ui, ids_bar, WidgetKind::Button, Some("IDs"))?;
+        ui.set_size(ids, 40, 16)?;
+        let page_bar = row(ui, right)?;
+        ui.set_container_gap(page_bar, 6)?;
+        for (label, width) in [("First", 56), ("Prev", 48)] {
+            let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 16)?;
+        }
+        let page_lbl = row(ui, right)?;
+        child(ui, page_lbl, WidgetKind::Label, Some("1/3 (24)"))?;
+        let page_bar2 = row(ui, right)?;
+        ui.set_container_gap(page_bar2, 6)?;
+        for (label, width) in [("Next", 48), ("Last", 48)] {
+            let button = child(ui, page_bar2, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 16)?;
+        }
+        let size_bar = row(ui, right)?;
+        let size = child(ui, size_bar, WidgetKind::Button, Some("10"))?;
+        ui.set_size(size, 32, 16)?;
+    } else {
+        let query_bar = row(ui, right)?;
+        ui.set_container_gap(query_bar, 6)?;
+        for (label, width) in [
+            ("Run Query", 100),
+            ("Cancel", 80),
+            ("Clear", 80),
+            ("Sample: Join", 110),
+            ("Tricky IDs", 100),
+        ] {
+            let button = child(ui, query_bar, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 28)?;
+        }
+        let page_bar = row(ui, right)?;
+        ui.set_container_gap(page_bar, 6)?;
+        for (label, width) in [("First", 55), ("Prev", 65)] {
+            let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 26)?;
+        }
+        child(
+            ui,
+            page_bar,
+            WidgetKind::Label,
+            Some("Page 1 of 3 (24 rows)"),
+        )?;
+        for (label, width) in [("Next", 65), ("Last", 55), ("Size: 10", 85)] {
+            let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
+            ui.set_size(button, width, 26)?;
+        }
+    }
+    Ok(())
+}
+
 /// `gui_sqlite_explorer` — the read-only browser with the users result set.
 fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
@@ -2686,20 +2825,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 120, 30)?;
     }
-    let header = row(ui, root)?;
-    ui.set_min_size(header, 0, 36)?;
-    child(
-        ui,
-        header,
-        WidgetKind::Label,
-        Some("  SQLite Explorer — Read-Only Database Browser  |  "),
-    )?;
-    child(
-        ui,
-        header,
-        WidgetKind::Label,
-        Some("DB: 'Northwind Outfitters (sample)' (6 tables, 168 total rows)"),
-    )?;
+    sqlite_explorer_header(ui, root)?;
     let split = row(ui, root)?;
     ui.set_flex_grow(split, 1.0)?;
     let left = column(ui, split)?;
@@ -2765,39 +2891,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(right, 640, 0)?;
     ui.set_flex_grow(right, 0.72)?;
     ui.set_container_gap(right, 6)?;
-    child(ui, right, WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
-    let query = text_area(ui, right, Some("SELECT * FROM users;"),
-    )?;
-    let _ = ui.set_monospace(query, true);
-    ui.set_min_size(query, 520, 70)?;
-    let query_bar = row(ui, right)?;
-    ui.set_container_gap(query_bar, 6)?;
-    for (label, width) in [
-        ("Run Query", 100),
-        ("Cancel", 80),
-        ("Clear", 80),
-        ("Sample: Join", 110),
-        ("Tricky IDs", 100),
-    ] {
-        let button = child(ui, query_bar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, width, 28)?;
-    }
-    let page_bar = row(ui, right)?;
-    ui.set_container_gap(page_bar, 6)?;
-    for (label, width) in [("First", 55), ("Prev", 65)] {
-        let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, width, 26)?;
-    }
-    child(
-        ui,
-        page_bar,
-        WidgetKind::Label,
-        Some("Page 1 of 3 (24 rows)"),
-    )?;
-    for (label, width) in [("Next", 65), ("Last", 55), ("Size: 10", 85)] {
-        let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, width, 26)?;
-    }
+    sqlite_sql_chrome(ui, right, 520)?;
     #[cfg(feature = "widgets-data")]
     {
         let grid = child(ui, right, WidgetKind::DataGrid, None)?;
@@ -3095,20 +3189,7 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, 120, 30)?;
     }
-    let header = row(ui, root)?;
-    ui.set_min_size(header, 0, 36)?;
-    child(
-        ui,
-        header,
-        WidgetKind::Label,
-        Some("  SQLite Explorer — Read-Only Database Browser  |  "),
-    )?;
-    child(
-        ui,
-        header,
-        WidgetKind::Label,
-        Some("DB: 'Northwind Outfitters (sample)' (6 tables, 168 total rows)"),
-    )?;
+    sqlite_explorer_header(ui, root)?;
     let split = row(ui, root)?;
     ui.set_flex_grow(split, 1.0)?;
     let left = column(ui, split)?;
@@ -3155,46 +3236,14 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
 
     let right = column(ui, split)?;
-    ui.set_min_size(right, 480, 0)?;
+    ui.set_min_size(right, if sqlite_is_tui(ui) { 168 } else { 480 }, 0)?;
     ui.set_flex_grow(right, 0.45)?;
     ui.set_container_gap(right, 6)?;
-    child(ui, right, WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
-    let query = text_area(ui, right, Some("SELECT * FROM users;"),
-    )?;
-    let _ = ui.set_monospace(query, true);
-    ui.set_min_size(query, 480, 70)?;
-    let query_bar = row(ui, right)?;
-    ui.set_container_gap(query_bar, 6)?;
-    for (label, width) in [
-        ("Run Query", 100),
-        ("Cancel", 80),
-        ("Clear", 80),
-        ("Sample: Join", 110),
-        ("Tricky IDs", 100),
-    ] {
-        let button = child(ui, query_bar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, width, 28)?;
-    }
-    let page_bar = row(ui, right)?;
-    ui.set_container_gap(page_bar, 6)?;
-    for (label, width) in [("First", 55), ("Prev", 65)] {
-        let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, width, 26)?;
-    }
-    child(
-        ui,
-        page_bar,
-        WidgetKind::Label,
-        Some("Page 1 of 3 (24 rows)"),
-    )?;
-    for (label, width) in [("Next", 65), ("Last", 55), ("Size: 10", 85)] {
-        let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, width, 26)?;
-    }
+    sqlite_sql_chrome(ui, right, 480)?;
     #[cfg(feature = "widgets-data")]
     {
         let grid = child(ui, right, WidgetKind::DataGrid, None)?;
-        ui.set_min_size(grid, 480, 300)?;
+        ui.set_min_size(grid, if sqlite_is_tui(ui) { 168 } else { 480 }, 300)?;
         ui.set_flex_grow(grid, 1.0)?;
         let rows: Vec<Vec<String>> = [
             ["id", "username", "email", "role", "avatar", "created_at"],
@@ -3507,8 +3556,10 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             stroke: None,
             stroke_width: 0,
         });
+        // pos is the top-left of the text. Centre "Welcome" in the 48 px
+        // band (y=56..104) and "Continue" in the 40 px button (y=136..176).
         scene.primitives.push(CanvasPrimitive::Text {
-            pos: (72, 86),
+            pos: (72, 69),
             text: "Welcome".to_owned(),
             color: Color::rgb(20, 40, 90),
             size: 22,
@@ -3525,7 +3576,7 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             stroke_width: 0,
         });
         scene.primitives.push(CanvasPrimitive::Text {
-            pos: (104, 162),
+            pos: (104, 148),
             text: "Continue".to_owned(),
             color: Color::rgb(255, 255, 255),
             size: 16,
@@ -3715,8 +3766,55 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_artprov` — the stock-art provider demo. The Web lane has no OS
 /// stock-art provider, so the preview rows name each role instead of drawing
 /// an imitation of the native raster.
+fn artprov_role_label(role: IconRole) -> &'static str {
+    match role {
+        IconRole::New => "New",
+        IconRole::Open => "Open",
+        IconRole::Save => "Save",
+        IconRole::Close => "Close",
+        IconRole::Delete => "Delete",
+        IconRole::Copy => "Copy",
+        IconRole::Paste => "Paste",
+        IconRole::Undo => "Undo",
+        IconRole::Redo => "Redo",
+        IconRole::Refresh => "Refresh",
+        IconRole::Search => "Search",
+        IconRole::Preferences => "Preferences",
+        IconRole::Home => "Home",
+        IconRole::Folder => "Folder",
+        IconRole::File => "File",
+        IconRole::Information => "Information",
+        IconRole::Warning => "Warning",
+        IconRole::Error => "Error",
+        IconRole::Question => "Question",
+        IconRole::Help => "Help",
+        IconRole::Play => "Play",
+        IconRole::Stop => "Stop",
+        IconRole::NavigateBack => "Navigate back",
+        IconRole::NavigateForward => "Navigate forward",
+        IconRole::NavigateUp => "Navigate up",
+        IconRole::Application => "Application",
+        IconRole::FormatBold => "Bold",
+        IconRole::FormatItalic => "Italic",
+        IconRole::FormatStrikethrough => "Strikethrough",
+        IconRole::FormatCode => "Code",
+        IconRole::FormatHeading => "Heading",
+        IconRole::ListBulleted => "Bulleted list",
+        IconRole::ListNumbered => "Numbered list",
+        IconRole::ListTask => "Task list",
+        IconRole::Quote => "Quote",
+        IconRole::InsertLink => "Insert link",
+        IconRole::InsertImage => "Insert image",
+        IconRole::InsertTable => "Insert table",
+        IconRole::InsertRule => "Insert rule",
+        IconRole::ThemeToggle => "Theme toggle",
+    }
+}
+
 fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 880)))?;
+    // 740 px tall so the window, including the status line, fits in the
+    // 1280x800 Web capture viewport (the previous 880 px frame was clipped).
+    let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 740)))?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
     let heading = child(
@@ -3771,20 +3869,50 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ];
     let grid = column(ui, root)?;
     ui.set_flex_grow(grid, 1.0)?;
-    ui.set_container_gap(grid, 4)?;
-    for chunk in roles.chunks(8).zip(glyphs.chunks(8)) {
-        let (names, icons) = chunk;
-        let line = row(ui, grid)?;
-        ui.set_container_gap(line, 8)?;
-        ui.set_min_size(line, 0, 48)?;
-        for (name, icon) in names.iter().zip(icons.iter()) {
-            let cell = column(ui, line)?;
-            ui.set_size(cell, 126, 48)?;
-            ui.set_container_gap(cell, 2)?;
-            let glyph = child(ui, cell, WidgetKind::Label, Some(icon))?;
-            ui.set_min_size(glyph, 24, 22)?;
-            let label = child(ui, cell, WidgetKind::Label, Some(name))?;
-            ui.set_min_size(label, 120, 18)?;
+    ui.set_container_gap(grid, 8)?;
+    let use_portable_rasters = lane_name(ui) == "Web";
+    if use_portable_rasters {
+        // Letter stand-ins looked like missing icons (N, O, S, …). The Web
+        // lane cannot read the BMP files the live example writes, so embed
+        // the portable provider's rasters as data URIs (B-1552 same trick).
+        let background = Color::rgb(255, 255, 255);
+        // Six columns give ~170 px cells, enough for "Navigate forward"
+        // to render in full (the previous 8-column 126 px cells truncated it).
+        for chunk in IconRole::ALL.chunks(6) {
+            let line = row(ui, grid)?;
+            ui.set_container_gap(line, 8)?;
+            ui.set_min_size(line, 0, 58)?;
+            for role in chunk {
+                let name = artprov_role_label(*role);
+                let cell = column(ui, line)?;
+                ui.set_size(cell, 170, 58)?;
+                ui.set_container_gap(cell, 2)?;
+                let icon = render_stock_icon(*role, IconSize::Small, ThemeMode::Light, 2);
+                let source = format!(
+                    "data:image/bmp;base64,{}",
+                    base64_encode(&icon.to_bmp(background))
+                );
+                let image = image_widget(ui, cell, &source, 32, 32)?;
+                let _ = ui.set_accessible_name(image, name);
+                let label = child(ui, cell, WidgetKind::Label, Some(name))?;
+                ui.set_min_size(label, 164, 18)?;
+            }
+        }
+    } else {
+        for chunk in roles.chunks(8).zip(glyphs.chunks(8)) {
+            let (names, icons) = chunk;
+            let line = row(ui, grid)?;
+            ui.set_container_gap(line, 8)?;
+            ui.set_min_size(line, 0, 48)?;
+            for (name, icon) in names.iter().zip(icons.iter()) {
+                let cell = column(ui, line)?;
+                ui.set_size(cell, 126, 48)?;
+                ui.set_container_gap(cell, 2)?;
+                let glyph = child(ui, cell, WidgetKind::Label, Some(icon))?;
+                ui.set_min_size(glyph, 24, 22)?;
+                let label = child(ui, cell, WidgetKind::Label, Some(name))?;
+                ui.set_min_size(label, 120, 18)?;
+            }
         }
     }
 

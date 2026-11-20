@@ -1,4 +1,4 @@
-# Data-grid comparator for the grid benchmark (B-1640): GPUI (Zed's UI
+# Data-grid comparator for the grid benchmark (B-1650): GPUI (Zed's UI
 # framework, crates.io release) with `uniform_list`, which lays out and paints
 # only the rows in view. Standalone crate outside the Native GUI workspace;
 # `cargo build --release`.

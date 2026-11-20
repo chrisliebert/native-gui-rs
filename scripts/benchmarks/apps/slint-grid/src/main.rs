@@ -1,4 +1,4 @@
-//! Slint data-grid comparator (B-1640).
+//! Slint data-grid comparator (B-1650).
 //!
 //! Slint's `StandardTableView` has no in-place editing, so this uses the
 //! pattern the Slint docs suggest for custom tables: a sticky header row and

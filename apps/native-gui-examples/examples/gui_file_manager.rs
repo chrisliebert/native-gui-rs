@@ -1097,6 +1097,7 @@ fn main() {
     let mut column = WidgetId(0);
     let mut tab_bar = WidgetId(0);
     let mut toolbar_row = WidgetId(0);
+    let mut path_row = WidgetId(0);
     let mut crumb_bar = WidgetId(0);
     let mut search_banner = WidgetId(0);
     let mut search_banner_label = WidgetId(0);
@@ -1135,19 +1136,28 @@ fn main() {
                     Container::horizontal()
                         .bind_id(&mut toolbar_row)
                         .gap(spacing.sm as f32, 0.0)
+                        .min_height(32.0),
+                )
+                // Path + filter sit on their own row so the toolbar can keep
+                // its full button strip and the path field still gets a
+                // readable share (B-1623). A 140 px min on the same row as
+                // the toolbar was squeezed to ~80 px on Win32.
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut path_row)
+                        .gap(spacing.sm as f32, 0.0)
                         .min_height(32.0)
-                        // Note: Toolbar is attached imperatively below
                         .child(
                             Node::new(WidgetKind::TextInput)
                                 .bind_id(&mut path_input)
-                                .min_width(140.0)
-                                .flex_grow(0.7),
+                                .min_width(240.0)
+                                .flex_grow(1.0),
                         )
                         .child(
                             Node::new(WidgetKind::TextInput)
                                 .bind_id(&mut filter_input)
-                                .min_width(60.0)
-                                .flex_grow(0.3),
+                                .min_width(120.0)
+                                .flex_shrink(0.0),
                         ),
                 )
             .child(
@@ -1231,20 +1241,22 @@ fn main() {
         })
         .expect("create toolbar");
 
-    // Attach toolbar to the start of the toolbar_row
-    // By re-attaching path_input and filter_input, they move to the end.
+    // The toolbar lives on its own row; path and filter are already in
+    // `path_row` from the declarative tree (B-1623).
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
-    ui.attach(toolbar_row, path_input).expect("reattach path");
-    ui.attach(toolbar_row, filter_input)
-        .expect("reattach filter");
     let _ = ui.set_placeholder_text(path_input, "Path...");
     let _ = ui.set_placeholder_text(filter_input, "Filter...");
+    let _ = ui.set_min_size(path_input, 240, 32);
+    let _ = ui.set_min_size(filter_input, 120, 32);
+    let _ = ui.set_flex_grow(path_input, 1.0);
 
     #[cfg(target_os = "windows")]
     {
-        // Explicitly set the toolbar row background to a high-contrast surface
-        // so toolbar button captions stay readable in any theme mode (B-1360).
+        // Explicitly set the toolbar and path row backgrounds to a
+        // high-contrast surface so captions stay readable in any theme
+        // mode (B-1360).
         let _ = ui.set_background_color(toolbar_row, native_gui::Color::rgb(240, 242, 245));
+        let _ = ui.set_background_color(path_row, native_gui::Color::rgb(240, 242, 245));
     }
 
     ui.hide(search_banner).expect("banner starts hidden");

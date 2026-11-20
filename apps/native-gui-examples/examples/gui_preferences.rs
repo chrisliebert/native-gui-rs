@@ -173,8 +173,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     ui.set_container_gap(editor, 10).expect("editor gap");
     ui.attach(tabs, editor).expect("attach editor page");
     ui.set_flex_grow(editor, 1.0).expect("editor grow");
-    ui.set_min_size(editor, 580, 260)
-        .expect("editor min size");
+    ui.set_min_size(editor, 580, 260).expect("editor min size");
 
     let font_label = ui
         .create(WidgetKind::Label, Some("Font size (pt)"))
@@ -544,20 +543,8 @@ fn apply_advanced_visibility<B: Backend>(ui: &mut Ui<B>, advanced_box: WidgetId,
     }
 }
 
-
 fn display_user_path(path: &std::path::Path) -> String {
-    if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
-        return path.display().to_string();
-    }
-    let name = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("file");
-    if cfg!(windows) {
-        format!(r"C:\Users\Public\sample-home\{name}")
-    } else {
-        format!("/tmp/sample-home/{name}")
-    }
+    preferences_core::abbreviate_user_path(path)
 }
 
 /// Refreshes the window title, status line, and message label.

@@ -1,4 +1,4 @@
-# Minimal comparator app for the BIZ-003 benchmark suite (B-194, B-1645):
+# Minimal comparator app for the BIZ-003 benchmark suite (B-194, B-1655):
 # Slint with its default features (winit backend, FemtoVG renderer).
 # Standalone crate: the empty [workspace] table keeps it out of the
 # Native GUI workspace. Build with `cargo build --release` from this directory.

@@ -1,4 +1,4 @@
-//! GPUI data-grid comparator (B-1640).
+//! GPUI data-grid comparator (B-1650).
 //!
 //! A sticky header row plus `uniform_list`, the list GPUI's own `data_table`
 //! example and Zed use for long lists; it only builds the rows in view.

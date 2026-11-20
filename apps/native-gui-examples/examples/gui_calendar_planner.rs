@@ -108,7 +108,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.set_position(time, 20, 100)?;
     ui.set_size(time, 160, 28)?;
     ui.set_min_size(time, 160, 28)?;
-    ui.set_placeholder_text(time, "Time HH:MM (empty = all day)")?;
+    ui.set_placeholder_text(time, "HH:MM or all day")?;
     ui.set_tooltip(time, "Time HH:MM, e.g. 14:30; blank means all day")?;
     let import_ics = ui.create(WidgetKind::FileChooserDialog, Some("Import ICS"))?;
     ui.set_file_chooser_mode(import_ics, native_gui::FileChooserMode::OpenFile)?;

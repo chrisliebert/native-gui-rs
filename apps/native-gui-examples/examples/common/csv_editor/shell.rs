@@ -276,19 +276,11 @@ impl Default for CsvEditorApp {
 }
 
 
+#[path = "../user_path.rs"]
+mod user_path;
+
 fn display_user_path(path: &std::path::Path) -> String {
-    if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
-        return path.display().to_string();
-    }
-    let name = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("file");
-    if cfg!(windows) {
-        format!(r"C:\Users\Public\sample-home\{name}")
-    } else {
-        format!("/tmp/sample-home/{name}")
-    }
+    user_path::abbreviate_user_path(path)
 }
 
 

@@ -115,12 +115,16 @@ fn assert_invariants(layout: &LayoutRect) {
 #[test]
 fn test_fix_siz_001_fixed_leaf_in_container() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::from_lengths(100.0, 50.0);
+    let child_style = Style {
+        size: Size::from_lengths(100.0, 50.0),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -136,12 +140,16 @@ fn test_fix_siz_001_fixed_leaf_in_container() {
 #[test]
 fn test_fix_siz_002_percentage_leaf_in_container() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::new(Dimension::percent(0.5), Dimension::percent(0.5));
+    let child_style = Style {
+        size: Size::new(Dimension::percent(0.5), Dimension::percent(0.5)),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -157,12 +165,16 @@ fn test_fix_siz_002_percentage_leaf_in_container() {
 #[test]
 fn test_fix_siz_003_auto_dimensions_with_intrinsic_measurement() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::auto();
+    let child_style = Style {
+        size: Size::auto(),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -180,13 +192,17 @@ fn test_fix_siz_003_auto_dimensions_with_intrinsic_measurement() {
 #[test]
 fn test_fix_siz_004_min_size_floor_clamp() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::from_lengths(100.0, 50.0);
-    child_style.min_size = Size::from_lengths(150.0, 70.0);
+    let child_style = Style {
+        size: Size::from_lengths(100.0, 50.0),
+        min_size: Size::from_lengths(150.0, 70.0),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -202,13 +218,17 @@ fn test_fix_siz_004_min_size_floor_clamp() {
 #[test]
 fn test_fix_siz_005_max_size_ceiling_clamp() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::from_lengths(100.0, 50.0);
-    child_style.max_size = Size::from_lengths(80.0, 40.0);
+    let child_style = Style {
+        size: Size::from_lengths(100.0, 50.0),
+        max_size: Size::from_lengths(80.0, 40.0),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -224,14 +244,18 @@ fn test_fix_siz_005_max_size_ceiling_clamp() {
 #[test]
 fn test_fix_siz_006_min_size_greater_than_max_size_conflict() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::from_lengths(100.0, 100.0);
-    child_style.min_size = Size::from_lengths(120.0, 120.0);
-    child_style.max_size = Size::from_lengths(80.0, 80.0);
+    let child_style = Style {
+        size: Size::from_lengths(100.0, 100.0),
+        min_size: Size::from_lengths(120.0, 120.0),
+        max_size: Size::from_lengths(80.0, 80.0),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -248,14 +272,18 @@ fn test_fix_siz_006_min_size_greater_than_max_size_conflict() {
 #[test]
 fn test_fix_siz_007_aspect_ratio_16_9() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::new(Dimension::length(160.0), Dimension::auto());
-    child_style.aspect_ratio = Some(16.0 / 9.0);
+    let child_style = Style {
+        size: Size::new(Dimension::length(160.0), Dimension::auto()),
+        aspect_ratio: Some(16.0 / 9.0),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.align_items = Some(AlignItems::Start);
-    root_style.size = Size::from_lengths(400.0, 300.0);
+    let root_style = Style {
+        align_items: Some(AlignItems::Start),
+        size: Size::from_lengths(400.0, 300.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -272,12 +300,16 @@ fn test_fix_siz_007_aspect_ratio_16_9() {
 #[test]
 fn test_fix_siz_008_percentage_in_indefinite_parent() {
     let mut tree = LayoutTree::new();
-    let mut child_style = Style::default();
-    child_style.size = Size::new(Dimension::percent(0.5), Dimension::percent(0.5));
+    let child_style = Style {
+        size: Size::new(Dimension::percent(0.5), Dimension::percent(0.5)),
+        ..Style::default()
+    };
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::auto();
+    let root_style = Style {
+        size: Size::auto(),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -294,12 +326,16 @@ fn test_fix_siz_008_percentage_in_indefinite_parent() {
 #[test]
 fn test_fix_siz_009_negative_margin_offset() {
     let mut tree = LayoutTree::new();
-    let mut child1_style = Style::default();
-    child1_style.size = Size::from_lengths(50.0, 50.0);
+    let child1_style = Style {
+        size: Size::from_lengths(50.0, 50.0),
+        ..Style::default()
+    };
     let child1 = tree.create_node(child1_style);
 
-    let mut child2_style = Style::default();
-    child2_style.size = Size::from_lengths(50.0, 50.0);
+    let mut child2_style = Style {
+        size: Size::from_lengths(50.0, 50.0),
+        ..Style::default()
+    };
     child2_style.margin = Rect::new(
         LengthPercentageAuto::length(-10.0),
         LengthPercentageAuto::length(0.0),
@@ -308,9 +344,11 @@ fn test_fix_siz_009_negative_margin_offset() {
     );
     let child2 = tree.create_node(child2_style);
 
-    let mut root_style = Style::default();
-    root_style.flex_direction = FlexDirection::Row;
-    root_style.size = Size::from_lengths(300.0, 100.0);
+    let root_style = Style {
+        flex_direction: FlexDirection::Row,
+        size: Size::from_lengths(300.0, 100.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child1).unwrap();
     tree.attach_child(root, child2).unwrap();
@@ -337,8 +375,10 @@ fn test_fix_txt_001_single_line_unconstrained() {
     let mut tree = LayoutTree::new();
     let leaf = tree.create_node(Style::default());
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(300.0, 100.0);
+    let root_style = Style {
+        size: Size::from_lengths(300.0, 100.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, leaf).unwrap();
 
@@ -355,12 +395,16 @@ fn test_fix_txt_001_single_line_unconstrained() {
 #[test]
 fn test_fix_txt_002_multiline_wrapping() {
     let mut tree = LayoutTree::new();
-    let mut leaf_style = Style::default();
-    leaf_style.size = Size::new(Dimension::length(100.0), Dimension::auto());
+    let leaf_style = Style {
+        size: Size::new(Dimension::length(100.0), Dimension::auto()),
+        ..Style::default()
+    };
     let leaf = tree.create_node(leaf_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(200.0, 100.0);
+    let root_style = Style {
+        size: Size::from_lengths(200.0, 100.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, leaf).unwrap();
 
@@ -383,8 +427,10 @@ fn test_fix_txt_003_empty_string_collapse() {
     let mut tree = LayoutTree::new();
     let leaf = tree.create_node(Style::default());
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(200.0, 100.0);
+    let root_style = Style {
+        size: Size::from_lengths(200.0, 100.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, leaf).unwrap();
 
@@ -403,9 +449,11 @@ fn test_fix_txt_004_text_in_row_vs_col() {
     let mut tree = LayoutTree::new();
     let leaf = tree.create_node(Style::default());
 
-    let mut root_style = Style::default();
-    root_style.flex_direction = FlexDirection::Row;
-    root_style.size = Size::from_lengths(300.0, 100.0);
+    let root_style = Style {
+        flex_direction: FlexDirection::Row,
+        size: Size::from_lengths(300.0, 100.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, leaf).unwrap();
 
@@ -427,8 +475,10 @@ fn test_fix_txt_005_repeated_measurement_caching() {
     let mut tree = LayoutTree::new();
     let leaf = tree.create_node(Style::default());
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(300.0, 100.0);
+    let root_style = Style {
+        size: Size::from_lengths(300.0, 100.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, leaf).unwrap();
 
@@ -465,9 +515,11 @@ fn test_fix_txt_005_repeated_measurement_caching() {
 
 #[test]
 fn test_aspect_ratio_width_from_height() {
-    let mut style = Style::default();
-    style.size = Size::new(Dimension::auto(), Dimension::length(90.0));
-    style.aspect_ratio = Some(16.0 / 9.0);
+    let style = Style {
+        size: Size::new(Dimension::auto(), Dimension::length(90.0)),
+        aspect_ratio: Some(16.0 / 9.0),
+        ..Style::default()
+    };
 
     let available = Size::new(
         AvailableSpace::Definite(400.0),
@@ -481,11 +533,13 @@ fn test_aspect_ratio_width_from_height() {
 
 #[test]
 fn test_aspect_ratio_with_min_size_clamp() {
-    let mut style = Style::default();
     // width 80 with 16:9 would compute height 45, but min_height is 60:
-    style.size = Size::new(Dimension::length(80.0), Dimension::auto());
-    style.min_size = Size::new(Dimension::auto(), Dimension::length(60.0));
-    style.aspect_ratio = Some(16.0 / 9.0);
+    let style = Style {
+        size: Size::new(Dimension::length(80.0), Dimension::auto()),
+        min_size: Size::new(Dimension::auto(), Dimension::length(60.0)),
+        aspect_ratio: Some(16.0 / 9.0),
+        ..Style::default()
+    };
 
     let available = Size::new(
         AvailableSpace::Definite(400.0),
@@ -499,11 +553,13 @@ fn test_aspect_ratio_with_min_size_clamp() {
 
 #[test]
 fn test_aspect_ratio_with_max_size_clamp() {
-    let mut style = Style::default();
     // width 320 with 16:9 computes height 180, but max_height is 100:
-    style.size = Size::new(Dimension::length(320.0), Dimension::auto());
-    style.max_size = Size::new(Dimension::auto(), Dimension::length(100.0));
-    style.aspect_ratio = Some(16.0 / 9.0);
+    let style = Style {
+        size: Size::new(Dimension::length(320.0), Dimension::auto()),
+        max_size: Size::new(Dimension::auto(), Dimension::length(100.0)),
+        aspect_ratio: Some(16.0 / 9.0),
+        ..Style::default()
+    };
 
     let available = Size::new(
         AvailableSpace::Definite(400.0),
@@ -523,12 +579,16 @@ fn test_aspect_ratio_with_max_size_clamp() {
 fn test_negative_margin_in_column_flex() {
     let mut tree = LayoutTree::new();
 
-    let mut c1_style = Style::default();
-    c1_style.size = Size::from_lengths(60.0, 40.0);
+    let c1_style = Style {
+        size: Size::from_lengths(60.0, 40.0),
+        ..Style::default()
+    };
     let c1 = tree.create_node(c1_style);
 
-    let mut c2_style = Style::default();
-    c2_style.size = Size::from_lengths(60.0, 40.0);
+    let mut c2_style = Style {
+        size: Size::from_lengths(60.0, 40.0),
+        ..Style::default()
+    };
     c2_style.margin = Rect::new(
         LengthPercentageAuto::length(0.0),
         LengthPercentageAuto::length(0.0),
@@ -537,9 +597,11 @@ fn test_negative_margin_in_column_flex() {
     );
     let c2 = tree.create_node(c2_style);
 
-    let mut root_style = Style::default();
-    root_style.flex_direction = FlexDirection::Column;
-    root_style.size = Size::from_lengths(200.0, 200.0);
+    let root_style = Style {
+        flex_direction: FlexDirection::Column,
+        size: Size::from_lengths(200.0, 200.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
@@ -592,11 +654,13 @@ fn test_min_greater_than_max_precedence_direct() {
 
 #[test]
 fn test_percentage_min_max_clamping() {
-    let mut style = Style::default();
-    style.size = Size::from_lengths(50.0, 50.0);
     // min is 25% of 400 = 100; max is 75% of 400 = 300
-    style.min_size = Size::new(Dimension::percent(0.25), Dimension::percent(0.25));
-    style.max_size = Size::new(Dimension::percent(0.75), Dimension::percent(0.75));
+    let style = Style {
+        size: Size::from_lengths(50.0, 50.0),
+        min_size: Size::new(Dimension::percent(0.25), Dimension::percent(0.25)),
+        max_size: Size::new(Dimension::percent(0.75), Dimension::percent(0.75)),
+        ..Style::default()
+    };
 
     let available = Size::new(
         AvailableSpace::Definite(400.0),
@@ -634,8 +698,10 @@ fn test_box_dimensions_regions() {
 
 #[test]
 fn test_asymmetric_padding_content_box_insets() {
-    let mut style = Style::default();
-    style.size = Size::from_lengths(200.0, 200.0);
+    let mut style = Style {
+        size: Size::from_lengths(200.0, 200.0),
+        ..Style::default()
+    };
     style.padding = Rect::new(
         LengthPercentage::length(40.0),
         LengthPercentage::length(20.0),
@@ -662,9 +728,11 @@ fn test_asymmetric_padding_content_box_insets() {
 fn test_relative_positioning_offset() {
     let mut tree = LayoutTree::new();
 
-    let mut child_style = Style::default();
-    child_style.position = Position::Relative;
-    child_style.size = Size::from_lengths(50.0, 50.0);
+    let mut child_style = Style {
+        position: Position::Relative,
+        size: Size::from_lengths(50.0, 50.0),
+        ..Style::default()
+    };
     child_style.inset = Rect::new(
         LengthPercentageAuto::length(15.0),
         LengthPercentageAuto::Auto,
@@ -673,8 +741,10 @@ fn test_relative_positioning_offset() {
     );
     let child = tree.create_node(child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(300.0, 200.0);
+    let root_style = Style {
+        size: Size::from_lengths(300.0, 200.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
@@ -692,13 +762,17 @@ fn test_relative_positioning_offset() {
 fn test_absolute_positioning_out_of_flow() {
     let mut tree = LayoutTree::new();
 
-    let mut flow_child_style = Style::default();
-    flow_child_style.size = Size::from_lengths(80.0, 40.0);
+    let flow_child_style = Style {
+        size: Size::from_lengths(80.0, 40.0),
+        ..Style::default()
+    };
     let flow_child = tree.create_node(flow_child_style);
 
-    let mut abs_child_style = Style::default();
-    abs_child_style.position = Position::Absolute;
-    abs_child_style.size = Size::from_lengths(50.0, 30.0);
+    let mut abs_child_style = Style {
+        position: Position::Absolute,
+        size: Size::from_lengths(50.0, 30.0),
+        ..Style::default()
+    };
     abs_child_style.inset = Rect::new(
         LengthPercentageAuto::Auto,
         LengthPercentageAuto::length(20.0),
@@ -707,8 +781,10 @@ fn test_absolute_positioning_out_of_flow() {
     );
     let abs_child = tree.create_node(abs_child_style);
 
-    let mut root_style = Style::default();
-    root_style.size = Size::from_lengths(300.0, 200.0);
+    let root_style = Style {
+        size: Size::from_lengths(300.0, 200.0),
+        ..Style::default()
+    };
     let root = tree.create_node(root_style);
     tree.attach_child(root, flow_child).unwrap();
     tree.attach_child(root, abs_child).unwrap();
@@ -787,40 +863,62 @@ fn test_text_measurement_cache_behavior() {
 #[test]
 fn test_numerical_invariants_and_error_handling() {
     // NaN rejection
-    let mut style = Style::default();
-    style.size.width = Dimension::Length(f32::NAN);
+    let style = Style {
+        size: Size {
+            width: Dimension::Length(f32::NAN),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
     assert!(matches!(
         style.validate(),
         Err(GuiError::InvalidNumericInput)
     ));
 
     // Negative dimension rejection in style
-    let mut style_neg = Style::default();
-    style_neg.size.width = Dimension::Length(-10.0);
+    let style_neg = Style {
+        size: Size {
+            width: Dimension::Length(-10.0),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
     assert!(matches!(
         style_neg.validate(),
         Err(GuiError::InvalidLayoutGeometry)
     ));
 
     // Infinity rejection
-    let mut style_inf = Style::default();
-    style_inf.size.height = Dimension::Length(f32::INFINITY);
+    let style_inf = Style {
+        size: Size {
+            height: Dimension::Length(f32::INFINITY),
+            ..Size::auto()
+        },
+        ..Style::default()
+    };
     assert!(matches!(
         style_inf.validate(),
         Err(GuiError::InvalidNumericInput)
     ));
 
     // Negative aspect ratio rejection
-    let mut style_ratio = Style::default();
-    style_ratio.aspect_ratio = Some(-1.5);
+    let style_ratio = Style {
+        aspect_ratio: Some(-1.5),
+        ..Style::default()
+    };
     assert!(matches!(
         style_ratio.validate(),
         Err(GuiError::InvalidNumericInput)
     ));
 
     // Valid negative margin is accepted
-    let mut style_margin = Style::default();
-    style_margin.margin.left = LengthPercentageAuto::Length(-20.0);
+    let style_margin = Style {
+        margin: Rect {
+            left: LengthPercentageAuto::Length(-20.0),
+            ..Rect::<LengthPercentageAuto>::zero()
+        },
+        ..Style::default()
+    };
     assert!(style_margin.validate().is_ok());
 
     // Indefinite available space percentage resolution returns None
