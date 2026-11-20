@@ -15042,6 +15042,12 @@ fn default_font_kind(kind: WidgetKind) -> bool {
     if kind == WidgetKind::SpinBox {
         return true;
     }
+    // The date picker had the same bitmap System font at every scale: bold,
+    // pixelated digits that matched nothing else in the window.
+    #[cfg(feature = "widgets-pickers")]
+    if kind == WidgetKind::DatePicker {
+        return true;
+    }
     #[cfg(feature = "widgets-choice")]
     if matches!(kind, WidgetKind::ComboBox | WidgetKind::MultiSelect) {
         return true;
@@ -26786,6 +26792,38 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // SAFETY: live edit handle; WM_GETFONT takes no pointers.
         let font = unsafe { SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))) };
         assert_ne!(font.0, 0, "the spin box edit has an explicit font");
+        let mut logfont = LOGFONTW::default();
+        // SAFETY: the HFONT is live (owned by the backend); GetObjectW fills a local LOGFONTW.
+        let copied = unsafe {
+            GetObjectW(
+                HGDIOBJ(font.0 as *mut core::ffi::c_void),
+                size_of::<LOGFONTW>() as i32,
+                Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+            )
+        };
+        assert!(copied > 0, "the font can be read back");
+        // SAFETY: live handle; builds the same message font the backend uses.
+        let expected = unsafe { scaled_message_logfont(hwnd) };
+        assert_eq!(logfont.lfHeight, expected.lfHeight, "message font at the window DPI");
+        ui.remove(window).ok();
+    }
+
+    /// The date picker draws its text in the scaled message font rather
+    /// than the bitmap System font.
+    #[cfg(feature = "widgets-pickers")]
+    #[test]
+    fn date_picker_uses_the_scaled_message_font() {
+        const WM_GETFONT: u32 = 0x0031;
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiDateFontSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Date font")).expect("window");
+        let picker = ui.create(WidgetKind::DatePicker, None).expect("date picker");
+        ui.attach(window, picker).expect("attach");
+        let hwnd = ui.backend().widgets.get(&picker).expect("picker").hwnd;
+        // SAFETY: live picker handle; WM_GETFONT takes no pointers.
+        let font = unsafe { SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))) };
+        assert_ne!(font.0, 0, "the date picker has an explicit font");
         let mut logfont = LOGFONTW::default();
         // SAFETY: the HFONT is live (owned by the backend); GetObjectW fills a local LOGFONTW.
         let copied = unsafe {
