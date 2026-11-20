@@ -6,17 +6,73 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
 
-**Write once. Ship native. Test anywhere.**
+## native-gui beats the competition on startup
 
-If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the genuine native backend.
+**12.2 ms to first window vs Tauri's 16.4 ms on x64 (CyberRTX), and 14.7 ms vs 21.6 ms on ARM64 (YogaCL). Tauri's page doesn't finish loading until 202 ms / 283 ms. No other framework we measured (Tauri, Electron, egui, iced) opens a window faster on either machine.**
+
+<sub>Bare-window comparison: release builds, median of 31 launches after 3 warm-ups, timed from process start to the first visible window. Tauri's window is still blank at its first-window time; the native-gui window already shows its real controls. On x64 the native-gui and Tauri spreads touch (native-gui P90 14.7 ms, Tauri P10 14.4 ms); on ARM64 they don't overlap. Full results: [x64 on CyberRTX](docs/benchmarks/comparison.md) (Intel Core i9-12900KS, Windows 11 Pro 26H2) · [ARM64 on YogaCL](docs/benchmarks/comparison-arm64.md) (Snapdragon X Elite X1E78100, Windows 11 Home 26H2) · both run 2026-11-19.</sub>
 
 <p align="center">
   <a href="docs/screenshots/comparisons/showcase_hero.png">
-    <img src="docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI — One Rust Codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
+    <img src="docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI: one Rust codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
   </a>
   <br>
-  <em>The exact same Rust application (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running natively with genuine Windows 11 (Win32), macOS Sequoia (Cocoa / AppKit), and Linux (GTK4) controls.</em>
+  <em>The same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with real Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls.</em>
 </p>
+
+## Benchmarks
+
+### Bare window: startup, memory, and size
+
+Dark bars are the x64 machine (CyberRTX), light bars the ARM64 machine (YogaCL). Lower is better everywhere.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visualizations/comparison-time-to-first-window.svg"><img src="docs/visualizations/comparison-time-to-first-window.svg" alt="Median time to first window on x64 and ARM64 for native-gui, Tauri, Electron, egui and iced" width="100%"></a>
+<br><sub>Time to first window: median of 31 launches after 3 warm-ups, process start to first visible window. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+</td>
+<td width="50%" valign="top">
+<a href="docs/visualizations/comparison-working-set.svg"><img src="docs/visualizations/comparison-working-set.svg" alt="Working set of each app's own process on x64 and ARM64" width="100%"></a>
+<br><sub>Working set: the app's own process, sampled 3 s after the window shows. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visualizations/comparison-binary-size.svg"><img src="docs/visualizations/comparison-binary-size.svg" alt="Release executable size on x64 and ARM64" width="100%"></a>
+<br><sub>Binary size: the single exe in target/release; WebView2 and GTK4 are not included. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+</td>
+<td width="50%" valign="top">
+<a href="docs/visualizations/comparison-memory.svg"><img src="docs/visualizations/comparison-memory.svg" alt="Memory of each app plus its child processes on x64 and ARM64" width="100%"></a>
+<br><sub>Memory: the app plus its child processes, sampled 3 s after the window shows; Tauri's WebView2 processes are not counted. x64: Core i9-12900KS, Windows 11 Pro 26H2 · ARM64: Snapdragon X Elite X1E78100, Windows 11 Home 26H2 · run 2026-11-19 · release builds, bare windows. Data: x64 <a href="docs/benchmarks/comparison.json">comparison.json</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, ARM64 <a href="docs/benchmarks/comparison-arm64.json">comparison-arm64.json</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+</td>
+</tr>
+</table>
+
+## Same code, three native systems
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/screenshots/comparisons/showcase_controls_lab.png"><img src="docs/screenshots/comparisons/showcase_controls_lab.png" alt="Native Controls Lab on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%"></a>
+<br><sub><b>Controls Lab:</b> 30+ core widgets, each drawn by the OS toolkit. Source: <a href="apps/native-gui-examples/examples/gui_controls_lab.rs"><code>gui_controls_lab.rs</code></a> (headless twin: <a href="apps/native-gui-examples/examples/mock_controls_lab.rs"><code>mock_controls_lab.rs</code></a>).</sub>
+</td>
+<td width="50%" valign="top">
+<a href="docs/screenshots/comparisons/showcase_csv_editor.png"><img src="docs/screenshots/comparisons/showcase_csv_editor.png" alt="CSV Workbench on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%"></a>
+<br><sub><b>CSV Workbench:</b> data grid, inline editing, formulas, menus and file dialogs. Source: <a href="apps/native-gui-examples/examples/gui_csv_editor.rs"><code>gui_csv_editor.rs</code></a> (headless twin: <a href="apps/native-gui-examples/examples/mock_csv_editor.rs"><code>mock_csv_editor.rs</code></a>).</sub>
+</td>
+</tr>
+</table>
+
+<p align="center">
+  👉 <strong>All 75+ runnable examples and widgets are in the <a href="docs/screenshot-gallery.md">Screenshot Gallery</a></strong> (Windows, macOS, Linux, Web, and TUI).
+</p>
+
+---
+
+**Write once. Ship native. Test anywhere.**
+
+If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the genuine native backend.
 
 ### What is Native GUI? (in 10 seconds)
 
@@ -43,40 +99,6 @@ It provides one shared desktop widget API backed by each platform's native contr
 - 🖥️ **TUI** — headless cell-grid terminal backend (`native-gui-tui`)
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the visual comparison gallery covering every application, demonstration, and widget across the Windows, Linux, macOS, Web, and TUI lanes.
-
-## Visual Application Showcase
-
-See how the same backend-agnostic Rust code translates into authentic platform controls across Windows, macOS, and Linux:
-
-<details open>
-<summary><b>🎛️ Controls Lab: 30+ Native Controls Side-by-Side</b> (click to expand/collapse)</summary>
-
-<p align="center">
-  <a href="docs/screenshots/comparisons/showcase_controls_lab.png">
-    <img src="docs/screenshots/comparisons/showcase_controls_lab.png" alt="Native Controls Lab on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
-  </a>
-  <br>
-  <em>Every core widget — buttons, checkboxes, radio buttons, sliders, spinboxes, progress bars, text fields, tabs, split panes, and tree views — rendered with native OS toolkits. Source: <a href="apps/native-gui-examples/examples/gui_controls_lab.rs"><code>gui_controls_lab.rs</code></a> (headless twin: <a href="apps/native-gui-examples/examples/mock_controls_lab.rs"><code>mock_controls_lab.rs</code></a>).</em>
-</p>
-
-</details>
-
-<details>
-<summary><b>📊 CSV Workbench: Production-Grade Tabular Data</b> (click to expand/collapse)</summary>
-
-<p align="center">
-  <a href="docs/screenshots/comparisons/showcase_csv_editor.png">
-    <img src="docs/screenshots/comparisons/showcase_csv_editor.png" alt="CSV Workbench on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
-  </a>
-  <br>
-  <em>Production desktop complexity: live tabular data grids, inline editors, formula calculation, menus, file dialogs, and native dark theming. Source: <a href="apps/native-gui-examples/examples/gui_csv_editor.rs"><code>gui_csv_editor.rs</code></a> (headless twin: <a href="apps/native-gui-examples/examples/mock_csv_editor.rs"><code>mock_csv_editor.rs</code></a>).</em>
-</p>
-
-</details>
-
-<p align="center">
-  👉 <strong>Explore all 75+ runnable examples and widgets in the <a href="docs/screenshot-gallery.md">Screenshot Gallery</a></strong> (Windows, macOS, Linux, Web, and TUI).
-</p>
 
 ---
 
@@ -181,7 +203,7 @@ cargo run --features <backend-feature> --example gui_example_browser
     <img src="docs/screenshots/comparisons/showcase_builder.png" alt="Visual GUI Builder on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
   </a>
   <br>
-  <em>Visual WYSIWYG builder with drag-and-drop hierarchy, live property inspector, and native code export running on Windows 11, macOS Sequoia, and Linux GTK4.</em>
+  <em>Visual WYSIWYG builder with drag-and-drop hierarchy, live property inspector, and native code export running on Windows 11, macOS 27, and Linux GTK4.</em>
 </p>
 
 You can run the WYSIWYG builder directly from the repo, or install it globally to use anywhere.
@@ -458,7 +480,7 @@ Native GUI delegates file picking, alerts, color selection, and font choices to 
     <img src="docs/screenshots/comparisons/showcase_toolbars.png" alt="Portable Toolbars on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
   </a>
   <br>
-  <em>Native toolbar strips with platform art-provider icons, checkable tools, and responsive layout across Windows 11, macOS Sequoia, and Linux GTK4.</em>
+  <em>Native toolbar strips with platform art-provider icons, checkable tools, and responsive layout across Windows 11, macOS 27, and Linux GTK4.</em>
 </p>
 
 Portable toolbar strip with art-provider tool icons, toggle/radio states, dropdowns, and native integration (Win32 `TOOLBARCLASSNAME`, GTK4 `Box`):
@@ -483,7 +505,7 @@ ui.set_toolbar_items(toolbar, vec![
     <img src="docs/screenshots/comparisons/showcase_text_inputs.png" alt="Native Text Editing on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
   </a>
   <br>
-  <em>Genuine native text editor controls with line wrapping, selection, and undo history across Windows 11, macOS Sequoia, and Linux GTK4.</em>
+  <em>Genuine native text editor controls with line wrapping, selection, and undo history across Windows 11, macOS 27, and Linux GTK4.</em>
 </p>
 
 - Use `TextInput` for single-line values (short fields and compact forms).
