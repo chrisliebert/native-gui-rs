@@ -91,6 +91,7 @@ impl TabOrderDemo {
         let name_input = ui.create(WidgetKind::TextInput, Some("Ada Lovelace"))?;
         ui.attach(root, name_input)?;
         ui.set_position(name_input, 140, 50)?;
+        ui.set_size(name_input, 280, 26)?;
         ui.set_min_size(name_input, 280, 26)?;
         ui.set_tooltip(name_input, "First focus candidate in the tab order")?;
 
@@ -102,6 +103,7 @@ impl TabOrderDemo {
         let email_input = ui.create(WidgetKind::TextInput, Some("ada@example.com"))?;
         ui.attach(root, email_input)?;
         ui.set_position(email_input, 140, 86)?;
+        ui.set_size(email_input, 280, 26)?;
         ui.set_min_size(email_input, 280, 26)?;
         ui.set_tooltip(email_input, "Second focus candidate")?;
 

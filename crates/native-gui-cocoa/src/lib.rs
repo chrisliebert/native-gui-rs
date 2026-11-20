@@ -603,10 +603,23 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
 
 /// Splits `extent` points into two split-view panes around a `divider`:
 /// the first takes `ratio` percent of the free space (B-546 semantics),
-/// the second the remainder, each at least 1 pt (B-653).
-fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
+/// the second the remainder, each at least 1 pt (B-653). Optional pane
+/// minima shrink the requested share so an inspector floor is honoured (M4).
+/// `SplitPane` with a 72/28 ratio still honours an inspector floor (M4).
+fn plan_split_with_mins(
+    extent: i32,
+    divider: i32,
+    ratio: u8,
+    min_first: i32,
+    min_second: i32,
+) -> (i32, i32) {
     let free = (extent - divider.max(0)).max(2);
-    let first = (free * i32::from(ratio.min(100)) / 100).clamp(1, free - 1);
+    let min_first = min_first.clamp(1, free - 1);
+    let min_second = min_second.clamp(1, free - 1);
+    if min_first + min_second > free {
+        return (min_first, free - min_first);
+    }
+    let first = (free * i32::from(ratio.min(100)) / 100).clamp(min_first, free - min_second);
     (first, free - first)
 }
 
@@ -4841,11 +4854,21 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         }
         let palette = make_nsstring(&tool.label);
         let _: () = msg_send![item, setPaletteLabel: palette];
-        // Text-only items draw their name on a bordered bezel (`setTitle:`).
-        // Putting the same string in `setLabel:` also paints a caption under
-        // the pill ("Left / Left" in gui_widget_toolbar). Icon items keep
-        // the label as the caption under the art.
-        if tool.display == ToolDisplay::TextOnly {
+        let mut has_image = false;
+        if tool.display != ToolDisplay::TextOnly {
+            if let Some(role) = tool.icon {
+                if let Some(image) = cocoa_stock_image(role) {
+                    let _: () = msg_send![item, setImage: image];
+                    has_image = true;
+                }
+            }
+        }
+        // Text-only items, and tools that have no icon so they draw their name
+        // on a bordered bezel (`setTitle:`), must not also put that string in
+        // `setLabel:` — AppKit would paint a caption under the pill
+        // ("Left / Left" in gui_widget_toolbar, M9). Icon items keep the
+        // label as the caption under the art.
+        if tool.display == ToolDisplay::TextOnly || !has_image {
             let empty = make_nsstring("");
             let _: () = msg_send![item, setLabel: empty];
             release_object(empty);
@@ -4871,15 +4894,6 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
             let tip = make_nsstring(&tooltip);
             let _: () = msg_send![item, setToolTip: tip];
             release_object(tip);
-        }
-        let mut has_image = false;
-        if tool.display != ToolDisplay::TextOnly {
-            if let Some(role) = tool.icon {
-                if let Some(image) = cocoa_stock_image(role) {
-                    let _: () = msg_send![item, setImage: image];
-                    has_image = true;
-                }
-            }
         }
         // Without an image a bordered item draws an empty bezel (B-651); give it
         // a title instead, which AppKit renders as a text push button (10.15+).
@@ -9084,11 +9098,12 @@ impl MacosBackend {
         let Some(entry) = self.widgets.get(&split_id) else {
             return;
         };
+        let split_view = entry.view;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let (side_by_side, divider): (BOOL, f64) = unsafe {
             (
-                msg_send![entry.view, isVertical],
-                msg_send![entry.view, dividerThickness],
+                msg_send![split_view, isVertical],
+                msg_send![split_view, dividerThickness],
             )
         };
         let side_by_side = side_by_side == YES;
@@ -9105,7 +9120,23 @@ impl MacosBackend {
             2 => {
                 let extent = if side_by_side { width } else { height };
                 let ratio = self.split_ratios.get(&split_id).copied().unwrap_or(50);
-                let (first, second) = plan_split(extent, divider.round() as i32, ratio);
+                let min_first = if side_by_side {
+                    children[0].min_width
+                } else {
+                    children[0].min_height
+                };
+                let min_second = if side_by_side {
+                    children[1].min_width
+                } else {
+                    children[1].min_height
+                };
+                let (first, second) = plan_split_with_mins(
+                    extent,
+                    divider.round() as i32,
+                    ratio,
+                    min_first,
+                    min_second,
+                );
                 let offset = extent - second;
                 if side_by_side {
                     vec![
@@ -9141,11 +9172,29 @@ impl MacosBackend {
             }
             _ => return,
         };
-        for (child, frame) in children.iter().zip(frames) {
+        for (child, frame) in children.iter().zip(frames.iter().copied()) {
             if let Some(entry) = self.widgets.get_mut(&child.id) {
                 entry.frame = frame;
             }
             self.apply_frame_inner(child.id, false);
+        }
+        // Keep NSSplitView's divider in sync with the frames we just assigned.
+        // Without this, AppKit keeps its own divider and clips the first pane
+        // (photo gallery third tile column, M4).
+        if children.len() == 2 {
+            let first_extent = if side_by_side {
+                frames[0].width
+            } else {
+                frames[0].height
+            };
+            // SAFETY: AppKit stays on the main thread; the split view is live and setPosition:ofDividerAtIndex: is the NSSplitView API.
+            unsafe {
+                let _: () = msg_send![
+                    split_view,
+                    setPosition: first_extent as f64,
+                    ofDividerAtIndex: 0_isize
+                ];
+            }
         }
     }
 
@@ -13143,6 +13192,25 @@ impl Backend for MacosBackend {
         if self.explicit_sizes.contains_key(&widget_id) {
             return Ok(());
         }
+        // Anchored widgets that were not asked to expand keep their natural
+        // or minimum size. The shared layout pass otherwise stretches
+        // TextInputs across the remaining row, flushing them to the window
+        // edge and clipping the focus ring (gui_taborder, M6).
+        if self.explicit_positions.contains(&widget_id) && !_expand_width && !_expand_height {
+            let floor = self.min_sizes.get(&widget_id).copied().unwrap_or((0, 0));
+            let Some(entry) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            let (leaf_w, leaf_h) = self.leaf_size(entry);
+            let width = entry.frame.width.max(leaf_w).max(floor.0);
+            let height = entry.frame.height.max(leaf_h).max(floor.1);
+            if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                entry.frame.width = width;
+                entry.frame.height = height;
+            }
+            self.apply_frame(widget_id);
+            return Ok(());
+        }
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -15924,11 +15992,12 @@ mod tests {
     /// B-653: split panes share the free extent by ratio around the divider.
     #[test]
     fn plan_split_honours_ratio_and_divider() {
-        assert_eq!(plan_split(401, 1, 50), (200, 200));
-        assert_eq!(plan_split(901, 1, 25), (225, 675));
-        assert_eq!(plan_split(100, 0, 0), (1, 99));
-        assert_eq!(plan_split(100, 0, 100), (99, 1));
-        assert_eq!(plan_split(0, 9, 50), (1, 1));
+        assert_eq!(plan_split_with_mins(401, 1, 50, 1, 1), (200, 200));
+        assert_eq!(plan_split_with_mins(901, 1, 25, 1, 1), (225, 675));
+        assert_eq!(plan_split_with_mins(100, 0, 0, 1, 1), (1, 99));
+        assert_eq!(plan_split_with_mins(100, 0, 100, 1, 1), (99, 1));
+        assert_eq!(plan_split_with_mins(0, 9, 50, 1, 1), (1, 1));
+        assert_eq!(plan_split_with_mins(860, 1, 72, 1, 260), (599, 260));
     }
 
     /// B-650: flow children stack along the direction with the gap instead
@@ -18810,6 +18879,42 @@ mod tests {
             assert_eq!(
                 label, "",
                 "text-only tools must not also show a caption under the bezel"
+            );
+        }
+    }
+
+    #[test]
+    fn tools_without_an_icon_do_not_duplicate_their_label() {
+        let _guard = class_registration_guard();
+        if !is_appkit_main_thread() {
+            // `NSToolbarItem setTitle:` uses Auto Layout; libtest worker
+            // threads cannot safely construct a titled item.
+            return;
+        }
+        // SAFETY: AppKit stays on the main thread; the item is created and released in this test.
+        unsafe {
+            let tool = ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10));
+            let item = make_toolbar_item(WidgetId(1), &tool);
+            assert!(!item.is_null());
+            let label: id = msg_send![item, label];
+            let label = if label.is_null() {
+                String::new()
+            } else {
+                nsstring_to_string(label)
+            };
+            let title: id = msg_send![item, title];
+            let title = if title.is_null() {
+                String::new()
+            } else {
+                nsstring_to_string(title)
+            };
+            assert_eq!(
+                title, "Left",
+                "icon-less tools draw their name on the bezel"
+            );
+            assert_eq!(
+                label, "",
+                "icon-less tools must not also show a caption under the bezel"
             );
         }
     }
