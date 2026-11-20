@@ -45,13 +45,15 @@ fn main() {
     let mut button = WidgetId(0);
     let mut checkbox = WidgetId(0);
     let mut combo_box = WidgetId(0);
+    let mut root = WidgetId(0);
     let mut app = Window::new("Event dispatch example")
-        .size(620.0, 340.0)
+        .size(620.0, 360.0)
         .child(
             Container::vertical()
                 .percent_size(1.0, 1.0)
                 .padding(18.0)
                 .gap(0.0, 12.0)
+                .bind_id(&mut root)
                 .child(
                     TextArea::new("type here\nsecond line")
                         .flex_grow(1.0)
@@ -79,8 +81,12 @@ fn main() {
                 ),
         );
     let window = ui.render(&mut app).expect("render example window");
-    ui.set_size(window, 620, 340).expect("size example window");
-    ui.compute_layout(window, 620.0, 340.0)
+    ui.set_container_padding(root, 18)
+        .expect("root padding");
+    ui.set_container_gap(root, 12)
+        .expect("root gap");
+    ui.set_size(window, 620, 360).expect("size example window");
+    ui.compute_layout(window, 620.0, 360.0)
         .expect("layout example window");
 
     ui.on_window_resize(window, |width, height| {

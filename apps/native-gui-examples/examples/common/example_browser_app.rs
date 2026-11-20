@@ -37,7 +37,7 @@ const RUST_ORANGE: Color = Color::rgb(0xCE, 0x42, 0x2B);
 const RUST_LIGHT: Color = Color::rgb(0xDE, 0xA5, 0x84);
 
 const WINDOW_W: f32 = 1220.0;
-const WINDOW_H: f32 = 800.0;
+const WINDOW_H: f32 = 840.0;
 const SIDEBAR_W: f32 = 360.0;
 const HEADER_H: f32 = 88.0;
 const STATUS_H: f32 = 36.0;
@@ -49,10 +49,16 @@ const CARD_PAD: f32 = 20.0;
 const LINE_H: f32 = 26.0;
 /// The detail title (title size + 4 pt).
 const TITLE_LINE_H: f32 = 40.0;
-/// Height of the screenshot preview frame. Budgeted at 210 px so the card's
-/// fixed rows stay strictly inside available inner height, preventing flex
-/// compression and descender clipping across all platforms (B-1426, B-1433).
-const PREVIEW_H: f32 = 210.0;
+/// Height of the screenshot preview frame. Budgeted so the card's fixed rows
+/// (including a taller About pane) stay inside the available inner height,
+/// preventing flex compression and descender clipping (B-1426, B-1433, X9).
+const PREVIEW_H: f32 = 180.0;
+/// About pane height: enough for a short paragraph plus a few list items
+/// without cutting a line mid-sentence (X9 / B-1577).
+const ABOUT_H: f32 = 130.0;
+/// Header title/subtitle column. Wide enough for the platform list
+/// ("native Win32 · GTK4 · Cocoa controls") at body size (X10).
+const HEADER_TEXT_W: f32 = 880.0;
 #[derive(Clone, Copy)]
 pub struct Ids {
     pub window: WidgetId,
@@ -490,17 +496,17 @@ impl<B: Backend> App<B> for ExampleBrowser {
                             .child(Image::new().size(60.0, 60.0).bind_id(&mut ids.mark))
                             .child(
                                 Container::vertical()
-                                    .size(720.0, 60.0)
+                                    .size(HEADER_TEXT_W, 60.0)
                                     .gap(0.0, 2.0)
                                     .bg_color(INK)
                                     .child(
                                         Label::new("native-gui  Example Browser")
-                                            .size(720.0, 32.0)
+                                            .size(HEADER_TEXT_W, 32.0)
                                             .bind_id(&mut ids.title),
                                     )
                                     .child(
                                         Label::new(counts)
-                                            .size(720.0, 26.0)
+                                            .size(HEADER_TEXT_W, 26.0)
                                             .bind_id(&mut ids.subtitle),
                                     ),
                             )
@@ -582,7 +588,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                             ),
                                     )
                                     .child(Label::new("").size(inner_w, LINE_H).bind_id(&mut ids.caption))
-                                    .child(Label::new("").size(inner_w, 80.0).bind_id(&mut ids.about))
+                                    .child(Label::new("").size(inner_w, ABOUT_H).bind_id(&mut ids.about))
                                     .child(Label::new("").size(inner_w, 28.0).bind_id(&mut ids.widgets))
                                     .child(
                                         Container::horizontal()
@@ -636,7 +642,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                     ),
             );
         ui.render(&mut tree)?;
-        for label in [ids.summary, ids.about, ids.widgets] {
+        for label in [ids.summary, ids.about, ids.widgets, ids.subtitle] {
             match ui.set_label_wrap(label, LabelWrap::WordChar) {
                 Ok(()) => {}
                 Err(GuiError::UnsupportedCapability(capability)) if capability == "label_wrap" => {}

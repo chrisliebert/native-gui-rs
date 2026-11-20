@@ -1375,6 +1375,14 @@ fn main() {
 
     ui.set_container_direction(split, native_gui::ContainerDirection::Horizontal)
         .expect("split horizontal");
+    ui.set_flex_grow(split, 1.0).expect("split grows");
+    ui.set_flex_grow(left_col, 1.0).expect("left pane grows");
+    ui.set_flex_grow(places, 0.35).expect("places share");
+    ui.set_flex_grow(tree, 0.65).expect("tree share");
+    ui.set_flex_grow(right_area, 1.0).expect("right pane grows");
+    ui.set_flex_grow(grid, 1.0).expect("file list grows");
+    let _ = ui.set_container_padding(column, spacing.lg);
+    let _ = ui.set_container_gap(column, spacing.md);
 
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 960, 600).expect("set size");
@@ -1451,6 +1459,9 @@ fn main() {
         &home_dir,
     );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
+    // Leave the path field unselected; focus the file list so captures do
+    // not show a highlighted home path (X21).
+    let _ = ui.focus(grid);
     // Incremental grid population state (FS-320): `grid_dirty` starts true so
     // the first epilogue pass renders, and `render_limit` grows per frame.
     let (mut grid_texts, mut grid_map) = (Vec::new(), Vec::new());

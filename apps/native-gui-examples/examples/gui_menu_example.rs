@@ -67,11 +67,11 @@ fn main() {
             .child(
                 TextArea::new(
                     "Menu structure\n\n\
+                     File\n\
+                       Quit  (Ctrl+Q)\n\n\
                      Help\n\
                        About  (Ctrl+A)\n\
-                       Help Topics  (Ctrl+Shift+H)\n\n\
-                     File\n\
-                       Quit  (Ctrl+Q)",
+                       Help Topics  (Ctrl+Shift+H)",
                 )
                 .bg_color(Color::rgb(245, 248, 252))
                 .flex_grow(1.0),
@@ -89,12 +89,12 @@ fn main() {
         .expect("layout menu example window");
 
     native_gui::menu! { ui => window:
+        _file "File" {
+            quit "Quit" @ "Ctrl+Q",
+        },
         _help "Help" {
             about "About" @ "Ctrl+A",
             topics "Help Topics" @ "Ctrl+Shift+H",
-        },
-        _file "File" {
-            quit "Quit" @ "Ctrl+Q",
         },
     }
 

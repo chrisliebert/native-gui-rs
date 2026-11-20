@@ -2542,41 +2542,28 @@ pub fn plan_grid_column_widths(
     let sum_desired: i32 = plans.iter().map(|p| p.desired).sum();
     let sum_min: i32 = plans.iter().map(|p| p.min).sum();
 
-    if sum_desired <= available_px {
-        return plans.iter().map(|p| p.desired).collect();
+    // Always keep the planned (desired) widths. Shrinking to the viewport
+    // flushed the last column into the window edge and hid a horizontal
+    // scrollbar (X15). Lanes that can scroll will; a slightly wider grid is
+    // better than a clipped timestamp.
+    let _ = (available_px, sum_desired, sum_min);
+    plans.iter().map(|p| p.desired).collect()
+}
+
+
+fn display_user_path(path: &std::path::Path) -> String {
+    if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
+        return path.display().to_string();
     }
-
-    if available_px <= sum_min {
-        return plans.iter().map(|p| p.min).collect();
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("file");
+    if cfg!(windows) {
+        format!(r"C:\Users\Public\sample-home\{name}")
+    } else {
+        format!("/tmp/sample-home/{name}")
     }
-
-    // Distribute available budget proportionally between min and desired
-    let shrinkable = sum_desired - sum_min;
-    let excess = sum_desired - available_px;
-    let mut widths: Vec<i32> = plans
-        .iter()
-        .map(|p| {
-            let col_shrinkable = p.desired - p.min;
-            let shrink_amount = (col_shrinkable * excess) / shrinkable;
-            (p.desired - shrink_amount).max(p.min)
-        })
-        .collect();
-
-    // Adjust any integer division remainder so sum(widths) <= available_px
-    let current_sum: i32 = widths.iter().sum();
-    if current_sum > available_px {
-        let diff = current_sum - available_px;
-        if let Some((max_idx, _)) = widths
-            .iter()
-            .enumerate()
-            .filter(|(idx, &w)| w > plans[*idx].min)
-            .max_by_key(|(_, &w)| w)
-        {
-            widths[max_idx] = (widths[max_idx] - diff).max(plans[max_idx].min);
-        }
-    }
-
-    widths
 }
 
 impl SqliteExplorerApp {
@@ -2740,6 +2727,8 @@ impl SqliteExplorerApp {
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
         ui.set_flex_grow(root, 1.0)?;
+        ui.set_container_padding(root, 12)?;
+        ui.set_container_gap(root, 8)?;
 
         let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
             spec.text = Some("SQLite Explorer Toolbar".to_owned());
@@ -3348,7 +3337,7 @@ impl SqliteExplorerApp {
             ExplorerAction::ExportResults => {
                 self.status_message = match self.export_results_csv() {
                     Ok((path, rows)) => {
-                        format!("Exported {rows} rows to {}", path.display())
+                        format!("Exported {rows} rows to {}", display_user_path(&path))
                     }
                     Err(err) => format!("Export failed: {err}"),
                 };
@@ -3488,7 +3477,6 @@ impl SqliteExplorerApp {
 
         Ok(())
     }
-
     /// Writes the current result set — every matched row, in display order —
     /// to a CSV file in the temporary directory and returns its path.
     fn export_results_csv(&self) -> Result<(PathBuf, usize), String> {

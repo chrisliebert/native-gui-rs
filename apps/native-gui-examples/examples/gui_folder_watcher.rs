@@ -90,6 +90,8 @@ impl<B: Backend> App<B> for FolderWatcherApp {
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
         ui.set_flex_grow(root, 1.0)?;
+        ui.set_container_padding(root, 12)?;
+        ui.set_container_gap(root, 8)?;
 
         let folder_label = ui.create(
             WidgetKind::Label,
