@@ -330,6 +330,44 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
 /// B-546: maps the portable 0..=100 `split_ratio` percentage onto the pixel
 /// position `GtkPaned` expects for an allocated extent.
 #[cfg(feature = "widgets-containers")]
+
+/// Keeps a `GtkPaned` sash outside a child's minimum so a later
+/// `set_min_size` (the SQLite ER diagram widening the left pane) cannot
+/// leave the child wider than its allocation and overflow off the start
+/// edge (B-1599).
+fn honor_paned_child_minimum(child: &gtk::Widget) {
+    let Some(parent) = child.parent() else {
+        return;
+    };
+    let Ok(paned) = parent.downcast::<gtk::Paned>() else {
+        return;
+    };
+    let horizontal = paned.orientation() == gtk::Orientation::Horizontal;
+    let min = if horizontal {
+        child.width_request()
+    } else {
+        child.height_request()
+    };
+    if min <= 0 {
+        return;
+    }
+    let extent = if horizontal { paned.width() } else { paned.height() };
+    if extent <= 0 {
+        return;
+    }
+    let is_start = paned
+        .start_child()
+        .is_some_and(|start| start == *child);
+    if is_start {
+        paned.set_shrink_start_child(false);
+        paned.set_position(paned.position().max(min).min(extent.saturating_sub(1)));
+    } else if paned.end_child().is_some_and(|end| end == *child) {
+        paned.set_shrink_end_child(false);
+        let max_pos = (extent - min).max(0);
+        paned.set_position(paned.position().min(max_pos));
+    }
+}
+
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
 }
@@ -1503,7 +1541,7 @@ fn apply_widget_background_color(
         // highlight is not painted over by the list's own fill.
         format!(".{class}, .{class} > *:not(row)")
     };
-    let fg_clause = if matches!(native, NativeWidget::Label(_)) {
+    let fg_clause = if native.as_container().is_none() {
         let lum = (color.r as f32 * 0.299 + color.g as f32 * 0.587 + color.b as f32 * 0.114) as u8;
         if lum < 128 {
             " color: #f8fafc;"
@@ -1707,6 +1745,7 @@ fn theme_css(theme: &Theme) -> String {
             "window, window.background {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
             "entry, spinbutton, textview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "list {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "list > row {{ min-height: 24px; }}\n",
             "list > row:selected, list > row:selected:hover {{ background-color: {selection}; }}\n",
             "button {{ background-color: {surface}; background-image: none; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "button:hover {{ border-color: {accent}; }}\n",
@@ -1939,6 +1978,28 @@ fn box_orientation(content: &gtk::Box) -> gtk::Orientation {
     }
 }
 
+
+/// Installs the layout a tool strip needs for `orientation`. Horizontal
+/// strips wrap (GTK4 has no overflow chevron); vertical strips keep a
+/// normal box layout so `GtkBox::orientation` remains authoritative.
+fn apply_toolbar_box_layout(root: &gtk::Box, orientation: ToolbarOrientation) {
+    match orientation {
+        ToolbarOrientation::Horizontal => {
+            root.set_layout_manager(Some(WrapLayout::new(
+                gtk::Orientation::Horizontal,
+                4,
+                false,
+            )));
+            root.set_hexpand(true);
+        }
+        ToolbarOrientation::Vertical => {
+            root.set_layout_manager(Some(gtk::BoxLayout::new(gtk::Orientation::Vertical)));
+            root.set_spacing(4);
+            root.set_orientation(gtk::Orientation::Vertical);
+        }
+    }
+}
+
 fn wrap_layout_of(content: &gtk::Box) -> Option<WrapLayout> {
     content
         .layout_manager()
@@ -1956,10 +2017,68 @@ fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind
         child.set_halign(gtk::Align::Fill);
     } else {
         child.set_halign(gtk::Align::Start);
-        child.set_valign(gtk::Align::Fill);
+        // Fill on the main axis only when the box is not a scroller's
+        // content: valign Fill inside a 380 px viewport shares that height
+        // across every child and crushes explicitly sized rows.
+        child.set_valign(if parent_scrolls_vertically(content.upcast_ref()) {
+            gtk::Align::Start
+        } else {
+            gtk::Align::Fill
+        });
         if kind == WidgetKind::Button {
             child.set_size_request(-1, child.height_request());
         }
+    }
+}
+
+/// True when `widget` lives inside a vertically scrolling `GtkScrolledWindow`.
+fn parent_scrolls_vertically(widget: &gtk::Widget) -> bool {
+    let mut current = widget.parent();
+    while let Some(parent) = current {
+        if let Ok(scroller) = parent.clone().downcast::<gtk::ScrolledWindow>() {
+            return scroller.vscrollbar_policy() == gtk::PolicyType::Automatic;
+        }
+        current = parent.parent();
+    }
+    false
+}
+
+/// Leading decorative glyphs (arrows, chevrons, play/stop marks, crosses)
+/// plus surrounding whitespace. A button that already has a stock icon should
+/// not also paint these as label text (todo board, photo gallery, example
+/// browser "▶ Launch example").
+fn decorative_prefix_bytes(label: &str) -> usize {
+    label
+        .chars()
+        .take_while(|ch| {
+            ch.is_whitespace()
+                || matches!(
+                    *ch,
+                    '<' | '>'
+                        | '«' | '»'
+                        | '‹' | '›'
+                        | '←' | '→' | '↑' | '↓'
+                        | '◀' | '▶' | '▲' | '▼'
+                        | '◁' | '▷'
+                        | '⇦' | '⇨' | '⬅' | '➡'
+                        | '⟵' | '⟶'
+                        | '×' | '✕' | '✖' | '⊗' | '⊕'
+                        | '•' | '·' | '–' | '—'
+                        | '◆' | '■'
+                )
+        })
+        .map(|ch| ch.len_utf8())
+        .sum()
+}
+
+/// Visible caption once a stock icon is composed beside the label.
+/// `None` means icon-only (empty, or the whole caption was decorative).
+fn button_caption_with_icon(label: &str) -> Option<&str> {
+    let rest = label[decorative_prefix_bytes(label)..].trim();
+    if rest.is_empty() {
+        None
+    } else {
+        Some(rest)
     }
 }
 
@@ -1985,6 +2104,18 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
     // inspector) rigid at their requested size.
     container.scroller.set_hexpand(true);
     container.scroller.set_vexpand(true);
+    // A vertically scrolling box must keep its children's natural height so
+    // the scroller can scroll (log viewer live-log rows were packed into the
+    // viewport and crushed to ~10 px).
+    if vertical {
+        container.content.set_vexpand(false);
+        container.content.set_valign(gtk::Align::Start);
+        let mut child = container.content.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            widget.set_valign(gtk::Align::Start);
+        }
+    }
 }
 
 struct NativeContainer {
@@ -2219,6 +2350,50 @@ fn data_grid_content_extent(count: usize, unit: i32) -> i32 {
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+fn data_grid_col_width(widths: &std::collections::HashMap<usize, i32>, col: usize) -> i32 {
+    widths
+        .get(&col)
+        .copied()
+        .filter(|&width| width > 0)
+        .unwrap_or(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH)
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+fn data_grid_col_x(widths: &std::collections::HashMap<usize, i32>, col: usize) -> f64 {
+    (0..col)
+        .map(|index| f64::from(data_grid_col_width(widths, index)))
+        .sum()
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+fn data_grid_content_width_for(
+    cols: usize,
+    widths: &std::collections::HashMap<usize, i32>,
+) -> i32 {
+    let extent: u64 = (0..cols)
+        .map(|col| data_grid_col_width(widths, col).max(0) as u64)
+        .sum();
+    extent.min(GTK_DATA_GRID_MAX_CONTENT_EXTENT as u64) as i32
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+fn data_grid_col_at_x(widths: &std::collections::HashMap<usize, i32>, cols: usize, x: f64) -> Option<usize> {
+    if x < 0.0 || cols == 0 {
+        return None;
+    }
+    let mut start = 0.0;
+    for col in 0..cols {
+        let width = f64::from(data_grid_col_width(widths, col));
+        if x < start + width {
+            return Some(col);
+        }
+        start += width;
+    }
+    None
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+#[allow(dead_code)]
 fn grid_cell_at(
     area: &gtk::Widget,
     x: f64,
@@ -2255,6 +2430,49 @@ fn grid_cell_at(
         f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
     );
     (row < model.row_count() && col < model.col_count()).then_some((row, col))
+}
+
+// The uniform-width helper above is kept for the pre-existing render tests.
+// Hit-testing a live grid uses the stored per-column widths when present.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+fn grid_cell_at_with_widths(
+    area: &gtk::Widget,
+    x: f64,
+    y: f64,
+    frozen_rows: usize,
+    frozen_cols: usize,
+    model: &dyn native_gui_core::widgets::DataGridModel,
+    widths: &std::collections::HashMap<usize, i32>,
+) -> Option<(usize, usize)> {
+    if x < 0.0 || y < 0.0 {
+        return None;
+    }
+    let scroller = area
+        .ancestor(gtk::ScrolledWindow::static_type())
+        .and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok());
+    let (scroll_x, scroll_y) = scroller.map_or((0.0, 0.0), |scroller| {
+        (
+            scroller.hadjustment().value(),
+            scroller.vadjustment().value(),
+        )
+    });
+    let frozen_width = data_grid_col_x(widths, frozen_cols);
+    let row = {
+        let size = 24.0;
+        let position = if y < scroll_y + frozen_rows as f64 * size {
+            y - scroll_y
+        } else {
+            y
+        };
+        (position.max(0.0) / size) as usize
+    };
+    let x = if x < scroll_x + frozen_width {
+        x - scroll_x
+    } else {
+        x
+    };
+    let col = data_grid_col_at_x(widths, model.col_count(), x.max(0.0))?;
+    (row < model.row_count()).then_some((row, col))
 }
 
 #[cfg(test)]
@@ -2448,8 +2666,10 @@ fn draw_data_grid_cell_text(
 
     let mut desc = gtk::pango::FontDescription::new();
     desc.set_family("Sans");
-    let size = f64::from(font_size.unwrap_or(14));
-    desc.set_size((size * f64::from(gtk::pango::SCALE)) as i32);
+    // Default 13 px matches the themed UI body; 14 pt was ~18 px and
+    // made grid cells ellipsize sooner than the rest of the app (csv editor).
+    let size = f64::from(font_size.unwrap_or(13));
+    desc.set_absolute_size(size * f64::from(gtk::pango::SCALE));
     if font_bold {
         desc.set_weight(gtk::pango::Weight::Bold);
     } else {
@@ -2499,6 +2719,7 @@ struct NativeDataGrid {
     selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
     selection_gesture:
         Rc<RefCell<native_gui_core::backend_support::grid_selection::GridSelectionGesture>>,
+    col_widths: Rc<RefCell<std::collections::HashMap<usize, i32>>>,
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
@@ -2976,6 +3197,10 @@ pub struct GtkBackend {
     /// Latest computed size per widget, recorded in `set_layout_size` so a
     /// promoted flow child can take it verbatim (B-970).
     layout_sizes: HashMap<WidgetId, (i32, i32)>,
+    /// App-requested size from `set_size` (not computed layout). Children of
+    /// a scrolling container keep this floor so `set_layout_size` cannot
+    /// shrink them into the viewport.
+    explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Radio-group leader per parent (B-339): GTK draws the radio indicator
     /// only for a `CheckButton` that belongs to a group, so every attached
     /// `RadioButton` joins the (never parented) leader of its parent's
@@ -3128,6 +3353,7 @@ impl GtkBackend {
             min_sizes: HashMap::new(),
             layout_placed: HashSet::new(),
             layout_sizes: HashMap::new(),
+            explicit_sizes: HashMap::new(),
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
             list_columns: HashMap::new(),
@@ -3189,10 +3415,28 @@ impl GtkBackend {
                     .map(|theme| theme.mode)
                     .unwrap_or(ThemeMode::Light);
                 let image = toolbar_icon_image(*role, mode)?;
-                let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-                row.append(&image);
-                row.append(&gtk::Label::new(Some(&label)));
-                button.set_child(Some(&row));
+                match button_caption_with_icon(&label) {
+                    None => {
+                        // Icon-only: centre the art and keep the original
+                        // caption (or the role name) as the accessible name.
+                        button.set_child(Some(&image));
+                        let accessible = if label.trim().is_empty() {
+                            role.xdg_name().replace('-', " ")
+                        } else {
+                            label.trim().to_owned()
+                        };
+                        button.update_property(&[gtk::accessible::Property::Label(&accessible)]);
+                        if button.tooltip_text().is_none() {
+                            button.set_tooltip_text(Some(&accessible));
+                        }
+                    }
+                    Some(caption) => {
+                        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+                        row.append(&image);
+                        row.append(&gtk::Label::new(Some(caption)));
+                        button.set_child(Some(&row));
+                    }
+                }
             }
             None => {
                 // Restore the plain label presentation the widget was
@@ -3682,6 +3926,14 @@ impl GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         data_list.scrolling = true;
+        // A size or min-size applied before the wrap left a height request
+        // on the list equal to the viewport, so rows were packed into that
+        // height instead of scrolling (taborder focus-log, and any list
+        // that called `set_min_size` first).
+        list.set_size_request(-1, -1);
+        list.set_vexpand(false);
+        list.set_hexpand(true);
+        list.set_valign(gtk::Align::Start);
         Ok(())
     }
 
@@ -3800,8 +4052,12 @@ impl GtkBackend {
         while let Some(child) = root.first_child() {
             root.remove(&child);
         }
-        root.set_spacing(4);
-        root.set_orientation(gtk_toolbar_orientation(orientation));
+        root.add_css_class("toolbar");
+        // GTK4 has no GtkToolbar overflow; wrap tools onto the next line
+        // when the strip is narrower than its natural width (drawing board,
+        // markdown editor). A vertical strip uses GtkBoxLayout so
+        // orientation switches stay on the box (B-1591).
+        apply_toolbar_box_layout(&root, orientation);
 
         for item in items {
             match item {
@@ -5898,7 +6154,22 @@ impl Backend for GtkBackend {
                     if extent <= 0 {
                         return gtk::glib::ControlFlow::Continue;
                     }
-                    paned.set_position(split_position(ratio, extent));
+                    let start_min = paned
+                        .start_child()
+                        .map(|child| {
+                            if paned.orientation() == gtk::Orientation::Horizontal {
+                                child.width_request()
+                            } else {
+                                child.height_request()
+                            }
+                        })
+                        .unwrap_or(0)
+                        .max(0);
+                    paned.set_position(
+                        split_position(ratio, extent)
+                            .max(start_min)
+                            .min(extent.saturating_sub(1)),
+                    );
                     gtk::glib::ControlFlow::Break
                 });
                 let widget_id = spec.id;
@@ -5947,7 +6218,10 @@ impl Backend for GtkBackend {
                 NativeWidget::Label(label)
             }
             WidgetKind::Button => {
-                let label = spec.text.clone().unwrap_or_else(|| "Button".to_owned());
+                // A button created without text stays blank so an icon-only
+                // control (todo board move/delete) is not titled "Button"
+                // the way `GtkButton::with_label` would default it.
+                let label = spec.text.clone().unwrap_or_default();
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((72, 48));
                 button.set_size_request(width, height);
@@ -6703,6 +6977,8 @@ impl Backend for GtkBackend {
                 let frozen_rows = Rc::new(Cell::new(0));
                 let frozen_cols = Rc::new(Cell::new(0));
                 let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
+                let col_widths: Rc<RefCell<std::collections::HashMap<usize, i32>>> =
+                    Rc::new(RefCell::new(std::collections::HashMap::new()));
 
                 if !spec.data_grid_rows.is_empty() {
                     self.data_grid_rows
@@ -6727,24 +7003,26 @@ impl Backend for GtkBackend {
                 let draw_f_rows = Rc::clone(&frozen_rows);
                 let draw_f_cols = Rc::clone(&frozen_cols);
                 let draw_selection = Rc::clone(&selection);
+                let draw_col_widths = Rc::clone(&col_widths);
                 area.set_draw_func(move |area, ctx, _width, _height| {
                     ctx.set_source_rgb(1.0, 1.0, 1.0);
                     let _ = ctx.paint();
                     let model_opt = draw_model.borrow();
                     let sel = draw_selection.borrow();
+                    let widths = draw_col_widths.borrow();
                     if let Some(model) = model_opt.as_ref() {
                         let layout = area.create_pango_layout(None);
                         let total_rows = model.row_count();
                         let total_cols = model.col_count();
                         let row_height = 24.0;
-                        let col_width = f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH);
                         let f_rows = draw_f_rows.get();
                         let f_cols = draw_f_cols.get();
+                        let content_w = f64::from(data_grid_content_width_for(total_cols, &widths));
 
                         let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((
                             0.0,
                             0.0,
-                            total_cols as f64 * col_width,
+                            content_w,
                             total_rows as f64 * row_height,
                         ));
 
@@ -6753,23 +7031,29 @@ impl Backend for GtkBackend {
                                 .saturating_sub(f_rows)
                                 .min(total_rows);
                         let r_end = ((clip_y2 / row_height).ceil() as usize).min(total_rows);
+                        let frozen_width = data_grid_col_x(&widths, f_cols);
                         let c_start = f_cols
-                            + ((clip_x1 / col_width).floor() as usize)
+                            + data_grid_col_at_x(&widths, total_cols, clip_x1)
+                                .unwrap_or(0)
                                 .saturating_sub(f_cols)
                                 .min(total_cols);
-                        let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
+                        let c_end = data_grid_col_at_x(&widths, total_cols, clip_x2 - 0.5)
+                            .map(|col| (col + 1).min(total_cols))
+                            .unwrap_or(total_cols);
 
                         let draw_cell =
                             |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                                let col_width = f64::from(data_grid_col_width(&widths, c));
+                                let col_x = data_grid_col_x(&widths, c);
                                 let y = if is_frozen_r {
                                     (r as f64) * row_height + clip_y1
                                 } else {
                                     (r as f64) * row_height
                                 };
                                 let x = if is_frozen_c {
-                                    (c as f64) * col_width + clip_x1
+                                    col_x + clip_x1
                                 } else {
-                                    (c as f64) * col_width
+                                    col_x
                                 };
 
                                 if !is_frozen_r
@@ -6779,8 +7063,8 @@ impl Backend for GtkBackend {
                                     return;
                                 }
                                 if !is_frozen_c
-                                    && x < clip_x1 + (f_cols as f64 * col_width)
-                                    && x >= (f_cols as f64 * col_width)
+                                    && x < clip_x1 + frozen_width
+                                    && x >= frozen_width
                                 {
                                     return;
                                 }
@@ -6890,6 +7174,7 @@ impl Backend for GtkBackend {
                 let click_selection = Rc::clone(&selection);
                 let click_f_rows = Rc::clone(&frozen_rows);
                 let click_f_cols = Rc::clone(&frozen_cols);
+                let click_widths = Rc::clone(&col_widths);
                 let gesture_state = Rc::new(RefCell::new(
                     native_gui_core::backend_support::grid_selection::GridSelectionGesture::default(
                     ),
@@ -6904,13 +7189,14 @@ impl Backend for GtkBackend {
                     };
                     let model_opt = click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
-                        if let Some((r, c)) = grid_cell_at(
+                        if let Some((r, c)) = grid_cell_at_with_widths(
                             &area,
                             x,
                             y,
                             click_f_rows.get(),
                             click_f_cols.get(),
                             model.as_ref(),
+                            &click_widths.borrow(),
                         ) {
                             area.grab_focus();
                             let modifiers = gesture.current_event_state();
@@ -6961,6 +7247,7 @@ impl Backend for GtkBackend {
                 let motion_events = Rc::clone(&events);
                 let motion_f_rows = Rc::clone(&frozen_rows);
                 let motion_f_cols = Rc::clone(&frozen_cols);
+                let motion_widths = Rc::clone(&col_widths);
                 motion.connect_motion(move |controller, x, y| {
                     if !controller
                         .current_event_state()
@@ -6976,13 +7263,14 @@ impl Backend for GtkBackend {
                     let Some(model) = model.as_ref() else {
                         return;
                     };
-                    let Some(cell) = grid_cell_at(
+                    let Some(cell) = grid_cell_at_with_widths(
                         &area,
                         x,
                         y,
                         motion_f_rows.get(),
                         motion_f_cols.get(),
                         model.as_ref(),
+                        &motion_widths.borrow(),
                     ) else {
                         return;
                     };
@@ -7008,6 +7296,7 @@ impl Backend for GtkBackend {
                 let double_click_model = Rc::clone(&model_ref);
                 let edit_f_rows = Rc::clone(&frozen_rows);
                 let edit_f_cols = Rc::clone(&frozen_cols);
+                let edit_widths = Rc::clone(&col_widths);
                 click.connect_pressed(move |gesture, n_press, x, y| {
                     if n_press != 2 {
                         return;
@@ -7016,13 +7305,14 @@ impl Backend for GtkBackend {
                         return;
                     };
                     let Some((r, c)) = double_click_model.borrow().as_ref().and_then(|model| {
-                        grid_cell_at(
+                        grid_cell_at_with_widths(
                             &area,
                             x,
                             y,
                             edit_f_rows.get(),
                             edit_f_cols.get(),
                             model.as_ref(),
+                            &edit_widths.borrow(),
                         )
                     }) else {
                         return;
@@ -7101,6 +7391,7 @@ impl Backend for GtkBackend {
                     frozen_cols,
                     selection,
                     selection_gesture,
+                    col_widths,
                 })
             }
             #[cfg(feature = "widgets-canvas")]
@@ -9512,8 +9803,10 @@ impl Backend for GtkBackend {
 
         if let NativeWidget::Window(value) = widget {
             value.set_default_size(width, height);
+            self.explicit_sizes.insert(widget_id, (width, height));
             return Ok(());
         }
+        self.explicit_sizes.insert(widget_id, (width, height));
 
         // B-621 / B-579: an explicitly sized container must not propagate its
         // natural size, and must not expand, so fixed-size panes stay rigid
@@ -9570,20 +9863,43 @@ impl Backend for GtkBackend {
     }
 
     fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        // Apply the floor to the scroller, not an unwrapped list whose
+        // height request would later squash rows into the viewport.
+        self.enable_data_list_scrolling(widget_id)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         if width <= 0 && height <= 0 {
             self.min_sizes.remove(&widget_id);
             widget.widget().set_size_request(-1, -1);
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                area.scroller.set_min_content_height(-1);
+                area.scroller.set_min_content_width(-1);
+            }
         } else {
             self.min_sizes
                 .insert(widget_id, (width.max(0), height.max(0)));
             let req_w = if width <= 0 { -1 } else { width };
             let req_h = if height <= 0 { -1 } else { height };
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                // A hard height request on the scroller (Pretty JSON's 220 px
+                // min) plus padding can overflow a fixed window and clip the
+                // last line with no scrollbar (B-1598). Keep the min as a
+                // content hint and let set_layout_size / vexpand assign the
+                // allocation so the scroller can shrink and scroll.
+                area.scroller.set_min_content_width(req_w);
+                area.scroller.set_min_content_height(req_h);
+                area.scroller.set_size_request(req_w, -1);
+                area.scroller.set_propagate_natural_height(false);
+                honor_paned_child_minimum(widget.widget());
+                return Ok(());
+            }
             widget
                 .widget()
                 .set_size_request(req_w, req_h);
+            honor_paned_child_minimum(widget.widget());
         }
         Ok(())
     }
@@ -9620,7 +9936,13 @@ impl Backend for GtkBackend {
         // measure instead of the computed height; the width stays pinned.
         let wraps = widget
             .as_container()
-            .is_some_and(|container| wrap_layout_of(&container.content).is_some());
+            .is_some_and(|container| wrap_layout_of(&container.content).is_some())
+            || matches!(
+                widget,
+                NativeWidget::Toolbar(toolbar)
+                    if toolbar.orientation == ToolbarOrientation::Horizontal
+                        && wrap_layout_of(&toolbar.root).is_some()
+            );
         if let Some(container) = widget.as_container() {
             container.scroller.set_propagate_natural_width(false);
             container.scroller.set_propagate_natural_height(wraps);
@@ -9662,8 +9984,28 @@ impl Backend for GtkBackend {
         } else {
             width
         };
+        let parent_scrolls_v = parent_scrolls_vertically(&native);
+        let explicit = self.explicit_sizes.get(&widget_id).copied();
+        let is_multi_select = {
+            #[cfg(feature = "widgets-choice")]
+            {
+                matches!(widget, NativeWidget::MultiSelect(_))
+            }
+            #[cfg(not(feature = "widgets-choice"))]
+            {
+                false
+            }
+        };
         let height_request = if wraps {
             -1
+        } else if parent_scrolls_v || is_multi_select {
+            // Keep an explicit or natural height so a scrolling parent can
+            // scroll, and a multi-select list can show every option (Zig
+            // was clipped when the computed height covered only five rows).
+            let floor = explicit.map(|(_, h)| h).filter(|&h| h > 0).unwrap_or(0);
+            let for_width = if width_request > 0 { width_request } else { -1 };
+            let natural = native.measure(gtk::Orientation::Vertical, for_width).1;
+            height.max(floor).max(natural).max(0)
         } else if expand_height {
             native.height_request()
         } else {
@@ -9717,10 +10059,10 @@ impl Backend for GtkBackend {
         };
         // A GTK box restyles in place, so a vertical switch is a real
         // capability on this lane (Win32 reports `toolbar_vertical` instead).
+        // Horizontal strips use WrapLayout; swap back to GtkBoxLayout when
+        // the tool strip goes vertical so GtkBox::orientation stays valid.
         toolbar.orientation = orientation;
-        toolbar
-            .root
-            .set_orientation(gtk_toolbar_orientation(orientation));
+        apply_toolbar_box_layout(&toolbar.root, orientation);
         let mut child = toolbar.root.first_child();
         while let Some(widget) = child {
             child = widget.next_sibling();
@@ -10176,15 +10518,31 @@ impl Backend for GtkBackend {
     fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
-        _col: usize,
-        _width: i32,
+        col: usize,
+        width: i32,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
+        let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::DataGridColWidth)?;
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
+        };
+        if width > 0 {
+            grid.col_widths.borrow_mut().insert(col, width);
+        } else {
+            grid.col_widths.borrow_mut().remove(&col);
         }
-        Err(GuiError::UnsupportedCapability(
-            "data_grid_metrics".to_owned(),
-        ))
+        let cols = grid
+            .model
+            .borrow()
+            .as_ref()
+            .map(|model| model.col_count())
+            .unwrap_or(col.saturating_add(1));
+        grid.area
+            .set_content_width(data_grid_content_width_for(cols, &grid.col_widths.borrow()));
+        grid.area.queue_draw();
+        Ok(())
     }
 
     #[cfg(feature = "widgets-data")]
@@ -11693,6 +12051,10 @@ impl Backend for GtkBackend {
         #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             let _ = area.view.grab_focus();
+        } else if let NativeWidget::TextInput(entry) = widget {
+            // `GtkEntry::grab_focus` selects the whole contents; screenshots
+            // and caret placement should not leave the text selected.
+            let _ = entry.grab_focus_without_selecting();
         } else {
             let _ = widget.widget().grab_focus();
         }
@@ -14512,6 +14874,107 @@ mod tests {
         assert_eq!(
             backend.set_icon(label, Some(IconRole::Save)).unwrap_err(),
             GuiError::UnsupportedWidget("set_icon")
+        );
+    }
+
+    /// Icon-only buttons stay blank (no default "Button" title). A caption
+    /// that is only a decorative glyph is hidden beside the icon; a leading
+    /// play/arrow mark is stripped from mixed captions (example browser).
+    #[test]
+    fn icon_only_buttons_do_not_duplicate_decorative_glyphs() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let icon_only = create(&mut backend, 401, WidgetKind::Button, None);
+        backend
+            .set_icon(icon_only, Some(IconRole::NavigateBack))
+            .unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&icon_only).unwrap() else {
+                panic!("button");
+            };
+            assert!(
+                view.child()
+                    .and_then(|child| child.downcast::<gtk::Image>().ok())
+                    .is_some(),
+                "icon-only buttons show the art alone"
+            );
+            assert!(
+                view.label().is_none() || view.label().as_deref() == Some(""),
+                "no default Button title"
+            );
+        }
+
+        let glyph = create(&mut backend, 402, WidgetKind::Button, Some("<"));
+        backend
+            .set_icon(glyph, Some(IconRole::NavigateBack))
+            .unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&glyph).unwrap() else {
+                panic!("button");
+            };
+            assert!(
+                view.child()
+                    .and_then(|child| child.downcast::<gtk::Image>().ok())
+                    .is_some(),
+                "a decorative glyph next to an icon is icon-only"
+            );
+        }
+
+        let launch = create(
+            &mut backend,
+            403,
+            WidgetKind::Button,
+            Some("▶  Launch example"),
+        );
+        backend.set_icon(launch, Some(IconRole::Play)).unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&launch).unwrap() else {
+                panic!("button");
+            };
+            let row = view
+                .child()
+                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                .expect("icon + remaining caption");
+            let mut caption = None;
+            let mut slot = row.first_child();
+            while let Some(widget) = slot {
+                slot = widget.next_sibling();
+                if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                    caption = Some(label.text().to_string());
+                }
+            }
+            assert_eq!(caption.as_deref(), Some("Launch example"));
+        }
+    }
+
+    /// Rows inside a vertically scrolling container keep the height `set_size`
+    /// asked for, even when a later layout pass reports a shorter computed
+    /// height (live-log rows were crushed into the viewport).
+    #[cfg(feature = "widgets-containers")]
+    #[test]
+    fn scrolling_container_rows_keep_explicit_height() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let parent = create(&mut backend, 410, WidgetKind::Container, None);
+        backend
+            .set_container_scroll(parent, true, false)
+            .unwrap();
+        backend.set_size(parent, 400, 80).unwrap();
+        let row = create(&mut backend, 411, WidgetKind::Container, None);
+        backend.add_child(parent, row).unwrap();
+        backend.set_size(row, 400, 30).unwrap();
+        backend
+            .set_layout_size(row, 400, 10, false, false)
+            .unwrap();
+        let NativeWidget::Container(native) = backend.widgets.get(&row).unwrap() else {
+            panic!("row container");
+        };
+        assert!(
+            native.scroller.height_request() >= 30,
+            "explicit 30 px row must not shrink to the computed 10 px (got {})",
+            native.scroller.height_request()
         );
     }
 

@@ -68,6 +68,7 @@ python scripts/update_screenshot_gallery.py
   capability diagnostics; generated commands are instructions, not executed
   by the exporter.
 - [Agent verification contract](guides/agent-verification-contract.md) — Rules every coding agent follows before marking work done: the owning test target, no weakened expectations, visual evidence at actual size, honest per-platform status, book PDF checks, and the done-report template (B-1445).
+- [High-DPI Displays](guides/high-dpi.md) — How Native GUI scales windows, fonts, icons and canvases on 125%, 150%, 200% and Retina screens, what app code needs to do, and how to test each platform, with side-by-side screenshots.
 - [Resize Guidelines](guides/resize-guidelines.md) — Rules R1–R6 every example follows when its window grows or shrinks (layout root, flex-grow content, min sizes, re-flow, no clipping) plus the `audit_example_resize.py` audit (B-819).
 - [Window Persistence Recipe](guides/window-persistence-recipe.md) — Practical guide for geometry restore on launch, multi-monitor clamping, and atomic save on close (B-603).
 - [Widget Reference](reference/widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
@@ -334,6 +335,7 @@ Commercial strategy, Native GUI Assurance offers, monetization research, sales p
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
 | [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for Native GUI vs egui, iced, and Tauri |
 | [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
+| [High-DPI Displays](guides/high-dpi.md) | Guides | Display scaling per backend, what apps need to do, and how to test it |
 | [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
 | [macOS (Cocoa) Backend](platforms/macos.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |

@@ -365,9 +365,10 @@ pub struct StockIcon {
     pub scale: u32,
     /// Tier that produced the raster.
     pub source: IconSource,
-    /// Raster width in device pixels (`size.pixels() * scale`).
+    /// Raster width in device pixels (`size.pixels() * scale`, or the
+    /// rounded fractional edge from [`render_stock_icon_for_scale`]).
     pub width: u32,
-    /// Raster height in device pixels (`size.pixels() * scale`).
+    /// Raster height in device pixels (same rule as `width`).
     pub height: u32,
     /// RGBA8 pixels, `width * height * 4` bytes, straight (un-premultiplied)
     /// alpha.
@@ -575,7 +576,44 @@ pub fn resample_rgba_centered(
 /// returned [`StockIcon`] instead of calling this again.
 pub fn render_stock_icon(role: IconRole, size: IconSize, mode: ThemeMode, scale: u32) -> StockIcon {
     let scale = scale.clamp(1, 4);
-    let extent = size.pixels() * scale;
+    render_stock_icon_at_extent(role, size, mode, scale, size.pixels() * scale)
+}
+
+/// Raster edge in device pixels for `size` on a display with a fractional
+/// scale factor (1.0 = 96 dpi, 1.5 = 150 %, ...): `size.pixels() * scale`,
+/// rounded, kept within one to four times the baseline.
+pub fn stock_icon_edge_for_scale(size: IconSize, scale: f64) -> u32 {
+    let base = size.pixels();
+    let scale = if scale.is_finite() { scale } else { 1.0 };
+    ((f64::from(base) * scale).round() as u32).clamp(base, base * 4)
+}
+
+/// Renders a portable stock icon for a fractional display scale, such as
+/// 1.25 or 1.5. The glyphs are vector shapes, so a 150 % display gets a sharp
+/// 24 px raster for a 16 px icon instead of the 16 px one stretched or left
+/// small. The raster edge is [`stock_icon_edge_for_scale`]; `scale` on the
+/// returned icon is the factor rounded to the nearest whole number. Integer
+/// factors give the same pixels as [`render_stock_icon`].
+pub fn render_stock_icon_for_scale(
+    role: IconRole,
+    size: IconSize,
+    mode: ThemeMode,
+    scale: f64,
+) -> StockIcon {
+    let extent = stock_icon_edge_for_scale(size, scale);
+    let whole = ((f64::from(extent) / f64::from(size.pixels())).round() as u32).clamp(1, 4);
+    render_stock_icon_at_extent(role, size, mode, whole, extent)
+}
+
+fn render_stock_icon_at_extent(
+    role: IconRole,
+    size: IconSize,
+    mode: ThemeMode,
+    scale: u32,
+    extent: u32,
+) -> StockIcon {
+    // Device pixels per logical glyph unit; whole for the integer path.
+    let pixel_scale = extent as f32 / size.pixels() as f32;
     let theme = Theme::for_mode(mode);
     let shapes = glyph(role);
 
@@ -589,9 +627,9 @@ pub fn render_stock_icon(role: IconRole, size: IconSize, mode: ThemeMode, scale:
             for sy in 0..SUPERSAMPLE {
                 for sx in 0..SUPERSAMPLE {
                     let logical_x =
-                        (px as f32 + (sx as f32 + 0.5) / SUPERSAMPLE as f32) / scale as f32;
+                        (px as f32 + (sx as f32 + 0.5) / SUPERSAMPLE as f32) / pixel_scale;
                     let logical_y =
-                        (py as f32 + (sy as f32 + 0.5) / SUPERSAMPLE as f32) / scale as f32;
+                        (py as f32 + (sy as f32 + 0.5) / SUPERSAMPLE as f32) / pixel_scale;
                     let mut top = None;
                     for (index, (shape, _)) in shapes.iter().enumerate() {
                         if covers(shape, logical_x, logical_y) {
@@ -1210,6 +1248,30 @@ fn glyph(role: IconRole) -> Vec<(Shape, Ink)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-1633: a 150 % display gets a 24 px raster for a 16 px icon, and the
+    /// fractional path matches the integer one at whole factors.
+    #[test]
+    fn fractional_scale_icons_render_at_the_scaled_edge() {
+        let icon = render_stock_icon_for_scale(IconRole::Save, IconSize::Small, ThemeMode::Light, 1.5);
+        assert_eq!((icon.width, icon.height), (24, 24));
+        assert_eq!(icon.pixels.len(), 24 * 24 * 4);
+        assert!(icon.has_visible_pixels());
+        assert_eq!(stock_icon_edge_for_scale(IconSize::Small, 1.25), 20);
+        assert_eq!(stock_icon_edge_for_scale(IconSize::Small, 0.5), 16, "never below 1x");
+        assert_eq!(stock_icon_edge_for_scale(IconSize::Small, 9.0), 64, "never above 4x");
+        assert_eq!(stock_icon_edge_for_scale(IconSize::Small, f64::NAN), 16);
+        for whole in 1..=4u32 {
+            let integer = render_stock_icon(IconRole::Save, IconSize::Small, ThemeMode::Dark, whole);
+            let fractional = render_stock_icon_for_scale(
+                IconRole::Save,
+                IconSize::Small,
+                ThemeMode::Dark,
+                f64::from(whole),
+            );
+            assert_eq!(integer, fractional, "scale {whole}");
+        }
+    }
 
     fn has_color_near(icon: &StockIcon, color: Color, tolerance: i32) -> bool {
         icon.pixels.as_chunks::<4>().0.iter().any(|px| {
