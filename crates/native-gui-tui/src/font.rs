@@ -4,7 +4,7 @@
 //! uppercase glyph so a TUI frame stays legible without a second table.
 //! A short list of non-ASCII symbols the shipped examples print (calculator
 //! operators, the middle dot, arrows, dashes, chevrons, play/stop/close
-//! marks and the rating star) has its own glyph; every
+//! marks, the rating star, and the artprov role pictograms) has its own glyph; every
 //! other character outside printable ASCII renders as a hollow box.
 
 /// Glyph width in pixels.
@@ -15,6 +15,93 @@ pub(crate) const GLYPH_HEIGHT: usize = 7;
 /// A hollow box used for characters the font does not define.
 const FALLBACK: [u8; GLYPH_HEIGHT] = [
     0b11111, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11111,
+];
+
+/// 5x7 artprov role icons for the TUI showcase (U+E000 + IconRole index).
+/// Order matches `IconRole::ALL` (New … ThemeToggle). These are pictograms,
+/// not letter stand-ins, so a hollow-box fallback is a test failure.
+#[rustfmt::skip]
+const ARTPROV_ICONS: [[u8; GLYPH_HEIGHT]; 40] = [
+    //  0 New: document with a plus
+    [0b01111, 0b01001, 0b01001, 0b11111, 0b00100, 0b00100, 0b00000],
+    //  1 Open: folder
+    [0b00000, 0b11100, 0b11111, 0b10001, 0b10001, 0b10001, 0b11111],
+    //  2 Save: floppy
+    [0b11111, 0b10001, 0b10101, 0b10001, 0b11111, 0b10001, 0b11111],
+    //  3 Close: X
+    [0b00000, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b00000],
+    //  4 Delete: trash can
+    [0b00100, 0b11111, 0b01010, 0b01010, 0b01010, 0b01010, 0b01110],
+    //  5 Copy: overlapping pages
+    [0b01110, 0b01001, 0b01001, 0b11101, 0b10001, 0b10001, 0b11111],
+    //  6 Paste: clipboard
+    [0b01110, 0b11111, 0b10001, 0b10101, 0b10001, 0b10001, 0b11111],
+    //  7 Undo: left arrow
+    [0b00000, 0b00100, 0b01000, 0b11111, 0b01000, 0b00100, 0b00000],
+    //  8 Redo: right arrow
+    [0b00000, 0b00100, 0b00010, 0b11111, 0b00010, 0b00100, 0b00000],
+    //  9 Refresh: cycle arrows
+    [0b00111, 0b01001, 0b00001, 0b10000, 0b10010, 0b11100, 0b00000],
+    // 10 Search: magnifier
+    [0b01110, 0b10001, 0b10001, 0b01110, 0b00010, 0b00001, 0b00000],
+    // 11 Preferences: gear
+    [0b00100, 0b11111, 0b10001, 0b10101, 0b10001, 0b11111, 0b00100],
+    // 12 Home: house
+    [0b00100, 0b01110, 0b11011, 0b10001, 0b10101, 0b10101, 0b10101],
+    // 13 Folder: closed folder
+    [0b00000, 0b11000, 0b11111, 0b10001, 0b10001, 0b10001, 0b11111],
+    // 14 File: document
+    [0b01110, 0b01001, 0b01001, 0b01001, 0b01001, 0b01001, 0b01111],
+    // 15 Information: i in a circle
+    [0b01110, 0b10001, 0b00100, 0b00000, 0b00100, 0b10001, 0b01110],
+    // 16 Warning: triangle bang
+    [0b00100, 0b00100, 0b01010, 0b01010, 0b10001, 0b11111, 0b00100],
+    // 17 Error: bang in a circle
+    [0b01110, 0b10001, 0b10101, 0b10101, 0b10001, 0b10101, 0b01110],
+    // 18 Question: ? mark
+    [0b01110, 0b10001, 0b00010, 0b00100, 0b00100, 0b00000, 0b00100],
+    // 19 Help: ? in a circle
+    [0b01110, 0b10001, 0b00010, 0b00100, 0b10001, 0b00000, 0b00100],
+    // 20 Play: filled triangle
+    [0b01000, 0b01100, 0b01110, 0b01111, 0b01110, 0b01100, 0b01000],
+    // 21 Stop: filled square
+    [0b00000, 0b11111, 0b11111, 0b11111, 0b11111, 0b11111, 0b00000],
+    // 22 Navigate back: left arrow
+    [0b00000, 0b00100, 0b01000, 0b11111, 0b01000, 0b00100, 0b00000],
+    // 23 Navigate forward: right arrow
+    [0b00000, 0b00100, 0b00010, 0b11111, 0b00010, 0b00100, 0b00000],
+    // 24 Navigate up: up triangle
+    [0b00000, 0b00100, 0b01110, 0b11111, 0b00100, 0b00100, 0b00000],
+    // 25 Application: window
+    [0b11111, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001, 0b11111],
+    // 26 Bold: heavy vertical bar (not the letter B)
+    [0b11111, 0b01110, 0b01110, 0b01110, 0b01110, 0b01110, 0b11111],
+    // 27 Italic: slanted stem (not the letter I)
+    [0b00111, 0b00100, 0b00100, 0b01000, 0b01000, 0b01000, 0b11100],
+    // 28 Strikethrough: bar through a stem
+    [0b00100, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00100],
+    // 29 Code: chevrons
+    [0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010],
+    // 30 Heading: stepped rules
+    [0b11111, 0b00000, 0b11110, 0b00000, 0b11100, 0b00000, 0b00000],
+    // 31 Bulleted list
+    [0b10000, 0b00000, 0b11100, 0b00000, 0b10000, 0b00000, 0b11100],
+    // 32 Numbered list
+    [0b11000, 0b01000, 0b11110, 0b00000, 0b11000, 0b01000, 0b11110],
+    // 33 Task list: checked box
+    [0b11111, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b11111],
+    // 34 Quote: opening quotes
+    [0b01010, 0b01010, 0b10100, 0b00000, 0b00000, 0b00000, 0b00000],
+    // 35 Link: chain links
+    [0b00110, 0b01001, 0b00110, 0b01100, 0b10010, 0b01100, 0b00000],
+    // 36 Image: landscape with sun
+    [0b11111, 0b10001, 0b10101, 0b10011, 0b11111, 0b00000, 0b00000],
+    // 37 Table: grid
+    [0b11111, 0b10101, 0b11111, 0b10101, 0b11111, 0b00000, 0b00000],
+    // 38 Rule: horizontal bar
+    [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
+    // 39 Theme: sun
+    [0b00100, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00100],
 ];
 
 /// Returns the 5x7 rows for `ch`, top row first.
@@ -125,6 +212,10 @@ pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
         '\u{25BD}' | '\u{25B3}' => [0b00000, 0b00100, 0b01010, 0b10001, 0b11111, 0b00000, 0b00000],
         '\u{2317}' | '\u{22A0}' => [0b01010, 0b11111, 0b01010, 0b01010, 0b11111, 0b01010, 0b00000],
         '\u{2B1A}' | '\u{25A6}' => [0b10101, 0b00000, 0b10101, 0b00000, 0b10101, 0b00000, 0b10101],
+        // TUI artprov showcase icons (PUA U+E000..U+E027, one per IconRole).
+        ch if (0xE000..=0xE027).contains(&(ch as u32)) => {
+            ARTPROV_ICONS[(ch as u32 - 0xE000) as usize]
+        }
         _ => FALLBACK,
     }
 }
@@ -185,8 +276,8 @@ mod tests {
         assert_eq!(glyph('\u{1D413}'), glyph('T'));
         assert_ne!(glyph('\u{1D413}'), FALLBACK);
         for ch in [
-            '\u{270F}', '\u{232B}', '\u{2571}', '\u{25AD}', '\u{25EF}', '\u{25BD}',
-            '\u{2317}', '\u{2B1A}',
+            '\u{270F}', '\u{232B}', '\u{2571}', '\u{25AD}', '\u{25EF}', '\u{25BD}', '\u{2317}',
+            '\u{2B1A}',
         ] {
             assert_ne!(glyph(ch), FALLBACK, "{ch:?} should not be a hollow box");
         }
@@ -215,10 +306,29 @@ mod tests {
     }
 
     #[test]
+    fn artprov_icon_roles_have_real_glyphs() {
+        for i in 0..40u32 {
+            let ch = char::from_u32(0xE000 + i).unwrap();
+            assert_ne!(
+                glyph(ch),
+                FALLBACK,
+                "artprov icon U+{:04X} must not render as a hollow box",
+                0xE000 + i
+            );
+        }
+        // Neighbours outside the range stay boxed.
+        assert_eq!(glyph('\u{D7FF}'), FALLBACK);
+        assert_eq!(glyph('\u{E028}'), FALLBACK);
+    }
+
+    #[test]
     fn example_cjk_text_has_generated_glyphs() {
         // SQLite Explorer's sample customer and the Markdown/WYSIWYG samples
         // used to render as hollow boxes (B-1557).
-        for ch in "田中太郎日本語こんにちは世界测试".chars().filter(|ch| *ch != '語') {
+        for ch in "田中太郎日本語こんにちは世界测试"
+            .chars()
+            .filter(|ch| *ch != '語')
+        {
             let rows = crate::cjk_glyphs::cjk_glyph(ch)
                 .unwrap_or_else(|| panic!("{ch:?} needs a generated CJK glyph"));
             assert!(rows.iter().any(|row| *row != 0), "{ch:?} glyph is blank");
