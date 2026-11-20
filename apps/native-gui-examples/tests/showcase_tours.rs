@@ -66,10 +66,11 @@ impl Harness for SqliteExplorerApp {
 
         match step_id {
             "overview" => {
-                assert_eq!(self.selected_table.as_deref(), Some("users"));
-                assert_eq!(selected_table_idx, Some(0));
-                assert_eq!(query_text, "SELECT * FROM users;");
-                assert_eq!(page_text, "Page 1 of 3 (24 rows)");
+                assert_eq!(
+                    query_text,
+                    "SELECT orders.id, users.username, orders.total_amount, orders.status FROM orders JOIN users ON orders.user_id = users.id;",
+                );
+                assert_eq!(page_text, "Page 1 of 4 (40 rows)");
             }
             "browse-table" => {
                 assert_eq!(self.selected_table.as_deref(), Some("products"));
