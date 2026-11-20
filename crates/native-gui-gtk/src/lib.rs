@@ -89,7 +89,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         .chunks_exact(surface.width() as usize * 4)
         .enumerate()
     {
-        for (column, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+        for (column, pixel) in pixels.chunks_exact(4).enumerate() {
             let alpha = f64::from(pixel[3]) / 255.0;
             let offset = row * stride as usize + column * 4;
             data[offset] = (f64::from(pixel[2]) * alpha) as u8;
@@ -5624,7 +5624,7 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
         };
         for name in candidates {
             if theme.has_icon(name) {
-                let image = gtk::Image::from_icon_name(*name);
+                let image = gtk::Image::from_icon_name(name);
                 image.set_pixel_size(IconSize::Small.pixels() as i32);
                 return Ok(image);
             }
@@ -9932,7 +9932,7 @@ impl Backend for GtkBackend {
         } else {
             width
         };
-        let parent_scrolls_v = parent_scrolls_vertically(&native);
+        let parent_scrolls_v = parent_scrolls_vertically(native);
         let explicit = self.explicit_sizes.get(&widget_id).copied();
         let is_multi_select = {
             #[cfg(feature = "widgets-choice")]
@@ -18735,7 +18735,7 @@ mod tests {
         // Verify removing window clears options and transient link
         assert!(backend.remove(child_win).is_ok());
         assert!(backend.window_options(child_win).is_none());
-        assert!(backend.transient_parents.get(&child_win).is_none());
+        assert!(!backend.transient_parents.contains_key(&child_win));
     }
 
     #[test]
