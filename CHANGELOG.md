@@ -16,6 +16,8 @@ The format is based on Keep a Changelog.
 
 - Win32: buttons that carry a directional icon no longer also show a typographic stand-in (`"<"`, `"→"`) beside the art, which had doubled the photo gallery nav arrows. Captions that include words stay visible (B-1587).
 
+- Win32: recaptured all 75 example screenshots and the catalogued CSV / SQLite showcase tours on CyberRTX after the example follow-ups and the B-1587 icon fix. Photo gallery nav buttons no longer double their arrows; widget_window is the declared 640 px wide with padding; the job runner status line, process monitor sample output, example browser About text, and SQLite overview join all match the shared fixes. Remaining visual issues (file manager Refresh clip, trackbar grey band, missing split divider, Reveal folder height, high-DPI verification) are tracked as B-1588 and B-1589.
+
 - Win32: apps that depend on `native-gui` without embedding a Common Controls v6 manifest now get modern themed controls instead of the classic Windows 95 look. `Win32Backend::new` activates Common Controls 6.0 on its thread when the exe does not, and the backend's own comctl32 calls use that DLL. Apps with their own v6 manifest are unchanged. `scripts/check_downstream_comctl6.ps1` checks a manifest-less build (B-1580).
 
 ### Added (dogfood improvements)
