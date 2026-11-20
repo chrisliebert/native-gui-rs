@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 
 mod drop_paths;
+mod wrap_layout;
 
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -16,6 +17,7 @@ use std::time::Instant;
 use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 use gtk4 as gtk;
+use wrap_layout::WrapLayout;
 
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use native_gui_core::error::{GuiError, GuiResult};
@@ -33,7 +35,7 @@ use native_gui_core::drag::{
 };
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasScene, CanvasSurface, Color,
-    ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode, FontDialogData,
+    ColorDialogData, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, FontDialogData,
     GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, TrayIconId,
     TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
@@ -1927,13 +1929,29 @@ fn sync_overlay_content_targeting(content: &gtk::Box) {
 /// and a non-filling child of a vertical box is start-aligned at its natural width
 /// (`halign: Start`), matching intrinsic Win32 sizing instead of stretching across
 /// the entire window or container width. Filling children stretch in both axes.
+/// The main axis of a container box. A wrapping container (B-1481) runs a
+/// [`WrapLayout`] instead of its `GtkBoxLayout`, so `GtkBox::orientation`
+/// must not be read for it.
+fn box_orientation(content: &gtk::Box) -> gtk::Orientation {
+    match wrap_layout_of(content) {
+        Some(wrap) => wrap.orientation(),
+        None => content.orientation(),
+    }
+}
+
+fn wrap_layout_of(content: &gtk::Box) -> Option<WrapLayout> {
+    content
+        .layout_manager()
+        .and_then(|manager| manager.downcast::<WrapLayout>().ok())
+}
+
 fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind: WidgetKind) {
     if box_child_fills_cross_axis(kind) {
         child.set_halign(gtk::Align::Fill);
         child.set_valign(gtk::Align::Fill);
         return;
     }
-    if content.orientation() == gtk::Orientation::Horizontal {
+    if box_orientation(content) == gtk::Orientation::Horizontal {
         child.set_valign(gtk::Align::Start);
         child.set_halign(gtk::Align::Fill);
     } else {
@@ -9536,7 +9554,7 @@ impl Backend for GtkBackend {
         if let NativeWidget::Button(button) = widget {
             if let Some(parent) = button.parent() {
                 if let Ok(box_parent) = parent.downcast::<gtk::Box>() {
-                    if box_parent.orientation() == gtk::Orientation::Vertical {
+                    if box_orientation(&box_parent) == gtk::Orientation::Vertical {
                         // B-791: in a vertical container / form, buttons keep their natural
                         // width on the cross axis instead of stretching across the full container width.
                         button.set_size_request(-1, height);
@@ -9597,9 +9615,15 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // B-1481: the shared layout sizes a wrapping container's cross axis
+        // as a single line, so a wrapping row keeps GTK's height-for-width
+        // measure instead of the computed height; the width stays pinned.
+        let wraps = widget
+            .as_container()
+            .is_some_and(|container| wrap_layout_of(&container.content).is_some());
         if let Some(container) = widget.as_container() {
             container.scroller.set_propagate_natural_width(false);
-            container.scroller.set_propagate_natural_height(false);
+            container.scroller.set_propagate_natural_height(wraps);
             // Never propagates child minima even when natural-size propagation
             // is off. External bounds the computed viewport without showing bars.
             let h_policy = container.scroller.hscrollbar_policy();
@@ -9610,7 +9634,7 @@ impl Backend for GtkBackend {
                 } else {
                     h_policy
                 },
-                if v_policy == gtk::PolicyType::Never {
+                if v_policy == gtk::PolicyType::Never && !wraps {
                     gtk::PolicyType::External
                 } else {
                     v_policy
@@ -9627,7 +9651,7 @@ impl Backend for GtkBackend {
             && native
                 .parent()
                 .and_then(|p| p.downcast::<gtk::Box>().ok())
-                .is_some_and(|b| b.orientation() == gtk::Orientation::Vertical);
+                .is_some_and(|b| box_orientation(&b) == gtk::Orientation::Vertical);
         let width_request = if in_vertical_box && !expand_width {
             -1
         } else if expand_width {
@@ -9638,7 +9662,9 @@ impl Backend for GtkBackend {
         } else {
             width
         };
-        let height_request = if expand_height {
+        let height_request = if wraps {
+            -1
+        } else if expand_height {
             native.height_request()
         } else {
             height
@@ -10961,9 +10987,12 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
         if let Some(container) = widget.as_container() {
-            container
-                .content
-                .set_orientation(gtk_orientation(direction));
+            match wrap_layout_of(&container.content) {
+                Some(wrap) => wrap.set_orientation(gtk_orientation(direction)),
+                None => container
+                    .content
+                    .set_orientation(gtk_orientation(direction)),
+            }
             // B-567: a direction flip changes which axis is the cross
             // axis, so the child alignment follows the new orientation.
             let content = container.content.clone();
@@ -10976,6 +11005,48 @@ impl Backend for GtkBackend {
             return Ok(());
         }
         Err(GuiError::UnsupportedWidget("set_container_direction"))
+    }
+
+    fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ContainerWrap)?;
+
+        let Some(container) = widget.as_container() else {
+            return Err(GuiError::UnsupportedWidget("set_container_wrap"));
+        };
+        let content = &container.content;
+        let current = wrap_layout_of(content);
+        match wrap {
+            // B-1481: GTK boxes never wrap, so a wrapping container swaps its
+            // box layout for a flow layout that keeps the direction and gap.
+            ContainerWrap::Wrap | ContainerWrap::WrapReverse => {
+                let reverse = wrap == ContainerWrap::WrapReverse;
+                let (orientation, spacing) = match &current {
+                    Some(layout) => (layout.orientation(), layout.spacing()),
+                    None => (content.orientation(), content.spacing()),
+                };
+                content.set_layout_manager(Some(WrapLayout::new(orientation, spacing, reverse)));
+                // A height the shared layout already pinned is one line tall;
+                // the wrapped lines size the row from here on (see
+                // `set_layout_size`).
+                let scroller = &container.scroller;
+                if scroller.vscrollbar_policy() == gtk::PolicyType::External {
+                    scroller.set_policy(scroller.hscrollbar_policy(), gtk::PolicyType::Never);
+                }
+                scroller.set_propagate_natural_height(true);
+                scroller.set_size_request(scroller.width_request(), -1);
+            }
+            ContainerWrap::NoWrap => {
+                if let Some(layout) = current {
+                    content.set_layout_manager(Some(gtk::BoxLayout::new(layout.orientation())));
+                    content.set_spacing(layout.spacing());
+                }
+            }
+        }
+        Ok(())
     }
 
     fn set_container_scroll(
@@ -11008,7 +11079,10 @@ impl Backend for GtkBackend {
         if let Some(container) = widget.as_container() {
             // GTK boxes space their children with a single `spacing`
             // value; the uniform gap maps onto it directly.
-            container.content.set_spacing(gap.max(0));
+            match wrap_layout_of(&container.content) {
+                Some(wrap) => wrap.set_spacing(gap),
+                None => container.content.set_spacing(gap.max(0)),
+            }
             Ok(())
         } else {
             Err(GuiError::UnsupportedWidget("set_container_gap"))
@@ -16114,6 +16188,88 @@ mod tests {
             "solo"
         );
         assert!(row.header().is_none(), "no header without columns");
+    }
+
+    /// B-1481: a wrapping row moves buttons that do not fit onto a new line
+    /// instead of pushing them past the container edge (Batch Renamer's
+    /// action row clipped "Apply (guarded)" on GTK).
+    #[test]
+    fn wrapping_container_moves_overflowing_children_to_a_new_line() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 80, WidgetKind::Window, Some("Wrap"));
+        backend.set_size(window, 300, 240).unwrap();
+        let root = create(&mut backend, 81, WidgetKind::Container, None);
+        backend
+            .set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
+        let row = create(&mut backend, 82, WidgetKind::Container, None);
+        backend
+            .set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        backend.set_container_gap(row, 8).unwrap();
+        backend.set_container_wrap(row, ContainerWrap::Wrap).unwrap();
+        let labels = ["Preview", "Recheck metadata only", "Discard preview", "Apply (guarded)"];
+        let buttons: Vec<WidgetId> = labels
+            .iter()
+            .enumerate()
+            .map(|(index, text)| {
+                create(&mut backend, 83 + index as u64, WidgetKind::Button, Some(text))
+            })
+            .collect();
+        backend.add_child(window, root).unwrap();
+        backend.add_child(root, row).unwrap();
+        for &button in &buttons {
+            backend.add_child(row, button).unwrap();
+        }
+        // The shared layout pins the row at one line of buttons; the wrapped
+        // second line must still get room.
+        backend.set_layout_size(row, 280, 40, true, false).unwrap();
+        backend.show(window).unwrap();
+
+        // (row width, row height, [(x, y, right, bottom)] per button)
+        type RowBounds = (f32, f32, Vec<(f32, f32, f32, f32)>);
+        let bounds = |backend: &GtkBackend| -> Option<RowBounds> {
+            let row_widget = backend.widgets.get(&row)?.widget().clone();
+            let rects = buttons
+                .iter()
+                .map(|id| {
+                    let native = backend.widgets.get(id)?.widget().clone();
+                    let rect = native.compute_bounds(&row_widget)?;
+                    Some((
+                        rect.x(),
+                        rect.y(),
+                        rect.x() + rect.width(),
+                        rect.y() + rect.height(),
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            Some((row_widget.width() as f32, row_widget.height() as f32, rects))
+        };
+        // Every button sits inside the row, and the last one wrapped below
+        // the first; the row grew to hold the second line.
+        let settled = |(width, height, rects): &RowBounds| {
+            *width > 100.0
+                && rects.iter().all(|(_, _, right, bottom)| {
+                    *right > 20.0 && *right <= width + 0.5 && *bottom <= height + 0.5
+                })
+                && rects[rects.len() - 1].1 > rects[0].1
+        };
+        assert!(
+            pump_until(&mut backend, |backend| bounds(backend).is_some_and(|b| settled(&b))),
+            "the wrapped row never fit its buttons: {:?}",
+            bounds(&backend)
+        );
+
+        // Turning wrapping off restores a box layout with the same axis and gap.
+        backend.set_container_wrap(row, ContainerWrap::NoWrap).unwrap();
+        let NativeWidget::Container(container) = backend.widgets.get(&row).unwrap() else {
+            panic!("row is a container")
+        };
+        assert!(wrap_layout_of(&container.content).is_none());
+        assert_eq!(container.content.orientation(), gtk::Orientation::Horizontal);
+        assert_eq!(container.content.spacing(), 8);
     }
 
     /// GALLERY-005b (B-567): in a horizontal box a leaf keeps its natural

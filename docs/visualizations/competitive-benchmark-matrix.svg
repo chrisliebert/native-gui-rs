@@ -1,174 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="640" viewBox="0 0 840 640" role="img" aria-labelledby="title desc">
-  <title id="title">Cross-Framework Benchmark Matrix: Native Controls vs Retained and Webview Runtimes</title>
-  <desc id="desc">Windows 11 ARM64, September 25, 2026. Bare-window baseline comparison across three architectural metrics from docs/benchmarks/comparison.json. Metric 1: Release Executable Size (native-gui 0.67 MiB, egui 3.67 MiB, Tauri 6.70 MiB, iced 8.88 MiB). Metric 2: Post-Show Working Set (native-gui 16.34 MiB with 2.44 MiB private commit, Tauri 29.18 MiB excluding WebView2 runtime, egui 65.08 MiB, iced 129.00 MiB). Metric 3: Time-to-Window Median Latency (native-gui 443.5 ms, Tauri 686.9 ms, egui 1738.6 ms, iced 2011.2 ms). Engineering numbers, one host, single-window release builds.</desc>
-  <rect width="840" height="640" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-
-  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" fill="#0f172a">
-    <!-- Header -->
-    <text x="24" y="34" font-size="20" font-weight="700" fill="#0f172a">Cross-Framework Benchmark Matrix: Native Controls vs Comparators</text>
-    <text x="24" y="54" font-size="13" fill="#64748b">Windows 11 ARM64 | Reference Run 2026-09-25 | Single-Window Release Profile | 3 s Post-Show Protocol</text>
-
-    <!-- SECTION 1: Release Executable Size -->
-    <g transform="translate(0, 68)">
-      <rect x="20" y="0" width="800" height="150" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="34" y="22" font-size="13" font-weight="700" fill="#1e293b">1. RELEASE EXECUTABLE SIZE</text>
-      <text x="240" y="22" font-size="12" fill="#64748b">(target/release single binary; excludes system dependencies; lower is better)</text>
-
-      <!-- Grid lines (0, 2, 4, 6, 8, 10 MiB) -->
-      <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2 2">
-        <line x1="170" y1="32" x2="170" y2="126"/>
-        <line x1="258" y1="32" x2="258" y2="126"/>
-        <line x1="346" y1="32" x2="346" y2="126"/>
-        <line x1="434" y1="32" x2="434" y2="126"/>
-        <line x1="522" y1="32" x2="522" y2="126"/>
-        <line x1="610" y1="32" x2="610" y2="126"/>
-      </g>
-
-      <!-- Row 1: native-gui -->
-      <text x="34" y="47" font-size="13" font-weight="600" fill="#1d4ed8">native-gui</text>
-      <rect x="170" y="35" width="29.48" height="16" rx="3" fill="#2563eb"/>
-      <text x="620" y="47" font-size="12" font-weight="700" fill="#1d4ed8">0.67 MiB</text>
-      <rect x="686" y="34" width="120" height="18" rx="3" fill="#dbeafe"/>
-      <text x="746" y="47" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">Baseline (703 KB)</text>
-
-      <!-- Row 2: egui -->
-      <text x="34" y="69" font-size="13" font-weight="500" fill="#334155">egui (glow)</text>
-      <rect x="170" y="57" width="161.48" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="69" font-size="12" font-weight="600" fill="#334155">3.67 MiB</text>
-      <text x="686" y="69" font-size="11" fill="#64748b">5.5× larger</text>
-
-      <!-- Row 3: Tauri -->
-      <text x="34" y="91" font-size="13" font-weight="500" fill="#334155">Tauri 2</text>
-      <rect x="170" y="79" width="294.80" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="91" font-size="12" font-weight="600" fill="#334155">6.70 MiB</text>
-      <text x="686" y="91" font-size="11" fill="#64748b">10.0× (excl. WebView2)</text>
-
-      <!-- Row 4: iced -->
-      <text x="34" y="113" font-size="13" font-weight="500" fill="#334155">iced (wgpu)</text>
-      <rect x="170" y="101" width="390.72" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="113" font-size="12" font-weight="600" fill="#334155">8.88 MiB</text>
-      <text x="686" y="113" font-size="11" fill="#64748b">13.3× larger</text>
-
-      <!-- Axis ticks -->
-      <g font-size="10" fill="#94a3b8" text-anchor="middle">
-        <text x="170" y="140">0</text>
-        <text x="258" y="140">2</text>
-        <text x="346" y="140">4</text>
-        <text x="434" y="140">6</text>
-        <text x="522" y="140">8</text>
-        <text x="610" y="140">10 MiB</text>
-      </g>
-    </g>
-
-    <!-- SECTION 2: Working Set Memory -->
-    <g transform="translate(0, 230)">
-      <rect x="20" y="0" width="800" height="150" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="34" y="22" font-size="13" font-weight="700" fill="#1e293b">2. POST-SHOW WORKING SET (WHOLE PROCESS)</text>
-      <text x="350" y="22" font-size="12" fill="#64748b">(sampled 3 s post-window-show; lower is better)</text>
-
-      <!-- Grid lines (0, 35, 70, 105, 140 MiB) -->
-      <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2 2">
-        <line x1="170" y1="32" x2="170" y2="126"/>
-        <line x1="280" y1="32" x2="280" y2="126"/>
-        <line x1="390" y1="32" x2="390" y2="126"/>
-        <line x1="500" y1="32" x2="500" y2="126"/>
-        <line x1="610" y1="32" x2="610" y2="126"/>
-      </g>
-
-      <!-- Row 1: native-gui -->
-      <text x="34" y="47" font-size="13" font-weight="600" fill="#1d4ed8">native-gui</text>
-      <!-- Total WS bar -->
-      <rect x="170" y="35" width="51.35" height="16" rx="3" fill="#93c5fd"/>
-      <!-- Private commit inner bar -->
-      <rect x="170" y="35" width="7.67" height="16" rx="2" fill="#1d4ed8"/>
-      <text x="620" y="47" font-size="12" font-weight="700" fill="#1d4ed8">16.34 MiB</text>
-      <rect x="686" y="34" width="120" height="18" rx="3" fill="#dbeafe"/>
-      <text x="746" y="47" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">2.44 MiB private</text>
-
-      <!-- Row 2: Tauri -->
-      <text x="34" y="69" font-size="13" font-weight="500" fill="#334155">Tauri 2</text>
-      <rect x="170" y="57" width="91.71" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="69" font-size="12" font-weight="600" fill="#334155">29.18 MiB</text>
-      <text x="686" y="69" font-size="11" fill="#64748b">1.8× (shell only*)</text>
-
-      <!-- Row 3: egui -->
-      <text x="34" y="91" font-size="13" font-weight="500" fill="#334155">egui (glow)</text>
-      <rect x="170" y="79" width="204.53" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="91" font-size="12" font-weight="600" fill="#334155">65.08 MiB</text>
-      <text x="686" y="91" font-size="11" fill="#64748b">4.0× footprint</text>
-
-      <!-- Row 4: iced -->
-      <text x="34" y="113" font-size="13" font-weight="500" fill="#334155">iced (wgpu)</text>
-      <rect x="170" y="101" width="405.42" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="113" font-size="12" font-weight="600" fill="#334155">129.00 MiB</text>
-      <text x="686" y="113" font-size="11" fill="#64748b">7.9× footprint</text>
-
-      <!-- Axis ticks -->
-      <g font-size="10" fill="#94a3b8" text-anchor="middle">
-        <text x="170" y="140">0</text>
-        <text x="280" y="140">35</text>
-        <text x="390" y="140">70</text>
-        <text x="500" y="140">105</text>
-        <text x="610" y="140">140 MiB</text>
-      </g>
-    </g>
-
-    <!-- SECTION 3: Cold Startup Latency -->
-    <g transform="translate(0, 392)">
-      <rect x="20" y="0" width="800" height="150" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="34" y="22" font-size="13" font-weight="700" fill="#1e293b">3. TIME-TO-WINDOW COLD STARTUP</text>
-      <text x="272" y="22" font-size="12" fill="#64748b">(median of 5 cold launches to visible window; lower is better)</text>
-
-      <!-- Grid lines (0, 600, 1200, 1800, 2400 ms) -->
-      <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2 2">
-        <line x1="170" y1="32" x2="170" y2="126"/>
-        <line x1="280" y1="32" x2="280" y2="126"/>
-        <line x1="390" y1="32" x2="390" y2="126"/>
-        <line x1="500" y1="32" x2="500" y2="126"/>
-        <line x1="610" y1="32" x2="610" y2="126"/>
-      </g>
-
-      <!-- Row 1: native-gui -->
-      <text x="34" y="47" font-size="13" font-weight="600" fill="#1d4ed8">native-gui</text>
-      <rect x="170" y="35" width="81.31" height="16" rx="3" fill="#2563eb"/>
-      <text x="620" y="47" font-size="12" font-weight="700" fill="#1d4ed8">443.5 ms</text>
-      <rect x="686" y="34" width="120" height="18" rx="3" fill="#dbeafe"/>
-      <text x="746" y="47" font-size="11" font-weight="600" fill="#1e40af" text-anchor="middle">Fastest (Baseline)</text>
-
-      <!-- Row 2: Tauri -->
-      <text x="34" y="69" font-size="13" font-weight="500" fill="#334155">Tauri 2</text>
-      <rect x="170" y="57" width="125.93" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="69" font-size="12" font-weight="600" fill="#334155">686.9 ms</text>
-      <text x="686" y="69" font-size="11" fill="#64748b">1.5× (shell visible†)</text>
-
-      <!-- Row 3: egui -->
-      <text x="34" y="91" font-size="13" font-weight="500" fill="#334155">egui (glow)</text>
-      <rect x="170" y="79" width="318.74" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="91" font-size="12" font-weight="600" fill="#334155">1,738.6 ms</text>
-      <text x="686" y="91" font-size="11" fill="#64748b">3.9× slower</text>
-
-      <!-- Row 4: iced -->
-      <text x="34" y="113" font-size="13" font-weight="500" fill="#334155">iced (wgpu)</text>
-      <rect x="170" y="101" width="368.72" height="16" rx="3" fill="#94a3b8"/>
-      <text x="620" y="113" font-size="12" font-weight="600" fill="#334155">2,011.2 ms</text>
-      <text x="686" y="113" font-size="11" fill="#64748b">4.5× slower</text>
-
-      <!-- Axis ticks -->
-      <g font-size="10" fill="#94a3b8" text-anchor="middle">
-        <text x="170" y="140">0</text>
-        <text x="280" y="140">600</text>
-        <text x="390" y="140">1200</text>
-        <text x="500" y="140">1800</text>
-        <text x="610" y="140">2400 ms</text>
-      </g>
-    </g>
-
-    <!-- Footer Notes & Methodology -->
-    <g transform="translate(24, 554)" font-size="11" fill="#64748b">
-      <text x="0" y="14">• Protocol: Single bare window without child widgets; isolates framework and runtime overhead from application workload.</text>
-      <text x="0" y="30">• *Tauri exclusions: Excludes Windows WebView2 runtime processes. †Tauri window appearance occurs before web DOM readiness.</text>
-      <text x="0" y="46">• Source: docs/benchmarks/comparison.json | Windows 11 ARM64 (Qualcomm 12-core) | Multi-process Electron (315 MiB) reported in B-357.</text>
-      <text x="0" y="62">• Caveat: Measured under active host workloads; differences under 200 ms require quiesced reproduction (B-551) before quoting as final.</text>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="644" viewBox="0 0 840 644" role="img" aria-labelledby="title desc">
+  <title id="title">Bare-window comparison: size, memory, startup</title>
+  <desc id="desc">Windows 11 ARM64, 2026-11-19. Release exe: native-gui 0.89 MiB; Tauri 2 6.66 MiB; egui (glow) 3.67 MiB; iced (wgpu) 8.81 MiB. Working set: native-gui 20.43 MiB; Tauri 2 30.00 MiB; egui (glow) 66.25 MiB; iced (wgpu) 129.48 MiB. Time to first window, median: native-gui 14.7 ms; Tauri 2 21.6 ms; egui (glow) 120.8 ms; iced (wgpu) 360.0 ms. Measured on Snapdragon X Elite X1E78100 Qualcomm Oryon CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB) Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale Rust 1.97.1 · run 2026-11-19 · 31 launches each after 3 warm-ups</desc>
+  <!-- Generated by scripts/benchmarks/generate_comparison_charts.py; do not edit by hand. -->
+  <rect width="840" height="644" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+    <text x="24" y="34" font-size="20" fill="#0f172a" font-weight="700">Bare-window comparison: size, memory, startup</text>
+    <text x="24" y="54" font-size="13" fill="#64748b">Windows 11 ARM64 | 2026-11-19 | single-window release builds | lower is better in every panel</text>
+    <rect x="20" y="68" width="800" height="152" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="34" y="90" font-size="13" fill="#1e293b" font-weight="700">1. RELEASE EXECUTABLE</text>
+    <text x="34" y="108" font-size="12" fill="#64748b">single exe in target/release; excludes WebView2 and other system runtimes</text>
+    <line x1="170.0" y1="116" x2="170.0" y2="204" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="170" y="217" font-size="10" fill="#94a3b8" text-anchor="middle">0</text>
+    <line x1="272.5" y1="116" x2="272.5" y2="204" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="272.5" y="217" font-size="10" fill="#94a3b8" text-anchor="middle">2.5</text>
+    <line x1="375.0" y1="116" x2="375.0" y2="204" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="375" y="217" font-size="10" fill="#94a3b8" text-anchor="middle">5</text>
+    <line x1="477.5" y1="116" x2="477.5" y2="204" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="477.5" y="217" font-size="10" fill="#94a3b8" text-anchor="middle">7.5</text>
+    <line x1="580.0" y1="116" x2="580.0" y2="204" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="580" y="217" font-size="10" fill="#94a3b8" text-anchor="middle">10 MiB</text>
+    <text x="34" y="132" font-size="13" fill="#1d4ed8" font-weight="600">native-gui</text>
+    <rect x="170" y="120" width="36.36" height="16" rx="3" fill="#2563eb" data-value="0.8867"/>
+    <text x="592" y="132" font-size="12" fill="#1d4ed8" font-weight="700">0.89 MiB</text>
+    <text x="668" y="132" font-size="11" fill="#64748b">baseline</text>
+    <text x="34" y="154" font-size="13" fill="#334155" font-weight="500">Tauri 2</text>
+    <rect x="170" y="142" width="272.95" height="16" rx="3" fill="#94a3b8" data-value="6.6572"/>
+    <text x="592" y="154" font-size="12" fill="#334155" font-weight="600">6.66 MiB</text>
+    <text x="668" y="154" font-size="11" fill="#64748b">7.5× larger</text>
+    <text x="34" y="176" font-size="13" fill="#334155" font-weight="500">egui (glow)</text>
+    <rect x="170" y="164" width="150.61" height="16" rx="3" fill="#94a3b8" data-value="3.6733"/>
+    <text x="592" y="176" font-size="12" fill="#334155" font-weight="600">3.67 MiB</text>
+    <text x="668" y="176" font-size="11" fill="#64748b">4.1× larger</text>
+    <text x="34" y="198" font-size="13" fill="#334155" font-weight="500">iced (wgpu)</text>
+    <rect x="170" y="186" width="361.17" height="16" rx="3" fill="#94a3b8" data-value="8.8091"/>
+    <text x="592" y="198" font-size="12" fill="#334155" font-weight="600">8.81 MiB</text>
+    <text x="668" y="198" font-size="11" fill="#64748b">9.9× larger</text>
+    <rect x="20" y="232" width="800" height="152" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="34" y="254" font-size="13" fill="#1e293b" font-weight="700">2. WORKING SET 3 s AFTER THE WINDOW SHOWS</text>
+    <text x="34" y="272" font-size="12" fill="#64748b">whole process; Tauri's WebView2 processes are not counted</text>
+    <line x1="170.0" y1="280" x2="170.0" y2="368" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="170" y="381" font-size="10" fill="#94a3b8" text-anchor="middle">0</text>
+    <line x1="306.7" y1="280" x2="306.7" y2="368" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="306.667" y="381" font-size="10" fill="#94a3b8" text-anchor="middle">50</text>
+    <line x1="443.3" y1="280" x2="443.3" y2="368" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="443.333" y="381" font-size="10" fill="#94a3b8" text-anchor="middle">100</text>
+    <line x1="580.0" y1="280" x2="580.0" y2="368" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="580" y="381" font-size="10" fill="#94a3b8" text-anchor="middle">150 MiB</text>
+    <text x="34" y="296" font-size="13" fill="#1d4ed8" font-weight="600">native-gui</text>
+    <rect x="170" y="284" width="55.83" height="16" rx="3" fill="#2563eb" data-value="20.4258"/>
+    <text x="592" y="296" font-size="12" fill="#1d4ed8" font-weight="700">20.43 MiB</text>
+    <text x="668" y="296" font-size="11" fill="#64748b">baseline</text>
+    <text x="34" y="318" font-size="13" fill="#334155" font-weight="500">Tauri 2</text>
+    <rect x="170" y="306" width="81.99" height="16" rx="3" fill="#94a3b8" data-value="29.9961"/>
+    <text x="592" y="318" font-size="12" fill="#334155" font-weight="600">30.00 MiB</text>
+    <text x="668" y="318" font-size="11" fill="#64748b">1.5× more</text>
+    <text x="34" y="340" font-size="13" fill="#334155" font-weight="500">egui (glow)</text>
+    <rect x="170" y="328" width="181.07" height="16" rx="3" fill="#94a3b8" data-value="66.2461"/>
+    <text x="592" y="340" font-size="12" fill="#334155" font-weight="600">66.25 MiB</text>
+    <text x="668" y="340" font-size="11" fill="#64748b">3.2× more</text>
+    <text x="34" y="362" font-size="13" fill="#334155" font-weight="500">iced (wgpu)</text>
+    <rect x="170" y="350" width="353.92" height="16" rx="3" fill="#94a3b8" data-value="129.4844"/>
+    <text x="592" y="362" font-size="12" fill="#334155" font-weight="600">129.48 MiB</text>
+    <text x="668" y="362" font-size="11" fill="#64748b">6.3× more</text>
+    <rect x="20" y="396" width="800" height="152" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="34" y="418" font-size="13" fill="#1e293b" font-weight="700">3. TIME TO FIRST WINDOW (MEDIAN)</text>
+    <text x="34" y="436" font-size="12" fill="#64748b">31 launches each; see startup-samples.svg for the spread</text>
+    <line x1="170.0" y1="444" x2="170.0" y2="532" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="170" y="545" font-size="10" fill="#94a3b8" text-anchor="middle">0</text>
+    <line x1="272.5" y1="444" x2="272.5" y2="532" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="272.5" y="545" font-size="10" fill="#94a3b8" text-anchor="middle">100</text>
+    <line x1="375.0" y1="444" x2="375.0" y2="532" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="375" y="545" font-size="10" fill="#94a3b8" text-anchor="middle">200</text>
+    <line x1="477.5" y1="444" x2="477.5" y2="532" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="477.5" y="545" font-size="10" fill="#94a3b8" text-anchor="middle">300</text>
+    <line x1="580.0" y1="444" x2="580.0" y2="532" stroke="#e2e8f0" stroke-dasharray="2 2"/>
+    <text x="580" y="545" font-size="10" fill="#94a3b8" text-anchor="middle">400 ms</text>
+    <text x="34" y="460" font-size="13" fill="#1d4ed8" font-weight="600">native-gui</text>
+    <rect x="170" y="448" width="15.10" height="16" rx="3" fill="#2563eb" data-value="14.7300"/>
+    <text x="592" y="460" font-size="12" fill="#1d4ed8" font-weight="700">14.7 ms</text>
+    <text x="668" y="460" font-size="11" fill="#64748b">baseline</text>
+    <text x="34" y="482" font-size="13" fill="#334155" font-weight="500">Tauri 2</text>
+    <rect x="170" y="470" width="22.09" height="16" rx="3" fill="#94a3b8" data-value="21.5500"/>
+    <text x="592" y="482" font-size="12" fill="#334155" font-weight="600">21.6 ms</text>
+    <text x="668" y="482" font-size="11" fill="#64748b">1.5× slower, blank window</text>
+    <text x="34" y="504" font-size="13" fill="#334155" font-weight="500">egui (glow)</text>
+    <rect x="170" y="492" width="123.78" height="16" rx="3" fill="#94a3b8" data-value="120.7600"/>
+    <text x="592" y="504" font-size="12" fill="#334155" font-weight="600">120.8 ms</text>
+    <text x="668" y="504" font-size="11" fill="#64748b">8.2× slower</text>
+    <text x="34" y="526" font-size="13" fill="#334155" font-weight="500">iced (wgpu)</text>
+    <rect x="170" y="514" width="368.96" height="16" rx="3" fill="#94a3b8" data-value="359.9600"/>
+    <text x="592" y="526" font-size="12" fill="#334155" font-weight="600">360.0 ms</text>
+    <text x="668" y="526" font-size="11" fill="#64748b">24× slower</text>
+    <text x="24" y="570" font-size="10.5" fill="#64748b">Measured on Snapdragon X Elite X1E78100 Qualcomm Oryon CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448</text>
+    <text x="24" y="584" font-size="10.5" fill="#64748b">Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB)</text>
+    <text x="24" y="598" font-size="10.5" fill="#64748b">Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale</text>
+    <text x="24" y="612" font-size="10.5" fill="#64748b">Rust 1.97.1 · run 2026-11-19 · 31 launches each after 3 warm-ups</text>
+    <text x="24" y="628" font-size="10.5" fill="#64748b">Source: docs/benchmarks/comparison-arm64.json (scripts/benchmarks/run_comparison.ps1). One machine, one run.</text>
   </g>
 </svg>
