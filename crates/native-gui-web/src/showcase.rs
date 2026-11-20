@@ -59,7 +59,9 @@ pub const DEFAULT_EXAMPLE: &str = "gui_multi_widget";
 pub const VIEWPORT_WIDTH: u32 = 1280;
 /// Fixed capture viewport height in CSS pixels (contract §4).
 pub const VIEWPORT_HEIGHT: u32 = 800;
-/// Fixed capture device pixel ratio (contract §4).
+/// Default capture device pixel ratio (contract §4). The gallery is always
+/// captured at 1; scratch runs may ask the browser for another ratio, and the
+/// page then reports the ratio it really got (see [`CaptureInfo::with_device_pixel_ratio`]).
 pub const VIEWPORT_DEVICE_PIXEL_RATIO: u32 = 1;
 
 /// Default DOM mount point used by `index.html`.
@@ -263,7 +265,7 @@ fn decode_component(raw: &str) -> String {
 }
 
 /// Identity and viewport of one capture, published to the page.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CaptureInfo {
     /// Example id exactly as read from the manifest/query.
     pub example: String,
@@ -271,8 +273,8 @@ pub struct CaptureInfo {
     pub width: u32,
     /// Viewport height in CSS pixels.
     pub height: u32,
-    /// Device pixel ratio used by the capture.
-    pub device_pixel_ratio: u32,
+    /// Device pixel ratio used by the capture (`window.devicePixelRatio`).
+    pub device_pixel_ratio: f64,
 }
 
 impl CaptureInfo {
@@ -282,8 +284,18 @@ impl CaptureInfo {
             example: example.to_owned(),
             width: VIEWPORT_WIDTH,
             height: VIEWPORT_HEIGHT,
-            device_pixel_ratio: VIEWPORT_DEVICE_PIXEL_RATIO,
+            device_pixel_ratio: f64::from(VIEWPORT_DEVICE_PIXEL_RATIO),
         }
+    }
+
+    /// Same viewport, reporting the page's real device pixel ratio. A ratio
+    /// that is not a positive finite number falls back to the contract's 1.
+    pub fn with_device_pixel_ratio(example: &str, device_pixel_ratio: f64) -> Self {
+        let mut info = Self::new(example);
+        if device_pixel_ratio.is_finite() && device_pixel_ratio > 0.0 {
+            info.device_pixel_ratio = device_pixel_ratio;
+        }
+        info
     }
 
     /// Stable JSON published as `window.__NATIVE_GUI_CAPTURE_INFO__`.
@@ -442,7 +454,10 @@ pub fn start(fallback_example: &str, root_element_id: Option<String>) -> Result<
         .and_then(|window| window.location().search().ok())
         .unwrap_or_default();
     let request = CaptureRequest::resolve(&query, fallback_example);
-    let info = CaptureInfo::new(&request.example);
+    let device_pixel_ratio = web_sys::window()
+        .map(|window| window.device_pixel_ratio())
+        .unwrap_or(1.0);
+    let info = CaptureInfo::with_device_pixel_ratio(&request.example, device_pixel_ratio);
 
     reset_capture_state(&info);
     apply_mode(request.mode);
@@ -669,7 +684,7 @@ fn capture_info_object(info: &CaptureInfo, ready: bool) -> wasm_bindgen::JsValue
     let _ = js_sys::Reflect::set(
         &object,
         &JsValue::from_str("devicePixelRatio"),
-        &JsValue::from_f64(info.device_pixel_ratio as f64),
+        &JsValue::from_f64(info.device_pixel_ratio),
     );
     object.into()
 }
@@ -751,6 +766,19 @@ mod tests {
         assert!(ready.contains("\"width\":1280"));
         assert!(ready.contains("\"height\":800"));
         assert!(ready.contains("\"fontsReady\":true"));
+    }
+
+    #[test]
+    fn capture_info_reports_a_scaled_device_pixel_ratio() {
+        let info = CaptureInfo::with_device_pixel_ratio("gui_widget_button", 1.5);
+        assert_eq!(
+            info.to_json(),
+            "{\"example\":\"gui_widget_button\",\"width\":1280,\"height\":800,\"devicePixelRatio\":1.5}"
+        );
+        let doubled = CaptureInfo::with_device_pixel_ratio("gui_widget_button", 2.0);
+        assert!(doubled.to_json().ends_with("\"devicePixelRatio\":2}"));
+        let bogus = CaptureInfo::with_device_pixel_ratio("gui_widget_button", f64::NAN);
+        assert_eq!(bogus, CaptureInfo::new("gui_widget_button"));
     }
 
     #[test]
