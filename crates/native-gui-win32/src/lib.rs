@@ -19768,6 +19768,20 @@ unsafe fn data_grid_open_editor(
                 )),
             );
 
+            // B-1647: a new EDIT starts in the bitmap System font; give it the
+            // font the grid paints with so the text keeps its size and face
+            // (and DPI) when the editor opens.
+            let grid_font = windows::Win32::UI::WindowsAndMessaging::GetPropW(
+                hwnd,
+                w!("NATIVE_GUI_CONTROL_FONT"),
+            );
+            if !grid_font.0.is_null() {
+                apply_control_font(
+                    edit_hwnd,
+                    windows::Win32::Graphics::Gdi::HFONT(grid_font.0),
+                );
+            }
+
             state.active_editor = Some((r, c, edit_hwnd));
             let _ = SetFocus(Some(edit_hwnd));
         }
@@ -24476,7 +24490,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
         );
     }
 
-    /// B-1641/B-1646: F2 opens the in-place editor on the selected cell, and
+    /// B-1641/B-1646/B-1647: F2 opens the in-place editor on the selected cell
+    /// in the grid's own font, and
     /// finishing it with Enter reports that cell only. The editor's own finish
     /// request (key parameters, or the next focus HWND on focus loss) must not
     /// surface as a cell: models that index rows directly used to panic on it.
@@ -24539,6 +24554,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
             let state = &*grid_state_ptr(grid_hwnd).expect("grid state");
             let (r, c, edit_hwnd) = state.active_editor.expect("F2 opens the editor");
             assert_eq!((r, c), (2, 0), "F2 edits the selected cell");
+            // The editor uses the grid's font, not the bitmap System font.
+            let grid_font = GetPropW(grid_hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
+            assert!(!grid_font.0.is_null(), "the grid has a stored UI font");
+            const WM_GETFONT: u32 = 0x0031;
+            let editor_font = SendMessageW(edit_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+            assert_eq!(editor_font.0 as usize, grid_font.0 as usize, "editor font matches the grid");
             // Enter in the editor posts its finish request to the grid.
             SendMessageW(edit_hwnd, WM_KEYDOWN, Some(WPARAM(VK_RETURN)), Some(LPARAM(0x001C_0001)));
         }
