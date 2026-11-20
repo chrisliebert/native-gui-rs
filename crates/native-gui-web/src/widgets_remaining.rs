@@ -1261,7 +1261,7 @@ fn create_font_dialog_affordance(
     set_attr(&size_input_el, "min", "8");
     set_attr(&size_input_el, "max", "72");
     set_attr(&size_input_el, "step", "1");
-    let initial_size = initial_data.initial.size_pt.max(8.0).min(72.0);
+    let initial_size = initial_data.initial.size_pt.clamp(8.0, 72.0);
     set_attr(&size_input_el, "value", &format!("{:.0}", initial_size));
     set_css(&size_input_el, "background-color", "#ffffff");
     set_css(&size_input_el, "border", "1px solid #d0d7de");
@@ -1363,8 +1363,7 @@ fn create_font_dialog_affordance(
                 .value()
                 .parse::<f32>()
                 .unwrap_or(12.0)
-                .max(8.0)
-                .min(72.0);
+                .clamp(8.0, 72.0);
             let wt = if weight_sel.value() == "700" {
                 FontWeight::Bold
             } else {
@@ -1466,7 +1465,7 @@ pub(crate) fn update_font_dialog_data(
     // Synchronize size input
     if let Ok(Some(el)) = root.query_selector(".ng-font-size-input") {
         if let Ok(input) = el.dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_value(&format!("{:.0}", data.initial.size_pt.max(8.0).min(72.0)));
+            input.set_value(&format!("{:.0}", data.initial.size_pt.clamp(8.0, 72.0)));
         }
     }
 

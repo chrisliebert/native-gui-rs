@@ -727,19 +727,28 @@ mod tests {
 
     #[test]
     fn test_style_validation_rejects_nan_and_negative_dimensions() {
-        let mut style = Style::default();
-        style.flex_grow = -1.0;
+        let mut style = Style {
+            flex_grow: -1.0,
+            ..Style::default()
+        };
         assert_eq!(style.validate(), Err(GuiError::InvalidNumericInput));
 
         style.flex_grow = f32::NAN;
         assert_eq!(style.validate(), Err(GuiError::InvalidNumericInput));
 
-        style = Style::default();
-        style.size.width = Dimension::Length(-10.0);
+        style = Style {
+            size: Size {
+                width: Dimension::Length(-10.0),
+                ..Size::auto()
+            },
+            ..Style::default()
+        };
         assert_eq!(style.validate(), Err(GuiError::InvalidLayoutGeometry));
 
-        style = Style::default();
-        style.aspect_ratio = Some(-2.0);
+        style = Style {
+            aspect_ratio: Some(-2.0),
+            ..Style::default()
+        };
         assert_eq!(style.validate(), Err(GuiError::InvalidNumericInput));
     }
 

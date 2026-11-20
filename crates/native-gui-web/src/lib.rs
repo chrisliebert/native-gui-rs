@@ -1918,7 +1918,7 @@ impl Backend for WebBackend {
                 // Default LabelWrap::None must not wrap into the next row
                 // (B-1564). `pre` keeps explicit line breaks (B-1548) without
                 // wrapping long lines. Wrapping modes add .ng-label-wrap.
-                let _ = el.set_attribute("style", &label_white_space_style(spec.label_wrap));
+                let _ = el.set_attribute("style", label_white_space_style(spec.label_wrap));
                 if spec.label_wrap.is_wrapping() {
                     el.set_class_name("ng-label ng-label-wrap");
                 }
@@ -3202,7 +3202,7 @@ impl Backend for WebBackend {
                             .cloned()
                             .unwrap_or_default();
                         widgets_remaining::populate_rich_text_dom(
-                            &doc, &el, text, &runs, &images,
+                            &doc, el, text, &runs, &images,
                         )?;
                     } else {
                         el.set_text_content(Some(text));
