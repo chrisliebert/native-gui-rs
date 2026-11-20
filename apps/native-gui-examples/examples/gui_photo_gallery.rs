@@ -173,28 +173,25 @@ fn main() {
                     .and_then(|spec| spec.size)
                     .filter(|(width, height)| *width > 0 && *height > 0)
             };
-            if let (Some((split_width, split_height)), Some((grid_width, height))) =
+            if let (Some((split_width, split_height)), Some((_, height))) =
                 (computed(ui, split_pane), computed(ui, grid))
             {
                 // The native SplitPane owns its child allocation. The shared
-                // flex tree cannot observe a user's divider drag, so use the
-                // split position reported by the backend to size the tiles.
-                // Prefer the grid's own laid-out width and the inspector's
-                // share when either is narrower than the requested ratio:
-                // otherwise tiles are sized past the visible column and the
-                // last tile is clipped (M4).
-                let ratio_width = ((split_width as u32 * u32::from(split_ratio)) / 100).max(1);
+                // flex tree cannot observe a user's divider drag, so size
+                // tiles to the visible first pane: the authored split ratio
+                // capped by the inspector's laid-out share (M4). Do not cap
+                // against the grid's current content width; that ratcheted
+                // the fit down to two narrow columns and left the pane empty.
                 let inspector_share = computed(ui, inspector)
                     .map(|(width, _)| width)
-                    .filter(|w| *w > 0);
-                let pane_width = inspector_share
-                    .map(|inspector_width| (split_width - inspector_width - 1).max(1) as u32)
-                    .unwrap_or(ratio_width);
-                let mut width = ratio_width.min(pane_width);
-                if grid_width > 0 {
-                    width = width.min(grid_width as u32);
-                }
-                let width = width.max(1);
+                    .filter(|w| *w > 0)
+                    .map(|width| width as u32);
+                let width = photo_gallery::layout::first_pane_width(
+                    split_width as u32,
+                    split_ratio,
+                    inspector_share,
+                    8,
+                );
                 let fit = photo_gallery::layout::fit_tile_grid(
                     (width, height as u32),
                     shell::TILE_SIZE,
