@@ -412,12 +412,28 @@ def half_up(v: float, places: int) -> float:
 
 
 def short_host(host: dict) -> str:
-    """One short line: CPU, OS edition and build, run date."""
+    """One spec line read from the run's JSON: CPU, RAM, GPU, OS drive, Windows
+    build, Rust version and run date (B-1645: every chart carries all of them)."""
     cpu = host["cpu"].replace("(R)", "").replace("(TM)", "").replace("12th Gen ", "")
     cpu = cpu.split(" - ")[0] + (" " + cpu.split(" - ")[1] if " - " in cpu else "")
     cpu = " ".join(cpu.replace("Intel Core", "Core").split())
     os_name = host["os"].removeprefix("Microsoft ")
-    return f"{cpu} · {os_name} {host['os_display_version']} (build {host['os_build']}) · {round(host['ram_bytes'] / 1024**3)} GB · run {host['run_date']}"
+    parts = [cpu]
+    ram = f"{round(host['ram_bytes'] / 1024**3)} GB"
+    if host.get("ram_type") and host.get("ram_mts"):
+        ram += f" {host['ram_type']}-{host['ram_mts']}"
+    parts.append(ram)
+    if host.get("gpu"):
+        parts.append(host["gpu"].replace("NVIDIA ", "").replace("(R)", "").replace("(TM)", "").replace("Qualcomm ", ""))
+    disk = host.get("os_disk")
+    if disk:
+        parts.append(disk["model"].removeprefix("NVMe ") + (" NVMe" if disk.get("bus") == "NVMe" else ""))
+    parts.append(f"{os_name} {host['os_display_version']} build {host['os_build']}")
+    rustc = (host.get("rustc") or "").split()
+    if len(rustc) > 1:
+        parts.append(f"Rust {rustc[1]}")
+    parts.append(f"run {host['run_date']}")
+    return " · ".join(parts)
 
 
 def combined_svg(height: int, title: str, desc: str, body: list[str]) -> str:
@@ -437,7 +453,7 @@ def combined_svg(height: int, title: str, desc: str, body: list[str]) -> str:
     )
 
 
-def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, legend_extra=None):
+def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, legend_extra=None, footer_line=None):
     """groups: (label, x64 value|None, arm64 value|None, kind, (x64 colour, arm64 colour)).
 
     kind is "native", "other" or "web"; native rows get bold blue labels.
@@ -491,7 +507,7 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
         mine = [f for f in files if ("arm64" in f) == (lab == "ARM64")]
         body.append(text(20, y, f"{lab} data: docs/benchmarks/{', '.join(mine)}", 10.5, None, MUTED))
         y += 14
-    body.append(text(20, y, "Measured by scripts/benchmarks/run_comparison.ps1, one run per machine. Release builds, bare windows.", 10.5, None, MUTED))
+    body.append(text(20, y, footer_line or "Measured by scripts/benchmarks/run_comparison.ps1, one run per machine. Release builds, bare windows.", 10.5, None, MUTED))
     return body, y + 14
 
 
@@ -505,6 +521,14 @@ def build_combined() -> dict[str, str]:
     hosts = [("x64", short_host(xn["host"])), ("ARM64", short_host(an["host"]))]
     runs, warm = xn["ttw"]["runs"], xn["ttw"].get("warmup_runs")
     assert (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")), "x64 and ARM64 runs used different launch counts"
+    foot = (f"Measured by scripts/benchmarks/run_comparison.ps1, one run per machine: {runs} launches per framework after "
+            f"{warm} warm-ups, round-robin. Release builds, bare windows.")
+    # Frameworks that could not be built or run on a machine say so on the chart.
+    missing = []
+    for lab, rows_ in (("x64", x_rows), ("ARM64", a_rows)):
+        for r in rows_:
+            if r.get("status", "measured") != "measured":
+                missing.append(f"{r['name']} on {lab}: {r['status']}" + (" (see comparison" + ("-arm64" if lab == "ARM64" else "") + ".md)" if r.get("build_error") else ""))
 
     def measured(rows, web):
         out = [r for r in ordered(rows) if r.get("status", "measured") == "measured" and r.get("ttw")]
@@ -557,8 +581,8 @@ def build_combined() -> dict[str, str]:
         "Time to first window", f"median of {runs} launches after {warm} warm-ups · lower is better",
         groups, "ms", ms,
         [f"Process start to the app's first visible window. {web_names} show an empty window first;",
-         "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md."],
-        sources, hosts)
+         "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md.", *missing],
+        sources, hosts, footer_line=foot)
     charts["comparison-time-to-first-window.svg"] = combined_svg(h, "Time to first window, x64 and ARM64", desc_of(groups, ms), body)
 
     # 2. Working set of the app's own process.
@@ -572,7 +596,7 @@ def build_combined() -> dict[str, str]:
         groups, "MiB", mib,
         ["Whole-process working set of the launched exe. Child processes are left out here;",
          "the memory chart adds them where the harness measured them."],
-        sources, hosts)
+        sources, hosts, footer_line=foot)
     charts["comparison-working-set.svg"] = combined_svg(h, "Working set, x64 and ARM64", desc_of(groups, mib), body)
 
     # 3. Release executable size. Rows with a packaged runtime ("exe_bytes"
@@ -589,7 +613,7 @@ def build_combined() -> dict[str, str]:
                        g(lambda q: q["size"] / MIB, xr), g(lambda q: q["size"] / MIB, ar), kind_of(r), colors_of(r)))
     body, h = grouped_chart("Release executable size", "bare-window app, release build · lower is better", groups, "MiB", mib,
                             ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale],
-                            sources, hosts)
+                            sources, hosts, footer_line=foot)
     charts["comparison-binary-size.svg"] = combined_svg(h, "Release executable size, x64 and ARM64", desc_of(groups, mib), body)
 
     # 4. Memory including child processes.
@@ -614,7 +638,7 @@ def build_combined() -> dict[str, str]:
         notes.append(f"{who}'s {rt} processes were not measured, so its real total is higher than shown.")
     body, h = grouped_chart(
         "Memory", "working set of the whole process tree, 3 s after the window shows · lower is better",
-        groups, "MiB", mib, notes, sources, hosts)
+        groups, "MiB", mib, notes, sources, hosts, footer_line=foot)
     charts["comparison-memory.svg"] = combined_svg(h, "Memory including child processes, x64 and ARM64", desc_of(groups, mib), body)
     return charts
 

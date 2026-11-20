@@ -127,15 +127,16 @@ function Invoke-CargoBuild {
     # used if it is installed.
     param([string[]]$BuildArgs, [switch]$ClearWorkspaceRustflags)
     $saved = @{}
-    foreach ($name in 'CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS', 'CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS', 'PATH') {
+    foreach ($name in 'RUSTFLAGS', 'PATH') {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
     try {
         if ($ClearWorkspaceRustflags) {
+            # RUSTFLAGS replaces target.<triple>.rustflags from config files
+            # (CARGO_TARGET_*_RUSTFLAGS would be appended to them instead).
             # An empty value would delete the variable in PowerShell, so the
             # override is a no-op linker flag (link.exe already gets /NOLOGO).
-            $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-Clink-arg=/NOLOGO'
-            $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-Clink-arg=/NOLOGO'
+            $env:RUSTFLAGS = '-Clink-arg=/NOLOGO'
             $osArch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
             if ($osArch -eq 'ARM64' -and -not (Get-Command clang -ErrorAction SilentlyContinue)) {
                 $vsClang = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter clang.exe -ErrorAction SilentlyContinue |
