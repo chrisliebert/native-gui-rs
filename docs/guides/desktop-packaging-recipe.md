@@ -107,7 +107,7 @@ my-app/
 
 ### 1.1 Embedding Manifests and Icons via `winres`
 
-On Windows, executables must declare Per-Monitor V2 DPI awareness, Common Controls version 6 (to enable visual styles), and UAC execution level `asInvoker` via a compiled PE resource.
+On Windows, a shipped executable should declare Per-Monitor V2 DPI awareness, Common Controls version 6 (visual styles), and UAC execution level `asInvoker` in a compiled PE resource. `native-gui` sets the first two up at runtime when the manifest is missing (see the note below), but the manifest is still the best place for them: it also covers the UAC level, version info and icon, and it applies before any code runs.
 
 Add `winres` under `[target.'cfg(windows)'.build-dependencies]` in `Cargo.toml`:
 
@@ -181,8 +181,10 @@ fn main() {
 }
 ```
 
-> [!IMPORTANT]
-> While `native-gui` calls `SetProcessDpiAwarenessContext` programmatically at runtime, Windows kernel loader initializes visual styles (ComCtl32 v6) **before** your application's `main()` runs. The embedded manifest is required for controls to use modern Windows themes rather than pre-XP styles.
+> [!NOTE]
+> **What you get without a manifest.** `Win32Backend::new` checks which `comctl32.dll` the current activation context resolves. If it is the classic 5.82 DLL (no manifest, or a manifest without the Common-Controls dependency), the backend creates an activation context that names only Common Controls 6.0 and activates it on that thread, the same way Windows Forms' `EnableVisualStyles` does. Controls then draw with modern visual styles, and the v6-only APIs the backend uses (button image lists) work. The backend also resolves its own comctl32 calls from that v6 DLL instead of importing them, and calls `SetProcessDpiAwarenessContext` for Per-Monitor V2. None of this depends on the linker. It has been checked on MSVC x64 and ARM64 builds; GNU targets run the same code.
+>
+> **What you can override.** If your exe manifest already selects Common Controls 6.0, as the one above does, the backend detects it and changes nothing, so there is no duplicate manifest or conflict. Your manifest also stays in charge of everything else: DPI mode, UAC level, `supportedOS`, long-path awareness. The runtime fallback only applies to threads that create a `Win32Backend`, so other libraries in your process that load comctl32 earlier, or that statically import v6-only functions such as `TaskDialogIndirect`, still need the manifest. `scripts/check_downstream_comctl6.ps1` builds a manifest-less app outside the repository and fails if any of its controls is on the classic DLL.
 
 ---
 
@@ -900,7 +902,7 @@ jobs:
 
 | Symptom | Root Cause | Remedy |
 |---|---|---|
-| **Buttons look like Windows 95 / flat gray** | Missing Common Controls v6 manifest | Embed `app.manifest` specifying `Microsoft.Windows.Common-Controls` version `6.0.0.0` via `winres` in `build.rs`. |
+| **Buttons look like Windows 95 / flat gray** | Common Controls v6 not active on the thread that creates the controls (the backend activates it itself in `Win32Backend::new`, so check controls created on another thread or before the backend) | Embed `app.manifest` specifying `Microsoft.Windows.Common-Controls` version `6.0.0.0` via `winres` in `build.rs`, and run `scripts/check_downstream_comctl6.ps1` to confirm a manifest-less build gets v6. |
 | **Window text is blurry on 4K display** | Missing High-DPI declaration in manifest | Ensure manifest specifies `<dpiAware>true/pm</dpiAware>` and `<dpiAwareness>PerMonitorV2</dpiAwareness>`. |
 | **Linux binary fails: `cannot open shared object file: libgtk-4.so.1`** | Target machine lacks GTK 4 shared libraries | Distribute as Flatpak using `org.gnome.Platform` runtime, or bundle GTK 4 libraries with AppImage. |
 | **macOS alerts: "MyApp is damaged and cannot be opened"** | App quarantine flag set; binary not notarized | Sign with Developer ID and run `xcrun notarytool submit --wait`. For local debugging: `xattr -d com.apple.quarantine MyApp.app`. |

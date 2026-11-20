@@ -10,6 +10,10 @@ The format is based on Keep a Changelog.
 - `gtk-backend` no longer enables `e2e` (and through it the Mock backend). A crate that uses `native_gui::e2e` or Mock types with only `gtk-backend` must add `e2e` (or `mock`) explicitly. `tui-backend` is unchanged.
 - `Routes::on(id, msg)` now fires only for user actions, as defined by the new `UiEvent::is_action()`. Actions are clicks, activation, Enter, toggles, selection, value and date changes, and tool, link and menu acceptance. It no longer fires for focus, key, pointer or text-edit notifications, so a focused Quit button no longer quits and one click gives one message. Use the new `Routes::on_any` for the old every-event behaviour.
 
+### Fixed
+
+- Win32: apps that depend on `native-gui` without embedding a Common Controls v6 manifest now get modern themed controls instead of the classic Windows 95 look. `Win32Backend::new` activates Common Controls 6.0 on its thread when the exe does not, and the backend's own comctl32 calls use that DLL. Apps with their own v6 manifest are unchanged. `scripts/check_downstream_comctl6.ps1` checks a manifest-less build (B-1580).
+
 ### Added (dogfood improvements)
 
 - TUI picker standard platform affordances (RFC CAP-029 / `B-1517`): implemented 16-color ANSI block selector grid `[■]` for `ColorDialog` and terminal typographic text attribute toggles `[Bold/Italic/Underline/Dim/Reverse]` for `FontDialog` in `crates/native-gui-tui`; recaptured `docs/screenshots/tui/widgets/gui_widget_color_dialog.png` and `gui_widget_font_dialog.png` with re-blessed TUI baseline.
