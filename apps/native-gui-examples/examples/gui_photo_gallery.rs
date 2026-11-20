@@ -942,7 +942,8 @@ fn main() {
     let page_label = ui
         .create(WidgetKind::Label, Some("Page 1 / 1"))
         .expect("create page label");
-    ui.set_size(page_label, 90, 24).expect("page label size");
+    ui.set_size(page_label, 120, 24).expect("page label size");
+    ui.set_min_size(page_label, 120, 24).expect("page label min");
     let search = ui
         .create(WidgetKind::TextInput, None)
         .expect("create search");
