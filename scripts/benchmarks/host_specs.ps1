@@ -189,6 +189,10 @@ function Invoke-CargoBuild {
             # with "TaskDialogIndirect ... entry point not found".
             Remove-Item Env:RUSTFLAGS, Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
         }
+        # Cargo writes progress to stderr; under $ErrorActionPreference =
+        # 'Stop' Windows PowerShell 5.1 would turn that into a terminating
+        # error, so collect it as plain text here.
+        $ErrorActionPreference = 'Continue'
         return @(& cargo @BuildArgs 2>&1 | ForEach-Object { "$_" })
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
