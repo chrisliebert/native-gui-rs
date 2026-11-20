@@ -194,11 +194,14 @@ mod standalone_stubs {
 /// `WidgetKind` fails to compile until its default has been chosen.
 pub fn default_focusable(kind: WidgetKind) -> bool {
     match kind {
-        WidgetKind::Window | WidgetKind::Container | WidgetKind::Label | WidgetKind::Toolbar => {
-            false
-        }
+        WidgetKind::Window
+        | WidgetKind::Container
+        | WidgetKind::Label
+        | WidgetKind::Toolbar => false,
         #[cfg(feature = "widgets-containers")]
-        WidgetKind::Separator | WidgetKind::GroupBox | WidgetKind::SplitPane => false,
+        WidgetKind::Separator
+        | WidgetKind::GroupBox
+        | WidgetKind::SplitPane => false,
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => false,
         #[cfg(feature = "widgets-canvas")]
@@ -218,7 +221,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::FontDialog
         | WidgetKind::Calendar => true,
         #[cfg(feature = "widgets-containers")]
-        WidgetKind::Tabs | WidgetKind::AlertDialog => true,
+        WidgetKind::Tabs
+        | WidgetKind::AlertDialog => true,
         #[cfg(feature = "widgets-data")]
         WidgetKind::ListView
         | WidgetKind::TreeView

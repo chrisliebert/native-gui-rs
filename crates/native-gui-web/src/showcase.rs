@@ -1009,10 +1009,7 @@ mod tests {
         // menus to the backend so the bar can be rendered.
         let (ui, scene) = build("gui_menu_example");
         let submenus = ui.backend().menu_submenu_slots.len();
-        assert!(
-            submenus >= 2,
-            "Help and File menus expected, got {submenus}"
-        );
+        assert!(submenus >= 2, "Help and File menus expected, got {submenus}");
         let window = ui.widget(scene.window).expect("window");
         assert_eq!(window.size, Some((540, 320)));
     }

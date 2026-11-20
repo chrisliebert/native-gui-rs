@@ -1046,7 +1046,10 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 Operation::Click => spec.kind == WidgetKind::Button,
                 Operation::Text => {
                     #[cfg(feature = "widgets-text")]
-                    let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                    let is_text = matches!(
+                        spec.kind,
+                        WidgetKind::TextInput | WidgetKind::TextArea
+                    );
                     #[cfg(not(feature = "widgets-text"))]
                     let is_text = false;
                     matches!(
@@ -1505,12 +1508,14 @@ impl<B: E2eBackend, H> Driver<B, H> {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (420, 240),
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
-                (420, 240)
-            }
+            WidgetKind::FileChooserDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog => (420, 240),
             WidgetKind::Container => (320, 200),
             #[cfg(feature = "widgets-containers")]
-            WidgetKind::GroupBox | WidgetKind::SplitPane | WidgetKind::Tabs => (320, 200),
+            WidgetKind::GroupBox
+            | WidgetKind::SplitPane
+            | WidgetKind::Tabs => (320, 200),
             WidgetKind::Button => (100, 32),
             #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => (100, 32),

@@ -257,7 +257,8 @@ impl DialogHandle {
                 }
             }
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog | WidgetKind::Window => {
+            WidgetKind::FileChooserDialog |
+            WidgetKind::Window => {
                 // Look for positive confirmation buttons
                 let confirm_labels = [
                     "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
