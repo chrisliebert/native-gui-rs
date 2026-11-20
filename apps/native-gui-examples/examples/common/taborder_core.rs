@@ -62,10 +62,7 @@ pub struct TabOrderDemo {
 impl TabOrderDemo {
     /// Builds the demo form on `ui` and returns its state.
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
-        let window = ui.create(
-            WidgetKind::Window,
-            Some("Tab order — focus traversal (CAP-002)"),
-        )?;
+        let window = ui.create(WidgetKind::Window, Some("Tab order — focus traversal"))?;
         ui.set_size(window, 780, 580)?;
 
         let root = ui.create(WidgetKind::Container, None)?;

@@ -17,7 +17,8 @@ pub fn abbreviate_user_path(path: &Path) -> String {
 
 /// Testable form of [`abbreviate_user_path`]: `env` supplies the same
 /// variables the process environment would (`HOME`, `USERPROFILE`,
-/// `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `TMPDIR`).
+/// `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `TMPDIR`, `XDG_DATA_HOME`,
+/// `XDG_CONFIG_HOME`).
 pub fn abbreviate_user_path_with<F>(path: &Path, mut env: F) -> String
 where
     F: FnMut(&str) -> Option<OsString>,
@@ -33,6 +34,8 @@ where
         ("LOCALAPPDATA", "%LOCALAPPDATA%", '\\'),
         ("USERPROFILE", "%USERPROFILE%", '\\'),
         ("HOME", "~", '/'),
+        ("XDG_DATA_HOME", "~/.local/share", '/'),
+        ("XDG_CONFIG_HOME", "~/.config", '/'),
     ];
     for (var, prefix, sep) in MAP {
         let Some(root) = env(var) else {
@@ -132,6 +135,24 @@ mod tests {
             abbreviate(
                 "/home/chris/.local/share/native-gui/preferences.json",
                 &[("HOME", "/home/chris")],
+            ),
+            "~/.local/share/native-gui/preferences.json"
+        );
+    }
+
+    #[test]
+    fn linux_xdg_data_home_reads_as_local_share() {
+        assert_eq!(
+            abbreviate(
+                "/tmp/native-gui-linux-capture.Nj8CLLpu/data/native-gui/preferences.json",
+                &[
+                    ("HOME", "/tmp/native-gui-linux-capture.Nj8CLLpu/home"),
+                    (
+                        "XDG_DATA_HOME",
+                        "/tmp/native-gui-linux-capture.Nj8CLLpu/data"
+                    ),
+                    ("TMPDIR", "/tmp"),
+                ],
             ),
             "~/.local/share/native-gui/preferences.json"
         );
