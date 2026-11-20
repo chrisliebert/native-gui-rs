@@ -4288,9 +4288,14 @@ unsafe extern "system" fn window_proc(
                 }
             }
             if msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC {
-                let mut class_name = [0u16; 16];
+                // "msctls_trackbar32" is 17 characters; a 16-WCHAR buffer
+                // truncated it to "msctls_trackbar" and the parent fell
+                // through to DefWindowProc's COLOR_BTNFACE brush, which is
+                // the grey band behind the channel (W13 / B-1589).
+                let mut class_name = [0u16; 64];
                 let class_len = GetClassNameW(child, &mut class_name).max(0);
-                let class_name = String::from_utf16_lossy(&class_name[..class_len as usize]);
+                let class_len = (class_len as usize).min(class_name.len());
+                let class_name = String::from_utf16_lossy(&class_name[..class_len]);
                 let transparent_background = if class_name.eq_ignore_ascii_case("static")
                     || class_name.eq_ignore_ascii_case("msctls_trackbar32")
                 {
@@ -14710,70 +14715,20 @@ unsafe fn paint_colored_cube(hdc: HDC, width: i32, height: i32) {
         let width = width.max(1) as f64;
         let height = height.max(1) as f64;
 
-        let vertices = [
-            [-1.0, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ];
-
-        let yaw = 0.65_f64;
-        let pitch = -0.45_f64;
-        let (sy, cy) = yaw.sin_cos();
-        let (sx, cx) = pitch.sin_cos();
-
-        let transformed: Vec<[f64; 3]> = vertices
-            .iter()
-            .map(|v| {
-                let x1 = v[0] * cy + v[2] * sy;
-                let z1 = -v[0] * sy + v[2] * cy;
-                let y2 = v[1] * cx - z1 * sx;
-                let z2 = v[1] * sx + z1 * cx;
-                [x1, y2, z2]
-            })
-            .collect();
-
-        let projected: Vec<POINT> = transformed
-            .iter()
-            .map(|v| {
-                let depth = v[2] + 4.0;
-                let scale = (width.min(height) * 0.28) / depth;
-                POINT {
-                    x: (width * 0.5 + v[0] * scale) as i32,
-                    y: (height * 0.52 - v[1] * scale) as i32,
-                }
-            })
-            .collect();
-
-        let mut faces = vec![
-            ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
-            ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
-            ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
-            ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
-            ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
-            ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
-        ];
-
-        faces.sort_by(|(a, _), (b, _)| {
-            let az = a.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
-            let bz = b.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
-            az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
-        });
-
-        for (face, (r, g, b)) in faces {
+        // Shared far-to-near painter (B-1622): larger z is farther, so the
+        // top face stays in front of the floor. Keep this path on
+        // `native_gui_core::project_demo_cube` so Win32, GTK, and Web match.
+        for face in native_gui_core::project_demo_cube(width, height) {
+            let (r, g, b) = face.color;
             let color = (r as u32) | ((g as u32) << 8) | ((b as u32) << 16);
             let brush = CreateSolidBrush(COLORREF(color));
             let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
 
             let points = [
-                projected[face[0]],
-                projected[face[1]],
-                projected[face[2]],
-                projected[face[3]],
+                POINT { x: face.points[0][0] as i32, y: face.points[0][1] as i32 },
+                POINT { x: face.points[1][0] as i32, y: face.points[1][1] as i32 },
+                POINT { x: face.points[2][0] as i32, y: face.points[2][1] as i32 },
+                POINT { x: face.points[3][0] as i32, y: face.points[3][1] as i32 },
             ];
             let _ = Polygon(hdc, &points);
 
@@ -18489,6 +18444,36 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
+
+/// After a single-line edit is resized, `ES_AUTOHSCROLL` can leave the
+/// viewport on the tail of a long string (the file manager path field).
+/// Re-apply the text at the final width and put the caret at column 0 so
+/// the start stays visible (B-1623). Unfocused edits ignore `EM_SCROLLCARET`,
+/// so this goes through `SetWindowTextW` + `EM_SETSEL`. Focused edits keep
+/// their caret, which `EM_SCROLLCARET` can already follow.
+#[cfg(feature = "widgets-text")]
+unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
+    const EM_SETSEL: u32 = 0x00B1;
+    // SAFETY: hwnd is the live edit being resized on the UI thread; the text buffer is owned for the synchronous SetWindowTextW/EM_SETSEL calls.
+    unsafe {
+        if (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (ES_MULTILINE as u32) != 0 {
+            return;
+        }
+        if GetFocus() == hwnd {
+            return;
+        }
+        let text = window_text(hwnd);
+        let text_w = to_wide(&text);
+        let _ = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()));
+        let _ = SendMessageW(
+            hwnd,
+            EM_SETSEL,
+            Some(WPARAM(0)),
+            Some(LPARAM(0)),
+        );
+    }
+}
+
 /// Single-line EDIT controls draw their text at the top of the box, so a
 /// field taller than its font (the 32 px rows in gui_batch_renamer and
 /// gui_form_validation) showed the text hugging the top border while the
@@ -18683,6 +18668,12 @@ unsafe extern "system" fn edit_subclass_proc(
     unsafe {
         const WM_KEYDOWN: u32 = 0x0100;
         if let Some(result) = center_single_line_edit(hwnd, msg, wparam, lparam) {
+            return result;
+        }
+        const WM_SIZE: u32 = 0x0005;
+        if msg == WM_SIZE {
+            let result = call_original_edit_proc(hwnd, msg, wparam, lparam);
+            resync_unfocused_single_line_edit(hwnd);
             return result;
         }
         if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
@@ -28168,9 +28159,125 @@ use windows::Win32::UI::WindowsAndMessaging::{
             let red = (pixel.0 & 0xFF) as u8;
             let green = ((pixel.0 >> 8) & 0xFF) as u8;
             let blue = ((pixel.0 >> 16) & 0xFF) as u8;
+
             assert!(
                 !(red > 240 && green > 240 && blue > 240),
                 "a repaint erased the demo cube (centre pixel {red},{green},{blue})"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// W13 / B-1589: `WM_CTLCOLORSTATIC` for a trackbar must answer with the
+    /// window (COLOR_WINDOW) background, not the default COLOR_BTNFACE grey
+    /// band. The class-name buffer must be long enough for
+    /// `msctls_trackbar32`.
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn slider_ctlcolorstatic_uses_window_background() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetBkColor, GetSysColor, GetSysColorBrush, ReleaseDC};
+
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+        const COLOR_WINDOW: i32 = 5;
+        const COLOR_BTNFACE: i32 = 15;
+
+        let backend = Win32Backend::new("NativeGuiSliderCtlColorSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Slider widget example"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let slider = ui
+            .create(WidgetKind::Slider, Some("Value"))
+            .expect("slider");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, slider).expect("attach slider");
+        ui.set_flex_grow(container, 1.0).expect("flex");
+        ui.set_size(window, 400, 160).expect("size");
+        ui.show(window).expect("show");
+
+        let slider_hwnd = ui.backend().widgets.get(&slider).expect("slider").hwnd;
+        // SAFETY: The slider and its parent are live HWNDs on the UI thread; GetDC/ReleaseDC are paired and the CTLCOLOR message is answered synchronously.
+        unsafe {
+            let parent = GetParent(slider_hwnd).unwrap_or_default();
+            assert!(!parent.0.is_null(), "slider has a parent container");
+            let mut class_name = [0u16; 64];
+            let class_len = GetClassNameW(slider_hwnd, &mut class_name).max(0) as usize;
+            let class_name = String::from_utf16_lossy(&class_name[..class_len.min(64)]);
+            assert_eq!(
+                class_name.to_ascii_lowercase(),
+                "msctls_trackbar32",
+                "the CTLCOLOR class check must see the full trackbar class name"
+            );
+
+            let hdc = GetDC(Some(parent));
+            let answer = SendMessageW(
+                parent,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(slider_hwnd.0 as isize)),
+            );
+            let background = GetBkColor(hdc);
+            let _ = ReleaseDC(Some(parent), hdc);
+
+            let window_color = COLORREF(GetSysColor(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(
+                COLOR_WINDOW,
+            )));
+            let btnface = GetSysColorBrush(windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(
+                COLOR_BTNFACE,
+            ));
+            assert_ne!(
+                answer.0, btnface.0 as isize,
+                "trackbar CTLCOLOR must not fall through to COLOR_BTNFACE"
+            );
+            assert_eq!(
+                background, window_color,
+                "trackbar DC background must match COLOR_WINDOW, got {background:?}"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// B-1623: shrinking an unfocused single-line edit with a long string
+    /// must keep the start of the text in view, not the tail.
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn single_line_edit_shows_start_after_shrink() {
+        let _guard = native_test_guard();
+        const EM_POSFROMCHAR: u32 = 0x00D4;
+
+        let backend = Win32Backend::new("NativeGuiEditScrollSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Path field"))
+            .expect("window");
+        let input = ui
+            .create(
+                WidgetKind::TextInput,
+                Some(r"C:\Users\Public\sample-home"),
+            )
+            .expect("input");
+        ui.attach(window, input).expect("attach");
+        ui.set_size(window, 400, 120).expect("window size");
+        ui.set_size(input, 80, 32).expect("narrow field");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+        // SAFETY: The edit is a live single-line HWND on the UI thread; EM_POSFROMCHAR returns a packed client point and takes no pointers.
+        unsafe {
+            let pos = SendMessageW(
+                hwnd,
+                EM_POSFROMCHAR,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            );
+            let x = (pos.0 as u32 & 0xFFFF) as i16;
+            assert!(
+                x >= 0,
+                "character 0 must stay in view after the field shrinks, got x={x}"
             );
         }
 
