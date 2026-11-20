@@ -2501,9 +2501,19 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_gap(right, 10)?;
     let toolbar = row(ui, right)?;
     ui.set_container_gap(toolbar, 8)?;
-    for label in ["Scan folder", "Refresh", "Slideshow"] {
+    // "Open Folder…" is the live example's label. The TUI 80x24 pane cannot
+    // fit three long captions beside the inspector, so that lane uses short
+    // whole words; other lanes get the full label at a width that does not
+    // mid-word-cut it (macOS was clipping it to "Open Fold…").
+    let buttons: &[(&str, i32)] = if lane_name(ui) == "TUI" {
+        &[("Open", 48), ("Refresh", 72), ("Show", 48)]
+    } else {
+        &[("Open Folder…", 180), ("Refresh", 120), ("Slideshow", 120)]
+    };
+    for (label, width) in buttons {
         let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
-        ui.set_size(button, 120, 36)?;
+        ui.set_size(button, *width, 36)?;
+        ui.set_min_size(button, *width, 36)?;
     }
     let controls = row(ui, right)?;
     ui.set_container_gap(controls, 8)?;
@@ -2715,6 +2725,7 @@ fn sqlite_sql_chrome<B: Backend>(
     ui: &mut Ui<B>,
     right: WidgetId,
     query_min_width: i32,
+    show_page_bar: bool,
 ) -> GuiResult<()> {
     let compact = sqlite_is_tui(ui);
     child(
@@ -2729,7 +2740,7 @@ fn sqlite_sql_chrome<B: Backend>(
     )?;
     let query = text_area(ui, right, Some("SELECT * FROM users;"))?;
     let _ = ui.set_monospace(query, true);
-    ui.set_min_size(query, if compact { 160 } else { query_min_width }, if compact { 32 } else { 70 })?;
+    ui.set_min_size(query, if compact { 160 } else { query_min_width }, if compact { 16 } else { 70 })?;
 
     if compact {
         // Two buttons per row, plus a lone IDs / page-label row, so a
@@ -2750,23 +2761,28 @@ fn sqlite_sql_chrome<B: Backend>(
         ui.set_container_gap(ids_bar, 6)?;
         let ids = child(ui, ids_bar, WidgetKind::Button, Some("IDs"))?;
         ui.set_size(ids, 40, 16)?;
-        let page_bar = row(ui, right)?;
-        ui.set_container_gap(page_bar, 6)?;
-        for (label, width) in [("First", 56), ("Prev", 48)] {
-            let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
-            ui.set_size(button, width, 16)?;
+        // The ER view's 80x24 pane cannot also fit First/Prev/page/Next/Last
+        // without burying the result rows under the chrome; hide the page
+        // bar there so at least a couple of data rows stay visible.
+        if show_page_bar {
+            let page_bar = row(ui, right)?;
+            ui.set_container_gap(page_bar, 6)?;
+            for (label, width) in [("First", 56), ("Prev", 48)] {
+                let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
+                ui.set_size(button, width, 16)?;
+            }
+            let page_lbl = row(ui, right)?;
+            child(ui, page_lbl, WidgetKind::Label, Some("1/3 (24)"))?;
+            let page_bar2 = row(ui, right)?;
+            ui.set_container_gap(page_bar2, 6)?;
+            for (label, width) in [("Next", 48), ("Last", 48)] {
+                let button = child(ui, page_bar2, WidgetKind::Button, Some(label))?;
+                ui.set_size(button, width, 16)?;
+            }
+            let size_bar = row(ui, right)?;
+            let size = child(ui, size_bar, WidgetKind::Button, Some("10"))?;
+            ui.set_size(size, 32, 16)?;
         }
-        let page_lbl = row(ui, right)?;
-        child(ui, page_lbl, WidgetKind::Label, Some("1/3 (24)"))?;
-        let page_bar2 = row(ui, right)?;
-        ui.set_container_gap(page_bar2, 6)?;
-        for (label, width) in [("Next", 48), ("Last", 48)] {
-            let button = child(ui, page_bar2, WidgetKind::Button, Some(label))?;
-            ui.set_size(button, width, 16)?;
-        }
-        let size_bar = row(ui, right)?;
-        let size = child(ui, size_bar, WidgetKind::Button, Some("10"))?;
-        ui.set_size(size, 32, 16)?;
     } else {
         let query_bar = row(ui, right)?;
         ui.set_container_gap(query_bar, 6)?;
@@ -2891,7 +2907,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(right, 640, 0)?;
     ui.set_flex_grow(right, 0.72)?;
     ui.set_container_gap(right, 6)?;
-    sqlite_sql_chrome(ui, right, 520)?;
+    sqlite_sql_chrome(ui, right, 520, true)?;
     #[cfg(feature = "widgets-data")]
     {
         let grid = child(ui, right, WidgetKind::DataGrid, None)?;
@@ -3239,11 +3255,11 @@ fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(right, if sqlite_is_tui(ui) { 168 } else { 480 }, 0)?;
     ui.set_flex_grow(right, 0.45)?;
     ui.set_container_gap(right, 6)?;
-    sqlite_sql_chrome(ui, right, 480)?;
+    sqlite_sql_chrome(ui, right, 480, !sqlite_is_tui(ui))?;
     #[cfg(feature = "widgets-data")]
     {
         let grid = child(ui, right, WidgetKind::DataGrid, None)?;
-        ui.set_min_size(grid, if sqlite_is_tui(ui) { 168 } else { 480 }, 300)?;
+        ui.set_min_size(grid, if sqlite_is_tui(ui) { 168 } else { 480 }, if sqlite_is_tui(ui) { 104 } else { 300 })?;
         ui.set_flex_grow(grid, 1.0)?;
         let rows: Vec<Vec<String>> = [
             ["id", "username", "email", "role", "avatar", "created_at"],
@@ -4047,8 +4063,9 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let footer = row(ui, root)?;
     ui.set_container_gap(footer, 8)?;
     let time = text_input(ui, footer, Some("09:30"))?;
-    ui.set_size(time, 120, 28)?;
-    ui.set_min_size(time, 80, 28)?;
+    ui.set_size(time, 160, 28)?;
+    ui.set_min_size(time, 160, 28)?;
+    let _ = ui.set_placeholder_text(time, "HH:MM or all day");
     let status = child(ui, footer, WidgetKind::Label, Some("No appointments today"))?;
     ui.set_min_size(status, 200, 28)?;
     ui.set_flex_grow(status, 1.0)?;
@@ -4581,7 +4598,7 @@ fn scene_spreadsheet<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         toolbar,
         WidgetKind::Label,
-        Some("Drag or Shift-click to select; Ctrl-click toggles; Ctrl+C copies"),
+        Some("Drag or Shift-click to select; Ctrl+C copies"),
     )?;
     ui.set_min_size(hint, 0, 30)?;
     #[cfg(feature = "widgets-data")]

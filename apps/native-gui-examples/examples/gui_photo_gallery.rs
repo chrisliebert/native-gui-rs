@@ -916,8 +916,10 @@ fn main() {
         .expect("folder picker");
     ui.set_icon(open_chooser, Some(IconRole::Folder))
         .expect("open icon");
-    ui.set_size(open_chooser, 130, 28)
+    ui.set_size(open_chooser, 180, 28)
         .expect("open chooser size");
+    ui.set_min_size(open_chooser, 180, 28)
+        .expect("open chooser min");
     let rescan_btn = ui
         .create(WidgetKind::Button, Some("Rescan"))
         .expect("create rescan");
@@ -940,7 +942,8 @@ fn main() {
     let page_label = ui
         .create(WidgetKind::Label, Some("Page 1 / 1"))
         .expect("create page label");
-    ui.set_size(page_label, 90, 24).expect("page label size");
+    ui.set_size(page_label, 120, 24).expect("page label size");
+    ui.set_min_size(page_label, 120, 24).expect("page label min");
     let search = ui
         .create(WidgetKind::TextInput, None)
         .expect("create search");

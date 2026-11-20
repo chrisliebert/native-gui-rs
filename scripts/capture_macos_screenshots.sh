@@ -652,7 +652,7 @@ capture_window() {
 
 failures=0
 
-GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
+GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/sample-photos"
 GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
 FILE_MANAGER_FIXTURE_DIR="${FILE_MANAGER_FIXTURE_DIR:-/tmp/native-gui-fm-fixture}"
 prepare_gallery_fixture() {

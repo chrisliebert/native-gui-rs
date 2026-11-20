@@ -89,7 +89,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         .chunks_exact(surface.width() as usize * 4)
         .enumerate()
     {
-        for (column, pixel) in pixels.chunks_exact(4).enumerate() {
+        for (column, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
             let alpha = f64::from(pixel[3]) / 255.0;
             let offset = row * stride as usize + column * 4;
             data[offset] = (f64::from(pixel[2]) * alpha) as u8;
@@ -330,7 +330,6 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
 /// B-546: maps the portable 0..=100 `split_ratio` percentage onto the pixel
 /// position `GtkPaned` expects for an allocated extent.
 #[cfg(feature = "widgets-containers")]
-
 /// Keeps a `GtkPaned` sash outside a child's minimum so a later
 /// `set_min_size` (the SQLite ER diagram widening the left pane) cannot
 /// leave the child wider than its allocation and overflow off the start
@@ -2503,7 +2502,9 @@ mod data_grid_render_tests {
         surface.flush();
         let pixels = surface.data().unwrap().to_vec();
         let painted_pixels = pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|chunk| chunk[0] < 250 || chunk[1] < 250 || chunk[2] < 250)
             .count();
         assert!(

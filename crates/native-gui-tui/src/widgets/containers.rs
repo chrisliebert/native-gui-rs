@@ -317,8 +317,7 @@ pub(crate) fn draw_calendar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, re
         spec.calendar_selected_dates.clone()
     };
 
-    let mut cell = offset;
-    for day in 1..=days {
+    for (cell, day) in (offset..).zip(1..=days) {
         let row = rect.row + 2 + cell / 7;
         let col = rect.col + (cell % 7) * 3;
         if row >= rect.bottom() || col + 2 > rect.right() {
@@ -332,7 +331,6 @@ pub(crate) fn draw_calendar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, re
             style
         };
         painter.put_str(row, col, &format!("{day:>2} "), style, 3);
-        cell += 1;
     }
 }
 
