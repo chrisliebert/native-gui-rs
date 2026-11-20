@@ -1,0 +1,17 @@
+# Data-grid comparator for the grid benchmark (B-1650): native-gui's own
+# DataGrid widget (the owner-drawn Win32 grid on Windows) with a model that
+# holds the whole dataset. Standalone crate: the empty [workspace] table keeps
+# it out of the Native GUI workspace. Build with `cargo build --release`.
+[package]
+name = "native-gui-grid"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+native-gui = { path = "../../../../crates/native-gui", features = ["windows-backend"] }
+
+[profile.release]
+strip = true

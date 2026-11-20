@@ -1,0 +1,21 @@
+# Data-grid comparator for the grid benchmark (B-1650): iced 0.14 with its
+# built-in `table` widget inside a `scrollable` (no virtualization).
+# Standalone crate outside the Native GUI workspace; `cargo build --release`.
+[package]
+name = "iced-grid"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+iced = { version = "=0.14.0", default-features = false, features = [
+    "wgpu",
+    "tiny-skia",
+    "crisp",
+    "thread-pool",
+] }
+
+[profile.release]
+strip = true

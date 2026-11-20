@@ -240,119 +240,7 @@ function Measure-TimeToWindowRoundRobin {
     }
 }
 
-function Get-HostSpecs {
-    # Hardware and OS facts for the report's fine print. No serial numbers,
-    # user names or machine names are collected.
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-    $dimms = @(Get-CimInstance Win32_PhysicalMemory)
-    $ramBytes = [long](($dimms | Measure-Object Capacity -Sum).Sum)
-    $ramSpeed = ($dimms | Select-Object -First 1).ConfiguredClockSpeed
-    $ramTypeCode = ($dimms | Select-Object -First 1).SMBIOSMemoryType
-    $ramType = switch ($ramTypeCode) { 26 { 'DDR4' } 34 { 'DDR5' } 35 { 'LPDDR5' } 30 { 'LPDDR4' } 24 { 'DDR3' } default { $null } }
-    $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta' } | ForEach-Object { $_.Name })
-    $video = Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentHorizontalResolution } | Select-Object -First 1
-    $disk = $null
-    try {
-        $osLetter = $env:SystemDrive.TrimEnd(':')
-        $d = Get-Partition -DriveLetter $osLetter | Get-Disk
-        $pd = Get-PhysicalDisk | Where-Object { [string]$_.DeviceId -eq [string]$d.Number } | Select-Object -First 1
-        $disk = [pscustomobject]@{
-            model = $d.FriendlyName
-            bus = [string]$d.BusType
-            media = if ($pd) { [string]$pd.MediaType } else { $null }
-            size_bytes = [long]$d.Size
-        }
-    } catch { }
-    $os = Get-CimInstance Win32_OperatingSystem
-    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-    $plan = $null
-    $planLine = (& powercfg /getactivescheme) 2>$null
-    if ($planLine -match '\(([^)]+)\)\s*$') { $plan = $Matches[1] }
-    $dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI
-    $rustc = (& rustc -V) 2>$null
-    # The OS architecture comes from the machine-wide environment, because an
-    # emulated (x64-on-ARM64) PowerShell reports AMD64 in its own environment.
-    $osArch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
-    if (-not $osArch) { $osArch = $env:PROCESSOR_ARCHITECTURE }
-    $powerSource = $null
-    $batteryPercent = $null
-    $battery = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($battery) {
-        # BatteryStatus 2 = on AC (charging or full); 1 = discharging.
-        $powerSource = if ([int]$battery.BatteryStatus -eq 1) { 'battery' } else { 'AC' }
-        $batteryPercent = [int]$battery.EstimatedChargeRemaining
-    }
-    $powerMode = $null
-    $schemes = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -ErrorAction SilentlyContinue
-    if ($schemes) {
-        $overlay = if ($powerSource -eq 'battery') { $schemes.ActiveOverlayDcPowerScheme } else { $schemes.ActiveOverlayAcPowerScheme }
-        $powerMode = switch ([string]$overlay) {
-            'ded574b5-45a0-4f42-8737-46345c09c238' { 'Best performance' }
-            '3af9b8d9-7c97-431d-ad78-34a8bfea439f' { 'Better performance' }
-            '961cc777-2547-4f9d-8174-7d86181b8a7a' { 'Best power efficiency' }
-            '00000000-0000-0000-0000-000000000000' { 'Balanced' }
-            default { $null }
-        }
-    }
-    return [pscustomobject]@{
-        cpu = $cpu.Name.Trim()
-        cores = [int]$cpu.NumberOfCores
-        threads = [int]$cpu.NumberOfLogicalProcessors
-        ram_bytes = $ramBytes
-        ram_modules = $dimms.Count
-        ram_type = $ramType
-        ram_mts = $ramSpeed
-        gpu = ($gpus -join ', ')
-        os_disk = $disk
-        os = $os.Caption.Trim()
-        os_display_version = $cv.DisplayVersion
-        os_build = ('{0}.{1}' -f $cv.CurrentBuild, $cv.UBR)
-        arch = $env:PROCESSOR_ARCHITECTURE
-        os_arch = $osArch
-        power_source = $powerSource
-        battery_percent = $batteryPercent
-        power_mode = $powerMode
-        power_plan = $plan
-        display = if ($video) { ('{0}x{1} @ {2} Hz' -f $video.CurrentHorizontalResolution, $video.CurrentVerticalResolution, $video.CurrentRefreshRate) } else { $null }
-        display_scale_percent = if ($dpi) { [int][Math]::Round($dpi / 96.0 * 100) } else { $null }
-        rustc = $rustc
-        run_date = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
-    }
-}
-
-function Format-HostFinePrint {
-    param($HostSpecs)
-    if ($null -eq $HostSpecs) { return '' }
-    $parts = @()
-    $parts += ('{0} ({1} cores / {2} threads)' -f $HostSpecs.cpu, $HostSpecs.cores, $HostSpecs.threads)
-    $ram = '{0} GB' -f [Math]::Round($HostSpecs.ram_bytes / 1GB)
-    if ($HostSpecs.ram_type -and $HostSpecs.ram_mts) { $ram += (' {0}-{1} ({2} modules)' -f $HostSpecs.ram_type, $HostSpecs.ram_mts, $HostSpecs.ram_modules) }
-    $parts += $ram
-    if ($HostSpecs.gpu) { $parts += $HostSpecs.gpu }
-    if ($HostSpecs.os_disk) {
-        $kind = if ($HostSpecs.os_disk.bus -eq 'NVMe') { 'NVMe SSD' } elseif ($HostSpecs.os_disk.media) { $HostSpecs.os_disk.media } else { $HostSpecs.os_disk.bus }
-        $model = $HostSpecs.os_disk.model -replace '^NVMe\s+', ''
-        $parts += ('OS drive {0} ({1}, {2:N0} GB)' -f $model, $kind, ($HostSpecs.os_disk.size_bytes / 1e9))
-    }
-    $osPart = '{0} {1} (build {2})' -f $HostSpecs.os, $HostSpecs.os_display_version, $HostSpecs.os_build
-    if ($HostSpecs.os_arch -and $HostSpecs.os_arch -ne 'AMD64') { $osPart = '{0} {1} {2} (build {3})' -f $HostSpecs.os, $HostSpecs.os_arch, $HostSpecs.os_display_version, $HostSpecs.os_build }
-    $parts += $osPart
-    if ($HostSpecs.power_plan) {
-        $power = '{0} power plan' -f $HostSpecs.power_plan
-        if ($HostSpecs.power_mode) { $power += (', {0} power mode' -f $HostSpecs.power_mode) }
-        if ($HostSpecs.power_source -eq 'AC') { $power += ', on AC power' }
-        elseif ($HostSpecs.power_source -eq 'battery') { $power += ', on battery' }
-        $parts += $power
-    }
-    if ($HostSpecs.display) {
-        $disp = $HostSpecs.display
-        if ($HostSpecs.display_scale_percent) { $disp += (', {0}% scale' -f $HostSpecs.display_scale_percent) }
-        $parts += $disp
-    }
-    if ($HostSpecs.rustc -match '^rustc\s+(\S+)') { $parts += ('Rust {0}' -f $Matches[1]) }
-    $parts += ('run {0}' -f $HostSpecs.run_date)
-    return ($parts -join (' {0} ' -f [char]0x00B7))
-}
+. (Join-Path $PSScriptRoot 'host_specs.ps1')
 
 function Get-DescendantProcessIds {
     param([int]$RootPid, $AllProcesses)
@@ -361,7 +249,10 @@ function Get-DescendantProcessIds {
     while ($queue.Count -gt 0) {
         $current = $queue[0]
         $queue = @($queue | Select-Object -Skip 1)
-        $children = @($AllProcesses | Where-Object { $_.ParentProcessId -eq $current })
+        # conhost.exe is the console host Windows attaches to console-subsystem
+        # exes started without a console; it belongs to Windows, not to the
+        # framework, so it is left out of every tree.
+        $children = @($AllProcesses | Where-Object { $_.ParentProcessId -eq $current -and $_.Name -ne 'conhost.exe' })
         foreach ($child in $children) {
             $result += [int]$child.ProcessId
             $queue += [int]$child.ProcessId
@@ -435,7 +326,7 @@ $targets = @(
     },
     [pscustomobject]@{
         name = 'iced'
-        note = 'iced 0.13 minimal app (wgpu + tiny-skia features)'
+        note = 'iced 0.14 minimal app (wgpu + tiny-skia features)'
         build_dir = Join-Path $root 'scripts\benchmarks\apps\iced-min'
         build_args = @('build', '--release')
         exe = 'target\release\iced-min.exe'
@@ -451,6 +342,25 @@ $targets = @(
         title = 'Benchmark Comparator'
         loaded_title = 'Benchmark Comparator (page loaded)'
         runtime = 'WebView2 (system prerequisite)'
+    },
+    [pscustomobject]@{
+        name = 'Slint'
+        note = 'Slint 1.19 minimal app (default features: winit + FemtoVG renderer)'
+        build_dir = Join-Path $root 'scripts\benchmarks\apps\slint-min'
+        build_args = @('build', '--release')
+        exe = 'target\release\slint-min.exe'
+        title = 'Benchmark Comparator'
+        runtime = 'none'
+    },
+    [pscustomobject]@{
+        name = 'GPUI'
+        note = 'GPUI 0.2.2 (Zed, crates.io) minimal app (DirectX 11 renderer)'
+        build_dir = Join-Path $root 'scripts\benchmarks\apps\gpui-min'
+        build_args = @('build', '--release')
+        exe = 'target\release\gpui-min.exe'
+        title = 'Benchmark Comparator'
+        runtime = 'none'
+        own_manifest = $true
     }
 )
 
@@ -463,9 +373,16 @@ foreach ($target in $targets) {
         Write-Host "  building: cargo $($target.build_args -join ' ')"
         Push-Location $target.build_dir
         try {
-            & cargo @($target.build_args)
+            # GPUI embeds its own manifest (PerMonitorV2 DPI + Common Controls
+            # v6), which clashes with the workspace-wide manifest from
+            # .cargo/config.toml, so its build clears those rustflags and
+            # ships GPUI's manifest unchanged (Invoke-CargoBuild).
+            $buildLog = Invoke-CargoBuild -BuildArgs $target.build_args -ClearWorkspaceRustflags:([bool]$target.own_manifest)
+            $buildLog | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" }
             if ($LASTEXITCODE -ne 0) {
-                $results += [pscustomobject]@{ name = $target.name; status = 'build-failed'; size = $null; ttw = $null; ws = $null; note = $target.note; runtime = $target.runtime }
+                # Keep the compiler's own words so the report can quote them.
+                $errorLines = @($buildLog | Where-Object { $_ -match '^(error|warning: build failed)|error:' } | Select-Object -First 8)
+                $results += [pscustomobject]@{ name = $target.name; status = 'build-failed'; size = $null; ttw = $null; ws = $null; note = $target.note; runtime = $target.runtime; build_error = ($errorLines -join "`n") }
                 continue
             }
         } finally {
@@ -478,10 +395,17 @@ foreach ($target in $targets) {
         $results += [pscustomobject]@{ name = $target.name; status = 'not-run (missing exe)'; size = $null; ttw = $null; ws = $null; note = $target.note; runtime = $target.runtime }
         continue
     }
+    if ($isWindowsHost -and $target.name -eq 'Tauri' -and -not (Test-ComctlManifest $exePath)) {
+        # Without the Common Controls v6 manifest, Tauri's TaskDialogIndirect
+        # import fails and Windows shows "Entry Point Not Found" instead.
+        $results += [pscustomobject]@{ name = $target.name; status = 'not-run (exe has no Common Controls v6 manifest)'; size = $size; ttw = $null; ws = $null; note = $target.note; runtime = $target.runtime }
+        continue
+    }
     $ttw = $null
     $ws = $null
     if ($isWindowsHost) {
-        $ws = Measure-WorkingSet -ExePath $exePath -Title $target.title
+        # Tree too, so WebView2's processes are counted for Tauri (B-1655).
+        $ws = Measure-WorkingSet -ExePath $exePath -Title $target.title -TreeWorkingSet
         $status = 'measured'
         $timingJobs += [pscustomobject]@{ name = $target.name; exe = $exePath; args = @(); title = $target.title; loaded_title = $target.loaded_title }
     } else {
@@ -535,6 +459,14 @@ if (-not (Test-Path $electronExe) -and -not $SkipBuild) {
         Write-Host '== Electron (npm install) =='
         Push-Location $electronApp
         try { & npm install --no-audit --no-fund --loglevel=error } finally { Pop-Location }
+        # npm install does not always run electron's install script, so the
+        # runtime download (node_modules/electron/install.js) may not have run.
+        $electronInstall = Join-Path $electronApp 'node_modules\electron\install.js'
+        if (-not (Test-Path $electronExe) -and (Test-Path $electronInstall)) {
+            Write-Host '== Electron (runtime download: node install.js) =='
+            Push-Location (Split-Path $electronInstall)
+            try { & node install.js } finally { Pop-Location }
+        }
     }
 }
 
@@ -575,7 +507,7 @@ if (Test-Path $electronExe) {
         runtime = 'Chromium/Node runtime included in the npm package'
     }
 } else {
-    $reason = if ($npmAvailable) { 'not-run (no npm install; re-run without -SkipBuild)' } else { 'not-run (npm/Node.js unavailable on this host)' }
+    $reason = if ($npmAvailable) { 'not-run (Electron runtime missing in node_modules/electron/dist; re-run without -SkipBuild)' } else { 'not-run (npm/Node.js unavailable on this host)' }
     $webview += [pscustomobject]@{
         name = 'Electron'
         status = $reason

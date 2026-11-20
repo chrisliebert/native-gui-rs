@@ -52,6 +52,12 @@ impl GridSelectionGesture {
         self.dragging = false;
     }
 
+    /// The cell the current selection started from (the keyboard focus cell
+    /// for F2 editing), if any.
+    pub fn anchor(&self) -> Option<(usize, usize)> {
+        self.anchor
+    }
+
     pub fn reset(&mut self, cells: &HashSet<(usize, usize)>) {
         self.anchor = cells.iter().copied().min();
         self.base.clear();
