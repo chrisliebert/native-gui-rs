@@ -14743,8 +14743,7 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
 /// and font. Lists that never set an extent (and non-list windows, which
 /// answer 0) are left alone.
 unsafe fn remeasure_list_horizontal_extent(hwnd: HWND) {
-    // SAFETY: the HWND is live on the UI thread; row text is copied into a
-    // buffer sized from LB_GETTEXTLEN before LB_GETTEXT writes it.
+    // SAFETY: the HWND is live on the UI thread; row text is copied into a buffer sized from LB_GETTEXTLEN before LB_GETTEXT writes it.
     unsafe {
         const LB_GETCOUNT: u32 = 0x018B;
         const LB_GETTEXT: u32 = 0x0189;
