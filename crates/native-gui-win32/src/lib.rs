@@ -106,7 +106,7 @@ use windows::Win32::UI::Controls::Dialogs::{
     OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
+    BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
     BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
     BUTTON_IMAGELIST_ALIGN_CENTER, BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DRAWITEMSTRUCT,
     HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR,
@@ -224,6 +224,7 @@ use native_gui_core::{
 #[cfg(feature = "widgets-pickers")]
 use native_gui_core::{FontDescriptor, FontEffects, FontWeight, Rgba};
 
+mod comctl;
 mod dark;
 mod scroll;
 mod timer;
@@ -425,7 +426,7 @@ fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
     // SAFETY: The image-list dimensions are positive; its returned handle is checked before use and remains owned until ImageList_Destroy.
     unsafe {
         seed_creation_sentinel();
-        ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, 1, 1)
+        comctl::image_list_create(edge, edge, ILC_COLOR32 | ILC_MASK, 1, 1)
     };
     if list.0 == 0 {
         return Err(creation_failure(
@@ -445,7 +446,7 @@ fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
     // SAFETY: The image list and bitmap handles are live for the synchronous add; the bitmap is deleted only after the image list has copied it.
     unsafe {
         seed_creation_sentinel();
-        ImageList_Add(list, hbitmap, None)
+        comctl::image_list_add(list, hbitmap, None)
     };
 
     // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
@@ -468,7 +469,7 @@ fn destroy_image_list(list: Option<HIMAGELIST>) {
     if let Some(list) = list {
         // SAFETY: The image list was created by this backend and is destroyed only after removal from any live control.
         unsafe {
-            let _ = ImageList_Destroy(Some(list));
+            let _ = comctl::image_list_destroy(list);
         }
     }
 }
@@ -1636,6 +1637,12 @@ impl Win32Backend {
         // awareness, or a pre-1607 system - is tolerated, not an error.
         declare_dpi_awareness();
 
+        // B-1580: Common Controls v6 (themed controls and the v6-only APIs)
+        // for every app, not only executables that embed a manifest. Runs
+        // before the first class is registered or comctl32 is loaded, and is
+        // a no-op when the exe manifest already selects v6.
+        comctl::ensure_visual_styles();
+
         // SAFETY: The new helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe {
             let hinstance =
@@ -1970,7 +1977,7 @@ impl Win32Backend {
             // SAFETY: The image-list dimensions are positive; its returned handle is checked before use and remains owned until ImageList_Destroy.
             unsafe {
                 seed_creation_sentinel();
-                ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, icon_tools as i32, 1)
+                comctl::image_list_create(edge, edge, ILC_COLOR32 | ILC_MASK, icon_tools as i32, 1)
             };
             if list.0 == 0 {
                 return Err(creation_failure(
@@ -2037,7 +2044,7 @@ impl Win32Backend {
                             // SAFETY: The image list and bitmap handles are live for the synchronous add; the bitmap is deleted only after the image list has copied it.
                             unsafe {
                                 seed_creation_sentinel();
-                                ImageList_Add(list, hbitmap, None)
+                                comctl::image_list_add(list, hbitmap, None)
                             };
 
                             // SAFETY: The GDI object was created or acquired by this backend and is deleted only after deselection and last use.
@@ -22730,69 +22737,6 @@ use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// A thread-local ComCtl32 v6 activation context created from a temporary
-    /// manifest (ARTPROV-UI-005, B-586).
-    ///
-    /// `Button_SetImageList` exists only in the v6 common controls; a libtest
-    /// binary embeds no manifest, so a runtime test that exercises the icon
-    /// path activates the assembly itself. Deactivates and releases on drop,
-    /// and removes the temporary manifest.
-    struct ComctlV6Context {
-        handle: windows::Win32::Foundation::HANDLE,
-        cookie: usize,
-        manifest: std::path::PathBuf,
-    }
-
-    impl Drop for ComctlV6Context {
-        fn drop(&mut self) {
-            use windows::Win32::System::ApplicationInstallationAndServicing::{
-                DeactivateActCtx, ReleaseActCtx,
-            };
-
-            // SAFETY: this cookie and activation-context handle were acquired by this guard; deactivate the context before releasing its handle, then the owned manifest path can be removed.
-            unsafe {
-                let _ = DeactivateActCtx(0, self.cookie);
-                ReleaseActCtx(self.handle);
-            }
-            let _ = std::fs::remove_file(&self.manifest);
-        }
-    }
-
-    fn activate_comctl_v6(name: &str) -> ComctlV6Context {
-        use windows::Win32::System::ApplicationInstallationAndServicing::{
-            ActivateActCtx, CreateActCtxW, ACTCTXW,
-        };
-
-        let manifest_path = std::env::temp_dir().join(format!("native_gui_{name}.manifest"));
-        let manifest = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <dependency>
-    <dependentAssembly>
-      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
-    </dependentAssembly>
-  </dependency>
-</assembly>"#;
-        std::fs::write(&manifest_path, manifest).expect("write v6 manifest");
-        let path_wide = to_wide(&manifest_path.to_string_lossy());
-        let actctx = ACTCTXW {
-            cbSize: size_of::<ACTCTXW>() as u32,
-            lpSource: PCWSTR(path_wide.as_ptr()),
-            ..Default::default()
-        };
-        let handle =
-        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
-        unsafe { CreateActCtxW(&actctx) }.expect("CreateActCtxW");
-        let mut cookie = 0usize;
-
-        // SAFETY: This UI-thread message/event path uses live HWNDs and call-scoped MSG data; message payloads are interpreted only for their matching message and copied before MSG storage is reused.
-        unsafe { ActivateActCtx(Some(handle), &mut cookie) }.expect("ActivateActCtx");
-        ComctlV6Context {
-            handle,
-            cookie,
-            manifest: manifest_path,
-        }
-    }
-
     /// ADV-002b runtime evidence: the hosting hook works on a real window,
     /// capabilities are honest, model binding allocates a `Ui` operation id,
     /// and a batch commit applies coalesced values plus one real
@@ -28559,6 +28503,66 @@ use windows::Win32::UI::WindowsAndMessaging::{
         );
     }
 
+    /// B-1580: every backend thread runs its controls on Common Controls v6.
+    /// The window classes of a button, edit, check box, combo box, progress
+    /// bar and track bar must come from a comctl32 whose `DllGetVersion`
+    /// reports 6, and the backend's own comctl32 calls (image lists,
+    /// subclassing) must use that same v6 DLL.
+    /// `scripts/check_downstream_comctl6.ps1` covers the manifest-less
+    /// downstream build that this test binary is not.
+    #[test]
+    fn backend_controls_use_common_controls_v6() {
+        use windows::Win32::System::LibraryLoader::{
+            GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetClassLongPtrW, GCLP_WNDPROC};
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiComctl6").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Common Controls v6"))
+            .expect("window should be created");
+        #[allow(unused_mut)]
+        let mut kinds = vec![WidgetKind::Button];
+        #[cfg(feature = "widgets-text")]
+        kinds.push(WidgetKind::TextInput);
+        #[cfg(feature = "widgets-choice")]
+        kinds.extend([WidgetKind::Checkbox, WidgetKind::ComboBox]);
+        #[cfg(feature = "widgets-range")]
+        kinds.extend([WidgetKind::ProgressBar, WidgetKind::Slider]);
+        for kind in kinds {
+            let widget = ui
+                .create(kind, Some("v6"))
+                .expect("control should be created");
+            ui.attach(window, widget).expect("attach control");
+            let hwnd = ui.backend().widgets.get(&widget).expect("widget").hwnd;
+            let mut module = windows::Win32::Foundation::HMODULE::default();
+            // SAFETY: hwnd is a live control; the class procedure address is only used to look up its owning module, whose reference count is left unchanged.
+            unsafe {
+                let class_proc = GetClassLongPtrW(hwnd, GCLP_WNDPROC);
+                GetModuleHandleExW(
+                    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                        | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                    PCWSTR(class_proc as *const u16),
+                    &mut module,
+                )
+                .expect("class procedure belongs to a module");
+            }
+            assert_eq!(
+                comctl::module_major_version(module),
+                Some(6),
+                "{kind:?} must be a Common Controls v6 window class"
+            );
+        }
+        assert_eq!(
+            comctl::comctl32_major_version(),
+            Some(6),
+            "the backend's own comctl32 calls go to v6"
+        );
+    }
+
     /// ARTPROV-UI-005 (B-586) runtime evidence: a live button carries the
     /// art-provider icon through an image list (`BCM_GETIMAGELIST`), which is
     /// the mapping that keeps the caption visible (`Button_SetImageList`; the
@@ -28567,17 +28571,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     /// backend tracks ownership throughout, and `FileChooserDialog` buttons
     /// share the mapping.
     ///
-    /// The scenario runs under a thread-local ComCtl32 v6 activation context:
-    /// `Button_SetImageList` is a v6 API, and a libtest binary embeds no
-    /// manifest (B-559's manifest covers examples/bins only), so without the
-    /// context the lane would answer its honest
-    /// `UnsupportedCapability("button_icons")` refusal instead.
+    /// `Button_SetImageList` is a v6 API. `Win32Backend::new` puts the thread
+    /// on Common Controls v6 itself (B-1580), so no per-test activation
+    /// context is needed.
     #[test]
     fn button_icons_attach_replace_and_detach_native_handles() {
-        use windows::Win32::UI::Controls::{ImageList_GetImageCount, BCM_GETIMAGELIST};
+        use crate::comctl::image_list_count as ImageList_GetImageCount;
+        use windows::Win32::UI::Controls::BCM_GETIMAGELIST;
 
         let _guard = native_test_guard();
-        let _v6 = activate_comctl_v6("b586_button_icons");
 
         let backend = Win32Backend::new("NativeGuiButtonIcons").expect("backend");
         let mut ui = Ui::new(backend);
@@ -28680,9 +28682,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     /// configured icon, and only tools that actually show art consume a slot.
     #[test]
     fn toolbar_icons_render_art_provider_rasters() {
-        use windows::Win32::UI::Controls::{
-            ImageList_GetIconSize, ImageList_GetImageCount, TB_GETBUTTON, TB_GETIMAGELIST,
-        };
+        use crate::comctl::image_list_count as ImageList_GetImageCount;
+        use windows::Win32::UI::Controls::{TB_GETBUTTON, TB_GETIMAGELIST};
 
         let _guard = native_test_guard();
 
@@ -28728,8 +28729,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let mut edge_y = 0i32;
         let sized =
         // SAFETY: list remains live for this synchronous query and both initialized local i32 outputs are writable for its duration.
-        unsafe { ImageList_GetIconSize(list, Some(&mut edge_x), Some(&mut edge_y)) };
-        assert_ne!(sized.0, 0, "ImageList_GetIconSize must succeed");
+        unsafe { crate::comctl::image_list_icon_size(list, &mut edge_x, &mut edge_y) };
+        assert!(sized, "ImageList_GetIconSize must succeed");
         let dpi =
         // SAFETY: hwnd is the live test toolbar and GetDpiForWindow consumes only its scalar handle, returning a scalar DPI value.
         unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);

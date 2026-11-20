@@ -1,3 +1,9 @@
+# Common Controls v6 manifest for every binary linked inside this workspace.
+# native-gui-win32 no longer depends on it: `Win32Backend::new` activates v6
+# itself when an exe has no manifest (B-1580), and that is what apps built
+# outside this repo get. The manifest is kept because it also covers code that
+# needs v6 at load time, before any backend exists: Tauri in the benchmark apps
+# imports TaskDialogIndirect (via muda) and fails to start without it.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/MANIFEST:EMBED", "-C", "link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"]
 
