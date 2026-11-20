@@ -976,6 +976,9 @@ fn main() {
     ui.attach(right, controls_sort)
         .expect("attach sort controls");
     ui.attach(right, grid).expect("attach grid");
+    // Keep room for three base-size columns (148+6+148+6+148) so Cocoa
+    // cannot squeeze the gallery pane down to a two-column fit.
+    ui.set_min_size(grid, 456, 0).expect("grid min width");
     // Incoming OS drops (Explorer, Files, Finder). Backends without a file
     // drop bridge (Cocoa until its NSDraggingDestination lands) report
     // `UnsupportedCapability`; the gallery then simply has no drop intake.

@@ -47,7 +47,7 @@ fn main() {
     let mut hide_button = WidgetId(0);
     let mut quit_button = WidgetId(0);
 
-    let mut window_builder = Window::new("Native GUI System Tray & Daemon Service (CAP-006)")
+    let mut window_builder = Window::new("Native GUI System Tray & Daemon Service")
         .size(560.0, 320.0)
         .child(
             Container::vertical()

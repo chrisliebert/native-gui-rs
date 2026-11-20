@@ -352,8 +352,12 @@ capture_window() {
   if [[ "${WINDOW_TOOL}" == "xdotool" ]]; then
     # GtkEntry::grab_focus selects the whole field; drop that highlight so
     # captures do not show selected text in the first focused entry.
+    # Preferences opens with the tab strip focused, where End would jump to
+    # the last tab, so it skips the key.
     xdotool windowactivate "${wid}" >/dev/null 2>&1 || true
-    xdotool key --window "${wid}" --clearmodifiers End >/dev/null 2>&1 || true
+    if [[ "${example:-}" != "gui_preferences" ]]; then
+      xdotool key --window "${wid}" --clearmodifiers End >/dev/null 2>&1 || true
+    fi
   fi
   case "${SCREENSHOT_TOOL}" in
     import)
