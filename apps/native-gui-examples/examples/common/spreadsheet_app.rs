@@ -128,7 +128,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
 
         let grid = ui.create(WidgetKind::DataGrid, None)?;
         ui.attach(root, grid)?;
-        ui.set_min_size(grid, 688, 286)?;
+        ui.set_min_size(grid, 688, 240)?;
         ui.set_flex_grow(grid, 1.0)?;
         // The backend owns the rendering copy so the inline editors and the
         // `GridCellAttr` formatting apply; the app keeps its own copy for the
