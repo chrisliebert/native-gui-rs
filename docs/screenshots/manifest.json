@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T06:29:40.756586+00:00",
+  "last_updated": "2026-11-20T06:45:31.277629+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1261,7 +1261,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_text_editor.png",
-          "size_bytes": 32537
+          "size_bytes": 40521
         },
         "macos": {
           "status": "captured",
@@ -2621,7 +2621,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 34861
+          "size_bytes": 34831
         },
         "macos": {
           "status": "captured",
@@ -2631,7 +2631,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 48355
+          "size_bytes": 44531
         },
         "web": {
           "status": "captured",
