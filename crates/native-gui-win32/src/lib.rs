@@ -4391,7 +4391,9 @@ unsafe extern "system" fn window_proc(
                     let mut ancestor = GetParent(child).unwrap_or_default();
                     while !ancestor.0.is_null() {
                         let ancestor_brush = GetPropW(ancestor, w!("NATIVE_GUI_BG_BRUSH"));
-                        if !ancestor_brush.0.is_null() {
+                        if !ancestor_brush.0.is_null()
+                            && background_brush_is_inheritable(ancestor)
+                        {
                             // Static text paints its box with the DC background
                             // color, so match it to the borrowed brush (B-253);
                             // the default white would box the glyphs and make
@@ -8266,6 +8268,10 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     // as a window prop and released on destroy. This
                     // create path is already inside an unsafe block.
                     let _ = attach_background_brush(hwnd, Color::rgb(196, 196, 196));
+                    // The sash color is only for the gap between children
+                    // (W14). Labels and checkboxes inside the panes must
+                    // not inherit it as their WM_CTLCOLORSTATIC fill.
+                    set_background_inherit(hwnd, false);
                 }
             }
 
@@ -11547,6 +11553,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             // Store the brush on the window so the shared `window_proc` can
             // answer WM_CTLCOLOR* without any backend state.
             attach_background_brush(hwnd, color)?;
+            set_background_inherit(hwnd, true);
             #[cfg(feature = "widgets-text")]
             if kind == WidgetKind::RichText {
                 let bg_cr = colorref(color);
@@ -15176,6 +15183,30 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
     }
 }
 
+/// Marks whether `hwnd`'s `NATIVE_GUI_BG_BRUSH` may be borrowed by child
+/// statics and option controls in `WM_CTLCOLORSTATIC`/`WM_CTLCOLORBTN`.
+/// The default split-pane sash color is not inheritable; an explicit
+/// `set_background_color` is.
+unsafe fn set_background_inherit(hwnd: HWND, inherit: bool) {
+    // SAFETY: The HWND is live; the property is a backend-owned marker, not a GDI handle.
+    unsafe {
+        if inherit {
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NO_BG_INHERIT"));
+        } else {
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_NO_BG_INHERIT"),
+                Some(HANDLE(1 as *mut _)),
+            );
+        }
+    }
+}
+
+fn background_brush_is_inheritable(hwnd: HWND) -> bool {
+    // SAFETY: The HWND is live; a null property means the brush may be inherited.
+    unsafe { GetPropW(hwnd, w!("NATIVE_GUI_NO_BG_INHERIT")).0.is_null() }
+}
+
 /// Black or white text, whichever reads better on `surface` (relative
 /// luminance, sRGB weights).
 fn contrasting_text_colorref(surface: COLORREF) -> COLORREF {
@@ -15201,6 +15232,7 @@ unsafe fn detach_background_brush(hwnd: HWND) {
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
         }
         let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NO_BG_INHERIT"));
     }
 }
 
@@ -29312,6 +29344,84 @@ use windows::Win32::UI::WindowsAndMessaging::{
             assert!(
                 !(red > 240 && green > 240 && blue > 240),
                 "a repaint erased the demo cube (centre pixel {red},{green},{blue})"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// The default split-pane sash brush (W14, mid-grey #C4C4C4) must not be
+    /// inherited by labels and checkboxes inside the panes. Those controls
+    /// should fill with COLOR_WINDOW so they blend with the white window;
+    /// the sash itself still carries the grey brush.
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn split_pane_sash_brush_is_not_inherited_by_child_statics() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{
+            GetBkColor, GetSysColor, GetSysColorBrush, ReleaseDC, SYS_COLOR_INDEX,
+        };
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+        const COLOR_WINDOW: i32 = 5;
+
+        let backend = Win32Backend::new("NativeGuiSplitSashCtlColor").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Split sash smoke"))
+            .expect("window");
+        ui.set_size(window, 640, 320).expect("window size");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let left = ui
+            .create(WidgetKind::Label, Some("Page 1 / 2"))
+            .expect("left");
+        let right = ui
+            .create(WidgetKind::Label, Some("Inspector"))
+            .expect("right");
+        ui.attach(window, split).expect("attach split");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, right).expect("attach right");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let split_hwnd = ui.backend().widgets.get(&split).expect("split").hwnd;
+        let left_hwnd = ui.backend().widgets.get(&left).expect("left").hwnd;
+
+        // SAFETY: The live HWNDs own the backend-installed brush properties for the life of this test.
+        unsafe {
+            let sash_brush = GetPropW(split_hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+            assert!(
+                !sash_brush.0.is_null(),
+                "the split pane keeps a visible sash brush"
+            );
+            assert!(
+                !background_brush_is_inheritable(split_hwnd),
+                "the default sash brush must not be inherited"
+            );
+
+            let hdc = GetDC(Some(window_hwnd));
+            let answer = SendMessageW(
+                window_hwnd,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(left_hwnd.0 as isize)),
+            );
+            let text_background = GetBkColor(hdc);
+            let _ = ReleaseDC(Some(window_hwnd), hdc);
+
+            assert_ne!(
+                answer.0, sash_brush.0 as isize,
+                "a label inside the split pane must not fill with the sash brush"
+            );
+            let window_brush = GetSysColorBrush(SYS_COLOR_INDEX(COLOR_WINDOW));
+            assert_eq!(
+                answer.0, window_brush.0 as isize,
+                "the label answers with COLOR_WINDOW"
+            );
+            assert_eq!(
+                text_background,
+                COLORREF(GetSysColor(SYS_COLOR_INDEX(COLOR_WINDOW))),
+                "the label text background matches COLOR_WINDOW"
             );
         }
 
