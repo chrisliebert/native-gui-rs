@@ -2464,21 +2464,72 @@ impl Win32Backend {
         if widget.kind == WidgetKind::Toolbar {
             // The toolbar is laid out like any other widget (it is created
             // with CCS_NORESIZE | CCS_NOPARENTALIGN), so it reports the
-            // extent of its buttons instead of a fixed 320x32.
+            // extent of its buttons instead of a fixed 320x32. TB_GETMAXSIZE
+            // alone can come in a few pixels short of the last text button
+            // (file manager "Refresh" was clipped by the path field, W1).
             const TB_GETMAXSIZE: u32 = 0x0453;
+            const TB_BUTTONCOUNT: u32 = 0x0418;
+            const TB_GETITEMRECT: u32 = 0x041D;
+            // TB_GETIDEALSIZE (WM_USER + 99) reports the width the button
+            // strip actually wants, even after the HWND has been squeezed.
+            const TB_GETIDEALSIZE: u32 = 0x0463;
             let mut size = windows::Win32::Foundation::SIZE::default();
-            // SAFETY: live toolbar HWND; TB_GETMAXSIZE fills a local SIZE.
-            let answered = unsafe {
-                SendMessageW(
+            let mut ideal = windows::Win32::Foundation::SIZE::default();
+            // SAFETY: live toolbar HWND; TB_GETMAXSIZE / TB_GETIDEALSIZE / TB_GETITEMRECT fill local output and TB_BUTTONCOUNT is a scalar query.
+            let (answered, ideal_ok, max_right, max_bottom) = unsafe {
+                let answered = SendMessageW(
                     widget.hwnd,
                     TB_GETMAXSIZE,
                     Some(WPARAM(0)),
                     Some(LPARAM(&mut size as *mut _ as isize)),
                 )
-                .0
+                .0;
+                let ideal_ok = SendMessageW(
+                    widget.hwnd,
+                    TB_GETIDEALSIZE,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut ideal as *mut _ as isize)),
+                )
+                .0;
+                let count =
+                    SendMessageW(widget.hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                let mut max_right = 0i32;
+                let mut max_bottom = 0i32;
+                if count > 0 {
+                    for index in 0..count {
+                        let mut rect = RECT::default();
+                        let ok = SendMessageW(
+                            widget.hwnd,
+                            TB_GETITEMRECT,
+                            Some(WPARAM(index as usize)),
+                            Some(LPARAM(&mut rect as *mut RECT as isize)),
+                        )
+                        .0;
+                        if ok != 0 {
+                            max_right = max_right.max(rect.right);
+                            max_bottom = max_bottom.max(rect.bottom);
+                        }
+                    }
+                }
+                (answered, ideal_ok, max_right, max_bottom)
             };
-            if answered != 0 && size.cx > 0 && size.cy > 0 {
-                return (size.cx + 2, size.cy.max(height));
+            let mut cx = 0i32;
+            let mut cy = 0i32;
+            if answered != 0 {
+                cx = cx.max(size.cx);
+                cy = cy.max(size.cy);
+            }
+            if ideal_ok != 0 {
+                cx = cx.max(ideal.cx);
+                cy = cy.max(ideal.cy);
+            }
+            cx = cx.max(max_right);
+            cy = cy.max(max_bottom);
+            if cx > 0 {
+                // Extra padding so a flex sibling (the file manager path
+                // field) cannot cover the last text button (W1). 16 px also
+                // leaves a visible gap beside the path field.
+                return (cx + 16, cy.max(height).max(1));
             }
             return (width, height);
         }
@@ -2631,11 +2682,21 @@ impl Win32Backend {
                     false
                 }
             });
+        // Split panes keep a sash even when both panes flex; a 0 gap left
+        // the file manager / widget_split_pane children flush with no
+        // visible divider (W14). GTK and Cocoa draw a native splitter here.
+        let default_gap = if parent_kind == Some(WidgetKind::SplitPane) {
+            AUTO_LAYOUT_GAP
+        } else if has_flex_children {
+            0
+        } else {
+            AUTO_LAYOUT_GAP
+        };
         let gap = self
             .container_gaps
             .get(&parent_id)
             .copied()
-            .unwrap_or(if has_flex_children { 0 } else { AUTO_LAYOUT_GAP })
+            .unwrap_or(default_gap)
             .max(0);
         let padding = self
             .container_paddings
@@ -2669,7 +2730,9 @@ impl Win32Backend {
             }
             let child_box = inner_available;
             let (mut width, mut height) = self.preferred_size_constrained(child_id, child_box)?;
-            if parent_kind != Some(WidgetKind::Window) {
+            if parent_kind != Some(WidgetKind::Window)
+                && widget.kind != WidgetKind::Toolbar
+            {
                 if let Some(&(flex_w, flex_h)) = self.flex_sizes.get(&child_id) {
                     if horizontal {
                         if let Some(w) = flex_w {
@@ -2945,8 +3008,12 @@ impl Win32Backend {
                             return explicit_min;
                         }
                         if let Some(w) = self.widgets.get(&child.id) {
-                            if matches!(w.kind, WidgetKind::Button | WidgetKind::Label)
-                                || (!horizontal && is_fixed_height_control(w.kind))
+                            // Toolbars have a rigid button strip (file manager
+                            // "Refresh" was clipped when shrink stole width, W1).
+                            if matches!(
+                                w.kind,
+                                WidgetKind::Button | WidgetKind::Label | WidgetKind::Toolbar
+                            ) || (!horizontal && is_fixed_height_control(w.kind))
                             {
                                 let (leaf_w, leaf_h) = self.leaf_size(w);
                                 return (if horizontal { leaf_w } else { leaf_h }).max(1);
@@ -3326,16 +3393,30 @@ impl Win32Backend {
             let Some(child) = self.widgets.get(child_id) else {
                 continue;
             };
+            let place_x = *x;
+            let mut place_y = *y;
+            let place_w = (*width).max(1);
+            let mut place_h = (*height).max(1);
+            #[cfg(feature = "widgets-range")]
+            if child.kind == WidgetKind::Slider {
+                // A vertical container was stretching the trackbar to the
+                // full slot height, which painted a fat grey channel (W13).
+                let natural = self.leaf_size(child).1;
+                if place_h > natural && natural > 0 {
+                    place_y += (place_h - natural) / 2;
+                    place_h = natural;
+                }
+            }
 
             // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
             unsafe {
                 let _ = SetWindowPos(
                     child.hwnd,
                     Some(HWND(null_mut())),
-                    *x,
-                    *y,
-                    (*width).max(1),
-                    (*height).max(1),
+                    place_x,
+                    place_y,
+                    place_w,
+                    place_h,
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
             }
@@ -7581,7 +7662,11 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                 #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider => (
                     TRACKBAR_CLASSW,
-                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(TBS_HORZ),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_TABSTOP
+                        | WINDOW_STYLE(TBS_HORZ)
+                        | WINDOW_STYLE(0x1000), // TBS_TRANSPARENTBKGND (W13)
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -8051,6 +8136,15 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     // clamped so a raw `>100` spec cannot overrun the extent.
                     self.split_ratios.insert(spec.id, ratio.min(100));
                 }
+                // The sash is the pane's own background showing in the gap
+                // between the two children (W14). An explicit
+                // `set_background_color` still wins later.
+                if !self.widget_background_colors.contains_key(&spec.id) {
+                    // hwnd is the live split-pane; the brush is stored
+                    // as a window prop and released on destroy. This
+                    // create path is already inside an unsafe block.
+                    let _ = attach_background_brush(hwnd, Color::rgb(196, 196, 196));
+                }
             }
 
             if let Some(gap) = spec.container_gap {
@@ -8114,12 +8208,18 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
 
             #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::DatePicker {
+                // DTS_SHORTDATEFORMAT uses a fixed-width day field that
+                // space-pads single digits ("3/ 6/2026"). Apply the user's
+                // locale short-date pattern so the display is "3/6/2026"
+                // (X6). Cocoa owns the matching NSDatePicker change.
+                apply_locale_short_date_format(hwnd);
                 // Seed the native control from the declarative value; a
                 // malformed value leaves the picker at today's date rather
                 // than failing the whole creation (GTK's entry shows
                 // whatever it is given).
                 if let Some(value) = &spec.date_value {
                     let _ = apply_iso_date(hwnd, value);
+                    apply_locale_short_date_format(hwnd);
                 }
             }
 
@@ -9154,14 +9254,33 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let start_units = utf16_units_for_chars(&text, start);
         let end_units = utf16_units_for_chars(&text, end);
 
-        // SAFETY: The target HWND is live on the UI thread; synchronous EM_SETSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
+        // SAFETY: The target HWND is live on the UI thread; synchronous EM_SETSEL / EM_SCROLLCARET / WM_HSCROLL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
+            const EM_SCROLLCARET: u32 = 0x00B7;
+            const WM_HSCROLL: u32 = 0x0114;
+            const SB_LEFT: usize = 6;
             SendMessageW(
                 widget.hwnd,
                 EM_SETSEL,
                 Some(WPARAM(start_units)),
                 Some(LPARAM(end_units as isize)),
             );
+            let _ = SendMessageW(
+                widget.hwnd,
+                EM_SCROLLCARET,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            );
+            // Unfocused single-line edits ignore EM_SCROLLCARET, so a path
+            // field shrunk beside a toolbar would keep showing its tail (W1).
+            if start_units == 0 {
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    WM_HSCROLL,
+                    Some(WPARAM(SB_LEFT)),
+                    Some(LPARAM(0)),
+                );
+            }
         }
         Ok(())
     }
@@ -10108,7 +10227,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
             return Ok(());
         }
 
-        let (applied_width, applied_height) = if width > 0 && height > 0 {
+        let (mut applied_width, mut applied_height) = if width > 0 && height > 0 {
             if widget.kind == WidgetKind::Window {
                 let mut rect = RECT {
                     left: 0,
@@ -10141,6 +10260,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
             )
         };
 
+        // The shared layout may assign the toolbar a default 320 px (or
+        // whatever it measured before the system font landed). Do not let
+        // that squeeze the last text button; file manager "Refresh" was
+        // covered by the path field (W1).
+        if widget.kind == WidgetKind::Toolbar {
+            let (min_w, min_h) = self.leaf_size(widget);
+            applied_width = applied_width.max(min_w);
+            applied_height = applied_height.max(min_h);
+        }
         if expand_width || expand_height {
             self.flex_sizes.insert(
                 widget_id,
@@ -11615,6 +11743,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         {
             let picker_hwnd = _widget.hwnd;
             apply_iso_date(picker_hwnd, _iso_date)?;
+            // Re-apply the custom short-date format; setting the value can
+            // restore the default padded DTS_SHORTDATEFORMAT display (X6).
+            apply_locale_short_date_format(picker_hwnd);
             self.date_values.insert(widget_id, _iso_date.to_owned());
         }
         Ok(())
@@ -12048,6 +12179,22 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         self.reflow_from(widget_id)?;
 
+        // Date pickers must receive DTM_SETFORMAT after they are visible;
+        // applying it only at create time still space-pads single-digit days
+        // on the first paint (X6).
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let pickers: Vec<HWND> = self
+                .widgets
+                .iter()
+                .filter(|(_, widget)| widget.kind == WidgetKind::DatePicker)
+                .map(|(_, widget)| widget.hwnd)
+                .collect();
+            for hwnd in pickers {
+                apply_locale_short_date_format(hwnd);
+            }
+        }
+
         // A progress bar created from its "80%" text read back 0 once its
         // window was shown on the hosted runner (gui_widget_progress_bar
         // showed an empty bar); restore every bar's recorded position.
@@ -12233,6 +12380,11 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             // (B-500); drop it with the window so a stale handle can never
             // be selected.
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
+            let date_fmt = GetPropW(hwnd, w!("NATIVE_GUI_DATE_FORMAT"));
+            if !date_fmt.0.is_null() {
+                drop(Box::<Vec<u16>>::from_raw(date_fmt.0 as *mut Vec<u16>));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DATE_FORMAT"));
+            }
             // Child controls do not run `window_proc`, so release their
             // background brush and clear the slot here before the window
             // dies (B-556, matching `detach_background_brush`).
@@ -13119,6 +13271,137 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             // completion session before the next message is pumped.
             Ok(self.poll_completion_sessions())
         }
+    }
+}
+
+
+#[cfg(feature = "widgets-pickers")]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetLocaleInfoW(
+        locale: u32,
+        lc_type: u32,
+        lp_lc_data: *mut u16,
+        cch_data: i32,
+    ) -> i32;
+}
+
+/// Applies the user-locale short-date pattern so the DateTimePicker does
+/// not space-pad single-digit days (`"3/ 6/2026"` → `"3/6/2026"`, X6).
+/// `DTS_SHORTDATEFORMAT` alone uses a fixed-width day field.
+#[cfg(feature = "widgets-pickers")]
+fn apply_locale_short_date_format(hwnd: HWND) {
+    const LOCALE_USER_DEFAULT: u32 = 0x0400;
+    const LOCALE_SSHORTDATE: u32 = 0x0000_001F;
+    // DTM_SETFORMATW is 4146 (DTM_FIRST + 50). A custom format with quoted
+    // separators is required: sending the locale pattern as-is is treated
+    // like the default DTS_SHORTDATEFORMAT style and still space-pads
+    // single-digit days (`"3/ 6/2026"`).
+    const DTM_SETFORMATW: u32 = 4146;
+    let mut buf = [0u16; 80];
+    // SAFETY: kernel32 writes at most `buf.len()` UTF-16 units, including the terminating NUL, into this stack buffer.
+    let n = unsafe {
+        GetLocaleInfoW(
+            LOCALE_USER_DEFAULT,
+            LOCALE_SSHORTDATE,
+            buf.as_mut_ptr(),
+            buf.len() as i32,
+        )
+    };
+    let locale = if n > 1 {
+        String::from_utf16_lossy(&buf[..(n as usize - 1)])
+    } else {
+        String::new()
+    };
+    // Themed DateTimePickers still space-pad a single `d`/`M` token even
+    // after DTM_SETFORMAT (`"3/ 6/2026"`). Expanding those tokens to
+    // `dd`/`MM` zero-pads instead, which is a clean short date.
+    let format = to_wide(&quote_short_date_separators(&zero_pad_date_tokens(&locale)));
+    // SAFETY: hwnd is the live date-picker; the format buffer is stored as a window prop for the life of the control (in case the picker keeps the pointer) and is a NUL-terminated UTF-16 string during the synchronous message.
+    unsafe {
+        // Drop any previous buffer we attached to this HWND.
+        let prop = w!("NATIVE_GUI_DATE_FORMAT");
+        let prev = GetPropW(hwnd, prop);
+        if !prev.0.is_null() {
+            drop(Box::<Vec<u16>>::from_raw(prev.0 as *mut Vec<u16>));
+            let _ = RemovePropW(hwnd, prop);
+        }
+        let stored = Box::into_raw(Box::new(format));
+        let _ = SetPropW(hwnd, prop, Some(HANDLE(stored as *mut _)));
+        let _ = SendMessageW(
+            hwnd,
+            DTM_SETFORMATW,
+            Some(WPARAM(0)),
+            Some(LPARAM((*stored).as_ptr() as isize)),
+        );
+        let _ = InvalidateRect(Some(hwnd), None, true);
+    }
+}
+
+/// Expands a standalone `M` or `d` token to `MM`/`dd` so the picker cannot
+/// space-pad single-digit months and days. Longer tokens (`MMM`, `dddd`)
+/// are left alone.
+fn zero_pad_date_tokens(pattern: &str) -> String {
+    let chars: Vec<char> = pattern.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == 'M' || c == 'd' {
+            let mut n = 1;
+            while i + n < chars.len() && chars[i + n] == c {
+                n += 1;
+            }
+            let emit = if n == 1 { 2 } else { n };
+            for _ in 0..emit {
+                out.push(c);
+            }
+            i += n;
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Turns a locale short-date pattern into a DateTimePicker custom format
+/// that does not space-pad single-digit days. `"M/d/yyyy"` becomes
+/// `"M'/'d'/'yyyy"`. Cocoa's `NSDatePicker` has the same padding risk if
+/// it is left on the default elements-only presentation; the macOS job
+/// owns setting a date formatter there.
+fn quote_short_date_separators(pattern: &str) -> String {
+    let pattern = pattern.trim();
+    if pattern.is_empty() {
+        return "M'/'d'/'yyyy".to_owned();
+    }
+    if pattern.contains('\'') {
+        return pattern.to_owned();
+    }
+    let mut out = String::new();
+    let mut sep = String::new();
+    for c in pattern.chars() {
+        if c.is_ascii_alphabetic() {
+            if !sep.is_empty() {
+                out.push('\'');
+                out.push_str(&sep.replace('\'', "''"));
+                out.push('\'');
+                sep.clear();
+            }
+            out.push(c);
+        } else {
+            sep.push(c);
+        }
+    }
+    if !sep.is_empty() {
+        out.push('\'');
+        out.push_str(&sep.replace('\'', "''"));
+        out.push('\'');
+    }
+    if out.is_empty() {
+        "M'/'d'/'yyyy".to_owned()
+    } else {
+        out
     }
 }
 
@@ -14890,9 +15173,13 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
 /// themed-text set plus the list-bearing standard controls, which are plain
 /// `LISTBOX`/`COMBOBOX` children and otherwise keep the classic bitmap stock
 /// font (B-496), plus the custom-painted `DataGrid`, whose `WM_PAINT` selects
-/// the stored font into its DC (B-500). The `Canvas` window paints no text
-/// and the owner-drawn Toolbar places its own.
+/// the stored font into its DC (B-500). The `Canvas` window paints no text.
+/// Toolbars also take the message font so their labels match neighbouring
+/// push buttons (file manager tabs/breadcrumbs vs the nav toolbar, W1).
 fn default_font_kind(kind: WidgetKind) -> bool {
+    if kind == WidgetKind::Toolbar {
+        return true;
+    }
     // MultiSelect and the Tabs strip are plain common controls too; without
     // `WM_SETFONT` they drew in the bold bitmap System font, so lists and
     // tabs disagreed with every other control's text size.
@@ -15955,6 +16242,11 @@ impl Win32Backend {
             // Same stored-font prop as the themed path (B-500): the grid
             // paint selects it into the DC.
             let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
+            if self.widgets.get(&widget_id).is_some_and(|w| w.kind == WidgetKind::Toolbar) {
+                // Labels may grow with the message font; relayout the buttons
+                // so preferred-size measurement sees the new widths (W1).
+                SendMessageW(hwnd, TB_AUTOSIZE, Some(WPARAM(0)), Some(LPARAM(0)));
+            }
         }
         Ok(())
     }
@@ -25469,6 +25761,40 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
         ui.remove(window).ok();
     }
 
+    /// X6: DTS_SHORTDATEFORMAT space-pads single-digit days (`"3/ 6/2026"`).
+    /// A custom format with quoted separators must show `"3/6/2026"` instead.
+    #[test]
+    #[cfg(feature = "widgets-pickers")]
+    fn date_picker_short_date_does_not_space_pad_single_digit_days() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiDatePickerFormat").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Date format"))
+            .expect("window");
+        let picker = ui
+            .create(WidgetKind::DatePicker, None)
+            .expect("picker");
+        ui.attach(window, picker).expect("attach");
+        ui.set_date_value(picker, "2026-03-06")
+            .expect("set date");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&picker).expect("picker").hwnd;
+        // SAFETY: the picker HWND is live on the UI thread; GetWindowText copies into an owned buffer.
+        let shown = unsafe { window_text(hwnd) };
+        assert!(
+            !shown.contains("/ ") && !shown.contains(" /") && !shown.is_empty(),
+            "short date must not space-pad single-digit fields, got {shown:?}"
+        );
+        assert!(
+            shown.contains('3') && shown.contains('6') && shown.contains("2026"),
+            "short date should still show 3 March 2026, got {shown:?}"
+        );
+
+        ui.remove(window).ok();
+    }
+
     /// Runtime evidence for B-216: the multiline `TextArea` edit stores line
     /// breaks as CRLF (so the control renders real lines), `set_text`
     /// normalizes LF too, and `EN_CHANGE` reports text back with `\n`.
@@ -28872,8 +29198,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
         let save_hwnd = ui.backend().widgets.get(&save).expect("save").hwnd;
         let launch_hwnd = ui.backend().widgets.get(&launch).expect("launch").hwnd;
 
-        // SAFETY: each HWND is the live test button; GetWindowText / image-list
-        // queries are synchronous reads of backend-owned state.
+        // SAFETY: each HWND is the live test button; GetWindowText / image-list queries are synchronous reads of backend-owned state.
         unsafe {
             assert_eq!(window_text(prev_hwnd), "", "stand-in '<' is hidden");
             assert_eq!(window_text(next_hwnd), "", "stand-in arrow is hidden");
