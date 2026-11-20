@@ -1092,6 +1092,29 @@ def verify_gallery_and_manifest(
 
     if not gallery_md_path.is_file():
         errors.append(f"Gallery markdown file missing: {gallery_md_path}")
+    else:
+        gallery_text = gallery_md_path.read_text(encoding="utf-8")
+        # Invariant: GitHub's markdown renderer strips inline styles and compresses
+        # table columns on narrower screens or open sidebars. An explicit 'height'
+        # attribute or inline 'style' causes severe aspect ratio squishing/stretching.
+        # Gallery thumbnails must specify 'width' only so the browser scales height
+        # proportionally based on intrinsic image dimensions.
+        bad_height_tags = re.findall(
+            r"<img\s+[^>]*?\bheight\s*=[^>]*?>", gallery_text, flags=re.IGNORECASE
+        )
+        if bad_height_tags:
+            errors.append(
+                f"Gallery markdown contains {len(bad_height_tags)} <img> tag(s) with 'height' attribute "
+                f"(e.g. {bad_height_tags[0]!r}); thumbnails must omit height to preserve aspect ratios on GitHub"
+            )
+        bad_style_tags = re.findall(
+            r"<img\s+[^>]*?\bstyle\s*=[^>]*?>", gallery_text, flags=re.IGNORECASE
+        )
+        if bad_style_tags:
+            errors.append(
+                f"Gallery markdown contains {len(bad_style_tags)} <img> tag(s) with inline 'style' attribute "
+                f"(e.g. {bad_style_tags[0]!r}); GitHub strips inline styles so thumbnails must not use style"
+            )
 
     if examples_index_md_path is not None:
         if not examples_index_md_path.is_file():
