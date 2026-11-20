@@ -46,6 +46,8 @@ fn main() {
         .expect("set container direction");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
     ui.attach(container, label).expect("attach label");
     ui.attach(container, button).expect("attach button");
     ui.set_flex_grow(container, 1.0)

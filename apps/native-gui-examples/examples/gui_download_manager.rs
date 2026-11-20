@@ -146,6 +146,8 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
         ui.set_flex_grow(root, 1.0)?;
+        ui.set_container_padding(root, 12)?;
+        ui.set_container_gap(root, 8)?;
 
         let url_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(url_row, ContainerDirection::Horizontal)?;

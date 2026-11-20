@@ -16,10 +16,16 @@ pub fn sample_csv_path() -> String {
     .to_owned()
 }
 
-/// Where the export step writes, outside the repository.
+/// Where the export step writes. A fixed demo folder is used so captures
+/// never show a real user temp path (X12).
 pub fn export_path() -> String {
-    std::env::temp_dir()
-        .join("native-gui-showcase-germany-deals.csv")
+    let dir = if cfg!(windows) {
+        std::path::PathBuf::from(r"C:\Users\Public\sample-home")
+    } else {
+        std::path::PathBuf::from("/tmp/sample-home")
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join("native-gui-showcase-germany-deals.csv")
         .display()
         .to_string()
 }

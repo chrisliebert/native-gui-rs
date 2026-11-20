@@ -1696,6 +1696,8 @@ impl InspectorApp {
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.set_flex_grow(root, 1.0)?;
         ui.attach(window, root)?;
+        ui.set_container_padding(root, 12)?;
+        ui.set_container_gap(root, 8)?;
 
         // Top Request Bar: Method | URL | Send | Cancel | Save
         let bar = ui.create(WidgetKind::Container, None)?;

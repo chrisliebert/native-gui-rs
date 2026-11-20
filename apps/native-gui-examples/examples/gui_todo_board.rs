@@ -86,7 +86,10 @@ impl<B: Backend> App<B> for TodoBoardApp {
             eprintln!("warning: could not create data dir {data_dir:?}: {err}");
         }
         let data_path = data_dir.join("kanban_tasks.json");
-        if data_path.exists() {
+        // Capture runs set NATIVE_GUI_SCREENSHOT_MODE so every lane shows the
+        // same seeded board, not a leftover session (X2).
+        let screenshot_mode = std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some();
+        if data_path.exists() && !screenshot_mode {
             board.load_from(&data_path);
         } else {
             board.state.todo = vec![
@@ -139,6 +142,13 @@ impl<B: Backend> App<B> for TodoBoardApp {
         if let Some(since) = self.dirty_since {
             if since.elapsed() >= Duration::from_millis(500) {
                 self.dirty_since = None;
+                if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
+                    return Ok(if quit {
+                        AppFlow::Exit
+                    } else {
+                        AppFlow::Continue
+                    });
+                }
                 match serde_json::to_string_pretty(&board.state) {
                     Ok(json) => {
                         let path = self.data_path.as_ref().expect("build() runs first").clone();
@@ -165,6 +175,9 @@ impl<B: Backend> App<B> for TodoBoardApp {
 
     /// Final save after the loop ends (window close or menu quit).
     fn finish(&mut self) {
+        if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
+            return;
+        }
         if let (Some(board), Some(path)) = (self.board.as_ref(), self.data_path.as_ref()) {
             let _ = board.save_to(path);
         }

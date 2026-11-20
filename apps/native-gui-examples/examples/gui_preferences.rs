@@ -544,6 +544,22 @@ fn apply_advanced_visibility<B: Backend>(ui: &mut Ui<B>, advanced_box: WidgetId,
     }
 }
 
+
+fn display_user_path(path: &std::path::Path) -> String {
+    if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
+        return path.display().to_string();
+    }
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("file");
+    if cfg!(windows) {
+        format!(r"C:\Users\Public\sample-home\{name}")
+    } else {
+        format!("/tmp/sample-home/{name}")
+    }
+}
+
 /// Refreshes the window title, status line, and message label.
 fn refresh_shell<B: Backend>(
     ui: &mut Ui<B>,
@@ -561,9 +577,9 @@ fn refresh_shell<B: Backend>(
     let _ = ui.set_text(window, title);
 
     let status_line = if prefs.is_dirty() {
-        format!("Unsaved changes — file: {}", path.display())
+        format!("Unsaved changes — file: {}", display_user_path(path))
     } else {
-        format!("File: {}", path.display())
+        format!("File: {}", display_user_path(path))
     };
     let _ = ui.set_text(status, &status_line);
     let _ = ui.set_text(message, &prefs.message);

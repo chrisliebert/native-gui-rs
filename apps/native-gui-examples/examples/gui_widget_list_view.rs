@@ -40,6 +40,8 @@ fn main() {
         .expect("list view should be created");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
     ui.attach(container, list_view).expect("attach list view");
     ui.set_min_size(list_view, 320, 180)
         .expect("list view minimum size");

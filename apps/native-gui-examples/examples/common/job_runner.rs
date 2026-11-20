@@ -1439,14 +1439,14 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_size(clear_btn, 145, 28)?;
     ui.set_icon(clear_btn, Some(IconRole::Delete))?;
 
-    let dec_concurrency_btn = ui.create(WidgetKind::Button, Some("[-]"))?;
-    ui.attach(toolbar_row, dec_concurrency_btn)?;
-    ui.set_size(dec_concurrency_btn, 36, 28)?;
-
     let conc_text = format!("Concurrency: {}", runner.concurrency_limit);
     let concurrency_label = ui.create(WidgetKind::Label, Some(&conc_text))?;
     ui.attach(toolbar_row, concurrency_label)?;
     ui.set_size(concurrency_label, 130, 28)?;
+
+    let dec_concurrency_btn = ui.create(WidgetKind::Button, Some("[-]"))?;
+    ui.attach(toolbar_row, dec_concurrency_btn)?;
+    ui.set_size(dec_concurrency_btn, 36, 28)?;
 
     let inc_concurrency_btn = ui.create(WidgetKind::Button, Some("[+]"))?;
     ui.attach(toolbar_row, inc_concurrency_btn)?;
@@ -1503,13 +1503,15 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_direction(args_row, ContainerDirection::Horizontal)?;
     ui.set_container_gap(args_row, 6)?;
     ui.attach(left_col, args_row)?;
-    let args_label = ui.create(WidgetKind::Label, Some("Args (space-separated):"))?;
+    let args_label = ui.create(WidgetKind::Label, Some("Args:"))?;
     ui.attach(args_row, args_label)?;
-    ui.set_size(args_label, 180, 26)?;
+    ui.set_size(args_label, 74, 26)?;
+    ui.set_tooltip(args_label, "Space-separated arguments")?;
     let args_text = selected_job.map_or_else(String::new, |job| job.args.join(" "));
     let job_args_input = ui.create(WidgetKind::TextInput, Some(&args_text))?;
     ui.attach(args_row, job_args_input)?;
     ui.set_flex_grow(job_args_input, 1.0)?;
+    ui.set_placeholder_text(job_args_input, "space-separated arguments")?;
 
     let editor_buttons = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(editor_buttons, ContainerDirection::Horizontal)?;
@@ -1544,10 +1546,12 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
 
     let selected_status_label = ui.create(
         WidgetKind::Label,
-        Some("Status: [⏳ PENDING] | Elapsed: 0.0s"),
+        Some("Status: [⏳ PENDING] | Elapsed: 0.0s | Exit: - | Mode: Demo"),
     )?;
     ui.attach(right_col, selected_status_label)?;
-    ui.set_size(selected_status_label, 300, 20)?;
+    ui.set_min_size(selected_status_label, 0, 24)?;
+    ui.set_flex_grow(selected_status_label, 1.0)?;
+    let _ = ui.set_label_wrap(selected_status_label, native_gui::LabelWrap::Word);
 
     let log_text_area = ui.create(WidgetKind::TextArea, Some(""))?;
     ui.attach(right_col, log_text_area)?;
@@ -1677,9 +1681,9 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
         let header = format!("Log: #{}{sim_badge} {} {}", job.id.0, job.name, job.status.pill());
         ui.set_text(ids.log_header_label, &header)?;
         let mode_desc = if job.is_simulated {
-            " | Mode: Demo (simulated)"
+            " | Mode: Demo"
         } else {
-            " | Mode: Real process"
+            " | Mode: Real"
         };
         let status_desc = format!(
             "Status: {} | Elapsed: {} | Exit: {}{}",
