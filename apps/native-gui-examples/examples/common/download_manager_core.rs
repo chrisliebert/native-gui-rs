@@ -466,7 +466,12 @@ fn serve_connection(mut stream: TcpStream, pages: &[DemoPage]) -> io::Result<()>
             return Ok(());
         }
         let _ = stream.flush();
-        thread::sleep(Duration::from_millis(DEMO_CHUNK_DELAY_MS));
+        let delay_ms = if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
+            35
+        } else {
+            DEMO_CHUNK_DELAY_MS
+        };
+        thread::sleep(Duration::from_millis(delay_ms));
     }
     Ok(())
 }

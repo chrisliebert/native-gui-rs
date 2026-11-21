@@ -241,6 +241,26 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             status,
             completed,
         });
+
+        if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
+            if rows.is_empty() {
+                let mut log = CompletedLog::default();
+                log.record(download_manager_core::CompletedEntry {
+                    url: "http://127.0.0.1/payload-2.bin".to_string(),
+                    file_name: "payload-2.bin".to_string(),
+                    bytes: 1024 * 1024,
+                    completed_at_ms: download_manager_core::now_ms().saturating_sub(120_000),
+                });
+                let _ = log.save(&self.log_path);
+                let seeded_rows = log.rows();
+                let _ = ui.set_data_list_items(completed, &seeded_rows);
+            }
+            if let Some(server) = &self.server {
+                let url = server.url("/payload-1.bin");
+                let _ = self.start_run(ui, &url);
+            }
+        }
+
         Ok(window)
     }
 
@@ -501,5 +521,22 @@ mod polish_tests {
         ui.set_text(ids.status, &long_err).unwrap();
         assert_eq!(ui.widget(root).unwrap().size, Some((780, 640)));
         App::<MockBackend>::finish(&mut app);
+    }
+
+    #[test]
+    fn screenshot_mode_starts_download_and_seeds_history() {
+        std::env::set_var("NATIVE_GUI_SCREENSHOT_MODE", "1");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = DownloadManagerApp::new();
+        let _ = app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+
+        // Download started immediately in screenshot mode.
+        assert!(app.running.is_some());
+        assert_eq!(ui.widget(ids.start).unwrap().enabled, Some(false));
+        assert_eq!(ui.widget(ids.cancel).unwrap().enabled, Some(true));
+
+        App::<MockBackend>::finish(&mut app);
+        std::env::remove_var("NATIVE_GUI_SCREENSHOT_MODE");
     }
 }

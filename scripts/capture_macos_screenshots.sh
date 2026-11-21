@@ -695,6 +695,10 @@ for example in "${examples[@]+"${examples[@]}"}"; do
       "NATIVE_GUI_FILE_MANAGER_FOLDER=${FILE_MANAGER_FIXTURE_DIR}"
       "HOME=${FILE_MANAGER_FIXTURE_DIR}"
     )
+  elif [[ "${example}" == "gui_download_manager" ]]; then
+    extra_capture_delay="1"
+  elif [[ "${example}" == "gui_socket_chat" ]]; then
+    extra_capture_delay="0.5"
   elif [[ "${example}" == "gui_wysiwyg_editor" ]]; then
     rm -f "${HOME}/Library/Application Support/native-gui/wysiwyg-editor/autosave.native-gui-journal.json"* 2>/dev/null || true
   fi

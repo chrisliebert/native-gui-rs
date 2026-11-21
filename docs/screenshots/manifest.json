@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-21T18:00:56.129252+00:00",
+  "last_updated": "2026-11-21T18:18:53.115500+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -416,7 +416,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_download_manager.png",
-          "size_bytes": 135344
+          "size_bytes": 135400
         },
         "linux": {
           "status": "captured",
@@ -1096,7 +1096,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_socket_chat.png",
-          "size_bytes": 102182
+          "size_bytes": 117367
         },
         "linux": {
           "status": "captured",

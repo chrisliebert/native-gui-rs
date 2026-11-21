@@ -687,7 +687,7 @@ for example in "${examples[@]}"; do
     (
       cd "${ROOT_DIR}"
       export NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
-      if [[ "${example}" == "gui_gpu_paint" ]]; then
+      if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat)$ ]]; then
         export NATIVE_GUI_SCREENSHOT_MODE=1
       else
         unset NATIVE_GUI_SCREENSHOT_MODE || true
