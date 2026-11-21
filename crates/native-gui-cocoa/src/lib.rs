@@ -9973,17 +9973,20 @@ fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
     }
 }
 
-/// Pre-11 `NSImageName*` fallback assets (CAP-004d): the subset AppKit ships
-/// on every supported macOS for when the SF Symbols selector is unavailable
-/// or has no image for the role. Everything else returns the typed
-/// capability error.
+/// Native `NSImageName*` stock assets (CAP-004d / B-581): the subset of AppKit
+/// system icons with rich full-color platform art. Checked before SF Symbols
+/// so desktop-tier roles (folder, trash, app, caution, preferences) resolve
+/// genuine OS stock icons rather than monochrome line-art glyphs.
 fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
     match role {
         IconRole::Application => Some("NSApplicationIcon"),
         IconRole::Folder => Some("NSFolder"),
+        IconRole::File => Some("NSMultipleDocuments"),
         IconRole::Information => Some("NSInfo"),
         IconRole::Warning => Some("NSCaution"),
+        IconRole::Error => Some("NSError"),
         IconRole::Delete => Some("NSTrashEmpty"),
+        IconRole::Preferences => Some("NSPreferencesGeneral"),
         IconRole::Home => Some("NSHomeTemplate"),
         _ => None,
     }
@@ -10227,13 +10230,25 @@ unsafe fn tray_image_pixel_readback(image: id) -> (Option<(i64, i64)>, Option<[u
 
 /// Resolves the AppKit image for a role (CAP-004d / B-581).
 ///
-/// SF Symbols (macOS 11+) are preferred; when the selector is unavailable or
-/// returns nil for a name, the pre-11 `NSImageName*` assets serve the roles
-/// they cover. The returned image is autoreleased.
+/// Resolves stock images for Cocoa: rich native `NSImageName*` assets are
+/// preferred so system roles (folder, trash, app, caution, preferences) show
+/// genuine OS stock icons; SF Symbols (macOS 11+) cover the remaining roles.
+/// The returned image is autoreleased.
 unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let nsimage = class!(NSImage);
+        // Prefer rich native AppKit stock assets where the OS provides them.
+        if let Some(asset) = cocoa_image_name(role) {
+            let name = make_nsstring(asset);
+            let image: id = msg_send![nsimage, imageNamed: name];
+            release_object(name);
+            if image != nil {
+                return Some(image);
+            }
+        }
+
+        // SF Symbols (macOS 11+) cover roles that have no dedicated AppKit named asset.
         if let Some(symbol) = cocoa_symbol_name(role) {
             let responds: BOOL = msg_send![
                 nsimage,
@@ -10253,15 +10268,7 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
             }
         }
 
-        let asset = cocoa_image_name(role)?;
-        let name = make_nsstring(asset);
-        let image: id = msg_send![nsimage, imageNamed: name];
-        release_object(name);
-        if image == nil {
-            None
-        } else {
-            Some(image)
-        }
+        None
     }
 }
 
