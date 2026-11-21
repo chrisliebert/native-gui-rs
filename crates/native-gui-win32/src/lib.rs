@@ -1681,6 +1681,8 @@ pub struct Win32Backend {
     pub transient_parents: HashMap<WidgetId, WidgetId>,
     /// Active popups currently tracked by this backend (B-1046).
     pub active_popups: HashSet<WidgetId>,
+    /// Containers that have been laid out at least once (B-1577).
+    laid_out_containers: HashSet<WidgetId>,
     /// Single-line edits that were resized during layout and still need a
     /// start-of-text resync after layout returns (B-1623).
     pending_edit_start_resync: Vec<HWND>,
@@ -1914,6 +1916,7 @@ impl Win32Backend {
                 window_options: HashMap::new(),
                 transient_parents: HashMap::new(),
                 active_popups: HashSet::new(),
+                laid_out_containers: HashSet::new(),
                 pending_edit_start_resync: Vec::new(),
             })
         }
@@ -3442,6 +3445,7 @@ impl Win32Backend {
 
         let (mut placements, (content_width, content_height)) =
             self.layout_plan(parent_id, Some(available))?;
+        self.laid_out_containers.insert(parent_id);
 
         if let Some(&(vertical, horizontal)) = self.container_scrolls.get(&parent_id) {
             // SAFETY: live container HWND; scroll-bar updates are synchronous.
@@ -3465,6 +3469,7 @@ impl Win32Backend {
             }
         }
 
+        let mut needs_reflow: HashSet<WidgetId> = HashSet::new();
         for (child_id, (x, y, width, height)) in &placements {
             let Some(child) = self.widgets.get(child_id) else {
                 continue;
@@ -3484,17 +3489,42 @@ impl Win32Backend {
                 }
             }
 
-            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-            unsafe {
-                let _ = SetWindowPos(
-                    child.hwnd,
-                    Some(HWND(null_mut())),
-                    place_x,
-                    place_y,
-                    place_w,
-                    place_h,
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                );
+            let mut current_rect = RECT::default();
+            // SAFETY: child.hwnd is live on the UI thread.
+            let (pos_changed, size_changed) = unsafe {
+                let _ = GetWindowRect(child.hwnd, &mut current_rect);
+                let current_width = current_rect.right - current_rect.left;
+                let current_height = current_rect.bottom - current_rect.top;
+                let mut origin = POINT {
+                    x: current_rect.left,
+                    y: current_rect.top,
+                };
+                let _ = ScreenToClient(parent_hwnd, &mut origin);
+                (
+                    origin.x != place_x || origin.y != place_y,
+                    current_width != place_w || current_height != place_h,
+                )
+            };
+
+            if pos_changed || size_changed {
+                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+                unsafe {
+                    let _ = SetWindowPos(
+                        child.hwnd,
+                        Some(HWND(null_mut())),
+                        place_x,
+                        place_y,
+                        place_w,
+                        place_h,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
+            }
+
+            if Self::is_layout_container(child.kind) {
+                if size_changed || !self.laid_out_containers.contains(child_id) {
+                    needs_reflow.insert(*child_id);
+                }
             }
 
             if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
@@ -3563,6 +3593,7 @@ impl Win32Backend {
             }
         }
 
+        let is_scrolling_container = self.container_scrolls.contains_key(&parent_id);
         // Nested containers need their own children laid out inside the size
         // they were just given.
         for (child_id, _) in &placements {
@@ -3571,11 +3602,15 @@ impl Win32Backend {
             if child_kind == Some(WidgetKind::Tabs) {
                 let _ = self.layout_tab_pages(*child_id);
             } else if child_kind.is_some_and(Self::is_layout_container) {
-                self.reflow_children(*child_id)?;
+                if !is_scrolling_container || needs_reflow.contains(child_id) {
+                    self.reflow_children(*child_id)?;
+                }
             }
             #[cfg(not(feature = "widgets-containers"))]
             if child_kind.is_some_and(Self::is_layout_container) {
-                self.reflow_children(*child_id)?;
+                if !is_scrolling_container || needs_reflow.contains(child_id) {
+                    self.reflow_children(*child_id)?;
+                }
             }
         }
 
@@ -3587,6 +3622,9 @@ impl Win32Backend {
     fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let mut root = widget_id;
         while let Some(parent) = self.widget_parents.get(&root).copied() {
+            if self.container_scrolls.contains_key(&root) {
+                break;
+            }
             root = parent;
         }
         if self.widgets.contains_key(&root) {
@@ -9480,8 +9518,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
             // field shrunk beside a toolbar would keep showing its tail (W1).
             // Brief focus after layout (not during WM_SIZE) is what actually
             // scrolls the caret into view (B-1623).
-            if start_units == 0 {
+            if start_units == 0 && end_units == 0 {
                 resync_unfocused_single_line_edit(widget.hwnd);
+            } else if start_units == 0 {
+                const WM_HSCROLL: u32 = 0x0114;
+                const SB_LEFT: usize = 6;
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    WM_HSCROLL,
+                    Some(WPARAM(SB_LEFT)),
+                    Some(LPARAM(0)),
+                );
             }
         }
         Ok(())
@@ -12313,6 +12360,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             self.demote_nested_scrolls();
         }
         self.child_order.entry(parent).or_default().push(child);
+        self.laid_out_containers.remove(&parent);
         self.reflow_from(parent)?;
 
         if parent_is_tabs {
@@ -12640,6 +12688,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         self.font_dialog_data.remove(&widget_id);
         self.native_drag_sources.remove(&widget_id);
         self.native_drop_targets.remove(&widget_id);
+        self.laid_out_containers.remove(&widget_id);
         if self.active_drag_source == Some(widget_id) {
             if let Some(session) = self.active_drag_session.take() {
                 self.pending_events.push_back(UiEvent::DragCancelled {

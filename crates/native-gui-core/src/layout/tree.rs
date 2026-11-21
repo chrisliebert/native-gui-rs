@@ -647,7 +647,7 @@ impl LayoutTree {
     where
         F: FnMut(LayoutNodeId, Size<Option<f32>>, Size<AvailableSpace>) -> Option<Size<f32>>,
     {
-        use crate::layout::{Dimension, FlexDirection, LengthPercentage, LengthPercentageAuto};
+        use crate::layout::{Dimension, FlexDirection, FlexWrap, LengthPercentage, LengthPercentageAuto};
         if depth >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
             return Ok(0.0);
         }
@@ -726,6 +726,70 @@ impl LayoutTree {
                     LengthPercentage::Percent(_) => 0.0,
                 };
                 total + gap * count.saturating_sub(1) as f32
+            } else if matches!(style.flex_wrap, FlexWrap::Wrap | FlexWrap::WrapReverse) {
+                let main_is_width = !along_width;
+                let main_dim = if main_is_width { style.size.width } else { style.size.height };
+                let main_max = if main_is_width { style.max_size.width } else { style.max_size.height };
+                let main_limit = length(main_dim).or_else(|| length(main_max));
+                if let Some(limit) = main_limit {
+                    let main_gap = match if main_is_width { style.gap.width } else { style.gap.height } {
+                        LengthPercentage::Length(px) => px.max(0.0),
+                        LengthPercentage::Percent(_) => 0.0,
+                    };
+                    let cross_gap = match if along_width { style.gap.width } else { style.gap.height } {
+                        LengthPercentage::Length(px) => px.max(0.0),
+                        LengthPercentage::Percent(_) => 0.0,
+                    };
+                    let mut lines: Vec<f32> = Vec::new();
+                    let mut current_line_main = 0.0f32;
+                    let mut current_line_cross = 0.0f32;
+                    let mut items_in_line = 0usize;
+
+                    for &child in &node.children {
+                        let child_node = self.node(child)?;
+                        if child_node.style.position == Position::Absolute
+                            || child_node.style.display == Display::None
+                        {
+                            continue;
+                        }
+                        let (main_margins, cross_margins) = if main_is_width {
+                            (
+                                lp(child_node.style.margin.left) + lp(child_node.style.margin.right),
+                                lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom),
+                            )
+                        } else {
+                            (
+                                lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom),
+                                lp(child_node.style.margin.left) + lp(child_node.style.margin.right),
+                            )
+                        };
+                        let child_main = self.intrinsic_extent(child, main_is_width, measure_fn, depth + 1)? + main_margins;
+                        let child_cross = self.intrinsic_extent(child, along_width, measure_fn, depth + 1)? + cross_margins;
+
+                        let gap_before = if items_in_line > 0 { main_gap } else { 0.0 };
+                        if items_in_line > 0 && (current_line_main + gap_before + child_main) > limit {
+                            lines.push(current_line_cross);
+                            current_line_main = child_main;
+                            current_line_cross = child_cross;
+                            items_in_line = 1;
+                        } else {
+                            current_line_main += gap_before + child_main;
+                            current_line_cross = current_line_cross.max(child_cross);
+                            items_in_line += 1;
+                        }
+                    }
+                    if items_in_line > 0 {
+                        lines.push(current_line_cross);
+                    }
+                    if lines.is_empty() {
+                        0.0
+                    } else {
+                        let sum_cross: f32 = lines.iter().sum();
+                        sum_cross + cross_gap * (lines.len().saturating_sub(1) as f32)
+                    }
+                } else {
+                    largest
+                }
             } else {
                 largest
             }
