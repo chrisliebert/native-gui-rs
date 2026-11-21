@@ -259,7 +259,7 @@ impl ArtprovDemo {
             ui.set_position(image, x + 136, y - 6)?;
             ui.set_size(image, 32, 32)?;
 
-            let status = ui.create(WidgetKind::TextArea, Some(""))?;
+            let status = ui.create(WidgetKind::Label, Some(""))?;
             ui.attach(window, status)?;
             ui.set_position(status, x + 174, y)?;
             ui.set_min_size(status, 350, 20)?;
