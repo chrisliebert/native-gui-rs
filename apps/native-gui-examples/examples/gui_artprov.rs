@@ -89,7 +89,7 @@ fn relayout<B: native_gui::Backend>(
     let native_rows = ((widgets.native.len() as i32 + 1) / 2).max(1);
     let status_top = native_top + 24 + native_rows * 34 + 8;
     let _ = ui.set_position(widgets.status, 20, status_top);
-    let _ = ui.set_size(widgets.status, content_width, 68);
+    let _ = ui.set_size(widgets.status, content_width, 20);
 }
 
 #[cfg(any(

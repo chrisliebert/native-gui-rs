@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-20T04:17:12.160521+00:00",
+  "last_updated": "2026-11-21T17:32:33.163427+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -256,7 +256,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_calendar_planner.png",
-          "size_bytes": 22565
+          "size_bytes": 22574
         },
         "tui": {
           "status": "captured",
@@ -552,7 +552,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_file_manager.png",
-          "size_bytes": 139875
+          "size_bytes": 159897
         },
         "linux": {
           "status": "captured",
@@ -994,7 +994,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_photo_gallery.png",
-          "size_bytes": 323964
+          "size_bytes": 323579
         },
         "linux": {
           "status": "captured",
@@ -1004,7 +1004,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_photo_gallery.png",
-          "size_bytes": 90024
+          "size_bytes": 86843
         },
         "tui": {
           "status": "captured",
@@ -1174,7 +1174,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_spreadsheet.png",
-          "size_bytes": 45151
+          "size_bytes": 43925
         },
         "tui": {
           "status": "captured",
