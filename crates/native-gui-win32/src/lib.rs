@@ -1273,6 +1273,7 @@ impl GridMetrics {
                     .get(&row)
                     .copied()
                     .filter(|height| *height > 0)
+                    .map(|height| scale_grid_metric(height, dpi))
                     .unwrap_or(default_height)
             })
             .collect();
@@ -1283,6 +1284,7 @@ impl GridMetrics {
                     .get(&col)
                     .copied()
                     .filter(|width| *width > 0)
+                    .map(|width| scale_grid_metric(width, dpi))
                     .unwrap_or(default_width)
             })
             .collect();
@@ -3521,10 +3523,10 @@ impl Win32Backend {
                 }
             }
 
-            if Self::is_layout_container(child.kind) {
-                if size_changed || !self.laid_out_containers.contains(child_id) {
-                    needs_reflow.insert(*child_id);
-                }
+            if Self::is_layout_container(child.kind)
+                && (size_changed || !self.laid_out_containers.contains(child_id))
+            {
+                needs_reflow.insert(*child_id);
             }
 
             if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
@@ -3601,16 +3603,16 @@ impl Win32Backend {
             #[cfg(feature = "widgets-containers")]
             if child_kind == Some(WidgetKind::Tabs) {
                 let _ = self.layout_tab_pages(*child_id);
-            } else if child_kind.is_some_and(Self::is_layout_container) {
-                if !is_scrolling_container || needs_reflow.contains(child_id) {
-                    self.reflow_children(*child_id)?;
-                }
+            } else if child_kind.is_some_and(Self::is_layout_container)
+                && (!is_scrolling_container || needs_reflow.contains(child_id))
+            {
+                self.reflow_children(*child_id)?;
             }
             #[cfg(not(feature = "widgets-containers"))]
-            if child_kind.is_some_and(Self::is_layout_container) {
-                if !is_scrolling_container || needs_reflow.contains(child_id) {
-                    self.reflow_children(*child_id)?;
-                }
+            if child_kind.is_some_and(Self::is_layout_container)
+                && (!is_scrolling_container || needs_reflow.contains(child_id))
+            {
+                self.reflow_children(*child_id)?;
             }
         }
 
@@ -7543,7 +7545,7 @@ impl native_gui_core::ui::TextMeasure for Win32Backend {
 impl Win32Backend {
     fn queue_edit_start_resync(&mut self, hwnd: HWND) {
         #[cfg(feature = "widgets-text")]
-        if !self.pending_edit_start_resync.iter().any(|&h| h == hwnd) {
+        if !self.pending_edit_start_resync.contains(&hwnd) {
             self.pending_edit_start_resync.push(hwnd);
         }
         #[cfg(not(feature = "widgets-text"))]
@@ -15315,7 +15317,7 @@ unsafe fn set_background_inherit(hwnd: HWND, inherit: bool) {
             let _ = SetPropW(
                 hwnd,
                 w!("NATIVE_GUI_NO_BG_INHERIT"),
-                Some(HANDLE(1 as *mut _)),
+                Some(HANDLE(std::ptr::dangling_mut())),
             );
         }
     }
@@ -24605,12 +24607,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
             .expect("row height stores");
         assert_eq!(
             scroll_max(SB_HORZ),
-            500 + 2 * default_w - 1,
+            scale_grid_metric(500, dpi) + 2 * default_w - 1,
             "the stored column width feeds the horizontal range"
         );
         assert_eq!(
             scroll_max(SB_VERT),
-            default_h + 80 - 1,
+            default_h + scale_grid_metric(80, dpi) - 1,
             "the stored row height feeds the vertical range"
         );
 
@@ -24702,10 +24704,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
             None
         };
 
-        // y = 50 is inside the 60 px first row; the old math reported row 2.
-        assert_eq!(click_row(&mut ui, 10, 50), Some(0));
-        // y = 70 is the second row (the override plus the DPI-scaled default).
-        assert_eq!(click_row(&mut ui, 10, 70), Some(1));
+        let scaled_h0 = scale_grid_metric(60, dpi);
+        // y = scaled_h0 - 10 is inside the first row; the old math reported row 2.
+        assert_eq!(click_row(&mut ui, 10, scaled_h0 - 10), Some(0));
+        // y = scaled_h0 + 10 is the second row (the override plus the DPI-scaled default).
+        assert_eq!(click_row(&mut ui, 10, scaled_h0 + 10), Some(1));
 
         // Double-clicking inside cell (1, 1) opens its editor; finishing the
         // overlay reports the same (row, column) the click resolved.
@@ -24716,7 +24719,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 grid_hwnd,
                 WM_LBUTTONDBLCLK,
                 Some(WPARAM(1)),
-                Some(LPARAM(packed(default_w + 10, 70) as isize)),
+                Some(LPARAM(packed(default_w + 10, scaled_h0 + 10) as isize)),
             );
             // The grid procedure adopts the active editor, stores its text,
             // and forwards the finished cell once the editor reports done.
@@ -24894,8 +24897,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // A DPI change rebuilds without an explicit invalidation, keeping the
         // override and rescaling the defaults.
         let scaled = state.grid_metrics(120);
+        let h0 = scale_grid_metric(90, 120);
         assert_eq!(scaled.dpi, 120);
-        assert_eq!(scaled.row_heights, vec![90, 30]);
+        assert_eq!(scaled.row_heights, vec![h0, 30]);
         assert_eq!(scaled.col_widths, vec![150]);
         drop(scaled);
 
@@ -24908,8 +24912,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
             ],
         });
         let reshaped = state.grid_metrics(120);
-        assert_eq!(reshaped.row_heights, vec![90, 30, 30]);
-        assert_eq!(reshaped.row_tops, vec![0, 90, 120, 150]);
+        assert_eq!(reshaped.row_heights, vec![h0, 30, 30]);
+        assert_eq!(reshaped.row_tops, vec![0, h0, h0 + 30, h0 + 60]);
     }
 
     /// B-872 runtime evidence: hit tests follow the cached effective metrics
@@ -24981,8 +24985,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         // Grow row 0; the taller first band must move the rows below it.
         ui.set_data_grid_row_height(grid, 0, 100)
             .expect("row height");
-        assert_eq!(probe(10, 90), (0, 0));
-        assert_eq!(probe(10, 110), (1, 0));
+        let scaled_h0 = scale_grid_metric(100, dpi);
+        assert_eq!(probe(10, scaled_h0 - 10), (0, 0));
+        assert_eq!(probe(10, scaled_h0 + 10), (1, 0));
         assert_eq!(
             probe(10, default_h + 5),
             (0, 0),
@@ -24991,20 +24996,21 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         // Widen column 0; column 1 now starts well past the default width.
         ui.set_data_grid_col_width(grid, 0, 500).expect("col width");
-        assert_eq!(probe(480, 90), (0, 0));
-        assert_eq!(probe(510, 90), (0, 1));
+        let scaled_w0 = scale_grid_metric(500, dpi);
+        assert_eq!(probe(scaled_w0 - 20, scaled_h0 - 10), (0, 0));
+        assert_eq!(probe(scaled_w0 + 10, scaled_h0 - 10), (0, 1));
         assert_eq!(
-            probe(default_w + 5, 90),
+            probe(default_w + 5, scaled_h0 - 10),
             (0, 0),
             "a stale default would report column 1"
         );
 
         // Repeated probes agree: nothing is consumed or mutated by a hit test.
         for _ in 0..8 {
-            assert_eq!(probe(10, 90), (0, 0));
-            assert_eq!(probe(10, 110), (1, 0));
-            assert_eq!(probe(480, 90), (0, 0));
-            assert_eq!(probe(510, 90), (0, 1));
+            assert_eq!(probe(10, scaled_h0 - 10), (0, 0));
+            assert_eq!(probe(10, scaled_h0 + 10), (1, 0));
+            assert_eq!(probe(scaled_w0 - 20, scaled_h0 - 10), (0, 0));
+            assert_eq!(probe(scaled_w0 + 10, scaled_h0 - 10), (0, 1));
         }
 
         // A model swap reshapes the grid (row/column overrides are preserved);
@@ -25022,7 +25028,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             }),
         )
         .expect("model");
-        let row4_top = 100 + 3 * default_h;
+        let row4_top = scaled_h0 + 3 * default_h;
         assert_eq!(probe(10, row4_top + 5), (4, 0));
         assert_eq!(probe(10, row4_top - 5), (3, 0));
 
