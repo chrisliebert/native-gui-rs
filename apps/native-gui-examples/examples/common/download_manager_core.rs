@@ -351,7 +351,7 @@ pub fn demo_pages() -> Vec<DemoPage> {
         DemoPage {
             path: "/payload-1.bin".to_owned(),
             content_type: "application/octet-stream".to_owned(),
-            bytes: deterministic_bytes(3 * 1024 * 1024),
+            bytes: deterministic_bytes(20 * 1024 * 1024),
         },
         DemoPage {
             path: "/payload-2.bin".to_owned(),
@@ -467,7 +467,7 @@ fn serve_connection(mut stream: TcpStream, pages: &[DemoPage]) -> io::Result<()>
         }
         let _ = stream.flush();
         let delay_ms = if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
-            35
+            45
         } else {
             DEMO_CHUNK_DELAY_MS
         };

@@ -404,7 +404,7 @@ mod polish_tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
     fn wait(app: &mut DownloadManagerApp, ui: &mut Ui<MockBackend>) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while app.running.is_some() {
             let mut events = Vec::new();
             ui.dispatch_events(|e| events.push(e)).unwrap();
@@ -467,7 +467,7 @@ mod polish_tests {
         .unwrap();
         wait(&mut app, &mut ui);
         assert_eq!(app.last_url.as_deref(), Some(url.as_str()));
-        let url = app.server.as_ref().unwrap().url("/payload-1.bin");
+        let url = app.server.as_ref().unwrap().url("/payload-2.bin");
         ui.set_text(ids.url_input, &url).unwrap();
         app.update(
             &mut ui,
