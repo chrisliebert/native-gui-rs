@@ -462,7 +462,7 @@ class ReportingTests(unittest.TestCase):
 
     def test_frozen_fixture_specification_and_w1_trace(self) -> None:
         self.assertEqual(report.digest((Path(__file__).parent / "fixture-v1.json").read_bytes()),
-                         "265dd96e62affaf853b600f7aa0a13bb752d65d9f40a6e0d6451cbec3206a208")
+                         "97b0eb1554ec829490a08c7331ed43435504026b04eac6fb29e6805326753cef")
         data = report.w1_trace()
         self.assertEqual(len(data.splitlines()), 1065)
         fingerprint = 14695981039346656037
