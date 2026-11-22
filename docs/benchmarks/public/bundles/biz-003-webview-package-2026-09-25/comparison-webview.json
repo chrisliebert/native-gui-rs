@@ -1,0 +1,38 @@
+[
+    {
+        "name":  "Electron",
+        "status":  "measured",
+        "runtime_bytes":  383946997,
+        "payload_bytes":  1425,
+        "exe_bytes":  226572288,
+        "ttw":  {
+                    "median_ms":  245.1,
+                    "samples_ms":  [
+                                       531.1,
+                                       247.7,
+                                       150.5,
+                                       245.1,
+                                       244.9
+                                   ]
+                },
+        "ws":  {
+                   "working_set_bytes":  110223360,
+                   "peak_working_set_bytes":  110292992,
+                   "tree_working_set_bytes":  330678272,
+                   "child_count":  3
+               },
+        "note":  "electron npm runtime + minimal app (apps/electron-min)",
+        "runtime":  "Chromium/Node runtime included in the npm package"
+    },
+    {
+        "name":  "Tauri (package)",
+        "status":  "measured",
+        "runtime_bytes":  1609620,
+        "payload_bytes":  null,
+        "exe_bytes":  null,
+        "ttw":  null,
+        "ws":  null,
+        "note":  "NSIS installer tauri-min_0.1.0_arm64-setup.exe (excludes the WebView2 system prerequisite)",
+        "runtime":  "WebView2 (system prerequisite, not bundled)"
+    }
+]

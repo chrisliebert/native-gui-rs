@@ -938,3 +938,62 @@ fn test_b1572_wrapping_container_varying_child_cross_sizes_and_padding() {
     assert_approx(container_layout.height, 175.0, "container_layout.height");
     assert_approx(container_layout.width, 220.0, "container_layout.width");
 }
+
+#[test]
+fn test_b1572_wrapping_container_cross_axis_intrinsic_extent() {
+    // B-1572: intrinsic_extent measures multi-line cross extent of a FlexWrap::Wrap container
+    // at its definite main size, rather than collapsing to the height of a single line.
+    let mut tree = LayoutTree::new();
+    let c1 = tree.create_node(Style {
+        size: Size::from_lengths(60.0, 30.0),
+        ..Default::default()
+    });
+    let c2 = tree.create_node(Style {
+        size: Size::from_lengths(60.0, 35.0),
+        ..Default::default()
+    });
+    let c3 = tree.create_node(Style {
+        size: Size::from_lengths(60.0, 40.0),
+        ..Default::default()
+    });
+
+    let wrapping_row = tree.create_node(Style {
+        flex_direction: FlexDirection::Row,
+        flex_wrap: FlexWrap::Wrap,
+        size: Size {
+            width: Dimension::length(100.0),
+            height: Dimension::auto(),
+        },
+        gap: Size {
+            width: LengthPercentage::length(5.0),
+            height: LengthPercentage::length(10.0),
+        },
+        ..Default::default()
+    });
+    tree.attach_child(wrapping_row, c1).unwrap();
+    tree.attach_child(wrapping_row, c2).unwrap();
+    tree.attach_child(wrapping_row, c3).unwrap();
+
+    let column = tree.create_node(Style {
+        flex_direction: FlexDirection::Column,
+        size: Size::from_lengths(200.0, 300.0),
+        ..Default::default()
+    });
+    tree.attach_child(column, wrapping_row).unwrap();
+
+    tree.compute_layout(
+        column,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(300.0),
+        ),
+    )
+    .unwrap();
+
+    let row_layout = tree.layout(wrapping_row).unwrap();
+    // c1 (60px) fits line 0 (height 30)
+    // c2 (60px) wraps to line 1 (height 35)
+    // c3 (60px) wraps to line 2 (height 40)
+    // 3 lines -> 30 + 35 + 40 + 2 * 10 = 125
+    assert_approx(row_layout.height, 125.0, "wrapping_row.height");
+}

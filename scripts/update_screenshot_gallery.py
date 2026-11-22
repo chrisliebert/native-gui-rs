@@ -74,14 +74,13 @@ PLATFORMS = [
     },
 ]
 
-# Fixed inline display width and height (px) for every gallery thumbnail.
-# Native capture resolution differs per backend (Cocoa Retina ~2x GTK, Win32
-# in between depending on host DPI, Web viewport vs TUI cell grid); normalizing
-# both width and height ensures all comparable screenshots across platforms show up
-# at the exact same uniform box dimensions side-by-side in the gallery without
-# stretching, distortion, or column jitter.
+# Fixed inline display width (px) for gallery thumbnails.
+# Only width is specified without a fixed height: GitHub strips inline styles
+# (such as object-fit: contain), so specifying an explicit height forces the image
+# to stretch or squash whenever table column widths adjust or differ from that ratio.
+# Setting width alone lets the browser scale height proportionally, preserving each
+# screenshot's native aspect ratio.
 GALLERY_THUMBNAIL_WIDTH = 260
-GALLERY_THUMBNAIL_HEIGHT = 180
 
 # Primary native desktop platforms vs web and terminal targets
 DESKTOP_PLATFORMS = [p for p in PLATFORMS if p["id"] in ("windows", "macos", "linux")]
@@ -656,26 +655,23 @@ def format_matrix_cell(
     platform_meta: Dict[str, Any],
     title: str,
     thumbnail_width: int = GALLERY_THUMBNAIL_WIDTH,
-    thumbnail_height: int = GALLERY_THUMBNAIL_HEIGHT,
 ) -> str:
     """Format markdown table cell for a platform column.
 
     Each backend's native window autosizes differently (Cocoa Retina capture is
     roughly 2x a GTK capture; Win32 sits in between depending on host DPI), so
     plain ``![]()`` markdown renders columns at wildly different sizes side by
-    side. Explicit ``width`` and ``height`` attributes on an ``<img>`` with
-    ``object-fit: contain`` normalize the inline previews across all platforms to
-    the exact same uniform dimensions, while preserving aspect ratio and allowing
-    click-through to full-resolution captures.
+    side. Only a ``width`` attribute is set: GitHub strips inline ``style``, so
+    a fixed ``height`` would stretch or squash each capture. With width alone the
+    browser scales the height to keep each screenshot's own aspect ratio, and
+    the thumbnail still links to the full-resolution capture.
     """
     status = platform_rec.get("status")
     path = platform_rec.get("path")
     if status == "captured" and path:
         alt = f"{title} {platform_meta['name']}"
         return (
-            f'[<img src="{path}" alt="{alt}" width="{thumbnail_width}" height="{thumbnail_height}" '
-            f'style="width: {thumbnail_width}px; height: {thumbnail_height}px; max-width: 100%; '
-            f'object-fit: contain;">]({path})'
+            f'[<img src="{path}" alt="{alt}" width="{thumbnail_width}">]({path})'
         )
     elif status == "unsupported":
         return f"*Unsupported ({platform_meta['badge']})*"
@@ -690,7 +686,6 @@ def format_matrix_cell(
 def generate_matrix_markdown(
     manifest: Dict[str, Any],
     thumbnail_width: int = GALLERY_THUMBNAIL_WIDTH,
-    thumbnail_height: int = GALLERY_THUMBNAIL_HEIGHT,
 ) -> str:
     """Generate the single Screenshot Gallery Markdown document."""
     lines = []
@@ -717,7 +712,7 @@ def generate_matrix_markdown(
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
     lines.append("- Widget rows link to `widget-reference.md` sections; that reference reuses these captures")
     lines.append("  as cross-lane inline previews. This gallery remains the complete generated capture inventory.")
-    lines.append(f"- Thumbnails render at a normalized display size ({thumbnail_width}x{thumbnail_height}px) so all comparable screenshots across platforms show up uniform in the gallery regardless of")
+    lines.append(f"- Thumbnails share one display width ({thumbnail_width}px) and keep each screenshot's own aspect ratio, whatever")
     lines.append("  each platform's native capture resolution (Cocoa Retina captures are roughly 2x GTK's); click a thumbnail for full resolution.")
     lines.append("- Hover over an example title to view its full description, or click the title to view its documentation.")
     lines.append("- Each section separates the Primary Desktop Matrix (Win32 / Cocoa / GTK4) from Web & Terminal targets to maximize image width and readability.")
@@ -770,7 +765,7 @@ def generate_matrix_markdown(
             for p in platform_group:
                 pid = p["id"]
                 p_cell = format_matrix_cell(
-                    e["platforms"][pid], p, e["title"], thumbnail_width=thumbnail_width, thumbnail_height=thumbnail_height
+                    e["platforms"][pid], p, e["title"], thumbnail_width=thumbnail_width
                 )
                 row.append(p_cell)
             t_lines.append("| " + " | ".join(row) + " |")
@@ -1097,6 +1092,29 @@ def verify_gallery_and_manifest(
 
     if not gallery_md_path.is_file():
         errors.append(f"Gallery markdown file missing: {gallery_md_path}")
+    else:
+        gallery_text = gallery_md_path.read_text(encoding="utf-8")
+        # Invariant: GitHub's markdown renderer strips inline styles and compresses
+        # table columns on narrower screens or open sidebars. An explicit 'height'
+        # attribute or inline 'style' causes severe aspect ratio squishing/stretching.
+        # Gallery thumbnails must specify 'width' only so the browser scales height
+        # proportionally based on intrinsic image dimensions.
+        bad_height_tags = re.findall(
+            r"<img\s+[^>]*?\bheight\s*=[^>]*?>", gallery_text, flags=re.IGNORECASE
+        )
+        if bad_height_tags:
+            errors.append(
+                f"Gallery markdown contains {len(bad_height_tags)} <img> tag(s) with 'height' attribute "
+                f"(e.g. {bad_height_tags[0]!r}); thumbnails must omit height to preserve aspect ratios on GitHub"
+            )
+        bad_style_tags = re.findall(
+            r"<img\s+[^>]*?\bstyle\s*=[^>]*?>", gallery_text, flags=re.IGNORECASE
+        )
+        if bad_style_tags:
+            errors.append(
+                f"Gallery markdown contains {len(bad_style_tags)} <img> tag(s) with inline 'style' attribute "
+                f"(e.g. {bad_style_tags[0]!r}); GitHub strips inline styles so thumbnails must not use style"
+            )
 
     if examples_index_md_path is not None:
         if not examples_index_md_path.is_file():
@@ -1155,7 +1173,6 @@ def main():
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
     parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-gallery.md", help="Output path for gallery markdown")
     parser.add_argument("--thumbnail-width", type=int, default=GALLERY_THUMBNAIL_WIDTH, help="Fixed inline display width (px) for gallery thumbnails")
-    parser.add_argument("--thumbnail-height", type=int, default=GALLERY_THUMBNAIL_HEIGHT, help="Fixed inline display height (px) for gallery thumbnails")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
     parser.add_argument("--examples-index-out", type=Path, default=DOCS_DIR / "examples-index.md", help="Output path for the examples index markdown")
     args = parser.parse_args()
@@ -1204,7 +1221,7 @@ def main():
     print(f"Wrote legacy widget manifest to {legacy_manifest_path}")
 
     # Write Markdown gallery
-    gallery_md = generate_matrix_markdown(manifest_data, thumbnail_width=args.thumbnail_width, thumbnail_height=args.thumbnail_height)
+    gallery_md = generate_matrix_markdown(manifest_data, thumbnail_width=args.thumbnail_width)
     with open(args.gallery_out, "w", encoding="utf-8") as f:
         f.write(gallery_md)
     print(f"Wrote matrix gallery document to {args.gallery_out}")

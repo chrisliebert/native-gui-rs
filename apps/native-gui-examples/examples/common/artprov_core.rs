@@ -141,7 +141,7 @@ impl ArtprovDemo {
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
         let window = ui.create(
             WidgetKind::Window,
-            Some("Stock art & icon provider — role / DPI / theme resolution (CAP-004d)"),
+            Some("Stock art & icon provider — role / DPI / theme resolution"),
         )?;
         ui.set_size(window, 1120, 880)?;
 

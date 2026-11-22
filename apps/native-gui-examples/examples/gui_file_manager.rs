@@ -1130,7 +1130,10 @@ fn main() {
                     Container::horizontal()
                         .bind_id(&mut tab_bar)
                         .gap(spacing.sm as f32, 0.0)
-                        .min_height(32.0),
+                        // 36 px so a later rebuild of the tab buttons cannot
+                        // collapse this row and paint over the path field
+                        // (macOS capture: focused path overlapped the tabs).
+                        .min_height(36.0),
                 )
                 .child({
                     let mut node = Container::horizontal()
@@ -1248,6 +1251,12 @@ fn main() {
     // The toolbar lives on its own row; path and filter are already in
     // `path_row` from the declarative tree (B-1623).
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
+    // Cocoa hosts the toolbar in the window chrome (`NSToolbar`), so its
+    // in-content row stays empty there. Hiding it keeps that blank band from
+    // pushing the tab row up under the toolbar.
+    #[cfg(target_os = "macos")]
+    let _ = ui.hide(toolbar_row);
+    let _ = ui.set_min_size(tab_bar, 0, 36);
     let _ = ui.set_placeholder_text(path_input, "Path...");
     let _ = ui.set_placeholder_text(filter_input, "Filter...");
     let _ = ui.set_min_size(path_input, 240, 32);

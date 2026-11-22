@@ -77,8 +77,8 @@ One way is a scheduled task, which starts `powershell.exe` natively.
 included. It reads the ARM64 files by default; `--label ""` reads the
 unlabelled x64 files instead.
 
-Every run also writes the four x64 + ARM64 charts shown at the top of the
-main README: `comparison-time-to-first-window.svg`,
+Every run also writes the four x64 + ARM64 charts shown in the repo's
+`BENCHMARKS.md`: `comparison-time-to-first-window.svg`,
 `comparison-working-set.svg`, `comparison-binary-size.svg` and
 `comparison-memory.svg`. They read `comparison.json`,
 `comparison-webview.json`, `comparison-arm64.json` and

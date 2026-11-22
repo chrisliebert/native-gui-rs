@@ -77,13 +77,20 @@ fn relayout<B: native_gui::Backend>(
     let native_top = 106 + preview_rows * 96 + 12;
     let _ = ui.set_position(widgets.native_heading, 20, native_top);
     let _ = ui.set_size(widgets.native_heading, content_width, 18);
+    // AppKit's text view insets its first line, so a 20 px box cut the
+    // bottom of every native-tier status line on macOS.
+    let status_height = if cfg!(target_os = "macos") { 26 } else { 20 };
     for (index, row) in widgets.native.iter().enumerate() {
         let x = 20 + (index % 2) as i32 * (content_width / 2).max(360);
         let y = native_top + 24 + (index / 2) as i32 * 34;
         let _ = ui.set_position(row.label, x, y);
         let _ = ui.set_position(row.image, x + 136, y - 6);
         let _ = ui.set_position(row.status, x + 174, y);
-        let _ = ui.set_size(row.status, (content_width / 2 - 190).max(220), 20);
+        let _ = ui.set_size(
+            row.status,
+            (content_width / 2 - 190).max(220),
+            status_height,
+        );
     }
 
     let native_rows = ((widgets.native.len() as i32 + 1) / 2).max(1);

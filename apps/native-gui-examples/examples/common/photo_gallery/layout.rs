@@ -86,6 +86,32 @@ pub fn fit_tile_grid(
     }
 }
 
+/// Visible width of the gallery's first split pane, used to fit tiles.
+///
+/// `inspector_width` is the laid-out inspector when known. The tile grid's
+/// current content width must not be used as a cap: min'ing against it
+/// ratchets the grid down to a narrow column and never lets it grow into
+/// leftover space.
+pub fn first_pane_width(
+    split_width: u32,
+    split_ratio: u8,
+    inspector_width: Option<u32>,
+    sash: u32,
+) -> u32 {
+    let ratio_width =
+        ((u64::from(split_width) * u64::from(split_ratio.min(100))) / 100).max(1) as u32;
+    let pane_width = inspector_width
+        .filter(|width| *width > 0)
+        .map(|inspector| {
+            split_width
+                .saturating_sub(inspector)
+                .saturating_sub(sash)
+                .max(1)
+        })
+        .unwrap_or(ratio_width);
+    ratio_width.min(pane_width).max(1)
+}
+
 /// Number of pages needed for `photo_count` photos (an empty library is one
 /// empty page).
 pub fn page_count(photo_count: usize, tiles_per_page: usize) -> usize {
@@ -627,6 +653,34 @@ mod tests {
         let height = large.rows as u32 * large.tile.1 + 6 * (large.rows as u32 - 1);
         assert!(height <= 800);
         assert!(large.tiles_per_page() > small.tiles_per_page());
+    }
+
+    #[test]
+    fn first_pane_width_uses_the_visible_inspector_share() {
+        // 880 px split (1100 px window minus sidebar and gap), 72/28 ratio,
+        // 8 px sash, 260 px inspector: the first pane is min(72%, remainder).
+        let width = first_pane_width(880, 72, Some(260), 8);
+        assert_eq!(width, 612);
+        let fit = fit_tile_grid((width, 500), (148, 111), 6, (10, 8));
+        assert_eq!(fit.columns, 4);
+        assert!(fit.rows >= 3, "rows {}", fit.rows);
+        assert!(fit.tiles_per_page() >= 12);
+    }
+
+    #[test]
+    fn first_pane_width_does_not_ratchet_to_a_narrow_grid() {
+        // A stale 2-column content width (~380) must not cap the viewport.
+        let pane = first_pane_width(880, 72, Some(278), 8);
+        assert_eq!(pane, 880 - 278 - 8);
+        assert!(pane > 380);
+        let fit = fit_tile_grid((pane, 500), (148, 111), 6, (10, 8));
+        assert!(fit.columns >= 3, "columns {}", fit.columns);
+    }
+
+    #[test]
+    fn first_pane_width_falls_back_to_the_ratio_without_an_inspector() {
+        assert_eq!(first_pane_width(880, 72, None, 8), 633);
+        assert_eq!(first_pane_width(880, 72, Some(0), 8), 633);
     }
 
     #[test]

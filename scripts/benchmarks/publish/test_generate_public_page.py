@@ -27,9 +27,6 @@ import generate_public_page as pagegen
 REAL_ROOT = Path(__file__).resolve().parents[3]
 PUBLIC = Path("docs/benchmarks/public")
 FIXTURE_FILES = (
-    "docs/benchmarks/comparison.json",
-    "docs/benchmarks/comparison-webview.json",
-    "docs/benchmarks/comparison.md",
     "apps/native-gui-examples/examples/gui_widget_window.rs",
     "scripts/benchmarks/apps/egui-min/Cargo.toml",
     "scripts/benchmarks/apps/egui-min/Cargo.lock",
@@ -101,22 +98,22 @@ class RealBundleTests(unittest.TestCase):
 
 class HashVerificationTests(TempRepoTest):
     def test_artifact_hash_mismatch_aborts(self) -> None:
-        artifact = self.root / "docs/benchmarks/comparison.json"
+        artifact = self.root / "docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.json"
         artifact.write_text(artifact.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         with self.assertRaisesRegex(pagegen.PublishError, "artifact hash mismatch"):
             pagegen.build_page(self.root)
 
     def test_median_disagreement_aborts_even_when_hash_matches(self) -> None:
-        artifact = self.root / "docs/benchmarks/comparison.json"
+        artifact = self.root / "docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.json"
         records = json.loads(artifact.read_text(encoding="utf-8"))
         records[0]["ttw"]["median_ms"] = 500.0
         artifact.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
-        self._rewrite_manifest_hashes("biz-003-bare-window-2026-09-25", ("docs/benchmarks/comparison.json",))
+        self._rewrite_manifest_hashes("biz-003-bare-window-2026-09-25", ("docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.json",))
         with self.assertRaisesRegex(pagegen.PublishError, "disagrees with the samples median"):
             pagegen.build_page(self.root)
 
     def test_missing_artifact_aborts(self) -> None:
-        (self.root / "docs/benchmarks/comparison-webview.json").unlink()
+        (self.root / "docs/benchmarks/public/bundles/biz-003-webview-package-2026-09-25/comparison-webview.json").unlink()
         with self.assertRaisesRegex(pagegen.PublishError, "artifact is missing"):
             pagegen.build_page(self.root)
 

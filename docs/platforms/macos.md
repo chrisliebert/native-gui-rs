@@ -428,11 +428,8 @@ across resize cycles. Computed geometry owns those nodes; Cocoa's native flow
 and split-divider positioning must not overwrite it. Imperative trees that
 never opt into a shared layout pass retain their native flow behavior (B-1035).
 
-For the legacy full-desktop assets (pre-hardening),
-`scripts/crop_macos_screenshots.py` detects the window rectangle and re-crops
-them; run it as a dry-run audit first (`python scripts/crop_macos_screenshots.py`),
-then `--write` only for assets that classify `ok`. New captures are already
-window-only - do not crop them. The crop utility needs `pillow` and `numpy`.
+Captures from `scripts/capture_macos_screenshots.sh` are already window-only,
+so they need no cropping.
 
 Inspect the actual PNGs for:
 

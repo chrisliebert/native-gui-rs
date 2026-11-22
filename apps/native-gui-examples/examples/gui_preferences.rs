@@ -237,6 +237,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         ],
     )
     .expect("set tab labels");
+    // Open on General. GTK otherwise keeps the last attached page current.
+    ui.set_selected_index(tabs, 0).expect("select general tab");
 
     let expand = ui
         .create(WidgetKind::Checkbox, Some("Show advanced settings"))

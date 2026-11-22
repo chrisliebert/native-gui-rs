@@ -173,28 +173,35 @@ fn main() {
                     .and_then(|spec| spec.size)
                     .filter(|(width, height)| *width > 0 && *height > 0)
             };
-            if let (Some((split_width, split_height)), Some((grid_width, height))) =
+            if let (Some((split_width, split_height)), Some((_, height))) =
                 (computed(ui, split_pane), computed(ui, grid))
             {
                 // The native SplitPane owns its child allocation. The shared
-                // flex tree cannot observe a user's divider drag, so use the
-                // split position reported by the backend to size the tiles.
-                // Prefer the grid's own laid-out width and the inspector's
-                // share when either is narrower than the requested ratio:
-                // otherwise tiles are sized past the visible column and the
-                // last tile is clipped (M4).
-                let ratio_width = ((split_width as u32 * u32::from(split_ratio)) / 100).max(1);
+                // flex tree cannot observe a user's divider drag, so size
+                // tiles to the visible first pane: the authored split ratio
+                // capped by the inspector's laid-out share (M4). Do not cap
+                // against the grid's current content width; that ratcheted
+                // the fit down to two narrow columns and left the pane empty.
                 let inspector_share = computed(ui, inspector)
                     .map(|(width, _)| width)
-                    .filter(|w| *w > 0);
-                let pane_width = inspector_share
-                    .map(|inspector_width| (split_width - inspector_width - 1).max(1) as u32)
-                    .unwrap_or(ratio_width);
-                let mut width = ratio_width.min(pane_width);
-                if grid_width > 0 {
-                    width = width.min(grid_width as u32);
-                }
-                let width = width.max(1);
+                    .filter(|w| *w > 0)
+                    .map(|width| width as u32);
+                let width = photo_gallery::layout::first_pane_width(
+                    split_width as u32,
+                    split_ratio,
+                    inspector_share,
+                    8,
+                );
+                // Cocoa sizes the grid view from this laid-out grid width, not
+                // from the split ratio, so a fit wider than the grid clipped the
+                // third tile column. The grid's 456 px floor keeps this cap at
+                // three base-size columns, so it cannot ratchet down.
+                #[cfg(target_os = "macos")]
+                let width = computed(ui, grid)
+                    .map(|(grid_width, _)| {
+                        width.min((grid_width as u32).max(GRID_MIN_WIDTH as u32))
+                    })
+                    .unwrap_or(width);
                 let fit = photo_gallery::layout::fit_tile_grid(
                     (width, height as u32),
                     shell::TILE_SIZE,
@@ -245,6 +252,8 @@ fn main() {
     /// in the toolbar while the sidebar is collapsed.
     const COMPACT_WIDTH: i32 = 780;
     const INSPECTOR_MIN_WIDTH: i32 = 260;
+    /// Room for three base-size tile columns (148+6+148+6+148).
+    const GRID_MIN_WIDTH: i32 = 456;
     const INITIAL_GALLERY_SPLIT_RATIO: u8 = 72;
     const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
@@ -933,12 +942,14 @@ fn main() {
     ui.set_icon(prev_btn, Some(IconRole::NavigateBack))
         .expect("prev icon");
     ui.set_size(prev_btn, 36, 28).expect("prev size");
+    ui.set_min_size(prev_btn, 36, 28).expect("prev min");
     let next_btn = ui
         .create(WidgetKind::Button, Some(">"))
         .expect("create next page");
     ui.set_icon(next_btn, Some(IconRole::NavigateForward))
         .expect("next icon");
     ui.set_size(next_btn, 36, 28).expect("next size");
+    ui.set_min_size(next_btn, 36, 28).expect("next min");
     let page_label = ui
         .create(WidgetKind::Label, Some("Page 1 / 1"))
         .expect("create page label");
@@ -977,6 +988,10 @@ fn main() {
     ui.attach(right, controls_sort)
         .expect("attach sort controls");
     ui.attach(right, grid).expect("attach grid");
+    // Keep room for three base-size columns (148+6+148+6+148) so Cocoa
+    // cannot squeeze the gallery pane down to a two-column fit.
+    ui.set_min_size(grid, GRID_MIN_WIDTH, 0)
+        .expect("grid min width");
     // Incoming OS drops (Explorer, Files, Finder). Backends without a file
     // drop bridge (Cocoa until its NSDraggingDestination lands) report
     // `UnsupportedCapability`; the gallery then simply has no drop intake.
