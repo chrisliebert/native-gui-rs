@@ -636,18 +636,25 @@ impl LayoutTree {
     /// use their measured size, and flex containers sum their in-flow
     /// children along their own main axis (plus gaps) or take the maximum
     /// across it, then add padding and clamp to `min_size`/`max_size`.
+    /// When wrapping is enabled on a flex container (`FlexWrap::Wrap` or
+    /// `FlexWrap::WrapReverse`), cross-axis queries simulate line wrapping
+    /// across available main space (from style or parent context), summing
+    /// line cross heights and cross gaps (B-1572).
     /// Grid containers and percentages contribute zero (unchanged behaviour).
     fn intrinsic_extent<F>(
         &self,
         node_id: LayoutNodeId,
         along_width: bool,
+        available_main: Option<f32>,
         measure_fn: &mut F,
         depth: usize,
     ) -> GuiResult<f32>
     where
         F: FnMut(LayoutNodeId, Size<Option<f32>>, Size<AvailableSpace>) -> Option<Size<f32>>,
     {
-        use crate::layout::{Dimension, FlexDirection, FlexWrap, LengthPercentage, LengthPercentageAuto};
+        use crate::layout::{
+            Dimension, FlexDirection, FlexWrap, LengthPercentage, LengthPercentageAuto,
+        };
         if depth >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
             return Ok(0.0);
         }
@@ -698,6 +705,9 @@ impl LayoutTree {
             let mut total = 0.0f32;
             let mut largest = 0.0f32;
             let mut count = 0usize;
+            let is_wrapping = !along_main && style.flex_wrap != FlexWrap::NoWrap;
+            let mut child_extents = Vec::new();
+
             for &child in &node.children {
                 let child_node = self.node(child)?;
                 if child_node.style.position == Position::Absolute
@@ -711,10 +721,22 @@ impl LayoutTree {
                     lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom)
                 };
                 let extent =
-                    self.intrinsic_extent(child, along_width, measure_fn, depth + 1)? + margins;
+                    self.intrinsic_extent(child, along_width, None, measure_fn, depth + 1)? + margins;
                 total += extent;
                 largest = largest.max(extent);
                 count += 1;
+
+                if is_wrapping {
+                    let main_margins = if is_row {
+                        lp(child_node.style.margin.left) + lp(child_node.style.margin.right)
+                    } else {
+                        lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom)
+                    };
+                    let child_main =
+                        self.intrinsic_extent(child, is_row, None, measure_fn, depth + 1)?
+                            + main_margins;
+                    child_extents.push((child_main, extent));
+                }
             }
             if along_main {
                 let gap = match if along_width {
@@ -726,67 +748,90 @@ impl LayoutTree {
                     LengthPercentage::Percent(_) => 0.0,
                 };
                 total + gap * count.saturating_sub(1) as f32
-            } else if matches!(style.flex_wrap, FlexWrap::Wrap | FlexWrap::WrapReverse) {
-                let main_is_width = !along_width;
-                let main_dim = if main_is_width { style.size.width } else { style.size.height };
-                let main_max = if main_is_width { style.max_size.width } else { style.max_size.height };
-                let main_limit = length(main_dim).or_else(|| length(main_max));
+            } else if is_wrapping {
+                let padding_func = |value: LengthPercentage| match value {
+                    LengthPercentage::Length(px) => px.max(0.0),
+                    LengthPercentage::Percent(_) => 0.0,
+                };
+                let pad_main = if is_row {
+                    padding_func(style.padding.left) + padding_func(style.padding.right)
+                } else {
+                    padding_func(style.padding.top) + padding_func(style.padding.bottom)
+                };
+
+                let main_dim = if is_row {
+                    style.size.width
+                } else {
+                    style.size.height
+                };
+                let mut main_limit = length(main_dim);
+                if main_limit.is_none() {
+                    main_limit = available_main;
+                }
+                let max_main_dim = if is_row {
+                    style.max_size.width
+                } else {
+                    style.max_size.height
+                };
+                if let Some(max_px) = length(max_main_dim) {
+                    main_limit = Some(main_limit.map_or(max_px, |v| v.min(max_px)));
+                }
+                let min_main_dim = if is_row {
+                    style.min_size.width
+                } else {
+                    style.min_size.height
+                };
+                if let Some(min_px) = length(min_main_dim) {
+                    main_limit = Some(main_limit.map_or(min_px, |v| v.max(min_px)));
+                }
+
                 if let Some(limit) = main_limit {
-                    let main_gap = match if main_is_width { style.gap.width } else { style.gap.height } {
-                        LengthPercentage::Length(px) => px.max(0.0),
-                        LengthPercentage::Percent(_) => 0.0,
-                    };
-                    let cross_gap = match if along_width { style.gap.width } else { style.gap.height } {
-                        LengthPercentage::Length(px) => px.max(0.0),
-                        LengthPercentage::Percent(_) => 0.0,
-                    };
-                    let mut lines: Vec<f32> = Vec::new();
-                    let mut current_line_main = 0.0f32;
-                    let mut current_line_cross = 0.0f32;
-                    let mut items_in_line = 0usize;
-
-                    for &child in &node.children {
-                        let child_node = self.node(child)?;
-                        if child_node.style.position == Position::Absolute
-                            || child_node.style.display == Display::None
-                        {
-                            continue;
-                        }
-                        let (main_margins, cross_margins) = if main_is_width {
-                            (
-                                lp(child_node.style.margin.left) + lp(child_node.style.margin.right),
-                                lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom),
-                            )
-                        } else {
-                            (
-                                lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom),
-                                lp(child_node.style.margin.left) + lp(child_node.style.margin.right),
-                            )
-                        };
-                        let child_main = self.intrinsic_extent(child, main_is_width, measure_fn, depth + 1)? + main_margins;
-                        let child_cross = self.intrinsic_extent(child, along_width, measure_fn, depth + 1)? + cross_margins;
-
-                        let gap_before = if items_in_line > 0 { main_gap } else { 0.0 };
-                        if items_in_line > 0 && (current_line_main + gap_before + child_main) > limit {
-                            lines.push(current_line_cross);
-                            current_line_main = child_main;
-                            current_line_cross = child_cross;
-                            items_in_line = 1;
-                        } else {
-                            current_line_main += gap_before + child_main;
-                            current_line_cross = current_line_cross.max(child_cross);
-                            items_in_line += 1;
-                        }
-                    }
-                    if items_in_line > 0 {
-                        lines.push(current_line_cross);
-                    }
-                    if lines.is_empty() {
-                        0.0
+                    let inner_main = (limit - pad_main).max(0.0);
+                    let gap_main = match if is_row {
+                        style.gap.width
                     } else {
-                        let sum_cross: f32 = lines.iter().sum();
-                        sum_cross + cross_gap * (lines.len().saturating_sub(1) as f32)
+                        style.gap.height
+                    } {
+                        LengthPercentage::Length(px) => px.max(0.0),
+                        LengthPercentage::Percent(_) => 0.0,
+                    };
+                    let gap_cross = match if is_row {
+                        style.gap.height
+                    } else {
+                        style.gap.width
+                    } {
+                        LengthPercentage::Length(px) => px.max(0.0),
+                        LengthPercentage::Percent(_) => 0.0,
+                    };
+
+                    let mut lines_cross: Vec<f32> = Vec::new();
+                    let mut cur_main = 0.0f32;
+                    let mut cur_cross = 0.0f32;
+                    let mut line_has_items = false;
+
+                    for (c_main, c_cross) in child_extents {
+                        if !line_has_items {
+                            cur_main = c_main;
+                            cur_cross = c_cross;
+                            line_has_items = true;
+                        } else {
+                            let needed = gap_main + c_main;
+                            if cur_main + needed <= inner_main + 1e-4 {
+                                cur_main += needed;
+                                cur_cross = cur_cross.max(c_cross);
+                            } else {
+                                lines_cross.push(cur_cross);
+                                cur_main = c_main;
+                                cur_cross = c_cross;
+                            }
+                        }
                     }
+                    if line_has_items {
+                        lines_cross.push(cur_cross);
+                    }
+
+                    lines_cross.iter().sum::<f32>()
+                        + gap_cross * lines_cross.len().saturating_sub(1) as f32
                 } else {
                     largest
                 }
@@ -928,8 +973,78 @@ impl LayoutTree {
                         child_style.size.height.is_auto()
                     };
                     if main_is_auto {
+                        let lp_margin = |value: crate::layout::LengthPercentageAuto| match value {
+                            crate::layout::LengthPercentageAuto::Length(px) => px.max(0.0),
+                            _ => 0.0,
+                        };
+                        let child_is_row = matches!(
+                            child_style.flex_direction,
+                            crate::layout::FlexDirection::Row
+                                | crate::layout::FlexDirection::RowReverse
+                        );
+                        let available_main = if parent_is_row {
+                            if !child_is_row {
+                                let mut avail = match child_style.size.height {
+                                    crate::layout::Dimension::Length(h) => Some(h.max(0.0)),
+                                    crate::layout::Dimension::Percent(pct) => match inner_avail.height {
+                                        AvailableSpace::Definite(ph) => Some((ph * pct).max(0.0)),
+                                        _ => None,
+                                    },
+                                    crate::layout::Dimension::Auto => match inner_avail.height {
+                                        AvailableSpace::Definite(ph) => {
+                                            let margin_h = lp_margin(child_style.margin.top)
+                                                + lp_margin(child_style.margin.bottom);
+                                            Some((ph - margin_h).max(0.0))
+                                        }
+                                        _ => None,
+                                    },
+                                };
+                                if let crate::layout::Dimension::Length(max_h) = child_style.max_size.height {
+                                    avail = Some(avail.map_or(max_h.max(0.0), |v| v.min(max_h.max(0.0))));
+                                }
+                                if let crate::layout::Dimension::Length(min_h) = child_style.min_size.height {
+                                    avail = Some(avail.map_or(min_h.max(0.0), |v| v.max(min_h.max(0.0))));
+                                }
+                                avail
+                            } else {
+                                match child_style.size.width {
+                                    crate::layout::Dimension::Length(w) => Some(w.max(0.0)),
+                                    _ => None,
+                                }
+                            }
+                        } else {
+                            if child_is_row {
+                                let mut avail = match child_style.size.width {
+                                    crate::layout::Dimension::Length(w) => Some(w.max(0.0)),
+                                    crate::layout::Dimension::Percent(pct) => match inner_avail.width {
+                                        AvailableSpace::Definite(pw) => Some((pw * pct).max(0.0)),
+                                        _ => None,
+                                    },
+                                    crate::layout::Dimension::Auto => match inner_avail.width {
+                                        AvailableSpace::Definite(pw) => {
+                                            let margin_w = lp_margin(child_style.margin.left)
+                                                + lp_margin(child_style.margin.right);
+                                            Some((pw - margin_w).max(0.0))
+                                        }
+                                        _ => None,
+                                    },
+                                };
+                                if let crate::layout::Dimension::Length(max_w) = child_style.max_size.width {
+                                    avail = Some(avail.map_or(max_w.max(0.0), |v| v.min(max_w.max(0.0))));
+                                }
+                                if let crate::layout::Dimension::Length(min_w) = child_style.min_size.width {
+                                    avail = Some(avail.map_or(min_w.max(0.0), |v| v.max(min_w.max(0.0))));
+                                }
+                                avail
+                            } else {
+                                match child_style.size.height {
+                                    crate::layout::Dimension::Length(h) => Some(h.max(0.0)),
+                                    _ => None,
+                                }
+                            }
+                        };
                         let extent =
-                            self.intrinsic_extent(child_id, parent_is_row, measure_fn, depth + 1)?;
+                            self.intrinsic_extent(child_id, parent_is_row, available_main, measure_fn, depth + 1)?;
                         if extent > 0.0 {
                             measured_size = Some(if parent_is_row {
                                 Size::new(extent, 0.0)

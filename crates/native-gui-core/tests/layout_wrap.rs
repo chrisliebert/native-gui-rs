@@ -652,6 +652,294 @@ fn test_wrap_overflow_item_larger_than_container() {
 }
 
 #[test]
+fn test_b1572_wrapping_container_cross_extent_in_parent_column() {
+    let mut tree = LayoutTree::new();
+
+    // 3 children: 90x40 each
+    let c1 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 40.0),
+        ..Default::default()
+    });
+    let c2 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 40.0),
+        ..Default::default()
+    });
+    let c3 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 40.0),
+        ..Default::default()
+    });
+
+    // Auto-sized row container with wrap enabled and 10px gap
+    let actions = tree.create_node(Style {
+        flex_direction: FlexDirection::Row,
+        flex_wrap: FlexWrap::Wrap,
+        gap: Size {
+            width: LengthPercentage::length(10.0),
+            height: LengthPercentage::length(10.0),
+        },
+        size: Size::auto(),
+        ..Default::default()
+    });
+    tree.attach_child(actions, c1).unwrap();
+    tree.attach_child(actions, c2).unwrap();
+    tree.attach_child(actions, c3).unwrap();
+
+    // Sibling below actions in the column
+    let sibling = tree.create_node(Style {
+        size: Size::from_lengths(200.0, 30.0),
+        ..Default::default()
+    });
+
+    // Parent column of width 200, height 300
+    let root = tree.create_node(Style {
+        flex_direction: FlexDirection::Column,
+        size: Size::from_lengths(200.0, 300.0),
+        gap: Size {
+            width: LengthPercentage::length(0.0),
+            height: LengthPercentage::length(10.0),
+        },
+        ..Default::default()
+    });
+    tree.attach_child(root, actions).unwrap();
+    tree.attach_child(root, sibling).unwrap();
+
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(300.0),
+        ),
+    )
+    .unwrap();
+
+    let actions_layout = tree.layout(actions).unwrap();
+    let sibling_layout = tree.layout(sibling).unwrap();
+    let c1_layout = tree.layout(c1).unwrap();
+    let c2_layout = tree.layout(c2).unwrap();
+    let c3_layout = tree.layout(c3).unwrap();
+
+    // In 200px width: c1 + c2 = 90 + 10 + 90 = 190px (fits on line 1)
+    // c3 wraps to line 2 (90px)
+    // Total height of actions must be 40 (line 1) + 10 (gap) + 40 (line 2) = 90px (B-1572)
+    assert_approx(actions_layout.height, 90.0, "actions_layout.height");
+    assert_approx(actions_layout.width, 200.0, "actions_layout.width");
+
+    // Children positions inside actions (actions starts at origin (0, 0))
+    assert_rect(c1_layout, 0.0, 0.0, 90.0, 40.0);
+    assert_rect(c2_layout, 100.0, 0.0, 90.0, 40.0);
+    assert_rect(c3_layout, 0.0, 50.0, 90.0, 40.0);
+
+    // Sibling must be placed below actions (at y = 90 + 10 = 100), not colliding with c3
+    assert_approx(sibling_layout.y, 100.0, "sibling_layout.y");
+}
+
+#[test]
+fn test_b1572_wrapping_container_definite_width_multi_line_height() {
+    let mut tree = LayoutTree::new();
+
+    // 5 children of 60x30
+    let items: Vec<_> = (0..5)
+        .map(|_| {
+            tree.create_node(Style {
+                size: Size::from_lengths(60.0, 30.0),
+                ..Default::default()
+            })
+        })
+        .collect();
+
+    // Container with explicit width 200, auto height, 10px gap
+    let container = tree.create_node(Style {
+        flex_direction: FlexDirection::Row,
+        flex_wrap: FlexWrap::Wrap,
+        gap: Size {
+            width: LengthPercentage::length(10.0),
+            height: LengthPercentage::length(10.0),
+        },
+        size: Size {
+            width: Dimension::length(200.0),
+            height: Dimension::auto(),
+        },
+        ..Default::default()
+    });
+    for &item in &items {
+        tree.attach_child(container, item).unwrap();
+    }
+
+    let root = tree.create_node(Style {
+        flex_direction: FlexDirection::Column,
+        size: Size::from_lengths(300.0, 400.0),
+        ..Default::default()
+    });
+    tree.attach_child(root, container).unwrap();
+
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(400.0),
+        ),
+    )
+    .unwrap();
+
+    let container_layout = tree.layout(container).unwrap();
+    // In 200px width: 3 items on line 1 (60 + 10 + 60 + 10 + 60 = 200)
+    // 2 items on line 2 (60 + 10 + 60 = 130)
+    // Total height = 30 + 10 + 30 = 70px
+    assert_approx(container_layout.height, 70.0, "container_layout.height");
+    assert_approx(container_layout.width, 200.0, "container_layout.width");
+}
+
+#[test]
+fn test_b1572_wrapping_column_cross_extent_in_parent_row() {
+    let mut tree = LayoutTree::new();
+
+    // 3 items of 40x45
+    let i1 = tree.create_node(Style {
+        size: Size::from_lengths(40.0, 45.0),
+        ..Default::default()
+    });
+    let i2 = tree.create_node(Style {
+        size: Size::from_lengths(40.0, 45.0),
+        ..Default::default()
+    });
+    let i3 = tree.create_node(Style {
+        size: Size::from_lengths(40.0, 45.0),
+        ..Default::default()
+    });
+
+    let col_box = tree.create_node(Style {
+        flex_direction: FlexDirection::Column,
+        flex_wrap: FlexWrap::Wrap,
+        gap: Size {
+            width: LengthPercentage::length(10.0),
+            height: LengthPercentage::length(10.0),
+        },
+        size: Size::auto(),
+        ..Default::default()
+    });
+    tree.attach_child(col_box, i1).unwrap();
+    tree.attach_child(col_box, i2).unwrap();
+    tree.attach_child(col_box, i3).unwrap();
+
+    let sibling = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 100.0),
+        ..Default::default()
+    });
+
+    // Parent row of width 300, height 100
+    let root = tree.create_node(Style {
+        flex_direction: FlexDirection::Row,
+        size: Size::from_lengths(300.0, 100.0),
+        gap: Size {
+            width: LengthPercentage::length(10.0),
+            height: LengthPercentage::length(0.0),
+        },
+        ..Default::default()
+    });
+    tree.attach_child(root, col_box).unwrap();
+    tree.attach_child(root, sibling).unwrap();
+
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
+
+    let col_layout = tree.layout(col_box).unwrap();
+    let sibling_layout = tree.layout(sibling).unwrap();
+
+    // In 100px height: i1 + i2 = 45 + 10 + 45 = 100 (fits in column 1)
+    // i3 wraps to column 2 (45px)
+    // Total width of col_box = 40 (col 1) + 10 (gap) + 40 (col 2) = 90px
+    assert_approx(col_layout.width, 90.0, "col_layout.width");
+    assert_approx(col_layout.height, 100.0, "col_layout.height");
+
+    // Sibling must be placed at x = 90 + 10 = 100
+    assert_approx(sibling_layout.x, 100.0, "sibling_layout.x");
+}
+
+#[test]
+fn test_b1572_wrapping_container_varying_child_cross_sizes_and_padding() {
+    let mut tree = LayoutTree::new();
+
+    // Line 1: 90x35, 90x50 -> cross height = 50
+    let c1 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 35.0),
+        ..Default::default()
+    });
+    let c2 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 50.0),
+        ..Default::default()
+    });
+    // Line 2: 90x40, 90x45 -> cross height = 45
+    let c3 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 40.0),
+        ..Default::default()
+    });
+    let c4 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 45.0),
+        ..Default::default()
+    });
+    // Line 3: 90x30 -> cross height = 30
+    let c5 = tree.create_node(Style {
+        size: Size::from_lengths(90.0, 30.0),
+        ..Default::default()
+    });
+
+    let container = tree.create_node(Style {
+        flex_direction: FlexDirection::Row,
+        flex_wrap: FlexWrap::Wrap,
+        gap: Size {
+            width: LengthPercentage::length(10.0),
+            height: LengthPercentage::length(15.0),
+        },
+        padding: native_gui_core::layout::Rect {
+            top: LengthPercentage::length(10.0),
+            bottom: LengthPercentage::length(10.0),
+            left: LengthPercentage::length(10.0),
+            right: LengthPercentage::length(10.0),
+        },
+        size: Size::auto(),
+        ..Default::default()
+    });
+    tree.attach_child(container, c1).unwrap();
+    tree.attach_child(container, c2).unwrap();
+    tree.attach_child(container, c3).unwrap();
+    tree.attach_child(container, c4).unwrap();
+    tree.attach_child(container, c5).unwrap();
+
+    let root = tree.create_node(Style {
+        flex_direction: FlexDirection::Column,
+        align_items: Some(native_gui_core::layout::AlignItems::Stretch),
+        size: Size::from_lengths(220.0, 500.0),
+        ..Default::default()
+    });
+    tree.attach_child(root, container).unwrap();
+
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(220.0),
+            AvailableSpace::Definite(500.0),
+        ),
+    )
+    .unwrap();
+
+    let container_layout = tree.layout(container).unwrap();
+    // Inner width = 220 - 20 (padding) = 200px
+    // Line 1: c1 (90) + gap (10) + c2 (90) = 190 <= 200 -> max cross = 50
+    // Line 2: c3 (90) + gap (10) + c4 (90) = 190 <= 200 -> max cross = 45
+    // Line 3: c5 (90) -> max cross = 30
+    // Inner height = 50 + 15 (gap) + 45 + 15 (gap) + 30 = 155
+    // Total height with padding = 155 + 10 (top) + 10 (bottom) = 175px
+    assert_approx(container_layout.height, 175.0, "container_layout.height");
+    assert_approx(container_layout.width, 220.0, "container_layout.width");
+}
+
+#[test]
 fn test_b1572_wrapping_container_cross_axis_intrinsic_extent() {
     // B-1572: intrinsic_extent measures multi-line cross extent of a FlexWrap::Wrap container
     // at its definite main size, rather than collapsing to the height of a single line.

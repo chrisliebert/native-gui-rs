@@ -7568,6 +7568,8 @@ pub struct MacosBackend {
     active_drag_source: Option<WidgetId>,
     /// Monotonic drag session id generator (B-1047).
     next_drag_session_id: u64,
+    /// Hosts whose in-content toolbar space was already collapsed into the window.
+    compacted_toolbar_hosts: HashSet<WidgetId>,
 }
 
 /// Native state of one `Toolbar` widget (NPC-008c).
@@ -8313,6 +8315,7 @@ impl MacosBackend {
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
+                compacted_toolbar_hosts: HashSet::new(),
                 wake_flag: Arc::new(AtomicBool::new(false)),
                 tray_icons: HashMap::new(),
                 native_drag_sources: HashMap::new(),
@@ -8803,11 +8806,13 @@ impl MacosBackend {
             .filter(|id| *id == root || self.ancestor_chain_contains(*id, root))
             .collect();
         for host in hosts {
+            if !self.compacted_toolbar_hosts.insert(host) {
+                continue;
+            }
             let Some(entry) = self.widgets.get(&host) else {
                 continue;
             };
             let parent = entry.parent;
-            let y = entry.frame.y;
             let stolen = entry.frame.height;
             if stolen <= 0 {
                 continue;
@@ -8822,31 +8827,34 @@ impl MacosBackend {
             let Some(order) = self.child_order.get(&parent).cloned() else {
                 continue;
             };
+            let Some(host_idx) = order.iter().position(|&id| id == host) else {
+                continue;
+            };
             let mut grow_text = None;
             let mut grow_container = None;
-            for sib in order {
-                if sib == host {
-                    continue;
-                }
+            for &sib in &order[host_idx + 1..] {
                 let Some(kind) = self.widgets.get(&sib).map(|entry| entry.kind) else {
                     continue;
                 };
-                let below = self
-                    .widgets
-                    .get(&sib)
-                    .is_some_and(|entry| entry.frame.y >= y);
-                if !below {
-                    continue;
-                }
                 #[cfg(feature = "widgets-text")]
                 if matches!(kind, WidgetKind::TextArea | WidgetKind::RichText) {
                     grow_text = Some(sib);
                 }
-                if kind == WidgetKind::Container {
+                #[cfg(feature = "widgets-containers")]
+                if kind == WidgetKind::SplitPane {
                     grow_container = Some(sib);
                 }
+                if kind == WidgetKind::Container {
+                    let is_short_bar = self
+                        .min_sizes
+                        .get(&sib)
+                        .is_some_and(|&(_, h)| h > 0 && h < 50);
+                    if !is_short_bar {
+                        grow_container = Some(sib);
+                    }
+                }
                 if let Some(entry) = self.widgets.get_mut(&sib) {
-                    entry.frame.y -= stolen;
+                    entry.frame.y = (entry.frame.y - stolen).max(0);
                 }
                 self.apply_frame_inner(sib, false);
             }
@@ -9965,18 +9973,25 @@ fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
     }
 }
 
-/// Pre-11 `NSImageName*` fallback assets (CAP-004d): the subset AppKit ships
-/// on every supported macOS for when the SF Symbols selector is unavailable
-/// or has no image for the role. Everything else returns the typed
-/// capability error.
+/// Native `NSImageName*` stock assets (CAP-004d / B-581): the subset of AppKit
+/// system icons with rich full-color platform art. Checked before SF Symbols
+/// so desktop-tier roles (folder, trash, app, caution, preferences) resolve
+/// genuine OS stock icons rather than monochrome line-art glyphs.
 fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
     match role {
         IconRole::Application => Some("NSApplicationIcon"),
-        IconRole::Folder => Some("NSFolder"),
+        IconRole::Folder | IconRole::Open => Some("NSFolder"),
+        IconRole::File | IconRole::New => Some("NSMultipleDocuments"),
         IconRole::Information => Some("NSInfo"),
         IconRole::Warning => Some("NSCaution"),
+        IconRole::Error => Some("NSError"),
         IconRole::Delete => Some("NSTrashEmpty"),
+        IconRole::Preferences => Some("NSPreferencesGeneral"),
         IconRole::Home => Some("NSHomeTemplate"),
+        IconRole::Refresh => Some("NSRefreshTemplate"),
+        IconRole::NavigateBack => Some("NSGoLeftTemplate"),
+        IconRole::NavigateForward => Some("NSGoRightTemplate"),
+        IconRole::Stop => Some("NSStopProgressTemplate"),
         _ => None,
     }
 }
@@ -10219,13 +10234,25 @@ unsafe fn tray_image_pixel_readback(image: id) -> (Option<(i64, i64)>, Option<[u
 
 /// Resolves the AppKit image for a role (CAP-004d / B-581).
 ///
-/// SF Symbols (macOS 11+) are preferred; when the selector is unavailable or
-/// returns nil for a name, the pre-11 `NSImageName*` assets serve the roles
-/// they cover. The returned image is autoreleased.
+/// Resolves stock images for Cocoa: rich native `NSImageName*` assets are
+/// preferred so system roles (folder, trash, app, caution, preferences) show
+/// genuine OS stock icons; SF Symbols (macOS 11+) cover the remaining roles.
+/// The returned image is autoreleased.
 unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let nsimage = class!(NSImage);
+        // Prefer rich native AppKit stock assets where the OS provides them.
+        if let Some(asset) = cocoa_image_name(role) {
+            let name = make_nsstring(asset);
+            let image: id = msg_send![nsimage, imageNamed: name];
+            release_object(name);
+            if image != nil {
+                return Some(image);
+            }
+        }
+
+        // SF Symbols (macOS 11+) cover roles that have no dedicated AppKit named asset.
         if let Some(symbol) = cocoa_symbol_name(role) {
             let responds: BOOL = msg_send![
                 nsimage,
@@ -10245,15 +10272,7 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
             }
         }
 
-        let asset = cocoa_image_name(role)?;
-        let name = make_nsstring(asset);
-        let image: id = msg_send![nsimage, imageNamed: name];
-        release_object(name);
-        if image == nil {
-            None
-        } else {
-            Some(image)
-        }
+        None
     }
 }
 
@@ -13211,6 +13230,11 @@ impl Backend for MacosBackend {
             self.apply_frame(widget_id);
             return Ok(());
         }
+        let height = if self.compacted_toolbar_hosts.contains(&widget_id) {
+            0
+        } else {
+            height
+        };
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -18958,5 +18982,70 @@ mod tests {
             let title: id = msg_send![entry.view, title];
             assert_eq!(nsstring_to_string(title), "Launch example");
         }
+    }
+
+    #[test]
+    fn toolbar_host_compaction_does_not_shift_preceding_siblings_or_drift() {
+        let _guard = class_registration_guard();
+        let backend = MacosBackend::new().expect("backend should initialize");
+        let mut ui = native_gui_core::Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_size(window, 800, 600).unwrap();
+
+        let column = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(column, ContainerDirection::Vertical).unwrap();
+        ui.set_flex_grow(column, 1.0).unwrap();
+        ui.attach(window, column).unwrap();
+
+        // Sibling 0: tab bar
+        let tab_bar = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(tab_bar, ContainerDirection::Horizontal).unwrap();
+        ui.set_min_size(tab_bar, 0, 32).unwrap();
+        ui.attach(column, tab_bar).unwrap();
+
+        // Sibling 1: toolbar row hosting a Toolbar
+        let toolbar_row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal).unwrap();
+        ui.set_min_size(toolbar_row, 0, 32).unwrap();
+        ui.attach(column, toolbar_row).unwrap();
+        let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
+        ui.attach(toolbar_row, toolbar).unwrap();
+
+        // Sibling 2: path row
+        let path_row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(path_row, ContainerDirection::Horizontal).unwrap();
+        ui.set_min_size(path_row, 0, 32).unwrap();
+        ui.attach(column, path_row).unwrap();
+
+        // Sibling 3: main content split
+        let content = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_flex_grow(content, 1.0).unwrap();
+        ui.attach(column, content).unwrap();
+
+        ui.compute_layout(window, 800.0, 600.0).unwrap();
+
+        let tab_bar_frame_1 = ui.backend().native_frame(tab_bar).unwrap();
+        let path_row_frame_1 = ui.backend().native_frame(path_row).unwrap();
+
+        assert_eq!(
+            tab_bar_frame_1.1, 0,
+            "preceding sibling (tab_bar) must never be shifted up into negative y"
+        );
+        assert!(
+            path_row_frame_1.1 >= tab_bar_frame_1.1 + tab_bar_frame_1.3,
+            "path_row (y={}) must not overlap tab_bar (y={}, h={})",
+            path_row_frame_1.1,
+            tab_bar_frame_1.1,
+            tab_bar_frame_1.3
+        );
+
+        // Re-layout pass must be idempotent and produce identical coordinates
+        ui.compute_layout(window, 800.0, 600.0).unwrap();
+        let tab_bar_frame_2 = ui.backend().native_frame(tab_bar).unwrap();
+        let path_row_frame_2 = ui.backend().native_frame(path_row).unwrap();
+
+        assert_eq!(tab_bar_frame_1, tab_bar_frame_2, "tab_bar frame must not drift");
+        assert_eq!(path_row_frame_1, path_row_frame_2, "path_row frame must not drift");
     }
 }

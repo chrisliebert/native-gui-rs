@@ -690,6 +690,12 @@ foreach ($ex in $TargetExamples) {
         # land; the canonical asset shows all 12 tiles.
         $extraSettle = 4
     }
+    elseif ($ex -eq 'gui_download_manager') {
+        $extraSettle = 1
+    }
+    elseif ($ex -eq 'gui_socket_chat') {
+        $extraSettle = 0.5
+    }
     elseif ($ex -eq 'gui_file_manager') {
         # GALLERY-016 / B-366: the file manager defaults to the machine's real
         # home directory; seed a deterministic fixture tree and pin APPDATA
@@ -732,8 +738,8 @@ foreach ($ex in $TargetExamples) {
         $envRestore['NATIVE_GUI_BATCH_RENAMER_FOLDER'] = $env:NATIVE_GUI_BATCH_RENAMER_FOLDER
         $env:NATIVE_GUI_BATCH_RENAMER_FOLDER = $fixture
     }
-    elseif ($ex -eq 'gui_gpu_paint') {
-        # B-1334: freeze the cube pose for comparable atlas cells.
+    elseif ($ex -eq 'gui_gpu_paint' -or $ex -eq 'gui_download_manager' -or $ex -eq 'gui_socket_chat') {
+        # B-1334: freeze the cube pose for comparable atlas cells; start transfers / chat sessions.
         $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
         $env:NATIVE_GUI_SCREENSHOT_MODE = '1'
     }
