@@ -552,6 +552,39 @@ fn from_multiline_text(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
+/// `CreateWindowExW` cannot take a window name longer than a 16-bit length
+/// (65,535 UTF-16 code units). A longer `lpWindowName` fails and often leaves
+/// `GetLastError` untouched, which we report as `ResourceExhausted { code: None }`.
+/// The Text Editor example opens `README.md` into a `TextArea`; once that file
+/// grew past the limit, the process exited before any window appeared.
+const CREATEWINDOW_NAME_MAX_CHARS: usize = 65_535;
+
+/// Default multiline `EDIT` cap. Passing `0` requests the documented maximum
+/// so a long document is not truncated after the control is created.
+const EM_SETLIMITTEXT: u32 = 0x00C5;
+const EM_EXLIMITTEXT: u32 = 0x0435;
+
+/// Raises the native edit limit so [`SetWindowTextW`] can store a document
+/// larger than the default 32,767-character cap.
+///
+/// # Safety
+///
+/// `hwnd` must be a live `EDIT` or Rich Edit control on the UI thread.
+unsafe fn raise_edit_text_limit(hwnd: HWND, kind: WidgetKind) {
+    #[cfg(feature = "widgets-text")]
+    if kind == WidgetKind::RichText {
+        // SAFETY: hwnd is a live Rich Edit (or an EDIT fallback) on the UI thread.
+        unsafe {
+            SendMessageW(hwnd, EM_EXLIMITTEXT, Some(WPARAM(0)), Some(LPARAM(0)));
+        }
+    }
+    let _ = kind;
+    // SAFETY: hwnd is a live edit-class control on the UI thread.
+    unsafe {
+        SendMessageW(hwnd, EM_SETLIMITTEXT, Some(WPARAM(0)), Some(LPARAM(0)));
+    }
+}
+
 /// Gives a `LinkLabel` static the GTK link affordance: an underlined variant
 /// of the system message font plus the marker property the `WM_CTLCOLORSTATIC`
 /// answer uses to paint the label in link blue, and a subclass that shows the
@@ -1240,6 +1273,7 @@ impl GridMetrics {
                     .get(&row)
                     .copied()
                     .filter(|height| *height > 0)
+                    .map(|height| scale_grid_metric(height, dpi))
                     .unwrap_or(default_height)
             })
             .collect();
@@ -1250,6 +1284,7 @@ impl GridMetrics {
                     .get(&col)
                     .copied()
                     .filter(|width| *width > 0)
+                    .map(|width| scale_grid_metric(width, dpi))
                     .unwrap_or(default_width)
             })
             .collect();
@@ -1648,6 +1683,8 @@ pub struct Win32Backend {
     pub transient_parents: HashMap<WidgetId, WidgetId>,
     /// Active popups currently tracked by this backend (B-1046).
     pub active_popups: HashSet<WidgetId>,
+    /// Containers that have been laid out at least once (B-1577).
+    laid_out_containers: HashSet<WidgetId>,
     /// Single-line edits that were resized during layout and still need a
     /// start-of-text resync after layout returns (B-1623).
     pending_edit_start_resync: Vec<HWND>,
@@ -1881,6 +1918,7 @@ impl Win32Backend {
                 window_options: HashMap::new(),
                 transient_parents: HashMap::new(),
                 active_popups: HashSet::new(),
+                laid_out_containers: HashSet::new(),
                 pending_edit_start_resync: Vec::new(),
             })
         }
@@ -3409,6 +3447,7 @@ impl Win32Backend {
 
         let (mut placements, (content_width, content_height)) =
             self.layout_plan(parent_id, Some(available))?;
+        self.laid_out_containers.insert(parent_id);
 
         if let Some(&(vertical, horizontal)) = self.container_scrolls.get(&parent_id) {
             // SAFETY: live container HWND; scroll-bar updates are synchronous.
@@ -3432,6 +3471,7 @@ impl Win32Backend {
             }
         }
 
+        let mut needs_reflow: HashSet<WidgetId> = HashSet::new();
         for (child_id, (x, y, width, height)) in &placements {
             let Some(child) = self.widgets.get(child_id) else {
                 continue;
@@ -3451,17 +3491,42 @@ impl Win32Backend {
                 }
             }
 
-            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-            unsafe {
-                let _ = SetWindowPos(
-                    child.hwnd,
-                    Some(HWND(null_mut())),
-                    place_x,
-                    place_y,
-                    place_w,
-                    place_h,
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                );
+            let mut current_rect = RECT::default();
+            // SAFETY: child.hwnd is live on the UI thread.
+            let (pos_changed, size_changed) = unsafe {
+                let _ = GetWindowRect(child.hwnd, &mut current_rect);
+                let current_width = current_rect.right - current_rect.left;
+                let current_height = current_rect.bottom - current_rect.top;
+                let mut origin = POINT {
+                    x: current_rect.left,
+                    y: current_rect.top,
+                };
+                let _ = ScreenToClient(parent_hwnd, &mut origin);
+                (
+                    origin.x != place_x || origin.y != place_y,
+                    current_width != place_w || current_height != place_h,
+                )
+            };
+
+            if pos_changed || size_changed {
+                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+                unsafe {
+                    let _ = SetWindowPos(
+                        child.hwnd,
+                        Some(HWND(null_mut())),
+                        place_x,
+                        place_y,
+                        place_w,
+                        place_h,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
+            }
+
+            if Self::is_layout_container(child.kind)
+                && (size_changed || !self.laid_out_containers.contains(child_id))
+            {
+                needs_reflow.insert(*child_id);
             }
 
             if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
@@ -3530,6 +3595,7 @@ impl Win32Backend {
             }
         }
 
+        let is_scrolling_container = self.container_scrolls.contains_key(&parent_id);
         // Nested containers need their own children laid out inside the size
         // they were just given.
         for (child_id, _) in &placements {
@@ -3537,11 +3603,15 @@ impl Win32Backend {
             #[cfg(feature = "widgets-containers")]
             if child_kind == Some(WidgetKind::Tabs) {
                 let _ = self.layout_tab_pages(*child_id);
-            } else if child_kind.is_some_and(Self::is_layout_container) {
+            } else if child_kind.is_some_and(Self::is_layout_container)
+                && (!is_scrolling_container || needs_reflow.contains(child_id))
+            {
                 self.reflow_children(*child_id)?;
             }
             #[cfg(not(feature = "widgets-containers"))]
-            if child_kind.is_some_and(Self::is_layout_container) {
+            if child_kind.is_some_and(Self::is_layout_container)
+                && (!is_scrolling_container || needs_reflow.contains(child_id))
+            {
                 self.reflow_children(*child_id)?;
             }
         }
@@ -3554,6 +3624,9 @@ impl Win32Backend {
     fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let mut root = widget_id;
         while let Some(parent) = self.widget_parents.get(&root).copied() {
+            if self.container_scrolls.contains_key(&root) {
+                break;
+            }
             root = parent;
         }
         if self.widgets.contains_key(&root) {
@@ -4391,7 +4464,9 @@ unsafe extern "system" fn window_proc(
                     let mut ancestor = GetParent(child).unwrap_or_default();
                     while !ancestor.0.is_null() {
                         let ancestor_brush = GetPropW(ancestor, w!("NATIVE_GUI_BG_BRUSH"));
-                        if !ancestor_brush.0.is_null() {
+                        if !ancestor_brush.0.is_null()
+                            && background_brush_is_inheritable(ancestor)
+                        {
                             // Static text paints its box with the DC background
                             // color, so match it to the borrowed brush (B-253);
                             // the default white would box the glyphs and make
@@ -7470,7 +7545,7 @@ impl native_gui_core::ui::TextMeasure for Win32Backend {
 impl Win32Backend {
     fn queue_edit_start_resync(&mut self, hwnd: HWND) {
         #[cfg(feature = "widgets-text")]
-        if !self.pending_edit_start_resync.iter().any(|&h| h == hwnd) {
+        if !self.pending_edit_start_resync.contains(&hwnd) {
             self.pending_edit_start_resync.push(hwnd);
         }
         #[cfg(not(feature = "widgets-text"))]
@@ -8116,12 +8191,26 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                 _ => return Err(GuiError::UnsupportedWidget("unsupported widget kind")),
             };
 
+            #[cfg(feature = "widgets-text")]
+            let defer_initial_text = is_multiline_text
+                || spec.kind == WidgetKind::TextInput
+                || text_w.len().saturating_sub(1) > CREATEWINDOW_NAME_MAX_CHARS;
+            #[cfg(not(feature = "widgets-text"))]
+            let defer_initial_text =
+                text_w.len().saturating_sub(1) > CREATEWINDOW_NAME_MAX_CHARS;
+            let empty_name_w = to_wide("");
+            let create_name = if defer_initial_text {
+                empty_name_w.as_ptr()
+            } else {
+                text_w.as_ptr()
+            };
+
             let hwnd = {
                 seed_creation_sentinel();
                 CreateWindowExW(
                     WINDOW_EX_STYLE(0),
                     class_ptr,
-                    PCWSTR(text_w.as_ptr()),
+                    PCWSTR(create_name),
                     style,
                     x,
                     y,
@@ -8154,6 +8243,22 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     kind: spec.kind,
                 },
             );
+
+            if defer_initial_text {
+                #[cfg(feature = "widgets-text")]
+                if is_multiline_text || spec.kind == WidgetKind::TextInput {
+                    raise_edit_text_limit(hwnd, spec.kind);
+                }
+                if let Err(error) = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())) {
+                    self.widgets.remove(&spec.id);
+                    return match DestroyWindow(hwnd) {
+                        Ok(()) => Err(GuiError::Backend(error.to_string())),
+                        Err(cleanup) => Err(GuiError::Backend(format!(
+                            "{error}; failed to destroy incomplete edit: {cleanup}"
+                        ))),
+                    };
+                }
+            }
 
             if spec.kind == WidgetKind::Window {
                 // B-1630: the 640x480 default is in logical pixels like every
@@ -8266,6 +8371,10 @@ use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_CLOSE};
                     // as a window prop and released on destroy. This
                     // create path is already inside an unsafe block.
                     let _ = attach_background_brush(hwnd, Color::rgb(196, 196, 196));
+                    // The sash color is only for the gap between children
+                    // (W14). Labels and checkboxes inside the panes must
+                    // not inherit it as their WM_CTLCOLORSTATIC fill.
+                    set_background_inherit(hwnd, false);
                 }
             }
 
@@ -9179,6 +9288,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
         // SAFETY: The control HWND is live on the UI thread; the UTF-16 buffer remains valid through the synchronous control call.
         unsafe {
+            #[cfg(feature = "widgets-text")]
+            if matches!(
+                kind,
+                WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+            ) {
+                raise_edit_text_limit(hwnd, kind);
+            }
             SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
             #[cfg(feature = "widgets-text")]
@@ -9404,8 +9520,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
             // field shrunk beside a toolbar would keep showing its tail (W1).
             // Brief focus after layout (not during WM_SIZE) is what actually
             // scrolls the caret into view (B-1623).
-            if start_units == 0 {
+            if start_units == 0 && end_units == 0 {
                 resync_unfocused_single_line_edit(widget.hwnd);
+            } else if start_units == 0 {
+                const WM_HSCROLL: u32 = 0x0114;
+                const SB_LEFT: usize = 6;
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    WM_HSCROLL,
+                    Some(WPARAM(SB_LEFT)),
+                    Some(LPARAM(0)),
+                );
             }
         }
         Ok(())
@@ -11547,6 +11672,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             // Store the brush on the window so the shared `window_proc` can
             // answer WM_CTLCOLOR* without any backend state.
             attach_background_brush(hwnd, color)?;
+            set_background_inherit(hwnd, true);
             #[cfg(feature = "widgets-text")]
             if kind == WidgetKind::RichText {
                 let bg_cr = colorref(color);
@@ -12236,6 +12362,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             self.demote_nested_scrolls();
         }
         self.child_order.entry(parent).or_default().push(child);
+        self.laid_out_containers.remove(&parent);
         self.reflow_from(parent)?;
 
         if parent_is_tabs {
@@ -12563,6 +12690,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         self.font_dialog_data.remove(&widget_id);
         self.native_drag_sources.remove(&widget_id);
         self.native_drop_targets.remove(&widget_id);
+        self.laid_out_containers.remove(&widget_id);
         if self.active_drag_source == Some(widget_id) {
             if let Some(session) = self.active_drag_session.take() {
                 self.pending_events.push_back(UiEvent::DragCancelled {
@@ -15176,6 +15304,30 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
     }
 }
 
+/// Marks whether `hwnd`'s `NATIVE_GUI_BG_BRUSH` may be borrowed by child
+/// statics and option controls in `WM_CTLCOLORSTATIC`/`WM_CTLCOLORBTN`.
+/// The default split-pane sash color is not inheritable; an explicit
+/// `set_background_color` is.
+unsafe fn set_background_inherit(hwnd: HWND, inherit: bool) {
+    // SAFETY: The HWND is live; the property is a backend-owned marker, not a GDI handle.
+    unsafe {
+        if inherit {
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NO_BG_INHERIT"));
+        } else {
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_NO_BG_INHERIT"),
+                Some(HANDLE(std::ptr::dangling_mut())),
+            );
+        }
+    }
+}
+
+fn background_brush_is_inheritable(hwnd: HWND) -> bool {
+    // SAFETY: The HWND is live; a null property means the brush may be inherited.
+    unsafe { GetPropW(hwnd, w!("NATIVE_GUI_NO_BG_INHERIT")).0.is_null() }
+}
+
 /// Black or white text, whichever reads better on `surface` (relative
 /// luminance, sRGB weights).
 fn contrasting_text_colorref(surface: COLORREF) -> COLORREF {
@@ -15201,6 +15353,7 @@ unsafe fn detach_background_brush(hwnd: HWND) {
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
         }
         let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NO_BG_INHERIT"));
     }
 }
 
@@ -24454,12 +24607,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
             .expect("row height stores");
         assert_eq!(
             scroll_max(SB_HORZ),
-            500 + 2 * default_w - 1,
+            scale_grid_metric(500, dpi) + 2 * default_w - 1,
             "the stored column width feeds the horizontal range"
         );
         assert_eq!(
             scroll_max(SB_VERT),
-            default_h + 80 - 1,
+            default_h + scale_grid_metric(80, dpi) - 1,
             "the stored row height feeds the vertical range"
         );
 
@@ -24551,10 +24704,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
             None
         };
 
-        // y = 50 is inside the 60 px first row; the old math reported row 2.
-        assert_eq!(click_row(&mut ui, 10, 50), Some(0));
-        // y = 70 is the second row (the override plus the DPI-scaled default).
-        assert_eq!(click_row(&mut ui, 10, 70), Some(1));
+        let scaled_h0 = scale_grid_metric(60, dpi);
+        // y = scaled_h0 - 10 is inside the first row; the old math reported row 2.
+        assert_eq!(click_row(&mut ui, 10, scaled_h0 - 10), Some(0));
+        // y = scaled_h0 + 10 is the second row (the override plus the DPI-scaled default).
+        assert_eq!(click_row(&mut ui, 10, scaled_h0 + 10), Some(1));
 
         // Double-clicking inside cell (1, 1) opens its editor; finishing the
         // overlay reports the same (row, column) the click resolved.
@@ -24565,7 +24719,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
                 grid_hwnd,
                 WM_LBUTTONDBLCLK,
                 Some(WPARAM(1)),
-                Some(LPARAM(packed(default_w + 10, 70) as isize)),
+                Some(LPARAM(packed(default_w + 10, scaled_h0 + 10) as isize)),
             );
             // The grid procedure adopts the active editor, stores its text,
             // and forwards the finished cell once the editor reports done.
@@ -24743,8 +24897,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
         // A DPI change rebuilds without an explicit invalidation, keeping the
         // override and rescaling the defaults.
         let scaled = state.grid_metrics(120);
+        let h0 = scale_grid_metric(90, 120);
         assert_eq!(scaled.dpi, 120);
-        assert_eq!(scaled.row_heights, vec![90, 30]);
+        assert_eq!(scaled.row_heights, vec![h0, 30]);
         assert_eq!(scaled.col_widths, vec![150]);
         drop(scaled);
 
@@ -24757,8 +24912,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
             ],
         });
         let reshaped = state.grid_metrics(120);
-        assert_eq!(reshaped.row_heights, vec![90, 30, 30]);
-        assert_eq!(reshaped.row_tops, vec![0, 90, 120, 150]);
+        assert_eq!(reshaped.row_heights, vec![h0, 30, 30]);
+        assert_eq!(reshaped.row_tops, vec![0, h0, h0 + 30, h0 + 60]);
     }
 
     /// B-872 runtime evidence: hit tests follow the cached effective metrics
@@ -24830,8 +24985,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
         // Grow row 0; the taller first band must move the rows below it.
         ui.set_data_grid_row_height(grid, 0, 100)
             .expect("row height");
-        assert_eq!(probe(10, 90), (0, 0));
-        assert_eq!(probe(10, 110), (1, 0));
+        let scaled_h0 = scale_grid_metric(100, dpi);
+        assert_eq!(probe(10, scaled_h0 - 10), (0, 0));
+        assert_eq!(probe(10, scaled_h0 + 10), (1, 0));
         assert_eq!(
             probe(10, default_h + 5),
             (0, 0),
@@ -24840,20 +24996,21 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         // Widen column 0; column 1 now starts well past the default width.
         ui.set_data_grid_col_width(grid, 0, 500).expect("col width");
-        assert_eq!(probe(480, 90), (0, 0));
-        assert_eq!(probe(510, 90), (0, 1));
+        let scaled_w0 = scale_grid_metric(500, dpi);
+        assert_eq!(probe(scaled_w0 - 20, scaled_h0 - 10), (0, 0));
+        assert_eq!(probe(scaled_w0 + 10, scaled_h0 - 10), (0, 1));
         assert_eq!(
-            probe(default_w + 5, 90),
+            probe(default_w + 5, scaled_h0 - 10),
             (0, 0),
             "a stale default would report column 1"
         );
 
         // Repeated probes agree: nothing is consumed or mutated by a hit test.
         for _ in 0..8 {
-            assert_eq!(probe(10, 90), (0, 0));
-            assert_eq!(probe(10, 110), (1, 0));
-            assert_eq!(probe(480, 90), (0, 0));
-            assert_eq!(probe(510, 90), (0, 1));
+            assert_eq!(probe(10, scaled_h0 - 10), (0, 0));
+            assert_eq!(probe(10, scaled_h0 + 10), (1, 0));
+            assert_eq!(probe(scaled_w0 - 20, scaled_h0 - 10), (0, 0));
+            assert_eq!(probe(scaled_w0 + 10, scaled_h0 - 10), (0, 1));
         }
 
         // A model swap reshapes the grid (row/column overrides are preserved);
@@ -24871,7 +25028,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             }),
         )
         .expect("model");
-        let row4_top = 100 + 3 * default_h;
+        let row4_top = scaled_h0 + 3 * default_h;
         assert_eq!(probe(10, row4_top + 5), (4, 0));
         assert_eq!(probe(10, row4_top - 5), (3, 0));
 
@@ -26565,6 +26722,36 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
             "EN_CHANGE surfaces text with LF line breaks"
         );
 
+        ui.remove(window).ok();
+    }
+
+    /// A `TextArea` whose initial text is longer than `CreateWindowExW`'s
+    /// 65,535-character window-name limit must still be created, and must
+    /// keep the full document (the Text Editor loads `README.md` this way).
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn text_area_accepts_text_longer_than_createwindow_name_limit() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiTextAreaLongDoc").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Long document"))
+            .expect("window should be created");
+        // 70,000 UTF-16 units plus a few newlines: above the CreateWindowExW
+        // name cap (65,535) and the default multiline EDIT cap (32,767).
+        let long = format!("{}\n{}", "abcdefghijklmnopqrstuvwxyz".repeat(2_600), "end");
+        assert!(long.len() > CREATEWINDOW_NAME_MAX_CHARS);
+        let area = ui
+            .create(WidgetKind::TextArea, Some(&long))
+            .expect("text area should accept a document larger than the CreateWindowExW name limit");
+        ui.attach(window, area).expect("attach text area");
+        ui.show(window).expect("show should succeed");
+        let stored = ui.text(area).expect("read text back");
+        assert_eq!(stored, long, "the full document must survive creation");
+        // set_text must also raise the default EDIT cap.
+        let longer = format!("{long}\n{}", "Z".repeat(1_000));
+        ui.set_text(area, &longer).expect("set_text of a long document");
+        assert_eq!(ui.text(area).expect("read updated text"), longer);
         ui.remove(window).ok();
     }
 
@@ -29312,6 +29499,84 @@ use windows::Win32::UI::WindowsAndMessaging::{
             assert!(
                 !(red > 240 && green > 240 && blue > 240),
                 "a repaint erased the demo cube (centre pixel {red},{green},{blue})"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// The default split-pane sash brush (W14, mid-grey #C4C4C4) must not be
+    /// inherited by labels and checkboxes inside the panes. Those controls
+    /// should fill with COLOR_WINDOW so they blend with the white window;
+    /// the sash itself still carries the grey brush.
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn split_pane_sash_brush_is_not_inherited_by_child_statics() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{
+            GetBkColor, GetSysColor, GetSysColorBrush, ReleaseDC, SYS_COLOR_INDEX,
+        };
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+        const COLOR_WINDOW: i32 = 5;
+
+        let backend = Win32Backend::new("NativeGuiSplitSashCtlColor").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Split sash smoke"))
+            .expect("window");
+        ui.set_size(window, 640, 320).expect("window size");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let left = ui
+            .create(WidgetKind::Label, Some("Page 1 / 2"))
+            .expect("left");
+        let right = ui
+            .create(WidgetKind::Label, Some("Inspector"))
+            .expect("right");
+        ui.attach(window, split).expect("attach split");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, right).expect("attach right");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let split_hwnd = ui.backend().widgets.get(&split).expect("split").hwnd;
+        let left_hwnd = ui.backend().widgets.get(&left).expect("left").hwnd;
+
+        // SAFETY: The live HWNDs own the backend-installed brush properties for the life of this test.
+        unsafe {
+            let sash_brush = GetPropW(split_hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+            assert!(
+                !sash_brush.0.is_null(),
+                "the split pane keeps a visible sash brush"
+            );
+            assert!(
+                !background_brush_is_inheritable(split_hwnd),
+                "the default sash brush must not be inherited"
+            );
+
+            let hdc = GetDC(Some(window_hwnd));
+            let answer = SendMessageW(
+                window_hwnd,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(left_hwnd.0 as isize)),
+            );
+            let text_background = GetBkColor(hdc);
+            let _ = ReleaseDC(Some(window_hwnd), hdc);
+
+            assert_ne!(
+                answer.0, sash_brush.0 as isize,
+                "a label inside the split pane must not fill with the sash brush"
+            );
+            let window_brush = GetSysColorBrush(SYS_COLOR_INDEX(COLOR_WINDOW));
+            assert_eq!(
+                answer.0, window_brush.0 as isize,
+                "the label answers with COLOR_WINDOW"
+            );
+            assert_eq!(
+                text_background,
+                COLORREF(GetSysColor(SYS_COLOR_INDEX(COLOR_WINDOW))),
+                "the label text background matches COLOR_WINDOW"
             );
         }
 

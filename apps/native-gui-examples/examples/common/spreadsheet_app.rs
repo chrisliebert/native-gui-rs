@@ -106,12 +106,17 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         let open = ui.create(WidgetKind::FileChooserDialog, Some("Open CSV"))?;
         ui.set_file_chooser_mode(open, native_gui::FileChooserMode::OpenFile)?;
         ui.attach(toolbar, open)?;
+        ui.set_size(open, 120, 30)?;
+        ui.set_min_size(open, 120, 30)?;
         let save = ui.create(WidgetKind::FileChooserDialog, Some("Save CSV"))?;
         ui.set_file_chooser_mode(save, native_gui::FileChooserMode::SaveFile)?;
         ui.attach(toolbar, save)?;
+        ui.set_size(save, 120, 30)?;
+        ui.set_min_size(save, 120, 30)?;
         let copy = ui.create(WidgetKind::Button, Some("Copy cells"))?;
         ui.attach(toolbar, copy)?;
         ui.set_size(copy, 120, 30)?;
+        ui.set_min_size(copy, 120, 30)?;
         ui.set_icon(copy, Some(IconRole::Copy))?;
         let hint = ui.create(
             WidgetKind::Label,
@@ -119,10 +124,11 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         )?;
         ui.attach(toolbar, hint)?;
         ui.set_min_size(hint, 0, 30)?;
+        ui.set_flex_grow(hint, 1.0)?;
 
         let grid = ui.create(WidgetKind::DataGrid, None)?;
         ui.attach(root, grid)?;
-        ui.set_min_size(grid, 688, 286)?;
+        ui.set_min_size(grid, 688, 240)?;
         ui.set_flex_grow(grid, 1.0)?;
         // The backend owns the rendering copy so the inline editors and the
         // `GridCellAttr` formatting apply; the app keeps its own copy for the

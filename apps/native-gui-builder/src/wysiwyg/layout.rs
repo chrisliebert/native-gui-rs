@@ -113,15 +113,24 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
         .backend()
         .natural_size(widgets.apply)
         .map_or(120, |(w, _)| w.max(120));
+    // The row is as tall as its tallest control, *including* Apply. Excluding
+    // Apply (to keep a GTK-tall Apply from stretching the row) left shorter
+    // mates at their own size, so Win32 "Apply Text" (~40 px) sat next to a
+    // 28 px "Pick background color…" with misaligned tops. Starting from the
+    // container's natural size is also wrong: backends do not measure
+    // containers, but a pre-sized row can already reflect Apply's height.
     let toggle_height = widgets
         .toggle_row
         .iter()
         .flatten()
-        // Apply sized to its row-mates keeps the row even; GTK measures the
-        // lone Apply button taller than the other action buttons.
-        .filter(|&&child| !(apply_in_row && child == widgets.apply))
         .map(|&child| natural_height(child, ACTION_HEIGHT))
-        .fold(natural_height(widgets.toggle, ACTION_HEIGHT), i32::max);
+        .chain(std::iter::once(if apply_in_row {
+            ACTION_HEIGHT
+        } else {
+            natural_height(widgets.toggle, ACTION_HEIGHT)
+        }))
+        .max()
+        .unwrap_or(ACTION_HEIGHT);
     let split_height = (height
         - toolbar_height
         - tabs_height
@@ -180,6 +189,22 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     if let Some((panel, panel_height)) = chat {
         ui.set_size(panel, width, panel_height)?;
         set_fixed_layout_style(ui, panel, None)?;
+    }
+    // Every action-row control shares the row height so mixed native defaults
+    // (Win32 Button vs ColorDialog, GTK's taller Apply) stay aligned.
+    for &child in widgets.toggle_row.iter().flatten() {
+        let width = if child == widgets.apply {
+            apply_width
+        } else {
+            ui.widget(child)
+                .and_then(|spec| spec.size)
+                .map(|(w, _)| w)
+                .or_else(|| ui.backend().natural_size(child).map(|(w, _)| w))
+                .unwrap_or(120)
+                .max(120)
+        };
+        ui.set_size(child, width, toggle_height)?;
+        set_fixed_layout_style(ui, child, None)?;
     }
     apply_left_col_layout(
         ui,
@@ -586,6 +611,37 @@ mod tests {
             status_y >= toggle_bottom,
             "status (top {status_y}) overlaps the toggle button (bottom {toggle_bottom})"
         );
+    }
+
+    /// Action-row buttons keep one shared height even when a mate was
+    /// pre-sized shorter (Win32 Apply Text vs. Pick background color…).
+    #[test]
+    fn action_row_buttons_share_one_height() {
+        let (mut ui, mut widgets) = editor_on(MockBackend::with_natural_sizes());
+        let row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        let picker = ui
+            .create(WidgetKind::Button, Some("Pick background color…"))
+            .unwrap();
+        ui.hide(widgets.toggle).unwrap();
+        ui.attach(widgets.center, row).unwrap();
+        ui.attach(row, widgets.apply).unwrap();
+        ui.attach(row, picker).unwrap();
+        ui.set_size(widgets.apply, 120, 40).unwrap();
+        ui.set_size(picker, 220, 26).unwrap();
+        widgets.toggle = row;
+        widgets.toggle_row = [Some(widgets.apply), Some(picker), None];
+        apply_editor_layout(&mut ui, widgets, 960, 600).unwrap();
+        let apply_h = ui.widget(widgets.apply).unwrap().size.unwrap().1;
+        let picker_h = ui.widget(picker).unwrap().size.unwrap().1;
+        let row_h = ui.widget(row).unwrap().size.unwrap().1;
+        assert_eq!(apply_h, picker_h, "Apply and picker must share one height");
+        assert_eq!(apply_h, row_h, "both buttons must fill the action row");
+        assert!(apply_h >= ACTION_HEIGHT);
+        let apply_y = ui.widget(widgets.apply).unwrap().position.unwrap().1;
+        let picker_y = ui.widget(picker).unwrap().position.unwrap().1;
+        assert_eq!(apply_y, picker_y, "button tops must line up");
     }
 
     /// B-1561: Apply Text listed in the action row shares it, so the canvas

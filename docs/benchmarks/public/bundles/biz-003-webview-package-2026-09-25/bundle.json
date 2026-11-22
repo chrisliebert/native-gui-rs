@@ -15,15 +15,15 @@
   "conditions": "Same protocol pieces as the bare-window bundle (time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears) but reported separately: Electron ships an npm runtime plus an app payload rather than a single release exe, and the Tauri cell is the produced NSIS installer. The host ran concurrent development workloads.",
   "source": {
     "runner": "scripts/benchmarks/run_comparison.ps1",
-    "narrative": "docs/benchmarks/comparison.md"
+    "narrative": "docs/benchmarks/public/bundles/biz-003-webview-package-2026-09-25/comparison.md"
   },
   "components": {
     "Electron": "44.4.5",
     "Tauri": "2.11.5"
   },
-  "measurements_artifact": "docs/benchmarks/comparison-webview.json",
+  "measurements_artifact": "docs/benchmarks/public/bundles/biz-003-webview-package-2026-09-25/comparison-webview.json",
   "reproduction": {
-    "doc": "docs/benchmarks/comparison.md#how-to-reproduce",
+    "doc": "docs/benchmarks/public/bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce",
     "command": "scripts/benchmarks/run_comparison.ps1"
   }
 }

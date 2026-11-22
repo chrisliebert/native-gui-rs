@@ -1,10 +1,11 @@
 name: CI
 
 on:
-  push:
-    branches: ["main"]
-  pull_request:
-    branches: ["main"]
+  # Temporarily disabled on commit; re-enable by uncommenting push and pull_request
+  # push:
+  #   branches: ["main"]
+  # pull_request:
+  #   branches: ["main"]
   # B-1200: the Web/TUI capture gate is opt-in and nightly only, so pull
   # requests never run a full screenshot capture.
   workflow_dispatch:

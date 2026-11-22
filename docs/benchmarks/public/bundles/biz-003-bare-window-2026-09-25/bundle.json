@@ -15,7 +15,7 @@
   "conditions": "Release builds; time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears. The host ran concurrent development workloads, so cross-framework deltas under ~200 ms are unproven until a quiesced runner reproduces them.",
   "source": {
     "runner": "scripts/benchmarks/run_comparison.ps1",
-    "narrative": "docs/benchmarks/comparison.md"
+    "narrative": "docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.md"
   },
   "components": {
     "native-gui": "not recorded by campaign",
@@ -23,9 +23,9 @@
     "iced": "0.13.1",
     "Tauri": "2.11.5"
   },
-  "measurements_artifact": "docs/benchmarks/comparison.json",
+  "measurements_artifact": "docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.json",
   "reproduction": {
-    "doc": "docs/benchmarks/comparison.md#how-to-reproduce",
+    "doc": "docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce",
     "command": "scripts/benchmarks/run_comparison.ps1"
   }
 }

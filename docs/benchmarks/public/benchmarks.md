@@ -26,28 +26,28 @@ All 24 claims are within the 90-day window and match their pinned component sour
 - **Host:** `win11-arm64` — ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors · Windows 11 / ARM64
 - **Conditions:** Release builds; time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears. The host ran concurrent development workloads, so cross-framework deltas under ~200 ms are unproven until a quiesced runner reproduces them.
 - **Components:** native-gui `not recorded by campaign`; egui `0.32.3`; iced `0.13.1`; Tauri `2.11.5`
-- **Raw artifact:** [docs/benchmarks/comparison.json](../comparison.json) — `sha256:b2afa22950282d8ee9ab4253c138da7535aea932dd1e70b9d352393787866873`
+- **Raw artifact:** [docs/benchmarks/public/bundles/biz-003-bare-window-2026-09-25/comparison.json](bundles/biz-003-bare-window-2026-09-25/comparison.json) — `sha256:b2afa22950282d8ee9ab4253c138da7535aea932dd1e70b9d352393787866873`
 - **Pinned manifest:** [manifest.json](bundles/biz-003-bare-window-2026-09-25/manifest.json)
-- **Reproduce:** [scripts/benchmarks/run_comparison.ps1](../comparison.md#how-to-reproduce)
+- **Reproduce:** [scripts/benchmarks/run_comparison.ps1](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce)
 
 | Framework | Task | Metric | Value | Host | Date | 95% CI | Status | Reproduce |
 |---|---|---|---|---|---|---|---|---|
-| native-gui | bare window | release executable size | 703,488 B (0.67 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| native-gui | bare window | time-to-window (median) | 443.5 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [436.0 ms, 1,021.0 ms] (n=5) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| native-gui | bare window | working set after show | 17,137,664 B (16.34 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| native-gui | bare window | peak working set | 17,141,760 B (16.35 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| egui | bare window | release executable size | 3,850,240 B (3.67 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| egui | bare window | time-to-window (median) | 1,738.6 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [1,148.4 ms, 3,933.1 ms] (n=5) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| egui | bare window | working set after show | 68,243,456 B (65.08 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| egui | bare window | peak working set | 72,556,544 B (69.20 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| iced | bare window | release executable size | 9,314,816 B (8.88 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| iced | bare window | time-to-window (median) | 2,011.2 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [960.5 ms, 7,064.0 ms] (n=5) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| iced | bare window | working set after show | 135,270,400 B (129.00 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| iced | bare window | peak working set | 140,754,944 B (134.23 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| Tauri | bare window | release executable size | 7,024,128 B (6.70 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| Tauri | bare window | time-to-window (median) | 686.9 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [646.3 ms, 797.8 ms] (n=5) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| Tauri | bare window | working set after show | 30,597,120 B (29.18 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
-| Tauri | bare window | peak working set | 30,670,848 B (29.25 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison.json) |
+| native-gui | bare window | release executable size | 703,488 B (0.67 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| native-gui | bare window | time-to-window (median) | 443.5 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [436.0 ms, 1,021.0 ms] (n=5) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| native-gui | bare window | working set after show | 17,137,664 B (16.34 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| native-gui | bare window | peak working set | 17,141,760 B (16.35 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| egui | bare window | release executable size | 3,850,240 B (3.67 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| egui | bare window | time-to-window (median) | 1,738.6 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [1,148.4 ms, 3,933.1 ms] (n=5) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| egui | bare window | working set after show | 68,243,456 B (65.08 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| egui | bare window | peak working set | 72,556,544 B (69.20 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| iced | bare window | release executable size | 9,314,816 B (8.88 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| iced | bare window | time-to-window (median) | 2,011.2 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [960.5 ms, 7,064.0 ms] (n=5) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| iced | bare window | working set after show | 135,270,400 B (129.00 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| iced | bare window | peak working set | 140,754,944 B (134.23 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| Tauri | bare window | release executable size | 7,024,128 B (6.70 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| Tauri | bare window | time-to-window (median) | 686.9 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [646.3 ms, 797.8 ms] (n=5) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| Tauri | bare window | working set after show | 30,597,120 B (29.18 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
+| Tauri | bare window | peak working set | 30,670,848 B (29.25 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-bare-window-2026-09-25/comparison.json) |
 
 **Measurement notes.**
 
@@ -65,20 +65,20 @@ The host was not quiesced. Cross-framework timing differences below the campaign
 - **Host:** `win11-arm64` — ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors · Windows 11 / ARM64
 - **Conditions:** Same protocol pieces as the bare-window bundle (time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears) but reported separately: Electron ships an npm runtime plus an app payload rather than a single release exe, and the Tauri cell is the produced NSIS installer. The host ran concurrent development workloads.
 - **Components:** Electron `44.4.5`; Tauri `2.11.5`
-- **Raw artifact:** [docs/benchmarks/comparison-webview.json](../comparison-webview.json) — `sha256:99ba63485c07744a279af5560894de79fc8cd854a97cd2cd1a6d67f114e3bd63`
+- **Raw artifact:** [docs/benchmarks/public/bundles/biz-003-webview-package-2026-09-25/comparison-webview.json](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) — `sha256:99ba63485c07744a279af5560894de79fc8cd854a97cd2cd1a6d67f114e3bd63`
 - **Pinned manifest:** [manifest.json](bundles/biz-003-webview-package-2026-09-25/manifest.json)
-- **Reproduce:** [scripts/benchmarks/run_comparison.ps1](../comparison.md#how-to-reproduce)
+- **Reproduce:** [scripts/benchmarks/run_comparison.ps1](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce)
 
 | Framework | Task | Metric | Value | Host | Date | 95% CI | Status | Reproduce |
 |---|---|---|---|---|---|---|---|---|
-| Electron | webview package | runtime payload size | 383,946,997 B (366.16 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Electron | webview package | app payload size | 1,425 B (1.39 KiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Electron | webview package | launcher executable size | 226,572,288 B (216.08 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Electron | webview package | time-to-window (median) | 245.1 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [150.5 ms, 531.1 ms] (n=5) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Electron | webview package | working set after show | 110,223,360 B (105.12 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Electron | webview package | peak working set | 110,292,992 B (105.18 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Electron | webview package | process-tree working set | 330,678,272 B (315.36 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
-| Tauri (package) | webview package | runtime payload size | 1,609,620 B (1.54 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](../comparison.md#how-to-reproduce) · [raw](../comparison-webview.json) |
+| Electron | webview package | runtime payload size | 383,946,997 B (366.16 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Electron | webview package | app payload size | 1,425 B (1.39 KiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Electron | webview package | launcher executable size | 226,572,288 B (216.08 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Electron | webview package | time-to-window (median) | 245.1 ms | win11-arm64 | 2026-09-25 | 95% bootstrap CI: [150.5 ms, 531.1 ms] (n=5) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Electron | webview package | working set after show | 110,223,360 B (105.12 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Electron | webview package | peak working set | 110,292,992 B (105.18 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Electron | webview package | process-tree working set | 330,678,272 B (315.36 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
+| Tauri (package) | webview package | runtime payload size | 1,609,620 B (1.54 MiB) | win11-arm64 | 2026-09-25 | n/a (n=1) | measured | [repro](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce) · [raw](bundles/biz-003-webview-package-2026-09-25/comparison-webview.json) |
 
 **Measurement notes.**
 
@@ -89,8 +89,8 @@ The host was not quiesced. Cross-framework timing differences below the campaign
 
 ## Reproduction
 
-- **biz-003-bare-window-2026-09-25:** [scripts/benchmarks/run_comparison.ps1](../comparison.md#how-to-reproduce)
-- **biz-003-webview-package-2026-09-25:** [scripts/benchmarks/run_comparison.ps1](../comparison.md#how-to-reproduce)
+- **biz-003-bare-window-2026-09-25:** [scripts/benchmarks/run_comparison.ps1](bundles/biz-003-bare-window-2026-09-25/comparison.md#how-to-reproduce)
+- **biz-003-webview-package-2026-09-25:** [scripts/benchmarks/run_comparison.ps1](bundles/biz-003-webview-package-2026-09-25/comparison.md#how-to-reproduce)
 
 ## Reproduction and discrepancies
 

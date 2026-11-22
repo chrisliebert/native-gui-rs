@@ -74,7 +74,7 @@ def _normalize_os(value: str) -> str:
 def _local_environment() -> dict[str, Any]:
     try:
         load = list(os.getloadavg())
-    except OSError:
+    except (OSError, AttributeError):
         load = []
     try:
         git_rev = subprocess.run(
