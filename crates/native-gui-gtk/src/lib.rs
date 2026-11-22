@@ -3091,6 +3091,30 @@ impl NativeWidget {
     }
 }
 
+/// Frame-pacing and presentation timing metrics collected from `GdkFrameClock`
+/// and `GdkFrameTimings` (B-1236 / BENCH-019).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FramePacingReport {
+    /// Number of frame timing samples inspected from the frame clock history.
+    pub sample_count: usize,
+    /// Number of frames successfully presented by the compositor/display server.
+    pub presented_frames: usize,
+    /// Number of frames where presentation was incomplete or dropped.
+    pub dropped_frames: usize,
+    /// Whether hardware presentation timestamps were provided by the display server.
+    pub presentation_time_available: bool,
+    /// Median (p50) interval between consecutive frames, in milliseconds.
+    pub interval_p50_ms: f64,
+    /// 95th percentile (p95) interval between consecutive frames, in milliseconds.
+    pub interval_p95_ms: f64,
+    /// 99th percentile (p99) interval between consecutive frames, in milliseconds.
+    pub interval_p99_ms: f64,
+    /// Refresh interval reported by the display surface, in milliseconds (0.0 if unknown).
+    pub refresh_interval_ms: f64,
+    /// Most recent frame counter recorded.
+    pub current_frame_counter: i64,
+}
+
 pub struct GtkBackend {
     app: gtk::Application,
     /// Registration failure of the shared `GApplication` (PERF-005b/B-540):
@@ -4237,6 +4261,99 @@ impl GtkBackend {
             }
             _ => Err(GuiError::UnsupportedWidget("capture_window")),
         }
+    }
+
+    /// BENCH-019 / B-1236: queries frame-pacing and presentation feedback
+    /// metrics for a window from its underlying `GdkFrameClock`.
+    pub fn frame_pacing_timings(&self, window_id: WidgetId) -> GuiResult<FramePacingReport> {
+        let Some(native) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let window = match native {
+            NativeWidget::Window(w) => w,
+            _ => return Err(GuiError::Backend("target widget is not a Window".into())),
+        };
+
+        let Some(clock) = window.frame_clock() else {
+            return Err(GuiError::Backend(
+                "no GdkFrameClock available for window (window may not be mapped or realized)".into(),
+            ));
+        };
+
+        let start = clock.history_start();
+        let end = clock.frame_counter();
+
+        let mut sample_count = 0;
+        let mut presented_frames = 0;
+        let mut dropped_frames = 0;
+        let mut presentation_time_available = false;
+        let mut intervals = Vec::new();
+        let mut last_timestamp: Option<i64> = None;
+        let mut refresh_interval_us = 0;
+
+        for counter in start..=end {
+            if let Some(timings) = clock.timings(counter) {
+                sample_count += 1;
+                if refresh_interval_us == 0 {
+                    refresh_interval_us = timings.refresh_interval();
+                }
+
+                let pres = timings.presentation_time();
+                let is_complete = timings.is_complete();
+
+                if pres > 0 {
+                    presentation_time_available = true;
+                    presented_frames += 1;
+                    if let Some(prev) = last_timestamp {
+                        let dt = pres.saturating_sub(prev);
+                        if dt > 0 {
+                            intervals.push(dt as f64 / 1000.0);
+                        }
+                    }
+                    last_timestamp = Some(pres);
+                } else if is_complete {
+                    presented_frames += 1;
+                    let frame_time = timings.frame_time();
+                    if !presentation_time_available {
+                        if let Some(prev) = last_timestamp {
+                            let dt = frame_time.saturating_sub(prev);
+                            if dt > 0 {
+                                intervals.push(dt as f64 / 1000.0);
+                            }
+                        }
+                        last_timestamp = Some(frame_time);
+                    }
+                } else {
+                    dropped_frames += 1;
+                }
+            }
+        }
+
+        intervals.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+
+        let percentile = |data: &[f64], pct: f64| -> f64 {
+            if data.is_empty() {
+                return 0.0;
+            }
+            let idx = ((data.len() - 1) as f64 * pct).round() as usize;
+            data[idx.min(data.len() - 1)]
+        };
+
+        let interval_p50_ms = percentile(&intervals, 0.50);
+        let interval_p95_ms = percentile(&intervals, 0.95);
+        let interval_p99_ms = percentile(&intervals, 0.99);
+
+        Ok(FramePacingReport {
+            sample_count,
+            presented_frames,
+            dropped_frames,
+            presentation_time_available,
+            interval_p50_ms,
+            interval_p95_ms,
+            interval_p99_ms,
+            refresh_interval_ms: refresh_interval_us as f64 / 1000.0,
+            current_frame_counter: end,
+        })
     }
 
     /// Returns the number of active system tray icons registered with this backend (CAP-006, B-958).
@@ -18984,6 +19101,44 @@ mod tests {
         // Removing window removes Remove timer
         assert!(backend.remove(win).is_ok());
         assert!(!backend.timers.contains_key(&timer_remove));
+    }
+
+    #[test]
+    fn test_b1236_gtk_frame_pacing_and_gdk_frame_timings() {
+        let mut backend = backend();
+        let win = create(&mut backend, 1, WidgetKind::Window, Some("B-1236 Test"));
+        // Prior to being mapped/realized, frame_clock() is None and reports an error
+        let pre_show = backend.frame_pacing_timings(win);
+        assert!(pre_show.is_err(), "unmapped window should not have an active frame clock");
+
+        assert!(backend.show(win).is_ok());
+
+        // Request a paint and pump main loop to realize and initiate frame clock
+        if let Some(NativeWidget::Window(w)) = backend.widgets.get(&win) {
+            w.queue_draw();
+            if let Some(clock) = w.frame_clock() {
+                clock.request_phase(gtk::gdk::FrameClockPhase::PAINT);
+            }
+        }
+
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..50 {
+            context.iteration(false);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+
+        let report = backend.frame_pacing_timings(win);
+        assert!(
+            report.is_ok(),
+            "frame_pacing_timings must succeed on shown window: {:?}",
+            report.err()
+        );
+        let report = report.unwrap();
+        assert!(report.sample_count > 0, "must collect frame timing samples");
+        assert!(report.presented_frames > 0, "must record presented frames");
+        assert_eq!(report.sample_count, report.presented_frames + report.dropped_frames);
+        assert!(report.interval_p50_ms > 0.0, "p50 interval must be non-zero");
+        assert!(report.current_frame_counter >= 0);
     }
 }
 

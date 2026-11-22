@@ -855,7 +855,7 @@ impl JobRunnerApp {
         for (id, (steps, code)) in default_simulated_scripts() {
             runner.set_script(id, steps, code);
         }
-        runner.select(2); // Start with clippy-lint selected to inspect error output
+        runner.select(0); // Start with cargo-check selected to inspect clean compilation output
         Self {
             runner,
             ids: None,
@@ -1057,7 +1057,7 @@ doc build (pending), and backlog check (succeeded).",
                 id: "overview",
                 title: "Build dashboard overview",
                 trigger: "Launch",
-                description: "Dashboard layout with summary stats, job queue pills, and streaming log tail for the selected failed job.",
+                description: "Dashboard layout with summary stats, job queue pills, and streaming log tail for the compilation job.",
                 script: |_| Vec::new(),
                 expect: Some(Expect {
                     widget: |app| jr_ids(app).title_label.into(),
