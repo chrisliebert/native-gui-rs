@@ -203,6 +203,16 @@ impl<B: Backend> App<B> for SocketChatApp {
         });
         ui.set_enabled(reconnect, false)?;
         self.connect(ui)?;
+
+        if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
+            if let Some(session) = &self.session {
+                let _ = session.send("Hello from developer console!");
+                let _ = session.send("Checking duplex packet echo latency");
+                let _ = session.send("Roundtrip confirmed — socket stream healthy");
+            }
+            let _ = ui.set_text(input, "Ready for next message…");
+        }
+
         ui.set_layout_root(window)?;
         Ok(window)
     }
@@ -276,4 +286,45 @@ fn main() -> GuiResult<()> {
 fn main() -> GuiResult<()> {
     eprintln!("Requires --features gtk-backend, windows-backend, cocoa-backend or tui-backend");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+
+    #[test]
+    fn socket_chat_builds_and_screenshot_mode_seeds_messages() {
+        std::env::set_var("NATIVE_GUI_SCREENSHOT_MODE", "1");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SocketChatApp::new();
+        let window = app.build(&mut ui).expect("build succeeds");
+        assert!(ui.widget(window).is_some());
+        let ids = app.ids.expect("ids populated");
+        assert_eq!(
+            ui.widget(ids.input).and_then(|w| w.text.clone()),
+            Some("Ready for next message…".to_string())
+        );
+
+        // Wait briefly for echo worker thread to process queued messages.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while std::time::Instant::now() < deadline {
+            let mut events = Vec::new();
+            ui.dispatch_events(|e| events.push(e)).unwrap();
+            for e in events {
+                app.update(&mut ui, e).unwrap();
+            }
+            if app.transcript.lock().unwrap().messages() >= 6 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        assert!(
+            app.transcript.lock().unwrap().messages() >= 6,
+            "transcript received echo messages"
+        );
+        App::<MockBackend>::finish(&mut app);
+        std::env::remove_var("NATIVE_GUI_SCREENSHOT_MODE");
+    }
 }

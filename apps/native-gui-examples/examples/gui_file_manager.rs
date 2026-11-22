@@ -1135,12 +1135,16 @@ fn main() {
                         // (macOS capture: focused path overlapped the tabs).
                         .min_height(36.0),
                 )
-                .child(
-                    Container::horizontal()
+                .child({
+                    let mut node = Container::horizontal()
                         .bind_id(&mut toolbar_row)
-                        .gap(spacing.sm as f32, 0.0)
-                        .min_height(32.0),
-                )
+                        .gap(spacing.sm as f32, 0.0);
+                    #[cfg(not(target_os = "macos"))]
+                    {
+                        node = node.min_height(32.0);
+                    }
+                    node
+                })
                 // Path + filter sit on their own row so the toolbar can keep
                 // its full button strip and the path field still gets a
                 // readable share (B-1623). A 140 px min on the same row as

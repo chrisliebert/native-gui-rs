@@ -9822,6 +9822,36 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - Remaining 3 open rows are legitimately held or gated: `B-777` & `B-1236` (hardware optical/photodiode benchmark observer rig), `B-1148` (go-live monorepo split operator checkpoint).
   - Visual regression suite: 111/111 macOS captures passed, 0 failures. Visual glitch audit: 419 captures scanned across all 5 lanes, 0 visual glitches detected. Repo hygiene: 26/26 checks passed.
 
+## Concurrent workstream dispatch (2026-11-20, Wave 214) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** macOS arm64 (`aarch64-apple-darwin`, Apple Silicon, cargo/rustc, Python 3, AppKit / Cocoa). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and working tree:** backlog hygiene clean (`python scripts/check_backlog.py` 55 rows checked, 0 issues, 1 archive warning); working tree clean (`git status` reports working tree clean).
+- **Backlog Audit & Host Dispatchability:**
+  - Audited full live backlog table: 55 active rows (48 done, 7 open).
+  - Open rows classified:
+    - `B-777` (P2): Hardware benchmark observer rig gated (requires external optical camera / photodiode observer rig).
+    - `B-1148` (P1): Operator-gated checkpoint for monorepo split quarantine (requires owner coordination before directory rename and GitHub remote cutover per /go-live skill).
+    - `B-1236` (P2): Hardware benchmark display observer rig gated (requires calibrated observer on native Linux display server).
+    - `B-1564` (P3): Host-gated on Linux/GTK (GTK Apply Text button height leftover; Web and TUI leftovers closed in B-1600/B-1602).
+    - `B-1572` (P3): Host-dispatchable ($\mathcal{D}_{\text{macOS}} = \{\text{B-1572}\}$): Shared layout sizes a wrapping container's cross axis as one line (`intrinsic_extent` in `crates/native-gui-core/src/layout/tree.rs`).
+    - `B-1577` (P3): Host-gated on Windows (Win32 log viewer burst refresh 23s on 10,000 entries; high-DPI items closed in B-1630..B-1636).
+    - `B-1637` (P3): Hardware-gated (macOS high-DPI display drag between Retina and 1x external screen; requires physical external 1x monitor attached, currently only built-in Liquid Retina display is online).
+  - Candidate host-dispatchable set: $\mathcal{D}_{\text{macOS}} = \{\text{B-1572}\}$ (size 1).
+- **Lane Assignments & Scope Reservations:**
+  - **Lane L1 / batch w214-1 (core-wrapping-layout):**
+    - Owner: Antigravity subagent (`3dd80ddd-b30c-41a1-9f92-83e940d8c9fa`).
+    - Queue: `B-1572` (P3).
+    - File scope: `crates/native-gui-core/src/layout/tree.rs`, `crates/native-gui-core/src/layout/flex.rs`, `crates/native-gui-core/tests/layout_wrap.rs`.
+    - Claim confirmed: `B-1572` claimed 2026-11-20 22:35 UTC.
+- **Verification of Wave 214 Completions:**
+  - `B-1572` (P3): Verified complete on owning target `native-gui-core`. In `crates/native-gui-core/src/layout/tree.rs`, updated `intrinsic_extent` to simulate flex line wrapping across available main space when `flex_wrap != FlexWrap::NoWrap` and measuring along the cross axis, correctly summing line cross heights and cross gaps; in `solve_node_depth`, computed `available_main` for auto-sized flex containers inside parent columns/rows so wrapping rows (e.g. Batch Renamer action rows, toolbars, chips) get the full height for all wrapped rows. Added 4 regression tests in `crates/native-gui-core/tests/layout_wrap.rs` (`test_b1572_wrapping_container_cross_extent_in_parent_column`, `test_b1572_wrapping_container_definite_width_multi_line_height`, `test_b1572_wrapping_column_cross_extent_in_parent_row`, `test_b1572_wrapping_container_varying_child_cross_sizes_and_padding`).
+  - Tests verified: `cargo test -p native-gui-core --test layout_wrap` (17/17 passed), `cargo test -p native-gui-core` (459 unit + 101 integration + 13 doc passed), `cargo test -p native-gui-cocoa` (79/79 passed), `cargo test --test layout_containers` (7/7 passed), repo hygiene `python3 scripts/check_all.py` (26/26 passed).
+- **Quiescence Re-Confirmed:**
+  - Zero active subagent lanes running or waiting.
+  - Zero unconfirmed launches or partial uncommitted edits.
+  - Backlog verified fully drained of all host-dispatchable work items ($\mathcal{D}_{\text{macOS}} = \emptyset$).
+  - Remaining 6 open rows are legitimately held or gated: `B-777` & `B-1236` (hardware optical/photodiode benchmark observer rig), `B-1148` (go-live monorepo split operator checkpoint), `B-1564` (Linux/GTK host-gated), `B-1577` (Windows host-gated), `B-1637` (hardware external 1x monitor gated).
+
 ## Development cycle (2026-11-17, macOS ARM64 2-iteration run) — /dev-cycle 2
 
 **Inputs:**

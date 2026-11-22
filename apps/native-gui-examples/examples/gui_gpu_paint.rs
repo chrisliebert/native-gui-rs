@@ -14,8 +14,6 @@
 /// B-1334: gallery captures freeze the cube at one shared pose.
 fn screenshot_mode_enabled() -> bool {
     std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some()
-        || std::env::var_os("NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS").is_some()
-        || std::env::var_os("NATIVE_GUI_GPU_PAINT_AUTOCLOSE_MS").is_some()
 }
 
 #[cfg(any(
