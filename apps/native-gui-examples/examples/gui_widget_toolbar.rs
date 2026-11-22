@@ -55,15 +55,30 @@ fn toolbar_items() -> Vec<ToolbarItem> {
         ToolbarItem::Tool(
             ToolSpec::new(ToolId(3), "Save")
                 .with_icon(IconRole::Save)
-                .with_display(ToolDisplay::TextOnly)
-                .with_tooltip("Save a document (text only ignores the icon)"),
+                .with_tooltip("Save the current document"),
         ),
         ToolbarItem::Separator,
-        ToolbarItem::Tool(ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10))),
-        ToolbarItem::Tool(ToolSpec::new(ToolId(11), "Center").with_radio_group(ToolId(10))),
-        ToolbarItem::Tool(ToolSpec::new(ToolId(12), "Right").with_radio_group(ToolId(10))),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(10), "Left")
+                .with_icon(IconRole::NavigateBack)
+                .with_radio_group(ToolId(10)),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(11), "Center")
+                .with_icon(IconRole::NavigateUp)
+                .with_radio_group(ToolId(10)),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(12), "Right")
+                .with_icon(IconRole::NavigateForward)
+                .with_radio_group(ToolId(10)),
+        ),
         ToolbarItem::Separator,
-        ToolbarItem::Tool(ToolSpec::new(ToolId(20), "Bold").with_checkable()),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(20), "Bold")
+                .with_icon(IconRole::FormatBold)
+                .with_checkable(),
+        ),
         ToolbarItem::Tool(
             ToolSpec::new(ToolId(30), "Layout")
                 .with_dropdown()
@@ -161,7 +176,7 @@ fn main() {
         // ASCII-only on purpose: the Win32 label font renders some non-ASCII
         // punctuation as tofu boxes (same class as B-482's glyph fallback),
         // and this line lands in the committed screenshot.
-        "Click a tool: New shows icon + text, Open is icon-only, Save stays text-only",
+        "Click a tool: New and Save show icon + text, Open is icon-only",
     )
     .expect("status should describe the demo");
 
