@@ -1,7 +1,7 @@
 ---
 name: screenshot-inspect
 description: 'Recollect platform screenshots, discard unchanged frames against git HEAD, and programmatically audit visual regressions and rendering defects (blank containers, unrendered previews, frozen tour steps, layout collapse).'
-argument-hint: 'Optional: --lane <windows|linux|macos|web|tui|all> (default host), --example <name>, --no-recollect, --discard-unchanged'
+argument-hint: 'Optional: --lane <windows|linux|macos|web|tui|all> (default host), --example <name>, --recollect, --showcase, --discard-unchanged'
 ---
 
 # Screenshot Inspection & Regression Audit
