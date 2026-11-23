@@ -195,6 +195,12 @@ public class Win32Capture {
     [DllImport("user32.dll")]
     public static extern bool BringWindowToTop(IntPtr hWnd);
 
+    [DllImport("user32.dll")]
+    public static extern bool UpdateWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
+
     public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
     public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
     public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
@@ -333,6 +339,8 @@ public class Win32Capture {
         if (foreThread != 0 && foreThread != appThread) {
             AttachThreadInput(foreThread, appThread, false);
         }
+        RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero, 0x0405 /* RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN */);
+        UpdateWindow(hWnd);
     }
 
     public static void ReleaseTopMost(IntPtr hWnd) {
@@ -514,7 +522,14 @@ Set-Location $RootDir
 $TargetExamples = @()
 
 if ($Example.Count -gt 0) {
-    $TargetExamples += $Example
+    foreach ($entry in $Example) {
+        foreach ($sub in ($entry -split ',')) {
+            $trimmed = $sub.Trim()
+            if (-not [string]::IsNullOrEmpty($trimmed)) {
+                $TargetExamples += $trimmed
+            }
+        }
+    }
 } elseif ($Showcase) {
     Get-ChildItem -Path (Join-Path $RootDir "apps\native-gui-examples\examples") -Filter "gui_*.rs" | ForEach-Object {
         $content = [System.IO.File]::ReadAllText($_.FullName)
@@ -854,6 +869,9 @@ foreach ($ex in $TargetExamples) {
                 continue
             }
 
+            # Raise and activate window immediately so it renders while settling.
+            [Win32Capture]::BringToFront($hWnd)
+
             # Let the UI settle before capturing.
             Start-Sleep -Seconds $Delay
             if ($extraSettle -gt 0) {
@@ -892,10 +910,11 @@ foreach ($ex in $TargetExamples) {
             $height = $extRect.Bottom - $extRect.Top
 
             if ($width -gt 50 -and $height -gt 50) {
-                # Raise the example above overlapping windows so the copied
-                # screen region contains only the example itself.
+                # Ensure the example is top-most and all child controls are fully painted
                 [Win32Capture]::BringToFront($hWnd)
-                Start-Sleep -Milliseconds 400
+                [Win32Capture]::RedrawWindow($hWnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x0405) | Out-Null
+                [Win32Capture]::UpdateWindow($hWnd) | Out-Null
+                Start-Sleep -Milliseconds 150
 
                 $bmp = New-Object System.Drawing.Bitmap $width, $height
                 $graphics = [System.Drawing.Graphics]::FromImage($bmp)

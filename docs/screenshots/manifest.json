@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-23T05:45:04.347906+00:00",
+  "last_updated": "2026-11-23T06:14:21.362239+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -71,7 +71,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_access.png",
-          "size_bytes": 31449
+          "size_bytes": 33818
         },
         "macos": {
           "status": "captured",
@@ -581,7 +581,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_folder_watcher.png",
-          "size_bytes": 7581
+          "size_bytes": 10159
         },
         "macos": {
           "status": "captured",
@@ -819,7 +819,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_markdown_editor.png",
-          "size_bytes": 12408
+          "size_bytes": 42729
         },
         "macos": {
           "status": "captured",
@@ -2587,7 +2587,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wizard.png",
-          "size_bytes": 9012
+          "size_bytes": 11095
         },
         "macos": {
           "status": "captured",

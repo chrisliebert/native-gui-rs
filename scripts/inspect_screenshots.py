@@ -403,7 +403,7 @@ def main() -> int:
             if lane == "windows":
                 cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/capture_windows_screenshots.ps1", "-SkipBuild"]
                 if args.example:
-                    cmd.extend(["-Example", *args.example])
+                    cmd.extend(["-Example", ",".join(args.example)])
                 else:
                     cmd.extend(["-Category", "All"])
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
