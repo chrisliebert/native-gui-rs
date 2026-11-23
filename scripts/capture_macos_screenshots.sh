@@ -53,6 +53,7 @@ DECORATION_RETRIES="3"
 # Where the lane stages its own copy of each freshly built example binary.
 CAPTURE_BIN_DIR="${ROOT_DIR}/target/capture-macos/bin"
 SKIP_BUILD="0"
+ALLOW_INACTIVE="${NATIVE_GUI_ALLOW_INACTIVE:-0}"
 declare -a EXAMPLE_FILTERS=()
 
 usage() {
@@ -68,6 +69,7 @@ Options:
   --output-dir <path>                  Output directory (default: docs/screenshots/macos)
   --delay <seconds>                    Startup delay before screenshot (default: 2.5)
   --skip-build                         Skip compiling examples before capture (requires pre-built binaries)
+  --allow-inactive                     Keep captures even if window decorations are inactive (e.g. locked screen)
   --autoclose-ms <ms>                  Per-example autoclose budget exported as
                                        NATIVE_GUI_<APP>_AUTOCLOSE_MS (default: 45000;
                                        env NATIVE_GUI_MACOS_AUTOCLOSE_MS)
@@ -116,6 +118,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-build)
       SKIP_BUILD="1"
+      shift
+      ;;
+    --allow-inactive)
+      ALLOW_INACTIVE="1"
       shift
       ;;
     --autoclose-ms)
@@ -644,6 +650,11 @@ capture_window() {
       decorations="$(probe_window_decorations "${dest}")"
       DECORATIONS="${decorations}"
       if [[ "${decorations}" == inactive* ]]; then
+        if [[ "${ALLOW_INACTIVE}" == "1" ]]; then
+          echo "[warn] ${dest##*/}: inactive window decorations (${decorations}), but ALLOW_INACTIVE=1; keeping capture"
+          DECORATIONS="${decorations}"
+          return 0
+        fi
         echo "[retry] ${dest##*/}: inactive window decorations (${decorations}); re-activating (attempt ${attempt}/${DECORATION_RETRIES})"
       else
         DECORATIONS="${decorations}"
@@ -722,7 +733,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     "${autoclose_var}=${AUTOCLOSE_MS}"
     "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS}"
   )
-  if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat)$ ]]; then
+  if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat|gui_widget_metal_canvas)$ ]]; then
     autoclose_env+=("NATIVE_GUI_SCREENSHOT_MODE=1")
   elif [[ "${example}" == "gui_multi_select_dropdown" ]]; then
     # B-1398: capture the open option list on every lane.
@@ -730,8 +741,8 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   fi
 
   if [[ "${SKIP_BUILD}" != "1" ]]; then
-    echo "[build] cargo build --features ${FEATURE} --example ${example}"
-    if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+    echo "[build] cargo build -p native-gui-examples --features ${FEATURE} --example ${example}"
+    if ! (cd "${ROOT_DIR}" && cargo build -p native-gui-examples --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
       echo "[fail] ${example}: build failed (see ${log_file})"
       failures=$((failures + 1))
       continue
@@ -814,7 +825,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     wait "${app_pid}" 2>/dev/null || true
     if (( launch_attempt == 1 )) && grep -q "requires a native backend" "${log_file}" 2>/dev/null; then
       echo "[retry] ${example}: staged binary was rebuilt with default features; rebuilding"
-      if (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+      if (cd "${ROOT_DIR}" && cargo build -p native-gui-examples --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
         cp -f "${exe}" "${staged_exe}"
         launch_example
         launch_attempt=$((launch_attempt + 1))

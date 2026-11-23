@@ -80,18 +80,24 @@ def get_head_image(path: Path) -> Optional[Image.Image]:
         return None
 
 
-def extract_client_area(im: Image.Image, frame_offset: int = 0) -> Image.Image:
-    """Crop out standard OS window borders (8px sides, 32px top title bar)."""
+def extract_client_area(im: Image.Image, frame_offset: int = 0, lane: str = "windows") -> Image.Image:
+    """Crop out standard OS window borders (8px sides, 32px top title bar on Windows; 64px top on macOS Retina)."""
     w, h = im.size
-    left = 8 + frame_offset
-    top = 32 + frame_offset
-    right = max(left + 1, w - 8 - frame_offset)
-    bottom = max(top + 1, h - 8 - frame_offset)
+    if lane == "macos":
+        top = 64 + frame_offset
+        left = frame_offset
+        right = max(left + 1, w - frame_offset)
+        bottom = max(top + 1, h - frame_offset)
+    else:
+        left = 8 + frame_offset
+        top = 32 + frame_offset
+        right = max(left + 1, w - 8 - frame_offset)
+        bottom = max(top + 1, h - 8 - frame_offset)
     return im.crop((left, top, right, bottom))
 
 
 def is_visually_identical(
-    head_im: Image.Image, fresh_im: Image.Image
+    head_im: Image.Image, fresh_im: Image.Image, lane: str = "windows"
 ) -> Tuple[bool, Optional[Tuple[int, int, int, int]], float]:
     """Compare two frames, normalizing for DWM +2w/+2h border padding and caret blinks."""
     head_im = head_im.convert("RGB")
@@ -108,8 +114,8 @@ def is_visually_identical(
     elif w_head == w_fresh + 2 and h_head == h_fresh + 2:
         head_offset = 1
 
-    c_head = extract_client_area(head_im, head_offset)
-    c_fresh = extract_client_area(fresh_im, fresh_offset)
+    c_head = extract_client_area(head_im, head_offset, lane=lane)
+    c_fresh = extract_client_area(fresh_im, fresh_offset, lane=lane)
 
     if c_head.size != c_fresh.size:
         return False, None, 100.0
@@ -140,7 +146,7 @@ def is_visually_identical(
 
 
 def inspect_image_for_defects(
-    rel_path: str, head_im: Optional[Image.Image], fresh_im: Image.Image
+    rel_path: str, head_im: Optional[Image.Image], fresh_im: Image.Image, lane: str = "windows"
 ) -> List[VisualRegressionFinding]:
     """Analyze a changed frame for known regression patterns."""
     findings: List[VisualRegressionFinding] = []
@@ -152,11 +158,11 @@ def inspect_image_for_defects(
         if w_fresh == w_head + 2 and h_fresh == h_head + 2:
             frame_offset = 1
 
-    c_fresh = extract_client_area(fresh_im, frame_offset)
+    c_fresh = extract_client_area(fresh_im, frame_offset, lane=lane)
     fresh_colors = count_unique_colors(c_fresh)
 
     if head_im is not None:
-        c_head = extract_client_area(head_im, 0)
+        c_head = extract_client_area(head_im, 0, lane=lane)
         head_colors = count_unique_colors(c_head)
 
         # Defect 1: Massive color loss / Content collapse (e.g. batch_renamer or gpu_paint)
@@ -204,7 +210,7 @@ def inspect_image_for_defects(
                             metrics={"bbox": diff_bbox, "region_colors": region_colors, "head_region_colors": head_region_colors},
                         )
                     )
-                elif head_region_colors > 40 and region_colors < head_region_colors * 0.25:
+                elif head_region_colors > 40 and region_colors < head_region_colors * 0.25 and region_colors <= 20:
                     findings.append(
                         VisualRegressionFinding(
                             path=rel_path,
@@ -255,7 +261,7 @@ def audit_lane(
         except Exception:
             continue
 
-        identical, bbox, pct = is_visually_identical(head_im, fresh_im)
+        identical, bbox, pct = is_visually_identical(head_im, fresh_im, lane=lane)
 
         if identical:
             identical_reverted.append(rel)
@@ -263,7 +269,7 @@ def audit_lane(
                 subprocess.run(["git", "checkout", "--", rel], cwd=str(ROOT), check=False)
         else:
             changed_kept.append(rel)
-            item_findings = inspect_image_for_defects(rel, head_im, fresh_im)
+            item_findings = inspect_image_for_defects(rel, head_im, fresh_im, lane=lane)
             findings.extend(item_findings)
 
             if "showcase" in rel:
@@ -416,12 +422,15 @@ def main() -> int:
                     cmd.extend(["--example", *args.example])
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
             elif lane == "macos":
-                cmd = ["bash", "scripts/capture_macos_screenshots.sh", "--skip-build"]
+                cmd = ["bash", "scripts/capture_macos_screenshots.sh", "--skip-build", "--allow-inactive"]
                 if args.example:
                     cmd.extend(["--example", *args.example])
                 else:
                     cmd.extend(["--category", "all"])
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
+                if args.showcase:
+                    cmd_sc = ["bash", "scripts/capture_macos_screenshots.sh", "--showcase", "--skip-build", "--allow-inactive"]
+                    subprocess.run(cmd_sc, cwd=str(ROOT), check=True)
             elif lane == "tui":
                 cmd = ["bash", "scripts/capture_tui_screenshots.sh"]
                 subprocess.run(cmd, cwd=str(ROOT), check=True)

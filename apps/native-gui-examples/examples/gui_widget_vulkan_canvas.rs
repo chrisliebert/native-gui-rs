@@ -1439,9 +1439,12 @@ fn main() {
         .create(WidgetKind::ComboBox, Some("1.0x|0.5x|0.25x|2.0x|4.0x"))
         .expect("spin speed combo should be created");
 
-    let canvas = ui
-        .create(WidgetKind::VulkanCanvas, None)
-        .expect("vulkan canvas should be created");
+    let canvas = match ui.create(WidgetKind::VulkanCanvas, None) {
+        Ok(id) => id,
+        Err(_) => ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created"),
+    };
     ui.set_min_size(canvas, 900, 500)
         .expect("canvas minimum size should be set");
     ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
