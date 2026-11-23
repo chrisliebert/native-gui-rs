@@ -70,8 +70,8 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
   `scaled_message_logfont` (via `SystemParametersInfoForDpi`, so metrics that the
   shell already scaled are never scaled twice) — rounding sub-pixel remainders so
   repeated layout cannot accumulate drift. The real-scale drift run is B-548's
-  `win32_layout_scaling_real_dpi_end_to_end` + `dpi_awareness_is_declared_for_backend_windows`;
-  the explicit 150% only needs a true-scaled host (B-558).
+  `win32_layout_scaling_real_dpi_end_to_end` + `dpi_awareness_is_declared_for_backend_windows`,
+  verified end-to-end at 150% display scaling (144 DPI) under B-558.
 - **GTK4** speaks logical CSS pixels: the layout engine's output maps 1:1 and physical scaling is
   the compositor's job. The lane reads monitor scale factors for display metrics
   (`crates/native-gui-gtk/src/lib.rs`).
@@ -113,6 +113,6 @@ These sit beside the two above; each has one canonical home in the book.
 | Invariant | Rule lives in | Where it is checked |
 |---|---|---|
 | Lossless strings / closure lifetimes | Chapter 17 (structural invariants) | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
-| Logical → device mapping | Chapter 8 (coordinate space) | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-559 real-DPI runs (true 150% host: B-558) |
+| Logical → device mapping | Chapter 8 (coordinate space) | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-558/B-559 real-DPI runs (verified at 150% / 144 DPI) |
 | Closed-world kind set | Chapter 5 | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
 | Single-parent forest / id monotonicity | Chapter 17 | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |
