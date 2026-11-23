@@ -964,21 +964,24 @@ mod tests {
     fn backlog_query_filters_rows_without_asserting_volatile_state() {
         let server = server();
 
-        let (is_error, open) = tool_call(&server, "backlog_query", json!({ "status": "open" }));
-        assert!(!is_error, "query must succeed: {open}");
-        assert!(open["matched"].as_u64().unwrap() > 0);
-        for row in open["rows"].as_array().unwrap() {
-            assert_eq!(row["status"], "open");
-        }
+        let (is_error, limited) = tool_call(&server, "backlog_query", json!({ "limit": 3 }));
+        assert!(!is_error, "query must succeed: {limited}");
+        assert_eq!(limited["returned"], 3);
+        assert!(limited["matched"].as_u64().unwrap() >= 3);
 
         // Row status and backlog ids are volatile; use one returned by this query.
-        let known_id = open["rows"][0]["id"].as_str().unwrap();
+        let known_id = limited["rows"][0]["id"].as_str().unwrap();
+        let known_status = limited["rows"][0]["status"].as_str().unwrap();
+
+        let (_, by_status) = tool_call(&server, "backlog_query", json!({ "status": known_status }));
+        assert!(by_status["matched"].as_u64().unwrap() > 0);
+        for row in by_status["rows"].as_array().unwrap() {
+            assert_eq!(row["status"], known_status);
+        }
+
         let (_, by_id) = tool_call(&server, "backlog_query", json!({ "id": known_id }));
         assert_eq!(by_id["matched"], 1);
         assert_eq!(by_id["rows"][0]["id"], known_id);
-
-        let (_, limited) = tool_call(&server, "backlog_query", json!({ "limit": 3 }));
-        assert_eq!(limited["returned"], 3);
     }
 
     #[test]
