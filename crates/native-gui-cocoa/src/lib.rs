@@ -10242,17 +10242,7 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let nsimage = class!(NSImage);
-        // Prefer rich native AppKit stock assets where the OS provides them.
-        if let Some(asset) = cocoa_image_name(role) {
-            let name = make_nsstring(asset);
-            let image: id = msg_send![nsimage, imageNamed: name];
-            release_object(name);
-            if image != nil {
-                return Some(image);
-            }
-        }
-
-        // SF Symbols (macOS 11+) cover roles that have no dedicated AppKit named asset.
+        // SF Symbols (macOS 11+) are modern vector control assets that match platform HIG.
         if let Some(symbol) = cocoa_symbol_name(role) {
             let responds: BOOL = msg_send![
                 nsimage,
@@ -10269,6 +10259,16 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
                 if image != nil {
                     return Some(image);
                 }
+            }
+        }
+
+        // Fall back to native AppKit stock assets (NSImageName*).
+        if let Some(asset) = cocoa_image_name(role) {
+            let name = make_nsstring(asset);
+            let image: id = msg_send![nsimage, imageNamed: name];
+            release_object(name);
+            if image != nil {
+                return Some(image);
             }
         }
 
@@ -14077,11 +14077,28 @@ impl Backend for MacosBackend {
                             "no AppKit SF Symbol or NSImageName asset for this role",
                         ));
                     };
+                    // Scale down if larger than button bounds (NSImageScaleProportionallyDown).
+                    let _: () = msg_send![view, setImageScaling: 0usize];
+                    // Constrain button icon copy to a maximum of 16x16 points so it
+                    // never exceeds standard button bounds (e.g. 30px buttons in gui_folder_watcher).
+                    let copy: id = msg_send![image, copy];
+                    if copy != nil {
+                        let cur_size: NSSize = msg_send![copy, size];
+                        let max_dim = 16.0f64;
+                        if cur_size.width > max_dim || cur_size.height > max_dim {
+                            let scale = (max_dim / cur_size.width).min(max_dim / cur_size.height);
+                            let new_size = NSSize::new(cur_size.width * scale, cur_size.height * scale);
+                            let _: () = msg_send![copy, setSize: new_size];
+                        }
+                        let _: () = msg_send![view, setImage: copy];
+                        release_object(copy);
+                    } else {
+                        let _: () = msg_send![view, setImage: image];
+                    }
                     // Keep the button title visible beside the art: the icon
                     // is additive, like the GTK/Win32 mappings. A button with
                     // no title (or a title that is only a decorative glyph)
                     // shows the art alone, centred.
-                    let _: () = msg_send![view, setImage: image];
                     apply_button_image_title(view);
                 }
                 None => {

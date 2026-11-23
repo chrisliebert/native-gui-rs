@@ -1535,8 +1535,8 @@ mod metal_cube {
     struct Uniforms {
         time: f32,
         aspect: f32,
-        pad0: f32,
-        pad1: f32,
+        yaw: f32,
+        pitch: f32,
     }
 
     #[repr(C)]
@@ -1578,21 +1578,17 @@ struct VertexOut {
 struct Uniforms {
     float time;
     float aspect;
-    float pad0;
-    float pad1;
+    float yaw;
+    float pitch;
 };
 
 vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
                              constant Uniforms& uniforms [[buffer(1)]],
                              uint vid [[vertex_id]]) {
-    float t = uniforms.time;
     float aspect = max(uniforms.aspect, 0.0001);
 
-    // Cross-platform standard comparison fixture angles matching GTK/Win32 paint_demo_cube (yaw = 0.65, pitch = -0.45):
-    // In screenshot mode (t = 0.7 or when paused), yaw = 0.65 and pitch = -0.45.
-    // When spinning, yaw advances with time and pitch is held at -0.45.
-    float yaw = (abs(t - 0.7) < 0.01) ? 0.65 : (t * 0.9);
-    float pitch = -0.45;
+    float yaw = uniforms.yaw;
+    float pitch = uniforms.pitch;
     float cy = cos(yaw);
     float sy = sin(yaw);
     float cx = cos(pitch);
@@ -1848,11 +1844,20 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let _: () = msg_send![depth_att, setClearDepth: 1.0f64];
 
                 let aspect = (width as f32) / (height as f32).max(1.0);
+                let is_screenshot = super::screenshot_mode_enabled();
+                let (yaw, pitch) = if is_screenshot {
+                    (0.65, -0.45)
+                } else {
+                    (
+                        self.spin_phase_seconds * 0.9,
+                        -0.45 + (self.spin_phase_seconds * 0.6).sin() * 0.5,
+                    )
+                };
                 let uniforms = Uniforms {
                     time: self.spin_phase_seconds,
                     aspect,
-                    pad0: 0.0,
-                    pad1: 0.0,
+                    yaw,
+                    pitch,
                 };
 
                 let cmd_buf: Id = msg_send![self.command_queue, commandBuffer];
