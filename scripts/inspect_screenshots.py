@@ -94,6 +94,9 @@ def is_visually_identical(
     head_im: Image.Image, fresh_im: Image.Image
 ) -> Tuple[bool, Optional[Tuple[int, int, int, int]], float]:
     """Compare two frames, normalizing for DWM +2w/+2h border padding and caret blinks."""
+    head_im = head_im.convert("RGB")
+    fresh_im = fresh_im.convert("RGB")
+
     w_head, h_head = head_im.size
     w_fresh, h_fresh = fresh_im.size
 
@@ -117,11 +120,14 @@ def is_visually_identical(
     if bbox is None:
         return True, None, 0.0
 
-    # Count differing pixels
-    diff_data = diff.get_flattened_data() if hasattr(diff, "get_flattened_data") else diff.getdata()
-    diff_count = sum(1 for p in diff_data if max(p) > 0)
+    b = diff.tobytes()
+    # Count differing pixels where RGB difference exceeds anti-aliasing noise threshold
+    diff_count = sum(1 for i in range(0, len(b), 3) if b[i] > 5 or b[i + 1] > 5 or b[i + 2] > 5)
     total = c_head.width * c_head.height
     pct = (diff_count / total) * 100.0
+
+    if diff_count == 0:
+        return True, None, 0.0
 
     bw = bbox[2] - bbox[0]
     bh = bbox[3] - bbox[1]
@@ -139,18 +145,22 @@ def inspect_image_for_defects(
     """Analyze a changed frame for known regression patterns."""
     findings: List[VisualRegressionFinding] = []
 
-    c_fresh = extract_client_area(fresh_im)
-    w_fresh, h_fresh = c_fresh.size
+    frame_offset = 0
+    if head_im is not None:
+        w_head, h_head = head_im.size
+        w_fresh, h_fresh = fresh_im.size
+        if w_fresh == w_head + 2 and h_fresh == h_head + 2:
+            frame_offset = 1
 
-    # Check color complexity in fresh client area
+    c_fresh = extract_client_area(fresh_im, frame_offset)
     fresh_colors = count_unique_colors(c_fresh)
 
     if head_im is not None:
-        c_head = extract_client_area(head_im)
+        c_head = extract_client_area(head_im, 0)
         head_colors = count_unique_colors(c_head)
 
         # Defect 1: Massive color loss / Content collapse (e.g. batch_renamer or gpu_paint)
-        if head_colors > 50 and fresh_colors <= 5:
+        if head_colors > 40 and fresh_colors <= 6:
             findings.append(
                 VisualRegressionFinding(
                     path=rel_path,
@@ -164,7 +174,7 @@ def inspect_image_for_defects(
                 )
             )
 
-        # Defect 2: Solid unrendered placeholder block (e.g. markdown_editor preview or sqlite grid)
+        # Defect 2: Solid unrendered placeholder block (e.g. markdown_editor preview, wizard, or sqlite grid)
         fresh_aligned = c_fresh if c_head.size == c_fresh.size else c_fresh.resize(c_head.size)
         diff = ImageChops.difference(c_head, fresh_aligned)
         diff_bbox = diff.getbbox()
@@ -174,14 +184,14 @@ def inspect_image_for_defects(
             diff_area = diff_w * diff_h
             client_area = c_head.width * c_head.height
 
-            # If a huge rectangular region (>20% of client) changed, check if fresh is flat
-            if diff_area > client_area * 0.20:
+            # If a major rectangular region (>8% of client or >15,000 px) changed, inspect local color variety
+            if diff_area > client_area * 0.08 or diff_area > 15000:
                 region_crop = fresh_aligned.crop(diff_bbox)
                 region_colors = count_unique_colors(region_crop)
                 head_region_crop = c_head.crop(diff_bbox)
                 head_region_colors = count_unique_colors(head_region_crop)
 
-                if head_region_colors > 30 and region_colors <= 3:
+                if head_region_colors >= 15 and region_colors <= 5:
                     findings.append(
                         VisualRegressionFinding(
                             path=rel_path,
@@ -191,7 +201,20 @@ def inspect_image_for_defects(
                                 f"Large container region bbox {diff_bbox} ({diff_w}x{diff_h}) is unrendered "
                                 f"or blank ({region_colors} colors vs {head_region_colors} in baseline)."
                             ),
-                            metrics={"bbox": diff_bbox, "region_colors": region_colors},
+                            metrics={"bbox": diff_bbox, "region_colors": region_colors, "head_region_colors": head_region_colors},
+                        )
+                    )
+                elif head_region_colors > 40 and region_colors < head_region_colors * 0.25:
+                    findings.append(
+                        VisualRegressionFinding(
+                            path=rel_path,
+                            defect_type="CONTAINER_CONTENT_COLLAPSE",
+                            severity="error",
+                            description=(
+                                f"Container region bbox {diff_bbox} ({diff_w}x{diff_h}) experienced severe content loss "
+                                f"({region_colors} colors vs {head_region_colors} in baseline)."
+                            ),
+                            metrics={"bbox": diff_bbox, "region_colors": region_colors, "head_region_colors": head_region_colors},
                         )
                     )
 
@@ -359,6 +382,11 @@ def main() -> int:
         nargs="+",
         help="Specific example(s) to recollect and inspect",
     )
+    parser.add_argument(
+        "--showcase",
+        action="store_true",
+        help="Include showcase tour captures when recollecting",
+    )
     parser.add_argument("--discard-unchanged", action="store_true", help="Revert frames whose client content is identical to HEAD")
     parser.add_argument("--json", action="store_true", help="Output findings as JSON")
     parser.add_argument("--self-test", action="store_true", help="Run fixture tests")
@@ -379,6 +407,9 @@ def main() -> int:
                 else:
                     cmd.extend(["-Category", "All"])
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
+                if args.showcase:
+                    cmd_sc = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/capture_windows_screenshots.ps1", "-Showcase", "-SkipBuild"]
+                    subprocess.run(cmd_sc, cwd=str(ROOT), check=True)
             elif lane == "linux":
                 cmd = ["bash", "scripts/capture_linux_screenshots.sh"]
                 if args.example:
