@@ -52,6 +52,7 @@ KEY_WINDOW_TIMEOUT="5"
 DECORATION_RETRIES="3"
 # Where the lane stages its own copy of each freshly built example binary.
 CAPTURE_BIN_DIR="${ROOT_DIR}/target/capture-macos/bin"
+SKIP_BUILD="0"
 declare -a EXAMPLE_FILTERS=()
 
 usage() {
@@ -66,6 +67,7 @@ Options:
                                        may follow one flag and override --category)
   --output-dir <path>                  Output directory (default: docs/screenshots/macos)
   --delay <seconds>                    Startup delay before screenshot (default: 2.5)
+  --skip-build                         Skip compiling examples before capture (requires pre-built binaries)
   --autoclose-ms <ms>                  Per-example autoclose budget exported as
                                        NATIVE_GUI_<APP>_AUTOCLOSE_MS (default: 45000;
                                        env NATIVE_GUI_MACOS_AUTOCLOSE_MS)
@@ -111,6 +113,10 @@ while [[ $# -gt 0 ]]; do
     --delay)
       STARTUP_DELAY="$2"
       shift 2
+      ;;
+    --skip-build)
+      SKIP_BUILD="1"
+      shift
       ;;
     --autoclose-ms)
       AUTOCLOSE_MS="$2"
@@ -723,11 +729,13 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     autoclose_env+=("NATIVE_GUI_DROPDOWN_OPEN=1")
   fi
 
-  echo "[build] cargo build --features ${FEATURE} --example ${example}"
-  if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
-    echo "[fail] ${example}: build failed (see ${log_file})"
-    failures=$((failures + 1))
-    continue
+  if [[ "${SKIP_BUILD}" != "1" ]]; then
+    echo "[build] cargo build --features ${FEATURE} --example ${example}"
+    if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+      echo "[fail] ${example}: build failed (see ${log_file})"
+      failures=$((failures + 1))
+      continue
+    fi
   fi
 
   exe="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}/debug/examples/${example}"

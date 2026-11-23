@@ -1,7 +1,7 @@
 ---
 name: screenshot-inspect
 description: 'Recollect platform screenshots, discard unchanged frames against git HEAD, and programmatically audit visual regressions and rendering defects (blank containers, unrendered previews, frozen tour steps, layout collapse).'
-argument-hint: 'Optional: --lane <windows|linux|macos|web|tui> (default windows), --recollect, --discard-unchanged'
+argument-hint: 'Optional: --lane <windows|linux|macos|web|tui|all> (default host), --example <name>, --no-recollect, --discard-unchanged'
 ---
 
 # Screenshot Inspection & Regression Audit
@@ -22,8 +22,10 @@ Recollects native platform screenshots, automatically differentiates OS window-f
 
 | Script | Purpose |
 |---|---|
-| `scripts/inspect_screenshots.py` | Automated inspection engine: normalizes frames, reverts identical files, and flags defects (`--discard-unchanged`, `--recollect`, `--json`, `--self-test`). |
+| `scripts/inspect_screenshots.py` | Automated inspection engine: recollects platform screenshots by default, normalizes frames, reverts identical files, and flags defects (`--discard-unchanged`, `--lane`, `--example`, `--no-recollect`, `--json`, `--self-test`). |
+| `scripts/capture_macos_screenshots.sh` | macOS Cocoa capture harness (`--category all`, `--showcase`, `--skip-build`). |
 | `scripts/capture_windows_screenshots.ps1` | Win32 screenshot capture harness (`-Category All`, `-Showcase`, `-SkipBuild`). |
+| `scripts/capture_linux_screenshots.sh` | Linux GTK capture harness. |
 | `scripts/audit_visual_glitches.py` | Heuristics linter for layout gutters and degenerate geometry (`--lane all`). |
 | `scripts/visual_regression.py` | Blessed pHash baseline verifier. |
 
@@ -31,8 +33,25 @@ Recollects native platform screenshots, automatically differentiates OS window-f
 
 ## Step 1 — Recollect Screenshots
 
-Build all example binaries with the native backend before capturing to allow fast `-SkipBuild` execution:
+> [!IMPORTANT]
+> **Always recollect screenshots first before auditing.**
+> The screenshot inspection workflow requires fresh platform captures taken from the running host.
 
+Build all example binaries with the native backend once, then recollect:
+
+### On macOS:
+```bash
+# Pre-build all examples once
+cargo build --features cocoa-backend --examples
+
+# Capture standard categories (Widgets, Apps, Demos)
+bash scripts/capture_macos_screenshots.sh --category all --skip-build
+
+# Capture showcase tour steps
+bash scripts/capture_macos_screenshots.sh --showcase --skip-build
+```
+
+### On Windows:
 ```powershell
 # Pre-build all examples once
 cargo build --features windows-backend --examples
@@ -44,14 +63,29 @@ powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1
 powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1 -Showcase -SkipBuild
 ```
 
+### On Linux:
+```bash
+# Pre-build all examples once
+cargo build --features gtk-backend --examples
+
+# Capture standard categories
+bash scripts/capture_linux_screenshots.sh
+```
+
+### Or Run End-to-End via Inspection Engine:
+```bash
+# Automatically runs native platform capture on the host, discards unchanged frames, and audits defects
+python scripts/inspect_screenshots.py --discard-unchanged
+```
+
 ---
 
 ## Step 2 — Discard Unchanged Frames Against Git HEAD
 
 Run `scripts/inspect_screenshots.py` with `--discard-unchanged`. The tool extracts the inner client area (excluding the 32px OS title bar and 8px window borders), normalizes for DWM border offsets, filters out sub-0.15% noise (such as 1px blinking carets and live clock timers), and automatically reverts clean frames via `git checkout`:
 
-```powershell
-python scripts/inspect_screenshots.py --lane windows --discard-unchanged
+```bash
+python scripts/inspect_screenshots.py --discard-unchanged
 ```
 
 Any capture whose GUI content is identical to the committed baseline in git `HEAD` is immediately reverted, leaving only frames with real visual changes in the working directory.
@@ -86,9 +120,9 @@ The inspection engine automatically scans the remaining modified frames for know
 
 For every flagged defect:
 1. Generate side-by-side comparisons against `HEAD`:
-   ```python
+   ```bash
    # Compares HEAD on left against fresh capture on right
-   python scripts/inspect_screenshots.py --lane windows --json > target/inspection_report.json
+   python scripts/inspect_screenshots.py --json > target/inspection_report.json
    ```
 2. Classify root cause:
    - **Missing Build Feature:** e.g. Vulkan or TLS feature omitted during build.
@@ -100,6 +134,7 @@ For every flagged defect:
 
 ## Quality Gates
 
+- [ ] Screenshots are freshly recollected on the active host platform.
 - [ ] Unchanged frames matching git `HEAD` are discarded (`git checkout`).
 - [ ] Framing shifts (+2w, +2h) are properly isolated from client area evaluation.
 - [ ] Blank containers, unrendered preview blocks, and frozen showcase steps are flagged.

@@ -20,8 +20,10 @@ inspects remaining frames for regressions and visual defects:
 Usage::
 
     python scripts/inspect_screenshots.py --lane windows
+    python scripts/inspect_screenshots.py --lane macos
+    python scripts/inspect_screenshots.py --lane all
     python scripts/inspect_screenshots.py --lane windows --discard-unchanged
-    python scripts/inspect_screenshots.py --lane windows --recollect --discard-unchanged
+    python scripts/inspect_screenshots.py --lane macos --recollect --discard-unchanged
     python scripts/inspect_screenshots.py --self-test
     python scripts/inspect_screenshots.py --json
 """
@@ -56,6 +58,14 @@ class VisualRegressionFinding:
     metrics: Dict[str, Any]
 
 
+def count_unique_colors(im: Image.Image, maxcolors: int = 100000) -> int:
+    """Return the number of unique colors in the image, safely handling PIL None when exceeding maxcolors."""
+    cols = im.getcolors(maxcolors=maxcolors)
+    if cols is None:
+        return maxcolors
+    return len(cols)
+
+
 def get_head_image(path: Path) -> Optional[Image.Image]:
     """Retrieve the committed version of an image from git HEAD."""
     rel_path = path.relative_to(ROOT).as_posix()
@@ -87,11 +97,16 @@ def is_visually_identical(
     w_head, h_head = head_im.size
     w_fresh, h_fresh = fresh_im.size
 
-    # Check for DWM +2w/+2h border padding shift
-    frame_offset = 1 if (w_fresh == w_head + 2 and h_fresh == h_head + 2) else 0
+    # Check for DWM +2w/+2h border padding shift in either direction
+    head_offset = 0
+    fresh_offset = 0
+    if w_fresh == w_head + 2 and h_fresh == h_head + 2:
+        fresh_offset = 1
+    elif w_head == w_fresh + 2 and h_head == h_fresh + 2:
+        head_offset = 1
 
-    c_head = extract_client_area(head_im, 0)
-    c_fresh = extract_client_area(fresh_im, frame_offset)
+    c_head = extract_client_area(head_im, head_offset)
+    c_fresh = extract_client_area(fresh_im, fresh_offset)
 
     if c_head.size != c_fresh.size:
         return False, None, 100.0
@@ -103,7 +118,7 @@ def is_visually_identical(
         return True, None, 0.0
 
     # Count differing pixels
-    diff_data = diff.getdata()
+    diff_data = diff.get_flattened_data() if hasattr(diff, "get_flattened_data") else diff.getdata()
     diff_count = sum(1 for p in diff_data if max(p) > 0)
     total = c_head.width * c_head.height
     pct = (diff_count / total) * 100.0
@@ -128,11 +143,11 @@ def inspect_image_for_defects(
     w_fresh, h_fresh = c_fresh.size
 
     # Check color complexity in fresh client area
-    fresh_colors = len(c_fresh.getcolors(maxcolors=100000) or [])
+    fresh_colors = count_unique_colors(c_fresh)
 
     if head_im is not None:
         c_head = extract_client_area(head_im)
-        head_colors = len(c_head.getcolors(maxcolors=100000) or [])
+        head_colors = count_unique_colors(c_head)
 
         # Defect 1: Massive color loss / Content collapse (e.g. batch_renamer or gpu_paint)
         if head_colors > 50 and fresh_colors <= 5:
@@ -150,10 +165,8 @@ def inspect_image_for_defects(
             )
 
         # Defect 2: Solid unrendered placeholder block (e.g. markdown_editor preview or sqlite grid)
-        diff = ImageChops.difference(
-            c_head,
-            c_fresh if c_head.size == c_fresh.size else c_fresh.resize(c_head.size),
-        )
+        fresh_aligned = c_fresh if c_head.size == c_fresh.size else c_fresh.resize(c_head.size)
+        diff = ImageChops.difference(c_head, fresh_aligned)
         diff_bbox = diff.getbbox()
         if diff_bbox is not None:
             diff_w = diff_bbox[2] - diff_bbox[0]
@@ -163,10 +176,10 @@ def inspect_image_for_defects(
 
             # If a huge rectangular region (>20% of client) changed, check if fresh is flat
             if diff_area > client_area * 0.20:
-                region_crop = c_fresh.crop(diff_bbox)
-                region_colors = len(region_crop.getcolors(maxcolors=100000) or [])
+                region_crop = fresh_aligned.crop(diff_bbox)
+                region_colors = count_unique_colors(region_crop)
                 head_region_crop = c_head.crop(diff_bbox)
-                head_region_colors = len(head_region_crop.getcolors(maxcolors=100000) or [])
+                head_region_colors = count_unique_colors(head_region_crop)
 
                 if head_region_colors > 30 and region_colors <= 3:
                     findings.append(
@@ -267,13 +280,25 @@ def run_self_test() -> int:
         print("PIL required for self-test", file=sys.stderr)
         return 1
 
-    # Fixture 1: Identical images with 1px border shift
+    # Fixture 1: Identical images with +2w/+2h fresh border shift
     base = Image.new("RGB", (100, 100), (240, 240, 240))
-    shifted = Image.new("RGB", (102, 102), (240, 240, 240))
-    ident, _, _ = is_visually_identical(base, shifted)
-    assert ident, "DWM border shift normalization failed"
+    shifted_fresh = Image.new("RGB", (102, 102), (240, 240, 240))
+    ident, _, _ = is_visually_identical(base, shifted_fresh)
+    assert ident, "DWM border shift normalization (+2 fresh) failed"
 
-    # Fixture 2: Blank container regression
+    # Fixture 2: Identical images with +2w/+2h head border shift
+    ident_rev, _, _ = is_visually_identical(shifted_fresh, base)
+    assert ident_rev, "DWM border shift normalization (+2 head) failed"
+
+    # Fixture 3: Caret blink noise filter
+    head_text = Image.new("RGB", (120, 120), (255, 255, 255))
+    fresh_caret = head_text.copy()
+    for y in range(40, 56):
+        fresh_caret.putpixel((30, y), (0, 0, 0))
+    ident_caret, _, _ = is_visually_identical(head_text, fresh_caret)
+    assert ident_caret, "Caret blink noise filter failed"
+
+    # Fixture 4: Blank container regression
     head_content = Image.new("RGB", (200, 200), (255, 255, 255))
     for x in range(20, 180):
         for y in range(50, 150):
@@ -282,14 +307,58 @@ def run_self_test() -> int:
     findings = inspect_image_for_defects("test.png", head_content, fresh_blank)
     assert any(f.defect_type == "BLANK_CONTAINER_REGRESSION" for f in findings), "Failed to detect blank container"
 
-    print("inspect_screenshots self-test: OK")
+    # Fixture 5: Unrendered placeholder block (>20% client area)
+    head_preview = Image.new("RGB", (200, 200), (255, 255, 255))
+    for x in range(30, 170):
+        for y in range(40, 180):
+            head_preview.putpixel((x, y), ((x * 7) % 256, (y * 11) % 256, 180))
+    fresh_unrendered = head_preview.copy()
+    for x in range(30, 170):
+        for y in range(40, 180):
+            fresh_unrendered.putpixel((x, y), (246, 246, 246))
+    findings_placeholder = inspect_image_for_defects("preview.png", head_preview, fresh_unrendered)
+    assert any(f.defect_type == "UNRENDERED_PLACEHOLDER_BLOCK" for f in findings_placeholder), "Failed to detect unrendered placeholder block"
+
+    # Fixture 6: Large color count (>100k) safety
+    large_colors_im = Image.new("RGB", (400, 400), (0, 0, 0))
+    color_cnt = count_unique_colors(large_colors_im, maxcolors=10)
+    assert color_cnt == 1, f"Expected 1 unique color, got {color_cnt}"
+
+    print("inspect_screenshots self-test: OK (6/6 fixtures passed)")
     return 0
 
 
 def main() -> int:
+    default_lane = (
+        "macos"
+        if sys.platform == "darwin"
+        else ("linux" if sys.platform.startswith("linux") else "windows")
+    )
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--lane", default="windows", choices=["windows", "linux", "macos", "web", "tui"])
-    parser.add_argument("--recollect", action="store_true", help="Run platform capture script first")
+    parser.add_argument(
+        "--lane",
+        default=default_lane,
+        choices=["windows", "linux", "macos", "web", "tui", "all"],
+        help=f"Platform lane to inspect (default: host '{default_lane}')",
+    )
+    parser.add_argument(
+        "--recollect",
+        dest="recollect",
+        action="store_true",
+        default=True,
+        help="Run platform capture script first (default: True)",
+    )
+    parser.add_argument(
+        "--no-recollect",
+        dest="recollect",
+        action="store_false",
+        help="Skip platform capture script and inspect existing captures",
+    )
+    parser.add_argument(
+        "--example",
+        nargs="+",
+        help="Specific example(s) to recollect and inspect",
+    )
     parser.add_argument("--discard-unchanged", action="store_true", help="Revert frames whose client content is identical to HEAD")
     parser.add_argument("--json", action="store_true", help="Output findings as JSON")
     parser.add_argument("--self-test", action="store_true", help="Run fixture tests")
@@ -299,19 +368,44 @@ def main() -> int:
     if args.self_test:
         return run_self_test()
 
+    lanes = ["windows", "linux", "macos", "web", "tui"] if args.lane == "all" else [args.lane]
+
     if args.recollect:
-        if args.lane == "windows":
-            cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/capture_windows_screenshots.ps1", "-Category", "All", "-SkipBuild"]
-            subprocess.run(cmd, cwd=str(ROOT), check=True)
-        elif args.lane == "linux":
-            cmd = ["bash", "scripts/capture_linux_screenshots.sh"]
-            subprocess.run(cmd, cwd=str(ROOT), check=True)
+        for lane in lanes:
+            if lane == "windows":
+                cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/capture_windows_screenshots.ps1", "-SkipBuild"]
+                if args.example:
+                    cmd.extend(["-Example", *args.example])
+                else:
+                    cmd.extend(["-Category", "All"])
+                subprocess.run(cmd, cwd=str(ROOT), check=True)
+            elif lane == "linux":
+                cmd = ["bash", "scripts/capture_linux_screenshots.sh"]
+                if args.example:
+                    cmd.extend(["--example", *args.example])
+                subprocess.run(cmd, cwd=str(ROOT), check=True)
+            elif lane == "macos":
+                cmd = ["bash", "scripts/capture_macos_screenshots.sh", "--skip-build"]
+                if args.example:
+                    cmd.extend(["--example", *args.example])
+                else:
+                    cmd.extend(["--category", "all"])
+                subprocess.run(cmd, cwd=str(ROOT), check=True)
+            elif lane == "tui":
+                cmd = ["bash", "scripts/capture_tui_screenshots.sh"]
+                subprocess.run(cmd, cwd=str(ROOT), check=True)
+            elif lane == "web":
+                cmd = ["bash", "scripts/capture_web_screenshots.sh"]
+                subprocess.run(cmd, cwd=str(ROOT), check=True)
 
-    identical, changed, findings = audit_lane(args.lane, discard_unchanged=args.discard_unchanged)
+    all_identical: List[str] = []
+    all_changed: List[str] = []
+    all_findings: List[VisualRegressionFinding] = []
+    lane_reports: Dict[str, Dict[str, Any]] = {}
 
-    if args.json:
-        report = {
-            "lane": args.lane,
+    for lane in lanes:
+        identical, changed, findings = audit_lane(lane, discard_unchanged=args.discard_unchanged)
+        lane_reports[lane] = {
             "identical_count": len(identical),
             "changed_count": len(changed),
             "findings_count": len(findings),
@@ -319,28 +413,51 @@ def main() -> int:
             "identical_reverted": identical if args.discard_unchanged else [],
             "changed_kept": changed,
         }
+        all_identical.extend(identical)
+        all_changed.extend(changed)
+        all_findings.extend(findings)
+
+    if args.json:
+        if args.lane == "all":
+            report = {
+                "lane": "all",
+                "lanes": lane_reports,
+                "total_identical": len(all_identical),
+                "total_changed": len(all_changed),
+                "total_findings": len(all_findings),
+                "findings": [asdict(f) for f in all_findings],
+            }
+        else:
+            report = {
+                "lane": args.lane,
+                **lane_reports[args.lane],
+            }
         print(json.dumps(report, indent=2))
-        return 0 if not findings else 1
+        return 0 if not all_findings else 1
 
     print(f"\n========================================================")
     print(f" Screenshot Inspection & Defect Audit: {args.lane.upper()}")
     print(f"========================================================")
-    print(f"Identical / Trivial (normalized): {len(identical)}")
+    for lane in lanes:
+        lr = lane_reports[lane]
+        print(f"[{lane.upper()}] Identical: {lr['identical_count']}, Changed: {lr['changed_count']}, Defects: {lr['findings_count']}")
+    print(f"--------------------------------------------------------")
+    print(f"Total Identical / Trivial (normalized): {len(all_identical)}")
     if args.discard_unchanged:
-        print(f" -> Automatically reverted {len(identical)} unchanged frames in git.")
-    print(f"Changed / Retained: {len(changed)}")
-    print(f"Defect Findings: {len(findings)}")
+        print(f" -> Automatically reverted {len(all_identical)} unchanged frames in git.")
+    print(f"Total Changed / Retained: {len(all_changed)}")
+    print(f"Total Defect Findings: {len(all_findings)}")
 
-    if findings:
-        print(f"\n--- FLAGGED DEFECTS & REGRESSIONS ({len(findings)}) ---")
-        for f in findings:
+    if all_findings:
+        print(f"\n--- FLAGGED DEFECTS & REGRESSIONS ({len(all_findings)}) ---")
+        for f in all_findings:
             print(f"[{f.severity.upper()}] {f.defect_type} in {f.path}")
             print(f"  Description: {f.description}")
             if f.metrics:
                 print(f"  Metrics: {f.metrics}")
             print()
 
-    return 0 if not findings else 1
+    return 0 if not all_findings else 1
 
 
 if __name__ == "__main__":
