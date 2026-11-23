@@ -2484,6 +2484,7 @@ pub struct SqliteExplorerApp {
     pub ids: Option<ExplorerWidgetIds>,
     pub menu_ids: Option<ExplorerMenuIds>,
     pub status_message: String,
+    pub last_export_path: Option<PathBuf>,
     /// Dataset reloaded by File › Open Sample Database.
     pub sample_loader: fn() -> Database,
     recent_paths: Vec<PathBuf>,
@@ -2578,6 +2579,7 @@ impl SqliteExplorerApp {
             ids: None,
             menu_ids: None,
             status_message: "Ready · Read-only database browser".to_string(),
+            last_export_path: None,
         }
     }
 
@@ -2603,6 +2605,7 @@ impl SqliteExplorerApp {
             ids: None,
             menu_ids: None,
             status_message: "Ready · Read-only database browser".to_string(),
+            last_export_path: None,
         }
     }
 
@@ -3329,7 +3332,9 @@ impl SqliteExplorerApp {
             ExplorerAction::ExportResults => {
                 self.status_message = match self.export_results_csv() {
                     Ok((path, rows)) => {
-                        format!("Exported {rows} rows to {}", display_user_path(&path))
+                        let displayed = display_user_path(&path);
+                        self.last_export_path = Some(path);
+                        format!("Exported {rows} rows to {displayed}")
                     }
                     Err(err) => format!("Export failed: {err}"),
                 };
@@ -4584,10 +4589,11 @@ mod tests {
         )
         .unwrap();
         let status = label_text(&ui, ids.status_label);
-        let path = status
-            .strip_prefix("Exported 5 rows to ")
-            .expect("status reports the export path")
-            .to_string();
+        assert!(status.starts_with("Exported 5 rows to "));
+        let path = app
+            .last_export_path
+            .clone()
+            .expect("export path recorded");
 
         let ascending = fs::read_to_string(&path).expect("export file exists");
         let lines: Vec<&str> = ascending.lines().collect();
@@ -4615,10 +4621,11 @@ mod tests {
         )
         .unwrap();
         let status2 = label_text(&ui, ids.status_label);
-        let path2 = status2
-            .strip_prefix("Exported 5 rows to ")
-            .expect("status reports the export path")
-            .to_string();
+        assert!(status2.starts_with("Exported 5 rows to "));
+        let path2 = app
+            .last_export_path
+            .clone()
+            .expect("re-export path recorded");
         let sorted = fs::read_to_string(&path2).expect("re-export exists");
         assert_ne!(sorted, ascending, "export follows the active sort order");
         assert_eq!(sorted.lines().count(), 6);

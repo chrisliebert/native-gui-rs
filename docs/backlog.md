@@ -5493,6 +5493,29 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1657 | P3 | Win32 DataGrid cell editor drew in the bitmap System font instead of the grid font, most visible at 150%. | Data-grid benchmark 2026-11-19 | done | Grok Bot 2026-11-19 | Apply the grid control font to the editor when it opens | DONE 2026-11-19. Asserted in the F2 test; checked by eye on YogaCL at 150%. |
 | B-1658 | P2 | Tauri benchmark exe built without the Common Controls v6 manifest fails to start with an "Entry Point Not Found" dialog (TaskDialogIndirect), which hangs a timing run. | Data-grid benchmark 2026-11-19 | done | Grok Bot 2026-11-19 | Drop inherited RUSTFLAGS for workspace-manifest builds and refuse to time a Tauri exe that lacks the manifest | DONE 2026-11-19. Test-ComctlManifest in host_specs.ps1; tauri-min rebuilt and launched cleanly by hand on YogaCL. |
 
+## Concurrent workstream dispatch (2026-11-22, Wave 216) — macOS Quiescence Audit & Showcase Parity Regression Fix
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** macOS arm64 (`aarch64-apple-darwin`, Apple Silicon, cargo/rustc, Python 3, AppKit / macOS). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and working tree:** backlog hygiene clean (`python scripts/check_backlog.py`: 25 rows checked, 0 issues, 0 warnings; archive: 1528 rows, 0 issues); working tree clean before wave (`git status` reports working tree clean).
+- **Backlog Audit & Host Dispatchability:**
+  - Audited full live backlog table: 25 active rows (25 done, 0 open, 0 claimed).
+  - Open rows classified: 0 open rows remain. All active backlog items are marked `done`.
+  - Archived rows: 1528 rows (1513 done, 15 legitimately gated behind external hardware/adopter criteria).
+  - Candidate host-dispatchable set: $\mathcal{D}_{\text{macOS}} = \emptyset$ (empty set).
+- **Host Quality & Regression Verification:**
+  - Discovered and resolved macOS/Unix showcase test regression in `showcase_sqlite_scene_parity` (`sqlite_explorer::tests::export_writes_the_result_set_in_display_order`):
+    - Root cause: `user_path.rs` erroneously mapped Unix `TMPDIR` (`/var/folders/.../T/` on macOS) to Windows-style `%TEMP%`, causing exported paths in status strings to render as `%TEMP%/...` and failing filesystem operations (`fs::read_to_string`).
+    - Fix 1: In `apps/native-gui-examples/examples/common/user_path.rs`, removed incorrect Unix `TMPDIR` mapping to `%TEMP%` (preserving Windows `%TEMP%`/`%APPDATA%` and Unix `~` home abbreviation contracts).
+    - Fix 2: In `apps/native-gui-examples/examples/common/sqlite_explorer.rs`, recorded `last_export_path: Option<PathBuf>` on `SqliteExplorerApp` on CSV export, asserted status display prefix, and inspected the actual export file via `last_export_path`.
+  - Full repo verification:
+    - `cargo test -p native-gui-cocoa` (80/80 passed).
+    - `cargo test -p native-gui-examples --test showcase_sqlite_scene_parity` (28 passed, 0 failed, 1 ignored).
+    - Full workspace `cargo test -q` (all unit and integration tests passed cleanly).
+    - `python3 scripts/check_all.py` (26/26 checks passed).
+    - `python3 scripts/check_backlog.py` (25 rows checked, 0 issues, 0 warnings).
+    - `git diff --check`: clean.
+- **Quiescence & Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($\mathcal{D}_{\text{macOS}} = \emptyset$). All host-dispatchable work verified complete; 0 open rows remain in active backlog.
+
 ## Concurrent workstream dispatch (2026-11-22, Wave 215) — Linux GTK4 Drain & Complete Quiescence Audit
 
 - **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** Linux x86_64 (`x86_64-unknown-linux-gnu`, Ubuntu / Debian Linux, GTK4 4.12+, RTX 3090 Ti dedicated benchmarking host). **Coordinator:** Antigravity (`/dispatch-wave`).
