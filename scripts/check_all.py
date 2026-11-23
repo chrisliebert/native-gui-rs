@@ -105,6 +105,12 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         ("--self-test",),
         "Visual glitch heuristic fixtures",
     ),
+    (
+        "inspect_screenshots_self_test",
+        "inspect_screenshots.py",
+        ("--self-test",),
+        "Screenshot inspection and regression detector fixtures",
+    ),
 )
 
 PER_CHECK_TIMEOUT_SECS = 600
