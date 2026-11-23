@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-23T05:18:22.120435+00:00",
+  "last_updated": "2026-11-23T05:45:04.347906+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -173,7 +173,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_batch_renamer.png",
-          "size_bytes": 25025
+          "size_bytes": 25745
         },
         "macos": {
           "status": "captured",
@@ -649,7 +649,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/demos/gui_gpu_paint.png",
-          "size_bytes": 10372
+          "size_bytes": 11396
         },
         "macos": {
           "status": "captured",
