@@ -17,7 +17,7 @@ pub fn abbreviate_user_path(path: &Path) -> String {
 
 /// Testable form of [`abbreviate_user_path`]: `env` supplies the same
 /// variables the process environment would (`HOME`, `USERPROFILE`,
-/// `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `TMPDIR`, `XDG_DATA_HOME`,
+/// `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `XDG_DATA_HOME`,
 /// `XDG_CONFIG_HOME`).
 pub fn abbreviate_user_path_with<F>(path: &Path, mut env: F) -> String
 where
@@ -29,7 +29,6 @@ where
     const MAP: &[(&str, &str, char)] = &[
         ("TEMP", "%TEMP%", '\\'),
         ("TMP", "%TEMP%", '\\'),
-        ("TMPDIR", "%TEMP%", '/'),
         ("APPDATA", "%APPDATA%", '\\'),
         ("LOCALAPPDATA", "%LOCALAPPDATA%", '\\'),
         ("USERPROFILE", "%USERPROFILE%", '\\'),
