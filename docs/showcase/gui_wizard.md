@@ -1,0 +1,114 @@
+# Setup Wizard — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_wizard`](../../apps/native-gui-examples/examples/gui_wizard.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_wizard`.
+
+**Sample data.** Multi-step setup flow walking through user details, subscription plans, credit card billing, review confirmation, and final completion.
+
+## Actions
+
+- [Wizard step 1: User details](#overview) — *Launch*
+- [Invalid email validation error](#validation-error) — *Next without valid email*
+- [Wizard step 2: Subscription plan](#fill-details-next) — *Fill valid details › Next*
+- [Wizard step 3: Billing details](#select-plan-next) — *Select Team plan › Next*
+- [Wizard step 4: Review and confirmation](#fill-card-next) — *Enter credit card › Next*
+- [Terms agreement requirement](#terms-validation) — *Finish without agreeing to terms*
+- [Wizard step 5: Setup complete](#complete-wizard) — *Agree to terms › Finish*
+- [Navigate back to previous step](#back-navigation) — *Plan page › Back*
+
+<a id="overview"></a>
+
+## Wizard step 1: User details
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Initial page of the setup wizard collecting user name and email.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="validation-error"></a>
+
+## Invalid email validation error
+
+**Trigger:** Next without valid email · **Step id:** `validation-error`
+
+Attempting forward navigation with an invalid email shows error status.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="fill-details-next"></a>
+
+## Wizard step 2: Subscription plan
+
+**Trigger:** Fill valid details › Next · **Step id:** `fill-details-next`
+
+Submits valid user details and advances to the plan selection page.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-plan-next"></a>
+
+## Wizard step 3: Billing details
+
+**Trigger:** Select Team plan › Next · **Step id:** `select-plan-next`
+
+Selects paid Team plan and transitions to the payment billing page.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="fill-card-next"></a>
+
+## Wizard step 4: Review and confirmation
+
+**Trigger:** Enter credit card › Next · **Step id:** `fill-card-next`
+
+Submits card details and advances to the review and confirmation page.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="terms-validation"></a>
+
+## Terms agreement requirement
+
+**Trigger:** Finish without agreeing to terms · **Step id:** `terms-validation`
+
+Displays validation requiring agreement before completing setup.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="complete-wizard"></a>
+
+## Wizard step 5: Setup complete
+
+**Trigger:** Agree to terms › Finish · **Step id:** `complete-wizard`
+
+Accepts terms and finishes the flow arriving at the Done page.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="back-navigation"></a>
+
+## Navigate back to previous step
+
+**Trigger:** Plan page › Back · **Step id:** `back-navigation`
+
+Navigates backwards from Plan selection to User details page.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

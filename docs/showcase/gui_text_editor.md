@@ -1,0 +1,88 @@
+# Text Editor — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_text_editor`](../../apps/native-gui-examples/examples/gui_text_editor.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_text_editor`.
+
+**Sample data.** Multi-paragraph technical document covering native-gui architecture and features with frequent occurrences of 'native', 'platform', and 'Rust'.
+
+## Actions
+
+- [Document overview](#overview) — *Launch*
+- [Find first match](#find-first) — *Edit › Find…*
+- [Find next match](#find-next) — *Edit › Find Next*
+- [Replace all occurrences](#replace-all) — *Edit › Replace All*
+- [Undo replacement](#undo-replace) — *Edit › Undo*
+- [Open Recent dialog](#open-recent-dialog) — *File › Open Recent…*
+
+<a id="overview"></a>
+
+## Document overview
+
+**Trigger:** Launch · **Step id:** `overview`
+
+The editor window with multi-paragraph sample text loaded, showing character count and ready status.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="find-first"></a>
+
+## Find first match
+
+**Trigger:** Edit › Find… · **Step id:** `find-first`
+
+Finds the first occurrence of 'native' in the document, reporting byte offset and match 1 of 4.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="find-next"></a>
+
+## Find next match
+
+**Trigger:** Edit › Find Next · **Step id:** `find-next`
+
+Advances the find cursor to the second occurrence of 'native' (match 2 of 4).
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="replace-all"></a>
+
+## Replace all occurrences
+
+**Trigger:** Edit › Replace All · **Step id:** `replace-all`
+
+Replaces all occurrences of 'native' with 'NATIVE-GUI', updating dirty state and text area.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="undo-replace"></a>
+
+## Undo replacement
+
+**Trigger:** Edit › Undo · **Step id:** `undo-replace`
+
+Undoes the batch replacement, reverting the document text to its original content.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="open-recent-dialog"></a>
+
+## Open Recent dialog
+
+**Trigger:** File › Open Recent… · **Step id:** `open-recent-dialog`
+
+Opens the Open Recent prompt dialog showing the MRU document list.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

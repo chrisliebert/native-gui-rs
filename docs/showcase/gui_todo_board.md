@@ -1,0 +1,88 @@
+# Task Board — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_todo_board`](../../apps/native-gui-examples/examples/gui_todo_board.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_todo_board`.
+
+**Sample data.** Populated sprint board with 8 tasks across To Do, In Progress, and Done with progress percentage.
+
+## Actions
+
+- [Board overview](#overview) — *Launch*
+- [Add task](#add-task) — *Type task + Click Add Task*
+- [Move task to In Progress](#move-task-forward) — *Select card in To Do › Click →*
+- [Move task to Done](#move-task-to-done) — *Select card in In Progress › Click →*
+- [Delete task](#delete-task) — *Select card › Click ×*
+- [Clear completed tasks](#clear-done) — *Click Clear Done*
+
+<a id="overview"></a>
+
+## Board overview
+
+**Trigger:** Launch · **Step id:** `overview`
+
+The Kanban board opens with 8 populated tasks across columns and progress indicator.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="add-task"></a>
+
+## Add task
+
+**Trigger:** Type task + Click Add Task · **Step id:** `add-task`
+
+Adds a new task to the To Do column.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="move-task-forward"></a>
+
+## Move task to In Progress
+
+**Trigger:** Select card in To Do › Click → · **Step id:** `move-task-forward`
+
+Moves a selected task from To Do to In Progress.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="move-task-to-done"></a>
+
+## Move task to Done
+
+**Trigger:** Select card in In Progress › Click → · **Step id:** `move-task-to-done`
+
+Moves a task from In Progress to Done.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="delete-task"></a>
+
+## Delete task
+
+**Trigger:** Select card › Click × · **Step id:** `delete-task`
+
+Deletes a task from the board.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="clear-done"></a>
+
+## Clear completed tasks
+
+**Trigger:** Click Clear Done · **Step id:** `clear-done`
+
+Removes all completed cards from the Done column.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

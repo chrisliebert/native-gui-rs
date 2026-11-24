@@ -711,6 +711,11 @@ foreach ($ex in $TargetExamples) {
     elseif ($ex -eq 'gui_socket_chat') {
         $extraSettle = 0.5
     }
+    elseif ($ex -eq 'gui_sqlite_explorer') {
+        # Its custom menu and toolbar intermittently miss the default settle
+        # interval; match the longer wait that produced complete frames.
+        $extraSettle = 3
+    }
     elseif ($ex -eq 'gui_file_manager') {
         # GALLERY-016 / B-366: the file manager defaults to the machine's real
         # home directory; seed a deterministic fixture tree and pin APPDATA
