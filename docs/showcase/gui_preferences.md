@@ -1,0 +1,114 @@
+# Preferences — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_preferences`](../../apps/native-gui-examples/examples/gui_preferences.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_preferences`.
+
+**Sample data.** Customized multi-tab settings document covering general startup, editor typography, and advanced diagnostic options with live bounds validation.
+
+## Actions
+
+- [Preferences dialog overview](#overview) — *Launch*
+- [Set application theme](#select-theme) — *General tab › Theme combo › Light*
+- [Toggle automatic update check](#toggle-updates) — *General tab › Checkbox*
+- [Customize editor font size](#customize-font) — *Editor tab › Font spin*
+- [Font size validation error](#validation-error) — *Editor tab › Font size 40*
+- [Toggle advanced options section](#expand-advanced) — *Advanced tab › Toggle button*
+- [Save preferences](#save-preferences) — *Actions › Save*
+- [Reset to default settings](#reset-defaults) — *Actions › Reset Defaults*
+
+<a id="overview"></a>
+
+## Preferences dialog overview
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Initial preferences dialog loaded with customized user settings.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-theme"></a>
+
+## Set application theme
+
+**Trigger:** General tab › Theme combo › Light · **Step id:** `select-theme`
+
+Updates theme preference marking document dirty.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="toggle-updates"></a>
+
+## Toggle automatic update check
+
+**Trigger:** General tab › Checkbox · **Step id:** `toggle-updates`
+
+Toggles update checking behavior.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="customize-font"></a>
+
+## Customize editor font size
+
+**Trigger:** Editor tab › Font spin · **Step id:** `customize-font`
+
+Sets editor font size to 18pt within allowed bounds.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="validation-error"></a>
+
+## Font size validation error
+
+**Trigger:** Editor tab › Font size 40 · **Step id:** `validation-error`
+
+Attempting to exceed maximum font size 32 displays validation error message.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="expand-advanced"></a>
+
+## Toggle advanced options section
+
+**Trigger:** Advanced tab › Toggle button · **Step id:** `expand-advanced`
+
+Expands or collapses diagnostic options container.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="save-preferences"></a>
+
+## Save preferences
+
+**Trigger:** Actions › Save · **Step id:** `save-preferences`
+
+Saves customized preferences to disk.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="reset-defaults"></a>
+
+## Reset to default settings
+
+**Trigger:** Actions › Reset Defaults · **Step id:** `reset-defaults`
+
+Restores factory default preferences.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

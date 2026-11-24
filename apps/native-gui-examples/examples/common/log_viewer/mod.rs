@@ -328,6 +328,12 @@ impl Model {
             })
             .map(|entry| entry.id)
             .collect();
+        if self
+            .selected
+            .is_some_and(|selected| !self.visible.contains(&selected))
+        {
+            self.selected = None;
+        }
     }
 
     fn mark_incomplete(&mut self) {
