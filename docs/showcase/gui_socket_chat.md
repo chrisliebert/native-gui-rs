@@ -1,0 +1,75 @@
+# Socket Chat — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_socket_chat`](../../apps/native-gui-examples/examples/gui_socket_chat.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_socket_chat`.
+
+**Sample data.** Event-driven duplex TCP echo chat session with multi-message preloaded conversation transcript surviving session disconnection and reconnects.
+
+## Actions
+
+- [Active socket chat session](#overview) — *Launch*
+- [Compose chat message](#type-message) — *Message input › Typing*
+- [Send chat message](#send-message) — *Send button*
+- [Disconnect chat session](#disconnect-session) — *Disconnect button*
+- [Reconnect chat session](#reconnect-session) — *Reconnect button*
+
+<a id="overview"></a>
+
+## Active socket chat session
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Connected chat session with in-process echo server and populated transcript.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="type-message"></a>
+
+## Compose chat message
+
+**Trigger:** Message input › Typing · **Step id:** `type-message`
+
+Composing a message in the input text field.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="send-message"></a>
+
+## Send chat message
+
+**Trigger:** Send button · **Step id:** `send-message`
+
+Sends chat message, updates transcript history, and clears input.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="disconnect-session"></a>
+
+## Disconnect chat session
+
+**Trigger:** Disconnect button · **Step id:** `disconnect-session`
+
+Terminates TCP session while preserving conversation transcript.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="reconnect-session"></a>
+
+## Reconnect chat session
+
+**Trigger:** Reconnect button · **Step id:** `reconnect-session`
+
+Restores socket session against the existing shared transcript.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

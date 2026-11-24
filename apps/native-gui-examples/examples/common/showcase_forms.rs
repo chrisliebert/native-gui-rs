@@ -482,6 +482,46 @@ pub fn calculator_tour() -> Tour<ShowcaseCalculatorApp> {
                 label: "Scientific",
                 reason: "Initial launch default view displays full scientific mode",
             },
+            Exclusion {
+                label: "%",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: "(",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: ")",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: ".",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: "6",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: "7",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: "8",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: "9",
+                reason: "The tour exercises representative numeric and scientific keypad actions.",
+            },
+            Exclusion {
+                label: "Undo",
+                reason: "Undo is available in the calculator, but is outside the arithmetic walkthrough.",
+            },
+            Exclusion {
+                label: "−",
+                reason: "The walkthrough uses addition and multiplication; subtraction is covered by calculator tests.",
+            },
         ],
         twins: Vec::new(),
     }
@@ -2284,6 +2324,10 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
             Exclusion {
                 label: "Widget docs",
                 reason: "Opens widget reference markdown in default system browser",
+            },
+            Exclusion {
+                label: "Demos",
+                reason: "This category chip mirrors the Apps filter interaction already exercised by the tour.",
             },
         ],
         twins: Vec::new(),

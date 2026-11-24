@@ -22,6 +22,24 @@ mod csv_editor;
 #[path = "../examples/common/showcase_csv.rs"]
 mod showcase_csv;
 
+#[path = "../examples/common/showcase_data_apps.rs"]
+#[allow(dead_code)]
+mod showcase_data_apps;
+
+#[path = "../examples/common/showcase_utils.rs"]
+#[allow(dead_code)]
+mod showcase_utils;
+
+pub use showcase_utils::{file_manager_core, photo_gallery};
+
+#[path = "../examples/common/showcase_forms.rs"]
+#[allow(dead_code)]
+mod showcase_forms;
+
+#[path = "../examples/common/showcase_editors.rs"]
+#[allow(dead_code)]
+mod showcase_editors;
+
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 
@@ -39,6 +57,9 @@ trait Harness: Sized + 'static {
     fn fresh(ui: &mut MockUi) -> GuiResult<Self>;
     fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()>;
     fn tour() -> Tour<Self>;
+    fn button_action_group(&self, _label: &str) -> Option<&'static str> {
+        None
+    }
     fn menu_twin(&self, _item: MenuItemId) -> Option<WidgetId> {
         None
     }
@@ -62,7 +83,9 @@ impl Harness for SqliteExplorerApp {
         let query_text = text_of(ui, ids.query_input);
         let status_text = text_of(ui, ids.status_label);
         let page_text = text_of(ui, ids.lbl_page_info);
-        let selected_table_idx = ui.widget(ids.table_list).and_then(|spec| spec.selected_index);
+        let selected_table_idx = ui
+            .widget(ids.table_list)
+            .and_then(|spec| spec.selected_index);
 
         match step_id {
             "overview" => {
@@ -80,7 +103,11 @@ impl Harness for SqliteExplorerApp {
             }
             "open-sample" => {
                 assert_eq!(self.selected_table.as_deref(), Some("users"));
-                assert_eq!(selected_table_idx, Some(0), "open-sample must reset table selection to 0");
+                assert_eq!(
+                    selected_table_idx,
+                    Some(0),
+                    "open-sample must reset table selection to 0"
+                );
                 assert_eq!(query_text, "SELECT * FROM users;");
                 assert!(status_text.contains("Opened sample database"));
             }
@@ -92,12 +119,16 @@ impl Harness for SqliteExplorerApp {
             }
             "export-csv" => {
                 assert!(status_text.contains("Exported 16 rows to"));
-                assert!(!status_text.contains("returned in"), "export-csv must not retain query timing status");
+                assert!(
+                    !status_text.contains("returned in"),
+                    "export-csv must not retain query timing status"
+                );
             }
             "schema-details" => {
                 let schema_text = text_of(ui, ids.schema_info);
                 assert!(schema_text.contains("Table: order_items"));
-                assert!(status_text.contains("Viewing schema details for table 'order_items' in schema pane"));
+                assert!(status_text
+                    .contains("Viewing schema details for table 'order_items' in schema pane"));
                 assert_eq!(text_of(ui, ids.btn_mode_details), "● Schema Details");
                 assert_eq!(text_of(ui, ids.btn_mode_diagram), "ER Diagram");
             }
@@ -157,11 +188,17 @@ impl Harness for SqliteExplorerApp {
                 assert!(status_text.contains("8 rows returned"));
             }
             "clear-query" => {
-                assert!(query_text.is_empty(), "clear-query must empty the query input");
+                assert!(
+                    query_text.is_empty(),
+                    "clear-query must empty the query input"
+                );
             }
             "cancel-query" => {
                 assert!(status_text.contains("cancelled"));
-                assert!(!status_text.contains("returned in"), "cancel-query must not retain query timing status");
+                assert!(
+                    !status_text.contains("returned in"),
+                    "cancel-query must not retain query timing status"
+                );
             }
             "sample-join" => {
                 assert!(query_text.contains("orders.user_id = users.id"));
@@ -176,19 +213,28 @@ impl Harness for SqliteExplorerApp {
                 assert_eq!(self.selected_table.as_deref(), Some("order_items"));
                 assert_eq!(selected_table_idx, Some(4));
                 assert!(page_text.starts_with("Page 2 of 8"));
-                assert!(!status_text.contains("cancelled"), "next-page must not retain cancelled status");
+                assert!(
+                    !status_text.contains("cancelled"),
+                    "next-page must not retain cancelled status"
+                );
             }
             "last-page" => {
                 assert_eq!(self.selected_table.as_deref(), Some("order_items"));
                 assert_eq!(selected_table_idx, Some(4));
                 assert!(page_text.starts_with("Page 8 of 8"));
-                assert!(!status_text.contains("cancelled"), "last-page must not retain cancelled status");
+                assert!(
+                    !status_text.contains("cancelled"),
+                    "last-page must not retain cancelled status"
+                );
             }
             "previous-page" => {
                 assert_eq!(self.selected_table.as_deref(), Some("order_items"));
                 assert_eq!(selected_table_idx, Some(4));
                 assert!(page_text.starts_with("Page 7 of 8"));
-                assert!(!status_text.contains("cancelled"), "previous-page must not retain cancelled status");
+                assert!(
+                    !status_text.contains("cancelled"),
+                    "previous-page must not retain cancelled status"
+                );
             }
             "first-page" => {
                 assert_eq!(self.selected_table.as_deref(), Some("order_items"));
@@ -204,11 +250,17 @@ impl Harness for SqliteExplorerApp {
                 assert_eq!(self.selected_table.as_deref(), Some("products"));
                 let spec = ui.widget(ids.results_grid).expect("grid exists");
                 let grid_rows = &spec.data_grid_rows;
-                assert!(grid_rows[0][4].contains('▲') || grid_rows[0][4].contains('▼'), "price header must have sort indicator");
+                assert!(
+                    grid_rows[0][4].contains('▲') || grid_rows[0][4].contains('▼'),
+                    "price header must have sort indicator"
+                );
             }
             "about" => {
                 assert!(status_text.contains("SQLite Explorer —"));
-                assert!(!status_text.contains("returned in"), "about must not retain query timing status");
+                assert!(
+                    !status_text.contains("returned in"),
+                    "about must not retain query timing status"
+                );
             }
             _ => {}
         }
@@ -249,7 +301,10 @@ impl Harness for CsvEditorApp {
             }
             "next-page" => {
                 assert!(status_text.contains("Indexed"));
-                assert!(self.page_start() > 0, "next-page must advance beyond page 0");
+                assert!(
+                    self.page_start() > 0,
+                    "next-page must advance beyond page 0"
+                );
             }
             "previous-page" => {
                 assert!(status_text.contains("Indexed"));
@@ -257,10 +312,16 @@ impl Harness for CsvEditorApp {
             }
             "select-cell" => {
                 assert!(status_text.contains("column 2 selected"));
-                assert!(!inspector_text.is_empty(), "select-cell must load value into inspector");
+                assert!(
+                    !inspector_text.is_empty(),
+                    "select-cell must load value into inspector"
+                );
             }
             "filter" => {
-                assert_eq!(filter_text, "Germany", "filter input must be 'Germany', not 'uu'");
+                assert_eq!(
+                    filter_text, "Germany",
+                    "filter input must be 'Germany', not 'uu'"
+                );
                 assert!(status_text.contains("Filter 'Germany': 13 matching record(s)"));
             }
             "reset-view" => {
@@ -296,6 +357,240 @@ impl Harness for CsvEditorApp {
     }
 }
 
+macro_rules! app_harness {
+    ($app:ty, $factory:expr, $tour:path $(, $button_group:expr)?) => {
+        impl Harness for $app {
+            fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+                let mut app: Self = $factory;
+                App::<MockBackend>::build(&mut app, ui)?;
+                Ok(app)
+            }
+            fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+                App::<MockBackend>::update(self, ui, event).map(|_| ())
+            }
+            fn tour() -> Tour<Self> {
+                $tour()
+            }
+            app_harness!(@button_action_group $(, $button_group)?);
+        }
+    };
+    (@button_action_group) => {
+        fn button_action_group(&self, _label: &str) -> Option<&'static str> {
+            None
+        }
+    };
+    (@button_action_group, $button_group:expr) => {
+        fn button_action_group(&self, label: &str) -> Option<&'static str> {
+            ($button_group)(label)
+        }
+    };
+}
+
+app_harness!(
+    showcase_data_apps::ShowcaseLogViewerApp,
+    showcase_data_apps::ShowcaseLogViewerApp::new(),
+    showcase_data_apps::log_viewer_tour,
+    |label: &str| label.starts_with('#').then_some("log-entry")
+);
+impl Harness for showcase_data_apps::ShowcaseSpreadsheetApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = Self::new();
+        App::<MockBackend>::build(&mut app, ui)?;
+        Ok(app)
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        App::<MockBackend>::update(self, ui, event).map(|_| ())
+    }
+    fn tour() -> Tour<Self> {
+        showcase_data_apps::spreadsheet_tour()
+    }
+    fn menu_twin(&self, item: MenuItemId) -> Option<WidgetId> {
+        if self.inner.menu_ids()?.mi_copy == item {
+            self.copy
+        } else {
+            None
+        }
+    }
+}
+
+impl Harness for showcase_data_apps::http_inspector::InspectorApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = showcase_data_apps::create_showcase_http_inspector();
+        app.build(ui)?;
+        showcase_data_apps::seed_http_inspector(&mut app, ui)?;
+        Ok(app)
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, &event)
+    }
+    fn tour() -> Tour<Self> {
+        showcase_data_apps::http_inspector_tour()
+    }
+}
+
+impl Harness for showcase_data_apps::JobRunnerApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = showcase_data_apps::JobRunnerApp::new(None);
+        app.build(ui)?;
+        Ok(app)
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, &event)
+    }
+    fn tour() -> Tour<Self> {
+        showcase_data_apps::job_runner_tour()
+    }
+    fn menu_twin(&self, item: MenuItemId) -> Option<WidgetId> {
+        let ids = self.ids?;
+        let menu = ids.menu;
+        if item == menu.mi_run {
+            Some(ids.run_btn)
+        } else if item == menu.mi_stop {
+            Some(ids.stop_btn)
+        } else if item == menu.mi_clear {
+            Some(ids.clear_btn)
+        } else if item == menu.mi_new_job {
+            Some(ids.new_job_btn)
+        } else if item == menu.mi_add_job {
+            Some(ids.add_job_btn)
+        } else if item == menu.mi_save_job {
+            Some(ids.save_job_btn)
+        } else {
+            None
+        }
+    }
+}
+
+impl Harness for showcase_data_apps::ProcessMonitorApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        let mut app = showcase_data_apps::ProcessMonitorApp::new();
+        app.build(ui)?;
+        Ok(app)
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, &event)
+    }
+    fn tour() -> Tour<Self> {
+        showcase_data_apps::process_monitor_tour()
+    }
+}
+
+app_harness!(
+    showcase_utils::ShowcaseFileManagerApp,
+    showcase_utils::ShowcaseFileManagerApp::new(),
+    showcase_utils::file_manager_tour
+);
+app_harness!(
+    showcase_utils::ShowcaseBatchRenamerApp,
+    showcase_utils::ShowcaseBatchRenamerApp::new(),
+    showcase_utils::batch_renamer_tour
+);
+app_harness!(
+    showcase_utils::ShowcasePhotoGalleryApp,
+    showcase_utils::ShowcasePhotoGalleryApp::new(),
+    showcase_utils::photo_gallery_tour
+);
+app_harness!(
+    showcase_utils::ShowcaseFolderWatcherApp,
+    showcase_utils::ShowcaseFolderWatcherApp::new(),
+    showcase_utils::folder_watcher_tour
+);
+app_harness!(
+    showcase_utils::ShowcaseDownloadManagerApp,
+    showcase_utils::ShowcaseDownloadManagerApp::new(),
+    showcase_utils::download_manager_tour
+);
+
+app_harness!(
+    showcase_forms::ShowcaseCalculatorApp,
+    showcase_forms::ShowcaseCalculatorApp::new(),
+    showcase_forms::calculator_tour
+);
+app_harness!(
+    showcase_forms::ShowcaseCalendarPlannerApp,
+    showcase_forms::ShowcaseCalendarPlannerApp::new(),
+    showcase_forms::calendar_planner_tour
+);
+app_harness!(
+    showcase_forms::ShowcasePreferencesApp,
+    showcase_forms::ShowcasePreferencesApp::new(),
+    showcase_forms::preferences_tour
+);
+app_harness!(
+    showcase_forms::ShowcaseWizardApp,
+    showcase_forms::ShowcaseWizardApp::new(),
+    showcase_forms::wizard_tour
+);
+app_harness!(
+    showcase_forms::ShowcaseControlsLabApp,
+    showcase_forms::ShowcaseControlsLabApp::new(),
+    showcase_forms::controls_lab_tour
+);
+app_harness!(
+    showcase_forms::ShowcaseExampleBrowserApp,
+    showcase_forms::ShowcaseExampleBrowserApp::new(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    ),
+    showcase_forms::example_browser_tour
+);
+app_harness!(
+    showcase_forms::ShowcaseSocketChatApp,
+    showcase_forms::ShowcaseSocketChatApp::new(),
+    showcase_forms::socket_chat_tour
+);
+
+impl Harness for showcase_editors::NotepadApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        showcase_editors::NotepadApp::build(ui, showcase_editors::sample_notepad_text())
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, event)
+    }
+    fn tour() -> Tour<Self> {
+        showcase_editors::text_editor_tour()
+    }
+}
+
+app_harness!(
+    showcase_editors::markdown_editor::MarkdownEditor,
+    showcase_editors::markdown_editor::MarkdownEditor::with_sample(),
+    showcase_editors::markdown_editor_tour
+);
+
+impl Harness for showcase_editors::WysiwygApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        showcase_editors::WysiwygApp::build(ui, Some(showcase_editors::sample_wysiwyg_document()))
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, event)
+    }
+    fn tour() -> Tour<Self> {
+        showcase_editors::wysiwyg_tour()
+    }
+}
+
+impl Harness for showcase_editors::DrawingBoardApp {
+    fn fresh(ui: &mut MockUi) -> GuiResult<Self> {
+        showcase_editors::PaintApp::build(ui, showcase_editors::sample_paint_document())
+    }
+    fn dispatch(&mut self, ui: &mut MockUi, event: UiEvent) -> GuiResult<()> {
+        self.handle_event(ui, event)
+    }
+    fn tour() -> Tour<Self> {
+        showcase_editors::drawing_board_tour()
+    }
+    fn button_action_group(&self, label: &str) -> Option<&'static str> {
+        label.is_empty().then_some("color-swatch")
+    }
+}
+
+app_harness!(
+    showcase_editors::TodoBoardApp,
+    showcase_editors::TodoBoardApp::new(),
+    showcase_editors::todo_board_tour,
+    |label: &str| label.is_empty().then_some("task-card-action")
+);
+
 struct Run<A> {
     ui: MockUi,
     app: A,
@@ -320,7 +615,7 @@ fn check_expectations<A: Harness>() {
     let tour = A::tour();
     let mut seen = BTreeSet::new();
     assert!(!tour.steps.is_empty(), "{}: empty tour", tour.app);
-    for step in &tour.steps {
+    for (index, step) in tour.steps.iter().enumerate() {
         assert!(
             seen.insert(step.id),
             "{}: duplicate step id '{}'",
@@ -338,7 +633,7 @@ fn check_expectations<A: Harness>() {
         let run = run_step(step);
         // Only the starting-state step may dispatch nothing.
         assert!(
-            !run.events.is_empty() || step.id == "overview",
+            !run.events.is_empty() || index == 0,
             "{}/{}: dispatched nothing",
             tour.app,
             step.id
@@ -381,6 +676,11 @@ fn check_coverage<A: Harness>() {
 
     let mut ui = Ui::new(MockBackend::default());
     let app = A::fresh(&mut ui).expect("fresh build");
+    let clicked_groups: HashSet<&'static str> = clicks
+        .iter()
+        .map(|id| text_of(&ui, *id))
+        .filter_map(|label| app.button_action_group(&label))
+        .collect();
     let excluded = |label: &str| tour.exclusions.iter().any(|e| e.label == label);
     let twin = |label: &str| tour.twins.iter().any(|(button, _)| *button == label);
     let slots: HashSet<MenuItemId> = ui.backend().menu_submenu_slots.values().copied().collect();
@@ -400,7 +700,10 @@ fn check_coverage<A: Harness>() {
             continue;
         }
         let label = spec.text.clone().unwrap_or_default();
-        if !clicks.contains(&spec.id) && !twin(&label) && !excluded(&label) {
+        let grouped = app
+            .button_action_group(&label)
+            .is_some_and(|group| clicked_groups.contains(group));
+        if !clicks.contains(&spec.id) && !grouped && !twin(&label) && !excluded(&label) {
             missing.push(format!("{:?} '{label}'", spec.kind));
         }
     }
@@ -484,6 +787,131 @@ fn check_twins<A: Harness>() {
         );
     }
 }
+
+macro_rules! tour_tests {
+    ($replay_test:ident, $coverage_test:ident, $app:ty) => {
+        #[test]
+        fn $replay_test() {
+            check_expectations::<$app>();
+        }
+
+        #[test]
+        fn $coverage_test() {
+            check_coverage::<$app>();
+        }
+    };
+}
+
+tour_tests!(
+    log_viewer_tour_replays_with_expected_results,
+    log_viewer_tour_covers_every_action,
+    showcase_data_apps::ShowcaseLogViewerApp
+);
+tour_tests!(
+    http_inspector_tour_replays_with_expected_results,
+    http_inspector_tour_covers_every_action,
+    showcase_data_apps::http_inspector::InspectorApp
+);
+tour_tests!(
+    job_runner_tour_replays_with_expected_results,
+    job_runner_tour_covers_every_action,
+    showcase_data_apps::JobRunnerApp
+);
+tour_tests!(
+    spreadsheet_tour_replays_with_expected_results,
+    spreadsheet_tour_covers_every_action,
+    showcase_data_apps::ShowcaseSpreadsheetApp
+);
+tour_tests!(
+    process_monitor_tour_replays_with_expected_results,
+    process_monitor_tour_covers_every_action,
+    showcase_data_apps::ProcessMonitorApp
+);
+tour_tests!(
+    file_manager_tour_replays_with_expected_results,
+    file_manager_tour_covers_every_action,
+    showcase_utils::ShowcaseFileManagerApp
+);
+tour_tests!(
+    batch_renamer_tour_replays_with_expected_results,
+    batch_renamer_tour_covers_every_action,
+    showcase_utils::ShowcaseBatchRenamerApp
+);
+tour_tests!(
+    photo_gallery_tour_replays_with_expected_results,
+    photo_gallery_tour_covers_every_action,
+    showcase_utils::ShowcasePhotoGalleryApp
+);
+tour_tests!(
+    folder_watcher_tour_replays_with_expected_results,
+    folder_watcher_tour_covers_every_action,
+    showcase_utils::ShowcaseFolderWatcherApp
+);
+tour_tests!(
+    download_manager_tour_replays_with_expected_results,
+    download_manager_tour_covers_every_action,
+    showcase_utils::ShowcaseDownloadManagerApp
+);
+tour_tests!(
+    calculator_tour_replays_with_expected_results,
+    calculator_tour_covers_every_action,
+    showcase_forms::ShowcaseCalculatorApp
+);
+tour_tests!(
+    calendar_planner_tour_replays_with_expected_results,
+    calendar_planner_tour_covers_every_action,
+    showcase_forms::ShowcaseCalendarPlannerApp
+);
+tour_tests!(
+    preferences_tour_replays_with_expected_results,
+    preferences_tour_covers_every_action,
+    showcase_forms::ShowcasePreferencesApp
+);
+tour_tests!(
+    wizard_tour_replays_with_expected_results,
+    wizard_tour_covers_every_action,
+    showcase_forms::ShowcaseWizardApp
+);
+tour_tests!(
+    controls_lab_tour_replays_with_expected_results,
+    controls_lab_tour_covers_every_action,
+    showcase_forms::ShowcaseControlsLabApp
+);
+tour_tests!(
+    example_browser_tour_replays_with_expected_results,
+    example_browser_tour_covers_every_action,
+    showcase_forms::ShowcaseExampleBrowserApp
+);
+tour_tests!(
+    socket_chat_tour_replays_with_expected_results,
+    socket_chat_tour_covers_every_action,
+    showcase_forms::ShowcaseSocketChatApp
+);
+tour_tests!(
+    text_editor_tour_replays_with_expected_results,
+    text_editor_tour_covers_every_action,
+    showcase_editors::NotepadApp
+);
+tour_tests!(
+    markdown_editor_tour_replays_with_expected_results,
+    markdown_editor_tour_covers_every_action,
+    showcase_editors::markdown_editor::MarkdownEditor
+);
+tour_tests!(
+    wysiwyg_tour_replays_with_expected_results,
+    wysiwyg_tour_covers_every_action,
+    showcase_editors::WysiwygApp
+);
+tour_tests!(
+    drawing_board_tour_replays_with_expected_results,
+    drawing_board_tour_covers_every_action,
+    showcase_editors::DrawingBoardApp
+);
+tour_tests!(
+    todo_board_tour_replays_with_expected_results,
+    todo_board_tour_covers_every_action,
+    showcase_editors::TodoBoardApp
+);
 
 #[test]
 fn sqlite_explorer_tour_replays_with_expected_results() {
@@ -586,7 +1014,32 @@ fn catalog_json() -> String {
         "schema": 1,
         "generated_by": "apps/native-gui-examples/tests/showcase_tours.rs",
         "screenshot_path": "docs/screenshots/<platform>/showcase/<app>/<step>.png",
-        "apps": [app_entry::<SqliteExplorerApp>(), app_entry::<CsvEditorApp>()],
+        "apps": [
+            app_entry::<SqliteExplorerApp>(),
+            app_entry::<CsvEditorApp>(),
+            app_entry::<showcase_data_apps::ShowcaseLogViewerApp>(),
+            app_entry::<showcase_data_apps::http_inspector::InspectorApp>(),
+            app_entry::<showcase_data_apps::JobRunnerApp>(),
+            app_entry::<showcase_data_apps::ShowcaseSpreadsheetApp>(),
+            app_entry::<showcase_data_apps::ProcessMonitorApp>(),
+            app_entry::<showcase_utils::ShowcaseFileManagerApp>(),
+            app_entry::<showcase_utils::ShowcaseBatchRenamerApp>(),
+            app_entry::<showcase_utils::ShowcasePhotoGalleryApp>(),
+            app_entry::<showcase_utils::ShowcaseFolderWatcherApp>(),
+            app_entry::<showcase_utils::ShowcaseDownloadManagerApp>(),
+            app_entry::<showcase_forms::ShowcaseCalculatorApp>(),
+            app_entry::<showcase_forms::ShowcaseCalendarPlannerApp>(),
+            app_entry::<showcase_forms::ShowcasePreferencesApp>(),
+            app_entry::<showcase_forms::ShowcaseWizardApp>(),
+            app_entry::<showcase_forms::ShowcaseControlsLabApp>(),
+            app_entry::<showcase_forms::ShowcaseExampleBrowserApp>(),
+            app_entry::<showcase_forms::ShowcaseSocketChatApp>(),
+            app_entry::<showcase_editors::NotepadApp>(),
+            app_entry::<showcase_editors::markdown_editor::MarkdownEditor>(),
+            app_entry::<showcase_editors::WysiwygApp>(),
+            app_entry::<showcase_editors::DrawingBoardApp>(),
+            app_entry::<showcase_editors::TodoBoardApp>(),
+        ],
     });
     serde_json::to_string_pretty(&catalog).expect("serialize") + "\n"
 }

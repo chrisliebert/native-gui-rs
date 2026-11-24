@@ -1,0 +1,101 @@
+# Controls Lab — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_controls_lab`](../../apps/native-gui-examples/examples/gui_controls_lab.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_controls_lab`.
+
+**Sample data.** Complete 31-control catalog covering Text, Input, Choice, Data, Layout, Feedback, and Drawing portable native widgets with runtime inspection.
+
+## Actions
+
+- [Controls catalog overview](#overview) — *Launch*
+- [Filter by Input category](#filter-category) — *Category list › Input*
+- [Select control for live inspection](#select-control) — *Controls list › Slider*
+- [Search catalog by keyword](#search-catalog) — *Search input › Button*
+- [Inspect and update control text](#inspect-text) — *Inspector › Text input*
+- [Disable preview control](#toggle-disabled) — *Inspector › Enabled checkbox*
+- [Reset inspector properties](#reset-preview) — *Inspector › Reset*
+
+<a id="overview"></a>
+
+## Controls catalog overview
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Initial catalog listing all 31 portable widgets with category filters.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="filter-category"></a>
+
+## Filter by Input category
+
+**Trigger:** Category list › Input · **Step id:** `filter-category`
+
+Filters catalog to show Input controls (TextInput, Slider, DatePicker...).
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-control"></a>
+
+## Select control for live inspection
+
+**Trigger:** Controls list › Slider · **Step id:** `select-control`
+
+Selects Slider displaying its description and inspector properties.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="search-catalog"></a>
+
+## Search catalog by keyword
+
+**Trigger:** Search input › Button · **Step id:** `search-catalog`
+
+Filters catalog to controls matching the query 'Button'.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="inspect-text"></a>
+
+## Inspect and update control text
+
+**Trigger:** Inspector › Text input · **Step id:** `inspect-text`
+
+Updates preview control text and logs the property change.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="toggle-disabled"></a>
+
+## Disable preview control
+
+**Trigger:** Inspector › Enabled checkbox · **Step id:** `toggle-disabled`
+
+Toggles enabled state verifying disabled visual appearance.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="reset-preview"></a>
+
+## Reset inspector properties
+
+**Trigger:** Inspector › Reset · **Step id:** `reset-preview`
+
+Resets control preview state back to defaults.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

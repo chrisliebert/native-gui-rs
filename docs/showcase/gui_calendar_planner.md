@@ -1,0 +1,101 @@
+# Calendar Planner — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_calendar_planner`](../../apps/native-gui-examples/examples/gui_calendar_planner.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_calendar_planner`.
+
+**Sample data.** Pre-populated schedule with 6 booked appointments across September 15 and September 16, exercising appointment creation, notes editing, selection inspection, date switching, and validation.
+
+## Actions
+
+- [Booked sample appointments](#overview) — *Launch*
+- [Inspect appointment details](#select-appointment) — *Appointments list › Row 1*
+- [Book new appointment](#add-appointment) — *Add appointment form › Add or update*
+- [Appointment title validation error](#validation-error) — *Add with empty title*
+- [Switch calendar date](#switch-date) — *Date picker › 2026-09-16*
+- [Delete selected appointment](#delete-appointment) — *Delete selected*
+- [Save appointments to store](#save-planner) — *Save*
+
+<a id="overview"></a>
+
+## Booked sample appointments
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Initial planner view on 2026-09-15 showing 4 scheduled appointments.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-appointment"></a>
+
+## Inspect appointment details
+
+**Trigger:** Appointments list › Row 1 · **Step id:** `select-appointment`
+
+Selecting Design Review loads its title and notes into the edit inputs.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="add-appointment"></a>
+
+## Book new appointment
+
+**Trigger:** Add appointment form › Add or update · **Step id:** `add-appointment`
+
+Adds a team dinner appointment to the current date schedule.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="validation-error"></a>
+
+## Appointment title validation error
+
+**Trigger:** Add with empty title · **Step id:** `validation-error`
+
+Attempting to add an appointment without a title triggers validation feedback.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="switch-date"></a>
+
+## Switch calendar date
+
+**Trigger:** Date picker › 2026-09-16 · **Step id:** `switch-date`
+
+Switches calendar date to 2026-09-16 displaying 2 booked appointments.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="delete-appointment"></a>
+
+## Delete selected appointment
+
+**Trigger:** Delete selected · **Step id:** `delete-appointment`
+
+Deletes the selected appointment from the schedule.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="save-planner"></a>
+
+## Save appointments to store
+
+**Trigger:** Save · **Step id:** `save-planner`
+
+Persists schedule appointments to file storage.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

@@ -313,7 +313,9 @@ impl LogViewerApp {
             self.model.counters.queue_dropped
         );
         if display_errors > 0 {
-            status_str.push_str(&format!(" | {display_errors} line(s) could not be displayed"));
+            status_str.push_str(&format!(
+                " | {display_errors} line(s) could not be displayed"
+            ));
         }
         if ui.set_text(c.status, &status_str).is_err() {
             let _ = ui.set_text(c.status, "Status: file details displayed with warnings");
@@ -356,6 +358,7 @@ impl<B: Backend> App<B> for LogViewerApp {
         }
         let reveal_btn = child(ui, toolbar, WidgetKind::Button, "Reveal log file")?;
         ui.set_size(file_chooser, 180, 32)?;
+        ui.set_size(reveal_btn, 180, 32)?;
         ui.set_icon(file_chooser, Some(IconRole::Open))?;
         ui.set_tooltip(file_chooser, "Choose a log file to follow")?;
 
@@ -653,7 +656,11 @@ mod polish_tests {
         let root = std::env::temp_dir().join(format!("suite-log-nul-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("nul_test.log");
-        std::fs::write(&path, "INFO startup\nERROR line\x00with\x00nul\nINFO shutdown\n").unwrap();
+        std::fs::write(
+            &path,
+            "INFO startup\nERROR line\x00with\x00nul\nINFO shutdown\n",
+        )
+        .unwrap();
         let mut app = LogViewerApp::with_file(Some(path.clone()));
         let mut ui = Ui::new(MockBackend::default());
         app.build(&mut ui).unwrap();
@@ -686,7 +693,10 @@ mod polish_tests {
             btn_text.contains('\u{2400}'),
             "button text should contain visible symbol ␀: {btn_text}"
         );
-        assert!(!btn_text.contains('\0'), "button text must not contain NUL byte");
+        assert!(
+            !btn_text.contains('\0'),
+            "button text must not contain NUL byte"
+        );
 
         let status = ui.widget(c.status).unwrap().text.as_deref().unwrap();
         assert!(status.contains("3 entries"));

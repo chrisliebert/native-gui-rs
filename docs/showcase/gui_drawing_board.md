@@ -1,0 +1,101 @@
+# Drawing Board — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_drawing_board`](../../apps/native-gui-examples/examples/gui_drawing_board.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_drawing_board`.
+
+**Sample data.** 800×600 canvas initialized with pre-drawn landscape illustration (sky, grass, house, sun, trees).
+
+## Actions
+
+- [Canvas overview](#overview) — *Launch*
+- [Select brush tool](#select-brush) — *Toolbar › Brush tool*
+- [Select color swatch](#select-color) — *Palette › Color swatch*
+- [Draw stroke](#draw-stroke) — *Canvas drag*
+- [Undo stroke](#undo-stroke) — *Edit › Undo*
+- [Save As dialog](#save-as-dialog) — *File › Save As…*
+- [About dialog](#about) — *Help › About Paint*
+
+<a id="overview"></a>
+
+## Canvas overview
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Paint opened with the pre-drawn landscape illustration on an 800×600 canvas.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-brush"></a>
+
+## Select brush tool
+
+**Trigger:** Toolbar › Brush tool · **Step id:** `select-brush`
+
+Selects the freehand brush tool from the toolbar.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-color"></a>
+
+## Select color swatch
+
+**Trigger:** Palette › Color swatch · **Step id:** `select-color`
+
+Selects a color from the 16-color palette row.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="draw-stroke"></a>
+
+## Draw stroke
+
+**Trigger:** Canvas drag · **Step id:** `draw-stroke`
+
+Applies a brush stroke across canvas coordinates.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="undo-stroke"></a>
+
+## Undo stroke
+
+**Trigger:** Edit › Undo · **Step id:** `undo-stroke`
+
+Undoes the last stroke from history.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="save-as-dialog"></a>
+
+## Save As dialog
+
+**Trigger:** File › Save As… · **Step id:** `save-as-dialog`
+
+Opens the modal Save As prompt with filename input.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="about"></a>
+
+## About dialog
+
+**Trigger:** Help › About Paint · **Step id:** `about`
+
+Displays product and canvas dimensions in the status bar.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

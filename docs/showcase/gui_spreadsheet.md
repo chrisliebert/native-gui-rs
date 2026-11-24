@@ -1,0 +1,88 @@
+# Spreadsheet — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_spreadsheet`](../../apps/native-gui-examples/examples/gui_spreadsheet.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_spreadsheet`.
+
+**Sample data.** Office equipment procurement budget sheet with standing desks, monitor arms, USB-C docks, and keyboards. Includes quantities, unit prices, taxable status flags, line totals, and grand total.
+
+## Actions
+
+- [Procurement budget sheet](#overview) — *Launch*
+- [Select table cell](#select-cell) — *Grid › Click cell A2*
+- [Select quantity cell](#select-qty) — *Grid › Click cell B2*
+- [Select price cell](#select-price) — *Grid › Click cell C2*
+- [Select grand total](#select-total) — *Grid › Click cell E6*
+- [Copy selected cells as TSV](#copy-cells) — *Toolbar › Copy cells*
+
+<a id="overview"></a>
+
+## Procurement budget sheet
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Populated spreadsheet grid with line items, formatted prices, and live totals.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/overview.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/overview.png" width="480" alt="Spreadsheet: Procurement budget sheet (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-cell"></a>
+
+## Select table cell
+
+**Trigger:** Grid › Click cell A2 · **Step id:** `select-cell`
+
+Selects the 'Standing desk' line item description cell.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-cell.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-cell.png" width="480" alt="Spreadsheet: Select table cell (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-qty"></a>
+
+## Select quantity cell
+
+**Trigger:** Grid › Click cell B2 · **Step id:** `select-qty`
+
+Selects the editable quantity cell for Standing desk.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-qty.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-qty.png" width="480" alt="Spreadsheet: Select quantity cell (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-price"></a>
+
+## Select price cell
+
+**Trigger:** Grid › Click cell C2 · **Step id:** `select-price`
+
+Selects the unit price cell ($449.00).
+
+| Windows | macOS | Linux |
+|---|---|---|
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-price.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-price.png" width="480" alt="Spreadsheet: Select price cell (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-total"></a>
+
+## Select grand total
+
+**Trigger:** Grid › Click cell E6 · **Step id:** `select-total`
+
+Inspects computed grand total cell in the bottom row.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-total.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-total.png" width="480" alt="Spreadsheet: Select grand total (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="copy-cells"></a>
+
+## Copy selected cells as TSV
+
+**Trigger:** Toolbar › Copy cells · **Step id:** `copy-cells`
+
+Copies the selected cell range formatted as tab-separated values to the clipboard.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/copy-cells.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/copy-cells.png" width="480" alt="Spreadsheet: Copy selected cells as TSV (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
