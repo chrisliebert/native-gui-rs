@@ -1,0 +1,127 @@
+# Calculator — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_calculator`](../../apps/native-gui-examples/examples/gui_calculator.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_calculator`.
+
+**Sample data.** Pure-Rust math engine evaluating expressions, arithmetic operations, parentheses precedence, scientific squares, roots, and division by zero.
+
+## Actions
+
+- [Calculator initial state](#overview) — *Launch*
+- [Enter arithmetic expression](#enter-expression) — *Keypad › 4 2 × 1 5 + 3 0*
+- [Evaluate computed expression](#compute-result) — *Keypad › ＝*
+- [Compute scientific square root](#scientific-square-root) — *Keypad › 1 4 4 √*
+- [Compute scientific square](#scientific-square) — *Keypad › 2 5 x²*
+- [Division by zero error](#division-by-zero) — *Keypad › 4 2 ÷ 0 ＝*
+- [Clear display](#clear-display) — *Keypad › Clear*
+- [About feedback](#about-menu) — *Help › About*
+- [Switch to standard mode](#standard-mode) — *View › Standard*
+
+<a id="overview"></a>
+
+## Calculator initial state
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Initial keypad and display showing 0 with scientific functions active.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="enter-expression"></a>
+
+## Enter arithmetic expression
+
+**Trigger:** Keypad › 4 2 × 1 5 + 3 0 · **Step id:** `enter-expression`
+
+Accumulated arithmetic expression displayed in the main display.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="compute-result"></a>
+
+## Evaluate computed expression
+
+**Trigger:** Keypad › ＝ · **Step id:** `compute-result`
+
+Evaluates the arithmetic expression 42 × 15 + 30 yielding result 660.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="scientific-square-root"></a>
+
+## Compute scientific square root
+
+**Trigger:** Keypad › 1 4 4 √ · **Step id:** `scientific-square-root`
+
+Evaluates square root of 144 yielding 12.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="scientific-square"></a>
+
+## Compute scientific square
+
+**Trigger:** Keypad › 2 5 x² · **Step id:** `scientific-square`
+
+Evaluates square of 25 yielding 625.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="division-by-zero"></a>
+
+## Division by zero error
+
+**Trigger:** Keypad › 4 2 ÷ 0 ＝ · **Step id:** `division-by-zero`
+
+Evaluates illegal division by zero resulting in Error display.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="clear-display"></a>
+
+## Clear display
+
+**Trigger:** Keypad › Clear · **Step id:** `clear-display`
+
+Clears display and intermediate state returning to 0.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="about-menu"></a>
+
+## About feedback
+
+**Trigger:** Help › About · **Step id:** `about-menu`
+
+Menu command displays version information in the status line.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="standard-mode"></a>
+
+## Switch to standard mode
+
+**Trigger:** View › Standard · **Step id:** `standard-mode`
+
+Hides scientific function keys and updates status.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

@@ -89,6 +89,55 @@ fn wait_until(predicate: impl FnMut() -> bool) {
 }
 
 #[test]
+fn filtering_out_selected_entry_clears_entry_details() {
+    let mut app = log_viewer::shell::LogViewerApp::default();
+    let mut ui = Ui::new(MockBackend::default());
+    native_gui::app::App::build(&mut app, &mut ui).expect("build app");
+    let controls = app.controls.expect("controls");
+
+    for (sequence, text) in ["INFO startup complete", "ERROR request timed out"]
+        .into_iter()
+        .enumerate()
+    {
+        app.model.apply(Envelope {
+            generation: 1,
+            sequence: sequence as u64,
+            frame: Frame::Line {
+                epoch: 0,
+                text: text.into(),
+            },
+        });
+    }
+
+    app.refresh_views(&mut ui).expect("show log entries");
+    app.model
+        .select_visible(Some(0))
+        .expect("select INFO entry");
+    app.refresh_views(&mut ui).expect("show selected details");
+    assert_eq!(
+        ui.widget(controls.detail).unwrap().text.as_deref(),
+        Some("INFO startup complete")
+    );
+
+    native_gui::app::App::update(
+        &mut app,
+        &mut ui,
+        native_gui::UiEvent::TextChanged {
+            widget_id: controls.filter_input,
+            text: "timed out".into(),
+        },
+    )
+    .expect("filter log entries");
+
+    assert_eq!(app.model.visible_ids().len(), 1);
+    assert_eq!(app.model.selected(), None);
+    assert_eq!(
+        ui.widget(controls.detail).unwrap().text.as_deref(),
+        Some("Select a log entry to view full multiline details")
+    );
+}
+
+#[test]
 fn test_real_file_identity_same_prefix_replacement() {
     let temp = TempLog::new();
     temp.write_new("INFO 2026-10-03 system startup complete\nINFO 2026-10-03 worker ready\n");

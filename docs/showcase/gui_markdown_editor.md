@@ -1,0 +1,88 @@
+# Markdown Editor — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_markdown_editor`](../../apps/native-gui-examples/examples/gui_markdown_editor.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_markdown_editor`.
+
+**Sample data.** Rich markdown document with level 1-3 headings, bold, italic, code, task list, table, and quote.
+
+## Actions
+
+- [Markdown document overview](#overview) — *Launch*
+- [Toggle theme](#toggle-theme) — *View › Toggle Theme*
+- [Insert table](#insert-table) — *Insert › Table (3x3)*
+- [Insert horizontal rule](#insert-rule) — *Insert › Horizontal Rule*
+- [Toggle word wrap](#word-wrap) — *View › Word Wrap*
+- [About dialog](#about) — *Help › About Markdown Editor*
+
+<a id="overview"></a>
+
+## Markdown document overview
+
+**Trigger:** Launch · **Step id:** `overview`
+
+Markdown Editor opened with rich formatted markdown text, showing word count and styled headings/lists.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="toggle-theme"></a>
+
+## Toggle theme
+
+**Trigger:** View › Toggle Theme · **Step id:** `toggle-theme`
+
+Toggles between Light and Dark themes, updating rich text runs with theme styling.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="insert-table"></a>
+
+## Insert table
+
+**Trigger:** Insert › Table (3x3) · **Step id:** `insert-table`
+
+Inserts a 3x3 markdown table template, recomputing text spans and word count.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="insert-rule"></a>
+
+## Insert horizontal rule
+
+**Trigger:** Insert › Horizontal Rule · **Step id:** `insert-rule`
+
+Appends a horizontal divider rule to the document.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="word-wrap"></a>
+
+## Toggle word wrap
+
+**Trigger:** View › Word Wrap · **Step id:** `word-wrap`
+
+Toggles word wrapping in the editor view.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="about"></a>
+
+## About dialog
+
+**Trigger:** Help › About Markdown Editor · **Step id:** `about`
+
+Shows product version and summary in the status bar.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

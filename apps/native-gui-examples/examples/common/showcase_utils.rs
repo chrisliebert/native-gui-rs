@@ -9,7 +9,7 @@
 
 #![allow(dead_code)]
 
-use crate::showcase::{Expect, Input, Step, Tour};
+use crate::showcase::{Exclusion, Expect, Input, Step, Tour};
 
 #[path = "file_manager_core.rs"]
 pub mod file_manager_core;
@@ -39,6 +39,13 @@ use std::sync::Arc;
 use native_gui::app::{App, AppFlow};
 use native_gui::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
+fn action_exclusions(labels: &[&'static str], reason: &'static str) -> Vec<Exclusion> {
+    labels
+        .iter()
+        .map(|label| Exclusion { label, reason })
+        .collect()
+}
+
 // ============================================================================
 // Fixture Management
 // ============================================================================
@@ -56,7 +63,11 @@ pub fn bundled_fixture_root() -> PathBuf {
 pub fn prepare_temp_fixture(subfolder: &str) -> PathBuf {
     let source = bundled_fixture_root().join(subfolder);
     let target = std::env::temp_dir()
-        .join(format!("native-gui-showcase-utils-{}", std::process::id()))
+        .join(format!(
+            "native-gui-showcase-utils-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ))
         .join(subfolder);
     let _ = std::fs::remove_dir_all(&target);
     copy_dir_all(&source, &target).expect("copy fixture directory");
@@ -358,6 +369,33 @@ pub fn file_manager_tour() -> Tour<ShowcaseFileManagerApp> {
                     contains: "2 entries | Ready",
                 }),
             },
+            Step {
+                id: "navigate-up",
+                title: "Navigate to parent folder",
+                trigger: "Toolbar › Up",
+                description: "Returns from Documents to the workspace root using the Up control.",
+                script: |app| {
+                    vec![
+                        Input::Select(app.ids().places_list, 1, Some("Documents".into())),
+                        Input::Click(app.ids().btn_up),
+                    ]
+                },
+                expect: Some(Expect {
+                    widget: |app| Some(app.ids().status),
+                    contains: "entries | Ready",
+                }),
+            },
+            Step {
+                id: "refresh-folder",
+                title: "Refresh folder contents",
+                trigger: "Toolbar › Refresh",
+                description: "Rescans the current workspace directory.",
+                script: |app| vec![Input::Click(app.ids().btn_refresh)],
+                expect: Some(Expect {
+                    widget: |app| Some(app.ids().status),
+                    contains: "entries | Ready",
+                }),
+            },
         ],
         exclusions: vec![],
         twins: vec![],
@@ -480,7 +518,15 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 }),
             },
         ],
-        exclusions: vec![],
+        exclusions: action_exclusions(
+            &[
+                "Apply (guarded)",
+                "Recheck metadata only",
+                "Roll back interrupted batch",
+                "Choose one directory",
+            ],
+            "Safety-gated batch recovery controls and the native folder picker are outside the read-only preview tour.",
+        ),
         twins: vec![],
     }
 }
@@ -855,6 +901,23 @@ pub fn photo_gallery_tour() -> Tour<ShowcasePhotoGalleryApp> {
                     widget: |app| Some(app.ids().status),
                     contains: "Slideshow playing",
                 }),
+            },
+            Step {
+                id: "toggle-favorite",
+                title: "Toggle photo favorite",
+                trigger: "Favorite button",
+                description: "Marks the selected photo as a favorite in the gallery.",
+                script: |app| {
+                    vec![
+                        Input::Select(
+                            app.ids().photo_grid,
+                            0,
+                            Some("alps_panorama.png".into()),
+                        ),
+                        Input::Click(app.ids().btn_favorite),
+                    ]
+                },
+                expect: None,
             },
         ],
         exclusions: vec![],

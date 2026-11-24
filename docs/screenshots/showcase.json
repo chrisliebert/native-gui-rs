@@ -229,6 +229,1168 @@
         }
       ],
       "title": "CSV Workbench"
+    },
+    {
+      "app": "gui_log_viewer",
+      "sample_data": "native-gui-cluster-api.log: 26 realistic multi-level log entries from a distributed cluster manager and API gateway with Info, Warn, and Error severities and detailed stack traces.",
+      "steps": [
+        {
+          "description": "Multi-level log entries loaded into the live-tail buffer with status bar summary.",
+          "id": "overview",
+          "title": "Live tail overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Selecting a database timeout error displays the full multiline stack trace in the detail panel.",
+          "id": "select-entry",
+          "title": "Inspect multiline error detail",
+          "trigger": "Log entries › Row selection"
+        },
+        {
+          "description": "Copies the selected entry's multiline content to the system clipboard.",
+          "id": "copy-details",
+          "title": "Copy entry details to clipboard",
+          "trigger": "Copy Details"
+        },
+        {
+          "description": "Limits displayed log entries strictly to Error severity.",
+          "id": "filter-error",
+          "title": "Filter by Error severity",
+          "trigger": "Toolbar › Error"
+        },
+        {
+          "description": "Limits displayed log entries strictly to Warning severity.",
+          "id": "filter-warn",
+          "title": "Filter by Warn severity",
+          "trigger": "Toolbar › Warn"
+        },
+        {
+          "description": "Limits displayed log entries strictly to Informational severity.",
+          "id": "filter-info",
+          "title": "Filter by Info severity",
+          "trigger": "Toolbar › Info"
+        },
+        {
+          "description": "Clears severity filtering to show all log lines.",
+          "id": "filter-all",
+          "title": "Reset severity filter",
+          "trigger": "Toolbar › All"
+        },
+        {
+          "description": "Filters logs matching the query substring 'timed out'.",
+          "id": "filter-text",
+          "title": "Search logs by text",
+          "trigger": "Toolbar › Filter input"
+        },
+        {
+          "description": "Pauses live stream consumption; toolbar button reflects Resume state.",
+          "id": "pause-stream",
+          "title": "Pause live tail",
+          "trigger": "Toolbar › Pause"
+        },
+        {
+          "description": "Re-windows to the first lines of the open log without loading the whole file.",
+          "id": "nav-start",
+          "title": "Seek to start of file",
+          "trigger": "Toolbar › Start"
+        },
+        {
+          "description": "Moves the loaded window one page toward earlier lines in the file.",
+          "id": "nav-older",
+          "title": "Page to older lines",
+          "trigger": "Toolbar › Older"
+        },
+        {
+          "description": "Moves the loaded window one page toward later lines in the file.",
+          "id": "nav-newer",
+          "title": "Page to newer lines",
+          "trigger": "Toolbar › Newer"
+        },
+        {
+          "description": "Jumps to the end of the file and resumes following newly appended lines.",
+          "id": "nav-tail",
+          "title": "Jump to live tail",
+          "trigger": "Toolbar › Tail"
+        }
+      ],
+      "title": "Log Viewer"
+    },
+    {
+      "app": "gui_http_inspector",
+      "sample_data": "Acme Cloud Platform API: production REST endpoints with bearer authentication, saved collections, and 200 OK JSON responses with timeline latency metrics.",
+      "steps": [
+        {
+          "description": "Configured API request bar, status 200 OK, latency breakdown, and formatted response JSON.",
+          "id": "overview",
+          "title": "Inspector overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Shows configured HTTP request headers with name/value inputs.",
+          "id": "tab-headers",
+          "title": "Request headers editor",
+          "trigger": "Request › Headers tab"
+        },
+        {
+          "description": "Editor for raw request payload and JSON bodies.",
+          "id": "tab-body",
+          "title": "Request body payload",
+          "trigger": "Request › Body tab"
+        },
+        {
+          "description": "Lists stored endpoint templates in the Acme Cloud collection.",
+          "id": "tab-collections",
+          "title": "Saved request collections",
+          "trigger": "Request › Collections tab"
+        },
+        {
+          "description": "Highlights the POST /deployments request in the saved list.",
+          "id": "select-collection",
+          "title": "Select saved endpoint",
+          "trigger": "Collections › Item pick"
+        },
+        {
+          "description": "Applies the saved endpoint to the active URL and method inputs.",
+          "id": "load-request",
+          "title": "Load selected request",
+          "trigger": "Collections › Load Selected"
+        },
+        {
+          "description": "Unformatted raw response body payload view.",
+          "id": "tab-resp-raw",
+          "title": "Raw response body",
+          "trigger": "Response › Raw Body tab"
+        },
+        {
+          "description": "Server response headers table with content types and cache directives.",
+          "id": "tab-resp-headers",
+          "title": "Response headers view",
+          "trigger": "Response › Headers tab"
+        },
+        {
+          "description": "DNS, TCP, TLS handshake, and content transfer latency metrics.",
+          "id": "tab-resp-timeline",
+          "title": "Network timeline metrics",
+          "trigger": "Response › Timeline tab"
+        },
+        {
+          "description": "Adds a custom X-Trace-Id header to the request.",
+          "id": "add-header",
+          "title": "Add custom request header",
+          "trigger": "Headers › Add Header"
+        },
+        {
+          "description": "Empties the current request's header list.",
+          "id": "clear-headers",
+          "title": "Clear all request headers",
+          "trigger": "Headers › Clear"
+        },
+        {
+          "description": "Appends the active request into the collection.",
+          "id": "save-request",
+          "title": "Save request to collection",
+          "trigger": "Toolbar › Save"
+        },
+        {
+          "description": "Exports the request collection schema to disk.",
+          "id": "export-collection",
+          "title": "Export collection as JSON",
+          "trigger": "Collections › Export JSON"
+        },
+        {
+          "description": "Makes an independent copy of the selected saved request.",
+          "id": "duplicate-request",
+          "title": "Duplicate a saved request",
+          "trigger": "Collections › Duplicate request"
+        },
+        {
+          "description": "Copies the raw response payload to the clipboard.",
+          "id": "copy-response",
+          "title": "Copy response body",
+          "trigger": "Copy response body"
+        },
+        {
+          "description": "Removes the selected template from the collection.",
+          "id": "delete-request",
+          "title": "Delete request from collection",
+          "trigger": "Collections › Delete Selected"
+        },
+        {
+          "description": "Switches method from GET to POST.",
+          "id": "change-method",
+          "title": "Change HTTP method",
+          "trigger": "Toolbar › Method ComboBox"
+        },
+        {
+          "description": "Dispatches the request across the transport layer.",
+          "id": "send-request",
+          "title": "Send request",
+          "trigger": "Toolbar › Send"
+        }
+      ],
+      "title": "HTTP Inspector"
+    },
+    {
+      "app": "gui_job_runner",
+      "sample_data": "6 configured developer jobs in all lifecycle states: cargo check (succeeded), cargo test (running), clippy lint (failed with stderr traces), code format (cancelled), doc build (pending), and backlog check (succeeded).",
+      "steps": [
+        {
+          "description": "Dashboard layout with summary stats, job queue pills, and streaming log tail for the compilation job.",
+          "id": "overview",
+          "title": "Build dashboard overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Inspects output lines and timings from the completed compilation job.",
+          "id": "select-succeeded",
+          "title": "Inspect succeeded build logs",
+          "trigger": "Configured Jobs › Select cargo-check"
+        },
+        {
+          "description": "Views compiler error diagnostics and status pill for the failed job.",
+          "id": "select-failed",
+          "title": "Inspect lint failure stderr",
+          "trigger": "Configured Jobs › Select clippy-lint"
+        },
+        {
+          "description": "Adds a configured command with space-separated arguments to the in-memory queue.",
+          "id": "add-job",
+          "title": "Define a new build job",
+          "trigger": "New › enter job details › Add Job"
+        },
+        {
+          "description": "Updates a stopped job's name, executable, and arguments, resetting its old status and log.",
+          "id": "edit-job",
+          "title": "Edit a configured job",
+          "trigger": "Select a job › edit its fields › Save Changes"
+        },
+        {
+          "description": "Increments the parallel execution limit from 2 to 3 workers.",
+          "id": "inc-concurrency",
+          "title": "Increase concurrency limit",
+          "trigger": "Toolbar › [+]"
+        },
+        {
+          "description": "Decrements the parallel execution limit to 1 worker.",
+          "id": "dec-concurrency",
+          "title": "Decrease concurrency limit",
+          "trigger": "Toolbar › [-]"
+        },
+        {
+          "description": "Copies stdout and stderr for the selected job.",
+          "id": "copy-job-log",
+          "title": "Copy the selected job log",
+          "trigger": "Copy selected log"
+        },
+        {
+          "description": "Refuses a rerun until active and queued jobs have finished.",
+          "id": "rerun-job-guard",
+          "title": "Guard rerun while busy",
+          "trigger": "Rerun last job"
+        },
+        {
+          "description": "Resets all jobs to Pending state and clears log buffers.",
+          "id": "clear-jobs",
+          "title": "Clear all job states",
+          "trigger": "Toolbar › Clear / Reset"
+        },
+        {
+          "description": "Signals all in-flight workers to abort immediately.",
+          "id": "stop-jobs",
+          "title": "Stop running jobs",
+          "trigger": "Toolbar › Stop All"
+        },
+        {
+          "description": "Schedules pending tasks up to the concurrency ceiling.",
+          "id": "run-jobs",
+          "title": "Run all pending jobs",
+          "trigger": "Toolbar › Run All"
+        }
+      ],
+      "title": "Job Runner Dashboard"
+    },
+    {
+      "app": "gui_spreadsheet",
+      "sample_data": "Office equipment procurement budget sheet with standing desks, monitor arms, USB-C docks, and keyboards. Includes quantities, unit prices, taxable status flags, line totals, and grand total.",
+      "steps": [
+        {
+          "description": "Populated spreadsheet grid with line items, formatted prices, and live totals.",
+          "id": "overview",
+          "title": "Procurement budget sheet",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Selects the 'Standing desk' line item description cell.",
+          "id": "select-cell",
+          "title": "Select table cell",
+          "trigger": "Grid › Click cell A2"
+        },
+        {
+          "description": "Selects the editable quantity cell for Standing desk.",
+          "id": "select-qty",
+          "title": "Select quantity cell",
+          "trigger": "Grid › Click cell B2"
+        },
+        {
+          "description": "Selects the unit price cell ($449.00).",
+          "id": "select-price",
+          "title": "Select price cell",
+          "trigger": "Grid › Click cell C2"
+        },
+        {
+          "description": "Inspects computed grand total cell in the bottom row.",
+          "id": "select-total",
+          "title": "Select grand total",
+          "trigger": "Grid › Click cell E6"
+        },
+        {
+          "description": "Copies the selected cell range formatted as tab-separated values to the clipboard.",
+          "id": "copy-cells",
+          "title": "Copy selected cells as TSV",
+          "trigger": "Toolbar › Copy cells"
+        }
+      ],
+      "title": "Spreadsheet"
+    },
+    {
+      "app": "gui_process_monitor",
+      "sample_data": "the demo echo command's four output lines, a finished-job process tree, a clean exit status code 0, and the log tail scroll view.",
+      "steps": [
+        {
+          "description": "Populated output console showing captured lines and exited 0 status.",
+          "id": "overview",
+          "title": "Process monitor overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Updates the subprocess command to execute.",
+          "id": "type-command",
+          "title": "Edit command line",
+          "trigger": "Command input"
+        },
+        {
+          "description": "Spawns worker thread to stream subprocess output.",
+          "id": "start-process",
+          "title": "Start background process",
+          "trigger": "Toolbar › Start"
+        },
+        {
+          "description": "Kills the launched job's whole process tree and reaps the child.",
+          "id": "cancel-process",
+          "title": "Cancel running process",
+          "trigger": "Toolbar › Cancel"
+        },
+        {
+          "description": "Picks the process that Kill / Kill tree target (default: the job root).",
+          "id": "select-process",
+          "title": "Select a process in the job tree",
+          "trigger": "Job process tree"
+        },
+        {
+          "description": "Confirms, then terminates the selected job process immediately (SIGKILL / TerminateProcess).",
+          "id": "kill-process",
+          "title": "Kill the selected process",
+          "trigger": "Toolbar › Kill"
+        },
+        {
+          "description": "Confirms, then kills the selected process and all descendants (process group / job object for the root).",
+          "id": "kill-tree",
+          "title": "Kill the selected process tree",
+          "trigger": "Toolbar › Kill tree"
+        }
+      ],
+      "title": "Process Monitor"
+    },
+    {
+      "app": "gui_file_manager",
+      "sample_data": "Deterministic directory with sample Documents, Photos, Source code, and Archive folders.",
+      "steps": [
+        {
+          "description": "Initial file manager view of sandboxed workspace root directory.",
+          "id": "browse-root",
+          "title": "Initial Workspace Root",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Navigate into the Documents directory containing proposals, notes, and budgets.",
+          "id": "navigate-documents",
+          "title": "Navigate to Documents",
+          "trigger": "Places › Documents"
+        },
+        {
+          "description": "Filter Documents directory by keyword 'Proposal' to isolate the target PDF.",
+          "id": "filter-documents",
+          "title": "Filter by Keyword",
+          "trigger": "Search input"
+        },
+        {
+          "description": "Select an entry in the file grid to view file details and metadata.",
+          "id": "select-file",
+          "title": "Select File Entry",
+          "trigger": "File Grid click"
+        },
+        {
+          "description": "Navigate to the Photos subfolder containing PNG captures.",
+          "id": "navigate-photos",
+          "title": "Navigate to Photos",
+          "trigger": "Places › Photos"
+        },
+        {
+          "description": "Navigate to the Source subfolder containing Rust and Cargo configuration files.",
+          "id": "navigate-source",
+          "title": "Navigate to Source",
+          "trigger": "Places › Source"
+        },
+        {
+          "description": "Returns from Documents to the workspace root using the Up control.",
+          "id": "navigate-up",
+          "title": "Navigate to parent folder",
+          "trigger": "Toolbar › Up"
+        },
+        {
+          "description": "Rescans the current workspace directory.",
+          "id": "refresh-folder",
+          "title": "Refresh folder contents",
+          "trigger": "Toolbar › Refresh"
+        }
+      ],
+      "title": "File Manager Action Tour"
+    },
+    {
+      "app": "gui_batch_renamer",
+      "sample_data": "Deterministic folder with 9 image, report, and data files for rule-based batch renaming.",
+      "steps": [
+        {
+          "description": "Initial scan of the target folder populated in the file list.",
+          "id": "initial-scan",
+          "title": "Initial Folder Scan",
+          "trigger": "Startup"
+        },
+        {
+          "description": "Specify a custom prefix and preview the computed renamed filename table.",
+          "id": "prefix-rule",
+          "title": "Add Prefix Rule",
+          "trigger": "Prefix input › Preview"
+        },
+        {
+          "description": "Replace 'IMG_' with 'photo_' across all matching files in the preview plan.",
+          "id": "find-replace-rule",
+          "title": "Find and Replace Rule",
+          "trigger": "Find & Replace inputs › Preview"
+        },
+        {
+          "description": "Append 3-digit zero-padded sequential numbers starting from 100.",
+          "id": "numbering-rule",
+          "title": "Sequential Numbering Rule",
+          "trigger": "Numbering inputs › Preview"
+        },
+        {
+          "description": "Reset all rule inputs and invalidate the current preview plan.",
+          "id": "clear-rules",
+          "title": "Clear All Rules",
+          "trigger": "Clear button"
+        }
+      ],
+      "title": "Batch Renamer Action Tour"
+    },
+    {
+      "app": "gui_photo_gallery",
+      "sample_data": "Deterministic collection of 6 landscape and nature photos with metadata and ratings.",
+      "steps": [
+        {
+          "description": "Initial grid view of scanned photo library with thumbnail previews and ratings.",
+          "id": "browse-gallery",
+          "title": "Browse Photo Gallery",
+          "trigger": "Startup"
+        },
+        {
+          "description": "Type search query 'alps' to filter the collection to matching alpine shots.",
+          "id": "search-photos",
+          "title": "Search by Name",
+          "trigger": "Search input"
+        },
+        {
+          "description": "Filter photo grid to show only favorited items.",
+          "id": "filter-favorites",
+          "title": "Filter Favorites",
+          "trigger": "Filter combo › Favorites"
+        },
+        {
+          "description": "Sort photos in descending order of 5-star user rating.",
+          "id": "sort-by-rating",
+          "title": "Sort by Rating",
+          "trigger": "Sort combo › Rating"
+        },
+        {
+          "description": "Select the first photo tile to display image metadata in the inspector pane.",
+          "id": "select-photo",
+          "title": "Select Photo for Inspection",
+          "trigger": "Grid tile select"
+        },
+        {
+          "description": "Enter full-window presentation slideshow mode with timed interval transitions.",
+          "id": "slideshow-mode",
+          "title": "Start Slideshow",
+          "trigger": "Slideshow button"
+        },
+        {
+          "description": "Marks the selected photo as a favorite in the gallery.",
+          "id": "toggle-favorite",
+          "title": "Toggle photo favorite",
+          "trigger": "Favorite button"
+        }
+      ],
+      "title": "Photo Gallery Action Tour"
+    },
+    {
+      "app": "gui_folder_watcher",
+      "sample_data": "Deterministic directory with initial log/config/lock files and debounced change streaming.",
+      "steps": [
+        {
+          "description": "Watch live filesystem events streamed into the activity log.",
+          "id": "initial-watching",
+          "title": "Initial Directory Watch",
+          "trigger": "Startup"
+        },
+        {
+          "description": "Simulate a live file creation in the target directory and observe event log update.",
+          "id": "add-sample-file",
+          "title": "Add Sample File",
+          "trigger": "Add sample file button"
+        },
+        {
+          "description": "Pause event polling stream so incoming file modifications are safely dropped.",
+          "id": "pause-watcher",
+          "title": "Pause Watch Stream",
+          "trigger": "Pause button"
+        },
+        {
+          "description": "Resume background filesystem monitoring stream.",
+          "id": "resume-watcher",
+          "title": "Resume Watch Stream",
+          "trigger": "Resume button"
+        },
+        {
+          "description": "Purge all historical lines from the activity text area.",
+          "id": "clear-log",
+          "title": "Clear Activity Log",
+          "trigger": "Clear button"
+        }
+      ],
+      "title": "Folder Watcher Action Tour"
+    },
+    {
+      "app": "gui_download_manager",
+      "sample_data": "Deterministic downloads directory and completed history with simulated byte/percent progress.",
+      "steps": [
+        {
+          "description": "Initial download manager window awaiting target URL and download trigger.",
+          "id": "idle-state",
+          "title": "Idle State",
+          "trigger": "Startup"
+        },
+        {
+          "description": "Start HTTP transfer stream with percentage progress and byte counter.",
+          "id": "start-download",
+          "title": "Start Download",
+          "trigger": "Download button"
+        },
+        {
+          "description": "Cancel active download, discard partially downloaded .part payload, and enable retry.",
+          "id": "cancel-download",
+          "title": "Cancel Transfer",
+          "trigger": "Cancel button"
+        },
+        {
+          "description": "Resume or retry last failed or cancelled download URL from scratch.",
+          "id": "retry-download",
+          "title": "Retry Download",
+          "trigger": "Retry last button"
+        },
+        {
+          "description": "Select past completed download record from the persisted log.",
+          "id": "history-selection",
+          "title": "Select History Entry",
+          "trigger": "Completed list click"
+        }
+      ],
+      "title": "Download Manager Action Tour"
+    },
+    {
+      "app": "gui_calculator",
+      "sample_data": "Pure-Rust math engine evaluating expressions, arithmetic operations, parentheses precedence, scientific squares, roots, and division by zero.",
+      "steps": [
+        {
+          "description": "Initial keypad and display showing 0 with scientific functions active.",
+          "id": "overview",
+          "title": "Calculator initial state",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Accumulated arithmetic expression displayed in the main display.",
+          "id": "enter-expression",
+          "title": "Enter arithmetic expression",
+          "trigger": "Keypad › 4 2 × 1 5 + 3 0"
+        },
+        {
+          "description": "Evaluates the arithmetic expression 42 × 15 + 30 yielding result 660.",
+          "id": "compute-result",
+          "title": "Evaluate computed expression",
+          "trigger": "Keypad › ＝"
+        },
+        {
+          "description": "Evaluates square root of 144 yielding 12.",
+          "id": "scientific-square-root",
+          "title": "Compute scientific square root",
+          "trigger": "Keypad › 1 4 4 √"
+        },
+        {
+          "description": "Evaluates square of 25 yielding 625.",
+          "id": "scientific-square",
+          "title": "Compute scientific square",
+          "trigger": "Keypad › 2 5 x²"
+        },
+        {
+          "description": "Evaluates illegal division by zero resulting in Error display.",
+          "id": "division-by-zero",
+          "title": "Division by zero error",
+          "trigger": "Keypad › 4 2 ÷ 0 ＝"
+        },
+        {
+          "description": "Clears display and intermediate state returning to 0.",
+          "id": "clear-display",
+          "title": "Clear display",
+          "trigger": "Keypad › Clear"
+        },
+        {
+          "description": "Menu command displays version information in the status line.",
+          "id": "about-menu",
+          "title": "About feedback",
+          "trigger": "Help › About"
+        },
+        {
+          "description": "Hides scientific function keys and updates status.",
+          "id": "standard-mode",
+          "title": "Switch to standard mode",
+          "trigger": "View › Standard"
+        }
+      ],
+      "title": "Calculator"
+    },
+    {
+      "app": "gui_calendar_planner",
+      "sample_data": "Pre-populated schedule with 6 booked appointments across September 15 and September 16, exercising appointment creation, notes editing, selection inspection, date switching, and validation.",
+      "steps": [
+        {
+          "description": "Initial planner view on 2026-09-15 showing 4 scheduled appointments.",
+          "id": "overview",
+          "title": "Booked sample appointments",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Selecting Design Review loads its title and notes into the edit inputs.",
+          "id": "select-appointment",
+          "title": "Inspect appointment details",
+          "trigger": "Appointments list › Row 1"
+        },
+        {
+          "description": "Adds a team dinner appointment to the current date schedule.",
+          "id": "add-appointment",
+          "title": "Book new appointment",
+          "trigger": "Add appointment form › Add or update"
+        },
+        {
+          "description": "Attempting to add an appointment without a title triggers validation feedback.",
+          "id": "validation-error",
+          "title": "Appointment title validation error",
+          "trigger": "Add with empty title"
+        },
+        {
+          "description": "Switches calendar date to 2026-09-16 displaying 2 booked appointments.",
+          "id": "switch-date",
+          "title": "Switch calendar date",
+          "trigger": "Date picker › 2026-09-16"
+        },
+        {
+          "description": "Deletes the selected appointment from the schedule.",
+          "id": "delete-appointment",
+          "title": "Delete selected appointment",
+          "trigger": "Delete selected"
+        },
+        {
+          "description": "Persists schedule appointments to file storage.",
+          "id": "save-planner",
+          "title": "Save appointments to store",
+          "trigger": "Save"
+        }
+      ],
+      "title": "Calendar Planner"
+    },
+    {
+      "app": "gui_preferences",
+      "sample_data": "Customized multi-tab settings document covering general startup, editor typography, and advanced diagnostic options with live bounds validation.",
+      "steps": [
+        {
+          "description": "Initial preferences dialog loaded with customized user settings.",
+          "id": "overview",
+          "title": "Preferences dialog overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Updates theme preference marking document dirty.",
+          "id": "select-theme",
+          "title": "Set application theme",
+          "trigger": "General tab › Theme combo › Light"
+        },
+        {
+          "description": "Toggles update checking behavior.",
+          "id": "toggle-updates",
+          "title": "Toggle automatic update check",
+          "trigger": "General tab › Checkbox"
+        },
+        {
+          "description": "Sets editor font size to 18pt within allowed bounds.",
+          "id": "customize-font",
+          "title": "Customize editor font size",
+          "trigger": "Editor tab › Font spin"
+        },
+        {
+          "description": "Attempting to exceed maximum font size 32 displays validation error message.",
+          "id": "validation-error",
+          "title": "Font size validation error",
+          "trigger": "Editor tab › Font size 40"
+        },
+        {
+          "description": "Expands or collapses diagnostic options container.",
+          "id": "expand-advanced",
+          "title": "Toggle advanced options section",
+          "trigger": "Advanced tab › Toggle button"
+        },
+        {
+          "description": "Saves customized preferences to disk.",
+          "id": "save-preferences",
+          "title": "Save preferences",
+          "trigger": "Actions › Save"
+        },
+        {
+          "description": "Restores factory default preferences.",
+          "id": "reset-defaults",
+          "title": "Reset to default settings",
+          "trigger": "Actions › Reset Defaults"
+        }
+      ],
+      "title": "Preferences"
+    },
+    {
+      "app": "gui_wizard",
+      "sample_data": "Multi-step setup flow walking through user details, subscription plans, credit card billing, review confirmation, and final completion.",
+      "steps": [
+        {
+          "description": "Initial page of the setup wizard collecting user name and email.",
+          "id": "overview",
+          "title": "Wizard step 1: User details",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Attempting forward navigation with an invalid email shows error status.",
+          "id": "validation-error",
+          "title": "Invalid email validation error",
+          "trigger": "Next without valid email"
+        },
+        {
+          "description": "Submits valid user details and advances to the plan selection page.",
+          "id": "fill-details-next",
+          "title": "Wizard step 2: Subscription plan",
+          "trigger": "Fill valid details › Next"
+        },
+        {
+          "description": "Selects paid Team plan and transitions to the payment billing page.",
+          "id": "select-plan-next",
+          "title": "Wizard step 3: Billing details",
+          "trigger": "Select Team plan › Next"
+        },
+        {
+          "description": "Submits card details and advances to the review and confirmation page.",
+          "id": "fill-card-next",
+          "title": "Wizard step 4: Review and confirmation",
+          "trigger": "Enter credit card › Next"
+        },
+        {
+          "description": "Displays validation requiring agreement before completing setup.",
+          "id": "terms-validation",
+          "title": "Terms agreement requirement",
+          "trigger": "Finish without agreeing to terms"
+        },
+        {
+          "description": "Accepts terms and finishes the flow arriving at the Done page.",
+          "id": "complete-wizard",
+          "title": "Wizard step 5: Setup complete",
+          "trigger": "Agree to terms › Finish"
+        },
+        {
+          "description": "Navigates backwards from Plan selection to User details page.",
+          "id": "back-navigation",
+          "title": "Navigate back to previous step",
+          "trigger": "Plan page › Back"
+        }
+      ],
+      "title": "Setup Wizard"
+    },
+    {
+      "app": "gui_controls_lab",
+      "sample_data": "Complete 31-control catalog covering Text, Input, Choice, Data, Layout, Feedback, and Drawing portable native widgets with runtime inspection.",
+      "steps": [
+        {
+          "description": "Initial catalog listing all 31 portable widgets with category filters.",
+          "id": "overview",
+          "title": "Controls catalog overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Filters catalog to show Input controls (TextInput, Slider, DatePicker...).",
+          "id": "filter-category",
+          "title": "Filter by Input category",
+          "trigger": "Category list › Input"
+        },
+        {
+          "description": "Selects Slider displaying its description and inspector properties.",
+          "id": "select-control",
+          "title": "Select control for live inspection",
+          "trigger": "Controls list › Slider"
+        },
+        {
+          "description": "Filters catalog to controls matching the query 'Button'.",
+          "id": "search-catalog",
+          "title": "Search catalog by keyword",
+          "trigger": "Search input › Button"
+        },
+        {
+          "description": "Updates preview control text and logs the property change.",
+          "id": "inspect-text",
+          "title": "Inspect and update control text",
+          "trigger": "Inspector › Text input"
+        },
+        {
+          "description": "Toggles enabled state verifying disabled visual appearance.",
+          "id": "toggle-disabled",
+          "title": "Disable preview control",
+          "trigger": "Inspector › Enabled checkbox"
+        },
+        {
+          "description": "Resets control preview state back to defaults.",
+          "id": "reset-preview",
+          "title": "Reset inspector properties",
+          "trigger": "Inspector › Reset"
+        }
+      ],
+      "title": "Controls Lab"
+    },
+    {
+      "app": "gui_example_browser",
+      "sample_data": "Complete catalog of native GUI examples and widgets with category chips, keyword filter, screenshot gallery previews, and cargo launch commands.",
+      "steps": [
+        {
+          "description": "Initial catalog listing all native apps and demos with category chips.",
+          "id": "overview",
+          "title": "Example catalog overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Filters catalog display strictly to end-to-end applications.",
+          "id": "filter-apps",
+          "title": "Filter to App examples",
+          "trigger": "Category chips › Apps"
+        },
+        {
+          "description": "Filters example catalog locating the Calculator application.",
+          "id": "search-example",
+          "title": "Search for calculator example",
+          "trigger": "Search input › calculator"
+        },
+        {
+          "description": "Loads the Calculator detail card with screenshot preview and description.",
+          "id": "select-detail",
+          "title": "Inspect example details",
+          "trigger": "Examples list › Row 0"
+        },
+        {
+          "description": "Copies cargo run command to clipboard in dry run mode.",
+          "id": "copy-command",
+          "title": "Copy launch command to clipboard",
+          "trigger": "Action buttons › Copy command"
+        },
+        {
+          "description": "Filters catalog to individual widget reference examples.",
+          "id": "filter-widgets",
+          "title": "Filter to Widget demos",
+          "trigger": "Category chips › Widgets"
+        },
+        {
+          "description": "Restores catalog view displaying all examples.",
+          "id": "reset-filter",
+          "title": "Reset filter to All examples",
+          "trigger": "Category chips › All"
+        }
+      ],
+      "title": "Example Browser"
+    },
+    {
+      "app": "gui_socket_chat",
+      "sample_data": "Event-driven duplex TCP echo chat session with multi-message preloaded conversation transcript surviving session disconnection and reconnects.",
+      "steps": [
+        {
+          "description": "Connected chat session with in-process echo server and populated transcript.",
+          "id": "overview",
+          "title": "Active socket chat session",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Composing a message in the input text field.",
+          "id": "type-message",
+          "title": "Compose chat message",
+          "trigger": "Message input › Typing"
+        },
+        {
+          "description": "Sends chat message, updates transcript history, and clears input.",
+          "id": "send-message",
+          "title": "Send chat message",
+          "trigger": "Send button"
+        },
+        {
+          "description": "Terminates TCP session while preserving conversation transcript.",
+          "id": "disconnect-session",
+          "title": "Disconnect chat session",
+          "trigger": "Disconnect button"
+        },
+        {
+          "description": "Restores socket session against the existing shared transcript.",
+          "id": "reconnect-session",
+          "title": "Reconnect chat session",
+          "trigger": "Reconnect button"
+        }
+      ],
+      "title": "Socket Chat"
+    },
+    {
+      "app": "gui_text_editor",
+      "sample_data": "Multi-paragraph technical document covering native-gui architecture and features with frequent occurrences of 'native', 'platform', and 'Rust'.",
+      "steps": [
+        {
+          "description": "The editor window with multi-paragraph sample text loaded, showing character count and ready status.",
+          "id": "overview",
+          "title": "Document overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Finds the first occurrence of 'native' in the document, reporting byte offset and match 1 of 4.",
+          "id": "find-first",
+          "title": "Find first match",
+          "trigger": "Edit › Find…"
+        },
+        {
+          "description": "Advances the find cursor to the second occurrence of 'native' (match 2 of 4).",
+          "id": "find-next",
+          "title": "Find next match",
+          "trigger": "Edit › Find Next"
+        },
+        {
+          "description": "Replaces all occurrences of 'native' with 'NATIVE-GUI', updating dirty state and text area.",
+          "id": "replace-all",
+          "title": "Replace all occurrences",
+          "trigger": "Edit › Replace All"
+        },
+        {
+          "description": "Undoes the batch replacement, reverting the document text to its original content.",
+          "id": "undo-replace",
+          "title": "Undo replacement",
+          "trigger": "Edit › Undo"
+        },
+        {
+          "description": "Opens the Open Recent prompt dialog showing the MRU document list.",
+          "id": "open-recent-dialog",
+          "title": "Open Recent dialog",
+          "trigger": "File › Open Recent…"
+        }
+      ],
+      "title": "Text Editor"
+    },
+    {
+      "app": "gui_markdown_editor",
+      "sample_data": "Rich markdown document with level 1-3 headings, bold, italic, code, task list, table, and quote.",
+      "steps": [
+        {
+          "description": "Markdown Editor opened with rich formatted markdown text, showing word count and styled headings/lists.",
+          "id": "overview",
+          "title": "Markdown document overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Toggles between Light and Dark themes, updating rich text runs with theme styling.",
+          "id": "toggle-theme",
+          "title": "Toggle theme",
+          "trigger": "View › Toggle Theme"
+        },
+        {
+          "description": "Inserts a 3x3 markdown table template, recomputing text spans and word count.",
+          "id": "insert-table",
+          "title": "Insert table",
+          "trigger": "Insert › Table (3x3)"
+        },
+        {
+          "description": "Appends a horizontal divider rule to the document.",
+          "id": "insert-rule",
+          "title": "Insert horizontal rule",
+          "trigger": "Insert › Horizontal Rule"
+        },
+        {
+          "description": "Toggles word wrapping in the editor view.",
+          "id": "word-wrap",
+          "title": "Toggle word wrap",
+          "trigger": "View › Word Wrap"
+        },
+        {
+          "description": "Shows product version and summary in the status bar.",
+          "id": "about",
+          "title": "About dialog",
+          "trigger": "Help › About Markdown Editor"
+        }
+      ],
+      "title": "Markdown Editor"
+    },
+    {
+      "app": "gui_wysiwyg_editor",
+      "sample_data": "Pre-built dialog form design document with absolute coordinates: window frame, form container, text input fields, and action buttons.",
+      "steps": [
+        {
+          "description": "The visual designer opened with a populated dialog form template, showing container and form controls in the canvas and tree.",
+          "id": "overview",
+          "title": "Design document overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Selects a node from the document tree; property inspector updates with the node kind and id.",
+          "id": "select-node",
+          "title": "Select node in widget tree",
+          "trigger": "Tree selection click"
+        },
+        {
+          "description": "Arms the Button widget kind in the palette and clicks the canvas to place it at absolute coordinates.",
+          "id": "place-widget",
+          "title": "Place widget from palette",
+          "trigger": "Palette click + Canvas click"
+        },
+        {
+          "description": "Undoes the last action, restoring the document canvas and tree hierarchy.",
+          "id": "undo-placement",
+          "title": "Undo placement",
+          "trigger": "Edit › Undo"
+        },
+        {
+          "description": "Loads the calculator keypad template into a new tab.",
+          "id": "load-template",
+          "title": "Load template",
+          "trigger": "File › Templates › Calculator grid"
+        },
+        {
+          "description": "Cycles through the in-app design walkthrough steps in the status line.",
+          "id": "tutorial-tip",
+          "title": "View tutorial tip",
+          "trigger": "View › Tutorial Tip"
+        }
+      ],
+      "title": "WYSIWYG Visual Designer"
+    },
+    {
+      "app": "gui_drawing_board",
+      "sample_data": "800×600 canvas initialized with pre-drawn landscape illustration (sky, grass, house, sun, trees).",
+      "steps": [
+        {
+          "description": "Paint opened with the pre-drawn landscape illustration on an 800×600 canvas.",
+          "id": "overview",
+          "title": "Canvas overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Selects the freehand brush tool from the toolbar.",
+          "id": "select-brush",
+          "title": "Select brush tool",
+          "trigger": "Toolbar › Brush tool"
+        },
+        {
+          "description": "Selects a color from the 16-color palette row.",
+          "id": "select-color",
+          "title": "Select color swatch",
+          "trigger": "Palette › Color swatch"
+        },
+        {
+          "description": "Applies a brush stroke across canvas coordinates.",
+          "id": "draw-stroke",
+          "title": "Draw stroke",
+          "trigger": "Canvas drag"
+        },
+        {
+          "description": "Undoes the last stroke from history.",
+          "id": "undo-stroke",
+          "title": "Undo stroke",
+          "trigger": "Edit › Undo"
+        },
+        {
+          "description": "Opens the modal Save As prompt with filename input.",
+          "id": "save-as-dialog",
+          "title": "Save As dialog",
+          "trigger": "File › Save As…"
+        },
+        {
+          "description": "Displays product and canvas dimensions in the status bar.",
+          "id": "about",
+          "title": "About dialog",
+          "trigger": "Help › About Paint"
+        }
+      ],
+      "title": "Drawing Board"
+    },
+    {
+      "app": "gui_todo_board",
+      "sample_data": "Populated sprint board with 8 tasks across To Do, In Progress, and Done with progress percentage.",
+      "steps": [
+        {
+          "description": "The Kanban board opens with 8 populated tasks across columns and progress indicator.",
+          "id": "overview",
+          "title": "Board overview",
+          "trigger": "Launch"
+        },
+        {
+          "description": "Adds a new task to the To Do column.",
+          "id": "add-task",
+          "title": "Add task",
+          "trigger": "Type task + Click Add Task"
+        },
+        {
+          "description": "Moves a selected task from To Do to In Progress.",
+          "id": "move-task-forward",
+          "title": "Move task to In Progress",
+          "trigger": "Select card in To Do › Click →"
+        },
+        {
+          "description": "Moves a task from In Progress to Done.",
+          "id": "move-task-to-done",
+          "title": "Move task to Done",
+          "trigger": "Select card in In Progress › Click →"
+        },
+        {
+          "description": "Deletes a task from the board.",
+          "id": "delete-task",
+          "title": "Delete task",
+          "trigger": "Select card › Click ×"
+        },
+        {
+          "description": "Removes all completed cards from the Done column.",
+          "id": "clear-done",
+          "title": "Clear completed tasks",
+          "trigger": "Click Clear Done"
+        }
+      ],
+      "title": "Task Board"
     }
   ],
   "generated_by": "apps/native-gui-examples/tests/showcase_tours.rs",

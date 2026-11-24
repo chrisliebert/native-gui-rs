@@ -1,0 +1,114 @@
+# File Manager Action Tour — Action Showcase
+
+> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
+
+Example: [`gui_file_manager`](../../apps/native-gui-examples/examples/gui_file_manager.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_file_manager`.
+
+**Sample data.** Deterministic directory with sample Documents, Photos, Source code, and Archive folders.
+
+## Actions
+
+- [Initial Workspace Root](#browse-root) — *Launch*
+- [Navigate to Documents](#navigate-documents) — *Places › Documents*
+- [Filter by Keyword](#filter-documents) — *Search input*
+- [Select File Entry](#select-file) — *File Grid click*
+- [Navigate to Photos](#navigate-photos) — *Places › Photos*
+- [Navigate to Source](#navigate-source) — *Places › Source*
+- [Navigate to parent folder](#navigate-up) — *Toolbar › Up*
+- [Refresh folder contents](#refresh-folder) — *Toolbar › Refresh*
+
+<a id="browse-root"></a>
+
+## Initial Workspace Root
+
+**Trigger:** Launch · **Step id:** `browse-root`
+
+Initial file manager view of sandboxed workspace root directory.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="navigate-documents"></a>
+
+## Navigate to Documents
+
+**Trigger:** Places › Documents · **Step id:** `navigate-documents`
+
+Navigate into the Documents directory containing proposals, notes, and budgets.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="filter-documents"></a>
+
+## Filter by Keyword
+
+**Trigger:** Search input · **Step id:** `filter-documents`
+
+Filter Documents directory by keyword 'Proposal' to isolate the target PDF.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="select-file"></a>
+
+## Select File Entry
+
+**Trigger:** File Grid click · **Step id:** `select-file`
+
+Select an entry in the file grid to view file details and metadata.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="navigate-photos"></a>
+
+## Navigate to Photos
+
+**Trigger:** Places › Photos · **Step id:** `navigate-photos`
+
+Navigate to the Photos subfolder containing PNG captures.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="navigate-source"></a>
+
+## Navigate to Source
+
+**Trigger:** Places › Source · **Step id:** `navigate-source`
+
+Navigate to the Source subfolder containing Rust and Cargo configuration files.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="navigate-up"></a>
+
+## Navigate to parent folder
+
+**Trigger:** Toolbar › Up · **Step id:** `navigate-up`
+
+Returns from Documents to the workspace root using the Up control.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+
+<a id="refresh-folder"></a>
+
+## Refresh folder contents
+
+**Trigger:** Toolbar › Refresh · **Step id:** `refresh-folder`
+
+Rescans the current workspace directory.
+
+| Windows | macOS | Linux |
+|---|---|---|
+| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

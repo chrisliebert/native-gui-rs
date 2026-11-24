@@ -9,7 +9,7 @@
 
 #![allow(dead_code)]
 
-use crate::showcase::{Expect, Input, Step, Tour};
+use crate::showcase::{Exclusion, Expect, Input, Step, Tour};
 
 #[path = "text_editor_core.rs"]
 pub mod text_editor_core;
@@ -45,6 +45,13 @@ use native_gui::{
     Backend, CanvasSurface, Color, ColorDialogData, ContainerDirection, GuiResult, IconRole,
     MenuId, MenuItemId, Rgba, Ui, UiEvent, WidgetId, WidgetKind,
 };
+
+fn action_exclusions(labels: &[&'static str], reason: &'static str) -> Vec<Exclusion> {
+    labels
+        .iter()
+        .map(|label| Exclusion { label, reason })
+        .collect()
+}
 
 // ===========================================================================
 // Sample Document Fixtures
@@ -727,7 +734,29 @@ pub fn text_editor_tour() -> Tour<TextEditorApp> {
                 }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: action_exclusions(
+            &[
+                "Clear List",
+                "Close",
+                "Open",
+                "Remove",
+                "Replace",
+                "Save",
+                "Open File...",
+                "Save As...",
+                "Copy",
+                "Exit",
+                "Find Next",
+                "New",
+                "Open",
+                "Paste",
+                "Redo",
+                "Replace All",
+                "Save As...",
+                "Save",
+            ],
+            "The showcase focuses on search, replacement, undo, and recents; file, clipboard, and dialog controls are covered by editor tests.",
+        ),
         twins: Vec::new(),
     }
 }
@@ -832,7 +861,63 @@ pub fn markdown_editor_tour() -> Tour<markdown_editor::MarkdownEditor> {
                 }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: action_exclusions(
+            &[
+                "Close",
+                "Go",
+                "Next",
+                "Previous",
+                "Replace All",
+                "Replace",
+                "Open document",
+                "Save document as…",
+                "Actual Size",
+                "Autosave: On",
+                "Bold",
+                "Copy as HTML",
+                "Copy",
+                "Cut",
+                "Exit",
+                "Export HTML...",
+                "Find Next",
+                "Find Previous",
+                "Find...",
+                "Follow System Theme",
+                "Go to Line...",
+                "Heading 1",
+                "Heading 2",
+                "Heading 3",
+                "Image...",
+                "Indent List Item",
+                "Inline Code",
+                "Italic",
+                "Link...",
+                "New",
+                "Open...",
+                "Outdent List Item",
+                "Outline",
+                "Paste Image",
+                "Paste",
+                "Print...",
+                "Redo",
+                "Replace...",
+                "Save As...",
+                "Save",
+                "Select All",
+                "Spell Check",
+                "Strikethrough",
+                "Table: Column Left",
+                "Table: Column Right",
+                "Table: Delete Column",
+                "Table: Delete Row",
+                "Table: Row Above",
+                "Table: Row Below",
+                "Undo",
+                "Zoom In",
+                "Zoom Out",
+            ],
+            "The tour exercises theme, insertion, wrapping, and help; the remaining editing and file commands are covered by Markdown editor tests.",
+        ),
         twins: Vec::new(),
     }
 }
@@ -1246,7 +1331,24 @@ pub fn wysiwyg_tour() -> Tour<WysiwygApp> {
                 }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: action_exclusions(
+            &[
+                "Apply Text",
+                "Toggle Checked",
+                "Close Tab",
+                "Data-heavy table",
+                "Dialog form",
+                "List-detail",
+                "Multi-pane layout",
+                "New Tab",
+                "Open",
+                "Preview",
+                "Redo",
+                "Save",
+                "Settings page",
+            ],
+            "The tour focuses on the seeded dialog form, placement, undo, and tutorial; other templates and inspector actions are covered by designer tests.",
+        ),
         twins: Vec::new(),
     }
 }
@@ -1368,11 +1470,11 @@ impl PaintApp {
         let color_picker = ui.create(WidgetKind::ColorDialog, Some("More colors…"))?;
         ui.set_size(color_picker, 120, 26)?;
         ui.set_min_size(color_picker, 120, 26)?;
-        ui.set_color_dialog_data(
+        ui.set_color_dialog_data(color_picker, ColorDialogData::new(Rgba::rgb(0, 0, 0)))?;
+        let _ = ui.set_tooltip(
             color_picker,
-            ColorDialogData::new(Rgba::rgb(0, 0, 0)),
-        )?;
-        let _ = ui.set_tooltip(color_picker, "Choose any primary color with the native color picker");
+            "Choose any primary color with the native color picker",
+        );
         ui.attach(palette_row, color_picker)?;
 
         // Canvas
@@ -1494,7 +1596,10 @@ impl PaintApp {
                 );
                 let _ = ui.set_text(
                     self.status,
-                    &format!("Color selected: #{:02X}{:02X}{:02X}", color.r, color.g, color.b),
+                    &format!(
+                        "Color selected: #{:02X}{:02X}{:02X}",
+                        color.r, color.g, color.b
+                    ),
                 );
             }
             UiEvent::ValueChanged { widget_id, value } => {
@@ -1642,7 +1747,27 @@ pub fn drawing_board_tour() -> Tour<DrawingBoardApp> {
                 }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: action_exclusions(
+            &[
+                "Cancel",
+                "Save",
+                "⌫",
+                "╱",
+                "▭",
+                "▽",
+                "◯",
+                "⚗",
+                "⬚",
+                "𝐓",
+                "Open Image",
+                "Clear",
+                "Exit",
+                "New",
+                "Open Image…",
+                "Redo",
+            ],
+            "The tour covers the brush, color palette, undo, and save prompt; other tools, document resets, and file selection are covered by paint tests.",
+        ),
         twins: Vec::new(),
     }
 }
@@ -1816,7 +1941,10 @@ pub fn todo_board_tour() -> Tour<TodoBoardApp> {
                 }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: action_exclusions(
+            &["", "Clear Done", "New Task", "Quit"],
+            "Repeated card controls share one move/delete action; the menu commands duplicate covered buttons, while Quit exits the app.",
+        ),
         twins: Vec::new(),
     }
 }
