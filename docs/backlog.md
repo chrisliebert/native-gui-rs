@@ -10098,3 +10098,27 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - Test suites: `cargo test -p native-gui-examples --example mock_sqlite_explorer` (26 passed), `cargo test -p native-gui-examples --example mock_log_viewer` (11 passed), `cargo test -p native-gui-examples --test showcase_tours` (534 passed).
   - Git diff check: `git diff --check` passed clean (0 whitespace/formatting issues).
 - **Final Stop Reason:** **Complete Host Drain & Quiescence**. All open backlog rows (B-1665, B-1669, B-1670, B-1671, B-1672, B-1673, B-1674, B-1675, B-1676, B-1677) have been verified closed. Zero open or claimed rows remain in `docs/backlog.md`. All active lanes have concluded and quiesced.
+
+## Concurrent workstream dispatch (2026-11-24, Wave 220) — macOS Screenshot Recollection, Quality Audit & Host Quiescence
+
+- **Mode:** rolling dispatch per `dispatch-wave` SKILL (concurrency ceiling N=5).
+- **Host:** macOS Apple Silicon (`aarch64-apple-darwin`, macOS 15+, AppKit, Python 3, cargo/rustc). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and Working Tree:** `python scripts/check_backlog.py` passed with 44 rows checked, 0 issues, 0 warnings; `git status` reports working tree clean.
+- **Backlog Audit & Host Dispatchability:**
+  - Audited live backlog table in `docs/backlog.md`: 44 rows checked, 44 done, 0 open, 0 claimed.
+  - Audited backlog archive (`docs/archive/backlog-archive.md`): 1528 rows (1513 done, 15 legitimately gated behind external hardware/adopter criteria).
+  - Open host-dispatchable items remaining: $\mathcal{D}_{\text{macOS}} = \emptyset$ (empty set).
+- **Screenshot Inspection & Regression Audit Execution:**
+  - Executed native macOS screenshot inspection and recollection pipeline (`python3 scripts/inspect_screenshots.py --discard-unchanged`).
+  - Pre-built example binaries with `--features cocoa-backend` and recaptured all 74 native Cocoa examples.
+  - Automatically reverted 64 bit-for-bit identical frames against git `HEAD` via client-area normalization (filtering 64px Retina titlebars and caret noise).
+  - Retained 47 genuine updated frames reflecting recent Cocoa improvements (button icon scaling and SF Symbols in `gui_folder_watcher`, dynamic Metal 3D orientation pose in `gui_gpu_paint` and `gui_widget_metal_canvas`, date picker formatting, theme backgrounds, and container sizing).
+  - Regression audit result: 0 visual defects (`BLANK_CONTAINER_REGRESSION`: 0, `UNRENDERED_PLACEHOLDER_BLOCK`: 0, `FROZEN_SHOWCASE_STEPS`: 0, `CONTAINER_CONTENT_COLLAPSE`: 0).
+- **Completed Quality Gates:**
+  - Backlog hygiene: `python scripts/check_backlog.py` passed with 44 rows checked, 0 issues, 0 warnings.
+  - Gallery verification: `python scripts/update_screenshot_gallery.py --verify` passed with 100% valid frames.
+  - Visual glitch audit: `python3 scripts/audit_visual_glitches.py --lane macos` passed (0 visual layout glitches detected across 111 captures).
+  - Full repo hygiene: `python3 scripts/check_all.py` passed (27/27 checks passed).
+  - Test suites: `cargo test -p native-gui-cocoa` (80 passed), `cargo test -p native-gui-examples --test showcase_tours` (537 passed, 0 failed, 1 ignored).
+  - Git diff check: `git diff --check` passed clean (0 whitespace/formatting issues).
+- **Final Stop Reason:** **Complete Host Drain & Quiescence**. All host-dispatchable work verified complete; 0 open rows remain in active backlog.
