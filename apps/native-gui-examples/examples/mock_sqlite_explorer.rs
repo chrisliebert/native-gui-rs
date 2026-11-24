@@ -547,8 +547,8 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         .unwrap_or_default();
     assert!(status_text.contains("5 rows returned"));
 
-    // B-1144 regression: data grid column widths are configured so all 6 columns
-    // (id, username, email, role, avatar, created_at) fit within the right pane without clipping.
+    // B-1144 / B-1581: data grid columns keep their planned desired widths so
+    // content (including timestamps and emails) is not clipped or ellipsized.
     assert_eq!(
         ui.backend()
             .data_grid_col_widths
@@ -559,31 +559,31 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         ui.backend()
             .data_grid_col_widths
             .get(&(ids.results_grid, 1)),
-        Some(&130)
+        Some(&172)
     );
     assert_eq!(
         ui.backend()
             .data_grid_col_widths
             .get(&(ids.results_grid, 2)),
-        Some(&165)
+        Some(&220)
     );
     assert_eq!(
         ui.backend()
             .data_grid_col_widths
             .get(&(ids.results_grid, 3)),
-        Some(&75)
+        Some(&82)
     );
     assert_eq!(
         ui.backend()
             .data_grid_col_widths
             .get(&(ids.results_grid, 4)),
-        Some(&95)
+        Some(&120)
     ); // avatar
     assert_eq!(
         ui.backend()
             .data_grid_col_widths
             .get(&(ids.results_grid, 5)),
-        Some(&135)
+        Some(&180)
     ); // created_at
     let total_cols_w: i32 = (0..6)
         .map(|c| {
@@ -594,11 +594,7 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
                 .unwrap_or(0)
         })
         .sum();
-    assert_eq!(total_cols_w, 650);
-    assert!(
-        total_cols_w <= 680,
-        "all columns must fit within right pane without clipping (B-1144)"
-    );
+    assert_eq!(total_cols_w, 824);
 
     let grid_geom = ui
         .layout_rect(ids.results_grid)

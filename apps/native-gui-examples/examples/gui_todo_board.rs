@@ -33,6 +33,27 @@ mod todo_board;
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_editors.rs"]
+mod showcase_editors;
+
 use native_gui::app::{App, AppFlow};
 use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId};
 use std::path::PathBuf;
@@ -192,6 +213,18 @@ impl<B: Backend> App<B> for TodoBoardApp {
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() -> GuiResult<()> {
+    let tour = showcase_editors::todo_board_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return Ok(());
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        return platform_backend::run_app(
+            "NativeGuiRsTodoBoard",
+            "Task Board — Native GUI",
+            showcase::Showcased::from_env(showcase_editors::TodoBoardApp::new(), tour),
+        );
+    }
     platform_backend::run_app(
         "NativeGuiRsTodoBoard",
         "Task Board — Native GUI",

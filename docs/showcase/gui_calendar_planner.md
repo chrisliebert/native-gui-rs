@@ -26,7 +26,7 @@ Initial planner view on 2026-09-15 showing 4 scheduled appointments.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/overview.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/overview.png" width="480" alt="Calendar Planner: Booked sample appointments (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-appointment"></a>
 
@@ -38,7 +38,7 @@ Selecting Design Review loads its title and notes into the edit inputs.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/select-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/select-appointment.png" width="480" alt="Calendar Planner: Inspect appointment details (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="add-appointment"></a>
 
@@ -50,7 +50,7 @@ Adds a team dinner appointment to the current date schedule.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/add-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/add-appointment.png" width="480" alt="Calendar Planner: Book new appointment (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="validation-error"></a>
 
@@ -62,7 +62,7 @@ Attempting to add an appointment without a title triggers validation feedback.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/validation-error.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/validation-error.png" width="480" alt="Calendar Planner: Appointment title validation error (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="switch-date"></a>
 
@@ -74,7 +74,7 @@ Switches calendar date to 2026-09-16 displaying 2 booked appointments.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/switch-date.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/switch-date.png" width="480" alt="Calendar Planner: Switch calendar date (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="delete-appointment"></a>
 
@@ -86,7 +86,7 @@ Deletes the selected appointment from the schedule.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/delete-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/delete-appointment.png" width="480" alt="Calendar Planner: Delete selected appointment (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="save-planner"></a>
 
@@ -98,4 +98,4 @@ Persists schedule appointments to file storage.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/save-planner.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/save-planner.png" width="480" alt="Calendar Planner: Save appointments to store (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

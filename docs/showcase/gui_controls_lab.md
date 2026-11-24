@@ -26,7 +26,7 @@ Initial catalog listing all 31 portable widgets with category filters.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/overview.png"><img src="../screenshots/windows/showcase/gui_controls_lab/overview.png" width="480" alt="Controls Lab: Controls catalog overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="filter-category"></a>
 
@@ -38,7 +38,7 @@ Filters catalog to show Input controls (TextInput, Slider, DatePicker...).
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/filter-category.png"><img src="../screenshots/windows/showcase/gui_controls_lab/filter-category.png" width="480" alt="Controls Lab: Filter by Input category (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-control"></a>
 
@@ -50,7 +50,7 @@ Selects Slider displaying its description and inspector properties.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/select-control.png"><img src="../screenshots/windows/showcase/gui_controls_lab/select-control.png" width="480" alt="Controls Lab: Select control for live inspection (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="search-catalog"></a>
 
@@ -62,7 +62,7 @@ Filters catalog to controls matching the query 'Button'.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/search-catalog.png"><img src="../screenshots/windows/showcase/gui_controls_lab/search-catalog.png" width="480" alt="Controls Lab: Search catalog by keyword (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="inspect-text"></a>
 
@@ -74,7 +74,7 @@ Updates preview control text and logs the property change.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/inspect-text.png"><img src="../screenshots/windows/showcase/gui_controls_lab/inspect-text.png" width="480" alt="Controls Lab: Inspect and update control text (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="toggle-disabled"></a>
 
@@ -86,7 +86,7 @@ Toggles enabled state verifying disabled visual appearance.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/toggle-disabled.png"><img src="../screenshots/windows/showcase/gui_controls_lab/toggle-disabled.png" width="480" alt="Controls Lab: Disable preview control (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="reset-preview"></a>
 
@@ -98,4 +98,4 @@ Resets control preview state back to defaults.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/reset-preview.png"><img src="../screenshots/windows/showcase/gui_controls_lab/reset-preview.png" width="480" alt="Controls Lab: Reset inspector properties (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

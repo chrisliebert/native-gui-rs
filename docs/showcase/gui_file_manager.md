@@ -27,7 +27,7 @@ Initial file manager view of sandboxed workspace root directory.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/browse-root.png"><img src="../screenshots/windows/showcase/gui_file_manager/browse-root.png" width="480" alt="File Manager Action Tour: Initial Workspace Root (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="navigate-documents"></a>
 
@@ -39,7 +39,7 @@ Navigate into the Documents directory containing proposals, notes, and budgets.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/navigate-documents.png"><img src="../screenshots/windows/showcase/gui_file_manager/navigate-documents.png" width="480" alt="File Manager Action Tour: Navigate to Documents (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="filter-documents"></a>
 
@@ -51,7 +51,7 @@ Filter Documents directory by keyword 'Proposal' to isolate the target PDF.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/filter-documents.png"><img src="../screenshots/windows/showcase/gui_file_manager/filter-documents.png" width="480" alt="File Manager Action Tour: Filter by Keyword (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-file"></a>
 
@@ -63,7 +63,7 @@ Select an entry in the file grid to view file details and metadata.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/select-file.png"><img src="../screenshots/windows/showcase/gui_file_manager/select-file.png" width="480" alt="File Manager Action Tour: Select File Entry (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="navigate-photos"></a>
 
@@ -75,7 +75,7 @@ Navigate to the Photos subfolder containing PNG captures.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/navigate-photos.png"><img src="../screenshots/windows/showcase/gui_file_manager/navigate-photos.png" width="480" alt="File Manager Action Tour: Navigate to Photos (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="navigate-source"></a>
 
@@ -87,7 +87,7 @@ Navigate to the Source subfolder containing Rust and Cargo configuration files.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/navigate-source.png"><img src="../screenshots/windows/showcase/gui_file_manager/navigate-source.png" width="480" alt="File Manager Action Tour: Navigate to Source (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="navigate-up"></a>
 
@@ -99,7 +99,7 @@ Returns from Documents to the workspace root using the Up control.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/navigate-up.png"><img src="../screenshots/windows/showcase/gui_file_manager/navigate-up.png" width="480" alt="File Manager Action Tour: Navigate to parent folder (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="refresh-folder"></a>
 
@@ -111,4 +111,4 @@ Rescans the current workspace directory.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_file_manager/refresh-folder.png"><img src="../screenshots/windows/showcase/gui_file_manager/refresh-folder.png" width="480" alt="File Manager Action Tour: Refresh folder contents (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

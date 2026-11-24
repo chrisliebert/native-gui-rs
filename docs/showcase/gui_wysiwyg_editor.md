@@ -25,7 +25,7 @@ The visual designer opened with a populated dialog form template, showing contai
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wysiwyg_editor/overview.png"><img src="../screenshots/windows/showcase/gui_wysiwyg_editor/overview.png" width="480" alt="WYSIWYG Visual Designer: Design document overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-node"></a>
 
@@ -37,7 +37,7 @@ Selects a node from the document tree; property inspector updates with the node 
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wysiwyg_editor/select-node.png"><img src="../screenshots/windows/showcase/gui_wysiwyg_editor/select-node.png" width="480" alt="WYSIWYG Visual Designer: Select node in widget tree (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="place-widget"></a>
 
@@ -49,7 +49,7 @@ Arms the Button widget kind in the palette and clicks the canvas to place it at 
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wysiwyg_editor/place-widget.png"><img src="../screenshots/windows/showcase/gui_wysiwyg_editor/place-widget.png" width="480" alt="WYSIWYG Visual Designer: Place widget from palette (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="undo-placement"></a>
 
@@ -61,7 +61,7 @@ Undoes the last action, restoring the document canvas and tree hierarchy.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wysiwyg_editor/undo-placement.png"><img src="../screenshots/windows/showcase/gui_wysiwyg_editor/undo-placement.png" width="480" alt="WYSIWYG Visual Designer: Undo placement (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="load-template"></a>
 
@@ -73,7 +73,7 @@ Loads the calculator keypad template into a new tab.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wysiwyg_editor/load-template.png"><img src="../screenshots/windows/showcase/gui_wysiwyg_editor/load-template.png" width="480" alt="WYSIWYG Visual Designer: Load template (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="tutorial-tip"></a>
 
@@ -85,4 +85,4 @@ Cycles through the in-app design walkthrough steps in the status line.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wysiwyg_editor/tutorial-tip.png"><img src="../screenshots/windows/showcase/gui_wysiwyg_editor/tutorial-tip.png" width="480" alt="WYSIWYG Visual Designer: View tutorial tip (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

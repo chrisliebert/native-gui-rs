@@ -43,7 +43,7 @@ use std::rc::Rc;
 ))]
 use native_gui::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color, ColorDialogData, ContainerDirection,
-    FileChooserMode, IconRole, Rgba, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent,
+    FileChooserMode, IconRole, MenuItemId, Rgba, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent,
     WidgetId, WidgetKind,
 };
 
@@ -117,7 +117,107 @@ mod design_export;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_editors.rs"]
+mod showcase_editors;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn showcase_wysiwyg_app() -> showcase_editors::WysiwygApp {
+    showcase_editors::WysiwygApp {
+        workspace: native_gui_builder::wysiwyg::workspace::Workspace::new(
+            native_gui_builder::wysiwyg::workspace::RecentDesigns::load(std::path::PathBuf::new()),
+        ),
+        window: WidgetId(0),
+        toolbar: WidgetId(0),
+        tab_strip: WidgetId(0),
+        palette: WidgetId(0),
+        tree_list: WidgetId(0),
+        recents_list: WidgetId(0),
+        canvas: WidgetId(0),
+        inspector: WidgetId(0),
+        inspector_input: WidgetId(0),
+        inspector_apply: WidgetId(0),
+        inspector_toggle: WidgetId(0),
+        status: WidgetId(0),
+        mi_undo: MenuItemId(0),
+        mi_redo: MenuItemId(0),
+        mi_new: MenuItemId(0),
+        mi_open: MenuItemId(0),
+        mi_save: MenuItemId(0),
+        mi_close_tab: MenuItemId(0),
+        mi_preview: MenuItemId(0),
+        mi_tutorial: MenuItemId(0),
+        template_items: Vec::new(),
+        tab_pages: Vec::new(),
+        armed_kind: None,
+        tutorial_step: 0,
+        localizer: native_gui_builder::wysiwyg::strings::localizer(),
+        should_exit: false,
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+impl<B: native_gui::Backend> native_gui::app::App<B> for showcase_editors::WysiwygApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> native_gui::GuiResult<WidgetId> {
+        let built = Self::build(ui, Some(showcase_editors::sample_wysiwyg_document()))?;
+        *self = built;
+        Ok(self.window)
+    }
+
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> native_gui::GuiResult<native_gui::app::AppFlow> {
+        self.handle_event(ui, event)?;
+        if self.should_exit {
+            Ok(native_gui::app::AppFlow::Exit)
+        } else {
+            Ok(native_gui::app::AppFlow::Continue)
+        }
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() {
+    let tour = showcase_editors::wysiwyg_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return;
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        let _ = platform_backend::run_app(
+            "NativeGuiRsWysiwyg",
+            "WYSIWYG Visual Designer",
+            showcase::Showcased::from_env(showcase_wysiwyg_app(), tour),
+        );
+        return;
+    }
+
     use native_gui::i18n::{Locale, Localizer};
     use native_gui_builder::wysiwyg::commands::{PropField, PropValue};
     use native_gui_builder::wysiwyg::document::Rgb;

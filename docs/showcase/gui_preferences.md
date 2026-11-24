@@ -27,7 +27,7 @@ Initial preferences dialog loaded with customized user settings.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/overview.png"><img src="../screenshots/windows/showcase/gui_preferences/overview.png" width="480" alt="Preferences: Preferences dialog overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-theme"></a>
 
@@ -39,7 +39,7 @@ Updates theme preference marking document dirty.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/select-theme.png"><img src="../screenshots/windows/showcase/gui_preferences/select-theme.png" width="480" alt="Preferences: Set application theme (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="toggle-updates"></a>
 
@@ -51,7 +51,7 @@ Toggles update checking behavior.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/toggle-updates.png"><img src="../screenshots/windows/showcase/gui_preferences/toggle-updates.png" width="480" alt="Preferences: Toggle automatic update check (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="customize-font"></a>
 
@@ -63,7 +63,7 @@ Sets editor font size to 18pt within allowed bounds.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/customize-font.png"><img src="../screenshots/windows/showcase/gui_preferences/customize-font.png" width="480" alt="Preferences: Customize editor font size (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="validation-error"></a>
 
@@ -75,7 +75,7 @@ Attempting to exceed maximum font size 32 displays validation error message.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/validation-error.png"><img src="../screenshots/windows/showcase/gui_preferences/validation-error.png" width="480" alt="Preferences: Font size validation error (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="expand-advanced"></a>
 
@@ -87,7 +87,7 @@ Expands or collapses diagnostic options container.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/expand-advanced.png"><img src="../screenshots/windows/showcase/gui_preferences/expand-advanced.png" width="480" alt="Preferences: Toggle advanced options section (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="save-preferences"></a>
 
@@ -99,7 +99,7 @@ Saves customized preferences to disk.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/save-preferences.png"><img src="../screenshots/windows/showcase/gui_preferences/save-preferences.png" width="480" alt="Preferences: Save preferences (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="reset-defaults"></a>
 
@@ -111,4 +111,4 @@ Restores factory default preferences.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_preferences/reset-defaults.png"><img src="../screenshots/windows/showcase/gui_preferences/reset-defaults.png" width="480" alt="Preferences: Reset to default settings (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

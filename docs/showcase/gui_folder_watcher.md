@@ -24,7 +24,7 @@ Watch live filesystem events streamed into the activity log.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_folder_watcher/initial-watching.png"><img src="../screenshots/windows/showcase/gui_folder_watcher/initial-watching.png" width="480" alt="Folder Watcher Action Tour: Initial Directory Watch (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="add-sample-file"></a>
 
@@ -36,7 +36,7 @@ Simulate a live file creation in the target directory and observe event log upda
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_folder_watcher/add-sample-file.png"><img src="../screenshots/windows/showcase/gui_folder_watcher/add-sample-file.png" width="480" alt="Folder Watcher Action Tour: Add Sample File (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="pause-watcher"></a>
 
@@ -48,7 +48,7 @@ Pause event polling stream so incoming file modifications are safely dropped.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_folder_watcher/pause-watcher.png"><img src="../screenshots/windows/showcase/gui_folder_watcher/pause-watcher.png" width="480" alt="Folder Watcher Action Tour: Pause Watch Stream (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="resume-watcher"></a>
 
@@ -60,7 +60,7 @@ Resume background filesystem monitoring stream.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_folder_watcher/resume-watcher.png"><img src="../screenshots/windows/showcase/gui_folder_watcher/resume-watcher.png" width="480" alt="Folder Watcher Action Tour: Resume Watch Stream (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="clear-log"></a>
 
@@ -72,4 +72,4 @@ Purge all historical lines from the activity text area.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_folder_watcher/clear-log.png"><img src="../screenshots/windows/showcase/gui_folder_watcher/clear-log.png" width="480" alt="Folder Watcher Action Tour: Clear Activity Log (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

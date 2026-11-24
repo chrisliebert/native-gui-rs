@@ -54,6 +54,86 @@ mod paint_shell_core;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_editors.rs"]
+mod showcase_editors;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn showcase_drawing_board_app() -> showcase_editors::DrawingBoardApp {
+    showcase_editors::PaintApp {
+        doc: showcase_editors::paint_core::PaintDocument::new(1, 1).expect("dummy doc"),
+        window: WidgetId(0),
+        canvas: WidgetId(0),
+        status: WidgetId(0),
+        size_spin: WidgetId(0),
+        tool_buttons: Vec::new(),
+        palette_buttons: Vec::new(),
+        color_picker: WidgetId(0),
+        open_chooser: WidgetId(0),
+        save_as_window: WidgetId(0),
+        save_as_input: WidgetId(0),
+        save_as_save: WidgetId(0),
+        save_as_cancel: WidgetId(0),
+        item_new: MenuItemId(0),
+        item_open: MenuItemId(0),
+        item_save: MenuItemId(0),
+        item_save_as: MenuItemId(0),
+        item_undo: MenuItemId(0),
+        item_redo: MenuItemId(0),
+        item_clear: MenuItemId(0),
+        item_about: MenuItemId(0),
+        item_exit: MenuItemId(0),
+        should_exit: false,
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+impl<B: Backend> native_gui::app::App<B> for showcase_editors::DrawingBoardApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let built = Self::build(ui, showcase_editors::sample_paint_document())?;
+        *self = built;
+        Ok(self.window)
+    }
+
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<native_gui::app::AppFlow> {
+        self.handle_event(ui, event)?;
+        if self.should_exit {
+            Ok(native_gui::app::AppFlow::Exit)
+        } else {
+            Ok(native_gui::app::AppFlow::Continue)
+        }
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 use std::path::Path;
 
 #[cfg(any(
@@ -451,6 +531,20 @@ fn main() {
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn native_main() {
+    let tour = showcase_editors::drawing_board_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return;
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        let _ = platform_backend::run_app(
+            "NativeGuiRsDrawingBoard",
+            "Drawing Board",
+            showcase::Showcased::from_env(showcase_drawing_board_app(), tour),
+        );
+        return;
+    }
+
     let backend = platform_backend::make_backend("NativeGuiRsDrawingBoard")
         .expect("backend should be created");
     let mut ui = Ui::new(backend);

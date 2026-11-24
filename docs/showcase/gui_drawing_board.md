@@ -26,7 +26,7 @@ Paint opened with the pre-drawn landscape illustration on an 800×600 canvas.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/overview.png"><img src="../screenshots/windows/showcase/gui_drawing_board/overview.png" width="480" alt="Drawing Board: Canvas overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-brush"></a>
 
@@ -38,7 +38,7 @@ Selects the freehand brush tool from the toolbar.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/select-brush.png"><img src="../screenshots/windows/showcase/gui_drawing_board/select-brush.png" width="480" alt="Drawing Board: Select brush tool (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-color"></a>
 
@@ -50,7 +50,7 @@ Selects a color from the 16-color palette row.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/select-color.png"><img src="../screenshots/windows/showcase/gui_drawing_board/select-color.png" width="480" alt="Drawing Board: Select color swatch (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="draw-stroke"></a>
 
@@ -62,7 +62,7 @@ Applies a brush stroke across canvas coordinates.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/draw-stroke.png"><img src="../screenshots/windows/showcase/gui_drawing_board/draw-stroke.png" width="480" alt="Drawing Board: Draw stroke (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="undo-stroke"></a>
 
@@ -74,7 +74,7 @@ Undoes the last stroke from history.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/undo-stroke.png"><img src="../screenshots/windows/showcase/gui_drawing_board/undo-stroke.png" width="480" alt="Drawing Board: Undo stroke (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="save-as-dialog"></a>
 
@@ -86,7 +86,7 @@ Opens the modal Save As prompt with filename input.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/save-as-dialog.png"><img src="../screenshots/windows/showcase/gui_drawing_board/save-as-dialog.png" width="480" alt="Drawing Board: Save As dialog (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="about"></a>
 
@@ -98,4 +98,4 @@ Displays product and canvas dimensions in the status bar.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_drawing_board/about.png"><img src="../screenshots/windows/showcase/gui_drawing_board/about.png" width="480" alt="Drawing Board: About dialog (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

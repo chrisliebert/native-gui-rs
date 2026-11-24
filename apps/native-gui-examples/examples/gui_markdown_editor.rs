@@ -36,6 +36,27 @@ mod platform_backend;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_editors.rs"]
+mod showcase_editors;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 use markdown_editor::MarkdownEditor;
 
 #[cfg(any(
@@ -46,6 +67,22 @@ use markdown_editor::MarkdownEditor;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
+    let tour = showcase_editors::markdown_editor_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return;
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        if let Err(e) = platform_backend::run_app(
+            "NativeGuiRsMarkdownEditor",
+            "Markdown Editor",
+            showcase::Showcased::from_env(showcase_editors::markdown_editor::MarkdownEditor::with_sample(), tour),
+        ) {
+            eprintln!("Markdown Editor error: {e}");
+        }
+        return;
+    }
+
     let app = MarkdownEditor::with_sample();
     // `run_app` publishes the TUI/Web capture-ready signal and honours the
     // autoclose budget; the facade's `app::run` selects a backend from
