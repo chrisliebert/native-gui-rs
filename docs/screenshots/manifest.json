@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-23T09:24:35.088006+00:00",
+  "last_updated": "2026-11-24T03:21:22.741432+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -178,7 +178,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_batch_renamer.png",
-          "size_bytes": 289501
+          "size_bytes": 299056
         },
         "linux": {
           "status": "captured",
@@ -212,7 +212,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_calculator.png",
-          "size_bytes": 65394
+          "size_bytes": 72220
         },
         "linux": {
           "status": "captured",
@@ -348,7 +348,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_declarative_demo.png",
-          "size_bytes": 64383
+          "size_bytes": 74455
         },
         "linux": {
           "status": "captured",
@@ -382,7 +382,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_dialog_confirm.png",
-          "size_bytes": 40397
+          "size_bytes": 51186
         },
         "linux": {
           "status": "captured",
@@ -450,7 +450,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_drawing_board.png",
-          "size_bytes": 546489
+          "size_bytes": 560678
         },
         "linux": {
           "status": "captured",
@@ -484,7 +484,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_event_dispatch.png",
-          "size_bytes": 51899
+          "size_bytes": 62508
         },
         "linux": {
           "status": "captured",
@@ -586,7 +586,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_folder_watcher.png",
-          "size_bytes": 88728
+          "size_bytes": 97847
         },
         "linux": {
           "status": "captured",
@@ -654,7 +654,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/demos/gui_gpu_paint.png",
-          "size_bytes": 81019
+          "size_bytes": 92113
         },
         "linux": {
           "status": "captured",
@@ -858,7 +858,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_menu_example.png",
-          "size_bytes": 59801
+          "size_bytes": 58751
         },
         "linux": {
           "status": "captured",
@@ -1334,7 +1334,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_tray_icon.png",
-          "size_bytes": 87470
+          "size_bytes": 100055
         },
         "linux": {
           "status": "captured",
@@ -1368,7 +1368,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_alert_dialog.png",
-          "size_bytes": 39624
+          "size_bytes": 50830
         },
         "linux": {
           "status": "captured",
@@ -1436,7 +1436,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_button.png",
-          "size_bytes": 19974
+          "size_bytes": 30000
         },
         "linux": {
           "status": "captured",
@@ -1538,7 +1538,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_color_dialog.png",
-          "size_bytes": 33902
+          "size_bytes": 44891
         },
         "linux": {
           "status": "captured",
@@ -1606,7 +1606,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_container.png",
-          "size_bytes": 25424
+          "size_bytes": 35985
         },
         "linux": {
           "status": "captured",
@@ -1640,7 +1640,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_container_directions.png",
-          "size_bytes": 44799
+          "size_bytes": 56282
         },
         "linux": {
           "status": "captured",
@@ -1674,7 +1674,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_container_scroll.png",
-          "size_bytes": 79475
+          "size_bytes": 89762
         },
         "linux": {
           "status": "captured",
@@ -1810,7 +1810,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 22888
+          "size_bytes": 34947
         },
         "linux": {
           "status": "captured",
@@ -1844,7 +1844,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 31870
+          "size_bytes": 42773
         },
         "linux": {
           "status": "captured",
@@ -1878,7 +1878,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_group_box.png",
-          "size_bytes": 29178
+          "size_bytes": 39577
         },
         "linux": {
           "status": "captured",
@@ -1912,7 +1912,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_image.png",
-          "size_bytes": 269651
+          "size_bytes": 279502
         },
         "linux": {
           "status": "captured",
@@ -1946,7 +1946,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_label.png",
-          "size_bytes": 20423
+          "size_bytes": 30150
         },
         "linux": {
           "status": "captured",
@@ -1980,7 +1980,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_link_label.png",
-          "size_bytes": 22663
+          "size_bytes": 33183
         },
         "linux": {
           "status": "captured",
@@ -2184,7 +2184,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_separator.png",
-          "size_bytes": 23529
+          "size_bytes": 34193
         },
         "linux": {
           "status": "captured",
@@ -2286,7 +2286,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_split_pane.png",
-          "size_bytes": 35718
+          "size_bytes": 45254
         },
         "linux": {
           "status": "captured",
@@ -2320,7 +2320,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_tabs.png",
-          "size_bytes": 38606
+          "size_bytes": 48784
         },
         "linux": {
           "status": "captured",
@@ -2354,7 +2354,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_text_area.png",
-          "size_bytes": 39741
+          "size_bytes": 50421
         },
         "linux": {
           "status": "captured",
@@ -2490,7 +2490,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_tree_view.png",
-          "size_bytes": 35646
+          "size_bytes": 45886
         },
         "linux": {
           "status": "captured",
@@ -2558,7 +2558,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_window.png",
-          "size_bytes": 51944
+          "size_bytes": 62585
         },
         "linux": {
           "status": "captured",
