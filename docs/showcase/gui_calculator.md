@@ -28,7 +28,7 @@ Initial keypad and display showing 0 with scientific functions active.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/overview.png"><img src="../screenshots/windows/showcase/gui_calculator/overview.png" width="480" alt="Calculator: Calculator initial state (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="enter-expression"></a>
 
@@ -40,7 +40,7 @@ Accumulated arithmetic expression displayed in the main display.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/enter-expression.png"><img src="../screenshots/windows/showcase/gui_calculator/enter-expression.png" width="480" alt="Calculator: Enter arithmetic expression (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="compute-result"></a>
 
@@ -52,7 +52,7 @@ Evaluates the arithmetic expression 42 × 15 + 30 yielding result 660.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/compute-result.png"><img src="../screenshots/windows/showcase/gui_calculator/compute-result.png" width="480" alt="Calculator: Evaluate computed expression (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="scientific-square-root"></a>
 
@@ -64,7 +64,7 @@ Evaluates square root of 144 yielding 12.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/scientific-square-root.png"><img src="../screenshots/windows/showcase/gui_calculator/scientific-square-root.png" width="480" alt="Calculator: Compute scientific square root (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="scientific-square"></a>
 
@@ -76,7 +76,7 @@ Evaluates square of 25 yielding 625.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/scientific-square.png"><img src="../screenshots/windows/showcase/gui_calculator/scientific-square.png" width="480" alt="Calculator: Compute scientific square (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="division-by-zero"></a>
 
@@ -88,7 +88,7 @@ Evaluates illegal division by zero resulting in Error display.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/division-by-zero.png"><img src="../screenshots/windows/showcase/gui_calculator/division-by-zero.png" width="480" alt="Calculator: Division by zero error (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="clear-display"></a>
 
@@ -100,7 +100,7 @@ Clears display and intermediate state returning to 0.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/clear-display.png"><img src="../screenshots/windows/showcase/gui_calculator/clear-display.png" width="480" alt="Calculator: Clear display (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="about-menu"></a>
 
@@ -112,7 +112,7 @@ Menu command displays version information in the status line.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/about-menu.png"><img src="../screenshots/windows/showcase/gui_calculator/about-menu.png" width="480" alt="Calculator: About feedback (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="standard-mode"></a>
 
@@ -124,4 +124,4 @@ Hides scientific function keys and updates status.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calculator/standard-mode.png"><img src="../screenshots/windows/showcase/gui_calculator/standard-mode.png" width="480" alt="Calculator: Switch to standard mode (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

@@ -1,5 +1,8 @@
 //! Native setup wizard: the WXEX-003 example pair's native twin.
 //!
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//!
 //! The whole flow lives in `examples/common/wizard_core.rs`; this file is
 //! composition only — one container per page switched with `Ui::show`/`Ui::hide`,
 //! Back/Next/Cancel buttons, and a status line. There is deliberately no
@@ -30,6 +33,27 @@ mod wizard_core;
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_forms.rs"]
+mod showcase_forms;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
@@ -526,6 +550,18 @@ impl<B: Backend> App<B> for WizardApp {
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() -> GuiResult<()> {
+    let tour = showcase_forms::wizard_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return Ok(());
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        return platform_backend::run_app(
+            "NativeGuiRsWizard",
+            "Setup Wizard",
+            showcase::Showcased::from_env(showcase_forms::ShowcaseWizardApp::new(), tour),
+        );
+    }
     platform_backend::run_app("NativeGuiRsWizard", "Setup Wizard", WizardApp::new())
 }
 

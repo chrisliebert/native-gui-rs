@@ -21,20 +21,20 @@ has no step. Native lanes replay one step per launch (`NATIVE_GUI_SHOWCASE_STEP=
 | [Job Runner Dashboard](gui_job_runner.md) | 12 | 0 / 0 / 12 |
 | [Spreadsheet](gui_spreadsheet.md) | 6 | 0 / 0 / 6 |
 | [Process Monitor](gui_process_monitor.md) | 7 | 0 / 0 / 7 |
-| [File Manager Action Tour](gui_file_manager.md) | 8 | 0 / 0 / 0 |
-| [Batch Renamer Action Tour](gui_batch_renamer.md) | 5 | 0 / 0 / 0 |
-| [Photo Gallery Action Tour](gui_photo_gallery.md) | 7 | 0 / 0 / 0 |
-| [Folder Watcher Action Tour](gui_folder_watcher.md) | 5 | 0 / 0 / 0 |
-| [Download Manager Action Tour](gui_download_manager.md) | 5 | 0 / 0 / 0 |
-| [Calculator](gui_calculator.md) | 9 | 0 / 0 / 0 |
-| [Calendar Planner](gui_calendar_planner.md) | 7 | 0 / 0 / 0 |
-| [Preferences](gui_preferences.md) | 8 | 0 / 0 / 0 |
-| [Setup Wizard](gui_wizard.md) | 8 | 0 / 0 / 0 |
-| [Controls Lab](gui_controls_lab.md) | 7 | 0 / 0 / 0 |
-| [Example Browser](gui_example_browser.md) | 7 | 0 / 0 / 0 |
-| [Socket Chat](gui_socket_chat.md) | 5 | 0 / 0 / 0 |
-| [Text Editor](gui_text_editor.md) | 6 | 0 / 0 / 0 |
-| [Markdown Editor](gui_markdown_editor.md) | 6 | 0 / 0 / 0 |
-| [WYSIWYG Visual Designer](gui_wysiwyg_editor.md) | 6 | 0 / 0 / 0 |
-| [Drawing Board](gui_drawing_board.md) | 7 | 0 / 0 / 0 |
-| [Task Board](gui_todo_board.md) | 6 | 0 / 0 / 0 |
+| [File Manager Action Tour](gui_file_manager.md) | 8 | 0 / 0 / 8 |
+| [Batch Renamer Action Tour](gui_batch_renamer.md) | 5 | 0 / 0 / 5 |
+| [Photo Gallery Action Tour](gui_photo_gallery.md) | 7 | 0 / 0 / 7 |
+| [Folder Watcher Action Tour](gui_folder_watcher.md) | 5 | 0 / 0 / 5 |
+| [Download Manager Action Tour](gui_download_manager.md) | 5 | 0 / 0 / 5 |
+| [Calculator](gui_calculator.md) | 9 | 0 / 0 / 9 |
+| [Calendar Planner](gui_calendar_planner.md) | 7 | 0 / 0 / 7 |
+| [Preferences](gui_preferences.md) | 8 | 0 / 0 / 8 |
+| [Setup Wizard](gui_wizard.md) | 8 | 0 / 0 / 8 |
+| [Controls Lab](gui_controls_lab.md) | 7 | 0 / 0 / 7 |
+| [Example Browser](gui_example_browser.md) | 7 | 0 / 0 / 7 |
+| [Socket Chat](gui_socket_chat.md) | 5 | 0 / 0 / 5 |
+| [Text Editor](gui_text_editor.md) | 6 | 0 / 0 / 6 |
+| [Markdown Editor](gui_markdown_editor.md) | 6 | 0 / 0 / 6 |
+| [WYSIWYG Visual Designer](gui_wysiwyg_editor.md) | 6 | 0 / 0 / 6 |
+| [Drawing Board](gui_drawing_board.md) | 7 | 0 / 0 / 7 |
+| [Task Board](gui_todo_board.md) | 6 | 0 / 0 / 6 |

@@ -24,7 +24,7 @@ Initial download manager window awaiting target URL and download trigger.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_download_manager/idle-state.png"><img src="../screenshots/windows/showcase/gui_download_manager/idle-state.png" width="480" alt="Download Manager Action Tour: Idle State (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="start-download"></a>
 
@@ -36,7 +36,7 @@ Start HTTP transfer stream with percentage progress and byte counter.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_download_manager/start-download.png"><img src="../screenshots/windows/showcase/gui_download_manager/start-download.png" width="480" alt="Download Manager Action Tour: Start Download (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="cancel-download"></a>
 
@@ -48,7 +48,7 @@ Cancel active download, discard partially downloaded .part payload, and enable r
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_download_manager/cancel-download.png"><img src="../screenshots/windows/showcase/gui_download_manager/cancel-download.png" width="480" alt="Download Manager Action Tour: Cancel Transfer (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="retry-download"></a>
 
@@ -60,7 +60,7 @@ Resume or retry last failed or cancelled download URL from scratch.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_download_manager/retry-download.png"><img src="../screenshots/windows/showcase/gui_download_manager/retry-download.png" width="480" alt="Download Manager Action Tour: Retry Download (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="history-selection"></a>
 
@@ -72,4 +72,4 @@ Select past completed download record from the persisted log.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_download_manager/history-selection.png"><img src="../screenshots/windows/showcase/gui_download_manager/history-selection.png" width="480" alt="Download Manager Action Tour: Select History Entry (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

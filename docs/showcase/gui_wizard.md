@@ -27,7 +27,7 @@ Initial page of the setup wizard collecting user name and email.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/overview.png"><img src="../screenshots/windows/showcase/gui_wizard/overview.png" width="480" alt="Setup Wizard: Wizard step 1: User details (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="validation-error"></a>
 
@@ -39,7 +39,7 @@ Attempting forward navigation with an invalid email shows error status.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/validation-error.png"><img src="../screenshots/windows/showcase/gui_wizard/validation-error.png" width="480" alt="Setup Wizard: Invalid email validation error (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="fill-details-next"></a>
 
@@ -51,7 +51,7 @@ Submits valid user details and advances to the plan selection page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/fill-details-next.png"><img src="../screenshots/windows/showcase/gui_wizard/fill-details-next.png" width="480" alt="Setup Wizard: Wizard step 2: Subscription plan (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="select-plan-next"></a>
 
@@ -63,7 +63,7 @@ Selects paid Team plan and transitions to the payment billing page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/select-plan-next.png"><img src="../screenshots/windows/showcase/gui_wizard/select-plan-next.png" width="480" alt="Setup Wizard: Wizard step 3: Billing details (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="fill-card-next"></a>
 
@@ -75,7 +75,7 @@ Submits card details and advances to the review and confirmation page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/fill-card-next.png"><img src="../screenshots/windows/showcase/gui_wizard/fill-card-next.png" width="480" alt="Setup Wizard: Wizard step 4: Review and confirmation (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="terms-validation"></a>
 
@@ -87,7 +87,7 @@ Displays validation requiring agreement before completing setup.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/terms-validation.png"><img src="../screenshots/windows/showcase/gui_wizard/terms-validation.png" width="480" alt="Setup Wizard: Terms agreement requirement (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="complete-wizard"></a>
 
@@ -99,7 +99,7 @@ Accepts terms and finishes the flow arriving at the Done page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/complete-wizard.png"><img src="../screenshots/windows/showcase/gui_wizard/complete-wizard.png" width="480" alt="Setup Wizard: Wizard step 5: Setup complete (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="back-navigation"></a>
 
@@ -111,4 +111,4 @@ Navigates backwards from Plan selection to User details page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_wizard/back-navigation.png"><img src="../screenshots/windows/showcase/gui_wizard/back-navigation.png" width="480" alt="Setup Wizard: Navigate back to previous step (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

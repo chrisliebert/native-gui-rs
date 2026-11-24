@@ -66,6 +66,27 @@ use native_gui::{
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_utils.rs"]
+mod showcase_utils;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
@@ -1072,6 +1093,20 @@ fn start_transfer_async<B: native_gui::Backend>(
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
+    let tour = showcase_utils::file_manager_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return;
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        let _ = platform_backend::run_app(
+            "NativeGuiRsFileManager",
+            "File Manager",
+            showcase::Showcased::from_env(showcase_utils::ShowcaseFileManagerApp::new(), tour),
+        );
+        return;
+    }
+
     use file_manager_core::{FileManagerModel, OpenOutcome, RealFs};
 
     let backend = platform_backend::make_backend("NativeGuiRsFileManager").expect("create backend");

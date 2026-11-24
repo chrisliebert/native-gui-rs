@@ -27,6 +27,36 @@ mod folder_watcher_core;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_utils.rs"]
+mod showcase_utils;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+use showcase_utils::file_manager_core;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
@@ -235,6 +265,19 @@ impl<B: Backend> App<B> for FolderWatcherApp {
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() -> GuiResult<()> {
+    let tour = showcase_utils::folder_watcher_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return Ok(());
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        return platform_backend::run_app(
+            "NativeGuiRsFolderWatcher",
+            "Folder Watcher",
+            showcase::Showcased::from_env(showcase_utils::ShowcaseFolderWatcherApp::new(), tour),
+        );
+    }
+
     platform_backend::run_app(
         "NativeGuiRsFolderWatcher",
         "Folder Watcher",

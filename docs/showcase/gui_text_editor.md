@@ -25,7 +25,7 @@ The editor window with multi-paragraph sample text loaded, showing character cou
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_text_editor/overview.png"><img src="../screenshots/windows/showcase/gui_text_editor/overview.png" width="480" alt="Text Editor: Document overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="find-first"></a>
 
@@ -37,7 +37,7 @@ Finds the first occurrence of 'native' in the document, reporting byte offset an
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_text_editor/find-first.png"><img src="../screenshots/windows/showcase/gui_text_editor/find-first.png" width="480" alt="Text Editor: Find first match (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="find-next"></a>
 
@@ -49,7 +49,7 @@ Advances the find cursor to the second occurrence of 'native' (match 2 of 4).
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_text_editor/find-next.png"><img src="../screenshots/windows/showcase/gui_text_editor/find-next.png" width="480" alt="Text Editor: Find next match (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="replace-all"></a>
 
@@ -61,7 +61,7 @@ Replaces all occurrences of 'native' with 'NATIVE-GUI', updating dirty state and
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_text_editor/replace-all.png"><img src="../screenshots/windows/showcase/gui_text_editor/replace-all.png" width="480" alt="Text Editor: Replace all occurrences (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="undo-replace"></a>
 
@@ -73,7 +73,7 @@ Undoes the batch replacement, reverting the document text to its original conten
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_text_editor/undo-replace.png"><img src="../screenshots/windows/showcase/gui_text_editor/undo-replace.png" width="480" alt="Text Editor: Undo replacement (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
 
 <a id="open-recent-dialog"></a>
 
@@ -85,4 +85,4 @@ Opens the Open Recent prompt dialog showing the MRU document list.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_text_editor/open-recent-dialog.png"><img src="../screenshots/windows/showcase/gui_text_editor/open-recent-dialog.png" width="480" alt="Text Editor: Open Recent dialog (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |

@@ -1,6 +1,9 @@
 //! Native controls lab: a searchable, categorized browser of the portable
 //! widget set with a live preview, inspector controls, and an event log.
 //!
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//!
 //! The shared model lives in `examples/common/controls_lab.rs`; the headless
 //! counterpart is `examples/mock_controls_lab.rs`.
 
@@ -27,6 +30,27 @@ mod controls_lab;
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_forms.rs"]
+mod showcase_forms;
 
 use controls_lab::{Category, LabState, CATALOG};
 use native_gui::app::{App, AppFlow};
@@ -686,6 +710,18 @@ fn log_event<B: Backend>(ui: &mut Ui<B>, log_label: WidgetId, lab: &mut LabState
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() -> GuiResult<()> {
+    let tour = showcase_forms::controls_lab_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return Ok(());
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        return platform_backend::run_app(
+            "NativeGuiRsControlsLab",
+            "Controls Lab",
+            showcase::Showcased::from_env(showcase_forms::ShowcaseControlsLabApp::new(), tour),
+        );
+    }
     platform_backend::run_app(
         "NativeGuiRsControlsLab",
         "Controls Lab",

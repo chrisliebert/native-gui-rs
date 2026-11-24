@@ -47,8 +47,8 @@ use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    Backend, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole, MenuId, MenuItemId,
+    Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -70,6 +70,27 @@ mod platform_backend;
 ))]
 #[path = "common/text_editor_core.rs"]
 mod text_editor_core;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/showcase_editors.rs"]
+mod showcase_editors;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -509,7 +530,104 @@ fn perform_find_next<B: Backend>(
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+fn showcase_text_editor_app() -> showcase_editors::NotepadApp {
+    showcase_editors::NotepadApp {
+        doc: Rc::new(RefCell::new(showcase_editors::notepad_core::Document::new())),
+        window_id: WidgetId(0),
+        open_btn: WidgetId(0),
+        save_btn: WidgetId(0),
+        save_as_btn: WidgetId(0),
+        text_area: WidgetId(0),
+        status_label: WidgetId(0),
+        find_prompt: showcase_editors::FindPromptWidgets {
+            window: WidgetId(0),
+            find: WidgetId(0),
+            replace: WidgetId(0),
+            match_case: WidgetId(0),
+            find_next: WidgetId(0),
+            replace_next: WidgetId(0),
+            replace_all: WidgetId(0),
+            close: WidgetId(0),
+            status: WidgetId(0),
+        },
+        recent_prompt: showcase_editors::RecentPromptWidgets {
+            window: WidgetId(0),
+            list: WidgetId(0),
+            open: WidgetId(0),
+            remove: WidgetId(0),
+            clear: WidgetId(0),
+            close: WidgetId(0),
+            status: WidgetId(0),
+        },
+        find_cursor: 0,
+        recent: showcase_editors::notepad_core::RecentFiles::load(std::path::Path::new("")),
+        recent_selection: None,
+        recent_store: None,
+        mi_new: MenuItemId(0),
+        mi_open: MenuItemId(0),
+        mi_open_recent: MenuItemId(0),
+        mi_save: MenuItemId(0),
+        mi_save_as: MenuItemId(0),
+        mi_exit: MenuItemId(0),
+        mi_undo: MenuItemId(0),
+        mi_redo: MenuItemId(0),
+        mi_find: MenuItemId(0),
+        mi_find_next: MenuItemId(0),
+        mi_replace_all: MenuItemId(0),
+        mi_copy: MenuItemId(0),
+        mi_paste: MenuItemId(0),
+        recent_menu: MenuId(0),
+        recent_menu_items: Vec::new(),
+        recent_menu_paths: std::collections::HashMap::new(),
+        should_exit: Rc::new(std::cell::Cell::new(false)),
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+impl<B: Backend> native_gui::app::App<B> for showcase_editors::NotepadApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let built = Self::build(ui, showcase_editors::sample_notepad_text())?;
+        *self = built;
+        Ok(self.window_id)
+    }
+
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<native_gui::app::AppFlow> {
+        self.handle_event(ui, event)?;
+        if self.should_exit.get() {
+            Ok(native_gui::app::AppFlow::Exit)
+        } else {
+            Ok(native_gui::app::AppFlow::Continue)
+        }
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() {
+    let tour = showcase_editors::text_editor_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return;
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        let _ = platform_backend::run_app(
+            "NativeGuiRsTextEditor",
+            "Text Editor",
+            showcase::Showcased::from_env(showcase_text_editor_app(), tour),
+        );
+        return;
+    }
     let backend = platform_backend::make_backend("NativeGuiRsTextEditor").expect("create backend");
     let mut ui = Ui::new(backend);
 
