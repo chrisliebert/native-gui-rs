@@ -3622,10 +3622,7 @@ impl Backend for MockBackend {
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {
-        Ok(self
-            .app_data_dir
-            .clone()
-            .unwrap_or_else(std::env::temp_dir))
+        Ok(self.app_data_dir.clone().unwrap_or_else(std::env::temp_dir))
     }
 
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {

@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Alistair Vance, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -26,11 +26,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | Event pump non-blocking invariants, browser microtask scheduling, `requestAnimationFrame` mechanics, cooperative vs. preemptive event dispatch |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Web}}$, closure lifecycle models, affine ownership proofs, feature-gated widget projections $\pi_{\mathcal{F}}(\mathcal{W})$ |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Semantic HTML5 element mapping vs Canvas pixel emulation, W3C WAI-ARIA role fidelity, browser font rasterization, subpixel metrics |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & WebAssembly Systems Engineer | `wasm-bindgen`/`web-sys` FFI boundary safety, layout reflow calculus, positioning context containment (`position: relative`), DOM layout thrashing |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Runtime Substrates | 2D Retained Canvas scenes, GPU degradation fallbacks (`VulkanCanvas`/`MetalCanvas` $\to$ Canvas2D/placeholder), memory accounting in Wasm linear heap |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | Event pump non-blocking invariants, browser microtask scheduling, `requestAnimationFrame` mechanics, cooperative vs. preemptive event dispatch |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Web}}$, closure lifecycle models, affine ownership proofs, feature-gated widget projections $\pi_{\mathcal{F}}(\mathcal{W})$ |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Semantic HTML5 element mapping vs Canvas pixel emulation, W3C WAI-ARIA role fidelity, browser font rasterization, subpixel metrics |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & WebAssembly Systems Engineer | `wasm-bindgen`/`web-sys` FFI boundary safety, layout reflow calculus, positioning context containment (`position: relative`), DOM layout thrashing |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Runtime Substrates | 2D Retained Canvas scenes, GPU degradation fallbacks (`VulkanCanvas`/`MetalCanvas` $\to$ Canvas2D/placeholder), memory accounting in Wasm linear heap |
 
 ---
 
@@ -183,7 +183,7 @@ flowchart TD
 # Part IV: Review Board Adversarial Cross-Examination
 
 ### Round 1: Cooperative Event Pumping vs Imperative Synchronous `App::run` Contract
-**Prof. Eleanor Richter (Committee Chair):**
+**Type Systems & Architecture Reviewer (Committee Chair):**
 > *"The foundational premise of Native GUI is 'one `main` for native apps' via the `App<B>` trait, where `app::run` owns the message loop and blocks synchronously until window close. In `native-gui-web`, you introduced `run_web`, which yields execution via `requestAnimationFrame`. Yet `crates/native-gui/src/app.rs` still executes `std::thread::sleep` inside `run_bounded_with`. If an application developer writes standard `native_gui::app::run("Demo", MyApp)`, what happens when compiled to `wasm32-unknown-unknown`? Does it run, panic, or freeze the browser?"*
 
 **Candidate Working Group Defense:**
@@ -212,7 +212,7 @@ This preserves the identical `App<B>` interface while executing cooperatively un
 ---
 
 ### Round 2: Bisimulation Invariants under Feature-Gated Projections
-**Prof. Elena Rostova:**
+**Concurrency & Formal Invariants Reviewer:**
 > *"In commit `2d44244c`, you partitioned widgets into 8 feature gates (`widgets-text`, `widgets-choice`, `widgets-range`, etc.) with `default-features = false`. In `native-gui-web`, you provide `element_or_test_guard` to simulate widget existence when running off-browser unit tests. If a consumer compiles `native-gui-web` with `widgets-range` disabled, how do your internal closure stores and event dispatch loops guarantee that no dangling closures are registered, and how do you formally prove observational bisimulation ($\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Web}}$) when the projection operator $\pi_{\mathcal{F}}$ truncates the alphabet of observable events $\mathcal{E}$?"*
 
 **Candidate Working Group Defense:**
@@ -227,7 +227,7 @@ Furthermore, because closures are stored in `HashMap<WidgetId, Vec<Closure<...>>
 ---
 
 ### Round 3: Semantic DOM vs Canvas Rendering, A11y & Typographic Scaling
-**Prof. Marcus Thorne:**
+**HCI & Typography Reviewer:**
 > *"Many WebAssembly GUI frameworks (such as egui, Slint, or Flutter Web) render all widgets into a single WebGL/WebGPU `<canvas>`. You chose to map each widget to authentic semantic HTML5 DOM elements (`<button>`, `<input>`, `<fieldset>`). While this grants instant W3C WAI-ARIA compatibility, it exposes your layout to browser user-agent stylesheet discrepancies. How do you prevent Shell, Firefox, and Safari from rendering disparate button margins and padding that shatter the pixel-perfect geometry computed by Native GUI's owned layout engine?"*
 
 **Candidate Working Group Defense:**
@@ -240,11 +240,11 @@ The candidate instituted a strict CSS reset contract inside `WebBackend::create_
 ---
 
 ### Round 4: Layout Thrashing and the Positioning Context Invariant
-**Dr. Sarah Chen, PE:**
+**Native Platform Specialist:**
 > *"I direct your attention to Defect 1 and Defect 2 in Part III. In `WebBackend::measure_dom_text`, you are injecting an un-cached `<span>` into `document.body` and calling `get_bounding_client_rect` on every text probe. In a document reflow pass, this introduces catastrophic Forced Synchronous Layout. Concurrently, in Defect 1, your `Container` fails to set `position: relative`. When a child container has children positioned at `left: 20px`, those 20 pixels are measured from `Window`, not from the container! How do you defend this against the claim that nested layout in `native-gui-web` is currently broken under absolute positioning?"*
 
 **Candidate Working Group Defense:**
-Dr. Chen's critique is mathematically and empirically incontrovertible.
+Native Platform Specialist's critique is mathematically and empirically incontrovertible.
 1. **Root Cause of Coordinate Collapse:** Native GUI's layout engine produces *local* coordinates relative to the immediate parent container. In CSS, absolute positioning offsets are evaluated relative to the padding box of the nearest ancestor with `position != static`. Because `Container` and `GroupBox` lacked `position: relative`, they failed to establish a containing block, causing offsets to collapse to the root `Window`.
    - **Remediation:** `WebBackend::create_widget` will be updated immediately to add `position: relative` to all container classes (`ng-container`, `ng-group-box`, `ng-split-pane`).
 2. **Root Cause of Layout Thrashing:** Appending and removing temporary DOM elements per measurement forces the browser style recalculator to invalidate the layout tree repeatedly.
@@ -253,7 +253,7 @@ Dr. Chen's critique is mathematically and empirically incontrovertible.
 ---
 
 ### Round 5: Hardware GPU Isolation & Graceful Degradation
-**Prof. Kenji Tanaka:**
+**Platform Abstraction & QA Reviewer:**
 > *"Native GUI includes `WidgetKind::VulkanCanvas` and `WidgetKind::MetalCanvas` for high-performance direct GPU rendering. In `crates/native-gui-web/src/lib.rs:2270`, `draw_demo_cube` and GPU canvas methods return `GuiError::UnsupportedWidget`. In backlog item B-1192 and CAP-026, the project mandates 'honest labeled placeholders' rather than failing silently or faking a native driver. What is the formal degradation policy when a multi-platform app requesting Vulkan or Metal runs in a browser?"*
 
 **Candidate Working Group Defense:**
@@ -324,9 +324,9 @@ The Examination Board, having evaluated the WebAssembly substrate (`native-gui-w
 
 ### Board Signatures (Synthetic Personas)
 
-*Prof. Eleanor Richter, Ph.D.* — Committee Chair  
-*Prof. Elena Rostova, Ph.D.* — Examiner  
-*Prof. Marcus Thorne, Ph.D.* — Examiner  
-*Dr. Sarah Chen, Ph.D., PE* — Industry External Examiner  
-*Prof. Kenji Tanaka, Ph.D.* — External Examiner  
+*Type Systems & Architecture Reviewer* — Committee Chair<br>
+*Concurrency & Formal Invariants Reviewer* — Examiner<br>
+*HCI & Typography Reviewer* — Examiner<br>
+*Native Platform Specialist* — Industry External Examiner<br>
+*Platform Abstraction & QA Reviewer* — External Examiner
 

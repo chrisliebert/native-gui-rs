@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Enterprise LOV Discrete Automata, Cross-Substrate Popover Bisimulation, and Bounded Visual Glitch Detection in Polyglot GUI Systems*
 
@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Widget lifecycle, FFI event dispatch loops, text completion handle binding, memory-safety invariants across dynamic control reallocation |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Discrete Automata & Bisimulation | Form entry discrete state machines, delimiter tokenization invariants, observational bisimulation between Mock and native backends, selection retention monotonicity |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Accessibility & Ergonomics | Keyboard focus navigation order (Tab sequence), screen reader accessibility roles, fast data-entry efficiency, visual affordance discrimination |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Enterprise LOV design patterns (Oracle OAF/EBS), popover containment, cross-platform screenshot gallery parity, visual glitch detection bounds |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Widget lifecycle, FFI event dispatch loops, text completion handle binding, memory-safety invariants across dynamic control reallocation |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Discrete Automata & Bisimulation | Form entry discrete state machines, delimiter tokenization invariants, observational bisimulation between Mock and native backends, selection retention monotonicity |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Accessibility & Ergonomics | Keyboard focus navigation order (Tab sequence), screen reader accessibility roles, fast data-entry efficiency, visual affordance discrimination |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Enterprise LOV design patterns (Oracle OAF/EBS), popover containment, cross-platform screenshot gallery parity, visual glitch detection bounds |
 
 ---
 
@@ -55,7 +55,7 @@
 
 ## Adversarial Cross-Examination
 
-### 1. Formal Methods & Discrete State Automata (Prof. Rostova)
+### 1. Formal Methods & Discrete State Automata (Concurrency & Formal Invariants Reviewer)
 *Interrogation on Tokenization Invariants & Selection Monotonicity:*  
 "In `apps/native-gui-examples/examples/common/multi_select_dropdown_core.rs`, you introduced fast delimiter tokenization on comma (`,`) and semicolon (`;`), Enter submission (`UiEvent::TextSubmitted`), and native suggestion selection (`UiEvent::SuggestionSelected`). How does your discrete transition function $\delta(S, e)$ guarantee that:
 1. Typing a delimiter does not duplicate items in the selection set $S$?
@@ -76,7 +76,7 @@ Let $\mathcal{O} = \{o_1, o_2, \dots, o_n\}$ be the universal set of options, an
 
 ---
 
-### 2. Human-Computer Interaction & Accessibility (Prof. Thorne)
+### 2. Human-Computer Interaction & Accessibility (HCI & Typography Reviewer)
 *Interrogation on Form-Entry Ergonomics & Tab Sequence:*  
 "The previous composite implementation used a button as the top-level trigger, requiring a mouse click or spacebar press to reveal an interior search input. Why is placing `TextInput` as the first focusable control in `input_row` superior for enterprise workflows, and how are keyboard accessibility expectations met?"
 
@@ -88,7 +88,7 @@ Let $\mathcal{O} = \{o_1, o_2, \dots, o_n\}$ be the universal set of options, an
 
 ---
 
-### 3. Native Systems Architecture & Memory Bounds (Prof. Richter)
+### 3. Native Systems Architecture & Memory Bounds (Type Systems & Architecture Reviewer)
 *Interrogation on Widget Reallocation & Zero-Leak Invariants:*  
 "During the re-architecture, an initial editor collision duplicated the `search_input` allocation and attached `button` to both `wrapper` and `input_row`. How did you verify that the final widget graph has zero orphan allocations, and how does the TUI runner prevent headless GPU canvas crashes?"
 
@@ -104,7 +104,7 @@ Let $\mathcal{O} = \{o_1, o_2, \dots, o_n\}$ be the universal set of options, an
 
 ---
 
-### 4. Native Platform Engineering & Visual Quality (Dr. Chen)
+### 4. Native Platform Engineering & Visual Quality (Native Platform Specialist)
 *Interrogation on Glitch Heuristics Calibration & Gallery Parity:*  
 "In `scripts/audit_visual_glitches.py`, rule 2 (`DARK_THEME_WHITE_TROUGH`) flagged `gui_widget_tabs.png` as an error. What was the mathematical defect in the heuristic, and how was it corrected without weakening bug detection for true dark-theme scrollbar trough artifacts?"
 

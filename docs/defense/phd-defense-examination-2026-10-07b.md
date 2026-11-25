@@ -11,7 +11,7 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Persona Notice:**  
-> All academic bodies, examination committees, doctoral degrees, and named professors (Prof. Alistair Vance, Prof. Elena Rostova, Dr. Sarah Chen, Prof. Marcus Thorne) referenced in this document are **fictional, synthetic AI personas** designed to simulate rigorous academic and systems critique. No real-world academic institutions or individuals are represented. This document serves as an adversarial engineering evaluation and architectural formalization tool.
+> All academic bodies, examination committees, doctoral degrees, and named professors referenced in this document are **fictional, synthetic AI personas** designed to simulate rigorous academic and systems critique. No real-world academic institutions or individuals are represented. This document serves as an adversarial engineering evaluation and architectural formalization tool.
 
 ---
 
@@ -34,17 +34,17 @@ The Examination Board convened to stress-test the theoretical and empirical foun
 
 | Persona | Academic Specialty | Primary Scrutiny Focus |
 |---|---|---|
-| **Prof. Alistair Vance, Ph.D.** *(Chair)* | Operating Systems & Native Runtimes | Stack-reentrant modal loops, Win32/Cocoa message pump interaction, cooperative task queues |
-| **Prof. Elena Rostova, Ph.D.** | Formal Methods & Concurrency | Observational bisimulation, modal state transition invariants, queue parking preservation |
-| **Dr. Sarah Chen, Ph.D., PE** | Native Platform Architect | AppKit `NSWindow` sheets, Win32 window ownership & disabling, GTK transient-for protocols |
-| **Prof. Marcus Thorne, Ph.D.** | HCI & Accessible Systems | VoiceOver/Narrator accessibility tree focus trapping, modal keyboard affordances |
+| **Systems & OS Runtimes Reviewer** *(Chair)* | Operating Systems & Native Runtimes | Stack-reentrant modal loops, Win32/Cocoa message pump interaction, cooperative task queues |
+| **Concurrency & Formal Invariants Reviewer** | Formal Methods & Concurrency | Observational bisimulation, modal state transition invariants, queue parking preservation |
+| **Native Platform Specialist** | Native Platform Architect | AppKit `NSWindow` sheets, Win32 window ownership & disabling, GTK transient-for protocols |
+| **HCI & Typography Reviewer** | HCI & Accessible Systems | VoiceOver/Narrator accessibility tree focus trapping, modal keyboard affordances |
 
 ---
 
 ## 3. Adversarial Cross-Examination
 
 ### Round 1: Re-Entrant Message Pumps and Task Queue Starvation
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "In `crates/native-gui-core/src/async_ui.rs`, background tasks post closures to `UiProxy` which are drained in `Ui::run` or `Ui::wait_event`. However, when a native modal dialog opens on Win32, the OS takes over the thread in an internal modal loop (`DialogBoxParamW` or nested `GetMessage`/`DispatchMessage`). On macOS, `[NSApplication runModalForWindow:]` similarly spins a nested runloop.
 
 If your main thread is trapped inside an AppKit or Win32 native modal loop, your top-level `Ui::run` event pump is suspended on the call stack. How do your asynchronous task queue closures get dispatched? If they are not dispatched, background tasks suffer latency starvation. If you hook native timer callbacks to pump the task queue inside the modal loop, what prevents re-entrant state mutations from clobbering widgets that the modal dialog was meant to isolate?"
@@ -58,7 +58,7 @@ If your main thread is trapped inside an AppKit or Win32 native modal loop, your
 ---
 
 ### Round 2: Formal Observational Bisimulation of Modal Parking
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In your formal verification claims, you assert bisimulation between `MockBackend` and native backends. Let $(\mathcal{S}_M, \Sigma, \to_M)$ be the Mock transition system and $(\mathcal{S}_N, \Sigma, \to_N)$ be a native backend transition system.
 
 In `MockBackend`, when modal loop $L_1$ is entered:
@@ -82,7 +82,7 @@ Thus, $\pi_{\text{Ui}}$ observes zero state mutation on the owner window across 
 ---
 
 ### Round 3: AppKit Window Lifecycle and Deallocation Ordering
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "On macOS, `NSWindow` ownership is notoriously subtle. If `WindowOptions::Popup` creates a transient, borderless `NSPanel` or popover attached as a child window (`addChildWindow:ordered:`), closing the parent window before the child window can cause an orphaned window leak, or worse, an AppKit crash when the parent deallocates its child list.
 
 Furthermore, in `crates/native-gui-cocoa/src/lib.rs`, `MacosBackend::remove` tears down view hierarchies. If a parent window is removed via `Ui::remove(parent_id)` while a modal sheet or popup child is attached:
@@ -98,7 +98,7 @@ Furthermore, in `crates/native-gui-cocoa/src/lib.rs`, `MacosBackend::remove` tea
 ---
 
 ### Round 4: Accessibility Focus Trapping (HIG & WCAG Compliance)
-**Prof. Thorne:**  
+**HCI & Typography Reviewer:**
 "When a modal window is presented, platform accessibility guidelines (macOS Accessibility APIs, Windows UI Automation, AT-SPI on Linux) require that screen readers must be immediately notified of the new accessibility context, and focus navigation (VoiceOver rotor, Tab/Shift-Tab) must be bounded strictly within the modal container.
 
 If a VoiceOver user navigates through your modal window, what prevents them from moving the VoiceOver cursor out onto the darkened, inactive owner window behind it?"
@@ -141,8 +141,8 @@ The synthetic examination committee finds the architectural foundations of `nati
 
 ---
 *Signed by the Synthetic Examination Committee:*  
-Prof. Alistair Vance, Ph.D. (Chair)  
-Prof. Elena Rostova, Ph.D.  
-Dr. Sarah Chen, Ph.D., PE  
-Prof. Marcus Thorne, Ph.D.
+Systems & OS Runtimes Reviewer (Chair)<br>
+Concurrency & Formal Invariants Reviewer<br>
+Native Platform Specialist<br>
+HCI & Typography Reviewer
 

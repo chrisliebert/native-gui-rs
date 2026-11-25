@@ -1,7 +1,7 @@
 # Doctoral Dissertation Critical Review: *The Native Contract*
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 **Monograph Under Review:** *The Native Contract — Building Cross-Platform Desktop Applications in Rust with Native GUI*  
 **Corpus Examined:** 50 content files, 78,077 words, 260.3 measured pages (mdBook format, `book/`)  
@@ -16,12 +16,12 @@
 
 | Role | Name | Academic Specialization | Primary Focus of Audit |
 |---|---|---|---|
-| **Committee Chair** | Prof. Eleanor Richter | Programming Language Design, Type Theory & Formal Semantics | The `Backend` trait seam, static dispatch, type-level safety, `WidgetSpec` dynamic property typing, expression problem |
-| **External Examiner** | Prof. Kenji Tanaka | Operating Systems, Kernel-Userland Interfaces & Platform Abstractions | OS event loops (Win32 HWND/WinProc, GLib `GMainContext`, Cocoa `NSRunLoop`), FFI boundaries, native control fidelity |
-| **Examiner** | Prof. Mariana Silva | Human-Computer Interaction, Universal Design & Accessibility Systems | Assistive technology architectures (AT-SPI, MSAA/IAccessible, NSAccessibility), complex text, IME, Bidi, pedagogy |
-| **Examiner** | Prof. David Okonkwo | Software Verification, Formal Methods & Empirical Systems Engineering | Test hierarchy (L0–L4), Mock-as-oracle validity, benchmark methodologies, memory accounting, claim verification |
-| **Examiner** | Prof. Lena Voronova | Concurrent Systems, Asynchronous Runtimes & Distributed State | Single-threaded UI affinity (`!Send Ui`), `UiProxy` bounded actor pattern, backpressure, re-entrancy, temporal invariants |
-| **External Examiner** | Prof. Amara Diallo | Scientific Communication, Monograph Architecture & Epistemology | Monograph genre, pedagogical structure (Core/Shell/Twin), rhetorical honesty vs. self-mythologizing, narrative pace |
+| **Committee Chair** | Type Systems & Architecture Reviewer | Programming Language Design, Type Theory & Formal Semantics | The `Backend` trait seam, static dispatch, type-level safety, `WidgetSpec` dynamic property typing, expression problem |
+| **External Examiner** | Platform Abstraction & QA Reviewer | Operating Systems, Kernel-Userland Interfaces & Platform Abstractions | OS event loops (Win32 HWND/WinProc, GLib `GMainContext`, Cocoa `NSRunLoop`), FFI boundaries, native control fidelity |
+| **Examiner** | Accessibility & HCI Reviewer | Human-Computer Interaction, Universal Design & Accessibility Systems | Assistive technology architectures (AT-SPI, MSAA/IAccessible, NSAccessibility), complex text, IME, Bidi, pedagogy |
+| **Examiner** | Verification & Empirical Systems Reviewer | Software Verification, Formal Methods & Empirical Systems Engineering | Test hierarchy (L0–L4), Mock-as-oracle validity, benchmark methodologies, memory accounting, claim verification |
+| **Examiner** | Concurrency & Async Systems Reviewer | Concurrent Systems, Asynchronous Runtimes & Distributed State | Single-threaded UI affinity (`!Send Ui`), `UiProxy` bounded actor pattern, backpressure, re-entrancy, temporal invariants |
+| **External Examiner** | Monograph & Pedagogy Reviewer | Scientific Communication, Monograph Architecture & Epistemology | Monograph genre, pedagogical structure (Core/Shell/Twin), rhetorical honesty vs. self-mythologizing, narrative pace |
 
 ---
 
@@ -67,7 +67,7 @@ flowchart TD
 
 ---
 
-### Critique 1: Type Theory, Language Ergonomics & The Seam (Prof. Eleanor Richter)
+### Critique 1: Type Theory, Language Ergonomics & The Seam (Type Systems & Architecture Reviewer)
 
 #### 1. The Flat `WidgetSpec` vs. Type-Safe GADTs
 In Chapter 5 (`ch-05-widget-model.md`) and Chapter 17 (`ch-17-backend-contract.md`), the manuscript describes `WidgetSpec` as a single, universal structure carrying every property any widget might possess (text, numeric values, ranges, drop targets, split ratios, toolbar items, canvas scenes).
@@ -82,7 +82,7 @@ Chapter 4 and Chapter 17 argue passionately for static dispatch via trait generi
 
 ---
 
-### Critique 2: Operating Systems, Runtimes & Re-Entrancy (Prof. Kenji Tanaka)
+### Critique 2: Operating Systems, Runtimes & Re-Entrancy (Platform Abstraction & QA Reviewer)
 
 #### 1. The Re-Entrancy Hazard across Heterogeneous Message Loops
 In Chapter 19 (Win32), Chapter 20 (GTK), and Chapter 9 (Events), the book discusses input delivery.
@@ -98,7 +98,7 @@ Chapter 8 (`ch-08-state-lifecycle-layout.md`) explains that layout is computed i
 
 ---
 
-### Critique 3: Concurrency, Thread Affinity & Asynchronous Bounds (Prof. Lena Voronova)
+### Critique 3: Concurrency, Thread Affinity & Asynchronous Bounds (Concurrency & Async Systems Reviewer)
 
 #### 1. Thread Affinity and the Single-Threaded Boundary
 Chapter 15 (`ch-15-background-work.md`) details the concurrency model: `Ui<B>` is non-`Send` and non-`Sync`, bound forever to the OS thread that created the message pump. Worker threads communicate exclusively via `UiProxy`.
@@ -113,7 +113,7 @@ Figure 4.2 in Chapter 4 outlines the click sequence. The book specifies two orde
 
 ---
 
-### Critique 4: Accessibility, Typography & Internationalization (Prof. Mariana Silva)
+### Critique 4: Accessibility, Typography & Internationalization (Accessibility & HCI Reviewer)
 
 #### 1. Accessibility Tree Projection vs. Native Tree Mutation
 Chapter 12 and Chapter 22 discuss CAP-001 accessibility.
@@ -125,7 +125,7 @@ Chapter 12 covers the newly expanded CLDR-lite plural engine and string-level Bi
 
 ---
 
-### Critique 5: Software Verification & Empirical Methodology (Prof. David Okonkwo)
+### Critique 5: Software Verification & Empirical Methodology (Verification & Empirical Systems Reviewer)
 
 #### 1. The Verification Hierarchy: Proof Strength of L0–L4
 Chapter 24 (`ch-24-test-matrix.md`) defines the verification levels:
@@ -152,7 +152,7 @@ Chapter 26 presents benchmark comparisons against Tauri 2, egui, and iced on Win
 
 ---
 
-### Critique 6: Monograph Architecture, Pedagogy & Epistemology (Prof. Amara Diallo)
+### Critique 6: Monograph Architecture, Pedagogy & Epistemology (Monograph & Pedagogy Reviewer)
 
 #### 1. The Triad Pattern: Core, Shell, and Twin
 Chapter 6 (Notepad Walkthrough) and Part V (Case Studies) introduce the project's signature architectural design:
@@ -266,12 +266,12 @@ The Review Board evaluated *The Native Contract* across six rigorous academic di
 
 | Dimension | Primary Examiner | Score | Rationale & Academic Finding |
 |---|---|---|---|
-| **I. Architectural & Contract Rigor** | Prof. Eleanor Richter | **4.75 / 5.00** | The 80-method contract and single-seam architecture are intellectually formidable. The flat `WidgetSpec` trade-off is well-managed via the `WidgetProperty` applicability table. |
-| **II. Operating Systems & Platform Fidelity** | Prof. Kenji Tanaka | **4.70 / 5.00** | Demystifies native Win32 message subclassing and GTK GObject signal trees. Genuine controls without synthetic rendering. Re-entrancy invariants must be formalized. |
-| **III. Concurrency & Asynchronous Safety** | Prof. Lena Voronova | **4.65 / 5.00** | Thread affinity (`!Send Ui`) and bounded `UiProxy` prevent data races. Backpressure lossy/lossless taxonomy must be explicitly incorporated into the text. |
-| **IV. Accessibility, Typography & HCI** | Prof. Mariana Silva | **4.50 / 5.00** | Exhaustive 30-kind accessibility mapping, CLDR 6-category plural logic, and RTL bidi isolation. Viewport limits on virtualized grid accessibility must be stated. |
-| **V. Verification, Testing & Empirical Proof** | Prof. David Okonkwo | **4.85 / 5.00** | Exemplary L0–L4 hierarchy. Headless `MockBackend` as a semantic oracle is an outstanding testing contribution. Memory disambiguation (private commit vs. working set) is scientifically sound. |
-| **VI. Pedagogical Design & Scholarly Quality** | Prof. Amara Diallo | **4.80 / 5.00** | The Triad Pattern (Core + Shell + Twin) is a brilliant teaching device. Chapter skeleton discipline is unyielding across all 50 files. 68-pass polish history demonstrates supreme craft. |
+| **I. Architectural & Contract Rigor** | Type Systems & Architecture Reviewer | **4.75 / 5.00** | The 80-method contract and single-seam architecture are intellectually formidable. The flat `WidgetSpec` trade-off is well-managed via the `WidgetProperty` applicability table. |
+| **II. Operating Systems & Platform Fidelity** | Platform Abstraction & QA Reviewer | **4.70 / 5.00** | Demystifies native Win32 message subclassing and GTK GObject signal trees. Genuine controls without synthetic rendering. Re-entrancy invariants must be formalized. |
+| **III. Concurrency & Asynchronous Safety** | Concurrency & Async Systems Reviewer | **4.65 / 5.00** | Thread affinity (`!Send Ui`) and bounded `UiProxy` prevent data races. Backpressure lossy/lossless taxonomy must be explicitly incorporated into the text. |
+| **IV. Accessibility, Typography & HCI** | Accessibility & HCI Reviewer | **4.50 / 5.00** | Exhaustive 30-kind accessibility mapping, CLDR 6-category plural logic, and RTL bidi isolation. Viewport limits on virtualized grid accessibility must be stated. |
+| **V. Verification, Testing & Empirical Proof** | Verification & Empirical Systems Reviewer | **4.85 / 5.00** | Exemplary L0–L4 hierarchy. Headless `MockBackend` as a semantic oracle is an outstanding testing contribution. Memory disambiguation (private commit vs. working set) is scientifically sound. |
+| **VI. Pedagogical Design & Scholarly Quality** | Monograph & Pedagogy Reviewer | **4.80 / 5.00** | The Triad Pattern (Core + Shell + Twin) is a brilliant teaching device. Chapter skeleton discipline is unyielding across all 50 files. 68-pass polish history demonstrates supreme craft. |
 | **COMPOSITE WEIGHTED SCORE** | **Full Committee** | **4.71 / 5.00** | **Outstanding Doctoral Monograph (Highest Distinction)** |
 
 ---
@@ -287,9 +287,9 @@ The manuscript *The Native Contract* represents an original, deeply rigorous, an
 The candidate is directed to execute the **Tier 1 Immediate Applied Remediations** in `book/` and register the **Tier 3 Backlog Items** in `docs/backlog.md`.
 
 *Concurred and signed by the Review Board, September 24, 2026:*  
-- **Prof. Eleanor Richter**, Committee Chair  
-- **Prof. Kenji Tanaka**, External Examiner  
-- **Prof. Mariana Silva**, Examiner  
-- **Prof. David Okonkwo**, Examiner  
-- **Prof. Lena Voronova**, Examiner  
-- **Prof. Amara Diallo**, External Examiner  
+- **Type Systems & Architecture Reviewer**, Committee Chair
+- **Platform Abstraction & QA Reviewer**, External Examiner
+- **Accessibility & HCI Reviewer**, Examiner
+- **Verification & Empirical Systems Reviewer**, Examiner
+- **Concurrency & Async Systems Reviewer**, Examiner
+- **Monograph & Pedagogy Reviewer**, External Examiner

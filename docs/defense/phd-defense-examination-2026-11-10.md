@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Discrete Multi-Pane Automata, Accessible Fast-Entry Popovers, and Subpixel Baseline Parity in Polyglot GUI Architectures*
 
@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Multi-pane split allocation calculus, widget lifecycle invariants, dynamic coordinate propagation on resize |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Discrete Automata & Bisimulation | Discrete character-grid lattice packing, bisimulation between desktop continuous pixels and terminal cells, directional isolate monotonicity |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Accessibility & Ergonomics | Keyboard focus sequence, accessibility tree integration (MSAA/IAccessible2, AT-SPI), screen-reader semantics on composite popovers |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Enterprise ERP fast-entry paradigms, cross-platform canvas baseline metrics (Cairo vs DirectWrite), visual glitch detection boundaries |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Multi-pane split allocation calculus, widget lifecycle invariants, dynamic coordinate propagation on resize |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Discrete Automata & Bisimulation | Discrete character-grid lattice packing, bisimulation between desktop continuous pixels and terminal cells, directional isolate monotonicity |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Accessibility & Ergonomics | Keyboard focus sequence, accessibility tree integration (MSAA/IAccessible2, AT-SPI), screen-reader semantics on composite popovers |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Enterprise ERP fast-entry paradigms, cross-platform canvas baseline metrics (Cairo vs DirectWrite), visual glitch detection boundaries |
 
 ---
 
@@ -72,21 +72,21 @@ Modern desktop graphical user interface toolkits face an architectural dilemma w
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: Discrete Lattice Compression in Composite Popovers
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In your previous release, the composite MultiSelectDropdown expanded beyond 24 terminal rows, amputating the last checklist item ('Zig'), the Apply/Cancel buttons, and the status readout. Your remediation was setting `options_box` container gap to 0. Prove that eliminating the container gap in the checklist container preserves visual readability on desktop native backends without collapsing selection targets."
 
 **Candidate Working Group Rebuttal:**  
 "On desktop backends (Win32, GTK4, Cocoa), checkboxes have an intrinsic vertical dimension ($H \approx 20\text{--}24\,\text{px}$) with internal padding around the label baseline and focus ring. Adding container gap between adjacent checkboxes in a homogeneous checklist is visually redundant and inflates total popover height by $(N-1) \cdot \text{gap}$. More critically, in the TUI projection, each gap of $3\,\text{px}$ was rounded up to 1 whole character cell ($\lceil 3 / 16 \rceil = 1$), converting a 6-item checklist into an 11-row block. Setting checklist gap to 0 reduces the item block from 11 rows to exactly 6 rows ($N$ rows for $N$ items), while desktop controls retain natural control bounds. The composite assembly total height in TUI is mathematically bounded at 23 rows, fitting completely within the standard $80 \times 24$ terminal viewport."
 
 ### Interrogation 2: Proportional SplitPane Allocation and Container Invariants
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 "On GTK, the SQLite explorer right-hand pane was cut off at 1024px, clipping the `avatar` and `created_at` columns. You resolved this by introducing `spec.split_ratio = Some(35)`. Why did `GtkPaned` fail to respect the flex ratios authored on child containers?"
 
 **Candidate Working Group Rebuttal:**  
 "`GtkPaned` is a dual-child layout container that manages divider position strictly in absolute pixels via `gtk_paned_set_position`. In the GTK backend, when `spec.split_ratio` was unspecified (`None`), the backend defaulted to 50% ($550\,\text{px}$ in an $1100\,\text{px}$ window). Although child containers had authored flex parameters (`LEFT_PANE_FLEX = 0.36`, `right_pane.flex = 0.64`), `GtkPaned`'s internal divider positioning operates outside the flex layout algorithm. By setting `spec.split_ratio = Some(35)`, the backend's initialization callback explicitly computes $\lfloor 1100 \times 0.35 \rfloor = 385\,\text{px}$, leaving $715\,\text{px}$ for the right-hand container. Because the 6 DataGrid columns require $650\,\text{px}$ and the pagination bar requires $515\,\text{px}$, $715\,\text{px}$ accommodates all columns with $65\,\text{px}$ margin, permanently resolving the horizontal clipping defect."
 
 ### Interrogation 3: Accessibility Trees and Screen Reader Affordances
-**Prof. Marcus Thorne:**  
+**HCI & Typography Reviewer:**
 "The removal of the internal acronym 'LOV' improved user-visible terminology, but looking at `common/multi_select_dropdown_core.rs`, neither the primary text field nor the toggle button nor the quick actions ('Select All', 'Select None', 'Reset') carry `ui.set_accessible_name` or `ui.set_accessible_description`. A visually impaired developer running a screen reader encounters an unlabeled edit box followed by a button announcing '2 selected arrow down'. How will you remediate this accessibility deficit?"
 
 **Candidate Working Group Rebuttal:**  

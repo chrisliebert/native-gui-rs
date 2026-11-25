@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Alistair Vance, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -27,11 +27,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | Quintuple-substrate message pump divergence, cooperative vs preemptive event dispatch, handle lifecycle invariants, thread affinity |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Platform}}$, affine ownership invariants, feature-gated projection calculus $\pi_{\mathcal{F}}(\mathcal{W})$, multi-turn settle proofs |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Native typography, subpixel rasterization, accessible tree mappings (AT-SPI, MSAA, NSAccessibility, ARIA), keyboard/IME navigation |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & Systems Engineer | FFI boundary memory safety, owned layout engine zero-dependency invariants, container coordinate normalization, visual regression thresholds |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Runtime Substrates | Direct GPU surface isolation (Vulkan/Metal), RBE-004 honest degradation contracts, headless frame buffer rasterization, memory accounting |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | Quintuple-substrate message pump divergence, cooperative vs preemptive event dispatch, handle lifecycle invariants, thread affinity |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Platform}}$, affine ownership invariants, feature-gated projection calculus $\pi_{\mathcal{F}}(\mathcal{W})$, multi-turn settle proofs |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Native typography, subpixel rasterization, accessible tree mappings (AT-SPI, MSAA, NSAccessibility, ARIA), keyboard/IME navigation |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & Systems Engineer | FFI boundary memory safety, owned layout engine zero-dependency invariants, container coordinate normalization, visual regression thresholds |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Runtime Substrates | Direct GPU surface isolation (Vulkan/Metal), RBE-004 honest degradation contracts, headless frame buffer rasterization, memory accounting |
 
 ---
 
@@ -199,7 +199,7 @@ flowchart TD
 # Part IV: Review Board Adversarial Cross-Examination
 
 ### Round 1: Visual Regression Invariant vs Headless Mock Verification
-**Prof. Eleanor Richter (Committee Chair):**
+**Type Systems & Architecture Reviewer (Committee Chair):**
 > *"The candidate prides itself on an automated test pass rate exceeding 1,420 tests. Yet when the Board runs `python scripts/visual_regression.py`, the run aborts with 7 DIMENSIONS errors on Linux. You altered the window geometry in `gui_widget_button` and six sibling examples under B-1211, captured new PNGs, but failed to re-bless the baseline in `docs/screenshots/baselines/linux.json`. In a continuous deployment pipeline, this red light would halt release builds. How do you reconcile this discrepancy with your claim of full L4 visual regression enforcement?"*
 
 **Candidate Working Group Defense:**
@@ -209,21 +209,21 @@ The candidate admits that the baseline blessing step was omitted when closing B-
 ---
 
 ### Round 2: The Monograph Lag: Pedagogical Integrity vs Fast-Moving Code
-**Prof. Elena Rostova:**
+**Concurrency & Formal Invariants Reviewer:**
 > *"In Chapter 41 of The Native Contract, the text repeatedly describes the Terminal User Interface (TUI) as an 'in-development crate with no captured evidence' and the Web lane as having 'partial 18/74 captures'. Yet in commit `8e84178a`, both lanes achieved 74/74 captures, `tui_capture` was committed, and epic B-1181 was declared closed. How can a 427-page doctoral monograph claim to be 'The Native Contract' when its flagship chapter on non-desktop platforms misrepresents repository ground truth by 112 missing capture assets?"*
 
 **Candidate Working Group Defense:**
-Professor Rostova's critique identifies an acute synchronization boundary. Chapter 41 was drafted in commit `b8d3f626` as an epistemological design contract *prior* to executing the capture waves. When Wave 65 landed commit `8e84178a`, the engineering team achieved full 74/74 capture parity for both Web and TUI, verified 148 visual regression baselines, and closed B-1181. However, because the book update skill enforces strict review gates, the prose in Chapter 41 and the appendices was not yet updated to reflect this triumph.
+Concurrency & Formal Invariants Reviewer's critique identifies an acute synchronization boundary. Chapter 41 was drafted in commit `b8d3f626` as an epistemological design contract *prior* to executing the capture waves. When Wave 65 landed commit `8e84178a`, the engineering team achieved full 74/74 capture parity for both Web and TUI, verified 148 visual regression baselines, and closed B-1181. However, because the book update skill enforces strict review gates, the prose in Chapter 41 and the appendices was not yet updated to reflect this triumph.
 - **Remediation:** The candidate has scheduled Work Order **B-1228** to update Chapter 41, the preface, and Appendix C. The revised text will celebrate the achieved 74/74 Web and 74/74 TUI milestone, detail the operation of `tui_capture` and `capture_web_screenshots.sh`, and document the perceptual drift thresholds established in `web.json` and `tui.json`.
 
 ---
 
 ### Round 3: Zero-Dependency Pure Core vs Shared Showcase Leaf Extraction
-**Dr. Sarah Chen, PE:**
+**Native Platform Specialist:**
 > *"In B-1212, you created `crates/native-gui-showcase` to extract shared example builders. Why did you create a separate crate rather than placing the builders in `native-gui-examples` or `native-gui-core`? Furthermore, why are 36 widget builders still lingering in `crates/native-gui-web/src/showcase.rs`?"*
 
 **Candidate Working Group Defense:**
-Dr. Chen touches on the core dependency DAG topology:
+Native Platform Specialist touches on the core dependency DAG topology:
 1. `native-gui-core` must maintain its strict **zero external dependency** invariant. It cannot depend on example builders or mock assets.
 2. `apps/native-gui-examples` depends on the `native-gui` facade crate. If `native-gui-web` were to import `native-gui-examples`, it would induce a fatal circular dependency: `native-gui-web` $\to$ `native-gui-examples` $\to$ `native-gui` $\to$ `native-gui-web`.
 3. Therefore, `crates/native-gui-showcase` was established as a pure leaf crate that depends *only* on `native-gui-core`. It can build scenes for any backend implementing `Backend`.
@@ -233,7 +233,7 @@ Dr. Chen touches on the core dependency DAG topology:
 ---
 
 ### Round 4: Affine Memory Accounting & Headless Frame Buffers
-**Prof. Kenji Tanaka:**
+**Platform Abstraction & QA Reviewer:**
 > *"In `native-gui-tui`, you rasterize an 80x24 character cell grid into an RGBA frame buffer (`snapshot_rgba`), which is then encoded into a PNG via an un-accelerated pure Rust encoder. How do you guarantee bounded memory consumption and prevent allocation storms when hundreds of examples are captured in headless CI environments?"*
 
 **Candidate Working Group Defense:**
@@ -246,11 +246,11 @@ The memory calculus of `native-gui-tui` is strictly bounded and deterministic:
 ---
 
 ### Round 5: Semantic Accessibility Trees vs Platform HIG Invariants
-**Prof. Marcus Thorne:**
+**HCI & Typography Reviewer:**
 > *"You claim observational bisimulation across Win32, GTK4, Cocoa, Web, and TUI. But accessibility semantics differ radically: GTK relies on AT-SPI over D-Bus; Windows uses UI Automation / MSAA; macOS mandates AppKit `NSAccessibilityElement`; the browser uses WAI-ARIA and semantic DOM nodes; and TUI has no accessibility daemon whatsoever. Does your claim of bisimulation withstand scrutiny when accessibility trees are fundamentally heterogeneous?"*
 
 **Candidate Working Group Defense:**
-Professor Thorne raises a profound HCI question. The candidate clarifies that observational bisimulation ($\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\tau}$) is defined over the domain of **user-observable state transitions**:
+HCI & Typography Reviewer raises a profound HCI question. The candidate clarifies that observational bisimulation ($\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\tau}$) is defined over the domain of **user-observable state transitions**:
 $$ \mathcal{E}_{\text{obs}} = \{ \operatorname{Click}(w), \operatorname{TextInput}(w, s), \operatorname{FocusChange}(w), \operatorname{ValueChange}(w, v) \} $$
 Regarding accessibility trees, Native GUI defines an abstract semantic accessibility mapping:
 $$ \Psi : \mathcal{W} \longrightarrow \operatorname{A11yRole} \times \operatorname{A11yActions} $$
@@ -317,9 +317,9 @@ The Examination Board, having conducted an exhaustive doctoral defense of the en
 
 ### Board Signatures (Synthetic Personas)
 
-*Prof. Eleanor Richter, Ph.D.* — Committee Chair  
-*Prof. Elena Rostova, Ph.D.* — Examiner  
-*Prof. Marcus Thorne, Ph.D.* — Examiner  
-*Dr. Sarah Chen, Ph.D., PE* — Industry External Examiner  
-*Prof. Kenji Tanaka, Ph.D.* — External Examiner  
+*Type Systems & Architecture Reviewer* — Committee Chair<br>
+*Concurrency & Formal Invariants Reviewer* — Examiner<br>
+*HCI & Typography Reviewer* — Examiner<br>
+*Native Platform Specialist* — Industry External Examiner<br>
+*Platform Abstraction & QA Reviewer* — External Examiner
 

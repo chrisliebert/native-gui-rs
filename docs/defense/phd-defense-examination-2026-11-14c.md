@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Cross-Platform Native Drag-and-Drop Session Bisimulation, Terminal Typographic Harmonization, and Semantic DOM Capability Progression in Heterogeneous GUI Architectures*
 
@@ -20,21 +20,21 @@
 
 ## Part I: Examination Committee Constitution
 
-| Persona Archetype | Synthetic Fictional Name | Institutional / Intellectual Focus |
+| Review Lens | Reviewer Role | Institutional / Intellectual Focus |
 |---|---|---|
-| **Systems Architecture & OS Runtimes (Chair)** | *Prof. Alistair Vance, Ph.D.* | Win32 message pumps, GDK drag controllers, native gesture arming, coordinate mapping |
-| **Formal Methods & Concurrency** | *Prof. Elena Rostova, Ph.D.* | Session state machines, bisimulation invariants, exactly-once terminal delivery |
-| **HCI, Typography & Platform Fidelity** | *Prof. Marcus Thorne, Ph.D.* | Terminal ANSI glyph rendering, typographic attributes, Web semantic affordances |
-| **Industry Native Platform Architect** | *Dr. Sarah Chen, Ph.D., PE* | Win32 OLE bridging, GtkDragSource/DropTarget lifetimes, unbuffered COM bounds |
+| **Systems Architecture & OS Runtimes (Chair)** | *Systems & OS Runtimes Reviewer* | Win32 message pumps, GDK drag controllers, native gesture arming, coordinate mapping |
+| **Formal Methods & Concurrency** | *Concurrency & Formal Invariants Reviewer* | Session state machines, bisimulation invariants, exactly-once terminal delivery |
+| **HCI, Typography & Platform Fidelity** | *HCI & Typography Reviewer* | Terminal ANSI glyph rendering, typographic attributes, Web semantic affordances |
+| **Industry Native Platform Architect** | *Native Platform Specialist* | Win32 OLE bridging, GtkDragSource/DropTarget lifetimes, unbuffered COM bounds |
 
 ---
 
 ## Part II: Adversarial Cross-Examination
 
 ### Session 1: Formal Drag Session State Machine and Exactly-Once Invariants
-**Examiner:** *Prof. Elena Rostova, Ph.D.*
+**Examiner:** *Concurrency & Formal Invariants Reviewer*
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "Candidate, CAP-009 specifies an additive text and custom-MIME drag-and-drop session protocol. In distributed and event-driven systems, drag sessions frequently suffer from protocol interleaving, orphan sessions, and terminal state ambiguity. How does your formal state machine guarantee that every initiated drag session terminates in exactly one terminal event, and how is session state isolated across concurrent UI operations?"
 
 **Candidate Working Group:**  
@@ -53,9 +53,9 @@ The transition function enforces two fundamental invariants:
 ---
 
 ### Session 2: Native Gesture Disambiguation & Win32 Message Bridging
-**Examiner:** *Prof. Alistair Vance, Ph.D.*
+**Examiner:** *Systems & OS Runtimes Reviewer*
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "In Win32 control subclassing, a mouse press (`WM_LBUTTONDOWN`) is fundamentally ambiguous: it could represent a click, a double-click (`LBN_DBLCLK`), a caret repositioning, or the start of a drag gesture. Early native GUI toolkits frequently broke double-clicks by prematurely initiating drag captures. How does `native-gui-win32` disambiguate click vs. drag, and how are threshold events bridged through the win32 pump?"
 
 **Candidate Working Group:**  
@@ -70,9 +70,9 @@ The transition function enforces two fundamental invariants:
 ---
 
 ### Session 3: Typographic & Semantic Progression across Non-Desktop Targets
-**Examiner:** *Prof. Marcus Thorne, Ph.D.*
+**Examiner:** *HCI & Typography Reviewer*
 
-**Prof. Thorne:**  
+**HCI & Typography Reviewer:**
 "In CAP-029, you advanced picker widgets across TUI and Web platforms. Previously, `ColorDialog` and `FontDialog` presented bordered textual placeholder widgets. Some critics might view your replacement as cosmetic. Why does your implementation constitute a true semantic capability progression rather than a decorative workaround?"
 
 **Candidate Working Group:**  
@@ -88,4 +88,4 @@ The transition function enforces two fundamental invariants:
 The Examination Board concludes that the candidate working group has demonstrated extraordinary architectural rigor, mathematical formalization, and platform parity.
 
 **Final Defense Verdict: UNANIMOUS PASS (5.00 / 5.00)**  
-*Signed: Prof. Alistair Vance, Ph.D. (Chair); Prof. Elena Rostova, Ph.D.; Prof. Marcus Thorne, Ph.D.; Dr. Sarah Chen, Ph.D., PE.*
+*Signed: Systems & OS Runtimes Reviewer (Chair); Concurrency & Formal Invariants Reviewer; HCI & Typography Reviewer; Native Platform Specialist.*

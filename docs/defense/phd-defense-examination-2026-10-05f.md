@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Workspace compilation graphs, target selection, manifest contracts |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Test non-vacuity, observational bisimulation, predicate soundness |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Native application workflows, user scenario fidelity |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | CI reliability, compiler diagnostics, warning hygiene |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Workspace compilation graphs, target selection, manifest contracts |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Test non-vacuity, observational bisimulation, predicate soundness |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Native application workflows, user scenario fidelity |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | CI reliability, compiler diagnostics, warning hygiene |
 
 ---
 
@@ -48,7 +48,7 @@
 
 # Part II: Adversarial Examination Board Interrogation
 
-### Prof. Rostova (Formal Methods):
+### Concurrency & Formal Invariants Reviewer (Formal Methods):
 "In previous examinations (`2026-10-05b` F1 / `B-900`, `2026-10-05d` F2 / `B-910`), the committee established that file-level `#![cfg(feature = "...")]` attributes without explicit `[[test]] required-features` declarations represent an unacceptable epistemic hazard: Cargo reports success while evaluating zero assertions.
 Inspecting `apps/native-gui-examples/tests/` reveals that while `picker_e2e` and `e2e_reference_suites` were repaired under `B-900`, three major scenario suites—`wizard_e2e.rs` (443 lines), `calculator_e2e.rs` (283 lines), and `calendar_planner_e2e.rs` (286 lines), totaling 1,012 lines of testing code—still lack `[[test]] required-features = ["e2e"]` in `apps/native-gui-examples/Cargo.toml`.
 When executed under the default test lane, each suite outputs:
@@ -61,7 +61,7 @@ Why was this fix applied only to two arbitrary files instead of systematically a
 ### Candidate Response:
 "The candidate group concedes this finding. Rows `B-900` and `B-910` targeted the specific suites cited in prior findings, leaving `wizard_e2e`, `calculator_e2e`, and `calendar_planner_e2e` undeclared in `apps/native-gui-examples/Cargo.toml`. We will immediately add explicit `[[test]] required-features = ["e2e"]` blocks for all three targets, ensuring that un-featured invocations produce a loud compile error (exit 101)."
 
-### Dr. Chen (Industry Platform Architect):
+### Native Platform Specialist (Industry Platform Architect):
 "Furthermore, when `--features e2e` is passed, the compilation produces compiler warnings:
 1. `crates/native-gui-mock/src/e2e/remote.rs`: unused imports `WidgetSpec`, `CaptureTarget`, `dump_widget_tree`, and unused fields in `RemoteDriverClient`.
 2. `apps/native-gui-examples/examples/common/calculator_core.rs`: unused method `set_display`.
@@ -71,7 +71,7 @@ A production test suite should compile cleanly without warning noise under all s
 ### Candidate Response:
 "We agree. We will clean up the unused imports and annotate or remove dead methods to achieve zero-warning compilation under `--features e2e`."
 
-### Prof. Richter (Chair):
+### Type Systems & Architecture Reviewer (Chair):
 "Finally, how do we guarantee that future test authors do not repeat this omission? `docs/quality/test-plan.md` must explicitly document that all feature-gated `tests/*.rs` files require matching `[[test]] required-features` entries in Cargo.toml."
 
 ### Candidate Response:

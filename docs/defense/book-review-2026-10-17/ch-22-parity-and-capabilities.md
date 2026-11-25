@@ -10,7 +10,7 @@
 | Unit | Chapter 22 — Parity, Capabilities, and the Platform Matrix |
 | Source | [`book/part-3-backends/ch-22-parity-and-capabilities.md`](../../../book/part-3-backends/ch-22-parity-and-capabilities.md) |
 | Words / pages | 2,254 / 7.5 |
-| Board | Prof. Alistair Vance (OS runtimes), Prof. Marcus Thorne (HCI), Dr. Sarah Chen (native platforms) |
+| Board | Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Conditional Fail** |
 | Score | 2.6 / 5.00 |
 
@@ -36,19 +36,19 @@ The chapter defines what "done" means — the Mock + Win32 + GTK4 + Cocoa parity
 
 ## 3. Cross-examination
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** You say the TUI lane has no captures and the Web gallery has 18 of 74. The manifest in this repository says both are 74 of 74, and CI captures both. How did the honesty chapter become the least honest chapter in the book?
 
 **A:** It was not updated when the capture estate landed. `B-1228` fixed Chapter 41, the preface, and Appendix C, but the same claims in Chapters 22, 24, and 25 and the Part III introduction were left behind. The mechanism is a maintenance gap: the book-update source map assigns Chapter 41 to the Web/TUI crates but does not assign these cross-cutting capture claims to the capture scripts or the manifest. The fix is mechanical, but it matters because this chapter is where a reader goes to check whether a claim is real.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** Your capability table still cites `B-230`, `B-383`, and `B-205`–`B-207` as open work. All five are archived done. Does that understate accessibility and theming, or overstate them?
 
 **A:** It understates them. A reader concludes that native theming and accessibility bridges are pending when they shipped in the 2026-10-01 wave. The table needs a status column, not a parenthetical backlog id: `shipped`, `partial`, `planned`, with the evidence tier. Citing a closed id without marking it `done` is indistinguishable from citing an open one.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You define parity as "Mock + GTK4 + Win32 + Cocoa" and then add a Web/TUI section. Is that a contradiction or a scoped contract?
 

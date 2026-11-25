@@ -10,7 +10,7 @@
 | Unit | Chapter 24 — The Test Matrix |
 | Source | [`book/part-4-quality/ch-24-test-matrix.md`](../../../book/part-4-quality/ch-24-test-matrix.md) |
 | Words / pages | 5,332 / 17.8 |
-| Board | Prof. David Okonkwo (empirical systems), Prof. Alistair Vance (OS runtimes), Prof. Eleanor Richter (type theory) |
+| Board | Verification & Empirical Systems Reviewer (empirical systems), Systems & OS Runtimes Reviewer (OS runtimes), Type Systems & Architecture Reviewer (type theory) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.4 / 5.00 |
 
@@ -36,19 +36,19 @@ The chapter is the operational test handbook: L0–L4 evidence levels, seven num
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical systems
+### Verification & Empirical Systems Reviewer — empirical systems
 
 **Q:** Your matrix says the Web lane has 18 of 74 captures and no CI capture job. The repository has 74 of 74 and a CI job named `screenshot-capture (web + tui)`. Which artifact should a reader trust?
 
 **A:** The manifest and the workflow are the artifacts; the chapter text is stale. This chapter's own thesis is "never quote a higher tier than you ran", so a false capture count is a self-inflicted credibility wound. The fix is to generate the lane status from `manifest.json` and to name the CI job id, not to hand-maintain the number.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** `MATRIX-007` claims 339 library tests; the default core suite is 419. Is 339 a different feature-gated suite?
 
 **A:** If it is, the chapter must name the command and feature set. As written, it is an unanchored number. On a macOS cell, `cargo nextest run --profile ci --no-default-features --features cocoa-backend` compiles a different subset than the default suite, so 339 could have been correct for that subset at one time. A count without its command is not evidence.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** The four "theorems" give formulas and proof sketches. Are they theorems or specifications?
 

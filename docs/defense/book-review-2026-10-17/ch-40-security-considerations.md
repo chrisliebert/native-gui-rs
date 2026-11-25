@@ -10,7 +10,7 @@
 | Unit | Chapter 40 — Security Considerations |
 | Source | [`book/part-4-quality/ch-40-security-considerations.md`](../../../book/part-4-quality/ch-40-security-considerations.md) |
 | Words / pages | 1,993 / 6.6 |
-| Board | Prof. Priya Raghunathan (security), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical evidence) |
+| Board | Security & Threat Modeling Reviewer (security), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical evidence) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -38,7 +38,7 @@ The chapter's thesis is responsibility allocation: the shared Rust model can mak
 
 ## 3. Cross-examination
 
-### Prof. Priya Raghunathan — security
+### Security & Threat Modeling Reviewer — security
 
 **Q:** The chapter says the NUL rule is enforced "where the risk is sharpest" and that Win32 repeats the validation at its entry points. Is the enforcement actually complete?
 
@@ -48,7 +48,7 @@ The chapter's thesis is responsibility allocation: the shared Rust model can mak
 
 **A:** A code row: the library's own rationale for the NUL guard is truncation, and toolbar labels are user-visible strings. At minimum, the claim should say "the enumerated setters", not "the Win32 lane repeats the validation at its entry points."
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Is the `WM_DROPFILES` handling really a security control?
 
@@ -58,7 +58,7 @@ The chapter's thesis is responsibility allocation: the shared Rust model can mak
 
 **A:** No. `Propagation::Stop` on `activate_link` means GTK does not launch the URI implicitly; the app receives `LinkActivated` and decides. The clipboard path drives a private `MainContext`, so paste callbacks do not pump the UI's pending events. Both are real code paths, not aspirational.
 
-### Prof. David Okonkwo — empirical evidence
+### Verification & Empirical Systems Reviewer — empirical evidence
 
 **Q:** The chapter tells readers to match claims to the evidence actually gathered. Does it follow its own rule?
 

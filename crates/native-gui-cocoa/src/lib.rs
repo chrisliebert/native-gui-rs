@@ -1,7 +1,6 @@
 // macos_cocoa.rs
-#![cfg_attr(not(feature = "widgets-data"), allow(dead_code, unused_variables))]
 #![cfg_attr(
-    not(feature = "widgets-containers"),
+    not(all(feature = "widgets-data", feature = "widgets-containers")),
     allow(dead_code, unused_variables)
 )]
 // macOS (AppKit) backend — core milestones B-178/B-179/B-190/B-191 in `docs/backlog.md`.
@@ -451,8 +450,8 @@ const BUTTON_MIN_WIDTH: i32 = 64;
 const NS_DATE_PICKER_STYLE_CLOCK_AND_CALENDAR: u64 = 1;
 /// `NSDatePickerElementFlagYearMonthDay`; excludes the time-of-day elements.
 const NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY: u64 = 0x00e0;
-#[cfg(feature = "widgets-canvas")]
-/// `NSCompositingOperationSourceOver`, used when drawing canvas images.
+#[cfg(any(feature = "widgets-canvas", feature = "widgets-media"))]
+/// `NSCompositingOperationSourceOver`, used when drawing canvas and cover images.
 const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
 const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
@@ -1670,6 +1669,18 @@ fn drain_bridged_events() -> Vec<UiEvent> {
     BRIDGED_EVENTS.with(|queue| queue.borrow_mut().drain(..).collect())
 }
 
+/// Drops any pending `WindowResized` events for `window_id` from the bridged
+/// Objective-C queue so stale intermediate sizes (such as AppKit toolbar
+/// chrome transitions or pre-`set_size` frames) do not overwrite the window's
+/// active size when events are pumped.
+fn discard_bridged_window_resizes(window_id: WidgetId) {
+    BRIDGED_EVENTS.with(|queue| {
+        queue.borrow_mut().retain(|event| {
+            !matches!(event, UiEvent::WindowResized { widget_id, .. } if *widget_id == window_id)
+        });
+    });
+}
+
 /// Action handler shared by button action targets and menu-item targets; the
 /// target object's ivars carry `(kind, first_id, second_id)`.
 unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
@@ -1841,8 +1852,11 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
             return;
         }
         let bounds: NSRect = msg_send![content_view, frame];
-        let w = bounds.size.width as i32;
-        let h = bounds.size.height as i32;
+        let w = bounds.size.width.round() as i32;
+        let h = bounds.size.height.round() as i32;
+        if w <= 0 || h <= 0 {
+            return;
+        }
         let changed = WINDOW_LAST_SIZES.with(|sizes| {
             let mut sizes = sizes.borrow_mut();
             if let Some(&(last_w, last_h)) = sizes.get(&widget_id) {
@@ -7210,12 +7224,8 @@ unsafe fn apply_list_row_button_bezel(view: id, slot: NSSize) {
     }
 }
 
-/// Native frame for controls that only draw at their own fixed height.
-///
-/// Returns the size to give the view and the inset (in points) that centers
-/// it vertically inside the laid-out `slot`. Every other kind keeps the slot.
-unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize, f64) {
-    let center_fixed_height = {
+fn is_fixed_height_center_kind(kind: WidgetKind) -> bool {
+    let picker = {
         #[cfg(feature = "widgets-pickers")]
         {
             kind == WidgetKind::DatePicker
@@ -7224,18 +7234,47 @@ unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize,
         {
             false
         }
-    } || matches!(kind, WidgetKind::Label)
-        || {
-            #[cfg(feature = "widgets-text")]
-            {
-                kind == WidgetKind::LinkLabel || kind == WidgetKind::TextInput
-            }
-            #[cfg(not(feature = "widgets-text"))]
-            {
-                false
-            }
-        };
-    if center_fixed_height {
+    };
+    let text = {
+        #[cfg(feature = "widgets-text")]
+        {
+            kind == WidgetKind::LinkLabel || kind == WidgetKind::TextInput
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            false
+        }
+    };
+    picker || matches!(kind, WidgetKind::Label) || text
+}
+
+/// Computes the vertical-centering frame size and inset for a fixed-height
+/// control given its laid-out `slot` and AppKit `fittingSize.height`.
+///
+/// Only centers within slots strictly taller than the control's shared default
+/// height (`default_size(kind).1`, B-1615 / B-1679). Default-height flow slots
+/// (e.g. `Label` 20 pt, `TextInput` 24 pt) must retain their full slot origin
+/// and extent so automatic flow spacing (`y + height + gap`, B-650) and
+/// default-height label backgrounds are preserved.
+fn fit_fixed_height_slot(kind: WidgetKind, slot: NSSize, fitting_height: f64) -> (NSSize, f64) {
+    if !is_fixed_height_center_kind(kind) {
+        return (slot, 0.0);
+    }
+    let default_h = f64::from(default_size(kind).1);
+    let native = fitting_height.ceil();
+    if native > 0.0 && slot.height > default_h && slot.height > native + 1.0 {
+        let inset = ((slot.height - native) / 2.0).floor();
+        return (NSSize::new(slot.width, native), inset);
+    }
+    (slot, 0.0)
+}
+
+/// Native frame for controls that only draw at their own fixed height.
+///
+/// Returns the size to give the view and the inset (in points) that centers
+/// it vertically inside the laid-out `slot`. Every other kind keeps the slot.
+unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize, f64) {
+    if is_fixed_height_center_kind(kind) {
         // SAFETY: `isMainThread` is process-wide and has no object ABI issues.
         let on_main: BOOL = unsafe { msg_send![class!(NSThread), isMainThread] };
         if on_main != YES {
@@ -7244,11 +7283,7 @@ unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize,
         }
         // SAFETY: The caller is on the main thread and `view` is a live control with fittingSize.
         let fitting: NSSize = unsafe { msg_send![view, fittingSize] };
-        let native = fitting.height.ceil();
-        if native > 0.0 && slot.height > native + 1.0 {
-            let inset = ((slot.height - native) / 2.0).floor();
-            return (NSSize::new(slot.width, native), inset);
-        }
+        return fit_fixed_height_slot(kind, slot, fitting.height);
     }
     let _ = (view, kind);
     (slot, 0.0)
@@ -7699,13 +7734,17 @@ impl MacosBackend {
         }
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let frame: NSRect = unsafe { msg_send![entry.outer_view(), frame] };
-        let parent_height = entry
+        let y = match entry
             .parent
-            .and_then(|parent| self.parent_height(parent))
-            .unwrap_or(frame.origin.y + frame.size.height);
+            .and_then(|parent| self.parent_coord_space(parent))
+        {
+            Some((_, true)) => frame.origin.y,
+            Some((parent_height, false)) => parent_height - frame.origin.y - frame.size.height,
+            None => 0.0,
+        };
         Some((
             frame.origin.x.round() as i32,
-            (parent_height - frame.origin.y - frame.size.height).round() as i32,
+            y.round() as i32,
             frame.size.width.round() as i32,
             frame.size.height.round() as i32,
         ))
@@ -8682,9 +8721,10 @@ impl MacosBackend {
         }
     }
 
-    /// Height of the coordinate space a child is placed in: the parent view,
-    /// or a window's content view.
-    fn parent_height(&self, parent: WidgetId) -> Option<f64> {
+    /// Height and `isFlipped` flag of the coordinate space a child is placed
+    /// in: the parent's `contentView` for a `Window`, or `entry.view`
+    /// otherwise.
+    fn parent_coord_space(&self, parent: WidgetId) -> Option<(f64, bool)> {
         let entry = self.widgets.get(&parent)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
@@ -8697,7 +8737,8 @@ impl MacosBackend {
                 return None;
             }
             let f: NSRect = msg_send![target, frame];
-            Some(f.size.height)
+            let is_flipped: BOOL = msg_send![target, isFlipped];
+            Some((f.size.height, is_flipped == YES))
         }
     }
 
@@ -8920,21 +8961,17 @@ impl MacosBackend {
                     anchored,
                     explicit_size: self.explicit_sizes.contains_key(&child),
                     fills_cross: fills_cross_axis(entry.kind),
-                    grows: {
-                        if entry.kind == WidgetKind::Container {
-                            true
-                        } else {
-                            #[cfg(feature = "widgets-containers")]
-                            {
-                                matches!(
-                                    entry.kind,
-                                    WidgetKind::GroupBox | WidgetKind::SplitPane | WidgetKind::Tabs
-                                )
-                            }
-                            #[cfg(not(feature = "widgets-containers"))]
-                            {
-                                false
-                            }
+                    grows: entry.kind == WidgetKind::Container || {
+                        #[cfg(feature = "widgets-containers")]
+                        {
+                            matches!(
+                                entry.kind,
+                                WidgetKind::GroupBox | WidgetKind::SplitPane | WidgetKind::Tabs
+                            )
+                        }
+                        #[cfg(not(feature = "widgets-containers"))]
+                        {
+                            false
                         }
                     },
                     width,
@@ -8967,18 +9004,14 @@ impl MacosBackend {
         if self.is_toolbar_host(widget_id) {
             return (0, 0);
         }
-        let is_container_or_group = {
-            if entry.kind == WidgetKind::Container {
-                true
-            } else {
-                #[cfg(feature = "widgets-containers")]
-                {
-                    entry.kind == WidgetKind::GroupBox
-                }
-                #[cfg(not(feature = "widgets-containers"))]
-                {
-                    false
-                }
+        let is_container_or_group = entry.kind == WidgetKind::Container || {
+            #[cfg(feature = "widgets-containers")]
+            {
+                entry.kind == WidgetKind::GroupBox
+            }
+            #[cfg(not(feature = "widgets-containers"))]
+            {
+                false
             }
         };
         if is_container_or_group {
@@ -9096,10 +9129,47 @@ impl MacosBackend {
         self.update_scroll_document_size(parent);
     }
 
+    /// Synchronizes an `NSSplitView` divider with its first visible pane's
+    /// extent after both pane frames are applied (B-653 / B-1688).
+    #[cfg(feature = "widgets-containers")]
+    fn sync_split_divider(&self, split_id: WidgetId) {
+        let Some(split_entry) = self.widgets.get(&split_id) else {
+            return;
+        };
+        if split_entry.kind != WidgetKind::SplitPane {
+            return;
+        }
+        let children = self.flow_children(split_id);
+        if children.len() != 2 {
+            return;
+        }
+        let Some(first_entry) = self.widgets.get(&children[0].id) else {
+            return;
+        };
+        let split_view = split_entry.view;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let is_vertical: BOOL = msg_send![split_view, isVertical];
+            let divider_pos = if is_vertical == YES {
+                first_entry.frame.width as f64
+            } else {
+                first_entry.frame.height as f64
+            };
+            if divider_pos > 0.0 {
+                let _: () = msg_send![
+                    split_view,
+                    setPosition: divider_pos,
+                    ofDividerAtIndex: 0_isize
+                ];
+            }
+        }
+    }
+
     /// Sizes a split pane's two panes from its ratio (B-653): `NSSplitView`
     /// only moves its divider, so without this each pane kept its creation
     /// frame and a large pane spilled outside the split. Anchored panes and
     /// other child counts keep their own frames; a lone pane fills the split.
+    #[cfg(feature = "widgets-containers")]
     fn reflow_split(&mut self, split_id: WidgetId) {
         let Some((width, height)) = self.flow_available(split_id) else {
             return;
@@ -9185,26 +9255,11 @@ impl MacosBackend {
             if let Some(entry) = self.widgets.get_mut(&child.id) {
                 entry.frame = frame;
             }
-            self.apply_frame_inner(child.id, false);
+            self.apply_frame_with_split_sync(child.id, false, false);
         }
-        // Keep NSSplitView's divider in sync with the frames we just assigned.
-        // Without this, AppKit keeps its own divider and clips the first pane
-        // (photo gallery third tile column, M4).
-        if children.len() == 2 {
-            let first_extent = if side_by_side {
-                frames[0].width
-            } else {
-                frames[0].height
-            };
-            // SAFETY: AppKit stays on the main thread; the split view is live and setPosition:ofDividerAtIndex: is the NSSplitView API.
-            unsafe {
-                let _: () = msg_send![
-                    split_view,
-                    setPosition: first_extent as f64,
-                    ofDividerAtIndex: 0_isize
-                ];
-            }
-        }
+        // Keep NSSplitView's divider in sync with the frames we just assigned
+        // after both panes are positioned in flipped split coordinates (M4 / B-1688).
+        self.sync_split_divider(split_id);
     }
 
     fn reflow_tree(&mut self, widget_id: WidgetId) {
@@ -9212,7 +9267,7 @@ impl MacosBackend {
             return;
         };
         if self.layout_managed.contains(&widget_id) {
-            self.apply_frame_inner(widget_id, false);
+            self.apply_frame_with_split_sync(widget_id, false, true);
         } else if is_flow_parent(kind) {
             self.reflow_children(widget_id);
         } else {
@@ -9312,12 +9367,22 @@ impl MacosBackend {
     }
 
     /// Applies the stored top-left frame to the native view, flipping Y for
-    /// AppKit's bottom-left origin.
+    /// unflipped AppKit superviews (`isFlipped == NO`) and keeping top-left Y
+    /// directly inside flipped superviews such as `NSSplitView` (`isFlipped == YES`).
     fn apply_frame(&mut self, widget_id: WidgetId) {
-        self.apply_frame_inner(widget_id, true);
+        self.apply_frame_with_split_sync(widget_id, true, true);
     }
 
     fn apply_frame_inner(&mut self, widget_id: WidgetId, refresh_scroll_parent: bool) {
+        self.apply_frame_with_split_sync(widget_id, refresh_scroll_parent, true);
+    }
+
+    fn apply_frame_with_split_sync(
+        &mut self,
+        widget_id: WidgetId,
+        refresh_scroll_parent: bool,
+        sync_split_parent: bool,
+    ) {
         let Some(entry) = self.widgets.get(&widget_id) else {
             return;
         };
@@ -9328,6 +9393,12 @@ impl MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
+                WINDOW_LAST_SIZES.with(|sizes| {
+                    sizes
+                        .borrow_mut()
+                        .insert(widget_id.0, (frame.width, frame.height));
+                });
+                discard_bridged_window_resizes(widget_id);
                 let content_view: id = msg_send![view, contentView];
                 let current_size: NSSize = if content_view != nil {
                     let bounds: NSRect = msg_send![content_view, frame];
@@ -9338,11 +9409,6 @@ impl MacosBackend {
                 if (current_size.width - size.width).abs() > 0.5
                     || (current_size.height - size.height).abs() > 0.5
                 {
-                    WINDOW_LAST_SIZES.with(|sizes| {
-                        sizes
-                            .borrow_mut()
-                            .insert(widget_id.0, (frame.width, frame.height));
-                    });
                     let _: () = msg_send![view, setContentSize: size];
                 }
                 let _: () =
@@ -9400,8 +9466,11 @@ impl MacosBackend {
                                     0
                                 }
                             };
-                            match self.parent_height(parent_id) {
-                                Some(parent_height) => NSPoint::new(
+                            match self.parent_coord_space(parent_id) {
+                                Some((_, true)) => {
+                                    NSPoint::new(frame.x as f64, (frame.y + top_offset) as f64)
+                                }
+                                Some((parent_height, false)) => NSPoint::new(
                                     frame.x as f64,
                                     parent_height
                                         - (frame.y + top_offset) as f64
@@ -9438,29 +9507,6 @@ impl MacosBackend {
                         }
                     }
                 }
-
-                #[cfg(feature = "widgets-containers")]
-                if let Some(parent_id) = parent {
-                    if let Some(parent_entry) = self.widgets.get(&parent_id) {
-                        if parent_entry.kind == WidgetKind::SplitPane {
-                            let is_vertical: BOOL = msg_send![parent_entry.view, isVertical];
-                            if (is_vertical == YES && frame.x == 0)
-                                || (is_vertical == NO && frame.y == 0)
-                            {
-                                let divider_pos = if is_vertical == YES {
-                                    frame.width as f64
-                                } else {
-                                    frame.height as f64
-                                };
-                                let _: () = msg_send![
-                                    parent_entry.view,
-                                    setPosition: divider_pos,
-                                    ofDividerAtIndex: 0i64
-                                ];
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -9472,7 +9518,20 @@ impl MacosBackend {
             .map(|(id, _)| *id)
             .collect();
         for child_id in &children {
-            self.apply_frame_inner(*child_id, false);
+            self.apply_frame_with_split_sync(*child_id, false, false);
+        }
+        #[cfg(feature = "widgets-containers")]
+        if sync_split_parent {
+            if let Some(parent_id) = parent {
+                if let Some(parent_entry) = self.widgets.get(&parent_id) {
+                    if parent_entry.kind == WidgetKind::SplitPane {
+                        // Sync after either pane updates so a later second-pane
+                        // layout write never leaves AppKit without the 9pt
+                        // `NSSplitView` divider offset (B-1691 / B-1688).
+                        self.sync_split_divider(parent_id);
+                    }
+                }
+            }
         }
         if refresh_scroll_parent {
             if let Some(parent_id) = parent {
@@ -9489,7 +9548,7 @@ impl MacosBackend {
                         .map(|(id, _)| *id)
                         .collect();
                     for sibling_id in siblings {
-                        self.apply_frame_inner(sibling_id, false);
+                        self.apply_frame_with_split_sync(sibling_id, false, false);
                     }
                 }
             }
@@ -9573,7 +9632,7 @@ impl MacosBackend {
         if !order.contains(&child) {
             order.push(child);
         }
-        self.apply_frame(child);
+        self.apply_frame_with_split_sync(child, true, false);
         self.reflow_from(child);
         Ok(())
     }
@@ -9581,24 +9640,76 @@ impl MacosBackend {
     /// Attaches a `Toolbar` widget's native toolbar to a window (NPC-008c);
     /// repeated calls are no-ops.
     fn attach_toolbar_to_window(&mut self, widget_id: WidgetId, window: id) {
-        if let Some(entry) = self.toolbars.get_mut(&widget_id) {
-            if entry.attached_to != Some(window) {
-                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-                unsafe {
-                    let _: () = msg_send![window, setToolbar: entry.toolbar];
-                    // Keep the window title on its own row so a crowded
-                    // unified toolbar cannot truncate it to "Untitled.md — M…".
-                    let style_sel = sel!(setToolbarStyle:);
-                    let responds: bool = msg_send![window, respondsToSelector: style_sel];
-                    if responds {
-                        let _: () = msg_send![
-                            window,
-                            setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
-                        ];
+        let already_attached = self
+            .toolbars
+            .get(&widget_id)
+            .is_some_and(|entry| entry.attached_to == Some(window));
+        if already_attached {
+            return;
+        }
+        let window_record = self
+            .widgets
+            .iter()
+            .find(|(_, entry)| entry.kind == WidgetKind::Window && entry.view == window)
+            .map(|(id, entry)| (*id, entry.frame));
+        let Some(entry) = self.toolbars.get_mut(&widget_id) else {
+            return;
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Configure expanded toolbar style before attaching so AppKit does
+            // not transition Unified -> Expanded mid-attach and mutate
+            // `contentView` bounds or emit spurious `WindowResized` events (B-1695).
+            let style_sel = sel!(setToolbarStyle:);
+            let responds_style: bool = msg_send![window, respondsToSelector: style_sel];
+            if responds_style {
+                let _: () = msg_send![
+                    window,
+                    setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
+                ];
+            }
+            let _: () = msg_send![window, setToolbar: entry.toolbar];
+            if responds_style {
+                let _: () = msg_send![
+                    window,
+                    setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
+                ];
+            }
+            let layout_sel = sel!(layoutIfNeeded);
+            let responds_layout: bool = msg_send![window, respondsToSelector: layout_sel];
+            if responds_layout {
+                let _: () = msg_send![window, layoutIfNeeded];
+            }
+            if let Some((window_id, frame)) = window_record {
+                let target_size = NSSize::new(frame.width as f64, frame.height as f64);
+                let content_view: id = msg_send![window, contentView];
+                let current_size: NSSize = if content_view != nil {
+                    let bounds: NSRect = msg_send![content_view, frame];
+                    bounds.size
+                } else {
+                    NSSize::new(0.0, 0.0)
+                };
+                WINDOW_LAST_SIZES.with(|sizes| {
+                    sizes
+                        .borrow_mut()
+                        .insert(window_id.0, (frame.width, frame.height));
+                });
+                if (current_size.width - target_size.width).abs() > 0.5
+                    || (current_size.height - target_size.height).abs() > 0.5
+                {
+                    let _: () = msg_send![window, setContentSize: target_size];
+                    if responds_layout {
+                        let _: () = msg_send![window, layoutIfNeeded];
                     }
                 }
-                entry.attached_to = Some(window);
+                discard_bridged_window_resizes(window_id);
             }
+        }
+        entry.attached_to = Some(window);
+        if let Some((window_id, _)) = window_record {
+            self.events.retain(|event| {
+                !matches!(event, UiEvent::WindowResized { widget_id, .. } if *widget_id == window_id)
+            });
         }
     }
 
@@ -11355,7 +11466,7 @@ impl MacosBackend {
         #[cfg(not(feature = "widgets-text"))]
         {
             let _ = (entry, text);
-            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
         }
         #[cfg(feature = "widgets-text")]
         {
@@ -12131,18 +12242,14 @@ impl Backend for MacosBackend {
                 self.explicit_sizes.insert(spec.id, (width, height));
             }
         }
-        let is_container_or_group = {
-            if spec.kind == WidgetKind::Container {
-                true
-            } else {
-                #[cfg(feature = "widgets-containers")]
-                {
-                    spec.kind == WidgetKind::GroupBox
-                }
-                #[cfg(not(feature = "widgets-containers"))]
-                {
-                    false
-                }
+        let is_container_or_group = spec.kind == WidgetKind::Container || {
+            #[cfg(feature = "widgets-containers")]
+            {
+                spec.kind == WidgetKind::GroupBox
+            }
+            #[cfg(not(feature = "widgets-containers"))]
+            {
+                false
             }
         };
         if is_container_or_group {
@@ -12557,7 +12664,7 @@ impl Backend for MacosBackend {
         #[cfg(not(feature = "widgets-text"))]
         {
             let _ = entry;
-            return Err(GuiError::UnsupportedWidget("text_selection"));
+            Err(GuiError::UnsupportedWidget("text_selection"))
         }
         #[cfg(feature = "widgets-text")]
         // SAFETY: Live NSTextView and NSString are used only on AppKit thread; selectedRange and substringToIndex: use UTF-16.
@@ -12689,7 +12796,7 @@ impl Backend for MacosBackend {
         #[cfg(not(feature = "widgets-text"))]
         {
             let _ = (entry, text);
-            return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
         }
         #[cfg(feature = "widgets-text")]
         {
@@ -12713,7 +12820,7 @@ impl Backend for MacosBackend {
         #[cfg(not(feature = "widgets-text"))]
         {
             let _ = (entry, runs);
-            return Err(GuiError::UnsupportedWidget("set_rich_text_runs"));
+            Err(GuiError::UnsupportedWidget("set_rich_text_runs"))
         }
         #[cfg(feature = "widgets-text")]
         {
@@ -12741,7 +12848,7 @@ impl Backend for MacosBackend {
         #[cfg(not(feature = "widgets-text"))]
         {
             let _ = (entry, enabled);
-            return Err(GuiError::UnsupportedWidget("set_spell_check"));
+            Err(GuiError::UnsupportedWidget("set_spell_check"))
         }
         #[cfg(feature = "widgets-text")]
         {
@@ -13180,7 +13287,7 @@ impl Backend for MacosBackend {
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
-        self.native(widget_id)?;
+        let kind = self.native(widget_id)?.kind;
         if let Some(entry) = self.widgets.get_mut(&widget_id) {
             entry.frame.width = width;
             entry.frame.height = height;
@@ -13192,7 +13299,12 @@ impl Backend for MacosBackend {
         } else {
             self.explicit_sizes.remove(&widget_id);
         }
-        self.apply_frame(widget_id);
+        self.apply_frame_with_split_sync(widget_id, true, false);
+        if kind == WidgetKind::Window {
+            self.events.retain(|event| {
+                !matches!(event, UiEvent::WindowResized { widget_id: ev_id, .. } if *ev_id == widget_id)
+            });
+        }
         self.reflow_from(widget_id);
         Ok(())
     }
@@ -13270,18 +13382,14 @@ impl Backend for MacosBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let entry = self.widgets.get(&widget_id)?;
-        let is_none_container = {
-            if entry.kind == WidgetKind::Container {
-                true
-            } else {
-                #[cfg(feature = "widgets-containers")]
-                {
-                    matches!(entry.kind, WidgetKind::GroupBox | WidgetKind::SplitPane)
-                }
-                #[cfg(not(feature = "widgets-containers"))]
-                {
-                    false
-                }
+        let is_none_container = entry.kind == WidgetKind::Container || {
+            #[cfg(feature = "widgets-containers")]
+            {
+                matches!(entry.kind, WidgetKind::GroupBox | WidgetKind::SplitPane)
+            }
+            #[cfg(not(feature = "widgets-containers"))]
+            {
+                false
             }
         };
         if is_none_container {
@@ -13836,7 +13944,7 @@ impl Backend for MacosBackend {
         } else {
             self.explicit_positions.remove(&widget_id);
         }
-        self.apply_frame(widget_id);
+        self.apply_frame_with_split_sync(widget_id, true, false);
         self.reflow_from(widget_id);
         Ok(())
     }
@@ -14279,6 +14387,10 @@ impl Backend for MacosBackend {
         // Other containers feed the automatic flow (B-650), which an app's
         // `Ui::compute_layout` still overrides through explicit geometry.
         self.container_directions.insert(widget_id, direction);
+        #[cfg(feature = "widgets-containers")]
+        if kind == WidgetKind::SplitPane && self.layout_managed.contains(&widget_id) {
+            self.reflow_split(widget_id);
+        }
         self.reflow_from(widget_id);
         Ok(())
     }
@@ -14608,6 +14720,10 @@ impl Backend for MacosBackend {
         unsafe {
             if kind == WidgetKind::Window {
                 self.compact_toolbar_hosts(widget_id);
+                // Attach any `Toolbar` widgets that descend from this window
+                // (NPC-008c) before ordering the window on screen so chrome
+                // geometry settles at the requested `contentSize` first (B-1695).
+                self.attach_window_toolbars(widget_id, view);
                 let _: () = msg_send![view, makeKeyAndOrderFront: nil];
                 let _: () = msg_send![self.app, activateIgnoringOtherApps: true];
                 // Watch screen-parameter changes so a display transition
@@ -14616,10 +14732,6 @@ impl Backend for MacosBackend {
                 self.screen_observers
                     .entry(widget_id)
                     .or_insert_with(|| install_display_observer(view));
-                // Attach any `Toolbar` widgets that descend from this window
-                // (NPC-008c): a toolbar added before the window existed (or
-                // before its container entered the window) lands here.
-                self.attach_window_toolbars(widget_id, view);
             } else if kind == WidgetKind::Toolbar {
                 if let Some(entry) = self.toolbars.get(&widget_id) {
                     let _: () = msg_send![entry.toolbar, setVisible: YES];
@@ -15463,10 +15575,19 @@ impl Backend for MacosBackend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let supported = match operation {
-            Operation::Click => matches!(entry.kind, WidgetKind::Button | WidgetKind::LinkLabel),
+            Operation::Click => {
+                #[cfg(feature = "widgets-text")]
+                let is_link = entry.kind == WidgetKind::LinkLabel;
+                #[cfg(not(feature = "widgets-text"))]
+                let is_link = false;
+                entry.kind == WidgetKind::Button || is_link
+            }
+            #[cfg(feature = "widgets-text")]
             Operation::TypeText => {
                 matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea)
             }
+            #[cfg(not(feature = "widgets-text"))]
+            Operation::TypeText => false,
             #[cfg(feature = "widgets-choice")]
             Operation::Check | Operation::Checked => entry.kind == WidgetKind::Checkbox,
             #[cfg(not(feature = "widgets-choice"))]
@@ -15477,14 +15598,15 @@ impl Backend for MacosBackend {
                     matches!(entry.kind, WidgetKind::Checkbox | WidgetKind::RadioButton);
                 #[cfg(not(feature = "widgets-choice"))]
                 let is_choice = false;
+                #[cfg(feature = "widgets-text")]
+                let is_text = matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                #[cfg(not(feature = "widgets-text"))]
+                let is_text = false;
                 is_choice
+                    || is_text
                     || matches!(
                         entry.kind,
-                        WidgetKind::Button
-                            | WidgetKind::TextInput
-                            | WidgetKind::TextArea
-                            | WidgetKind::Label
-                            | WidgetKind::Window
+                        WidgetKind::Button | WidgetKind::Label | WidgetKind::Window
                     )
             }
             Operation::Press => {
@@ -15496,9 +15618,11 @@ impl Backend for MacosBackend {
                 let is_canvas = entry.kind == WidgetKind::Canvas;
                 #[cfg(not(feature = "widgets-canvas"))]
                 let is_canvas = false;
-                is_media
-                    || is_canvas
-                    || matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                #[cfg(feature = "widgets-text")]
+                let is_text = matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                #[cfg(not(feature = "widgets-text"))]
+                let is_text = false;
+                is_media || is_canvas || is_text
             }
             _ => false,
         };
@@ -15520,7 +15644,11 @@ impl Backend for MacosBackend {
     #[cfg(feature = "e2e")]
     fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let entry = self.e2e_ready_widget(widget_id)?;
-        if !matches!(entry.kind, WidgetKind::Button | WidgetKind::LinkLabel) {
+        #[cfg(feature = "widgets-text")]
+        let is_link = entry.kind == WidgetKind::LinkLabel;
+        #[cfg(not(feature = "widgets-text"))]
+        let is_link = false;
+        if entry.kind != WidgetKind::Button && !is_link {
             return Err(GuiError::UnsupportedWidget("e2e.click"));
         }
         self.perform_click(widget_id)
@@ -15573,10 +15701,16 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match entry.kind {
-                WidgetKind::TextInput | WidgetKind::Label => {
+                #[cfg(feature = "widgets-text")]
+                WidgetKind::TextInput => {
                     let str_obj: id = msg_send![entry.view, stringValue];
                     Ok(nsstring_to_string(str_obj))
                 }
+                WidgetKind::Label => {
+                    let str_obj: id = msg_send![entry.view, stringValue];
+                    Ok(nsstring_to_string(str_obj))
+                }
+                #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea => {
                     let doc: id = msg_send![entry.view, documentView];
                     if doc == nil {
@@ -17396,11 +17530,8 @@ mod tests {
             .expect("image");
         assert_eq!((actual.width, actual.height), (2, 1));
         assert_eq!(actual.rgba, expected.rgba);
-        if !is_appkit_main_thread() {
-            return;
-        }
         #[cfg(feature = "widgets-text")]
-        {
+        if is_appkit_main_thread() {
             let mut spec = WidgetSpec::new(WidgetId(99124), WidgetKind::RichText);
             spec.text = Some("🦀 alpha".to_owned());
             backend.create_widget(&spec).expect("rich text");
@@ -17941,6 +18072,7 @@ mod tests {
 
     /// Anchored widgets with explicit geometry (`set_position` / `set_size`)
     /// must not be moved or resized by automatic container reflow passes.
+    #[cfg(feature = "widgets-text")]
     #[test]
     fn flow_layout_does_not_override_explicit_geometry() {
         let _guard = class_registration_guard();
@@ -17987,6 +18119,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "widgets-text")]
     #[test]
     fn markpad_cocoa_layout_parity_test() {
         let _guard = class_registration_guard();
@@ -18143,7 +18276,7 @@ mod tests {
         );
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("create backend");
-        for kind in [
+        let collection_kinds: &[WidgetKind] = &[
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
             #[cfg(feature = "widgets-data")]
@@ -18154,7 +18287,8 @@ mod tests {
             WidgetKind::DataGrid,
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
-        ] {
+        ];
+        for &kind in collection_kinds {
             let id = WidgetId(kind as u64 + 100);
             let spec = WidgetSpec::new(id, kind);
             backend
@@ -18568,6 +18702,137 @@ mod tests {
             found_split_event,
             "SplitPaneMoved must be emitted for split view"
         );
+    }
+
+    /// B-1688: `NSSplitView` is `isFlipped == YES` (top-down coordinates), so
+    /// vertical splits (`isVertical == NO`), direction toggles, and
+    /// `layout_managed` updates must position both panes top-down and sync the
+    /// divider without collapsing either pane.
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn split_pane_vertical_and_flipped_coords_preserve_both_panes() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend");
+        let split_id = WidgetId(9211);
+        let first_id = WidgetId(9212);
+        let second_id = WidgetId(9213);
+
+        let mut split_spec = WidgetSpec::new(split_id, WidgetKind::SplitPane);
+        split_spec.split_ratio = Some(72);
+        backend.create_widget(&split_spec).expect("create split");
+        backend
+            .create_widget(&WidgetSpec::new(first_id, WidgetKind::Container))
+            .expect("create first pane");
+        backend
+            .create_widget(&WidgetSpec::new(second_id, WidgetKind::Container))
+            .expect("create second pane");
+
+        backend.add_child(split_id, first_id).expect("attach first");
+        backend
+            .add_child(split_id, second_id)
+            .expect("attach second");
+        backend.set_size(split_id, 600, 400).expect("set size");
+
+        // Horizontal (side-by-side) 72/28 split.
+        let (lx, ly, lw, lh) = backend.native_frame(first_id).expect("first horiz");
+        let (rx, ry, rw, rh) = backend.native_frame(second_id).expect("second horiz");
+        assert_eq!((lx, ly, lh), (0, 0, 400));
+        assert_eq!((ry, rh), (0, 400));
+        assert!(lw > rw && rw > 0);
+        assert!(rx > lw);
+        assert_eq!(rx + rw, 600);
+
+        // Drain initial horizontal split events before switching to Vertical.
+        while let Ok(Some(_)) = backend.poll_event() {}
+
+        // Switch to Vertical (stacked top/bottom in flipped NSSplitView).
+        backend
+            .set_container_direction(split_id, ContainerDirection::Vertical)
+            .expect("set vertical");
+        let (tx, ty, tw, th) = backend.native_frame(first_id).expect("top vert");
+        let (bx, by, bw, bh) = backend.native_frame(second_id).expect("bottom vert");
+        assert_eq!((tx, ty, tw), (0, 0, 600));
+        assert_eq!((bx, bw), (0, 600));
+        assert!(
+            th > bh && bh > 0,
+            "72/28 ratio gives top {th} > bottom {bh}"
+        );
+        assert!(by > th, "bottom pane y={by} must sit below top h={th}");
+        assert_eq!(by + bh, 400, "bottom pane must reach split bottom");
+
+        let mut saw_vertical_event = false;
+        while let Ok(Some(event)) = backend.poll_event() {
+            if let UiEvent::SplitPaneMoved {
+                widget_id,
+                position,
+                extent,
+            } = event
+            {
+                if widget_id == split_id && extent == 400 && position == th {
+                    saw_vertical_event = true;
+                }
+            }
+        }
+        assert!(
+            saw_vertical_event,
+            "vertical split must emit SplitPaneMoved with top pane height {th}"
+        );
+
+        // Toggle back to Horizontal: side-by-side ratio holds.
+        backend
+            .set_container_direction(split_id, ContainerDirection::Horizontal)
+            .expect("restore horizontal");
+        let (lx2, ly2, lw2, lh2) = backend.native_frame(first_id).expect("first restored");
+        let (rx2, ry2, rw2, rh2) = backend.native_frame(second_id).expect("second restored");
+        assert_eq!((lx2, ly2, lw2, lh2), (0, 0, lw, 400));
+        assert_eq!((rx2, ry2, rw2, rh2), (rx, 0, rw, 400));
+
+        // Layout-managed path (`compute_layout`): top-down flipped `NSSplitView`
+        // coordinates preserve `(0, 200)` on the second pane instead of
+        // double-inverting back onto `y = 0`, and re-toggling direction via
+        // `set_container_direction` reflows both panes cleanly around the divider.
+        backend
+            .set_container_direction(split_id, ContainerDirection::Vertical)
+            .expect("vertical for layout_managed");
+        backend
+            .set_layout_size(split_id, 600, 400, true, true)
+            .expect("layout split");
+        backend
+            .set_layout_position(first_id, 0, 0)
+            .expect("layout first pos");
+        backend
+            .set_layout_size(first_id, 600, 200, true, true)
+            .expect("layout first size");
+        backend
+            .set_layout_position(second_id, 0, 200)
+            .expect("layout second pos");
+        backend
+            .set_layout_size(second_id, 600, 200, true, true)
+            .expect("layout second size");
+
+        assert_eq!(
+            backend.native_frame(first_id).expect("layout top"),
+            (0, 0, 600, 200)
+        );
+        let (bx, by, bw, bh) = backend.native_frame(second_id).expect("layout bottom");
+        assert_eq!((bx, bw), (0, 600));
+        assert!(
+            by > 200 && bh > 0 && by + bh == 400,
+            "layout bottom pane keeps top-down offset below the NSSplitView divider (B-1688 / B-1691): ({bx}, {by}, {bw}, {bh})"
+        );
+
+        backend
+            .set_container_direction(split_id, ContainerDirection::Horizontal)
+            .expect("toggle managed split horizontal");
+        backend
+            .set_container_direction(split_id, ContainerDirection::Vertical)
+            .expect("toggle managed split vertical");
+        let (rtx, rty, rtw, rth) = backend.native_frame(first_id).expect("reflowed top");
+        let (rbx, rby, rbw, rbh) = backend.native_frame(second_id).expect("reflowed bottom");
+        assert_eq!((rtx, rty, rtw), (0, 0, 600));
+        assert_eq!((rbx, rbw), (0, 600));
+        assert!(rby > rth && rbh > 0);
+        assert_eq!(rby + rbh, 400);
     }
 
     #[test]
@@ -19076,5 +19341,178 @@ mod tests {
             path_row_frame_1, path_row_frame_2,
             "path_row frame must not drift"
         );
+    }
+
+    /// B-1679 / B-1615 / B-650: default-height flow slots keep their full
+    /// default height without vertical inset, while explicitly taller slots
+    /// vertically center fixed-height controls.
+    #[test]
+    fn fixed_height_fit_keeps_default_flow_slots_and_centers_taller_slots() {
+        // Default Label height (20 pt) with ~16 pt AppKit fitting height must
+        // NOT shrink or add a 2 pt inset (preserves B-650 automatic flow and
+        // gui_widget_background_colors 20 pt row height).
+        assert_eq!(
+            fit_fixed_height_slot(WidgetKind::Label, NSSize::new(38.0, 20.0), 16.0),
+            (NSSize::new(38.0, 20.0), 0.0)
+        );
+        // Smaller explicit height also keeps its slot unchanged.
+        assert_eq!(
+            fit_fixed_height_slot(WidgetKind::Label, NSSize::new(260.0, 18.0), 16.0),
+            (NSSize::new(260.0, 18.0), 0.0)
+        );
+        // Larger-font Label at its own fitting height must not shrink or shift.
+        assert_eq!(
+            fit_fixed_height_slot(WidgetKind::Label, NSSize::new(120.0, 28.0), 28.0),
+            (NSSize::new(120.0, 28.0), 0.0)
+        );
+        // Taller slot (e.g. gui_drawing_board Size/Alpha `set_size(..., 30)`)
+        // centers the 16 pt text cleanly inside 30 pt.
+        assert_eq!(
+            fit_fixed_height_slot(WidgetKind::Label, NSSize::new(56.0, 30.0), 16.0),
+            (NSSize::new(56.0, 16.0), 7.0)
+        );
+
+        #[cfg(feature = "widgets-text")]
+        {
+            assert_eq!(
+                fit_fixed_height_slot(WidgetKind::LinkLabel, NSSize::new(200.0, 20.0), 16.0),
+                (NSSize::new(200.0, 20.0), 0.0)
+            );
+            assert_eq!(
+                fit_fixed_height_slot(WidgetKind::LinkLabel, NSSize::new(160.0, 30.0), 16.0),
+                (NSSize::new(160.0, 16.0), 7.0)
+            );
+            assert_eq!(
+                fit_fixed_height_slot(WidgetKind::TextInput, NSSize::new(240.0, 24.0), 21.0),
+                (NSSize::new(240.0, 24.0), 0.0)
+            );
+            assert_eq!(
+                fit_fixed_height_slot(WidgetKind::TextInput, NSSize::new(400.0, 28.0), 21.0),
+                (NSSize::new(400.0, 21.0), 3.0)
+            );
+        }
+
+        #[cfg(feature = "widgets-pickers")]
+        {
+            assert_eq!(
+                fit_fixed_height_slot(WidgetKind::DatePicker, NSSize::new(160.0, 24.0), 22.0),
+                (NSSize::new(160.0, 24.0), 0.0)
+            );
+            assert_eq!(
+                fit_fixed_height_slot(WidgetKind::DatePicker, NSSize::new(240.0, 40.0), 22.0),
+                (NSSize::new(240.0, 22.0), 9.0)
+            );
+        }
+
+        // Non-fixed-height widgets always keep their full slot.
+        assert_eq!(
+            fit_fixed_height_slot(WidgetKind::Button, NSSize::new(100.0, 48.0), 16.0),
+            (NSSize::new(100.0, 48.0), 0.0)
+        );
+        assert_eq!(
+            fit_fixed_height_slot(WidgetKind::Container, NSSize::new(400.0, 300.0), 16.0),
+            (NSSize::new(400.0, 300.0), 0.0)
+        );
+    }
+
+    /// B-1679: automatic vertical flow preserves `default_size(kind).1` slot
+    /// heights and `y + h + FLOW_GAP` stacking for default Labels/LinkLabels/
+    /// TextInputs without shrinking or adding a vertical inset.
+    #[test]
+    fn default_height_flow_labels_preserve_slot_origin_and_height() {
+        let _guard = class_registration_guard();
+        let backend = MacosBackend::new().expect("backend should initialize");
+        let mut ui = native_gui_core::Ui::new(backend);
+
+        // Plan a default-height vertical flow (Label -> TextInput -> Button)
+        // and verify `fit_fixed_height_slot` leaves the default heights intact.
+        let label_h = default_size(WidgetKind::Label).1;
+        #[cfg(feature = "widgets-text")]
+        let input_h = default_size(WidgetKind::TextInput).1;
+        let btn_h = default_size(WidgetKind::Button).1;
+
+        let children = vec![
+            FlowChild {
+                id: WidgetId(1),
+                anchored: None,
+                explicit_size: false,
+                fills_cross: false,
+                grows: false,
+                width: 48,
+                height: label_h,
+                min_width: 0,
+                min_height: 0,
+            },
+            #[cfg(feature = "widgets-text")]
+            FlowChild {
+                id: WidgetId(2),
+                anchored: None,
+                explicit_size: false,
+                fills_cross: false,
+                grows: false,
+                width: 240,
+                height: input_h,
+                min_width: 0,
+                min_height: 0,
+            },
+            FlowChild {
+                id: WidgetId(3),
+                anchored: None,
+                explicit_size: false,
+                fills_cross: false,
+                grows: false,
+                width: 80,
+                height: btn_h,
+                min_width: 0,
+                min_height: 0,
+            },
+        ];
+        let params = FlowParams {
+            horizontal: false,
+            gap: FLOW_GAP,
+            padding: 0,
+            top_inset: 0,
+            shrink: true,
+        };
+        let (frames, _) = plan_flow(&children, params, Some((500, 400)));
+        let (lbl_size, lbl_inset) = fit_fixed_height_slot(
+            WidgetKind::Label,
+            NSSize::new(f64::from(frames[0].1.width), f64::from(frames[0].1.height)),
+            16.0,
+        );
+        assert_eq!(frames[0].1.y, 0);
+        assert_eq!(lbl_size.height as i32, label_h);
+        assert_eq!(lbl_inset, 0.0);
+        assert_eq!(
+            frames[1].1.y,
+            frames[0].1.y + (lbl_size.height as i32) + FLOW_GAP
+        );
+
+        // Live AppKit `attach` on a Label calls `fittingSize`, which AppKit
+        // restricts to the main thread; run the live flow assertion when on main.
+        if is_appkit_main_thread() {
+            let flow_root = ui.create(WidgetKind::Container, None).expect("flow root");
+            ui.set_size(flow_root, 400, 300).expect("flow root size");
+            let flow_label = ui
+                .create(WidgetKind::Label, Some("Value"))
+                .expect("flow label");
+            ui.attach(flow_root, flow_label).expect("attach flow label");
+            let (lx, ly, _, lh) = ui.backend().native_frame(flow_label).expect("frame");
+            assert_eq!((lx, ly), (0, 0));
+            assert_eq!(lh, label_h);
+        } else {
+            // Off the main thread, anchoring with explicit non-origin geometry
+            // skips `fittingSize` while preserving `set_size(..., 30)`.
+            let root = ui.create(WidgetKind::Container, None).expect("root");
+            ui.set_size(root, 400, 300).expect("root size");
+            let label = ui.create(WidgetKind::Label, Some("Size")).expect("label");
+            ui.set_position(label, 12, 8).expect("label position");
+            ui.set_size(label, 56, 30).expect("label size");
+            ui.attach(root, label).expect("attach label");
+            assert_eq!(
+                ui.backend().native_frame(label).expect("frame"),
+                (12, 8, 56, 30)
+            );
+        }
     }
 }

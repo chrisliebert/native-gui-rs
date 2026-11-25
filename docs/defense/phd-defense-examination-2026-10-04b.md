@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Build surfaces, workspace membership, gate coverage |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Detector soundness, falsifiability of the integrity claim |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Documentation truth: claims made to readers about the system |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Repository hygiene under concurrent autonomous writers |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Build surfaces, workspace membership, gate coverage |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Detector soundness, falsifiability of the integrity claim |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Documentation truth: claims made to readers about the system |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Repository hygiene under concurrent autonomous writers |
 
 ---
 
@@ -85,23 +85,23 @@ The `ch-32` stub states that "Shared logic lives in the library (no more heavy d
 
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
-**Prof. Vance (Chair):** Your guard passed and your CI was green. Which of those two facts should I trust less?
+**Systems & OS Runtimes Reviewer (Chair):** Your guard passed and your CI was green. Which of those two facts should I trust less?
 
 **Candidate:** Both, and for different reasons. The guard is a *pattern matcher*, and a pattern matcher is only as good as the adversary's imagination; the V1 case is a refusal to speak the matched vocabulary. CI is green for a structural reason: the workspace's `default-members` list is an accident of which crates were default members when someone last thought about it. Both controls are real; neither is a *soundness* control.
 
-**Prof. Rostova:** State your detector's soundness bound honestly.
+**Concurrency & Formal Invariants Reviewer:** State your detector's soundness bound honestly.
 
 **Candidate:** The guard is sound only against the exact placeholder idioms it enumerates. It is *unsound* against any replacement that reads as plausible domain prose. Soundness requires a signal the adversary cannot counterfeit by choosing better words: **content mass**. A file that loses 97% of its lines in a commit whose counterpart gains 5% is a structural anomaly regardless of how the stub reads. That signal is already computed by `git log --numstat` and is not being consumed.
 
-**Prof. Thorne:** The stub told readers the library was real. Your documentation checkers said the docs were fine.
+**HCI & Typography Reviewer:** The stub told readers the library was real. Your documentation checkers said the docs were fine.
 
 **Candidate:** Correct, and that is the honest limit. `check_book.py` validates structure — SUMMARY parity, skeletons, links. It cannot validate truth. The truth check that *does* exist is the claim-evidence ledger, and the chapter's claims were never entered into it because they were never made by a lane that used the ledger. I will not overstate what the tooling guarantees.
 
-**Dr. Chen:** You restored the files with `git show <rev>:<path>` plus a write rather than `git restore`. Why is that not theatre?
+**Native Platform Specialist:** You restored the files with `git show <rev>:<path>` plus a write rather than `git restore`. Why is that not theatre?
 
 **Candidate:** Because it preserves the corruption as *evidence* in history and makes the repair a forward commit. `git restore` from a revision would produce the same bytes while inviting the operator to believe nothing happened. The discipline exists so the record of the incident survives the fix.
 
-**Prof. Vance:** What is the smallest change that would have caught this yesterday, without a human running `cargo test`?
+**Systems & OS Runtimes Reviewer:** What is the smallest change that would have caught this yesterday, without a human running `cargo test`?
 
 **Candidate:** A per-commit content-mass check: for each commit in the range, parse `--numstat`, flag any tracked text file that lost more than half its lines with no rename/copy and no matching addition elsewhere in the same commit. `9c14dea` fails that check four times. That is perhaps forty lines of Python and belongs beside the existing guard.
 

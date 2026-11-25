@@ -10,7 +10,7 @@
 | Unit | Chapter 38 — Debugging and Diagnostics |
 | Source | [`book/part-4-quality/ch-38-debugging-and-diagnostics.md`](../../../book/part-4-quality/ch-38-debugging-and-diagnostics.md) |
 | Words / pages | 1,950 / 6.5 |
-| Board | Prof. Eleanor Richter (Rust API and type correctness), Dr. Sarah Chen (native platforms), Prof. Alistair Vance (OS runtimes) |
+| Board | Type Systems & Architecture Reviewer (Rust API and type correctness), Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes) |
 | Verdict | **Conditional Fail** |
 | Score | 2.5 / 5.00 |
 
@@ -41,7 +41,7 @@ The chapter promises a diagnostic method: decide whether a defect lives in the s
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — Rust API and type correctness
+### Type Systems & Architecture Reviewer — Rust API and type correctness
 
 **Q:** Your Mock recipe is the chapter's only executable Rust sample. Does it compile?
 
@@ -51,7 +51,7 @@ The chapter promises a diagnostic method: decide whether a defect lives in the s
 
 **A:** The current names are stable and documented: `Ui::create`, `Ui::attach(parent, child)`, `UiEvent::SelectionChanged { widget_id, selected: Option<String>, index: Option<usize> }`, and `Ui::widget_count`. This is drift, not a design debate.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Root Cause 2 says `SetWindowTextW` can synchronously re-enter the application callback and deadlock its state. Does the Win32 lane dispatch callbacks from the window procedure?
 
@@ -61,7 +61,7 @@ The chapter promises a diagnostic method: decide whether a defect lives in the s
 
 **A:** Not as a general core facility. The library has an event queue, task commands, and modal-loop scripts. If the intended warning is about nested modal pumping or backend re-entrancy, the chapter should name that and cite the modal path; as written it attributes a fix the code does not implement.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** Is the worker-channel deadlock in Root Cause 3 possible?
 

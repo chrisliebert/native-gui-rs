@@ -51,10 +51,10 @@ The **executable layer is green**. The falsification therefore turns on the *des
 
 | Persona | Role | Audit Focus |
 |---|---|---|
-| *Prof. Eleanor Richter, Ph.D.* | Systems Architecture & OS Runtimes (Chair) | Module topology, crate boundaries, contract ownership |
-| *Dr. Sarah Chen, Ph.D., PE* | Native Platform Architecture | Build scripts, manifests, CI target wiring |
-| *Prof. Alistair Vance, Ph.D.* | Formal Methods & Concurrency | Invariant preservation under structural refactoring |
-| *Prof. Marcus Thorne, Ph.D.* | HCI, Typography & Accessibility | Adopter-facing documentation, guides, and instructions |
+| *Type Systems & Architecture Reviewer* | Systems Architecture & OS Runtimes (Chair) | Module topology, crate boundaries, contract ownership |
+| *Native Platform Specialist* | Native Platform Architecture | Build scripts, manifests, CI target wiring |
+| *Systems & OS Runtimes Reviewer* | Formal Methods & Concurrency | Invariant preservation under structural refactoring |
+| *HCI & Typography Reviewer* | HCI, Typography & Accessibility | Adopter-facing documentation, guides, and instructions |
 
 ---
 
@@ -126,23 +126,23 @@ Any remediation must therefore be **allowlist-driven**, not a repository-wide se
 
 ## 5. Adversarial Cross-Examination
 
-**Prof. Richter (Chair):** The executable matrix is green. `cargo test` passes, all sixteen hygiene checks pass, the gallery verifies. Why is this admissible as a finding at all?
+**Type Systems & Architecture Reviewer (Chair):** The executable matrix is green. `cargo test` passes, all sixteen hygiene checks pass, the gallery verifies. Why is this admissible as a finding at all?
 
 **Candidate:** Because the invariant under test is not "does the code run" but "does every live artifact still name the thing it claims to name". A path reference is a *contract*. `AGENTS.md` promising that `WidgetKind` lives in `src/widgets.rs` is a contract with every agent that reads it, and it is now false. The compiler cannot falsify it, so it went unnoticed across a 226-row backlog and sixteen green checkers.
 
-**Dr. Chen:** B-857 and B-858 were already filed for post-split breakage and are closed. Why are these not duplicates?
+**Native Platform Specialist:** B-857 and B-858 were already filed for post-split breakage and are closed. Why are these not duplicates?
 
 **Candidate:** B-857 fixed the *claim-evidence ledger's* evidence paths and B-858 fixed a *crashed checker*. Both were executable defects: the first was caught by `check_claims.py`, the second by an exception. The present findings are in artifacts that **no checker validates for path semantics**. They are disjoint surfaces with a shared root cause, which is precisely why they survived the earlier remediation.
 
-**Prof. Vance:** State the invariant formally, or this is editorialising.
+**Systems & OS Runtimes Reviewer:** State the invariant formally, or this is editorialising.
 
 **Candidate:** Let $A$ be the set of addresses ($\text{path} \rightarrow \text{entity}$ bindings) emitted by live artifacts, and $E$ the set of entities that actually exist in the tree. The candidate invariant is $A \subseteq E$. Before the split, $A_{\text{old}} \subseteq E_{\text{old}}$ held. The split applied a move map $\mu : E_{\text{old}} \to E_{\text{new}}$ to the *code*, but not to $A$. So $A$ retains members with no image under $\mu$, and $A \not\subseteq E_{\text{new}}$. The restructure is therefore **not** contract-preserving; it is code-preserving only.
 
-**Prof. Thorne:** Which failing artifact do you weigh most heavily?
+**HCI & Typography Reviewer:** Which failing artifact do you weigh most heavily?
 
 **Candidate:** `book/meta/SOURCES.md`. Its *sole purpose* is traceability. A book whose source map cannot resolve is a book whose claim of being "maintained against the codebase" is unfalsifiable in practice. `AGENTS.md` is a close second because its readers are agents that act on it.
 
-**Prof. Richter:** What is the correct remediation scope?
+**Type Systems & Architecture Reviewer:** What is the correct remediation scope?
 
 **Candidate:** Three bounded rows, allowlisted by the live-artifact set and explicitly excluding `docs/archive/**`, `docs/defense/phd-defense-2026-*` snapshots, and `CHANGELOG.md` historical entries.
 

@@ -10,7 +10,7 @@
 | Unit | Chapter 20 — GTK4: Real Controls on Linux |
 | Source | [`book/part-3-backends/ch-20-gtk-backend.md`](../../../book/part-3-backends/ch-20-gtk-backend.md) |
 | Words / pages | 3,627 / 12.1 |
-| Board | Prof. Eleanor Richter (systems and type theory), Dr. Sarah Chen (native platform internals), Prof. David Okonkwo (empirical verification) |
+| Board | Type Systems & Architecture Reviewer (systems and type theory), Native Platform Specialist (native platform internals), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -38,19 +38,19 @@ GTK4 is the lane where the shared vocabulary comes closest to the native object 
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — systems and type theory
+### Type Systems & Architecture Reviewer — systems and type theory
 
 **Q:** `create_widget` is an exhaustive match, so the compiler already knows the widget set. Why should a reader trust a hand-maintained markdown table?
 
 **A:** The compiler does not actually close the set: `WidgetKind` is `#[non_exhaustive]` and the GTK match ends in a wildcard at `crates/native-gui-gtk/src/lib.rs:5659`. A new variant can therefore compile without a GTK arm, and the book table is one of the few human-readable oracles for what the lane supports. That makes drift consequential: `RichText` has a real arm and a real tagged-buffer implementation, but no table row, so the oracle now understates the lane. The remediation is not a new type system; it is to generate or test the table against the arms, or to add the missing rows and keep the "new mapping ⇒ new row" rule the chapter itself states at `383-388`.
 
-### Dr. Sarah Chen — native platform internals
+### Native Platform Specialist — native platform internals
 
 **Q:** Is "queue-first `wait_event`" merely a wording issue, or does it misdescribe GTK's dispatch?
 
 **A:** It misdescribes the order that matters. The code pumps pending GTK sources before returning an already-queued event (`crates/native-gui-gtk/src/lib.rs:8897-8927`), because GDK's X source only becomes observable after a poll — the same fact the chapter correctly gives for `poll_event` at `243-248`. Saying the queue is drained first inverts the native-first discipline and would mislead anyone debugging event latency. The behavior is defensible; the sentence is not.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The chapter presents `B-722` as open and `B-095`/`B-097` as the tracking rows for missing dialogs. What do the records say?
 

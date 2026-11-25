@@ -1294,8 +1294,8 @@ impl ShellState {
 
 #[cfg(test)]
 mod tests {
+    use super::super::library::{Album, Photo, PhotoId};
     use super::*;
-    use crate::photo_gallery::library::{Album, Photo, PhotoId};
     use std::collections::{BTreeMap, BTreeSet};
 
     fn photo(name: &str, size: u64, modified: Option<u64>) -> Photo {

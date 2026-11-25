@@ -34,7 +34,6 @@
 - `docs`
 - `LICENSE`
 - `memories`
-- `prd.md`
 - `README.md`
 - `scripts`
 - `starter-template`

@@ -15,6 +15,17 @@
 //! - `NATIVE_GUI_PAINT_AUTOCLOSE_MS=<ms>` closes the window automatically; the
 //!   shared `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback works too (B-442).
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -28,6 +39,7 @@
 mod platform_backend;
 
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -38,6 +50,7 @@ mod platform_backend;
 mod paint_core;
 
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -137,6 +150,7 @@ impl<B: Backend> native_gui::app::App<B> for showcase_editors::DrawingBoardApp {
 use std::path::Path;
 
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -144,11 +158,21 @@ use std::path::Path;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    Backend, CanvasSurface, Color, ColorDialogData, ContainerDirection, FileChooserMode, GuiResult,
-    IconRole, MenuItemId, Rgba, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole, MenuItemId, Ui,
+    WidgetId, WidgetKind,
 };
 
 #[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+use native_gui::{CanvasSurface, ColorDialogData, Rgba, UiEvent};
+
+#[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -167,6 +191,7 @@ use paint_shell_core::{CloseIntent, KeyAction};
 
 /// Menu item handles captured at creation; compared in the event loop.
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -189,6 +214,7 @@ struct MenuItems {
 /// shown/hidden on demand, the same portable lifecycle the file manager
 /// dialog uses.
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -208,6 +234,7 @@ struct SaveAsPrompt {
 
 /// Creates (but keeps hidden) the Save As prompt window.
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -393,6 +420,7 @@ fn perform_save_as<B: Backend>(
 
 /// Synchronizes the canvas widget size and minimum size to the document's dimensions.
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
@@ -522,33 +550,66 @@ fn main() {
 }
 
 #[cfg(any(
+    test,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn native_main() {
-    let tour = showcase_editors::drawing_board_tour();
-    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
-        showcase::print_step_ids(&tour);
-        return;
-    }
-    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
-        let _ = platform_backend::run_app(
-            "NativeGuiRsDrawingBoard",
-            "Drawing Board",
-            showcase::Showcased::from_env(showcase_drawing_board_app(), tour),
-        );
-        return;
-    }
+struct DrawingBoardShell {
+    window: WidgetId,
+    #[cfg_attr(not(test), allow(dead_code))]
+    root: WidgetId,
+    #[cfg_attr(not(test), allow(dead_code))]
+    toolbar: WidgetId,
+    #[cfg_attr(not(test), allow(dead_code))]
+    palette_row: WidgetId,
+    #[cfg_attr(not(test), allow(dead_code))]
+    scroll: WidgetId,
+    canvas: WidgetId,
+    #[cfg_attr(not(test), allow(dead_code))]
+    status_bar: WidgetId,
+    status: WidgetId,
+    menu_items: MenuItems,
+    crop_item: MenuItemId,
+    resize_item: MenuItemId,
+    cw_item: MenuItemId,
+    ccw_item: MenuItemId,
+    half_item: MenuItemId,
+    font_item: MenuItemId,
+    transparent_item: MenuItemId,
+    clear_alpha_item: MenuItemId,
+    import_item: MenuItemId,
+    export_item: MenuItemId,
+    item_exit: MenuItemId,
+    btn_new: WidgetId,
+    btn_save: WidgetId,
+    btn_undo: WidgetId,
+    btn_redo: WidgetId,
+    btn_clear: WidgetId,
+    tool_buttons: Vec<(WidgetId, PaintTool)>,
+    size_spin: WidgetId,
+    opacity_spin: WidgetId,
+    palette_buttons: Vec<(WidgetId, Color)>,
+    current_swatch: WidgetId,
+    color_picker: WidgetId,
+    open_chooser: WidgetId,
+    prompt: SaveAsPrompt,
+    extra_prompt: SaveAsPrompt,
+    import_chooser: WidgetId,
+    font_dialog: Option<WidgetId>,
+}
 
-    let backend = platform_backend::make_backend("NativeGuiRsDrawingBoard")
-        .expect("backend should be created");
-    let mut ui = Ui::new(backend);
-    let mut doc = PaintDocument::new(800, 600).expect("document should be created");
-    doc.set_brush_size(3);
-
+#[cfg(any(
+    test,
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) -> DrawingBoardShell {
     // Window and root column.
     // B-1462: Root column is strictly non-scrolling so window decorations (toolbar and status)
     // is never scrolled off-screen when interacting with the canvas.
@@ -837,21 +898,38 @@ fn native_main() {
     let canvas = ui
         .create(WidgetKind::Canvas, None)
         .expect("canvas should be created");
-    sync_canvas_dimensions(&mut ui, canvas, &doc);
+    sync_canvas_dimensions(ui, canvas, doc);
     ui.attach(scroll, canvas).expect("attach canvas");
     let _ = ui.set_accessible_name(canvas, "Drawing canvas");
+
+    // B-1696: Wrap the status label in a dedicated non-scrolling horizontal
+    // status bar container with horizontal/uniform padding so `"800x600 · ..."`
+    // clears the bottom-left window edge/corner (`x >= 8`), while keeping
+    // `scroll` full-bleed inside `root` and `status` outside any scrolling
+    // container per B-1462.
+    let status_bar = ui
+        .create(WidgetKind::Container, None)
+        .expect("status bar container");
+    ui.set_container_direction(status_bar, ContainerDirection::Horizontal)
+        .expect("status bar direction");
+    ui.set_container_padding(status_bar, 8)
+        .expect("status bar padding");
+    ui.set_container_scroll(status_bar, false, false)
+        .expect("status bar non-scrolling");
+    ui.attach(root, status_bar).expect("attach status bar");
 
     let status = ui
         .create(WidgetKind::Label, Some(""))
         .expect("status label");
-    ui.set_min_size(status, 0, 24).expect("status size");
-    ui.attach(root, status).expect("attach status");
+    ui.set_min_size(status, 0, 20).expect("status size");
+    ui.set_flex_grow(status, 1.0).expect("status grows");
+    ui.attach(status_bar, status).expect("attach status");
 
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
     // File menu, or by Ctrl+S while the document is untitled.
-    let prompt = build_save_as_prompt(&mut ui, toolbar).expect("save as prompt");
+    let prompt = build_save_as_prompt(ui, toolbar).expect("save as prompt");
     // Portable typed fallback for dimensions and image paths; native pickers where supported.
-    let extra_prompt = build_save_as_prompt(&mut ui, toolbar).expect("image operation prompt");
+    let extra_prompt = build_save_as_prompt(ui, toolbar).expect("image operation prompt");
     let _ = ui.set_text(extra_prompt.save, "Apply");
     let _ = ui.set_icon(extra_prompt.save, Some(IconRole::Play));
     let import_chooser = ui
@@ -865,13 +943,120 @@ fn native_main() {
         let _ = ui.attach(window, id);
         let _ = ui.hide(id);
     }
+
+    ui.set_layout_root(window).expect("layout root");
+
+    DrawingBoardShell {
+        window,
+        root,
+        toolbar,
+        palette_row,
+        scroll,
+        canvas,
+        status_bar,
+        status,
+        menu_items,
+        crop_item,
+        resize_item,
+        cw_item,
+        ccw_item,
+        half_item,
+        font_item,
+        transparent_item,
+        clear_alpha_item,
+        import_item,
+        export_item,
+        item_exit,
+        btn_new,
+        btn_save,
+        btn_undo,
+        btn_redo,
+        btn_clear,
+        tool_buttons,
+        size_spin,
+        opacity_spin,
+        palette_buttons,
+        current_swatch,
+        color_picker,
+        open_chooser,
+        prompt,
+        extra_prompt,
+        import_chooser,
+        font_dialog,
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn native_main() {
+    let tour = showcase_editors::drawing_board_tour();
+    if matches!(showcase::mode_from_env(), showcase::Mode::List) {
+        showcase::print_step_ids(&tour);
+        return;
+    }
+    if matches!(showcase::mode_from_env(), showcase::Mode::Step(_)) {
+        let _ = platform_backend::run_app(
+            "NativeGuiRsDrawingBoard",
+            "Drawing Board",
+            showcase::Showcased::from_env(showcase_drawing_board_app(), tour),
+        );
+        return;
+    }
+
+    let backend = platform_backend::make_backend("NativeGuiRsDrawingBoard")
+        .expect("backend should be created");
+    let mut ui = Ui::new(backend);
+    let mut doc = PaintDocument::new(800, 600).expect("document should be created");
+    doc.set_brush_size(3);
+
+    let DrawingBoardShell {
+        window,
+        root: _,
+        toolbar: _,
+        palette_row: _,
+        scroll: _,
+        canvas,
+        status_bar: _,
+        status,
+        menu_items,
+        crop_item,
+        resize_item,
+        cw_item,
+        ccw_item,
+        half_item,
+        font_item,
+        transparent_item,
+        clear_alpha_item,
+        import_item,
+        export_item,
+        item_exit,
+        btn_new,
+        btn_save,
+        btn_undo,
+        btn_redo,
+        btn_clear,
+        tool_buttons,
+        size_spin,
+        opacity_spin,
+        palette_buttons,
+        current_swatch,
+        color_picker,
+        open_chooser,
+        prompt,
+        extra_prompt,
+        import_chooser,
+        font_dialog,
+    } = build_drawing_board_shell(&mut ui, &doc);
     let mut extra_mode = 0u8;
     let mut extra_input = String::new();
     let mut text_drag: Option<(i32, i32)> = None;
 
     let mut save_as_input = String::new();
-
-    ui.set_layout_root(window).expect("layout root");
 
     // Primary colour the picker was last seeded with, so it re-seeds only
     // when a swatch, the eyedropper, or the picker itself changes it.
@@ -1940,4 +2125,124 @@ fn main() {
     eprintln!(
         "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
     );
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+
+    fn window_local_origin(ui: &Ui<MockBackend>, widget: WidgetId, window: WidgetId) -> (f32, f32) {
+        let mut x = 0.0;
+        let mut y = 0.0;
+        let mut current = Some(widget);
+        while let Some(id) = current {
+            if id == window {
+                break;
+            }
+            let rect = ui.layout_rect(id).expect("layout rect");
+            x += rect.x;
+            y += rect.y;
+            current = ui.widget(id).and_then(|spec| spec.parent);
+        }
+        (x, y)
+    }
+
+    fn has_scrolling_ancestor(ui: &Ui<MockBackend>, widget: WidgetId) -> bool {
+        let mut current = ui.widget(widget).and_then(|spec| spec.parent);
+        while let Some(id) = current {
+            let spec = ui.widget(id).expect("ancestor spec");
+            if spec.container_scroll_vertical || spec.container_scroll_horizontal {
+                return true;
+            }
+            current = spec.parent;
+        }
+        false
+    }
+
+    #[test]
+    fn status_label_has_horizontal_inset_and_full_bleed_non_scrolling_shell() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut doc = PaintDocument::new(800, 600).expect("document");
+        doc.set_brush_size(3);
+        let shell = build_drawing_board_shell(&mut ui, &doc);
+        // Auto-layout on show runs before text updates, so status must already grow cleanly.
+        ui.show(shell.window).expect("show shell window");
+        let (_, status_text) = paint_shell_core::shell_texts(&doc);
+        ui.set_text(shell.status, &status_text)
+            .expect("status text");
+        ui.compute_layout(shell.window, 1280.0, 780.0)
+            .expect("compute layout");
+
+        let root_rect = ui.layout_rect(shell.root).expect("root rect");
+        let scroll_rect = ui.layout_rect(shell.scroll).expect("scroll rect");
+        let canvas_rect = ui.layout_rect(shell.canvas).expect("canvas rect");
+        let status_bar_spec = ui.widget(shell.status_bar).expect("status bar spec");
+        let status_bar_rect = ui.layout_rect(shell.status_bar).expect("status bar rect");
+        let status_rect = ui.layout_rect(shell.status).expect("status rect");
+        let (status_win_x, status_win_y) = window_local_origin(&ui, shell.status, shell.window);
+
+        assert_eq!(
+            status_bar_spec.container_direction,
+            Some(ContainerDirection::Horizontal)
+        );
+        assert_eq!(status_bar_spec.container_padding, Some(8));
+        assert_eq!(
+            ui.widget(shell.status).and_then(|spec| spec.parent),
+            Some(shell.status_bar),
+            "B-1696: status label is hosted inside status_bar"
+        );
+        assert_eq!(
+            status_bar_spec.parent,
+            Some(shell.root),
+            "B-1462: status_bar is attached directly to non-scrolling root"
+        );
+        assert_eq!(status_bar_rect.x, 0.0);
+        assert_eq!(
+            status_bar_rect.width, root_rect.width,
+            "status_bar spans full root width"
+        );
+        assert!(
+            status_rect.x >= 8.0 && status_win_x >= 8.0,
+            "B-1696: status label must be inset from the left window edge (x >= 8), got parent_x={}, win_x={status_win_x}",
+            status_rect.x
+        );
+        assert!(
+            status_rect.x + status_rect.width <= status_bar_rect.width - 8.0,
+            "B-1696: status label keeps trailing horizontal inset inside status_bar: status={status_rect:?}, bar={status_bar_rect:?}"
+        );
+        assert!(
+            status_rect.width >= 1200.0 && status_rect.height >= 20.0,
+            "status label should span the row with readable height, got {status_rect:?}"
+        );
+        assert!(
+            !has_scrolling_ancestor(&ui, shell.status)
+                && !has_scrolling_ancestor(&ui, shell.status_bar),
+            "B-1462: status_bar and status label must remain outside any scrolling container"
+        );
+        assert!(
+            !has_scrolling_ancestor(&ui, shell.toolbar)
+                && !has_scrolling_ancestor(&ui, shell.palette_row),
+            "B-1462: toolbar and palette_row must remain outside any scrolling container"
+        );
+        assert_eq!(scroll_rect.x, 0.0, "scroll viewport stays flush at x=0");
+        assert_eq!(
+            scroll_rect.width, root_rect.width,
+            "scroll viewport stays full-bleed across root"
+        );
+        assert!(
+            scroll_rect.height >= 600.0,
+            "scroll viewport retains height for the 800x600 canvas, got {}",
+            scroll_rect.height
+        );
+        assert_eq!(
+            (canvas_rect.width, canvas_rect.height),
+            (800.0, 600.0),
+            "canvas keeps full 800x600 document bounds inside scroll"
+        );
+        assert!(
+            status_win_y >= scroll_rect.y + scroll_rect.height,
+            "status sits below the scroll viewport"
+        );
+    }
 }

@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Alistair Vance, Prof. Elena Rostova, Prof. Eleanor Richter, Prof. Kenji Tanaka, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. David Okonkwo, Prof. Mariana Silva, Prof. Lena Voronova, Prof. Amara Diallo) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
 
 ---
 
@@ -16,10 +16,10 @@
 - **Dissertation Title:** *Native Modal Dialog Interception, Synchronous Win32 Event Pumps, and the Empirical Fidelity of Framework Benchmark Adapters*
 - **Examination Date:** 2026-10-09 (Dev-Cycle Wave Examination)
 - **Review Board Persona Panel:**
-  - **Prof. Alistair Vance** (Chair, Systems Architecture & OS Runtimes)
-  - **Prof. Elena Rostova** (Formal Methods, Concurrent Systems & Bisimulation)
-  - **Prof. Marcus Thorne** (Host Toolkit Integration & Native Affordance Ergonomics)
-  - **Dr. Sarah Chen** (Benchmarking Rigor, Instrumentation & Measurement Validity)
+  - **Systems & OS Runtimes Reviewer** (Chair, Systems Architecture & OS Runtimes)
+  - **Concurrency & Formal Invariants Reviewer** (Formal Methods, Concurrent Systems & Bisimulation)
+  - **HCI & Typography Reviewer** (Host Toolkit Integration & Native Affordance Ergonomics)
+  - **Native Platform Specialist** (Benchmarking Rigor, Instrumentation & Measurement Validity)
 
 ---
 
@@ -36,14 +36,14 @@ The committee convened to cross-examine architectural transformations landed acr
 ## 2. Cross-Examination & Adversarial Inquiries
 
 ### Inquiry 1: Synchronous Modal Loops vs Cooperative Event Queues
-*Prof. Alistair Vance (OS Runtimes):*
+*Systems & OS Runtimes Reviewer (OS Runtimes):*
 "Win32 common dialog functions like `ChooseColorW` and `ChooseFontW` capture the thread's message loop in a modal Win32 internal loop (`DialogBoxIndirectParamW` pump). How does Native GUI ensure that background thread tasks and cross-thread wakeups scheduled via `Ui::wake()` are not starved while the user manipulates a native modal dialog?"
 
 *Defense & Empirical Evidence:*
 Native GUI models modal pickers using bounded event pump bridges. When `ChooseColorW` or `ChooseFontW` is invoked, the Win32 backend initializes an explicit `CHOOSECOLORW` / `CHOOSEFONTW` structure referencing the owner HWND. To preserve asynchronous task queue draining, the host message pump processes window messages before and after modal dispatch. Win32 contracts (`crates/native-gui/tests/win32_contracts.rs`) verify that modal picker invocations maintain specification invariants, handle cancellation safely, and emit strongly typed `UiEvent::ColorSelected` and `UiEvent::FontSelected` events into the event queue without wedging the primary dispatcher.
 
 ### Inquiry 2: Observational Bisimulation and Offline Fixture Admission
-*Prof. Elena Rostova (Formal Methods):*
+*Concurrency & Formal Invariants Reviewer (Formal Methods):*
 "In the benchmark admission tests (`SyntheticAdapterAdmissionTests`), the offline harness compiles standalone entrypoints with minimal dependencies (`serde_json = '=1.0.151'`). If the adapter implementations now wire real framework controls, how is observational bisimulation preserved between synthetic fixture mode and native adapter execution?"
 
 *Defense & Empirical Evidence:*
@@ -56,7 +56,7 @@ The architecture employs feature gating (`[features] default = ["native-adapter"
 All 1,065 W1 semantic actions mutate the shared typed workload engine (`FormState`), verifying that repairs restore validation and that final output exactly equals the independent golden oracle.
 
 ### Inquiry 3: Empirical Durability and Metric Calibration
-*Dr. Sarah Chen (Benchmarking Rigor):*
+*Native Platform Specialist (Benchmarking Rigor):*
 "Contract BENCH-001/1.0.0 mandates that task completion requires durable output verification before emitting the completion marker. How do the native form adapters guarantee persistence integrity across diverse file systems?"
 
 *Defense & Empirical Evidence:*

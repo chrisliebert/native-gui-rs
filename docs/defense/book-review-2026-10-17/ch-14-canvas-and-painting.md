@@ -10,7 +10,7 @@
 | Unit | Chapter 14 — Canvas, Surfaces, and Custom Painting |
 | Source | [`book/part-2-building-applications/ch-14-canvas-and-painting.md`](../../../book/part-2-building-applications/ch-14-canvas-and-painting.md) |
 | Words / pages | 1,892 / 6.3 pp |
-| Board | Prof. Adaeze Okonkwo (Rust API surface and type-system integrity); Dr. Henrik Voss (native backends and evidence discipline); Prof. Mira Castellanos (technical communication and reproducibility) |
+| Board | Rust API & Type Integrity Reviewer (Rust API surface and type-system integrity); Native Backends & Evidence Reviewer (native backends and evidence discipline); Technical Communication Reviewer (technical communication and reproducibility) |
 | Verdict | **Conditional Fail** |
 | Score | 2.9 / 5.00 |
 
@@ -45,7 +45,7 @@ describes machinery that does not exist.
 
 ## 3. Cross-examination
 
-### Prof. Adaeze Okonkwo — Rust API surface and type-system integrity
+### Rust API & Type Integrity Reviewer — Rust API surface and type-system integrity
 
 **Q:** Read the "Formal Guarantee" paragraph at line 97 aloud as a type signature.
 What would have to exist in the crate for it to be true?
@@ -62,7 +62,7 @@ comment says it is "mimicking" compositor fencing. A guarantee whose entire mech
 is a comment cannot be called formal; it should be deleted or rewritten as a Mock-only
 ordering observation.
 
-### Dr. Henrik Voss — native backends and evidence discipline
+### Native Backends & Evidence Reviewer — native backends and evidence discipline
 
 **Q:** The chapter's tier table says scenes are "consistent across lanes". Is that
 true, and is the Win32 image refusal described with the right scope?
@@ -78,7 +78,7 @@ image-bearing scene needs that scope. The rest of the lane matrix — Cocoa's Vu
 refusal, Metal's Cocoa-only availability, Mock-only degradation — matches the code
 exactly, which makes this omission stand out.
 
-### Prof. Mira Castellanos — technical communication and reproducibility
+### Technical Communication Reviewer — technical communication and reproducibility
 
 **Q:** The chapter's figures are numbered 14.1, 14.3, 14.2. Does that matter, and
 does the surrounding prose rely on the numbers?

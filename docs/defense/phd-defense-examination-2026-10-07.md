@@ -17,18 +17,18 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Event-loop reentrancy, AppKit notification feedback cascades, message pump event starvation |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Sizing contract invariants, leaf vs container preferred size homomorphisms, state caching |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Typography | Platform HIG focus ring clearances, monospace typography for structured diagrammatic rendering |
-| **External Examiner** | **Dr. Sarah Chen, Ph.D.** | Cross-Platform Systems & Verification Infrastructure | Multi-backend trait parity, headless mock test fidelity, automated gallery verification |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Event-loop reentrancy, AppKit notification feedback cascades, message pump event starvation |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Sizing contract invariants, leaf vs container preferred size homomorphisms, state caching |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Typography | Platform HIG focus ring clearances, monospace typography for structured diagrammatic rendering |
+| **External Examiner** | **Native Platform Specialist** | Cross-Platform Systems & Verification Infrastructure | Multi-backend trait parity, headless mock test fidelity, automated gallery verification |
 
 ---
 
 ## Examination Proceedings & Cross-Examinations
 
-### 1. Interrogation by Prof. Alistair Vance: Event-Loop Reentrancy & Notification Feedback Livelock
+### 1. Interrogation by Systems & OS Runtimes Reviewer: Event-Loop Reentrancy & Notification Feedback Livelock
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "In `crates/native-gui-cocoa/src/lib.rs`, the Cocoa backend bridges AppKit window notifications into portable `UiEvent`s. Prior to the recent remediation of B-1060, applications with multiple layout roots or dynamic containers—specifically `gui_file_manager`—experienced complete UI freeze during initialization.  
 Upon tracing AppKit message dispatches, we observe an acute livelock:
 1. `NSWindowDidResizeNotification` fires during initial frame setup, pushing `UiEvent::WindowResized` into `BRIDGED_EVENTS`.
@@ -39,7 +39,7 @@ Upon tracing AppKit message dispatches, we observe an acute livelock:
 The application loop never returns to user code, starving table view population. How does the candidate formally guarantee termination in Cocoa window resize propagation?"
 
 **Candidate Defense:**  
-"Prof. Vance isolates the exact cycle. The feedback loop was broken through three coordinated invariant guards:
+"Systems & OS Runtimes Reviewer isolates the exact cycle. The feedback loop was broken through three coordinated invariant guards:
 1. **Thread-Local State Deduplication (`WINDOW_LAST_SIZES`):** A thread-local map records `(width, height)` bounds on every window notification. If `bounds.size` is identical to the last seen dimensions, the notification is discarded and no `UiEvent::WindowResized` is queued.
 2. **Epsilon Sizing Threshold:** In `apply_frame_inner`, `current_size = [contentView frame].size`. We assert:
    $$\Delta = |w_{\text{current}} - w_{\text{target}}| + |h_{\text{current}} - h_{\text{target}}|$$
@@ -49,9 +49,9 @@ These three guards ensure that layout passes converge in $O(1)$ iterations, elim
 
 ---
 
-### 2. Interrogation by Prof. Elena Rostova: Sizing Contract Homomorphism & Leaf Geometry
+### 2. Interrogation by Concurrency & Formal Invariants Reviewer: Sizing Contract Homomorphism & Leaf Geometry
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In the shared model (`crates/native-gui-core/src/widgets.rs`), `WidgetSpec` allows applications to specify explicit `size`, `min_size`, and container flex properties. In Cocoa, however, `natural_size` previously returned arbitrary fallback values for collection widgets (`ListView`, `DataGrid`), causing `gui_photo_gallery` to collapse its left `places_list` into a 26-pixel narrow sliver and shrink rating button '5' to illegibility.  
 Why was `explicit_sizes` omitted from Cocoa backend preferred size calculations, and how does the candidate prove that child sizing preserves explicit user constraints without violating container flow?"
 
@@ -66,16 +66,16 @@ This restored `gui_photo_gallery`'s sidebar to full 180px width and rating butto
 
 ---
 
-### 3. Interrogation by Prof. Marcus Thorne: Focus Ring Clearance & Monospace Typography
+### 3. Interrogation by HCI & Typography Reviewer: Focus Ring Clearance & Monospace Typography
 
-**Prof. Thorne:**  
+**HCI & Typography Reviewer:**
 "In `apps/native-gui-examples/examples/common/sqlite_explorer.rs`, two distinct visual defects degrade user experience:
 1. **Focus Ring Clipping (B-1053):** On Cocoa, `NSTableView` draws a 3px blue focus ring outside its content bounds. Because `table_list` had no container gap and unreserved height, the focus ring overlapped the adjacent `Schema Details` and `ER Diagram` buttons.
 2. **Diagrammatic Typography Alignment (B-1054):** The SQLite Explorer ER diagram generates box-drawing ASCII diagrams (`+---+`, `|   |`). Because `schema_info` is an ordinary `TextArea`, Cocoa and GTK render it in proportional system fonts (`Helvetica` / `San Francisco`), causing borders and table columns to misalign hopelessly.
 Why does `Native GUI` lack a portable `set_monospace` property on text-bearing widgets, and how should it be structured across backends?"
 
 **Candidate Defense:**  
-"Prof. Thorne identifies a critical gap in text rendering. We propose:
+"HCI & Typography Reviewer identifies a critical gap in text rendering. We propose:
 1. **B-1053 Remediation:** In `sqlite_explorer.rs`, set explicit size on `table_list` (`ui.set_size(table_list, 280, 140)?`) and configure `ui.set_container_gap(left_pane, 6)?`. This provides 6px clearance, completely accommodating AppKit's 3px focus ring without button overlap.
 2. **B-1054 Remediation:** Introduce `WidgetProperty::Monospace` into `crates/native-gui-core/src/widgets.rs`, applicable to `TextArea`, `TextInput`, and `Label`. Provide `Ui::set_monospace(widget_id, bool)`:
    - On Cocoa: applies `[NSFont userFixedPitchFontOfSize: 12.0]` to the text view's `documentView`.

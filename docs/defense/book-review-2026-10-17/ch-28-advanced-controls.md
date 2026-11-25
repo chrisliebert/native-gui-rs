@@ -10,7 +10,7 @@
 | Unit | Chapter 28 — Advanced Controls: The Frontier |
 | Source | [`book/part-4-quality/ch-28-advanced-controls.md`](../../../book/part-4-quality/ch-28-advanced-controls.md) |
 | Words / pages | 2,826 / 9.4 |
-| Board | Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms), Prof. Mariana Silva (HCI) |
+| Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), Accessibility & HCI Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -37,7 +37,7 @@ The advanced-controls program is deliberately staged: PropertyGrid first, Styled
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory and API design
+### Type Systems & Architecture Reviewer — type theory and API design
 
 **Q:** You call the capability record a "truth channel", but `AdvancedHostCapabilities` is returned only when hosting succeeds. A refused lane returns an error, not a record. Is the truth channel therefore silent precisely when it matters?
 
@@ -47,7 +47,7 @@ The advanced-controls program is deliberately staged: PropertyGrid first, Styled
 
 **A:** Both insertion and mutation: `add_property` checks compatibility, and `set_value` re-checks before mutating (properties.rs:1064-1091). The model is a real boundary, not a convention.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The chapter repeatedly says the hosting spike is "proven" on Win32. What did the test prove?
 
@@ -57,7 +57,7 @@ The advanced-controls program is deliberately staged: PropertyGrid first, Styled
 
 **A:** That is the defect. Those rows are closed design contracts. A reader who follows the citation finds a completed document about native editors and reasonably concludes the editors exist. The chapter needs to separate "design contract closed" from "implementation landed", and it currently does not.
 
-### Prof. Mariana Silva — human-computer interaction
+### Accessibility & HCI Reviewer — human-computer interaction
 
 **Q:** The model specifies selection, activation, expansion, and hidden-state errors. Does that amount to an interaction contract a native PropertyGrid can implement?
 

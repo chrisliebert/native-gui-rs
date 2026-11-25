@@ -108,7 +108,7 @@ On macOS/Linux substitute the appropriate `--backend` / feature flag.
 ## Related Customizations & Next Steps
 
 - Keep `AGENTS.md` "Gotchas" and "Conventions" sections in sync with any new SAFETY or hygiene rule.
-- After a large unsafe/FFI change, consider a follow-up `phd-review` scoped to the affected subsystem.
+- After a large unsafe/FFI change, consider a follow-up `technical-review` scoped to the affected subsystem.
 - The `test-matrix` skill decides which native evidence lanes are runnable on the current host.
 - After every run, record the results in the backlog row and the PR description, not in a separate notes file.
 

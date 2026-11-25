@@ -10,7 +10,7 @@
 | Unit | Chapter 33 — Migrating from Webview Shells and Toolkits |
 | Source | [`book/part-5-case-studies/ch-33-migrating-from-webviews.md`](../../../book/part-5-case-studies/ch-33-migrating-from-webviews.md) |
 | Words / pages | 1,816 / 6.1 |
-| Board | Prof. Mariana Silva (HCI), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification) |
+| Board | Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.4 / 5.00 |
 
@@ -36,19 +36,19 @@ The chapter's thesis is that migration should be planned by sorting screens into
 
 ## 3. Cross-examination
 
-### Prof. Mariana Silva — HCI
+### Accessibility & HCI Reviewer — HCI
 
 **Q:** The chapter tells a migration lead to label every screen "Composable" or "Blocked." When they open the audits, those labels do not exist. What happens?
 
 **A:** They conclude the chapter invented its method, and the audit's actual advice — "Add now" for work buildable today and "API first" for work that needs a library capability — is lost. The four-label idea is useful, but it must be presented as the chapter's synthesis, not as the audits' vocabulary, or simply adopt the audits' own terms. This is a one-pass rewrite, but it is the chapter's core teaching device.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The chapter says "Blocked — each has a backlog row." Is that how the audits work?
 
 **A:** No. "API first" rows point at programs (for example the property grid and canvas programs) and often at several rows; "Defer" rows intentionally have no row because the work is not planned. Promising one row per blocked family sets a false expectation and will send readers to `docs/backlog.md` looking for rows that do not exist.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** Every number in Figure 33.2 differs from the cited document. Is this a rounding issue?
 

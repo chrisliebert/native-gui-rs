@@ -5,7 +5,7 @@
 > Reference Tracking: `B-616`  
 > Canonical Benchmark Data: [Benchmark Results](benchmark-results.md)  
 > Cross-Framework Comparators: [Framework Comparison](comparison.md)  
-> Product Requirements Reference: [PRD §8.3 Scalability & Performance](../../prd.md#83-scalability--performance)
+> Product Requirements Reference: [PRD §8.3 Scalability & Performance](../prds/prd-core.md#83-scalability--performance)
 
 ---
 
@@ -199,7 +199,7 @@ Applications that defensively call `compute_layout` every frame now pay the cach
 ## 5. PRD §8.3 Budget Verification & Event Dispatch Latency
 
 ### 5.1 Normative Budgets & Enforcement Mechanisms
-The project requirements define two hard performance budgets in `prd.md` §8.3:
+The project requirements define two hard performance budgets in `docs/prds/prd-core.md` §8.3:
 1. **Widget Graph Mutation Budget**: Individual widget graph mutations must complete in `< 100 µs` on Mock with 10,000 nodes.
 2. **Event Dispatch Latency Budget**: `poll_event` dispatch must complete in `< 1 ms`.
 

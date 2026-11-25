@@ -10,7 +10,7 @@
 | Unit | Chapter 17 — The Backend Contract |
 | Source | [`book/part-3-backends/ch-17-backend-contract.md`](../../../book/part-3-backends/ch-17-backend-contract.md) |
 | Words / pages | 3,877 / 12.9 |
-| Board | Prof. Eleanor Richter (type theory), Prof. Alistair Vance (OS runtimes), Dr. Sarah Chen (native platforms) |
+| Board | Type Systems & Architecture Reviewer (type theory), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Conditional Fail** |
 | Score | 3.1 / 5.00 |
 
@@ -35,19 +35,19 @@ This is the book's namesake chapter. It promises the complete `Backend` contract
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** Your opening count is 150 items and 148 methods; your closing count is 152 items and 150 methods. Which is the contract a backend implementer should code against?
 
 **A:** The closing count is correct. `ui.rs:204` embeds the command that computes 150 declared fns + 1 associated type + 1 supertrait fn = 152 items; the `backend_inventory_matches_declarations_and_group_totals` test at `ui.rs:6133` pins that arithmetic. The opening paragraph retained an older count from before two methods were added. In a contract chapter, a stale count is not cosmetic: it tells an implementer that the trait is smaller than it is.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** You show `add_submenu(parent, submenu, text)`. The trait now requires a `slot_id` between `submenu` and `text`. Why does that parameter exist, and why is it missing?
 
 **A:** The `slot_id` was added when menus gained stable ordering and relabeling (`B-395`): the submenu occupies a real menu-item slot, so the backend receives both the submenu identity and the slot that hosts it. The book's signature predates that change. This is the exact failure mode the book is supposed to prevent — a backend author copies the snippet and gets a type error. The chapter should either show the current five-argument signature or explicitly mark the block as an abbreviated teaching fragment.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** `set_data_grid_rows` crosses the seam as an `Arc<Vec<Vec<String>>>`. The book shows a borrowed slice. Does the ownership change matter to a backend implementer?
 

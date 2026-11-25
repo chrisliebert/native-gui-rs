@@ -10,7 +10,7 @@
 | Unit | Chapter 10 — Menus, Shortcuts, and Context Menus |
 | Source | [`book/part-2-building-applications/ch-10-menus-and-shortcuts.md`](../../../book/part-2-building-applications/ch-10-menus-and-shortcuts.md) |
 | Words / pages | 2,250 / 7.5 |
-| Board | Prof. Alistair Vance (OS runtimes), Prof. Marcus Thorne (HCI), Dr. Sarah Chen (native platforms) |
+| Board | Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.9 / 5.00 |
 
@@ -35,19 +35,19 @@ Menu identity (`MenuId`/`MenuItemId`), menu-bar construction, mutable rows, shor
 
 ## 3. Cross-examination
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** You tell readers only Win32 supports dynamic menu rows and that other lanes refuse. GTK and Cocoa both implement the four operations. Which is true?
 
 **A:** The code is true: GTK and Cocoa implement relabel, insert, remove-item, and remove-submenu. The paragraph predates those changes. This matters because a reader may design around a restriction that no longer exists, or conclude that a menu feature is Windows-only when it is portable. The chapter should list per-lane support, not a single "other lanes" bucket.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The accelerator rule says text controls keep editing keys. Does that include `Ctrl+A` select-all and `Ctrl+Z` undo?
 
 **A:** Yes, the text control receives the editing stroke and the app does not see the accelerator. The chapter says this, but it should name the full set (`Ctrl+C/X/V/Z/Y/A`, Delete, Backspace, arrows, Home/End) so a reader can predict the behavior without reading `is_text_editing_stroke`.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Menus are created outside `create_widget`. Does that survive a window rebuild?
 

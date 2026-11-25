@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Quintuple-Substrate Decoupling, Modular Widget-Family Feature Slicing, and Cross-Platform Native Drag Session Bisimulation in Retained GUI Architectures*
 
@@ -15,21 +15,21 @@
 
 ## Part I: Examination Committee Constitution
 
-| Persona Archetype | Synthetic Fictional Name | Institutional / Intellectual Focus |
+| Review Lens | Reviewer Role | Institutional / Intellectual Focus |
 |---|---|---|
-| **Systems Architecture & OS Runtimes (Chair)** | *Prof. Alistair Vance, Ph.D.* | Native windowing subsystems, IPC drag session loops, GTK4 event controllers, Win32 OLE / DoDragDrop loops |
-| **Formal Methods, PL & Concurrency** | *Prof. Elena Rostova, Ph.D.* | Cargo feature algebra, dead-code elimination (DCE) soundness, affine event queues, state machine bisimulation |
-| **HCI, Typography & Platform Fidelity** | *Prof. Marcus Thorne, Ph.D.* | Cross-platform affordances, terminal cell grid quantization, high-DPI font metrics, HIG compliance |
-| **Industry Native Platform Architect** | *Dr. Sarah Chen, Ph.D., PE* | Binary footprint budgeting, embedded systems constraints, hardware timing observability limits |
+| **Systems Architecture & OS Runtimes (Chair)** | *Systems & OS Runtimes Reviewer* | Native windowing subsystems, IPC drag session loops, GTK4 event controllers, Win32 OLE / DoDragDrop loops |
+| **Formal Methods, PL & Concurrency** | *Concurrency & Formal Invariants Reviewer* | Cargo feature algebra, dead-code elimination (DCE) soundness, affine event queues, state machine bisimulation |
+| **HCI, Typography & Platform Fidelity** | *HCI & Typography Reviewer* | Cross-platform affordances, terminal cell grid quantization, high-DPI font metrics, HIG compliance |
+| **Industry Native Platform Architect** | *Native Platform Specialist* | Binary footprint budgeting, embedded systems constraints, hardware timing observability limits |
 
 ---
 
 ## Part II: Adversarial Cross-Examination
 
 ### Session 1: Formal Soundness of Granular Cargo Feature Slicing vs. Monolithic Bloat
-**Examiner:** *Prof. Elena Rostova, Ph.D.*
+**Examiner:** *Concurrency & Formal Invariants Reviewer*
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "Candidate, your group has completed the modular slicing of Native GUI's widget catalog across eight distinct Cargo features: `widgets-media`, `widgets-canvas`, `widgets-range`, `widgets-choice`, `widgets-data`, `widgets-containers`, `widgets-pickers`, and `widgets-text` (`B-1023` / `B-1519`..`B-1524`). 
 
 In many graphical toolkits, modular feature slicing is superficial: crates offer feature flags, yet internal static dispatch, event enum variants, and memory layouts remain monolithic, causing dead-code elimination (DCE) to fail at the linker stage. Prove that your feature gating achieves true dead-code elimination. Specifically, how do you preserve ABI and source backward compatibility for crates using the default feature set while ensuring that an embedded target disabling `widgets-text` or `widgets-data` suffers zero binary weight or static dispatch overhead?"
@@ -77,15 +77,15 @@ where $\mathcal{W}_{\text{core}} = \{ \text{Window}, \text{Container}, \text{But
    $$\operatorname{Default} = \bigcup_{k=1}^8 \operatorname{Feature}_k$$
    Desktop applications relying on full-featured Native GUI experience complete out-of-the-box parity, while resource-constrained embedded systems or headless microservices compiling with `--no-default-features` achieve an affine minimal footprint."
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "The formalization is rigorous. The use of `#[non_exhaustive]` paired with conditional compilation units satisfies our criteria for zero-cost abstraction and affine DCE."
 
 ---
 
 ### Session 2: Cross-Platform Native Drag-and-Drop Session Bisimulation
-**Examiner:** *Prof. Alistair Vance, Ph.D.*
+**Examiner:** *Systems & OS Runtimes Reviewer*
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "Let us turn to the drag-and-drop subsystem (`B-575`, `B-1047`, `B-1516`, `B-1518`). Desktop platforms possess radically divergent drag-and-drop primitives:
 - Windows Win32 relies on synchronous OLE COM modal loops (`DoDragDrop`, `IDropTarget`, `IDataObject`).
 - Linux GTK4 utilizes modern asynchronous event controllers (`GtkDragSource`, `GtkDropTarget`) bound to Wayland/X11 protocols.
@@ -117,15 +117,15 @@ where state space $S = \{ \text{Idle}, \text{Armed}, \text{Dragging}, \text{Over
 
 Thus, $\mathcal{M}_{\text{Win32}} \approx \mathcal{M}_{\text{GTK4}} \approx \mathcal{M}_{\text{Cocoa}}$, providing observational equivalence across all native platforms."
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "A convincing synthesis. Decoupling OS cursor negotiation from application event consumption resolves the classic re-entrancy trap."
 
 ---
 
 ### Session 3: Visual Affordances vs. Degraded Placeholders in Headless Lanes
-**Examiner:** *Prof. Marcus Thorne, Ph.D.*
+**Examiner:** *HCI & Typography Reviewer*
 
-**Prof. Thorne:**  
+**HCI & Typography Reviewer:**
 "In earlier development cycles, the Web and TUI backends frequently suffered from 'degraded capability placeholder cop-outs'—rendering dashed boxes labeled `[degraded capability placeholder]` instead of investing in platform-appropriate UI patterns.
 
 Under RFC CAP-029 and items `B-1517` and `B-1488`, your group progressed the `ColorDialog` and `FontDialog` widgets. Defend the design of these controls in the terminal cell grid substrate. Why is a 16-color ANSI block selector grid considered a true platform affordance rather than a degraded stand-in?"
@@ -150,15 +150,15 @@ Under RFC CAP-029 and items `B-1517` and `B-1488`, your group progressed the `Co
 
 These are not degraded placeholders; they are standard platform representations adhering directly to the native paradigms of the respective targets."
 
-**Prof. Thorne:**  
+**HCI & Typography Reviewer:**
 "Commendable. You have replaced synthetic excuses with genuine substrate ergonomics."
 
 ---
 
 ### Session 4: Hardware Measurement Rig Inobservability Boundaries
-**Examiner:** *Dr. Sarah Chen, Ph.D., PE*
+**Examiner:** *Native Platform Specialist*
 
-**Prof. Chen:**  
+**Native Platform Specialist:**
 "Your active backlog retains two benchmark items: `B-777` (event-loop jitter benchmarking) and `B-1236` (calibrated input-to-photon and frame-pacing KPIs). You have consistently marked these as 'Hardware Benchmark Rig Gated'. 
 
 Why can these metrics not be validated inside continuous integration or virtualized environments using software timestamps (`std::time::Instant`)?"
@@ -187,7 +187,7 @@ Why can these metrics not be validated inside continuous integration or virtuali
 
 Claiming to have verified input-to-photon latency without this physical observer rig would violate our verification contract (§5: *Claim only what you ran*). Therefore, retaining `B-777` and `B-1236` as rig-gated items is an essential act of scientific integrity."
 
-**Dr. Chen:**  
+**Native Platform Specialist:**
 "A textbook demonstration of empirical rigor. Software instrumentation cannot measure what physical scanout obscures."
 
 ---

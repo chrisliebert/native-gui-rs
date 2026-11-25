@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Alistair Vance, Prof. Elena Rostova, Prof. Eleanor Richter, Prof. Kenji Tanaka, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. David Okonkwo, Prof. Mariana Silva, Prof. Lena Voronova, Prof. Amara Diallo) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
 
 ---
 
@@ -16,10 +16,10 @@
 - **Dissertation Title:** *Zero-Dependency Pure Core Calculus, Owned Layout Engine Convergence, and Native macOS AppKit Semantic Bisimulation*
 - **Examination Date:** 2026-10-11 (Dev-Cycle 4 Iteration 1 Examination)
 - **Review Board Persona Panel:**
-  - **Prof. Alistair Vance** (Chair, Systems Architecture & OS Runtimes)
-  - **Prof. Elena Rostova** (Formal Methods, Concurrent Systems & Bisimulation)
-  - **Prof. Marcus Thorne** (Host Toolkit Integration, Typography & Accessibility)
-  - **Dr. Sarah Chen** (Benchmarking Rigor, Dependency Topology & Instrumentation Validity)
+  - **Systems & OS Runtimes Reviewer** (Chair, Systems Architecture & OS Runtimes)
+  - **Concurrency & Formal Invariants Reviewer** (Formal Methods, Concurrent Systems & Bisimulation)
+  - **HCI & Typography Reviewer** (Host Toolkit Integration, Typography & Accessibility)
+  - **Native Platform Specialist** (Benchmarking Rigor, Dependency Topology & Instrumentation Validity)
 
 ---
 
@@ -38,7 +38,7 @@ The committee convened to examine the major architectural cutovers and native ve
 ## 2. Cross-Examination & Adversarial Inquiries
 
 ### Inquiry 1: Owned Layout Numerical Stability and Reflow Invariants
-*Prof. Elena Rostova (Formal Methods & Concurrency):*
+*Concurrency & Formal Invariants Reviewer (Formal Methods & Concurrency):*
 "In eliminating the external layout solver in favor of your repository-owned engine (B-1100), you assert differential parity within $0.01\text{ px}$. However, flex-grow allocations under fractional logical pixel dimensions often suffer from accumulated floating-point rounding errors. How do you formally prove that a multi-level nested container tree will never produce non-terminating reflow oscillations or overlapping sibling boxes under dynamic window resizing?"
 
 *Defense & Empirical Evidence:*
@@ -55,7 +55,7 @@ In `tests/cocoa_contracts.rs::cocoa_owned_layout_engine_contract`, this invarian
 ---
 
 ### Inquiry 2: Zero-Dependency Core Boundary vs Engine Portability
-*Dr. Sarah Chen (Dependency Topology & System Purity):*
+*Native Platform Specialist (Dependency Topology & System Purity):*
 "In `DEPS-001` (B-1127), you stripped `ash` and codified the pure-core convention in `AGENTS.md`. Why should an industrial GUI library enforce zero external dependencies in core rather than utilizing vetted crates for math, memory layout, or geometry primitives?"
 
 *Defense & Empirical Evidence:*
@@ -67,7 +67,7 @@ Zero-dependency purity in `native-gui-core` guarantees three non-negotiable arch
 ---
 
 ### Inquiry 3: AppKit Event Bridge Observational Bisimulation
-*Prof. Alistair Vance (Systems Architecture & OS Runtimes):*
+*Systems & OS Runtimes Reviewer (Systems Architecture & OS Runtimes):*
 "In `B-1121`, your live Cocoa event loop contract exercises `e2e_click` and `e2e_type_text`. On macOS, AppKit routes mouse clicks through `NSApplication.sendEvent:` and text editing through a shared `NSTextView` field editor. How does Native GUI's driver model guarantee that semantic native operations genuinely simulate real user input without bypassing the operating system's native focus responder chain?"
 
 *Defense & Empirical Evidence:*
@@ -83,7 +83,7 @@ Both emit identical `UiEvent::Clicked` and `UiEvent::TextChanged` variants into 
 ---
 
 ### Inquiry 4: VoiceOver Speech Verification vs Caption Inspection
-*Prof. Marcus Thorne (Typography & Native Accessibility):*
+*HCI & Typography Reviewer (Typography & Native Accessibility):*
 "Row `B-1122` reports that live accessibility hierarchy inspection succeeded via Accessibility Inspector and System Events, but was held open because spoken VoiceOver audio and caption overlay capture could not be confirmed without human auditory observation. Why not use macOS speech synthesizer hooks or private AX speech APIs to automate screen reader audio verification?"
 
 *Defense & Empirical Evidence:*

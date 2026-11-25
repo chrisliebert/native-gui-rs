@@ -10,7 +10,7 @@
 | Unit | Chapter 27 — Cross-Platform Pitfalls: A Field Guide |
 | Source | [`book/part-4-quality/ch-27-pitfalls-field-guide.md`](../../../book/part-4-quality/ch-27-pitfalls-field-guide.md) |
 | Words / pages | 1,771 / 5.9 |
-| Board | Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms), Prof. Marcus Thorne (HCI) |
+| Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -41,7 +41,7 @@ The field guide's thesis is that cross-platform bugs are classes, not incidents:
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** Entry 2 names `set_items` and `set_rows`. Do those methods exist?
 
@@ -51,7 +51,7 @@ The field guide's thesis is that cross-platform bugs are classes, not incidents:
 
 **A:** Partly. `Ui` is not `Send` because it owns `Box<dyn FnMut()>` callbacks, and `Signal` is not `Send` because it is `Rc<RefCell<...>>`. But `WidgetId` is a `u64` newtype and `WidgetSpec` is a plain data struct; both are `Send`. The invariant is "do not touch the live `Ui` or its backend off the UI thread", not "widget data is not `Send`." Stating it as a universal type property teaches a rule the compiler does not enforce at that granularity, and it obscures why `UiProxy` is the correct seam.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Is `set_layout_root` really a post-`show` call?
 
@@ -61,7 +61,7 @@ The field guide's thesis is that cross-platform bugs are classes, not incidents:
 
 **A:** Not literally. Cargo will happily enable `gtk-backend` and `windows-backend` together; the target `cfg` gates mean only the matching crate compiles a real backend on a given OS, and the other is an empty shell. The practical rule ("one backend per build; never enable both on one OS") is correct, but the mechanism is target gating, not a Cargo conflict. The chapter's own wording says "target-gated and mutually exclusive", which is close enough; it should not be read as a manifest-level guarantee.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The interaction-state entries (1, 2, 4, 6) are the most user-visible. Are their symptoms and causes correctly paired?
 

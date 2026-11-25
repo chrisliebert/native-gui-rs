@@ -10,7 +10,7 @@
 | Unit | Appendix F — How This Book Is Maintained |
 | Source | [`book/appendices/ap-f-book-maintenance.md`](../../../book/appendices/ap-f-book-maintenance.md) |
 | Words / pages | 818 / 2.7 |
-| Board | Prof. David Okonkwo (empirical verification), Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms) |
+| Board | Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.9 / 5.00 |
 
@@ -37,19 +37,19 @@ The operator’s manual for a living manuscript: the moving parts, the maintenan
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** This appendix’s whole argument is that the book is maintained against evidence. What evidence is missing from the appendix itself?
 
 **A:** The pass history. It cites “passes 1–20” in the polish log, but the current file starts with maintenance updates and contains no such section. Either the cadence was recorded in a revision that is no longer present, or the claim is inherited folklore. The maintenance manual should point at a revision or restore the section.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** “Never invent API” is a strong rule with no mechanical enforcement. Is the sample audit enough?
 
 **A:** No. The audit inventories 192 fences and compiles zero, because no fence carries the standalone marker. The rule is therefore entirely manual. The live Appendix B `TaskEvent` fields are the proof: an invented `result` and `error` survived review because nothing parses the declaration.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The workflow updates chapters touched by code changes, but who updates cross-chapter status counts?
 

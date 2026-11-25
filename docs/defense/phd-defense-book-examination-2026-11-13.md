@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ---
 
@@ -28,11 +28,11 @@ Comprehensive adversarial evaluation of the complete publication monograph *The 
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Substrate lifecycle mapping, native message pumps, AppKit/Win32/GTK/Web/TUI FFI contracts, wxWidgets architectural lineage |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Monograph-to-engine observational bisimulation, type safety invariants (`Ui: !Send`), transactional rollback, sample compilation closure |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Accessibility | Plain-language pedagogical reform, cognitive load reduction, paged-media typographic density (10.5 pt body font), accessibility tree integration |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Production engineering truth, GPU surface boundaries (Metal vs Vulkan), memory bounds, packaging/sandboxing (Chapter 36), Case Studies 29–33 |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Empirical Methodologies & Software Quality | L0–L4 verification ladder (Chapter 24), visual regression atlas (Appendix G), DCT perceptual hash baselines ($D_H = 0$), five-substrate screenshot parity claims |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Substrate lifecycle mapping, native message pumps, AppKit/Win32/GTK/Web/TUI FFI contracts, wxWidgets architectural lineage |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Monograph-to-engine observational bisimulation, type safety invariants (`Ui: !Send`), transactional rollback, sample compilation closure |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Accessibility | Plain-language pedagogical reform, cognitive load reduction, paged-media typographic density (10.5 pt body font), accessibility tree integration |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Production engineering truth, GPU surface boundaries (Metal vs Vulkan), memory bounds, packaging/sandboxing (Chapter 36), Case Studies 29–33 |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Empirical Methodologies & Software Quality | L0–L4 verification ladder (Chapter 24), visual regression atlas (Appendix G), DCT perceptual hash baselines ($D_H = 0$), five-substrate screenshot parity claims |
 
 ---
 
@@ -143,7 +143,7 @@ flowchart TD
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Inquest 1: wxWidgets Heritage vs Affine Rust Memory Safety
-**Prof. Alistair Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "In the Preface and Chapter 1, the monograph proudly traces Native GUI’s lineage to wxWidgets. However, wxWidgets in C++ relies heavily on macro expansion (`wxBEGIN_EVENT_TABLE`), manual runtime type identification (`wxDynamicCast`), and parent-pointer heap ownership where windows recursively destroy their children via raw pointers. How does *The Native Contract* prove that Native GUI has genuinely eliminated the memory unsafety and fragile event tables of its predecessor without introducing runtime overhead?"
 
 **Candidate Rebuttal:**  
@@ -155,7 +155,7 @@ flowchart TD
 ---
 
 ### Inquest 2: Standalone Sample Compilation Closure (PR #35)
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "Prior to PR #35, several chapters in Parts III and IV embedded pseudo-code disguised inside `#[test]` blocks that referenced fictional helper functions (`create_widget`, `on_click`). In this review, you claim 100% compilation soundness across 198 code samples. How does your test harness guarantee that no phantom APIs or unverified code snippets remain in the manuscript?"
 
 **Candidate Rebuttal:**  
@@ -168,7 +168,7 @@ As of today, `python scripts/check_book_samples.py --compile` reports 199 total 
 ---
 
 ### Inquest 3: Plain-Language Reform vs Technical Precision & PDF Layout
-**Prof. Marcus Thorne:**  
+**HCI & Typography Reviewer:**
 "In PR #35, you engaged in a sweeping plain-language rewrite to ensure 'a motivated 14-year-old can follow the text.' In technical monographs, attempts to simplify prose often degrade mathematical precision, introduce patronizing filler, or distort layout geometry. Furthermore, in PDF compilation, did your plain-language edits disturb the 10.5 pt dominant font invariant or introduce stranded headings?"
 
 **Candidate Rebuttal:**  
@@ -184,7 +184,7 @@ As of today, `python scripts/check_book_samples.py --compile` reports 199 total 
 ---
 
 ### Inquest 4: Case Study 30 Formatting & Drawing Engine Architecture
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "In Case Study 30 (Chapter 30: A Paint Application), our proofreading scan revealed that page 470 was rendering raw ````bash` text, and pages 466, 468, and 469 displayed unrendered LaTeX markup. Beyond fixing these formatting bugs, how does Chapter 30 justify its architectural decision to use a CPU software rasterizer rather than a modern GPU compute pipeline like wgpu or Metal?"
 
 **Candidate Rebuttal:**  
@@ -197,7 +197,7 @@ As of today, `python scripts/check_book_samples.py --compile` reports 199 total 
 ---
 
 ### Inquest 5: Five-Substrate Screenshot Atlas Honesty
-**Prof. Kenji Tanaka:**  
+**Platform Abstraction & QA Reviewer:**
 "Appendix G and Chapter 25 present a multi-platform visual comparison atlas across Windows, macOS, Linux, Web, and TUI. In Appendix G, you report macOS capture coverage as 73/76 (96.1%), whereas TUI is reported as 76/76 (100%). Is the 73/76 figure for macOS a sign of incomplete engineering, and how does the monograph guarantee that readers are not misled regarding platform maturity?"
 
 **Candidate Rebuttal:**  

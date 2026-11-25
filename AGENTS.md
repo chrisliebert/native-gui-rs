@@ -32,7 +32,6 @@
 - `dist`
 - `docs`
 - `LICENSE`
-- `prd.md`
 - `README.md`
 - `scripts`
 - `starter-template`

@@ -861,7 +861,6 @@ fn is_known_no_lane(path: &str) -> bool {
         "CONTRIBUTING.md",
         "ADOPTERS.md",
         "LICENSE",
-        "prd.md",
     ];
     NO_LANE.contains(&path)
         || path.starts_with("docs/")

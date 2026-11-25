@@ -128,6 +128,7 @@ fn run_contract_suite() {
     cocoa_declarative_window_size_contract(&mut ui);
     link_and_toolbar_affordances(&mut ui);
     separator_and_grid_stacking(&mut ui);
+    cocoa_fixed_height_centering_contract(&mut ui);
     cocoa_grid_cell_format_and_edit_contract(&mut ui);
     cocoa_data_grid_column_width_contract(&mut ui);
     split_pane_side_by_side(&mut ui);
@@ -142,6 +143,8 @@ fn run_contract_suite() {
     cocoa_combo_box_dynamic_items_contract(&mut ui);
     cocoa_multi_select_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
+    cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(&mut ui);
+    cocoa_photo_gallery_split_keeps_first_pane_width(&mut ui);
     cocoa_drag_and_drop_session_contracts_b1047(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
@@ -801,6 +804,167 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
     );
 
     ui.remove(window).expect("remove rules window");
+}
+
+/// B-1679 / B-1615 / B-650: Default-height Labels, LinkLabels, and TextInputs
+/// in automatic flow and `compute_layout` preserve their full default slot
+/// height and top-left origin without shrinking or adding a vertical inset,
+/// while controls placed in explicitly taller slots (such as the 30 pt
+/// Size/Alpha toolbar row in `gui_drawing_board`) vertically center cleanly.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_fixed_height_centering_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+
+    let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
+
+    // 1. Default-height automatic flow preserves origin and y+h+8 stacking.
+    let flow_win = ui
+        .create(WidgetKind::Window, Some("Default Flow Height"))
+        .expect("window");
+    ui.set_size(flow_win, 500, 400).expect("window size");
+    let flow_root = ui.create(WidgetKind::Container, None).expect("root");
+    let flow_label = ui
+        .create(WidgetKind::Label, Some("Default Label"))
+        .expect("label");
+    #[cfg(feature = "widgets-text")]
+    let flow_link = ui
+        .create(WidgetKind::LinkLabel, Some("Default Link"))
+        .expect("link");
+    #[cfg(feature = "widgets-text")]
+    let flow_input = ui.create(WidgetKind::TextInput, None).expect("input");
+    let tail = ui.create(WidgetKind::Button, Some("Tail")).expect("tail");
+
+    ui.attach(flow_win, flow_root).expect("attach root");
+    ui.attach(flow_root, flow_label).expect("attach label");
+    #[cfg(feature = "widgets-text")]
+    {
+        ui.attach(flow_root, flow_link).expect("attach link");
+        ui.attach(flow_root, flow_input).expect("attach input");
+    }
+    ui.attach(flow_root, tail).expect("attach tail");
+
+    let (lx, ly, _, lh) = frame(ui, flow_label);
+    assert_eq!((lx, ly, lh), (0, 0, 20), "default Label keeps 20pt slot");
+    #[cfg(feature = "widgets-text")]
+    {
+        let (kx, ky, _, kh) = frame(ui, flow_link);
+        assert_eq!(
+            (kx, ky, kh),
+            (0, ly + lh + 8, 20),
+            "default LinkLabel flows below Label without shrinking"
+        );
+        let (ix, iy, _, ih) = frame(ui, flow_input);
+        assert_eq!(
+            (ix, iy, ih),
+            (0, ky + kh + 8, 24),
+            "default TextInput flows below LinkLabel with full 24pt height"
+        );
+        let (tx, ty, _, _) = frame(ui, tail);
+        assert_eq!(
+            (tx, ty),
+            (0, iy + ih + 8),
+            "button flows below default TextInput at y+h+8"
+        );
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        let (tx, ty, _, _) = frame(ui, tail);
+        assert_eq!((tx, ty), (0, ly + lh + 8));
+    }
+    ui.remove(flow_win).expect("remove flow window");
+
+    // 2. Taller mixed-height row (`set_size(..., 30)` like gui_drawing_board)
+    // centers Labels/LinkLabels/TextInputs vertically while the Button keeps
+    // the full 30 pt slot.
+    let row_win = ui
+        .create(WidgetKind::Window, Some("Taller Slot Centering"))
+        .expect("window");
+    ui.set_size(row_win, 600, 120).expect("window size");
+    let row = ui.create(WidgetKind::Container, None).expect("row");
+    ui.set_container_direction(row, ContainerDirection::Horizontal)
+        .expect("row direction");
+    ui.set_container_gap(row, 4).expect("row gap");
+    ui.attach(row_win, row).expect("attach row");
+
+    let row_btn = ui.create(WidgetKind::Button, Some("New")).expect("btn");
+    ui.set_size(row_btn, 72, 30).expect("btn size");
+    let row_label = ui.create(WidgetKind::Label, Some("Size")).expect("label");
+    ui.set_size(row_label, 56, 30).expect("label size");
+    ui.attach(row, row_btn).expect("attach btn");
+    ui.attach(row, row_label).expect("attach label");
+
+    #[cfg(feature = "widgets-text")]
+    let (row_link, row_input) = {
+        let link = ui
+            .create(WidgetKind::LinkLabel, Some("Docs"))
+            .expect("link");
+        ui.set_size(link, 64, 30).expect("link size");
+        let input = ui.create(WidgetKind::TextInput, None).expect("input");
+        ui.set_size(input, 120, 30).expect("input size");
+        ui.attach(row, link).expect("attach link");
+        ui.attach(row, input).expect("attach input");
+        (link, input)
+    };
+
+    let (_, by, _, bh) = frame(ui, row_btn);
+    assert_eq!((by, bh), (0, 30), "button keeps full 30pt height");
+    let (_, rly, _, rlh) = frame(ui, row_label);
+    assert!(
+        rly > 0 && rlh < 30 && (rly - (30 - rly - rlh)).abs() <= 1,
+        "taller 30pt Label must vertically center (got y={rly}, h={rlh})"
+    );
+    #[cfg(feature = "widgets-text")]
+    {
+        let (_, rky, _, rkh) = frame(ui, row_link);
+        assert!(
+            rky > 0 && rkh < 30 && (rky - (30 - rky - rkh)).abs() <= 1,
+            "taller 30pt LinkLabel must vertically center (got y={rky}, h={rkh})"
+        );
+        let (_, riy, _, rih) = frame(ui, row_input);
+        assert!(
+            riy > 0 && rih < 30 && (riy - (30 - riy - rih)).abs() <= 1,
+            "taller 30pt TextInput must vertically center (got y={riy}, h={rih})"
+        );
+    }
+    ui.remove(row_win).expect("remove row window");
+
+    // 3. Shared `compute_layout`: default-height Label keeps full 20pt slot
+    // (gui_widget_background_colors parity), while a Label with `set_min_size`
+    // taller than default centers cleanly inside its 30pt slot.
+    let layout_win = ui
+        .create(WidgetKind::Window, Some("Computed Label Centering"))
+        .expect("window");
+    ui.set_size(layout_win, 400, 200).expect("window size");
+    let col = ui.create(WidgetKind::Container, None).expect("col");
+    ui.set_container_direction(col, ContainerDirection::Vertical)
+        .expect("col direction");
+    let default_lbl = ui
+        .create(WidgetKind::Label, Some("Default Computed"))
+        .expect("default label");
+    let tall_lbl = ui
+        .create(WidgetKind::Label, Some("Tall Computed"))
+        .expect("tall label");
+    ui.set_min_size(tall_lbl, 0, 30).expect("tall label min");
+    ui.attach(layout_win, col).expect("attach col");
+    ui.attach(col, default_lbl).expect("attach default");
+    ui.attach(col, tall_lbl).expect("attach tall");
+    ui.compute_layout(layout_win, 400.0, 200.0)
+        .expect("compute layout");
+
+    let (_, dy, _, dh) = frame(ui, default_lbl);
+    assert_eq!(
+        (dy, dh),
+        (0, 20),
+        "compute_layout default Label keeps full 20pt height at top"
+    );
+    let (_, ty, _, th) = frame(ui, tall_lbl);
+    assert!(
+        ty > 20 && th < 30 && ((ty - 20) - (50 - ty - th)).abs() <= 1,
+        "compute_layout taller 30pt Label centers vertically inside [20..50] (got y={ty}, h={th})"
+    );
+    ui.remove(layout_win)
+        .expect("remove computed layout window");
+    eprintln!("PASS Cocoa fixed-height centering contract (B-650 / B-1615 / B-1679)");
 }
 
 /// B-874: the Cocoa `DataGrid` cell formatting and in-place editing contract.
@@ -2215,6 +2379,354 @@ fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
     ui.remove(window_id).ok();
 
     eprintln!("PASS Cocoa native drag-and-drop session contracts (B-1047)");
+}
+
+/// B-1695: Attaching a native chrome `Toolbar` and showing the window on Cocoa
+/// must preserve the requested `contentSize` without emitting a stale
+/// `WindowResized` height that pushes the bottom status bar off-window.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut Ui<MacosBackend>) {
+    use native_gui::{ContainerDirection, IconRole, ToolId, ToolSpec, ToolbarItem};
+    use objc2::class;
+    use objc2::runtime::AnyObject;
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let window = ui
+        .create(WidgetKind::Window, Some("B-1695 Toolbar Content Size"))
+        .expect("window");
+    let column = ui.create(WidgetKind::Container, None).expect("column");
+    ui.set_container_direction(column, ContainerDirection::Vertical)
+        .expect("col dir");
+    let toolbar = ui
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.toolbar_items = vec![
+                ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New Tab").with_icon(IconRole::New)),
+                ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Undo").with_icon(IconRole::Undo)),
+            ];
+        })
+        .expect("toolbar");
+    let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+    let tab_page = ui.create(WidgetKind::Container, None).expect("tab_page");
+    ui.set_container_scroll(tab_page, false, false).unwrap();
+    ui.set_size(tab_page, 1, 1).unwrap();
+    let split = ui
+        .create_with(WidgetKind::SplitPane, |spec| {
+            spec.split_ratio = Some(30);
+        })
+        .expect("split");
+    let left = ui.create(WidgetKind::Container, None).expect("left");
+    let palette = ui.create(WidgetKind::DataList, None).expect("palette");
+    let tree = ui.create(WidgetKind::DataList, None).expect("tree");
+    let recents = ui.create(WidgetKind::DataList, None).expect("recents");
+    let center = ui.create(WidgetKind::Container, None).expect("center");
+    let viewport = ui.create(WidgetKind::Container, None).expect("viewport");
+    let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+    let inspector = ui
+        .create(WidgetKind::Label, Some("Node #2\nline2"))
+        .expect("inspector");
+    let input = ui.create(WidgetKind::TextInput, None).expect("input");
+    let actions = ui.create(WidgetKind::Container, None).expect("actions");
+    ui.set_container_direction(actions, ContainerDirection::Horizontal)
+        .unwrap();
+    let apply = ui
+        .create(WidgetKind::Button, Some("Apply Text"))
+        .expect("apply");
+    let status = ui
+        .create(
+            WidgetKind::Label,
+            Some("11 nodes · 0 undoable · 1 tab · 100%"),
+        )
+        .expect("status");
+
+    ui.attach(window, column).unwrap();
+    ui.attach(column, toolbar).unwrap();
+    ui.attach(column, tabs).unwrap();
+    ui.attach(tabs, tab_page).unwrap();
+    ui.attach(column, split).unwrap();
+    ui.attach(split, left).unwrap();
+    ui.attach(left, palette).unwrap();
+    ui.attach(left, tree).unwrap();
+    ui.attach(left, recents).unwrap();
+    ui.attach(split, center).unwrap();
+    ui.attach(center, viewport).unwrap();
+    ui.attach(viewport, canvas).unwrap();
+    ui.attach(center, inspector).unwrap();
+    ui.attach(center, input).unwrap();
+    ui.attach(center, actions).unwrap();
+    ui.attach(actions, apply).unwrap();
+    ui.attach(column, status).unwrap();
+
+    ui.set_layout_root(window).unwrap();
+    ui.set_size(window, 960, 600).unwrap();
+
+    let run_layout = |ui: &mut Ui<MacosBackend>, w: i32, h: i32| {
+        let tabs_h = ui
+            .backend()
+            .natural_size(tabs)
+            .map_or(30, |(_, nh)| nh.max(30))
+            .max(ui.min_tabs_height(tabs).ceil() as i32);
+        let status_h = ui
+            .backend()
+            .natural_size(status)
+            .map_or(24, |(_, nh)| nh.max(24));
+        let split_h = (h - tabs_h - status_h - 12).max(1);
+        for id in [column, left, center, viewport] {
+            ui.set_container_direction(id, ContainerDirection::Vertical)
+                .unwrap();
+        }
+        ui.set_container_gap(column, 6).unwrap();
+        ui.set_container_gap(left, 6).unwrap();
+        ui.set_container_gap(center, 3).unwrap();
+        ui.set_container_gap(viewport, 0).unwrap();
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.set_container_scroll(column, true, true).unwrap();
+        ui.set_container_scroll(left, true, false).unwrap();
+        ui.set_container_scroll(center, true, true).unwrap();
+        ui.set_container_scroll(viewport, true, true).unwrap();
+
+        let mut style = ui.layout_style(column).unwrap();
+        style.size = native_gui::layout::Size {
+            width: native_gui::layout::Dimension::percent(1.0),
+            height: native_gui::layout::Dimension::percent(1.0),
+        };
+        style.min_size = native_gui::layout::Size {
+            width: native_gui::layout::Dimension::length(0.0),
+            height: native_gui::layout::Dimension::length(0.0),
+        };
+        style.flex_grow = 1.0;
+        style.flex_shrink = 1.0;
+        ui.set_layout_style(column, style).unwrap();
+
+        let left_w = (w * 30 / 100).max(1);
+        let right_w = (w - left_w - 8).max(1);
+        for (id, sw, sh) in [
+            (tabs, w, tabs_h),
+            (split, w, split_h),
+            (left, left_w, split_h),
+            (center, right_w, split_h),
+            (viewport, right_w, (split_h - 32 - 24 - 36 - 9).max(64)),
+            (canvas, 720, 480),
+            (inspector, right_w, 32),
+            (input, right_w, 24),
+            (actions, right_w, 36),
+            (status, w, status_h),
+        ] {
+            ui.set_size(id, sw, sh).unwrap();
+            let mut s = ui.layout_style(id).unwrap();
+            s.flex_shrink = 0.0;
+            ui.set_layout_style(id, s).unwrap();
+        }
+        ui.compute_layout(window, w as f32, h as f32).unwrap();
+    };
+
+    run_layout(ui, 960, 600);
+    let menu = ui.create_menu().unwrap();
+    let file = ui.add_submenu(menu, "File").unwrap();
+    let _ = ui.add_menu_item(file, "New").unwrap();
+    ui.attach_menu_to_window(window, menu).unwrap();
+    ui.set_size(window, 960, 600).unwrap();
+    ui.show(window).unwrap();
+
+    for _ in 0..3 {
+        let _ = ui.dispatch_events(|event| {
+            if let UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } = event
+            {
+                assert_ne!(
+                    widget_id, window,
+                    "showing a toolbar window must not emit a spurious WindowResized ({width}x{height})"
+                );
+            }
+        });
+    }
+
+    assert_eq!(
+        ui.backend().native_window_content_size(window),
+        Some((960, 600)),
+        "attached NSToolbar window must keep requested 960x600 content size"
+    );
+    // SAFETY: AppKit stays on the main thread; NSApplication and windows live for the test scope.
+    let (has_toolbar, toolbar_visible, toolbar_style) = unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let windows: *mut AnyObject = msg_send![app, windows];
+        let count: usize = msg_send![windows, count];
+        let mut found = (false, false, 0_i64);
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            let title: *mut AnyObject = msg_send![win, title];
+            if nsstring_to_string(title) == "B-1695 Toolbar Content Size" {
+                let tb: *mut AnyObject = msg_send![win, toolbar];
+                let vis = if !tb.is_null() {
+                    msg_send![tb, isVisible]
+                } else {
+                    false
+                };
+                let style: i64 = msg_send![win, toolbarStyle];
+                found = (!tb.is_null(), vis, style);
+                break;
+            }
+        }
+        found
+    };
+    assert!(has_toolbar && toolbar_visible, "NSToolbar remains visible");
+    assert_eq!(toolbar_style, 1, "expanded toolbar style preserved");
+
+    assert_eq!(ui.backend().native_frame(column), Some((0, 0, 960, 600)));
+    assert_eq!(ui.backend().native_frame(tabs), Some((0, 0, 960, 30)));
+    assert_eq!(ui.backend().native_frame(split), Some((0, 36, 960, 534)));
+    let (sx, sy, sw, sh) = ui.backend().native_frame(status).expect("status frame");
+    assert_eq!((sx, sw), (0, 960), "status bar spans full width");
+    assert!(
+        sy >= 576 && sh > 0 && sy + sh <= 600,
+        "status bar ({sx}, {sy}, {sw}, {sh}) must stay visible inside 600pt content height"
+    );
+
+    ui.remove(window).unwrap();
+    eprintln!("PASS Cocoa toolbar preserves content size and bottom status (B-1695)");
+}
+
+/// Guards the Photo Gallery nested SplitPane startup flow on Cocoa:
+/// `compute_layout` + `show` + `SplitPaneMoved` must preserve the first
+/// pane's 3-column (>= 456pt) share rather than ratcheting `gallery_split_ratio`
+/// down to ~44% / 2 columns.
+fn cocoa_photo_gallery_split_keeps_first_pane_width(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+    let window = ui
+        .create(WidgetKind::Window, Some("Gallery Split Contract"))
+        .unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_padding(root, 10).unwrap();
+    ui.set_container_gap(root, 8).unwrap();
+
+    let main_row = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(main_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_container_gap(main_row, 10).unwrap();
+    ui.set_flex_grow(main_row, 1.0).unwrap();
+
+    let left = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(left, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_min_size(left, 210, 0).unwrap();
+    let places = ui.create(WidgetKind::DataList, None).unwrap();
+    ui.set_size(places, 210, 170).unwrap();
+
+    let content_row = ui
+        .create_with(WidgetKind::SplitPane, |spec| spec.split_ratio = Some(72))
+        .unwrap();
+    ui.set_container_direction(content_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_flex_grow(content_row, 1.0).unwrap();
+    ui.set_min_size(content_row, 640, 0).unwrap();
+
+    let right = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(right, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_gap(right, 10).unwrap();
+    ui.set_flex_grow(right, 0.72).unwrap();
+
+    let toolbar = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_min_size(toolbar, 0, 36).unwrap();
+    let open_btn = ui
+        .create(WidgetKind::Button, Some("Open Folder..."))
+        .unwrap();
+    ui.set_size(open_btn, 180, 28).unwrap();
+    ui.set_min_size(open_btn, 180, 28).unwrap();
+    let rescan_btn = ui.create(WidgetKind::Button, Some("Rescan")).unwrap();
+    ui.set_size(rescan_btn, 96, 28).unwrap();
+    ui.set_min_size(rescan_btn, 96, 28).unwrap();
+    let page_lbl = ui.create(WidgetKind::Label, Some("Page 1 / 1")).unwrap();
+    ui.set_size(page_lbl, 120, 24).unwrap();
+    ui.set_min_size(page_lbl, 120, 24).unwrap();
+
+    let grid = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(grid, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_scroll(grid, false, true).unwrap();
+    ui.set_flex_grow(grid, 1.0).unwrap();
+    ui.set_min_size(grid, 456, 0).unwrap();
+
+    let inspector = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(inspector, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_scroll(inspector, false, true).unwrap();
+    ui.set_flex_grow(inspector, 0.28).unwrap();
+    ui.set_min_size(inspector, 260, 0).unwrap();
+    let preview = ui.create(WidgetKind::Image, None).unwrap();
+    ui.set_size(preview, 200, 150).unwrap();
+
+    let status = ui.create(WidgetKind::Label, Some("Ready")).unwrap();
+
+    ui.attach(window, root).unwrap();
+    ui.attach(root, main_row).unwrap();
+    ui.attach(root, status).unwrap();
+    ui.attach(main_row, left).unwrap();
+    ui.attach(main_row, content_row).unwrap();
+    ui.attach(left, places).unwrap();
+    ui.attach(content_row, right).unwrap();
+    ui.attach(content_row, inspector).unwrap();
+    ui.attach(right, toolbar).unwrap();
+    ui.attach(right, grid).unwrap();
+    ui.attach(toolbar, open_btn).unwrap();
+    ui.attach(toolbar, rescan_btn).unwrap();
+    ui.attach(toolbar, page_lbl).unwrap();
+    ui.attach(inspector, preview).unwrap();
+
+    ui.set_layout_root(window).unwrap();
+    ui.set_size(window, 1100, 740).unwrap();
+    let _ = ui.dispatch_events(|_| {});
+    ui.compute_layout(window, 1100.0, 740.0).unwrap();
+    ui.show(window).unwrap();
+    for _ in 0..3 {
+        let mut moved = None;
+        let _ = ui.dispatch_events(|event| {
+            if let UiEvent::SplitPaneMoved {
+                widget_id,
+                position,
+                extent,
+            } = event
+            {
+                if widget_id == content_row && extent > 0 {
+                    moved = Some((position, extent));
+                }
+            }
+        });
+        if moved.is_some() {
+            ui.compute_layout(window, 1100.0, 740.0).unwrap();
+        }
+    }
+    let split_frame = ui.backend().native_frame(content_row).expect("split frame");
+    let right_frame = ui.backend().native_frame(right).expect("right frame");
+    let insp_frame = ui
+        .backend()
+        .native_frame(inspector)
+        .expect("inspector frame");
+    let grid_frame = ui.backend().native_frame(grid).expect("grid frame");
+    ui.remove(window).unwrap();
+    assert_eq!(
+        split_frame.2, 860,
+        "split fills content area besides sidebar"
+    );
+    assert!(
+        right_frame.2 >= 456 && grid_frame.2 >= 456,
+        "photo gallery right pane width {} / grid width {} must keep 3-column room (>= 456); split={split_frame:?} inspector={insp_frame:?}",
+        right_frame.2,
+        grid_frame.2
+    );
+    assert!(
+        insp_frame.2 >= 240 && insp_frame.0 > right_frame.2,
+        "photo gallery inspector stays >=240pt right of divider: right={right_frame:?} inspector={insp_frame:?}"
+    );
+    eprintln!("PASS Cocoa photo gallery split keeps 3-column first pane >= 456pt");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

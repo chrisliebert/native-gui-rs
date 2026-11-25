@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Event pump fidelity, multi-stage action replay, runloop starvation |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Bisimulation between headless replay and native dispatch, virtual clock determinism |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Native platform affordances, typography metrics, dialog realization |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | AppKit event synthesis, container layout constraints, fixture isolation |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Event pump fidelity, multi-stage action replay, runloop starvation |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Bisimulation between headless replay and native dispatch, virtual clock determinism |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Native platform affordances, typography metrics, dialog realization |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | AppKit event synthesis, container layout constraints, fixture isolation |
 
 ---
 
@@ -52,14 +52,14 @@ $$\delta(s, \text{SelectionChanged}(w, v)) = \delta(s, \text{DateChanged}(w, v))
 # Part II: Adversarial Cross-Examination
 
 ### Interrogation 1: Bisimulation Divergence in Tour Event Synthesis
-**Prof. Elena Rostova:**
+**Concurrency & Formal Invariants Reviewer:**
 *"In `showcase_forms.rs`, your Calendar Planner tour failed during headless replay because `Input::Choose` synthesizes `UiEvent::SelectionChanged`, yet your native `gui_calendar_planner` handler only listened for `UiEvent::DateChanged`. You patched this by duplicating the update logic in the application. Why did you resolve this at the application layer rather than proving a uniform operational semantics in `showcase.rs`?"*
 
 **Candidate Working Group:**
 *"The `to_event` transducer in `showcase.rs` historically mapped `Input::Choose` to `SelectionChanged` to serve ComboBox, ListView, and choice widgets without allocating index offsets. For date selection, native platforms split between date change notifications and selection highlights. In `ShowcaseCalendarPlannerApp`, accepting both events reflects the dual reality that some native date controls emit selection notifications while others emit ISO date stamps. However, we acknowledge that `to_event` should be enhanced to inspect widget kind or provide typed choose variants (`Input::ChooseDate`) to avoid forcing applications to implement redundant event arms."*
 
 ### Interrogation 2: Runloop Starvation under High-Frequency Timers
-**Prof. Alistair Vance:**
+**Systems & OS Runtimes Reviewer:**
 *"In CAP-010 (B-1049), you implemented native timer scheduling in Cocoa using AppKit's `nextEventMatchingMask:untilDate:inMode:dequeue:`. When multiple high-frequency timers (e.g. 1 ms period) queue deadlines faster than the main thread can drain them, how does your timer dispatcher prevent starvation of user interaction events (clicks, keypresses)?"*
 
 **Candidate Working Group:**
@@ -68,7 +68,7 @@ $$\text{ticks} = 1 + \left\lfloor \frac{t_{\text{now}} - t_{\text{deadline}}}{\t
 The timer accumulator sets `missed_ticks = ticks - 1` and advances the next deadline to $t_{\text{deadline}} + \text{ticks} \times \text{interval}$. Crucially, we post at most **one** `UiEvent::Timer` per timer instance into the queue per pump cycle, preventing queue flood. Furthermore, AppKit's event pump processes native user events before processing timer timeouts when `nextEventMatchingMask:` specifies `NSEventMaskAny`."*
 
 ### Interrogation 3: The Dialog Layout Thin-Stroke Degeneracy
-**Dr. Sarah Chen:**
+**Native Platform Specialist:**
 *"In B-1071, `gui_widget_color_dialog.png` and `gui_widget_font_dialog.png` captured on macOS exhibit a 1600x1264 canvas with only a thin horizontal stroke in the center. The underlying example creates a `Window`, attaches a `Container`, and attaches a `ColorDialog` and `Label`, but sets no window size and no flex properties. Why did AppKit collapse this layout, and is it a backend bug or an authoring defect?"*
 
 **Candidate Working Group:**

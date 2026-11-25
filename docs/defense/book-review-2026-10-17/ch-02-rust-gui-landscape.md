@@ -10,7 +10,7 @@
 | Unit | Chapter 2 — The Rust GUI Landscape |
 | Source | [`book/part-1-foundations/ch-02-rust-gui-landscape.md`](../../../book/part-1-foundations/ch-02-rust-gui-landscape.md) |
 | Words / pages | 1,525 / 5.1 |
-| Board | Prof. Marcus Thorne (HCI), Prof. David Okonkwo (empirical systems), Dr. Sarah Chen (native platforms) |
+| Board | HCI & Typography Reviewer (HCI), Verification & Empirical Systems Reviewer (empirical systems), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |
 | Score | 4.3 / 5.00 |
 
@@ -33,19 +33,19 @@ The chapter maps four families — webview shells, immediate-mode renderers, ret
 
 ## 3. Cross-examination
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** You classify every framework into one of four families. Where does a toolkit that wraps native controls but also offers a custom canvas belong?
 
 **A:** Native GUI itself is the example: the fourth family plus `Canvas`, `VulkanCanvas`, and `MetalCanvas` for custom drawing. The chapter says that in "Where Native GUI sits" and in "What the library deliberately is not." The taxonomy is a starting point, not a partition; the prose is honest about the overlap.
 
-### Prof. David Okonkwo — empirical systems
+### Verification & Empirical Systems Reviewer — empirical systems
 
 **Q:** Your coverage audits are the chapter's only empirical evidence, yet they are qualitative disposition tables. Is that enough to support "no capability is claimed that an adopter cannot exercise"?
 
 **A:** Almost. The audits record a disposition and a reason for every family, which is more than most projects do, but a "Covered" cell is not a runnable proof. The Qt Linguist row even says a native locale-switcher example is unfiled. The chapter should say "no capability is claimed without a disposition and a reason" rather than "cannot actually exercise."
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You say the native-control-wrapper family has "one vocabulary, one event model, one toolkit seam." What does the seam cost?
 

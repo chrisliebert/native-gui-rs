@@ -10,7 +10,7 @@
 | Unit | Chapter 26 — Performance and Benchmarks |
 | Source | [`book/part-4-quality/ch-26-performance.md`](../../../book/part-4-quality/ch-26-performance.md) |
 | Words / pages | 2,795 / 9.3 |
-| Board | Prof. David Okonkwo (empirical verification), Dr. Sarah Chen (native platforms), Prof. Alistair Vance (OS runtimes) |
+| Board | Verification & Empirical Systems Reviewer (empirical verification), Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.8 / 5.00 |
 
@@ -41,7 +41,7 @@ The chapter's argument is that performance claims are only credible when the num
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The chapter's thesis is that every number carries a protocol and a host. Figure 26.5 carries three numbers that appear nowhere in the project's measurement system. How did that survive?
 
@@ -51,7 +51,7 @@ The chapter's argument is that performance claims are only credible when the num
 
 **A:** For a historical description, yes. The chapter never claims a regression or a cross-run comparison; it labels the charts as static views and says the sub-200 ms ranking is unproven. The two-run brackets are honest about their spread. The only missing caveat is that the 2026-09-13 numbers were taken under concurrent load; the chapter says this for the charts but not in the budget section, where `benchmark-results.md:52-64` shows the enforcement run is deliberately short (`--warm-up-time 0.5 --measurement-time 1 --sample-size 20`). A reader comparing a local quiesced run to those medians is comparing different protocols.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Does `memory_footprint` belong in the "four Criterion suites" table?
 
@@ -61,7 +61,7 @@ The chapter's argument is that performance claims are only credible when the num
 
 **A:** It does not overgeneralize; every figure caption names the host and date. It could be clearer that the size and startup lanes for Linux and macOS are unmeasured in `comparison.md` — the Windows-only marker in `comparison.md:97` makes that explicit for window cells, but Chapter 26 never says it. For a chapter teaching cross-platform evidence discipline, one sentence would close the gap: "these comparator cells are the Win32 lane; the GTK and Cocoa lanes have no equivalent cross-framework run."
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** The chapter recommends budgeting OS handle quotas but presents no handle measurement. Is that a defect?
 

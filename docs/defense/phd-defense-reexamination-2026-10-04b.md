@@ -48,10 +48,10 @@ The executable layer is green. The examination therefore turns on the descriptiv
 
 | Persona | Role | Audit Focus |
 |---|---|---|
-| *Prof. Eleanor Richter, Ph.D.* | Systems Architecture & OS Runtimes (Chair) | Message routing, window-property contracts, layout-pass interaction |
-| *Prof. Alistair Vance, Ph.D.* | Formal Methods & Concurrency | Setter/reader pairing, invariant preservation under normalization |
-| *Dr. Sarah Chen, Ph.D., PE* | Native Platform Architecture | Win32/AppKit control lifecycles, class registration truth |
-| *Prof. Marcus Thorne, Ph.D.* | HCI & Documentation | Drift between documented and registered names; gate honesty |
+| *Type Systems & Architecture Reviewer* | Systems Architecture & OS Runtimes (Chair) | Message routing, window-property contracts, layout-pass interaction |
+| *Systems & OS Runtimes Reviewer* | Formal Methods & Concurrency | Setter/reader pairing, invariant preservation under normalization |
+| *Native Platform Specialist* | Native Platform Architecture | Win32/AppKit control lifecycles, class registration truth |
+| *HCI & Typography Reviewer* | HCI & Documentation | Drift between documented and registered names; gate honesty |
 
 ---
 

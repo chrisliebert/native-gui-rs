@@ -10,7 +10,7 @@
 | Unit | Appendix C — Feature, Platform, and Capability Matrix |
 | Source | [`book/appendices/ap-c-feature-platform-matrix.md`](../../../book/appendices/ap-c-feature-platform-matrix.md) |
 | Words / pages | 1,336 / 4.5 |
-| Board | Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification), Prof. Eleanor Richter (type theory) |
+| Board | Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory) |
 | Verdict | **Conditional Fail** |
 | Score | 3.1 / 5.00 |
 
@@ -41,19 +41,19 @@ The claim-to-evidence index: Cargo features, platform lanes and their `MATRIX` c
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The lane table sends Mock to `MATRIX-003`, GTK to three cells, and Win32 to `MATRIX-002`. What breaks for a reader?
 
 **A:** Everything the appendix is for. `MATRIX-003` is GTK Wayland and explicitly out of scope; Mock is 001/004/006, GTK is 002, and Win32 is 005. A contributor chasing a red cell would open the wrong workflow and the wrong host. This is the most serious error an evidence matrix can make.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The appendix calls the testing matrix a live source but reports 73/74 while the matrix says 71/73. Which is the snapshot?
 
 **A:** The gallery is current; the matrix is stale. That does not excuse the appendix, because it names the matrix as its authority. Either refresh MATRIX-007 to 73/74 with a date, or cite the gallery as the count source. A snapshot that silently picks the newer of two conflicting sources is not reproducible.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** “Four typed answers exist” is false in a way that matters: the error enum has eight. Does that change how an application matches?
 

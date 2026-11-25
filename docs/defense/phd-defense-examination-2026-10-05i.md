@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Build-graph lanes, target attributes, per-crate compilation units |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | The universality quantifier of "zero warnings" — over which set is it claimed? |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Developer Experience | Contributor feedback loops, warning fatigue, `cargo fix` ergonomics |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | CI gating truth, test-lane coverage, release automation |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Build-graph lanes, target attributes, per-crate compilation units |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | The universality quantifier of "zero warnings" — over which set is it claimed? |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Developer Experience | Contributor feedback loops, warning fatigue, `cargo fix` ergonomics |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | CI gating truth, test-lane coverage, release automation |
 
 ---
 
@@ -63,12 +63,12 @@ warning: `native-gui-examples` (test "spreadsheet_selection") generated 1 warnin
 
 # Part II: Adversarial Examination Board Interrogation
 
-### Prof. Richter (Chair, Systems Architecture):
+### Type Systems & Architecture Reviewer (Chair, Systems Architecture):
 "Candidate, every prior examination this week certified a zero-warning build. Yet the preflight matrix shows `cargo test --no-run` producing three warnings. Reconcile these two facts."
 
 **Candidate:** "They are not contradictory; they are *lane-disjoint*. `cargo check` and `cargo check --examples` compile the `lib` and `example` targets. `cargo test --no-run` additionally compiles each `[[test]]` target, and an example's shared module — when `#[path]`-included into a test crate — is re-analyzed as part of a *different* compilation unit. In that unit, helpers that are exercised by the example binary but not by the test binary are genuinely dead."
 
-### Prof. Rostova (Formal Methods):
+### Concurrency & Formal Invariants Reviewer (Formal Methods):
 "Then your Thesis T1 is false as *stated*. Let $L$ be the set of compilation units in the workspace and $W(\ell)$ the warning set of unit $\ell$. You asserted $\bigcup_{\ell \in L} W(\ell) = \emptyset$. The counterexample is immediate: $|W(\text{csv\_storage})| = 1$, $|W(\text{batch\_renamer})| = 1$, $|W(\text{spreadsheet\_selection})| = 1$. The invariant holds only on the sub-σ-algebra of units reachable from `cargo check --examples`."
 
 **Candidate:** "Conceded. The over-claim is a documentation-and-CI defect, not a compiler defect. The correct invariant is:
@@ -77,17 +77,17 @@ $$\forall \ell \in L_{\text{CI}} : W(\ell) = \emptyset, \quad L_{\text{CI}} \sup
 
 Our current $L_{\text{CI}}$ omits $L_{\text{tests}}$ from *warning denial* (it runs them, but without `-D warnings`), and $W$ is non-empty on three members of $L_{\text{tests}}$."
 
-### Prof. Thorne (HCI / DX):
+### HCI & Typography Reviewer (HCI / DX):
 "Set theory aside — what does this do to a contributor? Dead-code warnings in a `#[path]`-included module are among the most confusing diagnostics a newcomer sees: the function is *obviously* used in the example, but the compiler insists it is dead. That is a five-minute support ticket every time."
 
 **Candidate:** "Agreed. The correct remedy is either to mark the helpers `pub(crate)`-reachable from the test, to annotate them with `#[allow(dead_code)]` where the example-only contract is intentional, or to remove them if the test is the only remaining consumer. Each of the three findings needs a deliberate decision, not a blanket `#[allow]`."
 
-### Dr. Chen (Industry):
+### Native Platform Specialist (Industry):
 "Your matrix shows the lib, examples, and rustdoc lanes clean. But the CI Mock cell already runs `cargo clippy --all-targets --features bench -- -D warnings` — a gate that covers *every* target, tests included. Does it pass at `HEAD`?"
 
 **Candidate:** "It does not. Reproducing the exact command on a stable toolchain fails with exit 101: six targets fail to compile under `-D warnings`. The denied lints are `clippy::vec_init_then_push` (`crates/native-gui/tests/benchmark_contracts.rs`, 3), `clippy::slice_from_ref` (`crates/native-gui/tests/functional_flow.rs`, 1), an infinite-`flatten()` finding (`apps/native-gui-examples/examples/mock_job_runner.rs`, 2), `clippy::clone_on_copy` (`apps/native-gui-examples/examples/mock_http_inspector.rs`), `clippy::manual_is_multiple_of` / `clippy::map_or` / `clippy::io_other_error` / `clippy::derivable_impls` (`apps/native-gui-examples/tests/csv_interaction.rs`, 4), and `clippy::clamp_like_pattern` + `clippy::err_expect` (`apps/native-gui-examples/tests/csv_parser.rs`, 2). Either CI is red at `HEAD`, or the gate is nominal. That is B-944."
 
-**Prof. Richter:** "Then the strongest all-targets gate you have is not green, and it is the *only* lane that would have caught the three test-surface warnings in F1–F3 too. The invariant is not merely mis-stated; it is unenforced."
+**Type Systems & Architecture Reviewer:** "Then the strongest all-targets gate you have is not green, and it is the *only* lane that would have caught the three test-surface warnings in F1–F3 too. The invariant is not merely mis-stated; it is unenforced."
 
 ---
 

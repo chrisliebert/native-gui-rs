@@ -7,8 +7,10 @@ use native_gui_core::AlertLevel;
 use native_gui_core::{CalendarDate, CalendarFirstDayOfWeek};
 use native_gui_core::{LabelAlignment, ToolDisplay, ToolbarItem, ToolbarOrientation, WidgetSpec};
 
+#[cfg(feature = "widgets-pickers")]
+use crate::render::fit;
 #[cfg(feature = "widgets-containers")]
-use crate::render::{fit, wrap_lines, MUTED_FG};
+use crate::render::{wrap_lines, MUTED_FG};
 use crate::render::{Painter, Rect};
 
 /// Draws a horizontal or vertical `Separator`.

@@ -10,7 +10,7 @@
 | Unit | Chapter 19 — Win32: Real Controls on Windows |
 | Source | [`book/part-3-backends/ch-19-win32-backend.md`](../../../book/part-3-backends/ch-19-win32-backend.md) |
 | Words / pages | 2,669 / 8.9 |
-| Board | Dr. Sarah Chen (native platforms), Prof. Alistair Vance (OS runtimes), Prof. Marcus Thorne (HCI) |
+| Board | Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.1 / 5.00 |
 
@@ -35,19 +35,19 @@ The Win32 lane: one backend with many windows and no globals, window classes, vi
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You name `WM_BRIDGED_CLICK`; the crate has `WM_BRIDGED_COMMAND` and a set of pointer/key/IME messages. Which is correct?
 
 **A:** `WM_BRIDGED_CLICK` is not defined. Button clicks arrive through `WM_COMMAND`/`BN_CLICKED` and the bridged-command path; the newer pointer and keyboard messages have their own `WM_BRIDGED_*` ids. Replace the name and add a short table of the actual bridged messages, or a reader will search for a constant that does not exist.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** The auto-layout rule stops at anchored children. What happens when an anchored child is later un-anchored?
 
 **A:** `set_position` marks it anchored; clearing the position returns it to the flow. The chapter should say that explicitly, because "stops at anchored children" sounds one-way.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The accessibility section describes a custom `IAccessible` implementation. Does it cover UIA patterns (invoke, toggle, value)?
 

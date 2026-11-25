@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -31,11 +31,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | Process tree memory aggregation, Toolhelp snapshot atomicity, Windows Job Object containment, and platform FFI boundary safety |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Equivalence bisimulation $\mathcal{S}_{\text{delta}} \approx \mathcal{S}_{\text{full}}$, random mutation invariants, algebraic identity laws, and permutation determinism |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Monograph accessibility curriculum, screen-reader focus preservation across delta updates, and typographic rendering fidelity |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & Systems Engineer | Multi-process desktop benchmarking fidelity (Tauri 2.x vs native compiled runtimes), cross-platform headless harnesses, and WASM/DOM event pumps |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Empirical Methodologies | L0–L4 verification ladder empirical pass rates, monotonic timing domain invariants (`CLOCK_MONOTONIC_RAW`), and visual capture determinism |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | Process tree memory aggregation, Toolhelp snapshot atomicity, Windows Job Object containment, and platform FFI boundary safety |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Equivalence bisimulation $\mathcal{S}_{\text{delta}} \approx \mathcal{S}_{\text{full}}$, random mutation invariants, algebraic identity laws, and permutation determinism |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Monograph accessibility curriculum, screen-reader focus preservation across delta updates, and typographic rendering fidelity |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & Systems Engineer | Multi-process desktop benchmarking fidelity (Tauri 2.x vs native compiled runtimes), cross-platform headless harnesses, and WASM/DOM event pumps |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Empirical Methodologies | L0–L4 verification ladder empirical pass rates, monotonic timing domain invariants (`CLOCK_MONOTONIC_RAW`), and visual capture determinism |
 
 ---
 
@@ -87,11 +87,11 @@ In `scripts/benchmarks/runner/runner.py` (landed via `B-1279`), this invariant i
 
 ### 2.1 Concurrency & Formal Methods: Bisimulation and LCG Determinism
 
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "Candidate, let us inspect `crates/native-gui-core/tests/row_delta_bisimulation.rs`. You implemented an LCG generator (`SimpleLcg`) to drive 10,000 randomized row mutations. Why did you choose an in-tree LCG rather than pulling in `rand` or `quickcheck`, and how do you guarantee that this property test does not miss subtle boundary edge cases, such as simultaneous removals and insertions near index 0?"
 
 **Candidate Working Group:**  
-"Professor Rostova, the architectural mandate of `native-gui-core` is absolute zero third-party dependencies. Introducing `rand` or `quickcheck` would violate the core dependency-free invariant established in `B-1127`. Our in-tree LCG generator with parameters $a = 1664525$, $c = 1013904223$, $m = 2^{32}$ is fully deterministic and platform-agnostic. Furthermore, in addition to the 10,000 randomized permutations, the test suite explicitly isolates deterministic boundary conditions in discrete unit tests:
+"Concurrency & Formal Invariants Reviewer, the architectural mandate of `native-gui-core` is absolute zero third-party dependencies. Introducing `rand` or `quickcheck` would violate the core dependency-free invariant established in `B-1127`. Our in-tree LCG generator with parameters $a = 1664525$, $c = 1013904223$, $m = 2^{32}$ is fully deterministic and platform-agnostic. Furthermore, in addition to the 10,000 randomized permutations, the test suite explicitly isolates deterministic boundary conditions in discrete unit tests:
 1. `bisimulation_empty_delta_identity`: tests the null transition $S \to S$.
 2. `bisimulation_append_prepend_insert`: explicitly tests index 0, mid-array, and terminal insertions.
 3. `bisimulation_remove_first_mid_last`: explicitly tests deletion at index 0, interior indices, and tail indices.
@@ -100,11 +100,11 @@ Every test asserts exact vector equivalence across `RowKey`, cell strings, and r
 
 ### 2.2 Systems Architecture: Process Tree Snapshotting and Toolhelp32 Safety
 
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 "Candidate, regarding `scripts/benchmarks/runner/runner.py`, you utilize `ctypes.windll.kernel32.CreateToolhelp32Snapshot` to enumerate process trees. A notorious race condition in Toolhelp32 is that child processes can spawn and terminate between `Process32FirstW` and `Process32NextW`, or a PID can be recycled by the Windows kernel during long sampling loops. How does your implementation prevent stale PID attribution or crashes when accessing dead handles?"
 
 **Candidate Working Group:**  
-"Professor Richter, `_get_process_tree_windows` implements a multi-stage defensive guard:
+"Type Systems & Architecture Reviewer, `_get_process_tree_windows` implements a multi-stage defensive guard:
 1. Toolhelp snapshots are created and immediately iterated into an in-memory parent-to-child map $\mathcal{M}: \text{PPID} \to \{ \text{PID} \}$, after which the snapshot handle is reliably closed via `CloseHandle`.
 2. BFS traversal from $P_{\text{root}}$ collects only existing descendants at that instant.
 3. When querying memory for each PID, `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)` is called inside a `try...except OSError` block. If the process has terminated or permission is denied, it safely yields 0 rather than aborting the benchmark sample.
@@ -112,11 +112,11 @@ Every test asserts exact vector equivalence across `RowKey`, cell strings, and r
 
 ### 2.3 Platform Architecture & Web/TUI Parity
 
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "Candidate, your empirical matrix now includes `native-gui-web` and `native-gui-tui`. While the Mock and Win32 backends have native implementations of `apply_row_delta`, your Web and TUI backends do not yet declare `apply_row_delta` in their backend traits. Why is this not a regression of the quintuple-substrate contract?"
 
 **Candidate Working Group:**  
-"Dr. Chen, `Ui::set_rows_keyed` was deliberately engineered with an algebraic fallback seam. When a backend answers `Err(GuiError::UnsupportedCapability("apply_row_delta"))` (or provides no implementation), `Ui::set_rows_keyed` immediately falls back to `self.set_data_grid_rows_shared(id, new_rows)`. This guarantees 100% observational correctness on every backend without code duplication. In WebAssembly DOM and Terminal environments, rendering is already scheduled via DOM diffing or cell-buffer redraws, so full vector transfer does not produce perceptible layout anomalies. Win32 received the native delta optimization first because native Win32 `SysListView32` controls incur high overhead on complete `LVM_DELETEALLITEMS` rebuilds."
+"Native Platform Specialist, `Ui::set_rows_keyed` was deliberately engineered with an algebraic fallback seam. When a backend answers `Err(GuiError::UnsupportedCapability("apply_row_delta"))` (or provides no implementation), `Ui::set_rows_keyed` immediately falls back to `self.set_data_grid_rows_shared(id, new_rows)`. This guarantees 100% observational correctness on every backend without code duplication. In WebAssembly DOM and Terminal environments, rendering is already scheduled via DOM diffing or cell-buffer redraws, so full vector transfer does not produce perceptible layout anomalies. Win32 received the native delta optimization first because native Win32 `SysListView32` controls incur high overhead on complete `LVM_DELETEALLITEMS` rebuilds."
 
 ---
 
