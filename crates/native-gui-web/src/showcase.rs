@@ -503,7 +503,8 @@ fn run_scene(mut ui: Ui<crate::WebBackend>, info: CaptureInfo) {
     use wasm_bindgen::closure::Closure;
     use wasm_bindgen::JsCast;
 
-    let callback: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
+    let callback: RafCallback = Rc::new(RefCell::new(None));
     let schedule = Rc::clone(&callback);
     let mut tracker = SettleTracker::new();
 
@@ -736,7 +737,9 @@ mod wasm_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_core::{CalendarDate, CalendarFirstDayOfWeek, ThemeMode};
+    use native_gui_core::ThemeMode;
+    #[cfg(feature = "widgets-pickers")]
+    use native_gui_core::{CalendarDate, CalendarFirstDayOfWeek};
     use native_gui_mock::MockBackend;
 
     #[test]
@@ -908,20 +911,23 @@ mod tests {
             .filter_map(|id| ui.widget(*id).map(|spec| spec.kind))
             .collect();
         #[allow(unused_mut)]
-        let mut expected = vec![
-            WidgetKind::Label,
-            WidgetKind::Button,
-            #[cfg(feature = "widgets-text")]
-            WidgetKind::TextArea,
-            WidgetKind::Checkbox,
-            WidgetKind::ComboBox,
-        ];
+        let mut expected = vec![WidgetKind::Label, WidgetKind::Button];
+        #[cfg(feature = "widgets-text")]
+        expected.push(WidgetKind::TextArea);
+        #[cfg(not(feature = "widgets-text"))]
+        expected.push(WidgetKind::Label);
+        #[cfg(feature = "widgets-choice")]
+        {
+            expected.push(WidgetKind::Checkbox);
+            expected.push(WidgetKind::ComboBox);
+        }
         #[cfg(feature = "widgets-range")]
         expected.push(WidgetKind::ProgressBar);
         assert_eq!(kinds, expected);
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_scene_mounts_rows_and_toolbar() {
         let (ui, _) = build("gui_widget_data_grid");
         let grid = find_kind(&ui, WidgetKind::DataGrid).expect("grid");
@@ -965,6 +971,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn tree_view_scene_populates_hierarchical_items() {
         // An empty `tree_items` renders an empty `<ul>`; the capture was blank
         // before the scene described the real Root/Child hierarchy (B-1213).
@@ -1019,17 +1026,20 @@ mod tests {
 
     #[test]
     fn calendar_and_theme_scenes_exercise_the_dom_setters() {
-        let (ui, _) = build("gui_widget_calendar");
-        let calendar = find_kind(&ui, WidgetKind::Calendar).expect("calendar");
-        let spec = ui.widget(calendar).expect("calendar spec");
-        assert_eq!(
-            spec.calendar_selected_dates,
-            vec![CalendarDate::new(2026, 10, 3)]
-        );
-        assert_eq!(
-            spec.calendar_first_day_of_week,
-            CalendarFirstDayOfWeek::Monday
-        );
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let (ui, _) = build("gui_widget_calendar");
+            let calendar = find_kind(&ui, WidgetKind::Calendar).expect("calendar");
+            let spec = ui.widget(calendar).expect("calendar spec");
+            assert_eq!(
+                spec.calendar_selected_dates,
+                vec![CalendarDate::new(2026, 10, 3)]
+            );
+            assert_eq!(
+                spec.calendar_first_day_of_week,
+                CalendarFirstDayOfWeek::Monday
+            );
+        }
 
         let (ui, _) = build("gui_widget_theme");
         let override_count: usize = ui
@@ -1078,36 +1088,42 @@ mod tests {
 
     #[test]
     fn demo_scenes_mount_the_desktop_sample_data() {
-        let (ui, _) = build("gui_access");
-        let lists: Vec<_> = ui
-            .backend()
-            .created
-            .values()
-            .filter(|spec| spec.kind == WidgetKind::DataList)
-            .collect();
-        assert!(
-            lists.iter().any(|spec| spec.data_list_items.len() == 9
-                && spec.data_list_items[0].contains("role=window")),
-            "the accessibility inspector readout should be populated"
-        );
+        #[cfg(feature = "widgets-data")]
+        {
+            let (ui, _) = build("gui_access");
+            let lists: Vec<_> = ui
+                .backend()
+                .created
+                .values()
+                .filter(|spec| spec.kind == WidgetKind::DataList)
+                .collect();
+            assert!(
+                lists.iter().any(|spec| spec.data_list_items.len() == 9
+                    && spec.data_list_items[0].contains("role=window")),
+                "the accessibility inspector readout should be populated"
+            );
 
-        let (ui, _) = build("gui_spreadsheet");
-        let grid = find_kind(&ui, WidgetKind::DataGrid).expect("grid");
-        let rows = ui
-            .widget(grid)
-            .map(|spec| spec.data_grid_rows.clone())
-            .unwrap();
-        assert_eq!(rows.len(), 6);
-        assert_eq!(rows[0][0], "Item");
-        assert_eq!(rows[5][0], "TOTAL");
+            let (ui, _) = build("gui_spreadsheet");
+            let grid = find_kind(&ui, WidgetKind::DataGrid).expect("grid");
+            let rows = ui
+                .widget(grid)
+                .map(|spec| spec.data_grid_rows.clone())
+                .unwrap();
+            assert_eq!(rows.len(), 6);
+            assert_eq!(rows[0][0], "Item");
+            assert_eq!(rows[5][0], "TOTAL");
+        }
 
-        let (ui, _) = build("gui_calendar_planner");
-        let picker = find_kind(&ui, WidgetKind::DatePicker).expect("date picker");
-        assert_eq!(
-            ui.widget(picker)
-                .and_then(|spec| spec.date_value.as_deref()),
-            Some("2026-09-15")
-        );
+        #[cfg(feature = "widgets-pickers")]
+        {
+            let (ui, _) = build("gui_calendar_planner");
+            let picker = find_kind(&ui, WidgetKind::DatePicker).expect("date picker");
+            assert_eq!(
+                ui.widget(picker)
+                    .and_then(|spec| spec.date_value.as_deref()),
+                Some("2026-09-15")
+            );
+        }
 
         #[cfg(feature = "widgets-canvas")]
         {
@@ -1154,59 +1170,65 @@ mod tests {
 
     #[test]
     fn application_scenes_mount_the_bundled_sample_data() {
-        let (ui, _) = build("gui_csv_editor");
-        let grid = find_kind(&ui, WidgetKind::DataGrid).expect("csv grid");
-        let rows = ui
-            .widget(grid)
-            .map(|spec| spec.data_grid_rows.clone())
-            .unwrap();
-        assert_eq!(rows.len(), 10);
-        assert_eq!(rows[0][0], "deal_id");
-        assert_eq!(rows[1][1], "Vandelay Imports");
+        #[cfg(feature = "widgets-data")]
+        {
+            let (ui, _) = build("gui_csv_editor");
+            let grid = find_kind(&ui, WidgetKind::DataGrid).expect("csv grid");
+            let rows = ui
+                .widget(grid)
+                .map(|spec| spec.data_grid_rows.clone())
+                .unwrap();
+            assert_eq!(rows.len(), 10);
+            assert_eq!(rows[0][0], "deal_id");
+            assert_eq!(rows[1][1], "Vandelay Imports");
 
-        let (ui, _) = build("gui_sqlite_explorer");
-        let grid = find_kind(&ui, WidgetKind::DataGrid).expect("sqlite grid");
-        let rows = ui
-            .widget(grid)
-            .map(|spec| spec.data_grid_rows.clone())
-            .unwrap();
-        // Header plus the first page of the Northwind Outfitters users
-        // table, as the desktop lanes show it (r6b review finding 8).
-        assert_eq!(rows.len(), 11);
-        assert_eq!(rows[0][0], "id");
-        assert_eq!(rows[3][1], "田中 太郎");
+            let (ui, _) = build("gui_sqlite_explorer");
+            let grid = find_kind(&ui, WidgetKind::DataGrid).expect("sqlite grid");
+            let rows = ui
+                .widget(grid)
+                .map(|spec| spec.data_grid_rows.clone())
+                .unwrap();
+            // Header plus the first page of the Northwind Outfitters users
+            // table, as the desktop lanes show it (r6b review finding 8).
+            assert_eq!(rows.len(), 11);
+            assert_eq!(rows[0][0], "id");
+            assert_eq!(rows[3][1], "田中 太郎");
 
-        let (ui, _) = build("gui_job_runner");
-        let lists: Vec<_> = ui
-            .backend()
-            .created
-            .values()
-            .filter(|spec| spec.kind == WidgetKind::DataList)
-            .collect();
-        assert!(
-            lists.iter().any(|spec| spec.data_list_items.len() == 6
-                && spec.data_list_items[0].contains("cargo-check")),
-            "job runner should list the six demo jobs"
-        );
+            let (ui, _) = build("gui_job_runner");
+            let lists: Vec<_> = ui
+                .backend()
+                .created
+                .values()
+                .filter(|spec| spec.kind == WidgetKind::DataList)
+                .collect();
+            assert!(
+                lists.iter().any(|spec| spec.data_list_items.len() == 6
+                    && spec.data_list_items[0].contains("cargo-check")),
+                "job runner should list the six demo jobs"
+            );
+        }
 
         let (ui, _) = build("gui_calculator");
         assert!(find_kind(&ui, WidgetKind::Button).is_some());
         assert_eq!(ui.theme_mode(), ThemeMode::Dark);
 
-        let (ui, _) = build("gui_todo_board");
-        let done_lists: Vec<_> = ui
-            .backend()
-            .created
-            .values()
-            .filter(|spec| {
-                spec.kind == WidgetKind::DataList
-                    && spec
-                        .data_list_items
-                        .iter()
-                        .any(|row| row == "Add the mock counterpart")
-            })
-            .collect();
-        assert_eq!(done_lists.len(), 1, "the Done column keeps its task");
+        #[cfg(feature = "widgets-data")]
+        {
+            let (ui, _) = build("gui_todo_board");
+            let done_lists: Vec<_> = ui
+                .backend()
+                .created
+                .values()
+                .filter(|spec| {
+                    spec.kind == WidgetKind::DataList
+                        && spec
+                            .data_list_items
+                            .iter()
+                            .any(|row| row == "Add the mock counterpart")
+                })
+                .collect();
+            assert_eq!(done_lists.len(), 1, "the Done column keeps its task");
+        }
 
         #[cfg(feature = "widgets-canvas")]
         {

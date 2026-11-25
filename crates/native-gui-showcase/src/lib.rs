@@ -323,53 +323,18 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_widget_alert_dialog" => scene_alert_dialog(ui)?,
         "gui_widget_background_colors" => scene_background_colors(ui)?,
         "gui_widget_button" => scene_button(ui)?,
-        #[cfg(feature = "widgets-pickers")]
         "gui_widget_calendar" => scene_calendar(ui)?,
-        #[cfg(not(feature = "widgets-pickers"))]
-        "gui_widget_calendar" => {
-            return Err(GuiError::Backend(
-                "gui_widget_calendar requires the widgets-pickers feature".to_owned(),
-            ))
-        }
         "gui_widget_checkbox" => scene_checkbox(ui)?,
-        #[cfg(feature = "widgets-pickers")]
         "gui_widget_color_dialog" => scene_color_dialog(ui)?,
-        #[cfg(not(feature = "widgets-pickers"))]
-        "gui_widget_color_dialog" => {
-            return Err(GuiError::Backend(
-                "gui_widget_color_dialog requires the widgets-pickers feature".to_owned(),
-            ))
-        }
         "gui_widget_combo_box" => scene_combo_box(ui)?,
         "gui_widget_container" => scene_container(ui)?,
         "gui_widget_container_directions" => scene_container_directions(ui)?,
         "gui_widget_container_scroll" => scene_container_scroll(ui)?,
         "gui_widget_data_grid" => scene_data_grid(ui)?,
         "gui_widget_data_list" => scene_data_list(ui)?,
-        #[cfg(feature = "widgets-pickers")]
         "gui_widget_date_picker" => scene_date_picker(ui)?,
-        #[cfg(not(feature = "widgets-pickers"))]
-        "gui_widget_date_picker" => {
-            return Err(GuiError::Backend(
-                "gui_widget_date_picker requires the widgets-pickers feature".to_owned(),
-            ))
-        }
-        #[cfg(feature = "widgets-pickers")]
         "gui_widget_file_chooser_dialog" => scene_file_chooser_dialog(ui)?,
-        #[cfg(not(feature = "widgets-pickers"))]
-        "gui_widget_file_chooser_dialog" => {
-            return Err(GuiError::Backend(
-                "gui_widget_file_chooser_dialog requires the widgets-pickers feature".to_owned(),
-            ))
-        }
-        #[cfg(feature = "widgets-pickers")]
         "gui_widget_font_dialog" => scene_font_dialog(ui)?,
-        #[cfg(not(feature = "widgets-pickers"))]
-        "gui_widget_font_dialog" => {
-            return Err(GuiError::Backend(
-                "gui_widget_font_dialog requires the widgets-pickers feature".to_owned(),
-            ))
-        }
         "gui_widget_group_box" => scene_group_box(ui)?,
         #[cfg(feature = "widgets-media")]
         "gui_widget_image" => scene_image(ui)?,
@@ -6034,7 +5999,6 @@ fn scene_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
-#[cfg(feature = "widgets-pickers")]
 fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_calendar").unwrap())?;
     ui.set_size(window, 340, 280)?;
@@ -6042,20 +6006,33 @@ fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.set_container_gap(container, 12)?;
     ui.set_container_padding(container, 16)?;
-    let calendar = ui.create_with(WidgetKind::Calendar, |spec| {
-        spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
-    })?;
-    let status_label = ui.create(WidgetKind::Label, Some("Selected date: 2026-10-03"))?;
-    attach(ui, window, container)?;
-    attach(ui, container, calendar)?;
-    attach(ui, container, status_label)?;
-    ui.set_calendar_selected_dates(calendar, &[CalendarDate::new(2026, 10, 3)])?;
-    let _ = ui.set_calendar_bounds(
-        calendar,
-        Some(CalendarDate::new(2026, 1, 1)),
-        Some(CalendarDate::new(2026, 12, 31)),
-    );
-    let _ = ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday);
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let calendar = ui.create_with(WidgetKind::Calendar, |spec| {
+            spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
+        })?;
+        let status_label = ui.create(WidgetKind::Label, Some("Selected date: 2026-10-03"))?;
+        attach(ui, window, container)?;
+        attach(ui, container, calendar)?;
+        attach(ui, container, status_label)?;
+        ui.set_calendar_selected_dates(calendar, &[CalendarDate::new(2026, 10, 3)])?;
+        let _ = ui.set_calendar_bounds(
+            calendar,
+            Some(CalendarDate::new(2026, 1, 1)),
+            Some(CalendarDate::new(2026, 12, 31)),
+        );
+        let _ = ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday);
+    }
+    #[cfg(not(feature = "widgets-pickers"))]
+    {
+        attach(ui, window, container)?;
+        child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[Calendar widget requires the widgets-pickers feature]"),
+        )?;
+    }
     Ok(window)
 }
 
@@ -6084,7 +6061,6 @@ fn scene_checkbox<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
-#[cfg(feature = "widgets-pickers")]
 fn scene_color_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_color_dialog").unwrap())?;
     ui.set_size(window, 420, 220)?;
@@ -6092,29 +6068,42 @@ fn scene_color_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.set_container_gap(container, 12)?;
     ui.set_container_padding(container, 16)?;
-    let dialog = ui.create(WidgetKind::ColorDialog, Some("Choose a color..."))?;
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let dialog = ui.create(WidgetKind::ColorDialog, Some("Choose a color..."))?;
 
-    let preview_row = ui.create(WidgetKind::Container, None)?;
-    ui.set_container_direction(preview_row, ContainerDirection::Horizontal)?;
-    ui.set_container_gap(preview_row, 12)?;
+        let preview_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(preview_row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(preview_row, 12)?;
 
-    let initial_color = Color::rgb(65, 105, 225);
-    let color_swatch = ui.create(WidgetKind::Button, Some(""))?;
-    ui.set_size(color_swatch, 48, 28)?;
-    ui.set_min_size(color_swatch, 48, 28)?;
-    ui.set_background_color(color_swatch, initial_color)?;
-    let _ = ui.set_tooltip(color_swatch, "Current selected color (click to change)");
-    let _ = ui.set_accessible_name(color_swatch, "Current selected color swatch");
+        let initial_color = Color::rgb(65, 105, 225);
+        let color_swatch = ui.create(WidgetKind::Button, Some(""))?;
+        ui.set_size(color_swatch, 48, 28)?;
+        ui.set_min_size(color_swatch, 48, 28)?;
+        ui.set_background_color(color_swatch, initial_color)?;
+        let _ = ui.set_tooltip(color_swatch, "Current selected color (click to change)");
+        let _ = ui.set_accessible_name(color_swatch, "Current selected color swatch");
 
-    let status = ui.create(WidgetKind::Label, Some("Selected color: #4169E1"))?;
-    ui.set_theme_override(status, ThemeOverride::Foreground(initial_color))?;
+        let status = ui.create(WidgetKind::Label, Some("Selected color: #4169E1"))?;
+        ui.set_theme_override(status, ThemeOverride::Foreground(initial_color))?;
 
-    ui.set_color_dialog_data(dialog, ColorDialogData::new(Rgba::rgb(65, 105, 225)))?;
-    attach(ui, window, container)?;
-    attach(ui, container, dialog)?;
-    attach(ui, preview_row, color_swatch)?;
-    attach(ui, preview_row, status)?;
-    attach(ui, container, preview_row)?;
+        ui.set_color_dialog_data(dialog, ColorDialogData::new(Rgba::rgb(65, 105, 225)))?;
+        attach(ui, window, container)?;
+        attach(ui, container, dialog)?;
+        attach(ui, preview_row, color_swatch)?;
+        attach(ui, preview_row, status)?;
+        attach(ui, container, preview_row)?;
+    }
+    #[cfg(not(feature = "widgets-pickers"))]
+    {
+        attach(ui, window, container)?;
+        child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[ColorDialog widget requires the widgets-pickers feature]"),
+        )?;
+    }
     Ok(window)
 }
 
@@ -6338,34 +6327,57 @@ fn scene_data_list<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 
-#[cfg(feature = "widgets-pickers")]
 fn scene_date_picker<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
         title_for("gui_widget_date_picker").unwrap(),
         Some((360, 140)),
     )?;
-    let picker = ui.create(WidgetKind::DatePicker, None)?;
-    attach(ui, container, picker)?;
-    ui.set_min_size(picker, 240, 32)?;
-    ui.set_flex_grow(picker, 1.0)?;
-    ui.set_date_value(picker, "2026-03-06")?;
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let picker = ui.create(WidgetKind::DatePicker, None)?;
+        attach(ui, container, picker)?;
+        ui.set_min_size(picker, 240, 32)?;
+        ui.set_flex_grow(picker, 1.0)?;
+        ui.set_date_value(picker, "2026-03-06")?;
+    }
+    #[cfg(not(feature = "widgets-pickers"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[DatePicker widget requires the widgets-pickers feature]"),
+        )?;
+        ui.set_min_size(placeholder, 240, 32)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     Ok(window)
 }
 
-#[cfg(feature = "widgets-pickers")]
 fn scene_file_chooser_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
         title_for("gui_widget_file_chooser_dialog").unwrap(),
         Some((360, 140)),
     )?;
-    let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Choose a file..."))?;
-    attach(ui, container, chooser)?;
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Choose a file..."))?;
+        attach(ui, container, chooser)?;
+    }
+    #[cfg(not(feature = "widgets-pickers"))]
+    {
+        child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[FileChooserDialog widget requires the widgets-pickers feature]"),
+        )?;
+    }
     Ok(window)
 }
 
-#[cfg(feature = "widgets-pickers")]
 fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_font_dialog").unwrap())?;
     ui.set_size(window, 420, 220)?;
@@ -6373,15 +6385,28 @@ fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.set_container_gap(container, 12)?;
     ui.set_container_padding(container, 16)?;
-    let dialog = ui.create(WidgetKind::FontDialog, Some("Choose a font..."))?;
-    let status = ui.create(WidgetKind::Label, Some("Selected font: Helvetica 16 pt"))?;
-    ui.set_font_dialog_data(
-        dialog,
-        FontDialogData::new(FontDescriptor::new("Helvetica", 16.0)),
-    )?;
-    attach(ui, window, container)?;
-    attach(ui, container, dialog)?;
-    attach(ui, container, status)?;
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let dialog = ui.create(WidgetKind::FontDialog, Some("Choose a font..."))?;
+        let status = ui.create(WidgetKind::Label, Some("Selected font: Helvetica 16 pt"))?;
+        ui.set_font_dialog_data(
+            dialog,
+            FontDialogData::new(FontDescriptor::new("Helvetica", 16.0)),
+        )?;
+        attach(ui, window, container)?;
+        attach(ui, container, dialog)?;
+        attach(ui, container, status)?;
+    }
+    #[cfg(not(feature = "widgets-pickers"))]
+    {
+        attach(ui, window, container)?;
+        child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[FontDialog widget requires the widgets-pickers feature]"),
+        )?;
+    }
     Ok(window)
 }
 
@@ -7229,6 +7254,89 @@ mod tests {
         let error = build_scene(&mut ui, "gui_widget_image")
             .expect_err("media-gated image scene must refuse without the feature");
         assert!(error.to_string().contains("widgets-media"));
+    }
+
+    #[cfg(not(feature = "widgets-pickers"))]
+    #[test]
+    fn picker_builders_mount_placeholders_without_the_pickers_feature() {
+        for (example, placeholder) in [
+            (
+                "gui_widget_calendar",
+                "[Calendar widget requires the widgets-pickers feature]",
+            ),
+            (
+                "gui_widget_color_dialog",
+                "[ColorDialog widget requires the widgets-pickers feature]",
+            ),
+            (
+                "gui_widget_date_picker",
+                "[DatePicker widget requires the widgets-pickers feature]",
+            ),
+            (
+                "gui_widget_file_chooser_dialog",
+                "[FileChooserDialog widget requires the widgets-pickers feature]",
+            ),
+            (
+                "gui_widget_font_dialog",
+                "[FontDialog widget requires the widgets-pickers feature]",
+            ),
+        ] {
+            assert!(is_supported(example), "{example} must remain supported");
+            let (ui, scene) = build(example);
+            assert_eq!(title_for(example), Some(scene.title), "{example}");
+            assert!(
+                scene.widget_count >= 3,
+                "{example} placeholder should mount window, container, and label"
+            );
+            assert!(
+                ui.backend().created.values().any(|spec| {
+                    spec.kind == WidgetKind::Label && spec.text.as_deref() == Some(placeholder)
+                }),
+                "{example} should mount labeled placeholder `{placeholder}`"
+            );
+        }
+    }
+
+    #[cfg(feature = "widgets-pickers")]
+    #[test]
+    fn picker_builders_mount_native_widgets_with_the_pickers_feature() {
+        for (example, expected_kind) in [
+            ("gui_widget_calendar", WidgetKind::Calendar),
+            ("gui_widget_color_dialog", WidgetKind::ColorDialog),
+            ("gui_widget_date_picker", WidgetKind::DatePicker),
+            (
+                "gui_widget_file_chooser_dialog",
+                WidgetKind::FileChooserDialog,
+            ),
+            ("gui_widget_font_dialog", WidgetKind::FontDialog),
+        ] {
+            assert!(is_supported(example), "{example} must remain supported");
+            let (ui, scene) = build(example);
+            assert_eq!(title_for(example), Some(scene.title), "{example}");
+            assert!(
+                ui.backend()
+                    .created
+                    .values()
+                    .any(|spec| spec.kind == expected_kind),
+                "{example} should mount {expected_kind:?} when widgets-pickers is enabled"
+            );
+        }
+    }
+
+    #[test]
+    fn er_diagram_builder_is_always_supported() {
+        assert!(is_supported("gui_sqlite_explorer/er-diagram"));
+        let (ui, scene) = build("gui_sqlite_explorer/er-diagram");
+        assert_eq!(
+            title_for("gui_sqlite_explorer/er-diagram"),
+            Some(scene.title)
+        );
+        assert_eq!(
+            ui.widget(scene.window)
+                .and_then(|spec| spec.text.as_deref()),
+            Some(scene.title)
+        );
+        assert!(scene.widget_count >= 3);
     }
 
     #[test]

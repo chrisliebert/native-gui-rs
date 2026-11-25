@@ -40,11 +40,14 @@ impl DialogHandle {
     }
 
     /// Creates a dialog handle representing a programmatic confirm dialog with a token.
-    #[cfg(feature = "widgets-containers")]
     pub fn for_token(widget_id: WidgetId, token: u64) -> Self {
+        #[cfg(feature = "widgets-containers")]
+        let kind = WidgetKind::AlertDialog;
+        #[cfg(not(feature = "widgets-containers"))]
+        let kind = WidgetKind::Window;
         Self {
             widget_id,
-            kind: WidgetKind::AlertDialog,
+            kind,
             token: Some(token),
         }
     }

@@ -164,7 +164,7 @@ pub(crate) fn create_widget(
 ///
 /// The label always contains the capability name *and* the literal lane name
 /// (`Web`), as required by the screenshot contract §8.1.
-#[cfg(any(feature = "widgets-canvas", test))]
+#[cfg(any(feature = "widgets-canvas", all(test, feature = "widgets-pickers")))]
 pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
     #[cfg(feature = "widgets-canvas")]
     {

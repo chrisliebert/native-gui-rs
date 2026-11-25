@@ -4711,7 +4711,7 @@ impl Backend for WebBackend {
         let _el = self.element_or_test_guard(widget_id)?.cloned();
         #[cfg(not(feature = "widgets-canvas"))]
         {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
         }
         #[cfg(feature = "widgets-canvas")]
         {
@@ -4774,7 +4774,7 @@ impl Backend for WebBackend {
         #[cfg(not(feature = "widgets-canvas"))]
         {
             let _ = scene;
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+            Err(GuiError::UnsupportedWidget("set_canvas_scene"))
         }
         #[cfg(feature = "widgets-canvas")]
         {
@@ -4806,7 +4806,7 @@ impl Backend for WebBackend {
         #[cfg(not(feature = "widgets-canvas"))]
         {
             let _ = surface;
-            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+            Err(GuiError::UnsupportedWidget("set_canvas_surface"))
         }
         #[cfg(feature = "widgets-canvas")]
         {
@@ -4914,7 +4914,8 @@ where
 {
     #[cfg(target_arch = "wasm32")]
     {
-        let f: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+        type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
+        let f: RafCallback = Rc::new(RefCell::new(None));
         let g = f.clone();
 
         *g.borrow_mut() = Some(Closure::wrap(Box::new(move || {
@@ -5261,9 +5262,15 @@ mod tests {
             backend.set_text(missing, "hello"),
             Err(GuiError::WidgetNotFound(999))
         );
+        #[cfg(feature = "widgets-choice")]
         assert_eq!(
             backend.set_checked(missing, true),
             Err(GuiError::WidgetNotFound(999))
+        );
+        #[cfg(not(feature = "widgets-choice"))]
+        assert_eq!(
+            backend.set_checked(missing, true),
+            Err(GuiError::UnsupportedWidget("set_checked"))
         );
         assert_eq!(
             backend.set_value(missing, 50),
@@ -5604,9 +5611,13 @@ mod tests {
             WidgetKind::TextInput,
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
@@ -5614,8 +5625,11 @@ mod tests {
             WidgetKind::Separator,
             #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::ListView,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataList,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::Tabs,
@@ -5623,17 +5637,25 @@ mod tests {
             WidgetKind::SplitPane,
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas,
             // B-1185 mappings:
+            #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
+            #[cfg(feature = "widgets-data")]
             WidgetKind::TreeView,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar,
             WidgetKind::Toolbar,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::DatePicker,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
+            #[cfg(feature = "widgets-pickers")]
             WidgetKind::FontDialog,
             #[cfg(feature = "widgets-text")]
             WidgetKind::RichText,
@@ -5680,6 +5702,7 @@ mod tests {
             assert!(label.contains(reason), "label missing reason: {label}");
         }
         // FontDialog has graduated to a real semantic affordance mapping per RFC CAP-029 (B-1488).
+        #[cfg(feature = "widgets-pickers")]
         assert!(
             crate::widgets_remaining::placeholder_label(WidgetKind::FontDialog).is_none(),
             "FontDialog is a real affordance mapping, not a placeholder"

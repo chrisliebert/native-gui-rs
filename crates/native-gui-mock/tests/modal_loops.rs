@@ -10,10 +10,12 @@
 //! the shim no longer drags any test module into `native-gui-core`'s build. The test
 //! bodies are unchanged.
 
+#[cfg(feature = "widgets-data")]
 use native_gui_core::widgets::DataGridModel;
 use native_gui_core::{LoopFlow, Ui, UiEvent, WidgetId, WidgetKind};
 use native_gui_mock::{MockBackend, MockUiExt, ModalLoopOutcome};
 
+#[cfg(feature = "widgets-data")]
 use std::sync::Arc;
 
 mod tests {
@@ -248,8 +250,10 @@ mod tests {
 
     /// A tiny virtual model used to prove the Mock retains it (B-871):
     /// 3 rows x 2 columns, with `value_at` encoding its coordinates.
+    #[cfg(feature = "widgets-data")]
     struct CountingDataGridModel;
 
+    #[cfg(feature = "widgets-data")]
     impl DataGridModel for CountingDataGridModel {
         fn row_count(&self) -> usize {
             3
@@ -265,6 +269,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_model_is_retained_and_materialises_no_rows() {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Grid")).unwrap();
@@ -299,6 +304,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn set_data_grid_rows_still_shares_one_allocation_and_counts_writes() {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Grid")).unwrap();

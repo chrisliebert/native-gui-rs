@@ -179,6 +179,7 @@ unsafe fn set_window_theme(hwnd: HWND, class: PCWSTR) {
 
 /// Drops visual styles from one control (`SetWindowTheme(hwnd, "", "")`),
 /// so it paints with the classic renderer and honours colour messages.
+#[cfg(feature = "widgets-range")]
 unsafe fn remove_window_theme(hwnd: HWND) {
     if let Some(set) = uxtheme().set_window_theme {
         // SAFETY: live HWND; static empty wide literals.
@@ -505,6 +506,7 @@ pub(crate) unsafe fn handle_button_custom_draw(
 ///
 /// # Safety
 /// `hwnd` must be a live COMBOBOX control.
+#[cfg(feature = "widgets-choice")]
 pub(crate) unsafe fn apply_combo(hwnd: HWND, dark: bool) {
     if !supported() {
         return;
@@ -546,6 +548,7 @@ pub(crate) unsafe fn apply_combo(hwnd: HWND, dark: bool) {
 ///
 /// # Safety
 /// `hwnd` must be a live progress bar control.
+#[cfg(feature = "widgets-range")]
 pub(crate) unsafe fn apply_progress(hwnd: HWND, dark: bool, track: COLORREF, bar: COLORREF) {
     const PBM_SETBARCOLOR: u32 = 0x0409;
     const PBM_SETBKCOLOR: u32 = 0x2001;
@@ -761,6 +764,7 @@ pub(crate) unsafe fn paint_menu_bar_bottom_line(hwnd: HWND) {
 }
 
 /// Subclass id for the list view's header text color hook.
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 const HEADER_SUBCLASS_ID: usize = 0x4E47_4844;
 
 /// Dark or light column header for a report-mode list view. The themed
@@ -770,6 +774,7 @@ const HEADER_SUBCLASS_ID: usize = 0x4E47_4844;
 ///
 /// # Safety
 /// `list` must be a live SysListView32 and `header` its header control.
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 pub(crate) unsafe fn apply_list_header(
     list: HWND,
     header: HWND,
@@ -809,6 +814,7 @@ pub(crate) unsafe fn apply_list_header(
     }
 }
 
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 unsafe extern "system" fn header_paint_subclass(
     hwnd: HWND,
     msg: u32,

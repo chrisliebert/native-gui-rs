@@ -183,7 +183,7 @@ pub fn js_host() -> Option<Rc<dyn AppHost>> {
 fn web_spawner() -> HostSpawn {
     #[cfg(target_arch = "wasm32")]
     {
-        Rc::new(|future| wasm_bindgen_futures::spawn_local(future))
+        Rc::new(wasm_bindgen_futures::spawn_local)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -233,7 +233,8 @@ fn run_raf<F>(mut runner: HostRunner<WebBackend, F>)
 where
     F: FnMut(&mut Ui<WebBackend>, UiEvent, &HostContext) -> LoopFlow + 'static,
 {
-    let f: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
+    let f: RafCallback = Rc::new(RefCell::new(None));
     let g = f.clone();
 
     *g.borrow_mut() = Some(Closure::wrap(Box::new(move || {
@@ -362,7 +363,7 @@ pub fn start_web_host_demo() -> Result<(), wasm_bindgen::JsValue> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
 

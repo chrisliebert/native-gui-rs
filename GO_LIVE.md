@@ -1,6 +1,6 @@
 # Go-Live Checklist
 
-This document tracks final steps before making the `native-gui-rs` repository public.
+This document tracks final steps before making the `github.com/chrisliebert/native-gui-rs` repository public.
 
 ## Repository Settings
 - [ ] Change visibility to **Public** (Settings → Danger Zone)

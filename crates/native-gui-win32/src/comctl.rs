@@ -38,13 +38,16 @@ use std::mem::size_of;
 use std::sync::OnceLock;
 
 use windows::core::{s, w, BOOL, PCSTR, PCWSTR};
-use windows::Win32::Foundation::{HANDLE, HMODULE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HMODULE};
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{HBITMAP, HDC};
 use windows::Win32::System::ApplicationInstallationAndServicing::{
     ActivateActCtx, CreateActCtxW, ACTCTXW,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::UI::Controls::{HIMAGELIST, IMAGELIST_CREATION_FLAGS};
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 use windows::Win32::UI::Shell::SUBCLASSPROC;
 
 /// The manifest the fallback context is created from. It declares only the
@@ -200,7 +203,9 @@ type ImageListDestroyFn = unsafe extern "system" fn(HIMAGELIST) -> BOOL;
 type ImageListCountFn = unsafe extern "system" fn(HIMAGELIST) -> i32;
 type ImageListIconSizeFn = unsafe extern "system" fn(HIMAGELIST, *mut i32, *mut i32) -> BOOL;
 type ImageListDrawFn = unsafe extern "system" fn(HIMAGELIST, i32, HDC, i32, i32, u32) -> BOOL;
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 type SetWindowSubclassFn = unsafe extern "system" fn(HWND, SUBCLASSPROC, usize, usize) -> BOOL;
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 type DefSubclassProcFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
 
 /// `ImageList_Create` from [`comctl32`]; a null list when unavailable.
@@ -277,6 +282,7 @@ pub(crate) unsafe fn image_list_draw(
 }
 
 /// `SetWindowSubclass` from [`comctl32`].
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 pub(crate) unsafe fn set_window_subclass(
     hwnd: HWND,
     proc: SUBCLASSPROC,
@@ -291,6 +297,7 @@ pub(crate) unsafe fn set_window_subclass(
 }
 
 /// `DefSubclassProc` from [`comctl32`]; falls back to `DefWindowProcW`.
+#[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 pub(crate) unsafe fn def_subclass_proc(
     hwnd: HWND,
     msg: u32,

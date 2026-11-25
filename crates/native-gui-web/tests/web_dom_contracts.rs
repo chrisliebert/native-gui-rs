@@ -1,7 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use native_gui_core::error::GuiError;
 use native_gui_core::events::UiEvent;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(feature = "widgets-pickers")]
 use native_gui_core::pickers::{FontDescriptor, FontDialogData};
 use native_gui_core::widgets::{CalendarDate, Color, TreeItem};
 #[cfg(not(target_arch = "wasm32"))]
@@ -747,7 +747,7 @@ fn test_wasm_browser_composite_tabs() {
 // Degraded-capability placeholders (browser DOM)
 // ---------------------------------------------------------------------------
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "widgets-pickers"))]
 #[wasm_bindgen_test]
 fn test_wasm_font_dialog_renders_semantic_picker_affordance() {
     let mut backend = WebBackend::new();

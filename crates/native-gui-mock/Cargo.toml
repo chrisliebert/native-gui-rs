@@ -46,3 +46,7 @@ widgets-pickers = ["native-gui-core/widgets-pickers"]
 name = "animated_image"
 required-features = ["widgets-media"]
 
+[[test]]
+name = "windowed_datagrid"
+required-features = ["widgets-data"]
+

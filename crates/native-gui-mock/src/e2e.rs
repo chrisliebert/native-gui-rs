@@ -1881,16 +1881,13 @@ impl<B: E2eBackend, H> Driver<B, H> {
         }
 
         // Include any pending confirm dialog requests on MockBackend
-        #[cfg(feature = "widgets-containers")]
-        {
-            let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
-            if is_mock {
-                let any_backend: &dyn std::any::Any = self.ui.backend();
-                if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
-                    for (token, _title, _msg) in &mock.confirm_requests {
-                        let fake_id = self.active_modal.unwrap_or(WidgetId(999_000 + *token));
-                        result.push(DialogHandle::for_token(fake_id, *token));
-                    }
+        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        if is_mock {
+            let any_backend: &dyn std::any::Any = self.ui.backend();
+            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
+                for (token, _title, _msg) in &mock.confirm_requests {
+                    let fake_id = self.active_modal.unwrap_or(WidgetId(999_000 + *token));
+                    result.push(DialogHandle::for_token(fake_id, *token));
                 }
             }
         }
@@ -2890,6 +2887,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-choice")]
     fn checkbox_action_is_idempotent_and_observed_through_events() {
         let mut ui = Ui::new(MockBackend::default());
         let checkbox = ui
@@ -3200,6 +3198,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn drag_to_emits_drag_and_drop_events() {
         let mut ui = Ui::new(MockBackend::default());
         let list1 = ui.create(WidgetKind::ListView, None).unwrap();

@@ -843,6 +843,7 @@ fn format_widget_node<B: Backend>(
 mod tests {
     use super::*;
     use crate::e2e::CaptureImage;
+    #[cfg(feature = "widgets-pickers")]
     use native_gui_core::{ColorDialogData, Rgba};
 
     fn temp_root(tag: &str) -> PathBuf {

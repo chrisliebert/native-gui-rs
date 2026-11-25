@@ -555,7 +555,9 @@ const CREATEWINDOW_NAME_MAX_CHARS: usize = 65_535;
 
 /// Default multiline `EDIT` cap. Passing `0` requests the documented maximum
 /// so a long document is not truncated after the control is created.
+#[cfg(feature = "widgets-text")]
 const EM_SETLIMITTEXT: u32 = 0x00C5;
+#[cfg(feature = "widgets-text")]
 const EM_EXLIMITTEXT: u32 = 0x0435;
 
 /// Raises the native edit limit so [`SetWindowTextW`] can store a document
@@ -564,15 +566,14 @@ const EM_EXLIMITTEXT: u32 = 0x0435;
 /// # Safety
 ///
 /// `hwnd` must be a live `EDIT` or Rich Edit control on the UI thread.
+#[cfg(feature = "widgets-text")]
 unsafe fn raise_edit_text_limit(hwnd: HWND, kind: WidgetKind) {
-    #[cfg(feature = "widgets-text")]
     if kind == WidgetKind::RichText {
         // SAFETY: hwnd is a live Rich Edit (or an EDIT fallback) on the UI thread.
         unsafe {
             SendMessageW(hwnd, EM_EXLIMITTEXT, Some(WPARAM(0)), Some(LPARAM(0)));
         }
     }
-    let _ = kind;
     // SAFETY: hwnd is a live edit-class control on the UI thread.
     unsafe {
         SendMessageW(hwnd, EM_SETLIMITTEXT, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -1682,6 +1683,7 @@ pub struct Win32Backend {
     laid_out_containers: HashSet<WidgetId>,
     /// Single-line edits that were resized during layout and still need a
     /// start-of-text resync after layout returns (B-1623).
+    #[cfg(feature = "widgets-text")]
     pending_edit_start_resync: Vec<HWND>,
 }
 
@@ -1913,6 +1915,7 @@ impl Win32Backend {
                 transient_parents: HashMap::new(),
                 active_popups: HashSet::new(),
                 laid_out_containers: HashSet::new(),
+                #[cfg(feature = "widgets-text")]
                 pending_edit_start_resync: Vec::new(),
             })
         }
@@ -2718,18 +2721,19 @@ impl Win32Backend {
             .cloned()
             .unwrap_or_default();
         let parent_kind = self.widgets.get(&parent_id).map(|widget| widget.kind);
+        #[cfg(feature = "widgets-containers")]
+        let default_direction = if parent_kind == Some(WidgetKind::SplitPane) {
+            ContainerDirection::Horizontal
+        } else {
+            ContainerDirection::Vertical
+        };
+        #[cfg(not(feature = "widgets-containers"))]
+        let default_direction = ContainerDirection::Vertical;
         let direction = self
             .container_directions
             .get(&parent_id)
             .copied()
-            .unwrap_or_else(|| {
-                // Defensive default mirroring `create_widget` (GTK parity).
-                #[cfg(feature = "widgets-containers")]
-                if parent_kind == Some(WidgetKind::SplitPane) {
-                    return ContainerDirection::Horizontal;
-                }
-                ContainerDirection::Vertical
-            });
+            .unwrap_or(default_direction);
         let horizontal = direction == ContainerDirection::Horizontal;
         let horizontal_flow = horizontal;
         let wrap = self
@@ -3346,15 +3350,19 @@ impl Win32Backend {
         widget_id: WidgetId,
         available: Option<(i32, i32)>,
     ) -> GuiResult<(i32, i32)> {
-        if let Some((width, mut height)) = self.explicit_sizes.get(&widget_id).copied() {
+        if let Some((width, height)) = self.explicit_sizes.get(&widget_id).copied() {
             if width > 0 && height > 0 {
-                if let Some(widget) = self.widgets.get(&widget_id) {
-                    #[cfg(feature = "widgets-text")]
+                #[cfg(feature = "widgets-text")]
+                let height = if let Some(widget) = self.widgets.get(&widget_id) {
                     if widget.kind == WidgetKind::TextInput {
                         let (_, min_h) = self.leaf_size(widget);
-                        height = height.max(min_h);
+                        height.max(min_h)
+                    } else {
+                        height
                     }
-                }
+                } else {
+                    height
+                };
                 return Ok((width, height));
             }
         }
@@ -3495,19 +3503,22 @@ impl Win32Backend {
                 continue;
             };
             let place_x = *x;
-            let mut place_y = *y;
+            let place_y = *y;
             let place_w = (*width).max(1);
-            let mut place_h = (*height).max(1);
+            let place_h = (*height).max(1);
             #[cfg(feature = "widgets-range")]
-            if child.kind == WidgetKind::Slider {
+            let (place_y, place_h) = if child.kind == WidgetKind::Slider {
                 // A vertical container was stretching the trackbar to the
                 // full slot height, which painted a fat grey channel (W13).
                 let natural = self.leaf_size(child).1;
                 if place_h > natural && natural > 0 {
-                    place_y += (place_h - natural) / 2;
-                    place_h = natural;
+                    (place_y + (place_h - natural) / 2, natural)
+                } else {
+                    (place_y, place_h)
                 }
-            }
+            } else {
+                (place_y, place_h)
+            };
 
             let mut current_rect = RECT::default();
             // SAFETY: child.hwnd is live on the UI thread.
@@ -14077,6 +14088,7 @@ fn apply_locale_short_date_format(hwnd: HWND) {
 /// Expands a standalone `M` or `d` token to `MM`/`dd` so the picker cannot
 /// space-pad single-digit months and days. Longer tokens (`MMM`, `dddd`)
 /// are left alone.
+#[cfg(feature = "widgets-pickers")]
 fn zero_pad_date_tokens(pattern: &str) -> String {
     let chars: Vec<char> = pattern.chars().collect();
     let mut out = String::new();
@@ -14106,6 +14118,7 @@ fn zero_pad_date_tokens(pattern: &str) -> String {
 /// `"M'/'d'/'yyyy"`. Cocoa's `NSDatePicker` has the same padding risk if
 /// it is left on the default elements-only presentation; the macOS job
 /// owns setting a date formatter there.
+#[cfg(feature = "widgets-pickers")]
 fn quote_short_date_separators(pattern: &str) -> String {
     let pattern = pattern.trim();
     if pattern.is_empty() {
@@ -21613,15 +21626,25 @@ mod tests {
     fn dark_theme_option_controls_drop_visual_styles_for_text_color() {
         // B-1529: visual-styled checkbox/radio/group-box captions ignore the
         // WM_CTLCOLORSTATIC text color, so dark themes must opt them out.
-        for kind in [
+        let option_kinds = [
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
+            #[cfg(feature = "widgets-choice")]
             WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-containers")]
             WidgetKind::GroupBox,
-        ] {
+        ];
+        for kind in option_kinds {
             assert!(option_control_needs_classic_paint(kind, ThemeMode::Dark));
             assert!(!option_control_needs_classic_paint(kind, ThemeMode::Light));
         }
-        for kind in [WidgetKind::Button, WidgetKind::Label, WidgetKind::TextInput] {
+        let standard_kinds = [
+            WidgetKind::Button,
+            WidgetKind::Label,
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::TextInput,
+        ];
+        for kind in standard_kinds {
             assert!(!option_control_needs_classic_paint(kind, ThemeMode::Dark));
         }
     }
@@ -21649,6 +21672,7 @@ mod tests {
     }
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
+    #[cfg(feature = "widgets-data")]
     use windows::Win32::UI::Controls::LVM_GETCOLUMNW;
 
     fn query_accessible(hwnd: HWND) -> IAccessible {
@@ -21673,6 +21697,7 @@ mod tests {
         unsafe { object.get_accName(child).expect("get_accName") }.to_string()
     }
 
+    #[cfg(feature = "widgets-canvas")]
     fn acc_description(object: &IAccessible, child: &VARIANT) -> String {
         // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe {
@@ -21690,6 +21715,7 @@ mod tests {
         variant_i4_value(&role)
     }
 
+    #[cfg(feature = "widgets-canvas")]
     fn acc_state(object: &IAccessible, child: &VARIANT) -> i32 {
         let state =
         // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
@@ -21697,6 +21723,7 @@ mod tests {
         variant_i4_value(&state).expect("state flags")
     }
 
+    #[cfg(feature = "widgets-canvas")]
     fn has_default_action(object: &IAccessible, child: &VARIANT) -> bool {
         // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
         unsafe { object.get_accDefaultAction(child).is_ok() }
@@ -21960,10 +21987,14 @@ mod tests {
 
         // A minimum below the control's natural size is a lower bound, not a
         // pin: the `DataList` keeps its natural 320 px width.
-        let natural = ui.create(WidgetKind::DataList, None).expect("natural list");
-        ui.attach(window, natural).expect("attach natural");
-        ui.set_position(natural, 40, 480).expect("natural position");
-        ui.set_min_size(natural, 16, 16).expect("natural minimum");
+        #[cfg(feature = "widgets-data")]
+        let natural = {
+            let natural = ui.create(WidgetKind::DataList, None).expect("natural list");
+            ui.attach(window, natural).expect("attach natural");
+            ui.set_position(natural, 40, 480).expect("natural position");
+            ui.set_min_size(natural, 16, 16).expect("natural minimum");
+            natural
+        };
 
         ui.show(window).expect("show");
 
@@ -21999,12 +22030,15 @@ mod tests {
             delete_rect.top
         );
 
-        let natural_rect = rect_of(natural);
-        let natural_width = natural_rect.right - natural_rect.left;
-        assert!(
-            natural_width >= px(320),
-            "a minimum below the natural size must not shrink it: got {natural_width}"
-        );
+        #[cfg(feature = "widgets-data")]
+        {
+            let natural_rect = rect_of(natural);
+            let natural_width = natural_rect.right - natural_rect.left;
+            assert!(
+                natural_width >= px(320),
+                "a minimum below the natural size must not shrink it: got {natural_width}"
+            );
+        }
 
         ui.remove(window).ok();
     }
@@ -22316,6 +22350,7 @@ mod tests {
     /// drop both), and `clear_selection` drops the native selection and
     /// reports the shared clear shape.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn keyed_list_clear_anchor_and_in_place_patch() {
         const LB_GETCURSEL: u32 = 0x0188;
         const LB_GETTOPINDEX: u32 = 0x018E;
@@ -22410,6 +22445,7 @@ mod tests {
     /// read and move the scroll offset in device pixels, and a changed row
     /// apply preserves the grid's scroll position.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn keyed_grid_clear_anchor_and_scroll() {
         #[allow(unused_imports)]
         use windows::Win32::UI::WindowsAndMessaging::{
@@ -22501,6 +22537,7 @@ mod tests {
     /// selected key is removed - the Win32 half of the DX-009 integration the
     /// Mock suite covers.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn keyed_apply_follows_selection_and_anchor_on_win32() {
         use native_gui_core::{RowKey, RowSet};
         const LB_GETCURSEL: u32 = 0x0188;
@@ -22576,6 +22613,7 @@ mod tests {
     /// contract, and an empty column list swaps back to the single-column
     /// contract.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn columned_list_view_renders_columns_cells_and_multi_selection() {
         const LB_GETCOUNT: u32 = 0x018B;
         const LB_GETCURSEL: u32 = 0x0188;
@@ -22737,6 +22775,7 @@ mod tests {
     /// `LISTBOX` path, programmatic setters stay silent, and the shared row
     /// drag arms from the control subclass with the selected row as payload.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn columned_list_view_reports_selection_activation_and_drag() {
         const WM_NOTIFY: u32 = 0x004E;
 
@@ -23788,6 +23827,7 @@ mod tests {
     }
 
     /// BSTR payload of a property `VARIANT`, when it carries one.
+    #[cfg(all(feature = "widgets-canvas", feature = "widgets-data"))]
     fn variant_bstr_value(variant: &VARIANT) -> Option<String> {
         // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
         unsafe {
@@ -23807,7 +23847,7 @@ mod tests {
     /// mapped control type, and live state, while every property the
     /// provider does not model keeps answering from the host provider.
     #[test]
-    #[cfg(feature = "widgets-canvas")]
+    #[cfg(all(feature = "widgets-canvas", feature = "widgets-data"))]
     fn uia_root_provider_serves_backend_owned_classes() {
         use windows::Win32::UI::Accessibility::{
             CUIAutomation, IUIAutomation, UIA_InvokePatternId,
@@ -24079,6 +24119,7 @@ mod tests {
     /// and every served element carries an automation id (the shared
     /// `WidgetId` on the grid, the row identity on the items).
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn uia_data_grid_serves_rows_selection_and_scroll() {
         use windows::Win32::UI::Accessibility::{
             CUIAutomation, IUIAutomation, IUIAutomationScrollItemPattern,
@@ -24941,6 +24982,7 @@ mod tests {
     /// with the current selection, and the release over a drop target reports
     /// `Dropped` with the row hit-tested under the pointer.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn list_double_click_activates_and_row_drag_arms_on_movement() {
         let _guard = native_test_guard();
         const WM_COMMAND: u32 = 0x0111;
@@ -25127,6 +25169,7 @@ mod tests {
     /// GALLERY-012 runtime evidence: stored row/col metrics feed the grid's
     /// scroll geometry through the real control's scrolled ranges.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_metric_overrides_drive_scroll_geometry() {
         #[allow(unused_imports)]
         use windows::Win32::UI::WindowsAndMessaging::{
@@ -25212,6 +25255,7 @@ mod tests {
     /// row and the finished editor cell match the painted geometry instead of
     /// the retired `y / 24` / `x / 120` constants.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_clicks_follow_the_effective_metrics() {
         let _guard = native_test_guard();
         const WM_LBUTTONDOWN: u32 = 0x0201;
@@ -25337,6 +25381,7 @@ mod tests {
     /// request (key parameters, or the next focus HWND on focus loss) must not
     /// surface as a cell: models that index rows directly used to panic on it.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_f2_edits_the_selected_cell_and_reports_only_that_cell() {
         let _guard = native_test_guard();
         const WM_LBUTTONDOWN: u32 = 0x0201;
@@ -25433,6 +25478,7 @@ mod tests {
 
     /// DPI scaling of the default grid metrics is pure math (GALLERY-012).
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_default_metrics_scale_with_dpi() {
         assert_eq!(data_grid_default_row_height(96), 24);
         assert_eq!(data_grid_default_col_width(96), 120);
@@ -25444,6 +25490,7 @@ mod tests {
     /// B-872: the metrics cache is reused across reads at one DPI and rebuilt
     /// after an explicit invalidation, a model shape change, or a DPI change.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_metrics_cache_reuses_and_invalidates() {
         let mut state = DataGridState {
             model: Box::new(native_gui_core::widgets::SimpleDataGridModel {
@@ -25511,6 +25558,7 @@ mod tests {
     /// across row-height, column-width, and model mutations, and repeated
     /// probes return the same cell.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_cached_metrics_track_mutations() {
         #[allow(unused_imports)]
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
@@ -25660,6 +25708,7 @@ mod tests {
     /// the backend holds, reads only the visible rows (an off-screen row is
     /// never requested), and stays non-blocking while nothing is resident.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_paint_pins_visible_band_and_reads_only_visible_rows() {
         use native_gui_core::widgets::{
             DataGridModel, WindowedDataGridConfig, WindowedDataGridModel,
@@ -25843,16 +25892,19 @@ mod tests {
 
     /// Captures a window's client area as top-down RGBA pixels via `BitBlt`
     /// into a 32-bit DIB (B-203 paint-evidence harness).
+    #[cfg(feature = "widgets-canvas")]
     unsafe fn capture_client_rgba(hwnd: HWND) -> (u32, u32, Vec<u8>) {
         // SAFETY: Delegated to capture_hwnd_rgba for live test hwnd.
         unsafe { capture_hwnd_rgba(hwnd, false).expect("capture client") }
     }
 
+    #[cfg(feature = "widgets-canvas")]
     fn rgba_at(pixels: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
         let offset = ((y * width + x) * 4) as usize;
         pixels[offset..offset + 4].try_into().expect("rgba quad")
     }
 
+    #[cfg(feature = "widgets-canvas")]
     fn write_png_artifact(path: &std::path::Path, width: u32, height: u32, pixels: &[u8]) {
         // The evidence artifact uses the shared dependency-free RGBA encoder
         // (MD-004): this crate has no `image` dependency, and the previous
@@ -25899,6 +25951,7 @@ mod tests {
     /// `Ui::set_data_grid_rows` (without an explicit model) must render and
     /// re-render, not just set the window text.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_rows_install_the_paint_model() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
@@ -27362,7 +27415,10 @@ mod tests {
             .create(WidgetKind::Button, Some("Continue"))
             .expect("button should be created");
         ui.attach(window, button).expect("attach button");
+        #[cfg(any(feature = "widgets-text", feature = "widgets-pickers"))]
         let mut widgets_to_check = vec![button];
+        #[cfg(not(any(feature = "widgets-text", feature = "widgets-pickers")))]
+        let widgets_to_check = vec![button];
         #[cfg(feature = "widgets-text")]
         {
             let edit = ui
@@ -27897,6 +27953,7 @@ mod tests {
     /// is asserted end-to-end; on a host that really reports 144 the exact
     /// 1.5x numbers are asserted directly.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn win32_layout_scaling_real_dpi_end_to_end() {
         use windows::Win32::UI::HiDpi::{
             GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
@@ -28262,6 +28319,7 @@ mod tests {
     /// A DPI change re-measures list scroll widths in the new font, and a
     /// change to the same DPI leaves the window's geometry alone.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn dpi_change_remeasures_list_extents_and_keeps_same_dpi_geometry() {
         const LB_GETHORIZONTALEXTENT: u32 = 0x0193;
         const LB_SETHORIZONTALEXTENT: u32 = 0x0194;
@@ -28520,6 +28578,7 @@ mod tests {
     /// scroll ranges, and the message font scales exactly once (121% of the
     /// 96-DPI height would be the double-scaling bug B-559 removed).
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn dpi_awareness_is_declared_for_backend_windows() {
         use windows::Win32::UI::HiDpi::{
             GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
@@ -28872,6 +28931,7 @@ mod tests {
     /// font), and attribute-driven cell fonts derive from that family at the
     /// DPI-scaled size - never a null face and the fixed `size * 4/3` height.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_cells_take_the_system_message_font() {
         let _guard = native_test_guard();
 
@@ -30479,6 +30539,7 @@ mod tests {
     /// `LVM_SETTEXTCOLOR` to `SysListView32`, and styles `DataGrid` custom cell
     /// paint with theme background, text, and border colors.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn theme_application_styles_container_syslistview_and_datagrid() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiThemeB1286Smoke").expect("backend");
@@ -30583,6 +30644,7 @@ mod tests {
     /// native ComboBox items via CB_RESETCONTENT and CB_ADDSTRING, selects the first item,
     /// and dark theme scrollbar styling applies to `SysListView32` and `WM_CTLCOLORSCROLLBAR`.
     #[test]
+    #[cfg(all(feature = "widgets-data", feature = "widgets-choice"))]
     fn test_combo_box_items_and_dark_theme_scrollbar() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiB1389Smoke").expect("backend");
@@ -32138,6 +32200,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn win32_single_line_edit_preferred_height_respects_font_metrics() {
         let mut ui = Ui::new(Win32Backend::new("TestEditHeight").unwrap());
         let window = ui.create(WidgetKind::Window, Some("Edit Height")).unwrap();
@@ -32156,6 +32219,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn win32_data_list_has_horizontal_scroll_style() {
         let mut ui = Ui::new(Win32Backend::new("TestDataListScroll").unwrap());
         let window = ui.create(WidgetKind::Window, Some("List")).unwrap();
@@ -32424,6 +32488,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(all(feature = "widgets-containers", feature = "widgets-choice"))]
     fn groupbox_paints_interior_forwards_ctlcolor_and_fits_children() {
         let backend = Win32Backend::new("NativeGuiRsGroupBoxFixTest").expect("backend");
         let mut ui = Ui::new(backend);
@@ -32531,6 +32596,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn demo_cube_vulkan_canvas_erases_old_frame_on_resize() {
         let backend = Win32Backend::new("NativeGuiRsVulkanResizeTest").expect("backend");
         let mut ui = Ui::new(backend);
@@ -32590,6 +32656,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn win32_single_line_text_input_has_single_outer_border_no_inner_double_lines() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
@@ -32773,6 +32840,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-pickers")]
     fn win32_file_chooser_dialog_themes_dark_and_refreshes_icons_across_theme_modes() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiFileChooserThemeIconSmoke").expect("backend");
@@ -32873,6 +32941,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_double_buffered_paint_renders_all_cells_atomically() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
@@ -32985,6 +33054,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn win32_rich_text_theme_mode_switches_surface_and_default_foreground() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]

@@ -17,22 +17,42 @@ matches=$(git grep -n -I -E 'native-gui-rs|native_gui_rs|nativegui_rs|native_gui
   || true)
 
 # Keep the real repository URL intact while checking every other occurrence.
-violations=$(printf '%s\n' "$matches" |
-  grep -P '(?<!https://github\.com/chrisliebert/)(?<!github\.com/chrisliebert/)native-gui-rs|native_gui_rs|nativegui_rs|native_gui-rs' |
-  awk -F: '
-    $1 == "README.md" && $0 ~ /formerly.*native-gui-rs/ { next }
-    $1 == "tools/mcp/src/verify.rs" && $3 ~ /Compiling native-gui-rs v0\.1\.1/ { next }
-    $1 == "tests/compatibility_shim.rs" && $3 ~ /^ *native_gui_rs$/ { next }
-    $1 == "scripts/check_dx_metrics.py" && $0 ~ /native-gui-rs/ { next }
-    $1 == "scripts/check_dx_metrics_test.py" && $0 ~ /native-gui-rs/ { next }
-    $1 == "scripts/go_live_status.py" && $0 ~ /native-gui-rs/ { next }
-    $1 == "starter-template/Cargo.toml" && $0 ~ /native-gui-rs/ { next }
-    $1 == "starter-template/README.md" && $0 ~ /native-gui-rs/ { next }
-    $1 == "tools/mcp/README.md" && $0 ~ /native-gui-rs/ { next }
-    $1 == "tools/python-mcp-server/README.md" && $0 ~ /native-gui-rs/ { next }
-    $1 == "docs/guides/embedding-native-gui.md" && $0 ~ /native-gui-rs/ { next }
-    { print }
-  ' || true)
+# Use Python rather than GNU `grep -P` so macOS BSD grep never errors out or gets masked.
+violations=$(printf '%s\n' "$matches" | python3 -c '
+import re, sys
+
+pattern = re.compile(
+    r"(?<!https://github\.com/chrisliebert/)(?<!github\.com/chrisliebert/)native-gui-rs"
+    r"|native_gui_rs|nativegui_rs|native_gui-rs"
+)
+doc_exceptions = {
+    "scripts/check_dx_metrics.py",
+    "scripts/check_dx_metrics_test.py",
+    "scripts/go_live_status.py",
+    "starter-template/Cargo.toml",
+    "starter-template/README.md",
+    "tools/mcp/README.md",
+    "tools/python-mcp-server/README.md",
+    "docs/guides/embedding-native-gui.md",
+}
+
+for raw in sys.stdin:
+    line = raw.rstrip("\r\n")
+    if not line or not pattern.search(line):
+        continue
+    parts = line.split(":", 2)
+    path = parts[0] if len(parts) >= 1 else ""
+    text = parts[2] if len(parts) >= 3 else ""
+    if path == "README.md" and re.search(r"formerly.*native-gui-rs", line):
+        continue
+    if path == "tools/mcp/src/verify.rs" and re.search(r"Compiling native-gui-rs v0\.1\.1", text):
+        continue
+    if path == "tests/compatibility_shim.rs" and re.match(r"^ *native_gui_rs$", text):
+        continue
+    if path in doc_exceptions and "native-gui-rs" in line:
+        continue
+    print(line)
+')
 
 if [[ -n "$violations" ]]; then
   printf 'Unapproved legacy branding references remain:\n%s\n' "$violations" >&2
