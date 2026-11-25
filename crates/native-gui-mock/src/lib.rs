@@ -498,6 +498,9 @@ pub struct MockBackend {
     /// Per-widget natural size overrides injected by layout tests (e.g.
     /// `Some((0, 0))` for chrome-hosted toolbars).
     natural_size_overrides: HashMap<WidgetId, (i32, i32)>,
+    /// Optional per-instance override returned by [`Backend::data_dir`] so
+    /// concurrent tests isolate persisted state outside `std::env::temp_dir()`.
+    pub app_data_dir: Option<PathBuf>,
     /// Set by `UiProxy` posts; `wait_event`/`poll_event` report the internal
     /// `UiEvent::TasksPending` once per set so `Ui` can drain the queue.
     wake_flag: Arc<AtomicBool>,
@@ -536,6 +539,13 @@ impl MockBackend {
             natural_sizes: true,
             ..Self::default()
         }
+    }
+
+    /// Overrides [`Backend::data_dir`] with an isolated test directory so
+    /// concurrent tests do not share persistence files under `std::env::temp_dir()`.
+    pub fn with_data_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.app_data_dir = Some(dir.into());
+        self
     }
 
     /// The deterministic natural size Mock reports for `spec` when
@@ -3612,7 +3622,10 @@ impl Backend for MockBackend {
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {
-        Ok(std::env::temp_dir())
+        Ok(self
+            .app_data_dir
+            .clone()
+            .unwrap_or_else(std::env::temp_dir))
     }
 
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
@@ -4348,5 +4361,15 @@ mod tests {
                 focused: true
             })
         );
+    }
+
+    #[test]
+    fn with_data_dir_overrides_default_temp_dir() {
+        let default_backend = MockBackend::default();
+        assert_eq!(default_backend.data_dir().unwrap(), std::env::temp_dir());
+
+        let isolated = PathBuf::from("isolated-mock-data-dir");
+        let custom_backend = MockBackend::default().with_data_dir(&isolated);
+        assert_eq!(custom_backend.data_dir().unwrap(), isolated);
     }
 }

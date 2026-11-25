@@ -73,9 +73,9 @@
     },
     "apps/gui_markdown_editor.png": {
       "height": 690,
-      "mean_gray": 244.1,
-      "phash": "997ee5c20f5e30a1",
-      "sha256": "da9ba3c1711260230639ad51d555a4f8e726f626040e198d0ccc145247194420",
+      "mean_gray": 243.8,
+      "phash": "997ec7d20f5e20a1",
+      "sha256": "76975e4a57e28454460d82b4ec1c63580614391e99d32ae3f69830a3c4e9ae99",
       "width": 960
     },
     "apps/gui_photo_gallery.png": {
@@ -1955,7 +1955,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-25T07:52:39Z",
+  "generated": "2026-11-25T08:52:01Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
