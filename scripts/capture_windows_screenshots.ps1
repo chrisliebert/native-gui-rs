@@ -183,6 +183,9 @@ public class Win32Capture {
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT value, int size);
 
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmFlush();
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 
@@ -339,7 +342,7 @@ public class Win32Capture {
         if (foreThread != 0 && foreThread != appThread) {
             AttachThreadInput(foreThread, appThread, false);
         }
-        RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero, 0x0405 /* RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN */);
+        RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero, 0x0585 /* RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME */);
         UpdateWindow(hWnd);
     }
 
@@ -917,9 +920,10 @@ foreach ($ex in $TargetExamples) {
             if ($width -gt 50 -and $height -gt 50) {
                 # Ensure the example is top-most and all child controls are fully painted
                 [Win32Capture]::BringToFront($hWnd)
-                [Win32Capture]::RedrawWindow($hWnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x0405) | Out-Null
+                [Win32Capture]::RedrawWindow($hWnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x0585) | Out-Null
                 [Win32Capture]::UpdateWindow($hWnd) | Out-Null
                 Start-Sleep -Milliseconds 150
+                [Win32Capture]::DwmFlush() | Out-Null
 
                 $bmp = New-Object System.Drawing.Bitmap $width, $height
                 $graphics = [System.Drawing.Graphics]::FromImage($bmp)
@@ -943,6 +947,12 @@ foreach ($ex in $TargetExamples) {
                     [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect) | Out-Null
                     $winRect = New-Object RECT
                     [Win32Capture]::GetWindowRect($hWnd, [ref]$winRect) | Out-Null
+                    if (($nativeRect.Right - $nativeRect.Left) -gt 2 -and ($nativeRect.Bottom - $nativeRect.Top) -gt 2) {
+                        $nativeRect.Left += 1
+                        $nativeRect.Top += 1
+                        $nativeRect.Right -= 1
+                        $nativeRect.Bottom -= 1
+                    }
                     $fullWidth = [Math]::Max(1, $winRect.Right - $winRect.Left)
                     $fullHeight = [Math]::Max(1, $winRect.Bottom - $winRect.Top)
                     $cropX = [Math]::Max(0, $nativeRect.Left - $winRect.Left)

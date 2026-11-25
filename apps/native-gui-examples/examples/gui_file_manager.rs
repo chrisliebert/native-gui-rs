@@ -1274,6 +1274,8 @@ fn main() {
     );
 
     ui.render(&mut ui_node).expect("render ui");
+    let _ = ui.set_icon(search_banner_close, Some(IconRole::Close));
+    let _ = ui.set_icon(cancel_btn, Some(IconRole::Stop));
 
     let toolbar = ui
         .create_with(WidgetKind::Toolbar, |spec| {

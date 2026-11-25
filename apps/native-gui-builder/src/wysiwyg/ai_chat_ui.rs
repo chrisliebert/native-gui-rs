@@ -3,7 +3,8 @@
 use std::{path::PathBuf, sync::Arc};
 
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 use super::{
@@ -92,9 +93,13 @@ impl AssistantUi {
         let send = control(ui, actions, WidgetKind::Button, "Send", 28)?;
         let stop = control(ui, actions, WidgetKind::Button, "Stop", 28)?;
         let configure = control(ui, actions, WidgetKind::Button, "Configure…", 28)?;
-        for id in [send, stop, configure] {
+        for id in [send, stop] {
             ui.set_size(id, 110, 28)?;
         }
+        ui.set_size(configure, 124, 28)?;
+        let _ = ui.set_icon(send, Some(IconRole::Play));
+        let _ = ui.set_icon(stop, Some(IconRole::Stop));
+        let _ = ui.set_icon(configure, Some(IconRole::Preferences));
         let status = control(ui, panel, WidgetKind::Label, "", 24)?;
         // A proxy command wakes the platform event loop. This unattached label
         // is not presentation state: the UI thread owns all streamed content.
@@ -187,6 +192,7 @@ impl AssistantUi {
         let cancel = control(ui, buttons, WidgetKind::Button, "Cancel", 32)?;
         ui.set_size(ok, 110, 32)?;
         ui.set_size(cancel, 110, 32)?;
+        let _ = ui.set_icon(cancel, Some(IconRole::Close));
         ui.set_size(window, 510, 510)?;
         ui.compute_layout(window, 510.0, 510.0)?;
         ui.show(window)?;

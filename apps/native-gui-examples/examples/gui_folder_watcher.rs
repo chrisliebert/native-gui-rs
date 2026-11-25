@@ -154,10 +154,10 @@ impl<B: Backend> App<B> for FolderWatcherApp {
 
         let reveal = ui.create(WidgetKind::Button, Some("Reveal folder"))?;
         ui.attach(button_row, reveal)?;
-        // Match the icon neighbours' 30 px height so this text-only button
-        // does not sit taller in the row (W6).
-        ui.set_size(reveal, 130, 30)?;
-        ui.set_min_size(reveal, 130, 30)?;
+        // Match the sibling icon buttons' 30 px height cleanly.
+        ui.set_size(reveal, 140, 30)?;
+        ui.set_min_size(reveal, 140, 30)?;
+        ui.set_icon(reveal, Some(IconRole::Folder))?;
         let status = ui.create(WidgetKind::Label, Some("Starting watcher..."))?;
         ui.attach(root, status)?;
 

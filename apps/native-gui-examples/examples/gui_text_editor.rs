@@ -274,6 +274,8 @@ fn build_find_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<FindPrompt> {
     let replace_next = ui.create(WidgetKind::Button, Some("Replace"))?;
     let replace_all = ui.create(WidgetKind::Button, Some("Replace All"))?;
     let close = ui.create(WidgetKind::Button, Some("Close"))?;
+    let _ = ui.set_icon(find_next, Some(IconRole::Search));
+    let _ = ui.set_icon(close, Some(IconRole::Close));
     let status = ui.create(WidgetKind::Label, Some(""))?;
     ui.attach(window, container)?;
     ui.attach(container, find_label)?;
@@ -326,6 +328,10 @@ fn build_recent_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<RecentPrompt> {
     let remove = ui.create(WidgetKind::Button, Some("Remove"))?;
     let clear = ui.create(WidgetKind::Button, Some("Clear List"))?;
     let close = ui.create(WidgetKind::Button, Some("Close"))?;
+    let _ = ui.set_icon(open, Some(IconRole::Open));
+    let _ = ui.set_icon(remove, Some(IconRole::Delete));
+    let _ = ui.set_icon(clear, Some(IconRole::Delete));
+    let _ = ui.set_icon(close, Some(IconRole::Close));
     let status = ui.create(WidgetKind::Label, Some(""))?;
     ui.attach(window, container)?;
     ui.attach(container, label)?;
@@ -783,6 +789,7 @@ fn main() {
     let goto_button = ui
         .create(native_gui::WidgetKind::Button, Some("Go"))
         .unwrap();
+    let _ = ui.set_icon(goto_button, Some(IconRole::NavigateForward));
     ui.attach(goto_root, goto_button).unwrap();
     ui.set_size(goto_window, 300, 120).unwrap();
     ui.set_layout_root(goto_window).unwrap();

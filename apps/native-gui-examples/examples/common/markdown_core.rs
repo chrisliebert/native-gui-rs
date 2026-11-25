@@ -58,6 +58,7 @@ pub enum Role {
     Rule,
     Table,
     TableHead,
+    TableRow,
     Html,
     /// Syntax characters that produce formatting (`**`, `#`, `[`, `](url)`, fences, pipes).
     Marker,
@@ -281,7 +282,7 @@ fn tag_roles(tag: &Tag<'_>) -> (Option<Role>, Option<Role>) {
         Tag::Item => (None, Some(Role::ListMarker)),
         Tag::Table(_) => (Some(Role::Table), Some(Role::Marker)),
         Tag::TableHead => (Some(Role::TableHead), Some(Role::Marker)),
-        Tag::TableRow => (None, Some(Role::Marker)),
+        Tag::TableRow => (Some(Role::TableRow), Some(Role::Marker)),
         _ => (None, None),
     }
 }
@@ -948,13 +949,18 @@ impl Document {
     pub fn insert_table(&mut self, columns: usize, rows: usize) {
         let columns = columns.max(1);
         let header: Vec<String> = (1..=columns).map(|c| format!("Column {c}")).collect();
-        let mut table = format!(
-            "| {} |\n|{}|\n",
-            header.join(" | "),
-            vec![" --- "; columns].join("|")
-        );
+        let dashes: Vec<String> = header
+            .iter()
+            .map(|cell| format!(" {} ", "-".repeat(cell.len().max(3))))
+            .collect();
+        let blanks: Vec<String> = header
+            .iter()
+            .map(|cell| " ".repeat(cell.len() + 2))
+            .collect();
+        let mut table = format!("| {} |\n|{}|\n", header.join(" | "), dashes.join("|"));
+        let blank_row = format!("|{}|\n", blanks.join("|"));
         for _ in 0..rows {
-            table.push_str(&format!("|{}|\n", vec!["   "; columns].join("|")));
+            table.push_str(&blank_row);
         }
         let (block, offset) = self.as_block(table.trim_end_matches('\n'));
         let at = self.selection.start;
@@ -2953,7 +2959,7 @@ mod tests {
         doc.insert_table(2, 1);
         assert_eq!(
             doc.text(),
-            "intro\n\n| Column 1 | Column 2 |\n| --- | --- |\n|   |   |\n\n"
+            "intro\n\n| Column 1 | Column 2 |\n| -------- | -------- |\n|          |          |\n\n"
         );
         assert_eq!(&doc.text()[doc.selection()], "Column 1");
         assert!(analyze(doc.text()).iter().any(|s| s.role == Role::Table));

@@ -1833,8 +1833,12 @@ impl InspectorApp {
         ui.attach(col_btn_row, export_col_btn)?;
 
         let duplicate_btn = ui.create(WidgetKind::Button, Some("Duplicate request"))?;
+        ui.set_min_size(duplicate_btn, 145, 28)?;
+        ui.set_icon(duplicate_btn, Some(IconRole::New))?;
         ui.attach(col_btn_row, duplicate_btn)?;
         let copy_response_btn = ui.create(WidgetKind::Button, Some("Copy response body"))?;
+        ui.set_min_size(copy_response_btn, 160, 28)?;
+        ui.set_icon(copy_response_btn, Some(IconRole::Copy))?;
         ui.attach(col_btn_row, copy_response_btn)?;
         let collection_list = ui.create(WidgetKind::DataList, None)?;
         ui.set_min_size(collection_list, 840, 140)?;

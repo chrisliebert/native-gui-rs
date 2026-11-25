@@ -37,7 +37,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use native_gui::app::{App, AppFlow};
-use native_gui::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+};
 
 fn action_exclusions(labels: &[&'static str], reason: &'static str) -> Vec<Exclusion> {
     labels
@@ -174,7 +176,8 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
 
         let btn_up = ui.create(WidgetKind::Button, Some("Up"))?;
         ui.attach(top_row, btn_up)?;
-        ui.set_size(btn_up, 60, 28)?;
+        ui.set_size(btn_up, 80, 28)?;
+        ui.set_icon(btn_up, Some(IconRole::NavigateUp))?;
 
         let path_bar = ui.create(
             WidgetKind::TextInput,
@@ -190,7 +193,8 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
 
         let btn_refresh = ui.create(WidgetKind::Button, Some("Refresh"))?;
         ui.attach(top_row, btn_refresh)?;
-        ui.set_size(btn_refresh, 80, 28)?;
+        ui.set_size(btn_refresh, 104, 28)?;
+        ui.set_icon(btn_refresh, Some(IconRole::Refresh))?;
 
         let split_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(split_row, ContainerDirection::Horizontal)?;
@@ -682,7 +686,8 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
 
         let btn_slideshow = ui.create(WidgetKind::Button, Some("Slideshow"))?;
         ui.attach(top_row, btn_slideshow)?;
-        ui.set_size(btn_slideshow, 90, 28)?;
+        ui.set_size(btn_slideshow, 115, 28)?;
+        ui.set_icon(btn_slideshow, Some(IconRole::Play))?;
 
         let btn_favorite = ui.create(WidgetKind::Button, Some("Favorite"))?;
         ui.attach(top_row, btn_favorite)?;
@@ -1002,14 +1007,17 @@ impl<B: Backend> App<B> for ShowcaseFolderWatcherApp {
         let btn_pause = ui.create(WidgetKind::Button, Some("Pause"))?;
         ui.attach(button_row, btn_pause)?;
         ui.set_size(btn_pause, 100, 30)?;
+        ui.set_icon(btn_pause, Some(IconRole::Stop))?;
 
         let btn_clear = ui.create(WidgetKind::Button, Some("Clear"))?;
         ui.attach(button_row, btn_clear)?;
         ui.set_size(btn_clear, 100, 30)?;
+        ui.set_icon(btn_clear, Some(IconRole::Delete))?;
 
         let btn_sample = ui.create(WidgetKind::Button, Some("Add sample file"))?;
         ui.attach(button_row, btn_sample)?;
         ui.set_size(btn_sample, 150, 30)?;
+        ui.set_icon(btn_sample, Some(IconRole::File))?;
 
         let status = ui.create(WidgetKind::Label, Some("Watching — active"))?;
         ui.attach(root, status)?;
@@ -1219,7 +1227,8 @@ impl<B: Backend> App<B> for ShowcaseDownloadManagerApp {
 
         let btn_start = ui.create(WidgetKind::Button, Some("Download"))?;
         ui.attach(url_row, btn_start)?;
-        ui.set_size(btn_start, 100, 28)?;
+        ui.set_size(btn_start, 112, 28)?;
+        ui.set_icon(btn_start, Some(IconRole::Play))?;
 
         let hint = ui.create(
             WidgetKind::Label,
@@ -1242,10 +1251,12 @@ impl<B: Backend> App<B> for ShowcaseDownloadManagerApp {
         let btn_cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.attach(button_row, btn_cancel)?;
         ui.set_size(btn_cancel, 100, 28)?;
+        ui.set_icon(btn_cancel, Some(IconRole::Stop))?;
 
         let btn_retry = ui.create(WidgetKind::Button, Some("Retry last"))?;
         ui.attach(button_row, btn_retry)?;
         ui.set_size(btn_retry, 110, 28)?;
+        ui.set_icon(btn_retry, Some(IconRole::Refresh))?;
 
         let history_label = ui.create(
             WidgetKind::Label,

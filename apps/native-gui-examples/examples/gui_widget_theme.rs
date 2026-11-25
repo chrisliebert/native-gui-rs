@@ -28,7 +28,7 @@ mod platform_backend;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    ContainerDirection, GuiError, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId,
+    ContainerDirection, GuiError, IconRole, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId,
     WidgetKind,
 };
 
@@ -186,6 +186,7 @@ fn main() {
     let toggle = ui
         .create(WidgetKind::Button, Some("Switch to light"))
         .expect("toggle button should be created");
+    let _ = ui.set_icon(toggle, Some(IconRole::ThemeToggle));
 
     ui.attach(window, root).expect("attach root container");
     ui.attach(root, status).expect("attach status label");
