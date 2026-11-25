@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Alistair Vance, Prof. Elena Rostova, Prof. Kenji Tanaka, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. David Okonkwo) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -24,13 +24,13 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Programming Language Design, Type Theory & Formal Semantics | The `Backend` trait seam, compile-time backend polymorphism, closed `WidgetKind` enum, expression problem |
-| **Examiner** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Windows Win32 `HWND`/`WNDPROC` message pumps, GLib `GMainContext`, Cocoa `NSRunLoop`, coordinate conversions |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Concurrent Systems & Observational Bisimulation | Mathematical homomorphisms, observational bisimulation, thread affinity (`!Send Ui`), bounded queue backpressure |
-| **Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Operating Systems, Kernel-Userland Interfaces & Platform Abstractions | FFI boundaries, memory safety across platform handles, native control fidelity, GPU surface isolation (`CAMetalLayer` vs Vulkan) |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Universal Design & Accessibility | Native HIG compliance, font metrics, subpixel anti-aliasing, assistive technologies (UI Automation, AT-SPI2, NSAccessibility) |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Native control realization, AppKit/Win32 lifecycles, compound controls, scroll view containment |
-| **External Examiner** | **Prof. David Okonkwo, Ph.D.** | Software Verification & Empirical Systems Engineering | Test hierarchy (L0–L4), Mock-as-oracle validity, benchmark methodologies, memory accounting, claim verification |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Programming Language Design, Type Theory & Formal Semantics | The `Backend` trait seam, compile-time backend polymorphism, closed `WidgetKind` enum, expression problem |
+| **Examiner** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Windows Win32 `HWND`/`WNDPROC` message pumps, GLib `GMainContext`, Cocoa `NSRunLoop`, coordinate conversions |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Concurrent Systems & Observational Bisimulation | Mathematical homomorphisms, observational bisimulation, thread affinity (`!Send Ui`), bounded queue backpressure |
+| **Examiner** | **Platform Abstraction & QA Reviewer** | Operating Systems, Kernel-Userland Interfaces & Platform Abstractions | FFI boundaries, memory safety across platform handles, native control fidelity, GPU surface isolation (`CAMetalLayer` vs Vulkan) |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Universal Design & Accessibility | Native HIG compliance, font metrics, subpixel anti-aliasing, assistive technologies (UI Automation, AT-SPI2, NSAccessibility) |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Native control realization, AppKit/Win32 lifecycles, compound controls, scroll view containment |
+| **External Examiner** | **Verification & Empirical Systems Reviewer** | Software Verification & Empirical Systems Engineering | Test hierarchy (L0–L4), Mock-as-oracle validity, benchmark methodologies, memory accounting, claim verification |
 
 ---
 
@@ -103,7 +103,7 @@ While the book's Appendix A and Chapter 11 document `ColorDialog` and `FontDialo
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### 1. Interrogation: Executable Verifiability of Walkthroughs
-**Examiner:** *Prof. David Okonkwo, Ph.D. (Software Verification & Empirical Systems Engineering)*  
+**Examiner:** *Verification & Empirical Systems Reviewer (Software Verification & Empirical Systems Engineering)*
 > *"In Chapter 6, Section 211, you instruct a student: `cargo test --example mock_notepad -- notepad_core`. In Chapter 36, line 413, you instruct a packaging engineer: `cargo build --release --example gui_notepad --features windows-backend`. Both commands abort with fatal Cargo errors because neither target exists in the manifest. How can you claim the monograph is an empirical engineering text when its canonical walkthroughs fail to compile?"*
 
 **Candidate Rebuttal:**  
@@ -114,7 +114,7 @@ The Working Group has filed **`B-1163`** (P2) in the active backlog to execute a
 ---
 
 ### 2. Interrogation: Zero-Dependency Pure Core Layout Invariants
-**Examiner:** *Prof. Eleanor Richter, Ph.D. (Committee Chair, Programming Language Design)*  
+**Examiner:** *Type Systems & Architecture Reviewer (Committee Chair, Programming Language Design)*
 > *"In Chapter 4 and Chapter 8, you assert that `native-gui-core` achieves zero external dependencies by compiling an owned layout engine in `crates/native-gui-core/src/layout/`. How do you formally prove that your owned layout calculus satisfies the monotonic growth invariants of W3C CSS Flexbox without relying on third-party verification harnesses?"*
 
 **Candidate Rebuttal:**  
@@ -131,7 +131,7 @@ This invariant is verified by 526 unit tests in `native-gui-core`, including aut
 ---
 
 ### 3. Interrogation: Observational Bisimulation & Transactional Safety
-**Examiner:** *Prof. Elena Rostova, Ph.D. (Formal Methods, Concurrent Systems)*  
+**Examiner:** *Concurrency & Formal Invariants Reviewer (Formal Methods, Concurrent Systems)*
 > *"In Chapter 17, you discuss NUL-byte rejection and string-setter rollback (B-1159/B-1160). If a setter fails due to an embedded NUL, how does the shared model formally preserve state consistency between `Ui<B>` and the native operating system handle?"*
 
 **Candidate Rebuttal:**  
@@ -147,7 +147,7 @@ $$ \forall s \in \Sigma, \quad \operatorname{ContainsNul}(s) \implies \sigma_{\t
 ---
 
 ### 4. Interrogation: Native Control Realization & Modality Lifecycles
-**Examiner:** *Dr. Sarah Chen, Ph.D., PE (Industry External Examiner)*  
+**Examiner:** *Native Platform Specialist (Industry External Examiner)*
 > *"In Chapter 11, you defend native system dialogs (`GetOpenFileNameW`, `NSOpenPanel`). On Windows, calling `GetOpenFileNameW` pumps a synchronous modal message loop inside `comdlg32.dll`. How does `native-gui` prevent starvation of background worker tasks communicating via `UiProxy` while the user is browsing folders?"*
 
 **Candidate Rebuttal:**  

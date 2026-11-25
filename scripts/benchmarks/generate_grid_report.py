@@ -199,7 +199,7 @@ def markdown(runs: list[dict]) -> str:
         "24 px rows, 120 px columns and 12 px Segoe UI. Each app puts the row count and a digest of the data",
         "in its title once the grid is built, and the harness checks the digest.",
         "",
-        "Measured on " + " and ".join("x64 (CyberRTX)" if r["_label"] == "x64" else "ARM64 (YogaCL)" for r in runs) + ".",
+        "Measured on " + " and ".join("Windows x64" if r["_label"] == "x64" else "Windows ARM64" for r in runs) + ".",
         "",
         "| Framework | How the grid is built |",
         "| --- | --- |",
@@ -229,8 +229,9 @@ def markdown(runs: list[dict]) -> str:
         "",
     ]
     for run in runs:
-        lab = "x64 (CyberRTX)" if run["_label"] == "x64" else "ARM64 (YogaCL)"
-        out += [f"## {lab}", "", f"<sub>{' · '.join(host_lines(run))} Data: [{run['_file']}]({run['_file']}).</sub>", ""]
+        lab = "Windows x64" if run["_label"] == "x64" else "Windows ARM64"
+        host_tag = "x64 (CyberRTX)" if run["_label"] == "x64" else "ARM64 (YogaCL)"
+        out += [f"## {lab}", "", f"<sub>{host_tag}: {' · '.join(host_lines(run))} Data: [{run['_file']}]({run['_file']}).</sub>", ""]
         for rows in rows_tiers:
             out += [
                 f"### {rows:,} rows",
@@ -284,6 +285,14 @@ def markdown(runs: list[dict]) -> str:
         "  row selected by the previous trial, nothing changes on screen; that trial counts as a miss and is left out.",
         "- Windows \"Text size\" (Settings > Accessibility) above 100% enlarges WebView2 text on top of the display",
         "  scale, so on such a machine the Tauri rows grow and fewer fit. The native apps ignore that setting here.",
+        *(
+            [
+                "- ARM64 data-grid runs with recorded busy checks are not yet published; bare-window Windows 11 ARM64",
+                "  startup results are in [comparison-arm64.md](comparison-arm64.md).",
+            ]
+            if not any(r["_label"] == "arm64" for r in runs)
+            else []
+        ),
         "",
         "Re-run with `powershell -File scripts/benchmarks/run_grid_comparison.ps1` (add `-Label arm64` on ARM64),",
         "then `python scripts/benchmarks/generate_grid_report.py`.",

@@ -8,7 +8,7 @@
 - Version: 1.0
 - Date: 2026-09-07
 
-User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`) and start at `GH-020`.
+User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`) and start at `GH-020`.
 
 ### 1.2 Product summary
 

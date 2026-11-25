@@ -10,7 +10,7 @@
 | Unit | Appendix E — Further Reading and Source Map |
 | Source | [`book/appendices/ap-e-further-reading.md`](../../../book/appendices/ap-e-further-reading.md) |
 | Words / pages | 637 / 2.1 |
-| Board | Prof. David Okonkwo (empirical verification), Prof. Mariana Silva (HCI), Dr. Sarah Chen (native platforms) |
+| Board | Verification & Empirical Systems Reviewer (empirical verification), Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.2 / 5.00 |
 
@@ -36,19 +36,19 @@ The repository reading map: the docs hub, guides, design records, roadmaps, PRDs
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The appendix says every `B-nnn` citation resolves in `docs/backlog.md`. Does it?
 
 **A:** Not literally. The active backlog begins with a note that B-001–B-863 were archived, and `docs/backlog.md` no longer contains, for example, B-016. The archive is the right place, and the note says historical IDs stay valid, but the sentence should say “resolves in the active backlog or its archive index,” not “there.”
 
-### Prof. Mariana Silva — HCI
+### Accessibility & HCI Reviewer — HCI
 
 **Q:** The external reading list names “cocoa / objc (+ planned objc2).” Is that useful to a macOS contributor?
 
 **A:** It is actively misleading. The backend was modernized to `objc2`/`objc2-app-kit`, and a contributor following the old crate names will read deprecated APIs. The entry should name the crates the manifest actually pins.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Do the regeneration commands state what success looks like?
 

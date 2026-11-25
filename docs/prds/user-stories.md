@@ -1,6 +1,6 @@
 # User Stories
 
-Source of truth for requirements is `prd.md` (PRD: Native GUI v2.0). Each persona below maps to one or more PRD user stories by ID.
+Source of truth for requirements is [prd-core.md](prd-core.md) (PRD: Native GUI v1.0). Each persona below maps to one or more PRD user stories by ID.
 
 ## Persona 1: Cross-platform app developer
 
@@ -51,7 +51,7 @@ As a Windows developer, I want a high-performance Win32 backend using `windows-r
 As a library maintainer, I want headless test execution, an enforced agent verification contract, and automated visual glitch heuristics so code and layout invariants remain rock-solid across all target platforms.
 
 ### Acceptance criteria
-- `MockBackend::default()` constructs with no GUI display dependency or feature flag for deterministic CI execution.
+- `MockBackend::default()` constructs with no GUI display dependency or extra backend feature flag for deterministic CI execution.
 - Every widget example maintains a 1:1 twin pair (`gui_widget_<name>` and `mock_widget_<name>`), enforced by `scripts/check_example_coverage.py`.
 - Automated visual glitch heuristics (`scripts/audit_visual_glitches.py`) detect dark-theme contrast inversions, crushed bounds, and unpainted gutters across committed screenshot captures.
 - Parity gates across Mock, GTK4, Win32, Cocoa, Web, and TUI ensure no capability regressions enter the main branch.
@@ -72,16 +72,16 @@ As a developer building interactive desktop tools, I want a unified event pollin
 
 ## Persona 6: Layout-conscious UI developer
 
-- **PRD IDs**: GH-009, GH-041
+- **PRD IDs**: GH-009, GH-086
 
 ### Story
 As a UI developer, I want an owned, high-performance flexbox layout engine with root caching and auto-wrapping flow containers so complex, responsive UIs calculate geometry with sub-microsecond latency.
 
 ### Acceptance criteria
 - Containers default to vertical or horizontal stacking via `Ui::set_container_direction`.
-- Auto-wrapping flex containers (`ContainerWrap::Wrap` / `FlowContainer`) allow chips, tags, and cards to reflow cleanly across container boundaries.
+- Auto-wrapping flex containers (`ContainerWrap::Wrap` via `Ui::set_container_wrap`) allow chips, tags, and cards to reflow cleanly across container boundaries.
 - The repository-owned layout engine computes natural measurements via `TextMeasure` without external solver dependencies.
-- Window root layout caching (`PERF-008`) short-circuits repeated layout passes on unchanged trees, dropping 10,000-node evaluation times to ~0.12 us.
+- Window root layout caching (`PERF-008`) short-circuits repeated layout passes on unchanged trees, dropping 10,000-node cached evaluation times to ~0.12 µs.
 - Responsive containers (`SplitPane`, `Tabs`, `GroupBox`) resize and stretch children reliably without manual coordinate math.
 
 ## Persona 7: Data-heavy app developer
@@ -99,7 +99,7 @@ As a developer building data-intensive desktop tools, I want list, table, and gr
 
 ## Persona 8: Workflow-focused desktop developer
 
-- **PRD IDs**: GH-007, GH-044
+- **PRD IDs**: GH-007, GH-089
 
 ### Story
 As a developer building multi-step application workflows, I want native file pickers, severity alert dialogs, portable color/font choosers, and action toolbars through the shared API.
@@ -112,7 +112,7 @@ As a developer building multi-step application workflows, I want native file pic
 
 ## Persona 9: macOS desktop developer
 
-- **PRD IDs**: GH-005, GH-039
+- **PRD IDs**: GH-005, GH-084
 
 ### Story
 As a macOS developer, I want a modern Cocoa/AppKit backend built on `objc2` with full Tier 1–3 widget parity, `CAMetalLayer` rendering, file drag-and-drop, and VoiceOver accessibility.
@@ -148,12 +148,12 @@ As a UI designer or developer, I want a WYSIWYG visual designer app (`native-gui
 - A standalone desktop editor app (`apps/native-gui-builder`) opens on Windows, Linux, and macOS.
 - Widgets drag onto a visual canvas from a component palette, snapping into containers and layout hierarchies.
 - A property inspector edits widget metadata with live preview and layout convergence.
-- Designs save and load in versioned JSON format, round-tripping losslessly into app source code.
-- Optional TLS endpoint integration connects to AI assistant APIs for automated design suggestions.
+- Designs save and load in versioned JSON format, round-tripping cleanly with validated checkout-local export.
+- Optional `tls` feature enables `https://` connections in the local AI assistant panel (`ai_chat.rs`).
 
 ## Persona 12: WebAssembly & Browser app developer
 
-- **PRD ID**: GH-036
+- **PRD ID**: GH-081
 
 ### Story
 As a Rust web developer, I want to compile my native-gui application to WebAssembly (`wasm32-unknown-unknown`) and render genuine HTML5 semantic controls in web browsers without desktop dependencies.
@@ -166,20 +166,20 @@ As a Rust web developer, I want to compile my native-gui application to WebAssem
 
 ## Persona 13: Terminal & DevOps CLI developer
 
-- **PRD ID**: GH-037
+- **PRD ID**: GH-082
 
 ### Story
 As a CLI developer or DevOps engineer, I want a cell-grid TUI backend so my applications can run over SSH sessions and inside headless terminal emulators with crisp ANSI styling.
 
 ### Acceptance criteria
 - Compiling with `--features tui-backend` enables the cell-grid terminal backend (`native-gui-tui`).
-- All 34 widgets render using Unicode box-drawing characters, ANSI color styles, and terminal-adapted picker dialogs (16-color ANSI grid for `ColorDialog`, typographic toggles for `FontDialog`).
+- All 34 `WidgetKind` variants render using Unicode box-drawing characters, ANSI color styles, and terminal-adapted picker dialogs (16-color ANSI grid for `ColorDialog`, typographic toggles for `FontDialog`).
 - The terminal driver installs signal handlers and exit hooks ensuring async-signal-safe `termios` restoration on exit or panic.
 - Headless cell-grid verification runs deterministically in CI environments without allocating a physical PTY.
 
 ## Persona 14: Graphics & High-performance developer
 
-- **PRD IDs**: GH-011, GH-045
+- **PRD IDs**: GH-011, GH-090
 
 ### Story
 As a graphics engine developer, I want to host hardware-accelerated Vulkan and Metal viewports inside my window hierarchy and interoperate with external renderers via `raw-window-handle` 0.6.
@@ -192,7 +192,7 @@ As a graphics engine developer, I want to host hardware-accelerated Vulkan and M
 
 ## Persona 15: Lean & Resource-constrained application developer
 
-- **PRD ID**: GH-040
+- **PRD ID**: GH-085
 
 ### Story
 As an embedded or systems developer, I want fine-grained widget-family feature slicing so unused controls and backend implementations are compiled out, yielding minimal binary footprints.
@@ -201,11 +201,11 @@ As an embedded or systems developer, I want fine-grained widget-family feature s
 - Modular feature flags (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers`, `widgets-pickers`) gate widget variants and backend match arms.
 - Disabling default features compiles out unneeded widget code and eliminates dead-code bloat.
 - Attempting to instantiate a compiled-out widget returns a typed `GuiError::UnsupportedWidget` error.
-- Stripped release binary sizes on Linux GTK4, Windows Win32, and macOS achieve sub-megabyte footprints (< 0.9 MB) measured by `tools/size-probe`.
+- Stripped `release-small` binary baselines on Linux GTK4 (`<= 0.90 MB`), Windows Win32 (`<= 0.85 MB`), and macOS (`<= 0.85 MB`) stay within committed budgets measured by `tools/size-probe`.
 
 ## Persona 16: Test Automation & QA engineer
 
-- **PRD ID**: GH-043
+- **PRD ID**: GH-088
 
 ### Story
 As a QA engineer, I want an in-process end-to-end automation test driver with locators, semantic action dispatch, and multi-backend screenshot regression harnesses so I can write reliable UI integration tests.
@@ -218,14 +218,14 @@ As a QA engineer, I want an in-process end-to-end automation test driver with lo
 
 ## Persona 17: Application Architect / Service Seam integrator
 
-- **PRD ID**: GH-038
+- **PRD ID**: GH-083
 
 ### Story
 As an application architect, I want an application host-service seam (`native-gui-host`) to decouple business services, background worker pipelines, and Model Context Protocol (MCP) agents from the UI rendering layer.
 
 ### Acceptance criteria
-- `AppHost` provides typed JSON-RPC host calls, response queues, and capability negotiation.
-- Web apps connect to local services or MCP Streamable-HTTP servers over SSE transport with session authorization.
+- `AppHost` provides typed host calls, response queues, and capability negotiation.
+- Web apps connect to local services or MCP Streamable-HTTP hosts over SSE transport with session authorization.
 - Host results dispatch as UI commands on subsequent runner ticks without mutating the `UiEvent` stream directly.
 - Decoupled mock host harnesses allow testing client application workflows completely offline.
 
@@ -256,7 +256,7 @@ As an accessibility-focused developer, I want 2D spatial focus navigation, acces
 
 ## Persona 20: System integrator & Theming designer
 
-- **PRD IDs**: GH-013, GH-019, GH-042
+- **PRD IDs**: GH-013, GH-019, GH-087
 
 ### Story
 As a desktop integrator, I want system dark/light mode synchronization, custom theme tokens, window geometry persistence, and multi-monitor clamping for a seamless desktop user experience.

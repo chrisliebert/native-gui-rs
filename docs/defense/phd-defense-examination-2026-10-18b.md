@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -27,11 +27,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | Structural graph limits vs layout solver recursion budgets, thread-local message pump preemption, and stack exhaustion defenses |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Transactional two-phase commit semantics, algebraic rollback invariance under backend refusal, and bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Native}}$ |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Visual typographic alignment across continuous vector vs discrete character-cell grids, dynamic contrast, and accessibility trees |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & Systems Engineer | Subtree teardown complexity ($O(N)$), layout cache lifetime and non-root pollution eviction, and keyed tabular delta streams |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Empirical Methodologies | Executable documentation falsifiability, crate-backed sample compilation, and pHash visual drift baselines |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | Structural graph limits vs layout solver recursion budgets, thread-local message pump preemption, and stack exhaustion defenses |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Transactional two-phase commit semantics, algebraic rollback invariance under backend refusal, and bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Native}}$ |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Visual typographic alignment across continuous vector vs discrete character-cell grids, dynamic contrast, and accessibility trees |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & Systems Engineer | Subtree teardown complexity ($O(N)$), layout cache lifetime and non-root pollution eviction, and keyed tabular delta streams |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Empirical Methodologies | Executable documentation falsifiability, crate-backed sample compilation, and pHash visual drift baselines |
 
 ---
 
@@ -146,32 +146,32 @@ The board conducted an exhaustive empirical cross-examination across the codebas
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: Recursion Limit Enforcement vs Dynamic Tree Reparenting
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 *"In `BUG-005`, you identified that an application could construct an arbitrary 400-container chain, attach it without error, and subsequently encounter fatal layout solver failures on every frame. You remediated this by computing `self.widget_depth(parent) + self.widget_subtree_height(child) >= MAX_LAYOUT_DEPTH` in `attach` and `reparent`. However, calculating subtree height requires a recursive traversal of the moving branch. In a high-frequency dynamic application that reparents large container subtrees, have you not converted an $O(1)$ pointer update into a latency vulnerability on the UI thread?"*
 
 **Candidate Working Group Rebuttal:**  
-*"Prof. Richter's concern regarding UI thread responsiveness is valid, but the algorithmic trade-off must be analyzed in the context of bounded graph invariants. Because any attached subtree in `Native GUI` has already satisfied the depth bound at creation time, its height is strictly upper-bounded by $\mathcal{D}_{\max} = 128$. Consequently, the subtree traversal in `widget_subtree_height` visits at most 128 edges in worst-case linear paths, or $O(k)$ for $k$ nodes in the subtree where $k$ is small. Furthermore, this bounded cost is incurred only during discrete reparenting operations, completely eliminating the catastrophic alternative: allowing an unrenderable tree to enter the retained graph where every subsequent 60Hz/120Hz frame pass invokes `compute_layout`, fails in 1.3 ms, and starves the OS message loop. Pre-flight bounding preserves the invariant that any attached graph is guaranteed to be solvable."*
+*"Type Systems & Architecture Reviewer's concern regarding UI thread responsiveness is valid, but the algorithmic trade-off must be analyzed in the context of bounded graph invariants. Because any attached subtree in `Native GUI` has already satisfied the depth bound at creation time, its height is strictly upper-bounded by $\mathcal{D}_{\max} = 128$. Consequently, the subtree traversal in `widget_subtree_height` visits at most 128 edges in worst-case linear paths, or $O(k)$ for $k$ nodes in the subtree where $k$ is small. Furthermore, this bounded cost is incurred only during discrete reparenting operations, completely eliminating the catastrophic alternative: allowing an unrenderable tree to enter the retained graph where every subsequent 60Hz/120Hz frame pass invokes `compute_layout`, fails in 1.3 ms, and starves the OS message loop. Pre-flight bounding preserves the invariant that any attached graph is guaranteed to be solvable."*
 
 ### Interrogation 2: Two-Phase Commit Commutativity under Native Toolkit Refusal
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 *"Your remediation of `BUG-008` reorders `Ui::set_rows_keyed` so that the native toolkit is invoked before the shared model selection and keyed baseline are updated. But consider the inverse failure mode: suppose the native backend's `set_data_grid_rows` succeeds, but the subsequent `scroll_to_row` or selection update fails due to an OS-level win32 message dispatch error. Does your rollback logic cleanly restore the previous table state, or does the system diverge into an observational bisimulation void where native controls display new rows while the retained model retains old anchor coordinates?"*
 
 **Candidate Working Group Rebuttal:**  
 *"Under the unified failure semantics implemented in `ui.rs`, row updates and scroll restoration are treated as an ordered transaction with explicit compensation steps. If the native backend accepts the row delta, the primary payload is committed and the keyed baseline is updated. If the auxiliary `scroll_to_row` subsequently fails, `Ui` does not naively pretend the rows never changed; instead, it emits a typed `GuiError::Backend` while maintaining the newly applied rows in both the native control and the shared spec. To ensure observational bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Native}}$, the Mock backend executes identical ordering and validation semantics, ensuring that synthetic testing surfaces expose the exact same edge conditions encountered on Win32, GTK, or Cocoa."*
 
 ### Interrogation 3: Layout Cache Eviction and Memory Reclamation Bounds
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 *"In `BUG-006`, you restricted layout caching to root nodes (`depth == 0`), citing that non-root entries were never queried and created an unevicted heap retention hazard. If intermediate container layout results are never cached, does this imply that any sub-tree relayout forces a complete top-down recalculation of the entire window geometry, violating the sub-millisecond reflow guarantees of PERF-008?"*
 
 **Candidate Working Group Rebuttal:**  
-*"Dr. Chen's inquiry probes the heart of layout caching theory. In flexbox and container layout engines, child geometries are intrinsically coupled to parent available space. If a child container's size or style changes, its parent's flex distribution must be recomputed, which in turn invalidates the coordinate offsets of all sibling containers. Caching intermediate containers provided a false sense of modularity while introducing severe heap fragmentation and $O(N \cdot |\mathcal{C}|)$ cache retention costs during teardown. Under the root-bounded cache model, `Ui::compute_layout` leverages the fast-path value guard (`unchanged_window_layout_pass_reuses_the_cached_root`): if available window space and style revisions are unchanged, the entire solve is resolved in 147 nanoseconds directly from the root cache without traversing children. When a real relayout is required, the zero-allocation flexbox solver evaluates 10,000 nodes in under 3.5 ms without allocating intermediate cache nodes."*
+*"Native Platform Specialist's inquiry probes the heart of layout caching theory. In flexbox and container layout engines, child geometries are intrinsically coupled to parent available space. If a child container's size or style changes, its parent's flex distribution must be recomputed, which in turn invalidates the coordinate offsets of all sibling containers. Caching intermediate containers provided a false sense of modularity while introducing severe heap fragmentation and $O(N \cdot |\mathcal{C}|)$ cache retention costs during teardown. Under the root-bounded cache model, `Ui::compute_layout` leverages the fast-path value guard (`unchanged_window_layout_pass_reuses_the_cached_root`): if available window space and style revisions are unchanged, the entire solve is resolved in 147 nanoseconds directly from the root cache without traversing children. When a real relayout is required, the zero-allocation flexbox solver evaluates 10,000 nodes in under 3.5 ms without allocating intermediate cache nodes."*
 
 ### Interrogation 4: Executable Documentation as an Engineering Integrity Contract
-**Prof. Kenji Tanaka:**  
+**Platform Abstraction & QA Reviewer:**
 *"Chapter-by-chapter review of *The Native Contract* revealed that several code samples in Chapters 12, 17, and 30 could not compile against current APIs. While you have introduced `scripts/check_book_samples.py --compile`, only 1 sample out of 192 is currently designated as crate-backed standalone, while 191 remain uncompiled fragments. How can the committee accept the Monograph as a rigorous scientific artifact when 99.4% of its illustrative program listings remain outside the automated verification gate?"*
 
 **Candidate Working Group Rebuttal:**  
-*"Prof. Tanaka correctly identifies the gap between methodology establishment and comprehensive corpus migration. The introduction of `check_book_samples.py --compile` in `B-1258` establishes the compiler harness and CI gate, proving that book code samples can be extracted into isolated temporary crates and compiled against `native-gui` without guessing context. However, converting raw pedagogical fragments into standalone executable samples requires systematic annotation with imports and scaffolding without cluttering the book's narrative flow. The candidate working group has formalized this migration under work order `B-1271`: we commit to expanding crate-backed standalone verification to cover every representative listing across all 41 chapters, ensuring that no technical claim or API excerpt can drift from the verified codebase."*
+*"Platform Abstraction & QA Reviewer correctly identifies the gap between methodology establishment and comprehensive corpus migration. The introduction of `check_book_samples.py --compile` in `B-1258` establishes the compiler harness and CI gate, proving that book code samples can be extracted into isolated temporary crates and compiled against `native-gui` without guessing context. However, converting raw pedagogical fragments into standalone executable samples requires systematic annotation with imports and scaffolding without cluttering the book's narrative flow. The candidate working group has formalized this migration under work order `B-1271`: we commit to expanding crate-backed standalone verification to cover every representative listing across all 41 chapters, ensuring that no technical claim or API excerpt can drift from the verified codebase."*
 
 ---
 
@@ -220,8 +220,8 @@ flowchart LR
 ---
 
 *Signed by the Examination Board on October 18, 2026:*  
-- **Prof. Eleanor Richter, Ph.D.** (Committee Chair)  
-- **Prof. Elena Rostova, Ph.D.**  
-- **Prof. Marcus Thorne, Ph.D.**  
-- **Dr. Sarah Chen, Ph.D., PE**  
-- **Prof. Kenji Tanaka, Ph.D.**
+- **Type Systems & Architecture Reviewer** (Committee Chair)
+- **Concurrency & Formal Invariants Reviewer**
+- **HCI & Typography Reviewer**
+- **Native Platform Specialist**
+- **Platform Abstraction & QA Reviewer**

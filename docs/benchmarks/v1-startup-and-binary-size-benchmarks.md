@@ -8,7 +8,7 @@
 > Core Engine Benchmarks: [Benchmark Results](benchmark-results.md) (B-326, DEFENSE-001)  
 > Performance Audit Reference: [v1.0 Performance Benchmarks](v1-performance-benchmarks.md) (B-616)  
 > Architectural Whitepaper: [The Webview Tax Audit](../audits/the-webview-tax.md)  
-> Target Budgets: [PRD §8.3 Scalability & Performance](../../prd.md#83-scalability--performance)
+> Target Budgets: [PRD §8.3 Scalability & Performance](../prds/prd-core.md#83-scalability--performance)
 
 > **Newer measurements (2026-11-19):** the tables and verdicts in this audit are
 > the 2026-09-25 Windows 11 ARM64 run of the old harness. The fixed harness has

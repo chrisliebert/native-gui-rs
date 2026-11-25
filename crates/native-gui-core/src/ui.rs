@@ -5315,7 +5315,9 @@ impl<B: Backend> Ui<B> {
 
     fn sort_layout_updates_parent_first(&self, updates: &mut [LayoutUpdate]) {
         // `sort_by_cached_key` computes each depth once instead of walking
-        // the parent chain on every comparison (PERF-008, B-1242).
+        // the parent chain on every comparison (PERF-008, B-1242). Tie-break by
+        // `widget_id.0` so sibling order (such as `SplitPane` panes) never
+        // depends on `HashMap` iteration order (B-1691).
         updates.sort_by_cached_key(|(widget_id, _, _)| {
             let mut depth = 0;
             let mut parent = self.widgets.get(widget_id).and_then(|spec| spec.parent);
@@ -5323,7 +5325,7 @@ impl<B: Backend> Ui<B> {
                 depth += 1;
                 parent = self.widgets.get(&parent_id).and_then(|spec| spec.parent);
             }
-            depth
+            (depth, widget_id.0)
         });
     }
 

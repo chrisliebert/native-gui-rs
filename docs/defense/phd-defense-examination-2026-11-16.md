@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Modular Feature Slicing, Affine Dead-Code Elimination, and Geometry Placement Calculus in Heterogeneous Native GUI Engines*
 
@@ -19,21 +19,21 @@
 
 ## Part I: Examination Committee Constitution
 
-| Persona Archetype | Synthetic Fictional Name | Institutional / Intellectual Focus |
+| Review Lens | Reviewer Role | Institutional / Intellectual Focus |
 |---|---|---|
-| **Systems Architecture & OS Runtimes (Chair)** | *Prof. Alistair Vance, Ph.D.* | Win32 message pumps, layout reflow boundaries, HWND placement caches, coordinate mapping |
-| **Formal Methods, PL & Concurrency** | *Prof. Elena Rostova, Ph.D.* | Feature homomorphisms, observational bisimulation, affine typing, semver safety |
-| **HCI, Typography & Platform Fidelity** | *Prof. Marcus Thorne, Ph.D.* | Screen-reader focus trees, keyboard navigation, subpixel typographic metrics, platform HIG |
-| **Industry Native Platform Architect** | *Dr. Sarah Chen, Ph.D., PE* | Win32 `SetWindowPos` pipeline thrashing, AppKit layout engines, GTK CSS sizing |
+| **Systems Architecture & OS Runtimes (Chair)** | *Systems & OS Runtimes Reviewer* | Win32 message pumps, layout reflow boundaries, HWND placement caches, coordinate mapping |
+| **Formal Methods, PL & Concurrency** | *Concurrency & Formal Invariants Reviewer* | Feature homomorphisms, observational bisimulation, affine typing, semver safety |
+| **HCI, Typography & Platform Fidelity** | *HCI & Typography Reviewer* | Screen-reader focus trees, keyboard navigation, subpixel typographic metrics, platform HIG |
+| **Industry Native Platform Architect** | *Native Platform Specialist* | Win32 `SetWindowPos` pipeline thrashing, AppKit layout engines, GTK CSS sizing |
 
 ---
 
 ## Part II: Adversarial Cross-Examination
 
 ### Session 1: Modular Feature Slicing, Bisimulation & Dead-Code Elimination
-**Examiner:** *Prof. Elena Rostova, Ph.D.*
+**Examiner:** *Concurrency & Formal Invariants Reviewer*
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "Candidate, in large-scale GUI toolkits, introducing fine-grained compile-time cargo feature flags across eight widget families (`widgets-media`, `widgets-canvas`, `widgets-range`, `widgets-choice`, `widgets-data`, `widgets-containers`, `widgets-pickers`, `widgets-text`) frequently induces exponential combinatorial compile-time breakage, macro pollution, or silent semantic divergence. Formally, how does your modular substrate guarantee observational bisimulation between fully featured builds and minimal headless configurations, and how do you prevent breaking semver compatibility when downstream crates match against `WidgetKind`?"
 
 **Candidate Working Group:**  
@@ -53,9 +53,9 @@ Our architecture enforces three invariant guarantees:
 ---
 
 ### Session 2: Geometry Placement Calculus, Ancestor Boundaries, and Reverse Reflow Skipping
-**Examiner:** *Prof. Alistair Vance, Ph.D.*
+**Examiner:** *Systems & OS Runtimes Reviewer*
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "In your Win32 runtime implementation, you encountered a performance regression (`B-741`) where the Log Viewer input feedback latency exceeded your 50 ms budget (measuring 51.88 ms in debug mode). Your remediation introduced placement caching, an ancestor reflow boundary, and reverse iteration for hiding inactive rows. Why was the original reflow calculus quadratic, how does your bounding condition preserve geometry correctness, and why does hiding in reverse order allow skipping reflow?"
 
 **Candidate Working Group:**  
@@ -77,9 +77,9 @@ Our architecture enforces three invariant guarantees:
 ---
 
 ### Session 3: HWND Placement Diffing and OS Pipeline Thrashing
-**Examiner:** *Dr. Sarah Chen, Ph.D., PE*
+**Examiner:** *Native Platform Specialist*
 
-**Prof. Chen:**  
+**Native Platform Specialist:**
 "Every Win32 programmer knows that calling `SetWindowPos` or `MoveWindow` forces synchronous non-client recalculations, window region updates, and `WM_WINDOWPOSCHANGING`/`WM_WINDOWPOSCHANGED` message dispatch in the Win32 kernel. If a container recomputes layout but a widget's rectangle has not changed by a single pixel, how does your caching layer detect this, and how do you prevent stale cache entries if the OS or user modifies the window externally?"
 
 **Candidate Working Group:**  
@@ -99,9 +99,9 @@ Our architecture enforces three invariant guarantees:
 ---
 
 ### Session 4: Typographic & Accessibility Coherence under Tail Truncation
-**Examiner:** *Prof. Marcus Thorne, Ph.D.*
+**Examiner:** *HCI & Typography Reviewer*
 
-**Prof. Thorne:**  
+**HCI & Typography Reviewer:**
 "In dynamic log viewers and live data streams, rapidly hiding tail rows can cause accessibility tree thrashing. If screen readers (MSAA, UI Automation, AT-SPI, VoiceOver) are focused on a row that gets hidden, does the native bridge drop focus into the void, and how does your spatial focus ordering (`Ui::spatial_focus_order`) handle dynamically hidden rows?"
 
 **Candidate Working Group:**  
@@ -138,4 +138,4 @@ $$T_{\text{batch\_hide}}(K) = O(1) \text{ reflow passes} \quad (\text{previously
 The Examination Board finds that the candidate working group has addressed all core architectural questions with mathematical rigor, empirical verification, and zero regression across all platforms. The B-1023 modular feature slicing and B-741 Win32 layout optimization demonstrate world-class systems engineering.
 
 **Final Defense Verdict: UNANIMOUS PASS WITH HIGHEST COMMENDATION (5.00 / 5.00)**  
-*Signed: Prof. Alistair Vance, Ph.D. (Chair); Prof. Elena Rostova, Ph.D.; Prof. Marcus Thorne, Ph.D.; Dr. Sarah Chen, Ph.D., PE.*
+*Signed: Systems & OS Runtimes Reviewer (Chair); Concurrency & Formal Invariants Reviewer; HCI & Typography Reviewer; Native Platform Specialist.*

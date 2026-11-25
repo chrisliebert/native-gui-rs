@@ -38,7 +38,7 @@ The original five-bet estimate is **6.5 planned engineer-years**, delivered by a
 | Product baseline known | Pass | `docs/design/wysiwyg-editor-design.md` r5; the B-054-B-060 delivery split is complete, including B-056 (archived as done); Mock walkthrough with 11 scenarios and gallery captures on Win32/Linux |
 | Market/customer evidence | Partial | Internal adopters only: file manager, batch apps, and the PRDs reuse the same core patterns; no external design-tool user research exists (T6). Treat demand for code generation and components as unvalidated until the Year 2 disconfirming check |
 | Resource constraints known | Pass | PRD records one engineer plus part-time review; the reference team for this plan is 2.0 FTE plus reviewers, additive to the advanced-controls reference team |
-| Company strategy alignment | Partial | GH-035 is P1 in `prd.md`, but the editor is a local example app, not a commercial product; quality investment must pay back through library dogfooding, app-team adoption, and marketing credibility |
+| Company strategy alignment | Partial | GH-035 is P1 in `docs/prds/prd-core.md`, but the editor is a local example app, not a commercial product; quality investment must pay back through library dogfooding, app-team adoption, and marketing credibility |
 
 ### Current-state evidence
 
@@ -394,7 +394,7 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 
 | # | Item | Category | Why not | What we lose | Reconsider if |
 |---|---|---|---|---|---|
-| 1 | Web-hosted or cloud editor; collaboration | Declined | `prd.md` explicitly excludes a cloud/web editor; the value is local, native, dogfood-first | Browser access, multiplayer design sessions | Product scope formally changes |
+| 1 | Web-hosted or cloud editor; collaboration | Declined | `docs/prds/prd-core.md` explicitly excludes a cloud/web editor; the value is local, native, dogfood-first | Browser access, multiplayer design sessions | Product scope formally changes |
 | 2 | Custom-drawn replacement widget set for fidelity | Declined | The v1 design's non-goal stands: wireframes on canvas, fidelity from the live preview; a second rendering system doubles the truth surface | Pixel-identical in-canvas previews | The completed Canvas API and renderer contracts define the shared native-rendering boundary without requiring a second widget system |
 | 3 | Code generation before the disconfirming check | Deferred | Exporting abstractions before adopters exist risks publishing the wrong contract | Earlier positioning as a "low-code" tool | Y2 Q2 check passes and Y3 gates hold |
 | 4 | Component/symbol system without an adopter | Deferred | Schema and UX cost is high; no evidence of demand yet | Faster reuse for large designs | A funded adopter commits to using it and the schema migration plan is approved |
@@ -495,7 +495,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 
 ### Repository evidence
 
-- [PRD](../../prd.md): GH-035 acceptance criteria, Phase 3 sequencing, capacity note, non-goals - T1 internal source, reviewed 2026-09-13.
+- [PRD](../prds/prd-core.md): GH-035 acceptance criteria, Phase 3 sequencing, capacity note, non-goals - T1 internal source, reviewed 2026-09-13.
 - [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md): architecture, interaction contract, JSON schema, testing strategy, v2 open questions - T1 baseline, reviewed 2026-09-13.
 - [Backlog](../backlog.md) and [backlog archive](../archive/backlog-archive.md): active work remains in the backlog; completed B-056, B-118-B-131, and B-252-B-254 history is in the archive. The 2026-10-02 review found no active builder-specific row for those completed items.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md): PropertyGrid migration gate, capability manifests, capacity conventions - T1 companion strategy, reviewed 2026-09-13.

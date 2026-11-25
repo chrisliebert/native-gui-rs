@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Workspace modularization, crate boundary invariants, compilation targets |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Test non-vacuity, contract verification, state invariants |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | WYSIWYG interactive editing, layout invariants, visual state |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Build systems, manifest hygiene, FFI boundaries |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Workspace modularization, crate boundary invariants, compilation targets |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Test non-vacuity, contract verification, state invariants |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | WYSIWYG interactive editing, layout invariants, visual state |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Build systems, manifest hygiene, FFI boundaries |
 
 ---
 
@@ -46,19 +46,19 @@
 
 # Part II: Adversarial Board Interrogation
 
-### Prof. Richter (Chair):
+### Type Systems & Architecture Reviewer (Chair):
 "The working group recently extracted `apps/native-gui-builder` as an independent workspace crate. Yet inspecting `apps/native-gui-builder/Cargo.toml` reveals an explicit `[[bin]]` declaration but no `[lib]` section. While Cargo defaults to searching for `src/lib.rs`, omitting `[lib]` in a multi-target crate creates ambiguity and leads to compiler warnings regarding unused symbols in binary compilation. What is the justification for this omission?"
 
 ### Candidate Response:
 "The crate was extracted from the monolithic example tree under rapid refactoring. We agree that manifest explicitness is required for reliable toolchain consumption."
 
-### Prof. Rostova (Formal Methods):
+### Concurrency & Formal Invariants Reviewer (Formal Methods):
 "In `apps/native-gui-builder/src/lib.rs`, the test `library_smoke` consists literally of `assert!(true)`. This is a textbook tautology that asserts no invariants and exercises no code. How can the working group claim library contract integrity when the primary smoke test is entirely vacuous?"
 
 ### Candidate Response:
 "The placeholder was intended as a scaffold. We must replace it with a comprehensive integration test suite verifying `EditorShell` lifecycle, template catalogs, and layout validation."
 
-### Dr. Chen (Industry Platform Architect):
+### Native Platform Specialist (Industry Platform Architect):
 "In `scripts/check_backlog.py`, reference checking flags `B-906` as an unresolved historical identifier in active records. A clean backlog requires either a tracked row or formal retirement in `RETIRED_IDS`."
 
 ---

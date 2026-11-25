@@ -10,7 +10,7 @@
 | Unit | Front matter — `front/00-title.md`, `front/01-preface.md`, `front/02-reading-paths.md` |
 | Source | [`book/front/`](../../../book/front/) |
 | Words / pages | 2,405 / 8.0 |
-| Board | Prof. Marcus Thorne (HCI), Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms) |
+| Board | HCI & Typography Reviewer (HCI), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -33,19 +33,19 @@ The front matter must establish the book's contract with the reader: who it is f
 
 ## 3. Cross-examination
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** A reader follows the preface's `examples/` path and finds nothing at the repository root. How much friction is that?
 
 **A:** Enough to matter on the first command. The repository's example crate is `apps/native-gui-examples`, and the book uses `examples/...` as shorthand in dozens of places. State the mapping once — "all `examples/...` paths are under `apps/native-gui-examples/`" — or use the full path at first mention. The same applies to `cargo run --example`, which works from the workspace root because the example crate is a default member, but a reader who `cd`s into `examples/` will be lost.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** You promise that fragments end with `// ...`. The repository's own sample auditor finds 192 Rust fences and zero standalone samples. Is the promise enforced?
 
 **A:** Not yet. The convention is a style rule, not a check. The auditor (`scripts/check_book_samples.py`) can classify fences but is not wired into `check_all.py` or CI, and it compiles only fences explicitly marked `<!-- sample: standalone -->`. That means the book's compile-adjacent claims are unverified; Chapter 12's three non-compiling snippets are the proof. The preface should either mark the promise as a guideline or the project should enforce it.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The title page says "last synced 2026-10-15"; the README says 2026-10-18. Which is the reader's evidence date?
 

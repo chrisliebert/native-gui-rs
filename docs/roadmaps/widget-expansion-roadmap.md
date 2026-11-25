@@ -178,7 +178,7 @@ Prefer reusing existing events (`SelectionChanged`, `Toggled`) when semantics ma
 
 ## Editor (WYSIWYG) support additions
 
-Proposed library additions backing `prd.md` (GH-035) and the WYSIWYG editor (`docs/design/wysiwyg-editor-design.md`). The design doc is the source of truth for the editor; implement these with Mock + GTK + Win32 parity before editor code consumes them.
+Proposed library additions backing `docs/prds/prd-core.md` (GH-035) and the WYSIWYG editor (`docs/design/wysiwyg-editor-design.md`). The design doc is the source of truth for the editor; implement these with Mock + GTK + Win32 parity before editor code consumes them.
 
 ### `WidgetKind` candidates
 

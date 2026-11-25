@@ -10,7 +10,7 @@
 | Unit | Chapter 30 — Case Study: A Paint App |
 | Source | [`book/part-5-case-studies/ch-30-paint-app.md`](../../../book/part-5-case-studies/ch-30-paint-app.md) |
 | Words / pages | 4,115 / 13.7 |
-| Board | Dr. Sarah Chen (native platforms), Prof. Eleanor Richter (systems), Prof. David Okonkwo (empirical verification) |
+| Board | Native Platform Specialist (native platforms), Type Systems & Architecture Reviewer (systems), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |
 | Score | 2.5 / 5.00 |
 
@@ -38,19 +38,19 @@ The chapter's thesis is that a paint program is the boundary test for a native-c
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The chapter's central diagram puts `CanvasScene` over `CanvasSurface` inside `gui_drawing_board`. Does the example ever use the scene path?
 
 **A:** No. `set_canvas_surface` is the only canvas setter in the file, and the code comments say previews live in the buffer. `CanvasScene` is real and is used by `gui_wysiwyg_editor`, but this case study does not exercise it. The chapter has imported the library's menu of canvas APIs into an app that chose the raster-only path. Either rewrite the section around the buffer-preview design actually shipped, or present the dual-tier model as a library option with the WYSIWYG builder as its evidence.
 
-### Prof. Eleanor Richter — systems
+### Type Systems & Architecture Reviewer — systems
 
 **Q:** Listing 30.2 is the chapter's proof of byte-for-byte undo invertibility. If the API is invented, what is left?
 
 **A:** The underlying invariant is still real — `drawing_board_core.rs` has patch-based undo and tests around history eviction — but the listing cannot be the evidence. Replace it with a compiled excerpt using `begin_stroke`/`stroke_to`/`end_stroke`/`undo` and `doc.image().pixels()`; better still, point at the actual test names in `drawing_board_core.rs` instead of inventing a `mock_drawing_board.rs` test function.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** Three of the four war stories cite backlog rows that do not describe the incidents. How did that survive drafting?
 

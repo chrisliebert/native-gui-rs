@@ -1669,6 +1669,18 @@ fn drain_bridged_events() -> Vec<UiEvent> {
     BRIDGED_EVENTS.with(|queue| queue.borrow_mut().drain(..).collect())
 }
 
+/// Drops any pending `WindowResized` events for `window_id` from the bridged
+/// Objective-C queue so stale intermediate sizes (such as AppKit toolbar
+/// chrome transitions or pre-`set_size` frames) do not overwrite the window's
+/// active size when events are pumped.
+fn discard_bridged_window_resizes(window_id: WidgetId) {
+    BRIDGED_EVENTS.with(|queue| {
+        queue.borrow_mut().retain(|event| {
+            !matches!(event, UiEvent::WindowResized { widget_id, .. } if *widget_id == window_id)
+        });
+    });
+}
+
 /// Action handler shared by button action targets and menu-item targets; the
 /// target object's ivars carry `(kind, first_id, second_id)`.
 unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
@@ -1840,8 +1852,11 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
             return;
         }
         let bounds: NSRect = msg_send![content_view, frame];
-        let w = bounds.size.width as i32;
-        let h = bounds.size.height as i32;
+        let w = bounds.size.width.round() as i32;
+        let h = bounds.size.height.round() as i32;
+        if w <= 0 || h <= 0 {
+            return;
+        }
         let changed = WINDOW_LAST_SIZES.with(|sizes| {
             let mut sizes = sizes.borrow_mut();
             if let Some(&(last_w, last_h)) = sizes.get(&widget_id) {
@@ -9378,6 +9393,12 @@ impl MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if kind == WidgetKind::Window {
+                WINDOW_LAST_SIZES.with(|sizes| {
+                    sizes
+                        .borrow_mut()
+                        .insert(widget_id.0, (frame.width, frame.height));
+                });
+                discard_bridged_window_resizes(widget_id);
                 let content_view: id = msg_send![view, contentView];
                 let current_size: NSSize = if content_view != nil {
                     let bounds: NSRect = msg_send![content_view, frame];
@@ -9388,11 +9409,6 @@ impl MacosBackend {
                 if (current_size.width - size.width).abs() > 0.5
                     || (current_size.height - size.height).abs() > 0.5
                 {
-                    WINDOW_LAST_SIZES.with(|sizes| {
-                        sizes
-                            .borrow_mut()
-                            .insert(widget_id.0, (frame.width, frame.height));
-                    });
                     let _: () = msg_send![view, setContentSize: size];
                 }
                 let _: () =
@@ -9509,13 +9525,10 @@ impl MacosBackend {
             if let Some(parent_id) = parent {
                 if let Some(parent_entry) = self.widgets.get(&parent_id) {
                     if parent_entry.kind == WidgetKind::SplitPane {
-                        // SAFETY: AppKit stays on the main thread; the split view is live and `isVertical` is a BOOL selector.
-                        let is_vertical: BOOL = unsafe { msg_send![parent_entry.view, isVertical] };
-                        if (is_vertical == YES && frame.x == 0)
-                            || (is_vertical == NO && frame.y == 0)
-                        {
-                            self.sync_split_divider(parent_id);
-                        }
+                        // Sync after either pane updates so a later second-pane
+                        // layout write never leaves AppKit without the 9pt
+                        // `NSSplitView` divider offset (B-1691 / B-1688).
+                        self.sync_split_divider(parent_id);
                     }
                 }
             }
@@ -9627,24 +9640,76 @@ impl MacosBackend {
     /// Attaches a `Toolbar` widget's native toolbar to a window (NPC-008c);
     /// repeated calls are no-ops.
     fn attach_toolbar_to_window(&mut self, widget_id: WidgetId, window: id) {
-        if let Some(entry) = self.toolbars.get_mut(&widget_id) {
-            if entry.attached_to != Some(window) {
-                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-                unsafe {
-                    let _: () = msg_send![window, setToolbar: entry.toolbar];
-                    // Keep the window title on its own row so a crowded
-                    // unified toolbar cannot truncate it to "Untitled.md — M…".
-                    let style_sel = sel!(setToolbarStyle:);
-                    let responds: bool = msg_send![window, respondsToSelector: style_sel];
-                    if responds {
-                        let _: () = msg_send![
-                            window,
-                            setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
-                        ];
+        let already_attached = self
+            .toolbars
+            .get(&widget_id)
+            .is_some_and(|entry| entry.attached_to == Some(window));
+        if already_attached {
+            return;
+        }
+        let window_record = self
+            .widgets
+            .iter()
+            .find(|(_, entry)| entry.kind == WidgetKind::Window && entry.view == window)
+            .map(|(id, entry)| (*id, entry.frame));
+        let Some(entry) = self.toolbars.get_mut(&widget_id) else {
+            return;
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            // Configure expanded toolbar style before attaching so AppKit does
+            // not transition Unified -> Expanded mid-attach and mutate
+            // `contentView` bounds or emit spurious `WindowResized` events (B-1695).
+            let style_sel = sel!(setToolbarStyle:);
+            let responds_style: bool = msg_send![window, respondsToSelector: style_sel];
+            if responds_style {
+                let _: () = msg_send![
+                    window,
+                    setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
+                ];
+            }
+            let _: () = msg_send![window, setToolbar: entry.toolbar];
+            if responds_style {
+                let _: () = msg_send![
+                    window,
+                    setToolbarStyle: NS_WINDOW_TOOLBAR_STYLE_EXPANDED
+                ];
+            }
+            let layout_sel = sel!(layoutIfNeeded);
+            let responds_layout: bool = msg_send![window, respondsToSelector: layout_sel];
+            if responds_layout {
+                let _: () = msg_send![window, layoutIfNeeded];
+            }
+            if let Some((window_id, frame)) = window_record {
+                let target_size = NSSize::new(frame.width as f64, frame.height as f64);
+                let content_view: id = msg_send![window, contentView];
+                let current_size: NSSize = if content_view != nil {
+                    let bounds: NSRect = msg_send![content_view, frame];
+                    bounds.size
+                } else {
+                    NSSize::new(0.0, 0.0)
+                };
+                WINDOW_LAST_SIZES.with(|sizes| {
+                    sizes
+                        .borrow_mut()
+                        .insert(window_id.0, (frame.width, frame.height));
+                });
+                if (current_size.width - target_size.width).abs() > 0.5
+                    || (current_size.height - target_size.height).abs() > 0.5
+                {
+                    let _: () = msg_send![window, setContentSize: target_size];
+                    if responds_layout {
+                        let _: () = msg_send![window, layoutIfNeeded];
                     }
                 }
-                entry.attached_to = Some(window);
+                discard_bridged_window_resizes(window_id);
             }
+        }
+        entry.attached_to = Some(window);
+        if let Some((window_id, _)) = window_record {
+            self.events.retain(|event| {
+                !matches!(event, UiEvent::WindowResized { widget_id, .. } if *widget_id == window_id)
+            });
         }
     }
 
@@ -13222,7 +13287,7 @@ impl Backend for MacosBackend {
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
-        self.native(widget_id)?;
+        let kind = self.native(widget_id)?.kind;
         if let Some(entry) = self.widgets.get_mut(&widget_id) {
             entry.frame.width = width;
             entry.frame.height = height;
@@ -13235,6 +13300,11 @@ impl Backend for MacosBackend {
             self.explicit_sizes.remove(&widget_id);
         }
         self.apply_frame_with_split_sync(widget_id, true, false);
+        if kind == WidgetKind::Window {
+            self.events.retain(|event| {
+                !matches!(event, UiEvent::WindowResized { widget_id: ev_id, .. } if *ev_id == widget_id)
+            });
+        }
         self.reflow_from(widget_id);
         Ok(())
     }
@@ -14650,6 +14720,10 @@ impl Backend for MacosBackend {
         unsafe {
             if kind == WidgetKind::Window {
                 self.compact_toolbar_hosts(widget_id);
+                // Attach any `Toolbar` widgets that descend from this window
+                // (NPC-008c) before ordering the window on screen so chrome
+                // geometry settles at the requested `contentSize` first (B-1695).
+                self.attach_window_toolbars(widget_id, view);
                 let _: () = msg_send![view, makeKeyAndOrderFront: nil];
                 let _: () = msg_send![self.app, activateIgnoringOtherApps: true];
                 // Watch screen-parameter changes so a display transition
@@ -14658,10 +14732,6 @@ impl Backend for MacosBackend {
                 self.screen_observers
                     .entry(widget_id)
                     .or_insert_with(|| install_display_observer(view));
-                // Attach any `Toolbar` widgets that descend from this window
-                // (NPC-008c): a toolbar added before the window existed (or
-                // before its container entered the window) lands here.
-                self.attach_window_toolbars(widget_id, view);
             } else if kind == WidgetKind::Toolbar {
                 if let Some(entry) = self.toolbars.get(&widget_id) {
                     let _: () = msg_send![entry.toolbar, setVisible: YES];
@@ -18744,9 +18814,11 @@ mod tests {
             backend.native_frame(first_id).expect("layout top"),
             (0, 0, 600, 200)
         );
-        assert_eq!(
-            backend.native_frame(second_id).expect("layout bottom"),
-            (0, 200, 600, 200)
+        let (bx, by, bw, bh) = backend.native_frame(second_id).expect("layout bottom");
+        assert_eq!((bx, bw), (0, 600));
+        assert!(
+            by > 200 && bh > 0 && by + bh == 400,
+            "layout bottom pane keeps top-down offset below the NSSplitView divider (B-1688 / B-1691): ({bx}, {by}, {bw}, {bh})"
         );
 
         backend

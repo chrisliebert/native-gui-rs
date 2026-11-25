@@ -1,6 +1,6 @@
 # WYSIWYG Editor Detailed Design
 
-Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in `docs/roadmaps/widget-expansion-roadmap.md` with Mock + GTK + Win32 parity before example code consumes them.
+Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in `docs/roadmaps/widget-expansion-roadmap.md` with Mock + GTK + Win32 parity before example code consumes them.
 
 > **Long-range planning:** this file remains the v1 design baseline. The 2026-2031 improvement strategy (feature ingestion, UI/UX quality program, code export, templates, capacity) lives in [WYSIWYG Builder Five-Year Plan](../roadmaps/wysiwyg-builder-five-year-plan.md).
 
@@ -409,7 +409,7 @@ L0 unit tests additionally prove `apply` then `invert` is the identity for every
   - Key deliverables: native editor on GTK and Win32 with the full interaction set.
 - M16.4 live preview and polish, about 2 weeks.
   - Key deliverables: native preview window, snap/grid settings UI, status bar, docs and screenshots.
-- Total about 10 weeks. Recommend pulling M10 (visual regression) immediately after M16.1 so snapshots cover the canvas from the start. `prd.md` Phase 3 now reads about 12 weeks; treat 12–14 weeks as the planning buffer.
+- Total about 10 weeks. Recommend pulling M10 (visual regression) immediately after M16.1 so snapshots cover the canvas from the start. `docs/prds/prd-core.md` Phase 3 now reads about 12 weeks; treat 12–14 weeks as the planning buffer.
 - Dependencies: the bottom pane's `TreeView` upgrade waits on `set_tree_items` from the file-manager PRD, and drag-onto-container reparenting waits on M13 drag-and-drop. Both are v2 upgrades, not v1 blockers.
 
 ## 8. Risks and mitigations

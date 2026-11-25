@@ -7,7 +7,7 @@ no platform owner path, `webview` remains an empty placeholder feature in `Cargo
 under the reduced plan's rule; no support promise made.
 Source of intent: `docs/roadmaps/advanced-controls-five-year-plan.md` Bet 4, the Year 4 Q1
 entry gate, and the WebView manifest W1-W12; `docs/quality/advanced-controls-test-plan.md` §9
-(WebView cases, local-fixture rules); `prd.md` positioning.
+(WebView cases, local-fixture rules); `docs/prds/prd-core.md` positioning.
 Architecture contract: `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002) — the
 independent `webview` feature, `WebViewBackend`, `OperationId` correlation, default-deny
 `DecisionToken` policy semantics, and the native-extension-tier boundary.

@@ -4,7 +4,7 @@
 - **Status:** decision recorded 2026-09-25 - rich-document *editing* is **explicitly delegated** to a
   document-model crate; `native-gui` keeps the presentation, export, and (capability-gated)
   printing substrate only. No rich-document widget family is committed.
-- **Sources read:** `prd.md`, `docs/roadmaps/product-improvements-roadmap.md`,
+- **Sources read:** `docs/prds/prd-core.md`, `docs/roadmaps/product-improvements-roadmap.md`,
   `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
   `docs/roadmaps/widget-expansion-roadmap.md`, `docs/audits/wxwidgets-sample-audit.md`, `docs/backlog.md`
   (rows B-077-B-083, B-126, B-128, B-164, B-170), `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/advanced.rs`.

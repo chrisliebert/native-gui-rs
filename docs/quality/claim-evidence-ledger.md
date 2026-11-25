@@ -6,7 +6,7 @@ qualify it. The ledger is **checked**: `python scripts/check_claims.py` validate
 its structure, evidence paths, backlog references, and the status policy below,
 and the hygiene CI job runs that check on every push.
 
-The point is the rule the PhD review board asked for: a claim may carry
+The point is the rule the adversarial technical review established: a claim may carry
 `supported` only when the artifact that proves it exists in the repository.
 Claims that are ahead of their evidence must say so — `partial`,
 `in-development`, or `planned` — and name the open items that close the gap.

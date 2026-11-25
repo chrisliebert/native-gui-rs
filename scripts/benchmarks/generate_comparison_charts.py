@@ -477,10 +477,10 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
     body = [text(20, 34, title, 21, "700"), text(20, 56, subtitle, 13.5, None, MUTED)]
     ly = 80
     lx = 20
-    for name, color in [(("x64 (CyberRTX)", X64_NATIVE), ("ARM64 (YogaCL)", ARM_NATIVE))[j] for j in machines]:
+    for name, color, step_w in [(("Windows x64", X64_NATIVE, 120), ("Windows ARM64", ARM_NATIVE, 140))[j] for j in machines]:
         body.append(f'<rect x="{lx}" y="{ly - 11}" width="14" height="12" rx="2" fill="{color}"/>')
         body.append(text(lx + 20, ly, name, 13, "600", "#334155"))
-        lx += 150
+        lx += step_w
     body.append(text(lx, ly, legend_extra or "blue: native-gui · grey: other toolkits · amber: webview", 12, None, MUTED))
     gy0 = 96
     row_h = 48 if len(machines) > 1 else 34
@@ -531,10 +531,11 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
 
 
 def build_combined() -> dict[str, str]:
-    """README charts: x64, plus ARM64 when the ARM64 run measured the same
-    frameworks with the same launch counts. A run that doesn't match (an older
-    run without some frameworks, for example) is left off rather than shown
-    beside numbers it can't be compared with."""
+    """Comparison charts: x64 plus ARM64 whenever both runs share the same
+    launch protocol. Frameworks missing on one machine show "not measured" on
+    that machine's bar and are called out in the chart notes."""
+    import re
+
     x_rows, x_web, x_src = load("")
     xn = row(x_rows, "native-gui")
     hosts = [("x64", short_host(xn["host"]))]
@@ -546,9 +547,8 @@ def build_combined() -> dict[str, str]:
         ar = None
     if ar:
         an = row(ar, "native-gui")
-        same = ({r["name"] for r in ar} == {r["name"] for r in x_rows}
-                and (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs")))
-        if same:
+        same_protocol = (runs, warm) == (an["ttw"]["runs"], an["ttw"].get("warmup_runs"))
+        if same_protocol:
             a_rows, a_web = ar, aw
             sources = f"{x_src} + {a_src}"
             hosts.append(("ARM64", short_host(an["host"])))
@@ -602,6 +602,30 @@ def build_combined() -> dict[str, str]:
     web_labels = [label_of(xr or ar).split(" ")[0] for xr, ar in entries if is_web(xr or ar)]
     web_names = " and ".join(dict.fromkeys(web_labels)) or "Webview apps"
 
+    def version_in(r: dict | None) -> str | None:
+        if not r:
+            return None
+        m = re.search(r"\b(\d+\.\d+(?:\.\d+)?)\b", r.get("note") or "")
+        return m.group(1) if m else None
+
+    def join_names(items: list[str]) -> str:
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" and {items[-1]}"
+
+    arm_notes: list[str] = []
+    if a_rows:
+        missing_arm = [(xr or ar)["name"] for xr, ar in entries if xr and not ar]
+        if missing_arm:
+            verb = "was" if len(missing_arm) == 1 else "were"
+            arm_notes.append(f"{join_names(missing_arm)} {verb} not measured on ARM64 in this pass.")
+        missing_x64 = [(xr or ar)["name"] for xr, ar in entries if ar and not xr]
+        if missing_x64:
+            verb = "was" if len(missing_x64) == 1 else "were"
+            arm_notes.append(f"{join_names(missing_x64)} {verb} not measured on x64 in this pass.")
+        for xr, ar in entries:
+            vx_ver, va_ver = version_in(xr), version_in(ar)
+            if vx_ver and va_ver and vx_ver != va_ver:
+                arm_notes.append(f"{(xr or ar)['name']} ran {vx_ver} on x64 and {va_ver} on ARM64.")
+
     # 1. Time to first window.
     groups = []
     for xr, ar in entries:
@@ -616,7 +640,8 @@ def build_combined() -> dict[str, str]:
         "Time to first window", f"median of {runs} launches after {warm} warm-ups · lower is better",
         groups, "ms", ms,
         [f"Process start to the app's first visible window. {web_names} show an empty window first; "
-         "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md.", *missing],
+         "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md.",
+         *arm_notes, *missing],
         sources, hosts, footer_line=foot)
     charts["comparison-time-to-first-window.svg"] = combined_svg(h, f"Time to first window, {on}", desc_of(groups, ms), body)
 
@@ -630,7 +655,7 @@ def build_combined() -> dict[str, str]:
         "Working set", "the app's own process, 3 s after the window shows · lower is better",
         groups, "MiB", mib,
         ["Whole-process working set of the launched exe. Child processes are left out here; "
-         "the memory chart adds them where the harness measured them."],
+         "the memory chart adds them where the harness measured them.", *arm_notes],
         sources, hosts, footer_line=foot)
     charts["comparison-working-set.svg"] = combined_svg(h, f"Working set, {on}", desc_of(groups, mib), body)
 
@@ -647,35 +672,45 @@ def build_combined() -> dict[str, str]:
         groups.append((label_of(r) + (f"\n{runtime_short(r)} not included" if is_web(r) else ""),
                        g(lambda q: q["size"] / MIB, xr), g(lambda q: q["size"] / MIB, ar), kind_of(r), colors_of(r)))
     body, h = grouped_chart("Release executable size", "bare-window app, release build · lower is better", groups, "MiB", mib,
-                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale],
+                            ["The single exe in target/release. System runtimes (WebView2, GTK4) are not counted.", *off_scale, *arm_notes],
                             sources, hosts, footer_line=foot)
     charts["comparison-binary-size.svg"] = combined_svg(h, f"Release executable size, {on}", desc_of(groups, mib), body)
 
     # 4. Memory including child processes.
     def tree(q):
         ws = q["ws"]
-        return (ws.get("tree_working_set_bytes") or ws["working_set_bytes"]) / MIB
+        if ws.get("tree_working_set_bytes"):
+            return ws["tree_working_set_bytes"] / MIB
+        if is_web(q):
+            return None
+        return ws["working_set_bytes"] / MIB
 
     groups, notes, uncounted = [], ["The app plus the child processes it started."], []
     for xr, ar in entries:
         r = xr or ar
-        kids = r["ws"].get("child_count") or 0
-        if r["ws"].get("tree_working_set_bytes") and kids:
+        kids = max(((xr or {}).get("ws") or {}).get("child_count") or 0, ((ar or {}).get("ws") or {}).get("child_count") or 0)
+        has_tree = any(q and q["ws"].get("tree_working_set_bytes") for q in (xr, ar))
+        if has_tree and kids:
             sub = f"\nmain + {kids} child processes"
             notes[0] += f" {label_of(r).split(' ')[0]} runs {kids + 1} processes for one window."
-        elif r["ws"].get("tree_working_set_bytes"):
+        elif has_tree:
             sub = ""
         elif is_web(r):
             sub = f"\n{runtime_short(r)} not counted"
             uncounted.append((label_of(r).split(" ")[0], runtime_short(r)))
         else:
             sub = ""
+        if ar and is_web(ar) and not ar["ws"].get("tree_working_set_bytes") and xr and xr["ws"].get("tree_working_set_bytes"):
+            notes.append(
+                f"{ar['name']}'s {runtime_short(ar)} child processes were not sampled on ARM64 "
+                f"(main process alone is {ar['ws']['working_set_bytes'] / MIB:.2f} MiB)."
+            )
         groups.append((label_of(r) + sub, g(tree, xr), g(tree, ar), kind_of(r), colors_of(r)))
     for who, rt in uncounted:
         notes.append(f"{who}'s {rt} processes were not measured, so its real total is higher than shown.")
     body, h = grouped_chart(
         "Memory", "working set of the whole process tree, 3 s after the window shows · lower is better",
-        groups, "MiB", mib, notes, sources, hosts, footer_line=foot)
+        groups, "MiB", mib, [*notes, *arm_notes], sources, hosts, footer_line=foot)
     charts["comparison-memory.svg"] = combined_svg(h, f"Memory including child processes, {on}", desc_of(groups, mib), body)
     return charts
 

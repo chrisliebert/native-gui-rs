@@ -10,7 +10,7 @@
 | Unit | Chapter 16 — Persistence and Settings |
 | Source | [`book/part-2-building-applications/ch-16-persistence-settings.md`](../../../book/part-2-building-applications/ch-16-persistence-settings.md) |
 | Words / pages | 2,085 / 7.0 |
-| Board | Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical systems), Prof. Marcus Thorne (HCI) |
+| Board | Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical systems), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.6 / 5.00 |
 
@@ -36,19 +36,19 @@ Where data belongs (`app_data_dir()`), the durable-save pattern (version, atomic
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You say safe writing is "later work (B-706)" and the batch renamer is "blocked by B-739." Both are done. What is the current state?
 
 **A:** The CSV editor now ships crash-resistant Save/Save As, external-change protection, and explicit export safety (B-706), and the guarded rename prerequisite landed (B-739). The chapter is describing a prior phase as if it were pending, which understates the feature and misleads a reader deciding whether to use it. Rewrite the case-study paragraphs in the past tense and state what is actually available.
 
-### Prof. David Okonkwo — empirical systems
+### Verification & Empirical Systems Reviewer — empirical systems
 
 **Q:** The 1/10/50 GiB stress measurements were a proposal. Did they run?
 
 **A:** B-707/B-708 are archived done, including measured large-file limits and an integrity acceptance suite. The chapter should report the measured limits or link the evidence, not say they remain proposed. A "proposed measurement" is a promise; a done row is evidence.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The durable-save pattern says "surface every outcome." Does the UI actually surface a failed background save?
 

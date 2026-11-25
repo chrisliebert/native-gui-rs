@@ -10,7 +10,7 @@
 | Unit | Chapter 8 — State, Lifecycle, and Layout |
 | Source | [`book/part-2-building-applications/ch-08-state-lifecycle-layout.md`](../../../book/part-2-building-applications/ch-08-state-lifecycle-layout.md) |
 | Words / pages | 5,371 / 17.9 |
-| Board | Prof. Elena Rostova (formal methods), Prof. Alistair Vance (OS runtimes), Dr. Sarah Chen (native platforms) |
+| Board | Concurrency & Formal Invariants Reviewer (formal methods), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.9 / 5.00 |
 
@@ -35,19 +35,19 @@ The state/lifecycle/layout chapter: UI-thread ownership, `Signal<T>`, lifecycle,
 
 ## 3. Cross-examination
 
-### Prof. Elena Rostova — formal methods
+### Concurrency & Formal Invariants Reviewer — formal methods
 
 **Q:** You invoke a "Coordinate Space Isomorphism Theorem" to justify rounding. What is the statement, and where is the proof?
 
 **A:** There is no statement. The actual contract is simpler and testable: layout coordinates are logical (96-DPI), backends scale at `apply_layout`, pointer events are divided by `widget_scale_factor`, and rounding is conservative to avoid gaps. Call it the coordinate contract, state the four rules, and cite the unit tests. A theorem label with no statement is worse than no label.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** The Win32 paragraph says `Win32Backend::new` applies `SetProcessDpiAwarenessContext` "best-effort." What happens when it fails?
 
 **A:** The call is best-effort because the host process may already have set awareness; the backend continues and the window reports the process's awareness. The chapter should say that failure is non-fatal and what the fallback scale factor is, rather than leaving "best-effort" undefined.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The chapter covers Win32 and GTK DPI behavior. What about Cocoa and Web?
 

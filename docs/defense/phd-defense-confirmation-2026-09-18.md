@@ -1,11 +1,11 @@
 # Doctoral Confirmation Defense
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Native GUI — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
 
-**Candidate:** Chris Liebert
+**Subject:** The `Native GUI` Core Architecture Working Group
 **Date of Confirmation Defense:** September 18, 2026
 **Institution:** Department of Computer Science, Systems Programming Division
 **Degree Sought:** Doctor of Philosophy in Computer Science
@@ -17,17 +17,17 @@
 
 | Role | Name | Specialization |
 |---|---|---|
-| **Committee Chair** | Prof. Eleanor Richter | Programming Language Design & Type Systems |
-| **External Examiner** | Prof. Kenji Tanaka | Operating Systems & Platform Abstraction |
-| **Examiner** | Prof. Mariana Silva | Human–Computer Interaction & Accessibility |
-| **Examiner** | Prof. David Okonkwo | Software Verification & Formal Methods |
-| **Examiner** | Prof. Lena Voronova | Concurrent Systems & Asynchronous Architecture |
+| **Committee Chair** | Type Systems & Architecture Reviewer | Programming Language Design & Type Systems |
+| **External Examiner** | Platform Abstraction & QA Reviewer | Operating Systems & Platform Abstraction |
+| **Examiner** | Accessibility & HCI Reviewer | Human–Computer Interaction & Accessibility |
+| **Examiner** | Verification & Empirical Systems Reviewer | Software Verification & Formal Methods |
+| **Examiner** | Concurrency & Async Systems Reviewer | Concurrent Systems & Asynchronous Architecture |
 
 ---
 
 ## I. Procedural Note
 
-> *Prof. Richter (Chair):* This confirmation defense convenes 48 hours after the committee's unconditional PASS and 72 hours after the independent second-board review. The candidate has been issued a total of 17 findings across three examination events: 8 from the initial defense (DEF-01 through DEF-08), 6 from the independent review (IRB-001 through IRB-006, mapped to B-427 through B-432), and 12 from the re-examination (DEFENSE-001 through DEFENSE-017).
+> *Type Systems & Architecture Reviewer (Chair):* This confirmation defense convenes 48 hours after the committee's unconditional PASS and 72 hours after the independent second-board review. The candidate has been issued a total of 17 findings across three examination events: 8 from the initial defense (DEF-01 through DEF-08), 6 from the independent review (IRB-001 through IRB-006, mapped to B-427 through B-432), and 12 from the re-examination (DEFENSE-001 through DEFENSE-017).
 >
 > The purpose of today's session is threefold: (1) to evaluate the project's evolution since the re-examination, (2) to assess the status of all outstanding remediation items — particularly the six independent-review actions that remain open — and (3) to render a final confirmation verdict.
 >
@@ -102,13 +102,13 @@
 
 ## III. Oral Confirmation Examination — Round 1: Architecture & Safety Evolution
 
-### Prof. Richter (Chair — Programming Languages & Type Systems)
+### Type Systems & Architecture Reviewer (Chair — Programming Languages & Type Systems)
 
 ---
 
 **Q1.1: On the Cocoa `objc2` migration and its impact on the safety profile.**
 
-> *Prof. Richter:* The Cocoa backend's unsafe block count dropped from ~510 to 137. Walk me through what the `objc2`/`objc2-app-kit` migration actually changed. Did you eliminate unsafe code, or did you move it into the `objc2` crate where it's no longer visible in your source?
+> *Type Systems & Architecture Reviewer:* The Cocoa backend's unsafe block count dropped from ~510 to 137. Walk me through what the `objc2`/`objc2-app-kit` migration actually changed. Did you eliminate unsafe code, or did you move it into the `objc2` crate where it's no longer visible in your source?
 
 **Assessment:**
 
@@ -128,7 +128,7 @@ The migration is a genuine safety improvement, not a visibility shift. The `objc
 
 **Q1.2: On the Win32 backend's modular refactoring.**
 
-> *Prof. Richter:* The Win32 backend dropped from 12,325 to 11,370 lines. Did you extract internal modules, or did you remove functionality?
+> *Type Systems & Architecture Reviewer:* The Win32 backend dropped from 12,325 to 11,370 lines. Did you extract internal modules, or did you remove functionality?
 
 **Assessment:**
 
@@ -140,13 +140,13 @@ The single-file structure is maintained (the project convention is one file per 
 
 ---
 
-### Prof. Tanaka (External Examiner — Operating Systems & Platform Abstraction)
+### Platform Abstraction & QA Reviewer (External Examiner — Operating Systems & Platform Abstraction)
 
 ---
 
 **Q1.3: On the 44-variant UiEvent enum and the consolidation from 45.**
 
-> *Prof. Tanaka:* You had 45 UiEvent variants at the re-examination. Now it's 44. What was consolidated, and was the consolidation principled?
+> *Platform Abstraction & QA Reviewer:* You had 45 UiEvent variants at the re-examination. Now it's 44. What was consolidated, and was the consolidation principled?
 
 **Assessment:**
 
@@ -176,7 +176,7 @@ The consolidation is principled: it reduces the event vocabulary to the minimum 
 
 **Q1.4: On the test reorganization from 253 core to 220 core + 26 functional + 357 example.**
 
-> *Prof. Tanaka:* Your core test count dropped from 253 to 220, but your total test count increased from 507 to 603. Explain the reorganization. Are you moving tests to where they exercise more of the stack?
+> *Platform Abstraction & QA Reviewer:* Your core test count dropped from 253 to 220, but your total test count increased from 507 to 603. Explain the reorganization. Are you moving tests to where they exercise more of the stack?
 
 **Assessment:**
 
@@ -196,13 +196,13 @@ The total test count increased by 19% (507 → 603), and the tests now exercise 
 
 ## IV. Oral Confirmation Examination — Round 2: Verification & Evidence Maturity
 
-### Prof. Okonkwo (Software Verification & Formal Methods)
+### Verification & Empirical Systems Reviewer (Software Verification & Formal Methods)
 
 ---
 
 **Q2.1: On the six open independent-review remediation items.**
 
-> *Prof. Okonkwo:* The independent board issued six remediation actions (B-427 through B-432) 72 hours before the re-examination and 3 days before this confirmation defense. All six remain open. The independent board's central recommendation was that "every public claim should carry its evidence level, and every evidence artifact should be reproducible by an external maintainer." How do you account for this gap?
+> *Verification & Empirical Systems Reviewer:* The independent board issued six remediation actions (B-427 through B-432) 72 hours before the re-examination and 3 days before this confirmation defense. All six remain open. The independent board's central recommendation was that "every public claim should carry its evidence level, and every evidence artifact should be reproducible by an external maintainer." How do you account for this gap?
 
 **Assessment:**
 
@@ -228,7 +228,7 @@ This is the most significant finding of the confirmation defense. The six open i
 
 **Q2.2: On the absence of Miri and sanitizer evidence.**
 
-> *Prof. Okonkwo:* The re-examination noted that "no Miri/sanitizer evidence yet" was a gap in formal analysis. Has this changed?
+> *Verification & Empirical Systems Reviewer:* The re-examination noted that "no Miri/sanitizer evidence yet" was a gap in formal analysis. Has this changed?
 
 **Assessment:**
 
@@ -244,13 +244,13 @@ The safety profile (0 unsafe in core, 510 unsafe in backends) is strong by inspe
 
 ---
 
-### Prof. Silva (Human–Computer Interaction & Accessibility)
+### Accessibility & HCI Reviewer (Human–Computer Interaction & Accessibility)
 
 ---
 
 **Q2.3: On the accessibility architecture at 30 widgets with no runtime verification.**
 
-> *Prof. Silva:* You have a complete `AccessibleRole` mapping for all 30 widget kinds, `AccessibilitySpec` with names and descriptions, and `AccessibleState` projection. But you have never run NVDA, Orca, or VoiceOver against the library. How can you claim accessibility without runtime evidence?
+> *Accessibility & HCI Reviewer:* You have a complete `AccessibleRole` mapping for all 30 widget kinds, `AccessibilitySpec` with names and descriptions, and `AccessibleState` projection. But you have never run NVDA, Orca, or VoiceOver against the library. How can you claim accessibility without runtime evidence?
 
 **Assessment:**
 
@@ -272,7 +272,7 @@ B-332 (Win32 UIA upgrade) and B-333 (GTK AT-SPI completeness) track the deeper a
 
 **Q2.4: On the i18n system and CLDR coverage.**
 
-> *Prof. Silva:* The i18n system implements CLDR-lite plural rules for Arabic (6 categories), French (zero-as-singular), and East Asian languages (no distinction). Is this sufficient for the claimed language families?
+> *Accessibility & HCI Reviewer:* The i18n system implements CLDR-lite plural rules for Arabic (6 categories), French (zero-as-singular), and East Asian languages (no distinction). Is this sufficient for the claimed language families?
 
 **Assessment:**
 
@@ -294,13 +294,13 @@ The Fluent evaluation (B-398) was documented as a spike rather than adopted, wit
 
 ## V. Oral Confirmation Examination — Round 3: The Book & Release Readiness
 
-### Prof. Richter (Chair)
+### Type Systems & Architecture Reviewer (Chair)
 
 ---
 
 **Q3.1: On the book's growth to 244.5 pages and its maintenance infrastructure.**
 
-> *Prof. Richter:* The book has grown from 240 to 244.5 pages with 0 hygiene issues. The maintenance infrastructure (STYLE.md, SOURCES.md, check_book.py, polish-log.md) is working. But the book is at 244.5 of 523 target pages (47%). Is the book a complete scholarly artifact, or is it a work in progress?
+> *Type Systems & Architecture Reviewer:* The book has grown from 240 to 244.5 pages with 0 hygiene issues. The maintenance infrastructure (STYLE.md, SOURCES.md, check_book.py, polish-log.md) is working. But the book is at 244.5 of 523 target pages (47%). Is the book a complete scholarly artifact, or is it a work in progress?
 
 **Assessment:**
 
@@ -319,13 +319,13 @@ The 0 hygiene issues at 244.5 pages indicate that the maintenance system is work
 
 ---
 
-### Prof. Voronova (Concurrent Systems & Asynchronous Architecture)
+### Concurrency & Async Systems Reviewer (Concurrent Systems & Asynchronous Architecture)
 
 ---
 
 **Q3.2: On the `UiProxy` architecture and the `TaskCommand` gap.**
 
-> *Prof. Voronova:* The `UiProxy` design (bounded MPSC channel, platform wake hook, `TaskCommand` vocabulary, cooperative cancellation via `TaskToken`) has been stable since the first defense. B-401 notes that `UiProxy` cannot send collection updates. Has the concurrency architecture evolved?
+> *Concurrency & Async Systems Reviewer:* The `UiProxy` design (bounded MPSC channel, platform wake hook, `TaskCommand` vocabulary, cooperative cancellation via `TaskToken`) has been stable since the first defense. B-401 notes that `UiProxy` cannot send collection updates. Has the concurrency architecture evolved?
 
 **Assessment:**
 
@@ -339,7 +339,7 @@ B-401 proposes extending `TaskCommand` with `SetDataListItems` and `SetDataGridR
 
 **Q3.3: On the safety boundary at 510 unsafe blocks.**
 
-> *Prof. Voronova:* The total unsafe block count dropped from ~883 to 510. The core library remains at 0 unsafe. Has the safety boundary held through the Cocoa migration?
+> *Concurrency & Async Systems Reviewer:* The total unsafe block count dropped from ~883 to 510. The core library remains at 0 unsafe. Has the safety boundary held through the Cocoa migration?
 
 **Assessment:**
 
@@ -445,7 +445,7 @@ At 244.5/523 pages (47%), the book is substantial but incomplete against its own
 
 ### Individual Assessments
 
-#### Prof. Eleanor Richter (Chair — Programming Languages & Type Systems)
+#### Type Systems & Architecture Reviewer (Chair — Programming Languages & Type Systems)
 
 | Dimension | Sep 13 | Sep 16 | Sep 18 | Notes |
 |---|---|---|---|---|
@@ -455,7 +455,7 @@ At 244.5/523 pages (47%), the book is substantial but incomplete against its own
 | Documentation & exposition | 5 | 5 | 5 | 244.5-page book, 0 hygiene issues |
 | **Overall** | **4.25** | **4.75** | **4.75** | |
 
-#### Prof. Kenji Tanaka (External Examiner — Operating Systems)
+#### Platform Abstraction & QA Reviewer (External Examiner — Operating Systems)
 
 | Dimension | Sep 13 | Sep 16 | Sep 18 | Notes |
 |---|---|---|---|---|
@@ -465,7 +465,7 @@ At 244.5/523 pages (47%), the book is substantial but incomplete against its own
 | Cross-platform evidence | 3 | 5 | 4 | Cocoa still L0; no sanitizer evidence |
 | **Overall** | **3.75** | **4.75** | **4.50** | |
 
-#### Prof. Mariana Silva (HCI & Accessibility)
+#### Accessibility & HCI Reviewer (HCI & Accessibility)
 
 | Dimension | Sep 13 | Sep 16 | Sep 18 | Notes |
 |---|---|---|---|---|
@@ -475,7 +475,7 @@ At 244.5/523 pages (47%), the book is substantial but incomplete against its own
 | Widget expressiveness | 4 | 4 | 4 | 30 widgets; picker dialogs; toolbar |
 | **Overall** | **3.00** | **3.75** | **3.75** | |
 
-#### Prof. David Okonkwo (Software Verification)
+#### Verification & Empirical Systems Reviewer (Software Verification)
 
 | Dimension | Sep 13 | Sep 16 | Sep 18 | Notes |
 |---|---|---|---|---|
@@ -485,7 +485,7 @@ At 244.5/523 pages (47%), the book is substantial but incomplete against its own
 | Formal analysis | 3 | 3 | 3 | No Miri/sanitizer evidence |
 | **Overall** | **2.50** | **4.50** | **4.25** | |
 
-#### Prof. Lena Voronova (Concurrent Systems)
+#### Concurrency & Async Systems Reviewer (Concurrent Systems)
 
 | Dimension | Sep 13 | Sep 16 | Sep 18 | Notes |
 |---|---|---|---|---|
@@ -499,11 +499,11 @@ At 244.5/523 pages (47%), the book is substantial but incomplete against its own
 
 | Examiner | Sep 13 | Sep 16 | Sep 18 |
 |---|---|---|---|
-| Prof. Richter (Chair) | 4.25 | 4.75 | **4.75** |
-| Prof. Tanaka (External) | 3.75 | 4.75 | **4.50** |
-| Prof. Silva (HCI) | 3.00 | 3.75 | **3.75** |
-| Prof. Okonkwo (Verification) | 2.50 | 4.50 | **4.25** |
-| Prof. Voronova (Concurrency) | 3.75 | 4.50 | **4.50** |
+| Type Systems & Architecture Reviewer (Chair) | 4.25 | 4.75 | **4.75** |
+| Platform Abstraction & QA Reviewer (External) | 3.75 | 4.75 | **4.50** |
+| Accessibility & HCI Reviewer (HCI) | 3.00 | 3.75 | **3.75** |
+| Verification & Empirical Systems Reviewer (Verification) | 2.50 | 4.50 | **4.25** |
+| Concurrency & Async Systems Reviewer (Concurrency) | 3.75 | 4.50 | **4.50** |
 | **Committee Average** | **3.45** | **4.45** | **4.35** |
 | **Weighted (Chair ×1.5)** | **3.72** | **4.51** | **4.44** |
 
@@ -542,7 +542,7 @@ The committee unanimously finds:
 
 The committee issues two mandatory revisions that must be resolved before the degree is conferred:
 
-1. **Mandatory Revision 1 (Prof. Okonkwo): Resolve the six independent-review remediation items (B-427–B-432).**
+1. **Mandatory Revision 1 (Verification & Empirical Systems Reviewer): Resolve the six independent-review remediation items (B-427–B-432).**
    - B-427: Create a claim-to-evidence ledger mapping every public claim to an evidence level
    - B-428: Repair all mojibake in `docs/*.md` and `docs/backlog.md`; add a UTF-8 guard to CI
    - B-429: Implement visual regression baseline comparison (pixel-diff against blessed baselines)
@@ -550,7 +550,7 @@ The committee issues two mandatory revisions that must be resolved before the de
    - B-431: Implement trait expansion governance (capability family, evidence, fallback, parity owner)
    - B-432: Conduct an example-contract audit reconciling galleries/PRDs/coverage ledgers with executable behavior
 
-2. **Mandatory Revision 2 (Prof. Okonkwo): Add Miri and sanitizer evidence.**
+2. **Mandatory Revision 2 (Verification & Empirical Systems Reviewer): Add Miri and sanitizer evidence.**
    - Run Miri on the core library (0-unsafe core should be Miri-clean)
    - Run AddressSanitizer on the Win32 and GTK backends
    - Run UndefinedBehaviorSanitizer on the GTK backend
@@ -558,10 +558,10 @@ The committee issues two mandatory revisions that must be resolved before the de
 
 ### Recommended Revisions (non-blocking)
 
-3. **Recommended Revision 3 (Prof. Tanaka): Advance the Cocoa backend to L2 (headless test).**
+3. **Recommended Revision 3 (Platform Abstraction & QA Reviewer): Advance the Cocoa backend to L2 (headless test).**
    - The `objc2` migration is complete; the next step is headless test infrastructure for the Cocoa backend.
 
-4. **Recommended Revision 4 (Prof. Silva): Expand the i18n test suite to cover edge cases.**
+4. **Recommended Revision 4 (Accessibility & HCI Reviewer): Expand the i18n test suite to cover edge cases.**
    - Arabic ordinal plurals, French decimal handling, and locale-specific collation.
 
 ### Committee Commendations
@@ -578,4 +578,4 @@ The committee wishes to record three commendations:
 
 *Signed by the examination committee, September 18, 2026.*
 
-*Prof. Eleanor Richter (Chair) · Prof. Kenji Tanaka · Prof. Mariana Silva · Prof. David Okonkwo · Prof. Lena Voronova*
+*Type Systems & Architecture Reviewer (Chair) · Platform Abstraction & QA Reviewer · Accessibility & HCI Reviewer · Verification & Empirical Systems Reviewer · Concurrency & Async Systems Reviewer*

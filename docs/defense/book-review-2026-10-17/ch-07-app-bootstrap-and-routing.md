@@ -10,7 +10,7 @@
 | Unit | Chapter 7 — App Bootstrap and Typed Routing |
 | Source | [`book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md`](../../../book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md) |
 | Words / pages | 2,030 / 6.8 |
-| Board | Prof. Eleanor Richter (type theory), Prof. Alistair Vance (OS runtimes), Dr. Sarah Chen (native platforms) |
+| Board | Type Systems & Architecture Reviewer (type theory), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -34,19 +34,19 @@ The chapter explains the `App` trait, what `app::run` guarantees, typed `Routes<
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** You say the same four steps run on every lane. The Web arm installs a cooperative loop and returns before the app exits. Is that a different contract?
 
 **A:** Yes. The desktop and Mock arms block and own the loop until close; the Web arm hands the `Ui` to `request_animation_frame` and returns `Ok(())` meaning "loop installed," not "app exited." The chapter's own honesty note mentions a blocking desktop loop, but the "same four steps" sentence is absolute. Scope it to the desktop/Mock arms and add a one-paragraph Web exception pointing at Chapter 41.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** Does `run` really validate that the root is a window?
 
 **A:** Yes. `run_with` rejects a non-window root with a typed error before showing it. The chapter could name the error variant for completeness, but the behavior is accurate.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** `Bindings` claims zero-churn idle frames. Does it also handle a widget that is removed and recreated with the same id?
 

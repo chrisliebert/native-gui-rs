@@ -10,7 +10,7 @@
 | Unit | Chapter 13 — Data Widgets: Lists, Trees, and Grids |
 | Source | [`book/part-2-building-applications/ch-13-data-widgets.md`](../../../book/part-2-building-applications/ch-13-data-widgets.md) |
 | Words / pages | 3,117 / 10.4 pp |
-| Board | Prof. Adaeze Okonkwo (Rust API surface and type-system integrity); Dr. Henrik Voss (native backends and evidence discipline); Prof. Mira Castellanos (technical communication and reproducibility) |
+| Board | Rust API & Type Integrity Reviewer (Rust API surface and type-system integrity); Native Backends & Evidence Reviewer (native backends and evidence discipline); Technical Communication Reviewer (technical communication and reproducibility) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.7 / 5.00 |
 
@@ -44,7 +44,7 @@ section has fallen behind B-871/B-875.
 
 ## 3. Cross-examination
 
-### Prof. Adaeze Okonkwo — Rust API surface and type-system integrity
+### Rust API & Type Integrity Reviewer — Rust API surface and type-system integrity
 
 **Q:** You print a `DataGridModel` trait with ten methods and tell the reader to
 implement "seven" for a spreadsheet. The real trait at `widgets.rs:1472` has thirteen
@@ -61,7 +61,7 @@ will ship the default `true` and the no-op pin, and will see stale cells and dro
 rows under eviction. The correction is to print the real trait and explain the lazy
 trio as the price of virtualization, not to hide it behind "deliberately small".
 
-### Dr. Henrik Voss — native backends and evidence discipline
+### Native Backends & Evidence Reviewer — native backends and evidence discipline
 
 **Q:** The chapter says "MockBackend validates set_data_grid_model without retaining
 the model, so the walkthrough drives the app-side copy directly." Is that still the
@@ -77,7 +77,7 @@ is a stale sentence, not a wrong architecture; replacing it with "Mock retains t
 model (B-871), so you can assert both the shared spec and the model" fixes the
 pedagogy and points at the right test seam.
 
-### Prof. Mira Castellanos — technical communication and reproducibility
+### Technical Communication Reviewer — technical communication and reproducibility
 
 **Q:** The chapter names dozens of backlog IDs as if they were live trackers. Pick one
 and tell me what a reader would do with it.

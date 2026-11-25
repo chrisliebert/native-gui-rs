@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Headless vs native compositor boundaries, in-process texture download, CSD window frame geometry |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Bisimulation between headless Mock oracles and asynchronous OS rendering pipelines |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Visual capture fidelity, HiDPI subpixel alignment, E2E automated regression oracles |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | AppKit/Win32/GTK4 compositor pipelines, GskRenderer lifecycle, PrintWindow PW_RENDERFULLCONTENT |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Headless vs native compositor boundaries, in-process texture download, CSD window frame geometry |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Bisimulation between headless Mock oracles and asynchronous OS rendering pipelines |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Visual capture fidelity, HiDPI subpixel alignment, E2E automated regression oracles |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | AppKit/Win32/GTK4 compositor pipelines, GskRenderer lifecycle, PrintWindow PW_RENDERFULLCONTENT |
 
 ---
 
@@ -49,8 +49,8 @@ The candidate submits that cross-platform native GUI verification can be conduct
 
 # Part III: Adversarial Cross-Examination & Academic Rebuttal
 
-### 3.1 Prof. Vance (Chair) — The Asymmetric Driver Dispatch
-> **Prof. Vance:** "In B-758 you celebrated delivering GTK4 in-process capture via `GtkWidgetPaintable`, `GskCairoRenderer`, and `GdkTextureDownloader`. Yet looking into your own high-level test harness in `crates/native-gui-mock/src/e2e.rs`, lines 1160–1225 show:
+### 3.1 Systems & OS Runtimes Reviewer (Chair) — The Asymmetric Driver Dispatch
+> **Systems & OS Runtimes Reviewer:** "In B-758 you celebrated delivering GTK4 in-process capture via `GtkWidgetPaintable`, `GskCairoRenderer`, and `GdkTextureDownloader`. Yet looking into your own high-level test harness in `crates/native-gui-mock/src/e2e.rs`, lines 1160–1225 show:
 > ```rust
 > if self.backend_name() == "cocoa" { ... }
 > if self.backend_name() == "win32" { ... }
@@ -60,8 +60,8 @@ The candidate submits that cross-platform native GUI verification can be conduct
 
 **Candidate Rebuttal:** The committee chair is entirely correct. `Driver::screenshot` was written during early E2E prototyping when only Win32 and Cocoa had native capture hooks. When B-758 landed the GTK4 capture methods, `Driver::screenshot` was not updated to route GTK through those hooks. Furthermore, branching by backend name string is an anti-pattern when the `Backend` trait contract itself defines `capture_window_rgba` and `capture_widget_rgba`. We will unify `Driver::screenshot` to route through the shared `Backend` trait methods directly for all native backends, falling back to typed refusal only when the backend returns `UnsupportedWidget`.
 
-### 3.2 Prof. Rostova — Bisimulation with Mock Oracles
-> **Prof. Rostova:** "Your design contract in `cap-026` Section 2 states: *Mock: Reference synthetic test pattern oracle for headless testing*. Yet `MockBackend` does not implement `capture_window_rgba` or `capture_widget_rgba` at all. Why do your Mock unit tests refuse the very methods that define your headless testing story?"
+### 3.2 Concurrency & Formal Invariants Reviewer — Bisimulation with Mock Oracles
+> **Concurrency & Formal Invariants Reviewer:** "Your design contract in `cap-026` Section 2 states: *Mock: Reference synthetic test pattern oracle for headless testing*. Yet `MockBackend` does not implement `capture_window_rgba` or `capture_widget_rgba` at all. Why do your Mock unit tests refuse the very methods that define your headless testing story?"
 
 **Candidate Rebuttal:** `MockBackend` currently relies on `Driver::mock_screenshot` in the E2E module rather than implementing the trait methods on `MockBackend` itself. We will implement `capture_window_rgba` and `capture_widget_rgba` on `MockBackend` to render a deterministic synthetic test pattern matching the widget or window dimensions, ensuring that any caller invoking `ui.backend().capture_*` on Mock receives a valid RGBA buffer without needing the full E2E driver wrapper.
 

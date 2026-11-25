@@ -4,10 +4,10 @@
 **Dissertation:** *Uniformity Across Native Affordances: Formal Operational Semantics for Portable GUI Runtimes with Host-Mediated Event Dispatch*  
 **Date:** 2026-10-07  
 **Examination Board:**
-- Prof. Alistair Finch (Chair, University of Edinburgh) — Distributed Systems & Concurrency Invariants
-- Dr. Beatrice Vane (External Examiner, ETH Zürich) — Formal Semantics & Interactive State Machines
-- Prof. Marcus Lindqvist (Internal Examiner, KTH Royal Institute of Technology) — Native Operating System Subsystems & Platform Interop
-- Dr. Siobhan O'Connor (Defense Secretary, Trinity College Dublin) — Type Systems & API Usability
+- Distributed Systems & Concurrency Reviewer (Lead Reviewer) — Distributed Systems & Concurrency Invariants
+- Formal Semantics & State Machines Reviewer (Formal Semantics Reviewer) — Formal Semantics & Interactive State Machines
+- Native OS & Platform Interop Reviewer (Native OS & Platform Interop Reviewer) — Native Operating System Subsystems & Platform Interop
+- Type Systems & API Usability Reviewer (Type Systems & API Usability Reviewer) — Type Systems & API Usability
 
 ---
 
@@ -21,9 +21,9 @@ While the project has formalized Phase 1 bounded drag session vocabulary on the 
 
 ## 2. Committee Cross-Examination
 
-### Round 1: Dr. Beatrice Vane — The Drag Lifecycle State Machine and Terminal Ordering
+### Round 1: Formal Semantics & State Machines Reviewer — The Drag Lifecycle State Machine and Terminal Ordering
 
-**Dr. Vane:**  
+**Formal Semantics & State Machines Reviewer:**
 "In CAP-009 Section 3, the candidate specifies an ordered lifecycle for interactive drag sessions:
 $$\text{Enter} \longrightarrow \text{Updated}^* \longrightarrow (\text{Drop} \mid \text{Leave} \mid \text{Cancel})$$
 On paper, this appears to be a deterministic finite automaton. However, host window systems do not execute in an idealized single-threaded realm. Specifically:
@@ -37,13 +37,13 @@ On paper, this appears to be a deterministic finite automaton. However, host win
 2. Even if AppKit's tracking loop drops an intermediate `draggingExited:` callback during an abrupt window deactivation or task switch, the shared `Ui` event pump detects session cancellation upon the next queue drain: if focus transitions or the window becomes inactive before a drop commits, any pending target session is synthesized into an explicit `UiEvent::DragExited`.
 3. An application state machine can never witness an orphan entry state without a corresponding terminal event, because the drop session transition is closed by construction in both normal completion and abrupt host interruption."
 
-**Evaluation:** Satisfactory. Dr. Vane confirmed that synthetic terminal emission upon focus loss resolves the window boundary race condition.
+**Evaluation:** Satisfactory. Formal Semantics & State Machines Reviewer confirmed that synthetic terminal emission upon focus loss resolves the window boundary race condition.
 
 ---
 
-### Round 2: Prof. Marcus Lindqvist — OLE vs AppKit Pasteboard Mediation and Synchronous Scraping Hazards
+### Round 2: Native OS & Platform Interop Reviewer — OLE vs AppKit Pasteboard Mediation and Synchronous Scraping Hazards
 
-**Prof. Lindqvist:**  
+**Native OS & Platform Interop Reviewer:**
 "Host platforms differ radically in how dragged payload bytes are exposed to potential drop targets.
 - In Win32 OLE, `IDropTarget::DragEnter` receives an `IDataObject*`. Calling `IDataObject::GetData` during hover can cause severe UI freezes if the source application must synthesize heavy data synchronously across IPC channels.
 - In AppKit, `[sender draggingPasteboard]` allows inspecting available `NSPasteboardType` identifiers without reading the payload bytes.
@@ -57,13 +57,13 @@ How does Native GUI reconcile these differing host contracts into a uniform, non
 2. **Phase 2 (Payload Retrieval on Commit):** Actual payload bytes (`Vec<u8>` or parsed text) are only fetched once the user releases the mouse and a drop is accepted. If a source data synthesis fails or times out, the backend returns `DropEffect::None` and aborts the transfer cleanly without wedging the target window loop.
 3. This guarantees $O(1)$ hover latency across all platforms, preventing drag-livelock caused by eager multi-megabyte payload decoding."
 
-**Evaluation:** Commended. Prof. Lindqvist noted that separating MIME negotiation from payload materialization is an essential defensive design for native desktop environments.
+**Evaluation:** Commended. Native OS & Platform Interop Reviewer noted that separating MIME negotiation from payload materialization is an essential defensive design for native desktop environments.
 
 ---
 
-### Round 3: Prof. Alistair Finch — Re-entrant Modal Loops and Nested Event Pumps
+### Round 3: Distributed Systems & Concurrency Reviewer — Re-entrant Modal Loops and Nested Event Pumps
 
-**Prof. Finch:**  
+**Distributed Systems & Concurrency Reviewer:**
 "Consider a drag-and-drop scenario where a dropped item triggers a confirmation modal dialog (e.g., 'Do you want to overwrite this existing file?').
 Under Native GUI's re-entrant modal loop design (analyzed in Session 2026-10-07b), the application spins an inner modal pump while handling the drop event:
 1. If the host platform's drag session has not formally acknowledged completion to the OS pasteboard service, does spinning a modal loop cause the host drag manager to deadlock waiting for the target's drop outcome?

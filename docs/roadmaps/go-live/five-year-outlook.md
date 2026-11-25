@@ -162,5 +162,5 @@ Cocoa controls with deterministic Mock testing.
 - [`five-year-concurrent-execution-plan.md`](../five-year-concurrent-execution-plan.md) — concurrent workstreams and capacity gating.
 - [`advanced-controls-five-year-plan.md`](../advanced-controls-five-year-plan.md) — `PropertyGrid`, `StyledText`, and `WebView` entry/kill criteria.
 - [`wysiwyg-builder-five-year-plan.md`](../wysiwyg-builder-five-year-plan.md) — builder ingestion pipeline and quality bar.
-- [`prd.md`](../../../prd.md) — product requirements and adoption goals.
+- [`docs/prds/prd-core.md`](../../prds/prd-core.md) — product requirements and adoption goals.
 - [`risk-assessment.md`](risk-assessment.md) — launch risks, bus-factor mitigations, and rollback criteria.

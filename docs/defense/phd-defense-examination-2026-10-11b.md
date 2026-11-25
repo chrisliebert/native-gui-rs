@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Alistair Vance, Prof. Elena Rostova, Prof. Eleanor Richter, Prof. Kenji Tanaka, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. David Okonkwo, Prof. Mariana Silva, Prof. Lena Voronova, Prof. Amara Diallo) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
 
 ---
 
@@ -16,10 +16,10 @@
 - **Dissertation Title:** *Native Control Presentation Fidelity, macOS Calendar Temporal Representation, and Cross-Platform Gallery Verification Discipline*
 - **Examination Date:** 2026-10-11 (Dev-Cycle Iteration 1 Examination)
 - **Review Board Persona Panel:**
-  - **Prof. Alistair Vance, Ph.D.** (Chair, Systems Architecture & OS Runtimes)
-  - **Prof. Elena Rostova, Ph.D.** (Formal Methods, Concurrent Systems & Bisimulation)
-  - **Prof. Marcus Thorne, Ph.D.** (Human-Computer Interaction, Typography & Accessibility)
-  - **Dr. Sarah Chen, Ph.D., PE** (Distinguished Native Platform Architect & System Purity)
+  - **Systems & OS Runtimes Reviewer** (Chair, Systems Architecture & OS Runtimes)
+  - **Concurrency & Formal Invariants Reviewer** (Formal Methods, Concurrent Systems & Bisimulation)
+  - **HCI & Typography Reviewer** (Human-Computer Interaction, Typography & Accessibility)
+  - **Native Platform Specialist** (Distinguished Native Platform Architect & System Purity)
 
 ---
 
@@ -48,7 +48,7 @@ Empirical evidence collected during Phase 0 baseline verification on Apple Silic
 ## 3. Adversarial Cross-Examination & Academic Rebuttal
 
 ### Inquiry 1: Temporal Presentation Bisimulation & AppKit Element Masking
-*Prof. Marcus Thorne (Human-Computer Interaction & Typography):*
+*HCI & Typography Reviewer (Human-Computer Interaction & Typography):*
 "In item `B-1124`, you corrected `WidgetKind::Calendar` on macOS, which had been rendering an analog clock face instead of a date picker. AppKit's `NSDatePicker` conflates date and time controls under a single class through `NSDatePickerElementFlags`. How does your backend guarantee that a client requesting a `Calendar` receives a platform-authentic date picker across all supported macOS versions without temporal leakage (e.g. time input spinners or clock hands)?"
 
 *Defense & Empirical Evidence:*
@@ -66,7 +66,7 @@ By restricting the element mask strictly to `NSDatePickerElementFlagYearMonthDay
 ---
 
 ### Inquiry 2: Workspace URL Dispatch vs Bounded Event Pump Serialization
-*Prof. Alistair Vance (Systems Architecture & OS Runtimes):*
+*Systems & OS Runtimes Reviewer (Systems Architecture & OS Runtimes):*
 "In `B-1125`, clicking a `LinkLabel` on macOS previously emitted `UiEvent::LinkActivated` but failed to open the link in the user's default browser. In delegating link launching to `NSWorkspace.openURL:`, how does Native GUI prevent OS-level browser launch latency or modal security dialogs from blocking the thread-affine UI event pump?"
 
 *Defense & Empirical Evidence:*
@@ -88,7 +88,7 @@ This isolates the OS side-effect while validating both the AppKit activation pat
 ---
 
 ### Inquiry 3: Stale Visual Evidence vs Verification Rigor (RBE-004)
-*Dr. Sarah Chen (Platform Architect & Engineering Rigor):*
+*Native Platform Specialist (Platform Architect & Engineering Rigor):*
 "In your backlog, row `B-1128` notes that `docs/screenshots/macos/widgets/gui_widget_calendar.png` still displays the analog clock face, despite `B-1124` having landed and passed all tests. Under your Claim-Evidence Ledger Principle (RBE-004), how do you reconcile shipping verified code with stale gallery evidence, and why was this capture not updated synchronously with the bug fix?"
 
 *Defense & Empirical Evidence:*
@@ -101,7 +101,7 @@ This discrepancy exemplifies the vital distinction between **code verification**
 ---
 
 ### Inquiry 4: Homomorphic Calendar Domain Modeling
-*Prof. Elena Rostova (Formal Methods & Bisimulation):*
+*Concurrency & Formal Invariants Reviewer (Formal Methods & Bisimulation):*
 "A calendar widget is fundamentally an interactive projection of a Gregorian date coordinate space:
 $$\mathcal{D} = \mathbb{Y} \times \mathbb{M} \times \mathbb{D}$$
 How does Native GUI establish a homomorphic mapping across disparate platform controls — Win32 `SysMonthCal32`, GTK4 `GtkCalendar`, and Cocoa `NSDatePicker` — given their divergent date representation structures (`SYSTEMTIME`, `GDateTime`, and `NSDate`)?"

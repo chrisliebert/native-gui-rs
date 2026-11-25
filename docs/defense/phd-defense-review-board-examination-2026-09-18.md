@@ -1,11 +1,11 @@
 # Doctoral Review Board Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Native GUI — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
 
-**Candidate:** Chris Liebert
+**Subject:** The `Native GUI` Core Architecture Working Group
 **Date of Examination:** September 18, 2026
 **Institution:** Department of Computer Science, Systems Programming Division
 **Degree Sought:** Doctor of Philosophy in Computer Science
@@ -17,17 +17,17 @@
 
 | Role | Name | Specialization |
 |---|---|---|
-| **Committee Chair** | Prof. Eleanor Richter | Programming Language Design & Type Systems |
-| **External Examiner** | Prof. Kenji Tanaka | Operating Systems & Platform Abstraction |
-| **Examiner** | Prof. Mariana Silva | Human–Computer Interaction & Accessibility |
-| **Examiner** | Prof. David Okonkwo | Software Verification & Formal Methods |
-| **Examiner** | Prof. Lena Voronova | Concurrent Systems & Asynchronous Architecture |
+| **Committee Chair** | Type Systems & Architecture Reviewer | Programming Language Design & Type Systems |
+| **External Examiner** | Platform Abstraction & QA Reviewer | Operating Systems & Platform Abstraction |
+| **Examiner** | Accessibility & HCI Reviewer | Human–Computer Interaction & Accessibility |
+| **Examiner** | Verification & Empirical Systems Reviewer | Software Verification & Formal Methods |
+| **Examiner** | Concurrency & Async Systems Reviewer | Concurrent Systems & Asynchronous Architecture |
 
 ---
 
 ## I. Procedural Note
 
-> *Prof. Richter (Chair):* This examination convenes on the same day as the confirmation defense, after the committee has rendered its PASS (CONFIRMED) verdict at 4.44/5.00. The purpose of this session is not to re-litigate the verdict but to perform the critical-remediation pass that a doctoral review board owes the candidate: to identify the residual gaps that stand between a confirmed pass and a defensible, release-ready body of work, and to file each gap as a concrete, verifiable backlog item.
+> *Type Systems & Architecture Reviewer (Chair):* This examination convenes on the same day as the confirmation defense, after the committee has rendered its PASS (CONFIRMED) verdict at 4.44/5.00. The purpose of this session is not to re-litigate the verdict but to perform the critical-remediation pass that a doctoral review board owes the candidate: to identify the residual gaps that stand between a confirmed pass and a defensible, release-ready body of work, and to file each gap as a concrete, verifiable backlog item.
 >
 > The candidate's current submission comprises 36,289 lines of Rust across 29 source files, 220 core tests, 26 functional integration tests, 357 example-embedded tests across 114 example targets, 30 widget primitives, an 80-method `Backend` trait, 44 `UiEvent` variants, Criterion benchmark evidence, a cross-framework comparison, and a 244.5-page technical book. The backlog now tracks 431 items, of which 229 are resolved, 14 are claimed, and 188 remain open.
 >
@@ -57,13 +57,13 @@ The remaining five independent-review items (B-427, B-429–B-432) and the two m
 
 ---
 
-## III. Round 1 — Safety Evidence (Prof. Okonkwo, Prof. Voronova)
+## III. Round 1 — Safety Evidence (Verification & Empirical Systems Reviewer, Concurrency & Async Systems Reviewer)
 
-### Prof. Okonkwo (Software Verification & Formal Methods)
+### Verification & Empirical Systems Reviewer (Software Verification & Formal Methods)
 
 **Q1.1: On the absence of Miri and sanitizer evidence.**
 
-> *Prof. Okonkwo:* The confirmation defense's Mandatory Revision 2 required Miri on the core library, AddressSanitizer on the Win32 and GTK backends, and UndefinedBehaviorSanitizer on the GTK backend. The only related backlog item is B-335, which is scoped to "run Miri on the Mock backend test suite and explore ASAN/TSAN integration" at P2. That is not the same as the revision. How do you account for this gap?
+> *Verification & Empirical Systems Reviewer:* The confirmation defense's Mandatory Revision 2 required Miri on the core library, AddressSanitizer on the Win32 and GTK backends, and UndefinedBehaviorSanitizer on the GTK backend. The only related backlog item is B-335, which is scoped to "run Miri on the Mock backend test suite and explore ASAN/TSAN integration" at P2. That is not the same as the revision. How do you account for this gap?
 
 **Assessment:**
 
@@ -77,11 +77,11 @@ The safety profile is strong by inspection — 0 unsafe in core, 510 total (366 
 
 ---
 
-### Prof. Voronova (Concurrent Systems & Asynchronous Architecture)
+### Concurrency & Async Systems Reviewer (Concurrent Systems & Asynchronous Architecture)
 
 **Q1.2: On the `UiProxy` path and ThreadSanitizer coverage.**
 
-> *Prof. Voronova:* The `UiProxy` design (bounded MPSC channel, platform wake hook, `TaskCommand` vocabulary, cooperative cancellation via `TaskToken`) is stable and well-reasoned. But it is a concurrent data path with a platform wake hook and a bounded queue. Has it ever been run under ThreadSanitizer?
+> *Concurrency & Async Systems Reviewer:* The `UiProxy` design (bounded MPSC channel, platform wake hook, `TaskCommand` vocabulary, cooperative cancellation via `TaskToken`) is stable and well-reasoned. But it is a concurrent data path with a platform wake hook and a bounded queue. Has it ever been run under ThreadSanitizer?
 
 **Assessment:**
 
@@ -93,13 +93,13 @@ No. The `UiProxy` path is the one part of the library that is genuinely concurre
 
 ---
 
-## IV. Round 2 — Platform Parity (Prof. Tanaka, Prof. Silva)
+## IV. Round 2 — Platform Parity (Platform Abstraction & QA Reviewer, Accessibility & HCI Reviewer)
 
-### Prof. Tanaka (External Examiner — Operating Systems & Platform Abstraction)
+### Platform Abstraction & QA Reviewer (External Examiner — Operating Systems & Platform Abstraction)
 
 **Q2.1: On the Cocoa backend's L0-only CI status.**
 
-> *Prof. Tanaka:* The `objc2` migration is a genuine safety improvement — the Cocoa backend's unsafe surface dropped 73% and `MainThreadMarker` now enforces main-thread AppKit calls at compile time. But the Cocoa backend remains at L0 (compile-only) in CI. B-336 tracks "Cocoa backend CI parity" and B-443 tracks "unblock B-150 on real macOS hardware," but neither is a headless-test-infrastructure item. How does the Cocoa backend reach L2?
+> *Platform Abstraction & QA Reviewer:* The `objc2` migration is a genuine safety improvement — the Cocoa backend's unsafe surface dropped 73% and `MainThreadMarker` now enforces main-thread AppKit calls at compile time. But the Cocoa backend remains at L0 (compile-only) in CI. B-336 tracks "Cocoa backend CI parity" and B-443 tracks "unblock B-150 on real macOS hardware," but neither is a headless-test-infrastructure item. How does the Cocoa backend reach L2?
 
 **Assessment:**
 
@@ -113,11 +113,11 @@ The GTK backend reached L2 by adding 16 unit tests that instantiate a GTK applic
 
 ---
 
-### Prof. Silva (Human–Computer Interaction & Accessibility)
+### Accessibility & HCI Reviewer (Human–Computer Interaction & Accessibility)
 
 **Q2.2: On the i18n system's edge-case coverage.**
 
-> *Prof. Silva:* The CLDR-lite implementation covers the major plural-rule categories — Arabic (6 categories), French (zero-as-singular), East Asian (no distinction), and the default one/other. The 12 i18n tests verify the major rule categories. But they do not test edge cases like Arabic ordinal plurals, French decimal handling, or locale-specific collation. Is the i18n system's coverage sufficient for the language families it claims?
+> *Accessibility & HCI Reviewer:* The CLDR-lite implementation covers the major plural-rule categories — Arabic (6 categories), French (zero-as-singular), East Asian (no distinction), and the default one/other. The 12 i18n tests verify the major rule categories. But they do not test edge cases like Arabic ordinal plurals, French decimal handling, or locale-specific collation. Is the i18n system's coverage sufficient for the language families it claims?
 
 **Assessment:**
 
@@ -131,13 +131,13 @@ This is a bounded, well-defined addition to the existing i18n test suite. It doe
 
 ---
 
-## V. Round 3 — Governance & Release Readiness (Prof. Richter, Prof. Okonkwo)
+## V. Round 3 — Governance & Release Readiness (Type Systems & Architecture Reviewer, Verification & Empirical Systems Reviewer)
 
-### Prof. Richter (Chair — Programming Languages & Type Systems)
+### Type Systems & Architecture Reviewer (Chair — Programming Languages & Type Systems)
 
 **Q3.1: On the claim-to-evidence ledger.**
 
-> *Prof. Richter:* The independent board's central recommendation was that "every public claim should carry its evidence level, and every evidence artifact should be reproducible by an external maintainer." B-427 tracks the audit of public-facing claims. But an audit is a one-time pass. What prevents the next release edit from reintroducing an overclaim?
+> *Type Systems & Architecture Reviewer:* The independent board's central recommendation was that "every public claim should carry its evidence level, and every evidence artifact should be reproducible by an external maintainer." B-427 tracks the audit of public-facing claims. But an audit is a one-time pass. What prevents the next release edit from reintroducing an overclaim?
 
 **Assessment:**
 
@@ -149,11 +149,11 @@ B-427 is the right first step — a one-time audit that downgrades or qualifies 
 
 ---
 
-### Prof. Okonkwo (Software Verification & Formal Methods)
+### Verification & Empirical Systems Reviewer (Software Verification & Formal Methods)
 
 **Q3.2: On the visual-regression and assistive-technology gaps.**
 
-> *Prof. Okonkwo:* Two of the confirmation defense's gaps are already tracked: visual regression diffing (B-329, B-429) and assistive-technology runtime verification (B-332, B-333, B-430). Do you consider those adequately scoped?
+> *Verification & Empirical Systems Reviewer:* Two of the confirmation defense's gaps are already tracked: visual regression diffing (B-329, B-429) and assistive-technology runtime verification (B-332, B-333, B-430). Do you consider those adequately scoped?
 
 **Assessment:**
 
@@ -225,4 +225,4 @@ The board's central recommendation, carried forward from the independent review 
 
 *Signed by the examination committee, September 18, 2026.*
 
-*Prof. Eleanor Richter (Chair) · Prof. Kenji Tanaka · Prof. Mariana Silva · Prof. David Okonkwo · Prof. Lena Voronova*
+*Type Systems & Architecture Reviewer (Chair) · Platform Abstraction & QA Reviewer · Accessibility & HCI Reviewer · Verification & Empirical Systems Reviewer · Concurrency & Async Systems Reviewer*

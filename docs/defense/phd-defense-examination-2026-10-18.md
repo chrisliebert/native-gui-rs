@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -27,11 +27,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | Event-pump timing divergence, OS message loop preemption, process teardown bounds, and high-frequency UI thread starvation |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Native}}$, affine ownership graph invariants, topological cycle-check complexity, and rollback semantics |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Display work-area grab strip clamping, titlebar accessibility geometry, contrast ratios under dynamic themes, and keyboard navigation |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & Systems Engineer | Subtree teardown complexity ($O(N)$ vs $O(N^2)$), memory layout solver allocations, zero-copy keyed row diffing, and ABI boundaries |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Benchmark Methodology | Empirical benchmark pre-registration, A/A baseline variance, competitor adapter fidelity, and photon-to-frame observation calibration |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | Event-pump timing divergence, OS message loop preemption, process teardown bounds, and high-frequency UI thread starvation |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Native}}$, affine ownership graph invariants, topological cycle-check complexity, and rollback semantics |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Display work-area grab strip clamping, titlebar accessibility geometry, contrast ratios under dynamic themes, and keyboard navigation |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & Systems Engineer | Subtree teardown complexity ($O(N)$ vs $O(N^2)$), memory layout solver allocations, zero-copy keyed row diffing, and ABI boundaries |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Benchmark Methodology | Empirical benchmark pre-registration, A/A baseline variance, competitor adapter fidelity, and photon-to-frame observation calibration |
 
 ---
 
@@ -111,28 +111,28 @@ The board examined the empirical status of the repository following Wave 65 clos
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: Benchmark Pre-Registration and Empirical Falsifiability
-**Prof. Kenji Tanaka:**  
+**Platform Abstraction & QA Reviewer:**
 *"In Chapter 24 and the BENCH-001/1.1.0 pre-registration specification, you state that comparative claims against Tauri, iced, egui, and Slint are guarded by an A/A statistical validation protocol and a Minimum Detectable Effect (MDE) threshold. However, benchmark runners on shared CI virtualization exhibit notorious scheduling jitter. How does your harness differentiate between true algorithmic performance superiority and virtualization noise?"*
 
 **Candidate Working Group Rebuttal:**  
 *"The candidate working group rejects uncalibrated single-run benchmarks as marketing heuristics. Under BENCH-001/1.1.0 and the `check_trend` analysis engine (`B-1237`), every benchmark run requires an antecedent A/A calibration pass consisting of 30 paired measurement blocks executed across identical configurations. The harness computes the pooled standard deviation and establishes the empirical MDE: if the noise floor exceeds 3.5%, the run is flagged as statistically inconclusive and no comparative ranking is generated. Furthermore, cross-OS comparisons are strictly forbidden by type-level metadata (`not-comparable`), and all task adapters run the identical business logic kernel through native OS observers rather than synthetic in-memory mocks."*
 
 ### Interrogation 2: Layout Solver Memory Footprint and Real-Time Frame Deadlines
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 *"Your owned layout engine replaced Taffy with a pure-Rust, zero-dependency flexbox solver. Yet the profiling evidence cited in PERF-011 reveals that `LayoutTree::solve_node_depth` allocates 8.09 megabytes across 25 separate allocations during a 10,000-node pass due to redundant `Style` cloning. On resource-constrained embedded or WASM runtimes, how can you claim zero-cost abstraction when a single reflow triggers GC pressure or heap fragmentation?"*
 
 **Candidate Working Group Rebuttal:**  
-*"Dr. Chen's critique highlights the exact boundary between architectural soundness and implementation maturity. The allocation cited in PERF-011 does not originate from the flexbox layout algorithm itself, but from defensive clones of `crate::layout::Style` during hypothetical child sizing. Because `Style` is strictly immutable during the layout solve pass, `solve_node_depth` can borrow `&Style` directly from the retained `LayoutNode` arena. Under work order B-1243, child references are traversed via copied index slices, eliminating all intermediate heap allocations and reducing per-frame allocations from 8.09 MB to zero in steady state."*
+*"Native Platform Specialist's critique highlights the exact boundary between architectural soundness and implementation maturity. The allocation cited in PERF-011 does not originate from the flexbox layout algorithm itself, but from defensive clones of `crate::layout::Style` during hypothetical child sizing. Because `Style` is strictly immutable during the layout solve pass, `solve_node_depth` can borrow `&Style` directly from the retained `LayoutNode` arena. Under work order B-1243, child references are traversed via copied index slices, eliminating all intermediate heap allocations and reducing per-frame allocations from 8.09 MB to zero in steady state."*
 
 ### Interrogation 3: Parent Invariants and Rollback Safety under Backend Refusal
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 *"In BUG-001 and your recent modifications to `Ui::create_with_spec`, you encountered a state desynchronization where a backend's refusal to attach a child left orphan nodes in the retained index. How does your ownership model prove that a failed mutation is transactional, and why was the validation not conducted before backend allocation?"*
 
 **Candidate Working Group Rebuttal:**  
 *"Under the two-phase commit protocol enforced in `Ui::create_with_spec`, parent existence is now validated prior to any backend allocation (`if !self.widgets.contains_key(&parent) { return Err(WidgetNotFound); }`). If the native backend subsequently refuses the `add_child` call (for instance, due to toolkit container restrictions in GTK or AppKit), `Ui::discard_failed_create` immediately rolls back the widget identifier, drops the associated `LayoutNode`, and aborts prior to indexing. The adjacency graph invariant $\forall (p, c) \in \text{Edges}, p \in \text{Widgets} \land c \in \text{Widgets}$ is strictly preserved."*
 
 ### Interrogation 4: Titlebar Grab Accessibility and Multi-Display Coordinate Invariance
-**Prof. Marcus Thorne:**  
+**HCI & Typography Reviewer:**
 *"Your titlebar clamping algorithm in `window_state.rs` previously asserted that 50% of the titlebar must be visible. On a high-DPI 4K display, a narrow 60-pixel tool palette could have satisfied this with a mere 30-pixel grab strip, rendering the window virtually unmovable by users with motor impairments. What is the formal geometric floor for window accessibility?"*
 
 **Candidate Working Group Rebuttal:**  
@@ -155,9 +155,9 @@ The committee confirms that no new architectural vulnerabilities were discovered
 
 ---
 *Signed by the Examination Board on October 18, 2026:*  
-- **Prof. Eleanor Richter, Ph.D.** (Committee Chair)  
-- **Prof. Elena Rostova, Ph.D.**  
-- **Prof. Marcus Thorne, Ph.D.**  
-- **Dr. Sarah Chen, Ph.D., PE**  
-- **Prof. Kenji Tanaka, Ph.D.**
+- **Type Systems & Architecture Reviewer** (Committee Chair)
+- **Concurrency & Formal Invariants Reviewer**
+- **HCI & Typography Reviewer**
+- **Native Platform Specialist**
+- **Platform Abstraction & QA Reviewer**
 

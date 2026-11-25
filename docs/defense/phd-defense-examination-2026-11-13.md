@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Interactive State Consistency, Non-Destructive Mutation Algebras, and Universal Terminal-Native Parity in Retained Graphical Systems*
 
@@ -21,10 +21,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Event-loop dispatch invariants, `Ui::pre_dispatch` event-driven text synchronization, GTK secondary window layout collapse |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Non-destructive mutation algebras, two-phase rename journals with rollback ledgers, calculator absorbing error automata |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Accessibility & Ergonomics | Burst typing race condition prevention, dirty-state discard guards, currency format parsing resilience |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Terminal-Native dualism, TUI alternate screen RAII lifecycle under signals/panics, cross-platform E2E verification |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Event-loop dispatch invariants, `Ui::pre_dispatch` event-driven text synchronization, GTK secondary window layout collapse |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Non-destructive mutation algebras, two-phase rename journals with rollback ledgers, calculator absorbing error automata |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Accessibility & Ergonomics | Burst typing race condition prevention, dirty-state discard guards, currency format parsing resilience |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Terminal-Native dualism, TUI alternate screen RAII lifecycle under signals/panics, cross-platform E2E verification |
 
 ---
 
@@ -122,7 +122,7 @@ flowchart TD
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: Pre-Dispatch Invariance & Event-Loop Coupling
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 "In B-1453, you discovered that multiple example applications—including HTTP Inspector and Job Runner—completely failed to register user-typed input because their custom event loops bypassed `Ui::pre_dispatch`. If a developer can bypass `pre_dispatch` simply by constructing their own loop using low-level primitives, your architectural claims of deterministic observational bisimulation are completely vacuous. How does the core library guarantee that `pre_dispatch` cannot be omitted?"
 
 **Candidate Working Group Rebuttal:**  
@@ -136,7 +136,7 @@ Any event extracted from the `Ui` instance has already passed through `pre_dispa
 ---
 
 ### Interrogation 2: Transactional Filesystem Rollback Soundness
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In B-1477 and the batch renamer implementation, you claim transactional filesystem rollback. However, real-world filesystems are not ACID relational databases. If a process experiences an unhandled panic, sudden power loss, or a permission failure midway through renaming fifty files across a network-mounted volume, how can your two-phase journal guarantee that files are not permanently trapped in the staging scratch directory?"
 
 **Candidate Working Group Rebuttal:**  
@@ -148,7 +148,7 @@ This is validated empirically by `interrupted_journal_rollback_is_explicit_and_r
 ---
 
 ### Interrogation 3: Absorbing Automata and Human Typing Velocity Hazards
-**Prof. Marcus Thorne:**  
+**HCI & Typography Reviewer:**
 "In B-1465, rapid typing in the Todo Board caused titles to split across multiple items, and in B-1463, typing digits after a calculator division by zero created Frankenstein strings like `'Erro8'`. These defects reveal a recurring blind spot in your architecture: assuming that human interaction occurs in neatly spaced, discrete intervals. How does your event model handle high-frequency, burst input from keyboards and IME handlers?"
 
 **Candidate Working Group Rebuttal:**  
@@ -160,11 +160,11 @@ This ensures that typing velocity never corrupts the underlying state semantics.
 ---
 
 ### Interrogation 4: Terminal Lifecycle and Abnormal Process Termination
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "Wave 178 delivered the `native-gui-tui` live terminal backend, which switches standard output into raw non-canonical mode and swaps to the alternate screen buffer (`\x1b[?1049h`). You wrap this with `TerminalModeGuard` implementing `Drop`. But in systems engineering, `Drop` is never guaranteed to run: if a user issues `SIGINT` (Ctrl+C) while the loop is blocked on an external worker, or if code panics with `panic = abort`, the process terminates immediately without stack unwinding. The user is left with a locked, non-echoing terminal. Why is there no signal trap or emergency terminal restoration hook?"
 
 **Candidate Working Group Rebuttal:**  
-"Dr. Chen’s critique identifies an authentic operational boundary in `native-gui-tui`. While `TerminalKey::Ctrl('c')` is intercepted within `read_key` and translated to `UiEvent::WindowClosed` during interactive loop execution (lines 533–541 of `lib.rs`), external signals delivered directly to the process (e.g. `kill -2 $PID` or `SIGINT` during blocking child-process execution) bypass standard input reading.  
+"Native Platform Specialist's critique identifies an authentic operational boundary in `native-gui-tui`. While `TerminalKey::Ctrl('c')` is intercepted within `read_key` and translated to `UiEvent::WindowClosed` during interactive loop execution (lines 533–541 of `lib.rs`), external signals delivered directly to the process (e.g. `kill -2 $PID` or `SIGINT` during blocking child-process execution) bypass standard input reading.
 To harden this boundary against abnormal exits, we accept this finding and file **`B-1480`**: installing a process-level panic hook (`std::panic::set_hook`) and signal handler (`ctrlc` / `signal-hook`) in `tui_runner` to guarantee that `leave_alternate_screen` and `stty -raw echo` / `SetConsoleMode` execute even under abnormal process termination."
 
 ---

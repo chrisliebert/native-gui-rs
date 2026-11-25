@@ -9,11 +9,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen) appearing in this document and throughout the `docs/defense/` archive are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the `docs/defense/` archive are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the `phd-review` skill) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the `technical-review` skill) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
 
 ---
 
@@ -21,10 +21,10 @@
 
 | Persona & Role | Affiliation / Specialization | Audit Focus |
 |---|---|---|
-| **Prof. Eleanor Richter, Ph.D. (Chair)** | Systems Architecture & OS Runtimes | Message pumps, native event loops, process isolation, transactional filesystem bounds |
-| **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Automata transduction, observational bisimulation, state transition determinism, journal rollbacks |
-| **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Platform Affordances | Desktop UX ergonomics, non-modal status visibility, navigation affordances, table header retention |
-| **Dr. Sarah Chen, Ph.D., PE** | Industry Native Platform Architect | AppKit/Win32/GTK widget lifecycle, batch I/O scaling, cross-platform file dialog boundaries |
+| **Type Systems & Architecture Reviewer (Chair)** | Systems Architecture & OS Runtimes | Message pumps, native event loops, process isolation, transactional filesystem bounds |
+| **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Automata transduction, observational bisimulation, state transition determinism, journal rollbacks |
+| **HCI & Typography Reviewer** | Human-Computer Interaction & Platform Affordances | Desktop UX ergonomics, non-modal status visibility, navigation affordances, table header retention |
+| **Native Platform Specialist** | Industry Native Platform Architect | AppKit/Win32/GTK widget lifecycle, batch I/O scaling, cross-platform file dialog boundaries |
 
 ---
 
@@ -41,9 +41,9 @@ The candidate presents a comprehensive architectural defense of the showcase app
 
 ## 2. Adversarial Cross-Examination
 
-### Systems Architecture & Transactional Safety (Prof. Eleanor Richter)
+### Systems Architecture & Transactional Safety (Type Systems & Architecture Reviewer)
 
-> **Prof. Richter:** "In your batch renamer implementation (`common/batch_renamer/guarded.rs`), you execute file renames across user-supplied patterns. A classic hazard in desktop batch renamers is cycle permutation (e.g., $A \to B$ and $B \to A$) and case-only renames on case-insensitive filesystems. How does your preflight algorithm guarantee that no file data is overwritten before the entire permutation is verified?"
+> **Type Systems & Architecture Reviewer:** "In your batch renamer implementation (`common/batch_renamer/guarded.rs`), you execute file renames across user-supplied patterns. A classic hazard in desktop batch renamers is cycle permutation (e.g., $A \to B$ and $B \to A$) and case-only renames on case-insensitive filesystems. How does your preflight algorithm guarantee that no file data is overwritten before the entire permutation is verified?"
 
 **Candidate:**  
 "The execution algorithm is divided into two discrete phases: pure functional preflight evaluation and journaled disk transduction.
@@ -57,9 +57,9 @@ Each step appends to an append-only in-memory `RenameJournal`. If an unexpected 
 
 ---
 
-### Formal Methods & State Transduction (Prof. Elena Rostova)
+### Formal Methods & State Transduction (Concurrency & Formal Invariants Reviewer)
 
-> **Prof. Rostova:** "In commit `779ab8e1`, you addressed a failure where `log_viewer_tour_covers_every_action` failed because new controls (`Start`, `Older`, `Newer`, `Tail`) were added to the window without corresponding tour transitions. Formally, what bisimulation relation exists between your showcase tour automaton and the underlying interactive application?"
+> **Concurrency & Formal Invariants Reviewer:** "In commit `779ab8e1`, you addressed a failure where `log_viewer_tour_covers_every_action` failed because new controls (`Start`, `Older`, `Newer`, `Tail`) were added to the window without corresponding tour transitions. Formally, what bisimulation relation exists between your showcase tour automaton and the underlying interactive application?"
 
 **Candidate:**  
 "We define the interactive application as a labeled transition system $M_A = (S_A, Act, \to_A, s_{0,A})$ and the showcase tour as $M_T = (S_T, Act_T, \to_T, s_{0,T})$.
@@ -70,9 +70,9 @@ When the window controls were expanded with paging buttons, $Act_T$ became a str
 
 ---
 
-### HCI, Typography & Ergonomics (Prof. Marcus Thorne)
+### HCI, Typography & Ergonomics (HCI & Typography Reviewer)
 
-> **Prof. Thorne:** "When paging large datasets in CSV Workbench and Data Grid, users frequently encounter disorientation if headers disappear or column alignments shift. What visual invariant protects tabular legibility?"
+> **HCI & Typography Reviewer:** "When paging large datasets in CSV Workbench and Data Grid, users frequently encounter disorientation if headers disappear or column alignments shift. What visual invariant protects tabular legibility?"
 
 **Candidate:**  
 "We enforce the **Header Conservation Invariant**:
@@ -82,9 +82,9 @@ The column headers are decoupled from the paging cursor $\operatorname{Offset}(k
 
 ---
 
-### Industry Native Platform Implementation (Dr. Sarah Chen)
+### Industry Native Platform Implementation (Native Platform Specialist)
 
-> **Dr. Chen:** "Your test suite recently added `suite_utility_e2e` with 169 distinct scenario assertions. How do you prevent test flakiness on resource-constrained platforms, such as ARM64 Linux or virtualized CI runners without physical displays?"
+> **Native Platform Specialist:** "Your test suite recently added `suite_utility_e2e` with 169 distinct scenario assertions. How do you prevent test flakiness on resource-constrained platforms, such as ARM64 Linux or virtualized CI runners without physical displays?"
 
 **Candidate:**  
 "The entire E2E test harness (`native_gui_mock::e2e`) runs against the pure in-memory `MockBackend`, which is completely decoupled from native window servers (X11, Wayland, Quartz, or DWM).

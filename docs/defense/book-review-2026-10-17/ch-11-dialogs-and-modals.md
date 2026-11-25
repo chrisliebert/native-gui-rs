@@ -10,7 +10,7 @@
 | Unit | Chapter 11 — Dialogs, Pickers, and Modals |
 | Source | [`book/part-2-building-applications/ch-11-dialogs-and-modals.md`](../../../book/part-2-building-applications/ch-11-dialogs-and-modals.md) |
 | Words / pages | 2,906 / 9.7 |
-| Board | Dr. Sarah Chen (native platforms), Prof. Marcus Thorne (HCI), Prof. Alistair Vance (OS runtimes) |
+| Board | Native Platform Specialist (native platforms), HCI & Typography Reviewer (HCI), Systems & OS Runtimes Reviewer (OS runtimes) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.7 / 5.00 |
 
@@ -35,19 +35,19 @@ The dialog chapter: file choosers, alert levels, programmatic confirms, prompt d
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You say GTK and Win32 both refuse ColorDialog under B-095. Win32 now implements it. What does a reader lose?
 
 **A:** A Windows developer concludes the control is unavailable and designs around it, when `ChooseColorW` is wired. The reverse is also possible: a reader assumes GTK parity because the sentence groups the lanes, then hits `UnsupportedWidget("color_dialog")`. Split the row by lane and state the current status.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The chapter says the dialog's look is not portable and the decision belongs in the core. Does the color/font picker follow that rule?
 
 **A:** Yes: `ColorDialogData`/`FontDialogData` are data, and the core owns validation (`clamp_size`, `PickerError`); the native panel is presentation. The chapter could make that explicit for pickers, not just confirms.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** Win32 `MessageBoxW` blocks inside the backend call. How does `show_confirm_dialog` return immediately?
 

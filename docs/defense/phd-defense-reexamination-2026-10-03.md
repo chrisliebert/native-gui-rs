@@ -15,7 +15,7 @@ does not treat a compile check as native runtime evidence.
 
 ## Cross-examination and findings
 
-**Prof. Richter (distribution truth):** Can an adopter outside a checkout now
+**Type Systems & Architecture Reviewer (distribution truth):** Can an adopter outside a checkout now
 follow the install instructions without being told that an unpublished crate is
 available?
 
@@ -26,7 +26,7 @@ dependency command and states that `Native GUI` is not yet published. The
 publication boundary and use the repository source. The DX checker no longer
 silently substitutes a local path while accepting a false crates.io claim.
 
-**Prof. Okonkwo (release boundary):** Does the package itself fit the registry
+**Verification & Empirical Systems Reviewer (release boundary):** Does the package itself fit the registry
 limit, rather than merely passing a dry-run that omits the limit check?
 
 **Finding — B-693 resolved.** The package allowlist reduced the archived
@@ -34,7 +34,7 @@ payload from 826 files to 224 files, approximately 1.3 MB; screenshot galleries
 and non-shipping documentation are excluded. The backlog records the package
 inspection and size evidence. This closes the specific 10 MB rejection risk.
 
-**Dr. Chen (Objective-C ABI):** Does clipboard clearing return the type AppKit
+**Native Platform Specialist (Objective-C ABI):** Does clipboard clearing return the type AppKit
 actually returns, and is the round-trip exercised?
 
 **Finding — B-697 resolved.** `clearContents` is decoded as `isize` in
@@ -45,7 +45,7 @@ crash point. Current Linux verification type-checks the Cocoa library,
 examples, and tests for `aarch64-apple-darwin`; it does not repeat AppKit
 runtime verification.
 
-**Prof. Rostova (unsafe boundary):** Does an adjacent comment prove an unsafe
+**Concurrency & Formal Invariants Reviewer (unsafe boundary):** Does an adjacent comment prove an unsafe
 operation sound?
 
 **Finding — B-687 Cocoa half verified; Win32 remains open as B-717.**

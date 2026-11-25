@@ -10,7 +10,7 @@
 | Unit | Chapter 21 — Cocoa: Real Controls on macOS |
 | Source | [`book/part-3-backends/ch-21-cocoa-backend.md`](../../../book/part-3-backends/ch-21-cocoa-backend.md) |
 | Words / pages | 5,898 / 19.7 |
-| Board | Dr. Sarah Chen (native platform internals), Prof. Eleanor Richter (type theory and runtime ownership), Prof. David Okonkwo (empirical verification) |
+| Board | Native Platform Specialist (native platform internals), Type Systems & Architecture Reviewer (type theory and runtime ownership), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.8 / 5.00 |
 
@@ -39,19 +39,19 @@ The chapter's thesis is that Cocoa is a first-class native backend, not a compil
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platform internals
+### Native Platform Specialist — native platform internals
 
 **Q:** The table says `RichText` has no Cocoa mapping, but the backend has a rich-text delegate and an attributed-run setter. Which description should a porter trust?
 
 **A:** The code and the widget reference, not the row. `B-798` landed Cocoa `RichText` as an `NSTextView` with an attributed string, and `set_rich_text_runs` applies `TextRun` styles; the markdown editor is captured on macOS. The row is a stale pre-`B-798` statement, and because the chapter explicitly advertises the row as an honesty device, the stale row damages the chapter's central claim more than an ordinary omission would. The same stale-control problem appears in the figure caption, which calls the `NSComboBox` an `NSPopUpButton`.
 
-### Prof. Eleanor Richter — type theory and runtime ownership
+### Type Systems & Architecture Reviewer — type theory and runtime ownership
 
 **Q:** If `B-632` removed the `objc` crate, why does the chapter describe registration through `objc::declare::ClassDecl` and print `NSApplication::sendEvent_` instead of the real `msg_send!` path?
 
 **A:** Those passages are pre-migration prose that survived the `objc2` rewrite. The real code uses a local `ClassDecl` shim over `objc2::runtime::ClassBuilder` and sends messages through `msg_send!`; there are eleven registered classes, not four. The memory-safety story the chapter tells is still correct — weak AppKit targets retained in `event_object`, `NSNumber` identities retained for outline nodes — but a reader trying to map the prose to the source will not find the API it names. Code excerpts in a technical book should either be labelled as simplified or match the source.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The chapter's stated rule is "no claims the matrix does not show." Its screenshot count is 73/74, while `MATRIX-007` says 71/73 and its own table says two Vulkan cells are unsupported. Which number is evidence?
 

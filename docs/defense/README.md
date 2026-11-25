@@ -1,12 +1,10 @@
-# Doctoral Defense & Adversarial Review Archive
+# Technical Review & Historical Defense Archive
 
 > [!IMPORTANT]
-> **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Alistair Vance, Prof. Elena Rostova, Prof. Eleanor Richter, Prof. Kenji Tanaka, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. David Okonkwo, Prof. Mariana Silva, Prof. Lena Voronova, Prof. Amara Diallo) appearing in this directory and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> **Historical Framing & Current Methodology Notice:**
+> New reviews in this directory follow the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md), which organizes adversarial audits around engineering review lenses (Systems & OS Runtimes, Concurrency & Formal Invariants, HCI & Accessibility, Native Platform Engineering) without academic titles or PhD framing.
 >
-> - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
-> - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive prioritized remediation items for the project backlog.
+> Earlier snapshots in this archive (from September–November 2026, filenames `phd-defense-*.md`) were generated under the prior `phd-review` framing using simulated academic personas. Those committee members, professors, universities, and doctoral degrees were **fictional, synthetic framing devices** constructed by AI agents — **not real people or accredited degree proceedings**.
 
 ---
 
@@ -14,11 +12,12 @@
 
 The documents in this directory represent snapshots of a multi-perspective, adversarial auditing methodology developed for [`Native GUI`](../../README.md).
 
-Snapshots dated before 2026-10-03 are preserved verbatim as historical records. Some embed machine-specific absolute links (a `file:` URL under a contributor's home directory) that do not resolve in another checkout; the current methodology and links live in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md).
+Historical defense records are preserved verbatim as archival records. Some embed machine-specific absolute links (a `file:` URL under a contributor's home directory) or older skill paths that predate the rename; the current methodology and links live in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md).
 
-Rather than relying on informal or celebratory engineering reviews, the core development process periodically convenes a simulated "Doctoral Review Board". Each simulated persona interrogates the codebase from a distinct specialization:
+Rather than relying on informal or celebratory code reviews, each technical review evaluates the codebase across four distinct engineering lenses:
 
 1. **Systems Architecture & OS Runtimes:** Inspects native message pumps, coordinate space transformations, thread-affinity rules, and platform FFI boundaries.
+2. **Concurrency, Formal Methods & Invariants:** Audits algebraic mappings, observational bisimulation, affine ownership rules, and queue backpressure.
 3. **HCI, Typography & Accessibility:** Audits platform HIG compliance, font rendering, subpixel anti-aliasing, native affordances, and accessibility tree integration.
 4. **Native Platform Engineering:** Audits composite control realization, window decorations management, direct GPU surface isolation, and scroll view containment.
 
@@ -125,8 +124,8 @@ Every critique session produces a set of concrete, falsifiable findings mapped d
 
 ## Operating Instructions for AI Agents & Contributors
 
-When executing a new defense examination or review board session:
-1. Always activate and follow the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md).
-2. Ensure the **Synthetic AI Simulation Persona Notice** is prominently placed at the top of any newly generated defense document.
+When executing a new technical review session:
+1. Always activate and follow the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md).
+2. Ensure the **Adversarial Engineering Review Notice** is prominently placed at the top of any newly generated review document (`docs/defense/technical-review-<YYYY-MM-DD>.md`).
 3. Verify that all findings cite reproducible line ranges, test outputs, or screenshot assets.
-4. Convert every finding into an actionable, prioritized row in [`docs/backlog.md`](../backlog.md) and validate using `python scripts/check_backlog.py`.
+4. Convert every finding into an actionable, prioritized row in [`docs/backlog.md`](../backlog.md) (`Source: technical-review <YYYY-MM-DD>`) and validate using `python scripts/check_backlog.py`.

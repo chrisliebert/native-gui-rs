@@ -1,7 +1,7 @@
 # Independent PhD Review Board Report
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation Under Review
 
@@ -18,11 +18,11 @@ This report is intentionally independent from the prior defense committee. It ac
 
 | Role | Reviewer | Specialty | Review Lens |
 |---|---|---|---|
-| Chair | Prof. Amara Ndlovu | Empirical software engineering and release governance | Whether the project can substantiate every public claim with repeatable evidence |
-| External Examiner | Prof. Julian Moreau | Human-computer interaction and assistive technology | Whether native fidelity includes actual user-facing accessibility behavior |
-| Examiner | Prof. Priya Raman | Secure systems, supply chain, and unsafe-code governance | Whether FFI, build, and dependency practices are auditable enough for adopters |
-| Examiner | Prof. Erik Hoffmann | Large-scale Rust architecture and maintainability | Whether backend growth and trait expansion remain sustainable |
-| Examiner | Prof. Mei-Ling Chen | Developer experience and technical communication | Whether the documentation teaches users accurately without requiring issue-tracker fluency |
+| Chair | Release Governance & Empirical Reviewer | Empirical software engineering and release governance | Whether the project can substantiate every public claim with repeatable evidence |
+| External Examiner | HCI & Assistive Technology Reviewer | Human-computer interaction and assistive technology | Whether native fidelity includes actual user-facing accessibility behavior |
+| Examiner | Secure Systems & Supply Chain Reviewer | Secure systems, supply chain, and unsafe-code governance | Whether FFI, build, and dependency practices are auditable enough for adopters |
+| Examiner | Rust Architecture & Maintainability Reviewer | Large-scale Rust architecture and maintainability | Whether backend growth and trait expansion remain sustainable |
+| Examiner | Developer Experience & Docs Reviewer | Developer experience and technical communication | Whether the documentation teaches users accurately without requiring issue-tracker fluency |
 
 ---
 

@@ -79,7 +79,7 @@ We maintain a Criterion benchmark suite (`benches/`) and an automated cross-fram
 
 - **Binary footprint:** At **~0.85–0.90 MB** stripped (`release-small`), our standalone executable is **roughly ten times smaller than Tauri** and **thirteen times smaller than iced**, embedding no Chromium runtime or web bundles.
 - **Memory disambiguation:** We distinguish *Private Commit* (heap and unshared allocations) from *Working Set RSS* (total mapped pages including shared OS DLLs). At **2.44 MiB private commit**, `native-gui` uses **6× less private memory than Tauri** and **20× less than iced**.
-- **PRD budgets:** Our PRD (`prd.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` executes in **77–103 ns** and `set_background_color` in **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns** (< 1 ms budget).
+- **PRD budgets:** Our PRD (`docs/prds/prd-core.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` executes in **77–103 ns** and `set_background_color` in **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns** (< 1 ms budget).
 
 ### Testing: Mock-First Methodology and Hard-Won Lessons
 

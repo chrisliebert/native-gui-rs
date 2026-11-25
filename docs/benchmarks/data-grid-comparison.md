@@ -7,7 +7,7 @@ built by `scripts/benchmarks/apps/grid_dataset.rs` and a JS copy for Tauri) in a
 24 px rows, 120 px columns and 12 px Segoe UI. Each app puts the row count and a digest of the data
 in its title once the grid is built, and the harness checks the digest.
 
-Measured on x64 (CyberRTX).
+Measured on Windows x64.
 
 | Framework | How the grid is built |
 | --- | --- |
@@ -36,9 +36,9 @@ All measurements come from outside the app, the same way for all five (`scripts/
 Medians, with P10–P90 in brackets. Screen-reading limits the timing resolution to roughly 1–2 ms,
 and a frame counted by screen reading can't be faster than the display refresh.
 
-## x64 (CyberRTX)
+## Windows x64
 
-<sub>Core i9-12900KS · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB NVMe · Windows 11 Pro 26H2 build 26300.9974 · 100% scale · Rust 1.97.1 · commit 9ece2cbe · run 2026-11-19 · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses per session; display 59 Hz. Release builds. Data: [grid-comparison.json](grid-comparison.json).</sub>
+<sub>x64 (CyberRTX): Core i9-12900KS · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB NVMe · Windows 11 Pro 26H2 build 26300.9974 · 100% scale · Rust 1.97.1 · commit 9ece2cbe · run 2026-11-19 · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses per session; display 59 Hz. Release builds. Data: [grid-comparison.json](grid-comparison.json).</sub>
 
 ### 500 rows
 
@@ -80,6 +80,8 @@ Release exe size of the grid apps: native-gui 1.06 MiB, Tauri 8.22 MiB, iced 10.
   row selected by the previous trial, nothing changes on screen; that trial counts as a miss and is left out.
 - Windows "Text size" (Settings > Accessibility) above 100% enlarges WebView2 text on top of the display
   scale, so on such a machine the Tauri rows grow and fewer fit. The native apps ignore that setting here.
+- ARM64 data-grid runs with recorded busy checks are not yet published; bare-window Windows 11 ARM64
+  startup results are in [comparison-arm64.md](comparison-arm64.md).
 
 Re-run with `powershell -File scripts/benchmarks/run_grid_comparison.ps1` (add `-Label arm64` on ARM64),
 then `python scripts/benchmarks/generate_grid_report.py`.

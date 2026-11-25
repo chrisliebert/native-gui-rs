@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Heterogeneous Native Toolkit Convergence: A Zero-Cost Unified Retained-Declarative Abstract Machine for Cross-Platform Desktop Graphical Interfaces*
 
@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Dual-axis retained layout calculus, coordinate spaces, Cocoa/Win32/GTK message pumps |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Homomorphic graph realization, observational bisimulation, thread-affinity & task queues |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Accessibility | Perceptual affordances, Apple HIG / Windows UX guidelines, font metrics & icon resolution |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Composite native controls, AppKit responder trees, direct hardware isolation & Vulkan bridging |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Dual-axis retained layout calculus, coordinate spaces, Cocoa/Win32/GTK message pumps |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Homomorphic graph realization, observational bisimulation, thread-affinity & task queues |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Accessibility | Perceptual affordances, Apple HIG / Windows UX guidelines, font metrics & icon resolution |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Composite native controls, AppKit responder trees, direct hardware isolation & Vulkan bridging |
 
 ---
 
@@ -343,13 +343,13 @@ Certain composite leaf controls fail to instantiate or properly enclose their na
 
 The Examination Board convenes to question the Candidate Working Group and issue actionable remediation mandates.
 
-### Inquiry 1 (Prof. Alistair Vance — OS Runtimes & Layout Architecture)
+### Inquiry 1 (Systems & OS Runtimes Reviewer — OS Runtimes & Layout Architecture)
 
-> **Prof. Vance:** "Candidate, in Chapter II you presented the multi-root layout engine as an elegant solution to dialog overlap. Yet the visual audit reveals that in `gui_event_dispatch` and `gui_multi_widget` ([B-653](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)), children of simple vertical containers still collapse onto identical coordinates. Is your homomorphic mapping fundamentally flawed when handling recursive container nesting?"
+> **Systems & OS Runtimes Reviewer:** "Candidate, in Chapter II you presented the multi-root layout engine as an elegant solution to dialog overlap. Yet the visual audit reveals that in `gui_event_dispatch` and `gui_multi_widget` ([B-653](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)), children of simple vertical containers still collapse onto identical coordinates. Is your homomorphic mapping fundamentally flawed when handling recursive container nesting?"
 
 **Candidate Rebuttal:**
 
-"No, Professor Vance. The abstract layout calculus in Taffy is mathematically sound; the defect is located squarely in the translation boundary inside [`src/backend/macos_cocoa.rs::apply_frame`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs). When Taffy computes nested boxes:
+"No, Systems & OS Runtimes Reviewer. The abstract layout calculus in Taffy is mathematically sound; the defect is located squarely in the translation boundary inside [`src/backend/macos_cocoa.rs::apply_frame`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs). When Taffy computes nested boxes:
 
 $$ B_{\text{parent}} = (X_p, Y_p, W_p, H_p), \quad B_{\text{child}} = (X_c, Y_c, W_c, H_c) $$
 
@@ -363,13 +363,13 @@ In current code, `apply_frame` writes only the invalidated node's frame without 
 
 ---
 
-### Inquiry 2 (Prof. Elena Rostova — Formal Methods, Programming Languages & Concurrency)
+### Inquiry 2 (Concurrency & Formal Invariants Reviewer — Formal Methods, Programming Languages & Concurrency)
 
-> **Prof. Rostova:** "In Chapter I, you characterize $\Phi_T$ as an operational homomorphism, and in Chapter III, you propose `UiProxy` as a bounded, lossless concurrency channel. But an operational homomorphism implies observational bisimulation between the `MockBackend` oracle and native platform backends. If `MockBackend` processes events synchronously in memory while AppKit and Win32 interleave asynchronous window messages, how can you claim that your affine `!Send Ui` type model prevents race conditions and message drops?"
+> **Concurrency & Formal Invariants Reviewer:** "In Chapter I, you characterize $\Phi_T$ as an operational homomorphism, and in Chapter III, you propose `UiProxy` as a bounded, lossless concurrency channel. But an operational homomorphism implies observational bisimulation between the `MockBackend` oracle and native platform backends. If `MockBackend` processes events synchronously in memory while AppKit and Win32 interleave asynchronous window messages, how can you claim that your affine `!Send Ui` type model prevents race conditions and message drops?"
 
 **Candidate Rebuttal:**
 
-"Professor Rostova points to the core theoretical boundary of our concurrency architecture. The bisimulation contract between `MockBackend` and native backends is defined over the sequence of observable state transitions, not the internal hardware clock:
+"Concurrency & Formal Invariants Reviewer points to the core theoretical boundary of our concurrency architecture. The bisimulation contract between `MockBackend` and native backends is defined over the sequence of observable state transitions, not the internal hardware clock:
 
 $$ \forall s \xrightarrow{\alpha} s' \quad \text{in} \; \text{Mock}, \quad \exists \hat{s} \xlongequal{\alpha} \hat{s}' \quad \text{in} \; H_T \quad \text{such that} \; \mathcal{R}(s', \hat{s}') $$
 
@@ -380,13 +380,13 @@ To ensure this bisimulation holds across heterogeneous threading models:
 
 ---
 
-### Inquiry 3 (Dr. Sarah Chen — Native Platform Realization & Controls)
+### Inquiry 3 (Native Platform Specialist — Native Platform Realization & Controls)
 
-> **Dr. Chen:** "Let us examine [B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) and [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md). The macOS screenshot gallery shows `gui_widget_spin_box` rendering stepper arrows without a text field, and `gui_notepad` rendering a stark blank white rectangle where an `NSTextView` should be. In an industrial production environment, shipping blank controls is a catastrophic failure. Why are these views vanishing?"
+> **Native Platform Specialist:** "Let us examine [B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) and [B-654](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md). The macOS screenshot gallery shows `gui_widget_spin_box` rendering stepper arrows without a text field, and `gui_notepad` rendering a stark blank white rectangle where an `NSTextView` should be. In an industrial production environment, shipping blank controls is a catastrophic failure. Why are these views vanishing?"
 
 **Candidate Rebuttal:**
 
-"Dr. Chen's assessment is entirely justified. The disappearance of these controls stems from two distinct AppKit lifecycle defects:
+"Native Platform Specialist's assessment is entirely justified. The disappearance of these controls stems from two distinct AppKit lifecycle defects:
 
 1. **SpinBox Compound Construction:** In Win32 and GTK, a spin button is a single unified control (`UPDOWN_CLASS` or `GtkSpinButton`). In AppKit, a spin box requires a composite structure: an `NSTextField` paired with an `NSStepper`. In [`macos_cocoa.rs`](file:///Users/chris/Documents/native-gui-rs/src/backend/macos_cocoa.rs), the stepper was allocated and attached to the container, but the sibling `NSTextField` was either attached to the window root or failed to receive an explicit frame due to a missing compound container wrapper.
 2. **Scroll-Enclosed Views (`NSTextView` and `NSTableView`):** In Cocoa, an `NSTextView` or `NSTableView` cannot simply be added as a direct subview of an arbitrary container; it must be wrapped inside an `NSScrollView` with an `NSClipView`. When `flex_grow: 1.0` was applied in `gui_notepad.rs`, Taffy assigned the scroll view a positive computed frame, but the inner document view (`documentView`) was never sized to match the clip view's bounds. As a result, the document view collapsed to $(0, 0)$, rendering the control invisible.
@@ -395,13 +395,13 @@ Both issues are actively tracked under [B-650](file:///Users/chris/Documents/nat
 
 ---
 
-### Inquiry 4 (Prof. Marcus Thorne — Typography, Affordance & Accessibility)
+### Inquiry 4 (HCI & Typography Reviewer — Typography, Affordance & Accessibility)
 
-> **Prof. Thorne:** "In your presentation, you boasted of zero uncanny-valley defects. Yet in [B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), your `LinkLabel` renders as flat gray non-clickable text, and in [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), your toolbar buttons look like blank poker chips because icon loading silently failed. How can you claim native fidelity when basic affordances are broken?"
+> **HCI & Typography Reviewer:** "In your presentation, you boasted of zero uncanny-valley defects. Yet in [B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), your `LinkLabel` renders as flat gray non-clickable text, and in [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md), your toolbar buttons look like blank poker chips because icon loading silently failed. How can you claim native fidelity when basic affordances are broken?"
 
 **Candidate Rebuttal:**
 
-"Prof. Thorne identifies an essential distinction between structural parity and perceptual affordance parity.
+"HCI & Typography Reviewer identifies an essential distinction between structural parity and perceptual affordance parity.
 
 - **LinkLabel ([B-651](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** In GTK and Win32, `LinkLabel` uses system hyper-link controls (`GtkLinkButton` / `SysLink`). On macOS, an `NSTextField` was used without populating an `NSAttributedString` containing `NSLinkAttributeName`. The remediation is straightforward: we will construct an attributed string with `NSColor.linkColor` and single-underline style, paired with a tracking area to change the mouse cursor to `NSCursor.pointingHandCursor`.
 - **Toolbar Icons ([B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)):** The toolbar items in `gui_widget_toolbar.rs` use the abstract `IconRole` system. On macOS 11+, Apple transitioned from legacy raster template names (e.g., `NSImageNameFollowLinkFreelyTemplate`) to SF Symbols. The icon bridge fell back to `nil` when resolving legacy names. Remediation [B-655](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md) updates `resolve_native_stock_icon` to query `[NSImage imageWithSystemSymbolName:accessibilityDescription:]` on modern runtimes with graceful fallback to standard system glyphs."
@@ -496,7 +496,7 @@ The Examination Board certifies that the Candidate has passed the defense with *
 
 ### Signatures of the Examination Board
 
-- **Prof. Alistair Vance, Ph.D.** — *Committee Chair, Systems Architecture & OS Runtimes*  
-- **Prof. Elena Rostova, Ph.D.** — *Examiner, Formal Methods, Programming Languages & Concurrency*  
-- **Prof. Marcus Thorne, Ph.D.** — *Examiner, Human-Computer Interaction, Typography & Accessibility*  
-- **Dr. Sarah Chen, Ph.D., PE** — *External Examiner, Distinguished Native Platform Architect*  
+- **Systems & OS Runtimes Reviewer** — *Committee Chair, Systems Architecture & OS Runtimes*
+- **Concurrency & Formal Invariants Reviewer** — *Examiner, Formal Methods, Programming Languages & Concurrency*
+- **HCI & Typography Reviewer** — *Examiner, Human-Computer Interaction, Typography & Accessibility*
+- **Native Platform Specialist** — *External Examiner, Distinguished Native Platform Architect*

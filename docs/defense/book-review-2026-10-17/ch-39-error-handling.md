@@ -10,7 +10,7 @@
 | Unit | Chapter 39 — Error Handling and the GuiError Taxonomy |
 | Source | [`book/part-3-backends/ch-39-error-handling.md`](../../../book/part-3-backends/ch-39-error-handling.md) |
 | Words / pages | 1,721 / 5.7 |
-| Board | Prof. Eleanor Richter (type theory), Prof. David Okonkwo (empirical verification), Dr. Sarah Chen (native platforms) |
+| Board | Type Systems & Architecture Reviewer (type theory), Verification & Empirical Systems Reviewer (empirical verification), Native Platform Specialist (native platforms) |
 | Verdict | **Conditional Fail** |
 | Score | 2.5 / 5.00 |
 
@@ -37,7 +37,7 @@ The thesis is exactly right: desktop failures must be typed, non-panicking, and 
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** The chapter sells itself as the exhaustive taxonomy. You found nine variants, not six. Which three are missing, and do they matter?
 
@@ -47,7 +47,7 @@ The thesis is exactly right: desktop failures must be typed, non-panicking, and 
 
 **A:** No constructor and no test reference it; only its `Display` arm exists. That is a second-order defect: the chapter could legitimately call it reserved, but it cannot omit it while claiming exhaustiveness.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** Did you run the chapter's tests?
 
@@ -57,7 +57,7 @@ The thesis is exactly right: desktop failures must be typed, non-panicking, and 
 
 **A:** No; it is an operating-system fact. The repository-specific claim is that exhaustion maps to `ResourceExhausted`, and `error.rs:17-42` plus the helper support that.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Is `InvalidParentChild` a shared guarantee an application can rely on across lanes?
 

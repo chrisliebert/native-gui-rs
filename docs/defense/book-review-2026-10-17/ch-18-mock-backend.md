@@ -10,7 +10,7 @@
 | Unit | Chapter 18 — The Mock Backend |
 | Source | [`book/part-3-backends/ch-18-mock-backend.md`](../../../book/part-3-backends/ch-18-mock-backend.md) |
 | Words / pages | 2,093 / 7.0 |
-| Board | Prof. David Okonkwo (empirical verification), Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms) |
+| Board | Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |
 | Score | 4.5 / 5.00 |
 
@@ -34,19 +34,19 @@ Mock is the semantic oracle: an in-memory backend that implements the same contr
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** Mock executes synchronously in memory. How can it be an oracle for asynchronous native behavior?
 
 **A:** It is an oracle for the shared contract, not for native timing. The chapter says this: Mock proves state transitions, event ordering, and property applicability; it does not prove OS control creation, real font metrics, or screen-reader output. The one gap is that the chapter could state the bisimulation boundary more formally, but the honesty is there.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** `MockBackend` is a peer, not a stub. Does it implement every `Backend` method, or rely on defaults?
 
 **A:** It implements the methods whose behavior must be recorded and relies on trait defaults for refusals. That is the same contract as the native lanes. The chapter could name the handful of methods that are intentionally defaulted, but the design is sound.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Does the 16 ms motion cadence reflect native frame pacing, or is it a Mock-only simulation?
 

@@ -10,7 +10,7 @@
 | Unit | Appendix B — The `UiEvent` Catalog |
 | Source | [`book/appendices/ap-b-event-catalog.md`](../../../book/appendices/ap-b-event-catalog.md) |
 | Words / pages | 3,156 / 10.5 |
-| Board | Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification) |
+| Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.4 / 5.00 |
 
@@ -39,19 +39,19 @@ The exhaustive event reference: the portable foundation events, the dispatch pip
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** An event catalog that says “every variant” and then omits four is a type error in prose. Which omissions matter most?
 
 **A:** The Calendar pair and the text/URL drop pair. `CalendarDateSelected`/`CalendarMonthChanged` are the Calendar’s only events, and `UrlsDropped`/`TextDropped` are the payload complements to `FilesDropped`. A reader matching exhaustively on drop payloads will not compile the text/URL cases, and a Calendar user will not know the events exist.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The `Clicked` producer list mixes Mock and native behavior. Is that salvageable?
 
 **A:** Only by labeling the source. Mock’s generic `activate` emits `Clicked` for almost anything; native LinkLabel emits `LinkActivated`, GTK’s file chooser emits `SelectionChanged`, and the alert dialog emits nothing. The nonexistent `set_clickable` gate makes the row worse. Split the column into “Mock producer” and “native producer,” or state the variant’s real native arms.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The `TaskEvent` fields differ from the code in every variant. How did that survive?
 

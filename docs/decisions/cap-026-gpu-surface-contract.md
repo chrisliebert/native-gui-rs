@@ -5,7 +5,7 @@
 - **Date:** 2026-10-02; implementation status updated 2026-10-03
 - **Author:** Antigravity (dispatch L4 gpu-bridge-contract)
 - **Scope:** `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-core/src/error.rs`
-- **Primary Mandate:** Interrogation by Dr. Sarah Chen, Ph.D., PE (Distinguished Native Platform Architect, Doctoral Review Board Examination 2026-10-02)
+- **Primary Mandate:** Interrogation by Native Platform Specialist (Distinguished Native Platform Architect, Doctoral Review Board Examination 2026-10-02)
 - **Prior Art & References:**
   - PRD GH-011 (`VulkanCanvas`, `Ui::vulkan_canvas_handle`)
   - CAP-022 (`docs/decisions/cap-022-gpu-acceleration-contract.md`)
@@ -216,7 +216,7 @@ impl GpuSurfaceCapabilities {
 
 ### 4.1 Error Discrimination: `UnsupportedWidget` vs `UnsupportedCapability`
 
-A foundational requirement established by Dr. Sarah Chen is the strict separation between model errors and capability errors:
+A foundational requirement established by Native Platform Specialist is the strict separation between model errors and capability errors:
 
 ```rust
 // In crates/native-gui-core/src/error.rs:
@@ -417,7 +417,7 @@ On macOS, passing `GpuNativeHandle::AppKitMetal` into `wgpu::Surface::create` al
 
 ## 7. Formal Invariants & Bisimulation
 
-To satisfy the verification standards required by Prof. Elena Rostova and Dr. Sarah Chen, the GPU surface lifecycle is modeled as a formal state machine with bisimulation between the Mock backend and all native backends.
+To satisfy the verification standards required by Concurrency & Formal Invariants Reviewer and Native Platform Specialist, the GPU surface lifecycle is modeled as a formal state machine with bisimulation between the Mock backend and all native backends.
 
 ### 7.1 State Machine Specification
 

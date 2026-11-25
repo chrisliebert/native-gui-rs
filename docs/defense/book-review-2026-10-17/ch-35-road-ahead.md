@@ -10,7 +10,7 @@
 | Unit | Chapter 35 — The Road Ahead |
 | Source | [`book/part-6-contributing-and-future/ch-35-road-ahead.md`](../../../book/part-6-contributing-and-future/ch-35-road-ahead.md) |
 | Words / pages | 2,522 / 8.4 |
-| Board | Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification), Prof. Mariana Silva (HCI) |
+| Board | Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification), Accessibility & HCI Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.5 / 5.00 |
 
@@ -38,19 +38,19 @@ The adoption brief: the roadmap stack, desktop priorities, a three-tier maturity
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The Web section and Chapter 41 disagree by one widget. Is that a typo or a stale model?
 
 **A:** A stale model. `FontDialog` is a labeled placeholder in `widgets_remaining.rs`, so the backend has 30 real mappings and three placeholders. The chapter kept an older two-placeholder count that predates the font-picker placeholder work. Counts copied by hand from a moving backend drift; the fix is to derive them or cite the generator.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The maturity ledger says the TUI captures and Web gallery are missing. The manifest says both are complete. Which evidence did you trust?
 
 **A:** The committed evidence. `docs/screenshot-gallery.md` reports Web and TUI at 74/74, the TUI runner and capture script exist, and the full-catalog epic B-1181 is closed. The chapter’s “not” and “remain open” paragraphs describe an earlier state; they need a resync, not a softer verb.
 
-### Prof. Mariana Silva — human-computer interaction
+### Accessibility & HCI Reviewer — human-computer interaction
 
 **Q:** Does the chapter’s honesty framing survive its own internal contradictions?
 

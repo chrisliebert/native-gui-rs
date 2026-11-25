@@ -10,7 +10,7 @@
 | Unit | Chapter 23 — Porting a Widget End to End |
 | Source | [`book/part-3-backends/ch-23-porting-a-widget.md`](../../../book/part-3-backends/ch-23-porting-a-widget.md) |
 | Words / pages | 1,781 / 5.9 |
-| Board | Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification) |
+| Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.2 / 5.00 |
 
@@ -39,7 +39,7 @@ The chapter is the book's working recipe: a nine-or-ten-step port that moves a w
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** The chapter is a specification of a process, so the count is not cosmetic. Does the specification typecheck?
 
@@ -49,7 +49,7 @@ The chapter is the book's working recipe: a nine-or-ten-step port that moves a w
 
 **A:** Yes. It is a value type with `String` and `Vec<TreeItem>`, `indented_rows` is deterministic, and the `WidgetSpec` field is guarded by `WidgetProperty::TreeItems`. The model deliberately flattens hierarchy at the boundary, which is coherent with the first cut. The chapter should say more clearly that this is a *shared-contract* choice, not a lane choice, because Cocoa does not flatten.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The intro and summary promise Cocoa, but the body stops at Win32 and the chapter says "the widget reference says so; nobody is surprised." Is the reference actually consistent?
 
@@ -59,7 +59,7 @@ The chapter is the book's working recipe: a nine-or-ten-step port that moves a w
 
 **A:** The twin is mandatory. There are 35 pairs, the coverage checker errors on a missing `mock_widget_*`, the tree twin exists, and the runner script executes it. The chapter's sentence describes an older convention that the repository has already superseded; the same stale sentence survives in `.agents/skills/add-widget/SKILL.md:24` and its `.github/skills/add-widget/SKILL.md` mirror, which is why the chapter inherited it. This is not an editorial nuance: a contributor who follows Step 7 literally fails `check_example_coverage.py`.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The canary is called "the single most effective guard in the repository." Does it actually fail when a kind is forgotten?
 

@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | AppKit runtime event pumps, runloop wakeups, and native control message dispatch |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Affine GUI lifetimes, observational bisimulation of dynamic choice mutation, and multi-root layout invariants |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Platform typographic metrics, subpixel anti-aliasing, and headless TUI viewport quantization |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Native control assembly, AppKit NSComboBox / NSTableView memory contracts, and cross-platform capture fidelity |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | AppKit runtime event pumps, runloop wakeups, and native control message dispatch |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Affine GUI lifetimes, observational bisimulation of dynamic choice mutation, and multi-root layout invariants |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Platform typographic metrics, subpixel anti-aliasing, and headless TUI viewport quantization |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Native control assembly, AppKit NSComboBox / NSTableView memory contracts, and cross-platform capture fidelity |
 
 ---
 
@@ -58,21 +58,21 @@ Through comprehensive empirical examination across the L0–L4 verification matr
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: AppKit Control Synchronization
-**Prof. Alistair Vance:**
+**Systems & OS Runtimes Reviewer:**
 *"Candidate, you celebrate the addition of `set_combo_box_items` to `MacosBackend` in Wave 161, allowing SQLite Explorer to boot on macOS. Yet a close reading of line 6460 reveals that `populate_combo_items` blindly calls `removeAllItems` and populates new values without calling `selectItemAtIndex:`. Why does your implementation leave the native AppKit control with an undefined selection state while the Rust `WidgetSpec` claims index 0 is selected?"*
 
 **Candidate Rebuttal:**
 *"The committee's critique is mathematically and empirically sound. In `Ui::set_items`, the core UI coordinator calculates the clamped index: `let selected = match previous { Some(index) if index < items.len() => Some(index), _ if items.is_empty() => None, _ => Some(0) };`. However, because `populate_combo_items` was an internal helper originally designed for static instantiation, it did not take an index parameter. We shall extend `populate_combo_items` to accept `selected_index: Option<usize>` and immediately dispatch `selectItemAtIndex:` and `setStringValue:` to synchronize AppKit's native state with the shared model."*
 
 ### Interrogation 2: Selection Event Echo Prevention
-**Prof. Elena Rostova:**
+**Concurrency & Formal Invariants Reviewer:**
 *"If you dispatch `selectItemAtIndex:`, does AppKit emit a notification through its delegate or target-action wiring? How do you prevent an infinite event cascade or an unexpected `UiEvent::SelectionChanged` during programmatic mutation?"*
 
 **Candidate Rebuttal:**
 *"AppKit's `NSComboBox` only triggers target actions upon interactive user commit (clicking a dropdown list item or pressing Enter in the edit field). Calling `selectItemAtIndex:` programmatically on `NSComboBox` does not fire the action selector. Furthermore, `MacosBackend` wires actions through `NativeGuiActionTarget`, which ignores internal programmatic mutations unless an event loop pump is actively translating user events. We will formalize this invariant with a contract test asserting zero event emissions during `set_combo_box_items`."*
 
 ### Interrogation 3: Headless TUI Determinism and Bounded Height
-**Prof. Marcus Thorne:**
+**HCI & Typography Reviewer:**
 *"In Wave 161, you resolved the TUI dropdown squeeze by setting container padding and gap to zero for `tui-backend`. Is this not an ad-hoc accommodation that masks a deeper failure of the layout engine to handle constrained viewports gracefully?"*
 
 **Candidate Rebuttal:**
