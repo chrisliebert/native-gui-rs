@@ -2,7 +2,7 @@
 
 Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. CAP-026's shared degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, and `defense/` (defense and review archive). Commercial strategy and business documents are maintained in `the-native-contract` (`../the-native-contract`).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, and `defense/` (defense and review archive).
 
 **Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
@@ -32,7 +32,7 @@ Linux runs require GTK4 development libraries, Windows runs use native Win32 con
   from the [active backlog](backlog.md); the [archive](archive/backlog-archive.md)
   is historical evidence, not an active queue.
 - **Read the architecture in depth:** consult
-  [Architecture Invariants](reference/architecture.md) and the dedicated monograph *The Native Contract* (sibling repository `../the-native-contract`).
+  [Architecture Invariants](reference/architecture.md) and the [Widget Reference](reference/widget-reference.md).
 
 Commands on these pages assume the repository root unless stated otherwise.
 Select the backend feature for your desktop host; no native backend is enabled
@@ -273,12 +273,6 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## 💼 Commercial & Business Documentation
-
-Commercial strategy, Native GUI Assurance offers, monetization research, sales playbooks, EULA drafts, and brand assets are maintained in the dedicated commercial repository `the-native-contract` (`../the-native-contract`).
-
----
-
 ## ⚡ Active Coordination & Roadmaps
 
 - [Backlog](backlog.md) — Single shared coordination log for all active and completed engineering tasks across all agents.
@@ -307,12 +301,11 @@ Commercial strategy, Native GUI Assurance offers, monetization research, sales p
 | [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
 | [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
 | [App-Authoring DX Research](spikes/app-authoring-dx-research.md) | Spikes / RFC | Developer experience audit and high-level authoring roadmap |
-| [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants, cross-linked to the book |
+| [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants |
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Competitive Benchmark War Map](benchmarks/competitive-benchmark-war-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
-| Commercial & Business Strategy | Commercial | Native GUI Assurance, monetization research, sales playbooks, and EULA drafts (maintained in sibling `the-native-contract` repository) |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
 | [Contract: ADV-002 Advanced Controls RFC](decisions/adv-002-advanced-control-architecture-contract.md) | Architecture | Extension traits, OperationId, DecisionToken default-deny contract |

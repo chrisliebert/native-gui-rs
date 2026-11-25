@@ -20,9 +20,6 @@
   are licensed **MIT** across root [`LICENSE`](../../../LICENSE) and per-crate `LICENSE` files.
   Before running immutable `cargo publish` for `1.0.0`, confirm the final open-source license
   choice (`MIT` vs `MIT OR Apache-2.0`).
-- **Separate Book Repository (`../the-native-contract`):**
-  *The Native Contract* book already lives in its own repository and is explicitly excluded
-  from the repository MIT grant in [`LICENSE`](../../../LICENSE).
 - **Optional Future Commercial Offering (Deferred):**
   Any future commercial support, Assurance SOWs, proprietary controls, or compliance packs
   remain completely separate from the MIT workspace and are **not** required to build, embed,
@@ -36,7 +33,7 @@
 
 | # | Gap / Item | Current state | Action for counsel / maintainer | Owner |
 |---|---|---|---|---|
-| **L-01** | **Core license text** | Root [`LICENSE`](../../../LICENSE) and 10 per-crate `LICENSE` files use MIT (`Copyright (c) 2026 Chris Liebert`), excluding `../the-native-contract` | Confirm `MIT` vs `MIT OR Apache-2.0` choice, copyright attribution, and consistent SPDX headers before immutable `1.0.0` publish | maintainer + counsel |
+| **L-01** | **Core license text** | Root [`LICENSE`](../../../LICENSE) and 10 per-crate `LICENSE` files carry standard MIT text (`Copyright (c) 2026 Native GUI contributors`) | Confirm `MIT` vs `MIT OR Apache-2.0` choice, copyright attribution, and consistent SPDX headers before immutable `1.0.0` publish | maintainer + counsel |
 | **L-02** | **Contributor terms (DCO / CLA)** | [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) and `.github/PULL_REQUEST_TEMPLATE.md` present; no standalone CLA finalized | Decide whether standard MIT inbound=outbound, Developer Certificate of Origin (`Signed-off-by:`), or a standalone Individual/Corporate CLA is needed | counsel + maintainer |
 | **L-03** | **Open-source vs optional commercial boundary** | Root `README.md`, `LICENSE`, and crate READMEs clearly present MIT open-source usage | Verify public copy never implies a commercial EULA or paid tier is needed to ship production apps | counsel |
 | **L-04** | **`SECURITY.md`** | Present at [`SECURITY.md`](../../../SECURITY.md) | Review disclosure contact channel, scope boundaries (excluding OS platform internals), safe-harbor clause, and target response SLA | counsel + maintainer |

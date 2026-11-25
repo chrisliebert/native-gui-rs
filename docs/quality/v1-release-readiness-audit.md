@@ -92,7 +92,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` is evaluated below across all four 
 
 ## 5. Security, SBOM & Licensing Audit
 
-- **License**: Licensed under the MIT License (`LICENSE`, excluding proprietary book content in *The Native Contract*).
+- **License**: Licensed under the MIT License (`LICENSE`).
 - **Dependencies**: Minimal dependency footprint:
   - Layout: `taffy` (pure Rust flexbox/grid engine).
   - Images: `image` (pure Rust decoder/encoder).
@@ -104,7 +104,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` is evaluated below across all four 
 
 ## 6. Documentation & Developer Experience Posture
 
-- **The Native Contract**: Comprehensive documentation maintained in the dedicated documentation repository `the-native-contract` covering architecture, internals, and platform deep dives.
+- **Architecture & Widget Specifications**: Comprehensive documentation maintained in `docs/reference/architecture.md` and `docs/reference/widget-reference.md` covering architecture, internals, and widget contracts.
 - **Developer Recipes**: Task-oriented guides in `docs/guides/` covering bootstrapping, event routing, dialogs, theming, and window state persistence.
 - **Claim-to-Evidence Ledger**: Strict verification mapping in `docs/quality/claim-evidence-ledger.md` validated by `scripts/check_claims.py`.
 

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Detect where the Native GUI single-repository go-live stands and what comes next.
 
-The Native Contract book is already split into its own repository
-(../the-native-contract), so `chrisliebert/native-gui-rs` launches as a single
-public repository without splitting into multiple code/app/tool/template repos.
+`chrisliebert/native-gui-rs` launches as a single public repository without
+splitting into separate code/app/tool/template repositories.
 
 Phases:
   1. readiness : verify public governance, CI PR/push triggers, crate packaging,

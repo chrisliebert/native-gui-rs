@@ -6,6 +6,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
 
+**Write once. Ship native. Test anywhere.** A cross-platform Rust desktop GUI toolkit built on genuine OS controls (`Win32`, `macOS Cocoa / AppKit`, and `Linux GTK4`) — zero webviews, plus `Web`, `TUI`, and a headless `Mock` backend for deterministic CI testing.
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_hero.png">
+    <img src="docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI: one Rust codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with native Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls — browse <a href="docs/screenshot-gallery.md">75+ examples in the Screenshot Gallery</a>.</em>
+</p>
+
 ## Fastest to a usable window, smallest in memory
 
 <table>
@@ -22,14 +32,6 @@
 </table>
 
 <sub>Release builds on x64 Windows 11 (Core i9-12900KS), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method and the spots where other toolkits come out ahead.</sub>
-
-<p align="center">
-  <a href="docs/screenshots/comparisons/showcase_hero.png">
-    <img src="docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI: one Rust codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
-  </a>
-  <br>
-  <em>The same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with real Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls.</em>
-</p>
 
 ## Same code, three native systems
 
@@ -51,8 +53,6 @@
 </p>
 
 ---
-
-**Write once. Ship native. Test anywhere.**
 
 If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the genuine native backend.
 

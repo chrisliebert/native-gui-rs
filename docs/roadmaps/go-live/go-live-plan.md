@@ -3,7 +3,6 @@
 > **Status:** Single-repository launch plan (updated 2026-11-24) · **Builds on:** the `go-live` skill +
 > [`scripts/go_live_status.py`](../../../scripts/go_live_status.py)
 >
-> *The Native Contract* book already lives in its own repository (`../the-native-contract`).
 > Everything in `chrisliebert/native-gui-rs` stays together in **one single public monorepo** —
 > there is no multi-repo code/app/tool/template split, no submodule cutover, and no export-map
 > relocation. The [`go-live` skill](../../../.agents/skills/go-live/SKILL.md) is the executable
@@ -17,7 +16,7 @@
 | Fact | Evidence |
 |---|---|
 | Single repository at `chrisliebert/native-gui-rs`, branch `main` | `.git/config` |
-| *The Native Contract* book already separated in `../the-native-contract` | [`LICENSE`](../../../LICENSE) & [`docs/README.md`](../../README.md) |
+| Self-contained open-source documentation & governance surface | [`LICENSE`](../../../LICENSE) & [`docs/README.md`](../../README.md) |
 | Workspace version unified at `1.0.0` across 10 publishable crates | [`Cargo.toml`](../../../Cargo.toml) `[workspace.package]` |
 | Crate metadata, per-crate `LICENSE`/`README.md`, and self-contained showcase assets present | [`scripts/package-allowlist.txt`](../../../scripts/package-allowlist.txt) |
 | Public governance files present (`LICENSE`, `GOVERNANCE.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/PULL_REQUEST_TEMPLATE.md`) | Repo root + `.github/` |
@@ -46,8 +45,7 @@ contributor documentation, and enables automated public CI on pushes and pull re
 
 **Actions:**
 1. **Governance, licensing, and community health:**
-   - Verify [`LICENSE`](../../../LICENSE) (MIT license, explicitly noting *The Native Contract*
-     book resides in its own repository) matches all 10 per-crate `LICENSE` files.
+   - Verify [`LICENSE`](../../../LICENSE) (MIT license) matches all 10 per-crate `LICENSE` files cleanly.
    - Verify [`GOVERNANCE.md`](../../../GOVERNANCE.md), [`SECURITY.md`](../../../SECURITY.md),
      [`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md),
      and [`.github/PULL_REQUEST_TEMPLATE.md`](../../../.github/PULL_REQUEST_TEMPLATE.md) are

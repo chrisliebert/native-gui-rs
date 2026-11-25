@@ -101,9 +101,9 @@
     },
     "apps/gui_text_editor.png": {
       "height": 480,
-      "mean_gray": 234.7,
-      "phash": "df0974bca332a351",
-      "sha256": "3b9f04a7c67bb55b3ea65cc5b7ad3b829b1abdd3331a4684439b4064ad6e66ca",
+      "mean_gray": 234.0,
+      "phash": "df0bec90e22ba255",
+      "sha256": "8bea1bc38efb032a6301edee1c7e1e0e659c92378948de418f575e0f9e0f303a",
       "width": 600
     },
     "apps/gui_todo_board.png": {
@@ -534,7 +534,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-24T23:52:30Z",
+  "generated": "2026-11-25T00:19:26Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",

@@ -2,20 +2,18 @@
 
 The correctness argument for this library leans on invariants at two boundaries: the
 **FFI seam**, where Rust data meets platform APIs, and the **coordinate boundary**,
-where the shared layout engine meets each platform's pixel space. The book formalizes
-both in full; this page is the repository-side digest — the rule plus the code anchor,
-so a change can be checked in one screen. The canonical text stays with the chapters:
+where the shared layout engine meets each platform's pixel space. This page is the
+repository-side invariant reference — the rule plus its code anchor, so a change can be
+checked on one screen:
 
-- *The Native Contract*, Chapter 17 — The Backend Contract (`../the-native-contract`)
-  owns the operational semantics: structural invariants, method pre-conditions, and
-  post-conditions for the `Backend` trait.
-- *The Native Contract*, Chapter 8 — State, Lifecycle, and Layout (`../the-native-contract`)
-  owns the layout lifecycle and the coordinate-space rules.
-- *The Native Contract*, Chapter 19 — Win32: Real Controls on Windows and Chapter 20 — GTK4: Real Controls on Linux (`../the-native-contract`)
-  show how a lane implements both in practice.
+- **The Backend Contract** (`crates/native-gui-core/src/ui.rs`) owns operational semantics:
+  structural invariants, method pre-conditions, and post-conditions for `Backend`.
+- **State, Lifecycle, and Layout** (`crates/native-gui-core/src/layout/`, `crates/native-gui-core/src/ui.rs`)
+  owns the layout lifecycle and coordinate-space rules.
+- **Native Backends** (`crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`,
+  `crates/native-gui-cocoa/src/lib.rs`) show how each OS lane enforces these invariants.
 
-This digest was added for BOOK-012 (B-512); if a rule here ever disagrees with a
-chapter, the chapter wins — fix this page.
+Keep these rules aligned with code assertions and contract tests in `crates/native-gui/tests/`.
 
 ## FFI memory boundary and ownership isomorphism
 
@@ -93,25 +91,24 @@ visual lanes.
 
 ## Related invariants
 
-These sit beside the two above; each has one canonical home in the book.
+These sit beside the two invariants above:
 
 - **Closed-world soundness** — the closed `WidgetKind` set (34 variants in `ALL_KINDS`) keeps the Mock oracle
-  exhaustive. Chapter 5 of *The Native Contract* (`../the-native-contract`);
-  contributor rules in [CONTRIBUTING.md](../../CONTRIBUTING.md).
-- **Re-entrancy isolation** — handlers never run inside native signal dispatch.
-  Chapter 4 of *The Native Contract* (`../the-native-contract`).
+  exhaustive (`crates/native-gui-core/src/widgets.rs`; contributor rules in [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+- **Re-entrancy isolation** — handlers never run inside native signal dispatch
+  (`crates/native-gui-core/src/ui.rs` staged event queue).
 - **Accessibility graph homomorphism** — the semantic tree stays homomorphic to the
-  layout tree across re-parenting. Chapter 17 of *The Native Contract* (`../the-native-contract`);
+  layout tree across re-parenting (`crates/native-gui-core/src/access.rs`);
   property tests tracked as ACCESS-005 (B-514).
 - **Monotonic identifiers and a single-parent forest** — `WidgetId`s are never
-  recycled and every widget has at most one parent. `crates/native-gui-core/src/ui.rs` module docs;
+  recycled and every widget has at most one parent (`crates/native-gui-core/src/ui.rs`);
   checked by the Mock suites in `crates/native-gui/tests/functional_flow.rs`.
 
 ## Quick verification map
 
-| Invariant | Rule lives in | Where it is checked |
+| Invariant | Canonical anchor | Where it is checked |
 |---|---|---|
-| Lossless strings / closure lifetimes | Chapter 17 (structural invariants) | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
-| Logical → device mapping | Chapter 8 (coordinate space) | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-558/B-559 real-DPI runs (verified at 150% / 144 DPI) |
+| Lossless strings / closure lifetimes | `crates/native-gui-core/src/ui.rs` & backend FFI seams | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
+| Logical → device mapping | `crates/native-gui-core/src/layout/` & DPI scaling helpers | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-558/B-559 real-DPI runs (verified at 150% / 144 DPI) |
 | Closed-world kind set | Chapter 5 | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
 | Single-parent forest / id monotonicity | Chapter 17 | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |

@@ -3,9 +3,8 @@
 > **Status:** Single-repository launch plan (updated 2026-11-24) · **Owner:** maintainer
 >
 > This directory holds the consolidated go-live plan for making `chrisliebert/native-gui-rs`
-> public on GitHub and publishing `1.0.0` to crates.io. *The Native Contract* book already
-> lives in its own separate repository (`../the-native-contract`), so no multi-repo code
-> split is performed here.
+> public on GitHub and publishing `1.0.0` to crates.io as a single unified open-source
+> repository without performing a multi-repo code split.
 >
 > This package defines strategy and gates; the [`go-live` skill](../../../.agents/skills/go-live/SKILL.md)
 > is the executable runbook; and [`scripts/go_live_status.py`](../../../scripts/go_live_status.py)
@@ -25,8 +24,8 @@
 
 1. **Single public monorepo (`chrisliebert/native-gui-rs`)** — `crates/`, `apps/`, `tools/`,
    `starter-template/`, `docs/`, and `.github/` stay together in one repository.
-2. **Book already split out** — *The Native Contract* lives in its sibling repository
-   (`../the-native-contract`), separate from the open-source codebase.
+2. **Self-contained open-source workspace** — documentation, crate READMEs, and buildable
+   examples live cleanly inside this repository with no unpublished private materials.
 3. **License** — workspace crates use `MIT` (`LICENSE` and per-crate `LICENSE` files). Counsel
    reviews contributor terms (CLA) and trademark/funding notices prior to commercial expansion.
 4. **Publish `1.0.0` to crates.io in dependency order** — `native-gui-core`,

@@ -574,8 +574,8 @@ pub fn create_showcase_appointments() -> Vec<Appointment> {
             id: 6,
             date: "2026-09-16".to_owned(),
             time: "15:00".to_owned(),
-            title: "15:00 — Book & Documentation Audit".to_owned(),
-            notes: "Audit The Native Contract chapters and guidelines".to_owned(),
+            title: "15:00 — Architecture & Documentation Audit".to_owned(),
+            notes: "Audit widget contract docs and guidelines".to_owned(),
         },
     ]
 }

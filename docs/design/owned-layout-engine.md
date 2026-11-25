@@ -20,7 +20,7 @@
 Companions: [active backlog](../backlog.md),
 [product roadmap](../roadmaps/product-improvements-roadmap.md),
 [testing matrix](../quality/testing-matrix.md), and
-[Architecture Invariants](../reference/architecture.md) (see also Chapter 8 of *The Native Contract* in `../the-native-contract`).
+[Architecture Invariants](../reference/architecture.md).
 
 ## Notation Key
 

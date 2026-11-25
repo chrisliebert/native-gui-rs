@@ -19,7 +19,7 @@ Two coupled milestones framed as one unified release story:
    repository containing all 10 workspace crates, flagship reference apps (`apps/native-gui-examples`),
    the WYSIWYG designer (`apps/native-gui-builder`), developer tools (`tools/`),
    [`starter-template/`](../../../starter-template/Cargo.toml), and the five-platform
-   screenshot gallery. (*The Native Contract* book remains in its own separate repository.)
+   screenshot gallery.
 2. **Native GUI `1.0.0` is live on crates.io** — `cargo add native-gui` works directly from
    crates.io, supported by [`starter-template/`](../../../starter-template/Cargo.toml) and `docs.rs`.
 

@@ -66,11 +66,10 @@ Full rules, commands and rationale: [`docs/guides/agent-verification-contract.md
 4. **Never weaken expectations to pass.** Do not change asserted values, snapshots, baselines or thresholds to go green unless the row asks for that contract change. Re-check the invariant the old value protected.
 5. **Claim only what you ran.** No platform is "verified" without a native runtime run or capture on it. Report `compile-only` or `not run (<reason>)` instead. Not every task needs every platform.
 6. **Visual means looking.** Inspect before/after frames at actual size, with their capture date and source commit. A code fix without a fresh picture is `code fixed, visual pending`.
-7. **Book print changes.** The book (*The Native Contract*) lives in `../the-native-contract`; print/PDF verification is performed in that repository.
-8. **Status follows acceptance.** Set `done` only when the row's acceptance criteria hold. Otherwise keep the row open, or split the pending half into a new row.
-9. **Treat flaky as a finding.** A fail-then-pass rerun (nextest `retries = 1`) is a finding to record, not a pass.
-10. **Respect others' work.** Fetch and review `main` before pushing. Never touch other sessions' stashes, branches or uncommitted work. Never push to `main`. Merge only on explicit request.
-11. **Write the done report.** It lists exact commands with pass/fail/ignored counts, the state of each platform, and the visual evidence files. The template is §11 of the contract.
+7. **Status follows acceptance.** Set `done` only when the row's acceptance criteria hold. Otherwise keep the row open, or split the pending half into a new row.
+8. **Treat flaky as a finding.** A fail-then-pass rerun (nextest `retries = 1`) is a finding to record, not a pass.
+9. **Respect others' work.** Fetch and review `main` before pushing. Never touch other sessions' stashes, branches or uncommitted work. Never push to `main`. Merge only on explicit request.
+10. **Write the done report.** It lists exact commands with pass/fail/ignored counts, the state of each platform, and the visual evidence files. The template is §11 of the contract.
 
 ## Efficiency
 - Read only what the task needs.
@@ -86,7 +85,7 @@ Full rules, commands and rationale: [`docs/guides/agent-verification-contract.md
 - Hygiene, all checkers: `python scripts/check_all.py` (`--list` for ids; `--only <id>`).
 - Mock tests: `cargo test` runs the default members' lib and integration tests. It compiles examples but does not run their tests. Example walkthroughs: `cargo test -p native-gui-examples --examples`.
 - Backend cells per host: the `test-matrix` skill (`.agents/skills/test-matrix/SKILL.md`). Cocoa from any host: `macos-verify` (compile only).
-- Backlog: `python scripts/check_backlog.py`. Book: in `../the-native-contract` repo.
+- Backlog: `python scripts/check_backlog.py`.
 
 ## Quality
 - Keep changes scoped to the request.

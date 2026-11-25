@@ -166,7 +166,7 @@ stored evidence.
 4. Add or update examples under apps/native-gui-examples/examples/.
 5. Add tests under tests/ and run cargo test.
 6. Update README.md and docs/ when user-facing behavior changes.
-7. For user-visible changes affecting the technical book (*The Native Contract*), updates are maintained in the dedicated repository `../the-native-contract`.
+7. Keep architecture and widget contract documentation in `docs/reference/` up to date.
 8. For a full review-and-burn-down loop driven by agents, see the
    [development cycle guide](docs/guides/dev-cycle.md) (`/dev-cycle`).
 
@@ -174,7 +174,7 @@ stored evidence.
 
 `WidgetKind` (`crates/native-gui-core/src/widgets.rs`) is a deliberately closed enum — 34 variants today,
 listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
-and known (the book's Closed-World Soundness Theorem, Chapter 5). Adding or extending
+and known (Closed-World Soundness, documented in [docs/reference/architecture.md](docs/reference/architecture.md)). Adding or extending
 a widget does not break that assumption; bypassing the model does.
 
 - **Adding a widget is a model change, not a per-backend patch.** Add the variant and
