@@ -197,8 +197,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("category rows should be set");
     ui.set_position(categories, 20, 60)
         .expect("position categories");
-    ui.set_size(categories, 210, 210)
-        .expect("size categories");
+    ui.set_size(categories, 210, 210).expect("size categories");
     ui.set_min_size(categories, 180, 180)
         .expect("min size categories");
 
@@ -209,7 +208,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(window, entries).expect("attach entries");
     ui.set_position(entries, 250, 60).expect("position entries");
     ui.set_size(entries, 450, 210).expect("size entries");
-    ui.set_min_size(entries, 240, 180).expect("min size entries");
+    ui.set_min_size(entries, 240, 180)
+        .expect("min size entries");
     refresh_entries(ui, entries, lab);
 
     // Preview area: titled GroupBox provides an explicit container border.
@@ -232,8 +232,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(window, text_label).expect("attach text label");
     ui.set_position(text_label, 720, 35)
         .expect("position text label");
-    ui.set_size(text_label, 220, 20)
-        .expect("size text label");
+    ui.set_size(text_label, 220, 20).expect("size text label");
     ui.set_min_size(text_label, 220, 20)
         .expect("min size text label");
 
@@ -243,8 +242,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(window, text_input).expect("attach text input");
     ui.set_position(text_input, 720, 60)
         .expect("position text input");
-    ui.set_size(text_input, 220, 28)
-        .expect("size text input");
+    ui.set_size(text_input, 220, 28).expect("size text input");
     ui.set_min_size(text_input, 220, 28)
         .expect("min size text input");
     ui.set_tooltip(text_input, "Preview text (Ui::set_text)")
@@ -329,7 +327,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.set_position(log_label, 20, 561)
         .expect("position log label");
     ui.set_size(log_label, 920, 103).expect("size log label");
-    ui.set_min_size(log_label, 200, 60).expect("min size log label");
+    ui.set_min_size(log_label, 200, 60)
+        .expect("min size log label");
 
     let menus = build_menu(ui, window)?;
 
@@ -442,10 +441,8 @@ impl<B: Backend> App<B> for ControlsLabApp {
                     log_event(ui, ids.log_label, &mut self.lab, &event);
                 } else if item_id == ids.menus.file_clear_log {
                     self.lab.clear_log();
-                    let _ = ui.set_data_list_items(
-                        ids.log_label,
-                        &["Events: (none yet)".to_owned()],
-                    );
+                    let _ =
+                        ui.set_data_list_items(ids.log_label, &["Events: (none yet)".to_owned()]);
                     log_event(ui, ids.log_label, &mut self.lab, &event);
                 } else if item_id == ids.menus.file_exit {
                     return Ok(AppFlow::Exit);
@@ -468,8 +465,7 @@ impl<B: Backend> App<B> for ControlsLabApp {
                     refresh_entries(ui, ids.entries, &self.lab);
                     log_event(ui, ids.log_label, &mut self.lab, &event);
                 } else if item_id == ids.menus.help_about {
-                    let about_text =
-                        "Controls Lab — native GUI widget catalog and live inspector";
+                    let about_text = "Controls Lab — native GUI widget catalog and live inspector";
                     let _ = ui.set_text(ids.status, about_text);
                     log_event(ui, ids.log_label, &mut self.lab, &event);
                 }
@@ -829,7 +825,9 @@ mod layout_loop_tests {
         for i in 0..15 {
             let event = UiEvent::SelectionChanged {
                 widget_id: ids.entries,
-                selected: Some(format!("Very long item description name entry #{i} in catalog")),
+                selected: Some(format!(
+                    "Very long item description name entry #{i} in catalog"
+                )),
                 index: Some(i),
             };
             log_event(&mut ui, ids.log_label, &mut app.lab, &event);
@@ -870,7 +868,11 @@ mod layout_loop_tests {
             .e2e_widget_specs()
             .filter(|s| s.parent == Some(preview_id))
             .collect();
-        assert_eq!(children.len(), 2, "radio group has 2 mutually exclusive options");
+        assert_eq!(
+            children.len(),
+            2,
+            "radio group has 2 mutually exclusive options"
+        );
         assert_eq!(children[0].kind, WidgetKind::RadioButton);
         assert_eq!(children[1].kind, WidgetKind::RadioButton);
         assert!(children[0].checked != children[1].checked);

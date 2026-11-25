@@ -14,6 +14,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 #[path = "user_path.rs"]
+#[allow(clippy::duplicate_mod)]
 mod user_path;
 pub use user_path::abbreviate_user_path;
 

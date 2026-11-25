@@ -19,7 +19,7 @@ use example_browser_core::{
 };
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{LabelWrap, TaskId, TaskEvent, Ui, UiEvent};
+use native_gui::{LabelWrap, TaskEvent, TaskId, Ui, UiEvent};
 use std::path::{Path, PathBuf};
 
 struct Report {
@@ -151,7 +151,8 @@ fn check_model(root: &Path, report: &mut Report) {
         doc_header(source) == "First line continues.\n\nSecond.",
         format!("{:?}", doc_header(source)),
     );
-    let listed = "//! Intro sentence.\n//!\n//! - First bullet\n//! - Second bullet\n\nfn main() {}";
+    let listed =
+        "//! Intro sentence.\n//!\n//! - First bullet\n//! - Second bullet\n\nfn main() {}";
     report.check(
         "doc header keeps list items on their own lines",
         doc_header(listed) == "Intro sentence.\n\n- First bullet\n- Second bullet",
@@ -352,8 +353,7 @@ fn check_app(root: &Path, report: &mut Report) {
     }
     report.check(
         "Launch is disabled in headless build",
-        !browser.can_launch()
-            && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(false),
+        !browser.can_launch() && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(false),
         "can_launch is false, launch button is disabled",
     );
 
@@ -563,9 +563,20 @@ mod tests {
                 text: "button".to_owned(),
             },
         );
-        assert!(browser.launched.is_empty(), "Enter in search must never launch");
-        assert_eq!(ui.focused(), Some(ids.list), "Enter in search must move focus to list");
-        assert_eq!(browser.selected, Some(browser.visible[0]), "Enter in search must select first visible match");
+        assert!(
+            browser.launched.is_empty(),
+            "Enter in search must never launch"
+        );
+        assert_eq!(
+            ui.focused(),
+            Some(ids.list),
+            "Enter in search must move focus to list"
+        );
+        assert_eq!(
+            browser.selected,
+            Some(browser.visible[0]),
+            "Enter in search must select first visible match"
+        );
     }
 
     #[test]
@@ -588,7 +599,10 @@ mod tests {
                 index: Some(0),
             },
         );
-        assert!(browser.launched.is_empty(), "Activated must not launch when can_launch is false");
+        assert!(
+            browser.launched.is_empty(),
+            "Activated must not launch when can_launch is false"
+        );
     }
 
     #[test]
@@ -605,7 +619,9 @@ mod tests {
         assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(true));
 
         let entry = &browser.catalog.entries[browser.visible[0]];
-        browser.running.insert(native_gui::TaskId(42), entry.title.clone());
+        browser
+            .running
+            .insert(native_gui::TaskId(42), entry.title.clone());
         browser.refresh_launch_button(&mut ui);
 
         assert!(!browser.can_launch());
@@ -618,7 +634,10 @@ mod tests {
                 index: Some(0),
             },
         );
-        assert!(browser.launched.is_empty(), "Must not launch while example is already running");
+        assert!(
+            browser.launched.is_empty(),
+            "Must not launch while example is already running"
+        );
 
         // Complete the task
         let _ = browser.update(

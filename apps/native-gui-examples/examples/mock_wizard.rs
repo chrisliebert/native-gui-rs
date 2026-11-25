@@ -124,8 +124,7 @@ fn main() {
                 &format!("invalid email '{bad_email}' reports validation reason"),
             );
             harness.check(
-                state.active_validation_reason().as_deref()
-                    == Some("Enter a valid email address"),
+                state.active_validation_reason().as_deref() == Some("Enter a valid email address"),
                 &format!("active validation reason for '{bad_email}' is shown"),
             );
             harness.check(

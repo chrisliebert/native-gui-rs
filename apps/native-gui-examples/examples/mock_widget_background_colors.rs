@@ -66,7 +66,8 @@ fn main() {
         "tree builds one window, one container, and six controls",
     );
     harness.check(
-        ui.widget(container).and_then(|spec| spec.container_direction)
+        ui.widget(container)
+            .and_then(|spec| spec.container_direction)
             == Some(ContainerDirection::Vertical),
         "container direction is vertical",
     );
@@ -164,7 +165,8 @@ mod tests {
         ui.attach(window, container).expect("attach container");
 
         assert_eq!(
-            ui.widget(container).and_then(|spec| spec.container_direction),
+            ui.widget(container)
+                .and_then(|spec| spec.container_direction),
             Some(ContainerDirection::Vertical),
             "container direction must be vertical"
         );

@@ -771,7 +771,8 @@ mod polish_tests {
             },
         )
         .unwrap();
-        ui.set_data_grid_selection(ids.grid, &[(1, 1), (1, 2)]).unwrap();
+        ui.set_data_grid_selection(ids.grid, &[(1, 1), (1, 2)])
+            .unwrap();
         assert_eq!(app.sheet.selection().len(), 2);
         assert_eq!(
             ui.backend().data_grid_selection(ids.grid),
@@ -779,7 +780,8 @@ mod polish_tests {
         );
 
         // 2. Write CSV with $89.50 price
-        let csv_content = b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
+        let csv_content =
+            b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
         std::fs::write(&path, csv_content).unwrap();
 
         // 3. Open CSV

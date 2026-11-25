@@ -11,9 +11,13 @@ use crate::e2e::{CaptureImage, CaptureTarget, Driver};
 use crate::MockBackend;
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
+#[cfg(feature = "widgets-pickers")]
 use native_gui_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use native_gui_core::ui::{LoopFlow, Ui};
-use native_gui_core::widgets::{AlertLevel, ContainerDirection, WidgetKind};
+#[cfg(feature = "widgets-containers")]
+use native_gui_core::widgets::AlertLevel;
+use native_gui_core::widgets::{ContainerDirection, WidgetKind};
+#[cfg(feature = "widgets-pickers")]
 use native_gui_core::Rgba;
 
 /// Metadata and execution spec for a screenshot gallery scenario.
@@ -417,11 +421,6 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     let mut driver = Driver::new(ui, noop_handler);
     driver.pump()?;
     driver.screenshot(CaptureTarget::Window(window))
-}
-
-#[cfg(not(all(feature = "widgets-containers", feature = "widgets-choice")))]
-pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
-    Err(GuiError::UnsupportedWidget("Tabs"))
 }
 
 /// Executes a scenario by its id and returns the captured image.

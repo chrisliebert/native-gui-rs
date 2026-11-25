@@ -76,10 +76,9 @@ fn main() {
         let mut closed = false;
         ui.dispatch_events_with(|ui, event| {
             match event {
-                UiEvent::MultiSelectionChanged {
-                    widget_id,
-                    indices,
-                } if widget_id == multi_select => {
+                UiEvent::MultiSelectionChanged { widget_id, indices }
+                    if widget_id == multi_select =>
+                {
                     let selected_names: Vec<&str> = indices
                         .iter()
                         .filter_map(|&idx| options.get(idx).copied())

@@ -79,7 +79,10 @@ fn apply_poll(source: &mut TailSource, model: &mut Model, sequence: &mut u64) ->
 fn wait_until_labeled(label: &str, mut predicate: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(3);
     while !predicate() {
-        assert!(Instant::now() < deadline, "wait_until timeout exceeded: {label}");
+        assert!(
+            Instant::now() < deadline,
+            "wait_until timeout exceeded: {label}"
+        );
         std::thread::sleep(Duration::from_millis(2));
     }
 }
@@ -130,7 +133,8 @@ fn filtering_out_selected_entry_clears_entry_details() {
     .expect("filter log entries");
 
     assert_eq!(app.model.visible_ids().len(), 1);
-    assert_eq!(app.model.selected(), None);
+    assert_eq!(app.model.selected_visible(), None);
+    assert!(app.model.selected().is_some());
     assert_eq!(
         ui.widget(controls.detail).unwrap().text.as_deref(),
         Some("Select a log entry to view full multiline details")
@@ -290,10 +294,7 @@ fn test_worker_survives_rotation_gap_deterministic() {
         worker.drain(&mut model, 16);
         model.counters.resets >= 1 && model.rows().len() >= 2
     });
-    assert_eq!(
-        model.rows().back().unwrap().text,
-        "INFO rotated line 2"
-    );
+    assert_eq!(model.rows().back().unwrap().text, "INFO rotated line 2");
 
     worker.stop().expect("stop worker");
 }
@@ -352,7 +353,12 @@ fn test_log_file_with_embedded_nul_keeps_running_and_shows_symbol() {
         native_gui::UiEvent::Clicked { widget_id: row_btn },
     )
     .expect("select row");
-    let detail_text = ui.widget(c.detail).unwrap().text.clone().unwrap_or_default();
+    let detail_text = ui
+        .widget(c.detail)
+        .unwrap()
+        .text
+        .clone()
+        .unwrap_or_default();
     assert!(
         detail_text.contains('\u{2400}'),
         "detail text must contain ␀: {detail_text}"

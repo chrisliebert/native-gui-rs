@@ -116,6 +116,9 @@ pub use native_gui_mock::e2e;
 /// package, so this never affects normal or published builds.
 #[cfg(doctest)]
 mod guide_doctests {
+    #[doc = include_str!("../../../README.md")]
+    struct Readme;
+
     #[doc = include_str!("../../../docs/guides/tutorial.md")]
     struct Tutorial;
 

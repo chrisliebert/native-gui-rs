@@ -554,10 +554,7 @@ mod polish_tests {
         let ids = app.ids.unwrap();
 
         // Status label has Word wrap enabled.
-        assert_eq!(
-            ui.widget(ids.status).unwrap().label_wrap,
-            LabelWrap::Word
-        );
+        assert_eq!(ui.widget(ids.status).unwrap().label_wrap, LabelWrap::Word);
 
         // Setting a 300-character error does not change root geometry.
         let long_err = "A".repeat(300);

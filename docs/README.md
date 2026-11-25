@@ -31,8 +31,8 @@ Linux runs require GTK4 development libraries, Windows runs use native Win32 con
   [backend development guide](guides/backend-development.md). Claim work only
   from the [active backlog](backlog.md); the [archive](archive/backlog-archive.md)
   is historical evidence, not an active queue.
-- **Read the architecture in depth:** follow
-  [The Native Contract](../book/README.md) and its reading paths.
+- **Read the architecture in depth:** consult
+  [Architecture Invariants](reference/architecture.md) and the dedicated monograph *The Native Contract* (sibling repository `../the-native-contract`).
 
 Commands on these pages assume the repository root unless stated otherwise.
 Select the backend feature for your desktop host; no native backend is enabled
@@ -119,7 +119,7 @@ python scripts/update_screenshot_gallery.py
 - [Lean Integration Release Plan](roadmaps/lean-integration-release-plan.md) — Pre-publish plan to keep embedding apps small in one repository: multi-crate workspace (facade + core + per-backend crates, unpublished apps/tools), measured size profiles, taffy trim, widget-family and module features, embedding guide, and CI size/package/dependency guardrails (B-823–B-827, B-829–B-831).
 - [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, and advanced controls.
 - [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
-- [Go-Live Package](roadmaps/go-live/README.md) — Consolidated plan, risk register, legal review package, release announcement, and five-year outlook for the public-repository split and crates.io launch.
+- [Go-Live Package](roadmaps/go-live/README.md) — Consolidated single-repo launch plan, risk register, legal review package, release announcement, and five-year outlook for making `native-gui-rs` public and publishing `1.0.0` to crates.io.
 - [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) — RFC detailing control lifecycle and cross-platform contracts for advanced widgets (ADV-002).
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) — Canvas lifecycle audit, API options, migration contracts, and renderer conformance strategy.
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
@@ -136,7 +136,7 @@ python scripts/update_screenshot_gallery.py
 - [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
 - [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`, epic B-792).
 - [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
-- [Book Screenshot Integration PRD](prds/prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
+- *Book Screenshot Integration PRD* (`prds/prd-book-screenshot-integration.md`, archived in *The Native Contract* workflow) — Visual grounding across *The Native Contract* (`GH-062`–`GH-072`).
 
 ---
 
@@ -312,7 +312,7 @@ Commercial strategy, Native GUI Assurance offers, monetization research, sales p
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Competitive Benchmark War Map](benchmarks/competitive-benchmark-war-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
-| [Commercial & Business Strategy](../../the-native-contract/business/) | Commercial | Native GUI Assurance, monetization research, sales playbooks, and EULA drafts (in `the-native-contract`) |
+| Commercial & Business Strategy | Commercial | Native GUI Assurance, monetization research, sales playbooks, and EULA drafts (maintained in sibling `the-native-contract` repository) |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
 | [Contract: ADV-002 Advanced Controls RFC](decisions/adv-002-advanced-control-architecture-contract.md) | Architecture | Extension traits, OperationId, DecisionToken default-deny contract |
@@ -390,7 +390,7 @@ Commercial strategy, Native GUI Assurance offers, monetization research, sales p
 | [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
 | [PRD Critical Analysis](defense/prd-critical-analysis.md) | Reviews | Critical analysis of the v1.0 PRD |
-| [PRD: Book Screenshot Integration](prds/prd-book-screenshot-integration.md) | PRDs | PRD for visual grounding across The Native Contract |
+| Book Screenshot Integration Spec | PRDs | Historical PRD for visual grounding across *The Native Contract* |
 | [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) | Coordination | Milestone sequencing and feature backlog map |
 | [Project Timeline](roadmaps/project-timeline.md) | Reviews | Historical timeline of delivered milestones |
 | [Qt Sample Audit](audits/qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |

@@ -333,7 +333,9 @@ fn main() {
         "menu selection events are logged",
     );
     harness.check(
-        lab.log().iter().any(|entry| entry.contains("menu") && entry.contains(&format!("item={}", item_reset.0))),
+        lab.log().iter().any(|entry| {
+            entry.contains("menu") && entry.contains(&format!("item={}", item_reset.0))
+        }),
         "event log records menu item activation",
     );
 

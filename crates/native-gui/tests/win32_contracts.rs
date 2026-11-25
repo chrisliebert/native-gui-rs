@@ -322,9 +322,18 @@ fn win32_drag_and_drop_session_contracts_b1518() {
     // 1. Verify capabilities reported by Win32Backend through Ui
     let caps = ui.drag_capabilities();
     assert!(caps.text, "Win32 must report text drag capability");
-    assert!(caps.custom_mime, "Win32 must report custom MIME drag capability");
-    assert!(caps.drop_feedback, "Win32 must report drop feedback capability");
-    assert!(!caps.preview, "Win32 preview remains false until typed image resources");
+    assert!(
+        caps.custom_mime,
+        "Win32 must report custom MIME drag capability"
+    );
+    assert!(
+        caps.drop_feedback,
+        "Win32 must report drop feedback capability"
+    );
+    assert!(
+        !caps.preview,
+        "Win32 preview remains false until typed image resources"
+    );
 
     // 2. Set up widgets for drag and drop
     let mut window_id = WidgetId(0);

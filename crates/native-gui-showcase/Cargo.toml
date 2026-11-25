@@ -5,7 +5,17 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Backend-generic example scene builders shared by the desktop, Web, and TUI lanes"
 license.workspace = true
-publish = false
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+include = [
+  "src/**/*.rs",
+  "assets/image.png",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
 
 [dependencies]
 # The shared builder layer must never depend on the `native-gui` facade: the

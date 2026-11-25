@@ -3,8 +3,12 @@ name = "native-gui"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "High-energy, cross-platform native GUI library for Windows, Linux, and macOS."
+description = "Native cross-platform Rust GUI framework using real Win32, GTK4, Cocoa/AppKit, Web/DOM, and TUI backends."
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 include = [
   "src/**/*.rs",
   "build.rs",
@@ -33,14 +37,14 @@ native-gui-win32 = { workspace = true, optional = true, default-features = false
 native-gui-cocoa = { workspace = true, optional = true, default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-native-gui-web = { path = "../native-gui-web", optional = true, default-features = false }
+native-gui-web = { workspace = true, optional = true }
 
 # B-1202: the headless cell-grid lane. Target-scoped to non-wasm so enabling
 # `tui` in a shared build cannot drag a terminal-shaped backend into a browser
 # bundle. `default-features = false` mirrors the other backend deps; the
 # facade's widget-family features forward to it.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-native-gui-tui = { path = "../native-gui-tui", optional = true, default-features = false }
+native-gui-tui = { workspace = true, optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4"

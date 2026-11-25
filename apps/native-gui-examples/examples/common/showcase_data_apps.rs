@@ -1401,8 +1401,7 @@ and grand total.",
 
 use process_monitor::{
     demo_command_line, demo_sample_output, demo_sample_output_line_count, demo_sample_tree_rows,
-    running_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess,
-    TreeRow,
+    running_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess, TreeRow,
 };
 
 /// A Kill / Kill tree waiting for the native confirm dialog.
@@ -1524,10 +1523,7 @@ impl ProcessMonitorApp {
         ui.attach(controls_row, kill_tree_button)?;
         ui.set_size(kill_tree_button, 110, 32)?;
 
-        let status_text = format!(
-            "exited 0 — {} line(s)",
-            demo_sample_output_line_count()
-        );
+        let status_text = format!("exited 0 — {} line(s)", demo_sample_output_line_count());
         let status = ui.create(WidgetKind::Label, Some(&status_text))?;
         ui.attach(root, status)?;
         ui.set_min_size(status, 0, 24)?;

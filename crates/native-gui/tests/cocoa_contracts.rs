@@ -1068,9 +1068,16 @@ fn cocoa_data_grid_column_width_contract(ui: &mut Ui<MacosBackend>) {
     let grid = ui.create(WidgetKind::DataGrid, None).expect("create grid");
     ui.attach(window, grid).expect("attach grid");
 
-    let rows = Rc::new(RefCell::new(vec![
-        vec!["0".into(), "1".into(), "2".into(), "3".into(), "4".into(), "5".into(), "6".into(), "7".into()],
-    ]));
+    let rows = Rc::new(RefCell::new(vec![vec![
+        "0".into(),
+        "1".into(),
+        "2".into(),
+        "3".into(),
+        "4".into(),
+        "5".into(),
+        "6".into(),
+        "7".into(),
+    ]]));
     ui.set_data_grid_model(grid, Box::new(WidthContractModel { rows }))
         .expect("set model");
 
@@ -1086,7 +1093,8 @@ fn cocoa_data_grid_column_width_contract(ui: &mut Ui<MacosBackend>) {
     ];
 
     for (col, w) in STANDARD_COL_WIDTHS {
-        ui.set_data_grid_col_width(grid, col, w).expect("set col width");
+        ui.set_data_grid_col_width(grid, col, w)
+            .expect("set col width");
     }
 
     ui.show(window).expect("show window");
@@ -1715,9 +1723,7 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         .expect("create radio");
     ui.attach(container, radio).expect("attach radio");
 
-    let slider = ui
-        .create(WidgetKind::Slider, None)
-        .expect("create slider");
+    let slider = ui.create(WidgetKind::Slider, None).expect("create slider");
     ui.set_range(slider, 0, 100).expect("set slider range");
     ui.set_value(slider, 50).expect("set slider value");
     ui.attach(container, slider).expect("attach slider");
@@ -1836,14 +1842,29 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     );
 
     // 5. Radio Button Interaction
-    assert!(!driver.ui().is_checked(radio).expect("initial radio state unchecked"));
-    driver.ui_mut().set_checked(radio, true).expect("check radio");
+    assert!(!driver
+        .ui()
+        .is_checked(radio)
+        .expect("initial radio state unchecked"));
+    driver
+        .ui_mut()
+        .set_checked(radio, true)
+        .expect("check radio");
     assert!(driver.ui().is_checked(radio).expect("radio checked"));
 
     // 6. Slider Value Adjustment
-    assert_eq!(driver.ui().value(slider).expect("initial slider value"), Some(50));
-    driver.ui_mut().set_value(slider, 80).expect("set slider value");
-    assert_eq!(driver.ui().value(slider).expect("updated slider value"), Some(80));
+    assert_eq!(
+        driver.ui().value(slider).expect("initial slider value"),
+        Some(50)
+    );
+    driver
+        .ui_mut()
+        .set_value(slider, 80)
+        .expect("set slider value");
+    assert_eq!(
+        driver.ui().value(slider).expect("updated slider value"),
+        Some(80)
+    );
 
     // 7. Key Stroke Synthesis
     driver
@@ -1961,7 +1982,8 @@ fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
     assert_eq!(ui.selected_index(combo).unwrap(), Some(0));
 
     // Mutate items dynamically: empty items, selection should be None
-    ui.set_items(combo, &[] as &[&str]).expect("set empty items");
+    ui.set_items(combo, &[] as &[&str])
+        .expect("set empty items");
     assert_eq!(ui.selected_index(combo).unwrap(), None);
 
     // Ensure no unexpected selection changed events were echoed to the queue
@@ -1971,7 +1993,10 @@ fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
             event_count += 1;
         }
     }
-    assert_eq!(event_count, 0, "dynamic item mutation must not emit SelectionChanged");
+    assert_eq!(
+        event_count, 0,
+        "dynamic item mutation must not emit SelectionChanged"
+    );
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa ComboBox dynamic items synchronization and selection contract");
@@ -1986,7 +2011,8 @@ fn cocoa_multi_select_contract(ui: &mut Ui<MacosBackend>) {
     let multi_select = ui
         .create(WidgetKind::MultiSelect, None)
         .expect("create multi_select");
-    ui.attach(window, multi_select).expect("attach multi_select");
+    ui.attach(window, multi_select)
+        .expect("attach multi_select");
 
     assert_eq!(
         ui.backend().native_allows_multiple_selection(multi_select),
@@ -2005,9 +2031,18 @@ fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
     // 1. Verify capabilities reported by MacosBackend through Ui
     let caps = ui.drag_capabilities();
     assert!(caps.text, "Cocoa must report text drag capability");
-    assert!(caps.custom_mime, "Cocoa must report custom MIME drag capability");
-    assert!(caps.drop_feedback, "Cocoa must report drop feedback capability");
-    assert!(!caps.preview, "Cocoa preview remains false until typed image resources");
+    assert!(
+        caps.custom_mime,
+        "Cocoa must report custom MIME drag capability"
+    );
+    assert!(
+        caps.drop_feedback,
+        "Cocoa must report drop feedback capability"
+    );
+    assert!(
+        !caps.preview,
+        "Cocoa preview remains false until typed image resources"
+    );
 
     // 2. Set up widgets for drag and drop
     let window_id = ui
@@ -2028,9 +2063,11 @@ fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
         .create(WidgetKind::Container, None)
         .expect("create container");
 
-    ui.attach(window_id, container_id).expect("attach container");
+    ui.attach(window_id, container_id)
+        .expect("attach container");
     ui.attach(container_id, button_id).expect("attach button");
-    ui.attach(container_id, text_area_id).expect("attach drop zone");
+    ui.attach(container_id, text_area_id)
+        .expect("attach drop zone");
 
     assert!(!ui.backend().has_native_drag_source(button_id));
     assert!(!ui.backend().has_native_drop_target(text_area_id));

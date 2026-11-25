@@ -81,10 +81,8 @@ fn main() {
                 ),
         );
     let window = ui.render(&mut app).expect("render example window");
-    ui.set_container_padding(root, 18)
-        .expect("root padding");
-    ui.set_container_gap(root, 12)
-        .expect("root gap");
+    ui.set_container_padding(root, 18).expect("root padding");
+    ui.set_container_gap(root, 12).expect("root gap");
     ui.set_size(window, 620, 360).expect("size example window");
     ui.compute_layout(window, 620.0, 360.0)
         .expect("layout example window");

@@ -726,7 +726,9 @@ pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
     ))]
     {
         if ui.backend().is_interactive() {
-            return run_until_closed_with(&mut ui, &autoclose, |_ui, _event| Ok(LoopFlow::Continue));
+            return run_until_closed_with(&mut ui, &autoclose, |_ui, _event| {
+                Ok(LoopFlow::Continue)
+            });
         }
 
         announce_capture_ready(&mut ui);

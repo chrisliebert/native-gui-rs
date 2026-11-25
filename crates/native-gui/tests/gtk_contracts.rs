@@ -98,7 +98,8 @@ fn gtk_text_editor_keeps_toolbar_pinned_b1381() {
 
     ui.render(&mut app).expect("render text editor contract");
     ui.set_size(window_id, 600, 400).expect("set window size");
-    ui.compute_layout(window_id, 600.0, 400.0).expect("compute layout");
+    ui.compute_layout(window_id, 600.0, 400.0)
+        .expect("compute layout");
     ui.set_layout_root(window_id).expect("register layout root");
     ui.show(window_id).expect("show window");
 
@@ -108,7 +109,10 @@ fn gtk_text_editor_keeps_toolbar_pinned_b1381() {
     }
 
     let toolbar_rect = ui.layout_rect(toolbar_id).expect("toolbar rect");
-    assert_eq!(toolbar_rect.y, 0.0, "toolbar must stay pinned at the top (y=0)");
+    assert_eq!(
+        toolbar_rect.y, 0.0,
+        "toolbar must stay pinned at the top (y=0)"
+    );
 
     let content_rect = ui.layout_rect(content_id).expect("content rect");
     assert!(
@@ -217,9 +221,18 @@ fn gtk_drag_and_drop_session_contracts_b1516() {
     // 1. Verify capabilities reported by GtkBackend through Ui
     let caps = ui.drag_capabilities();
     assert!(caps.text, "GTK4 must report text drag capability");
-    assert!(caps.custom_mime, "GTK4 must report custom MIME drag capability");
-    assert!(caps.drop_feedback, "GTK4 must report drop feedback capability");
-    assert!(!caps.preview, "GTK4 preview remains false until typed image resources");
+    assert!(
+        caps.custom_mime,
+        "GTK4 must report custom MIME drag capability"
+    );
+    assert!(
+        caps.drop_feedback,
+        "GTK4 must report drop feedback capability"
+    );
+    assert!(
+        !caps.preview,
+        "GTK4 preview remains false until typed image resources"
+    );
 
     // 2. Set up widgets for drag and drop
     let mut window_id = WidgetId(0);
@@ -742,13 +755,17 @@ fn gtk_native_contract_invariants() {
     .expect("install data grid rows");
     ui.set_data_grid_selection(grid, &[(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)])
         .expect("install 5-column selection on data grid");
+    // B-1594: GTK applies per-column width overrides (keeping 120 px fallback
+    // for unset columns) while per-row height metrics remain unsupported.
+    ui.set_data_grid_col_width(grid, 0, 180)
+        .expect("apply data grid column width override on GTK");
     assert!(
         matches!(
-            ui.set_data_grid_col_width(grid, 0, 180),
+            ui.set_data_grid_row_height(grid, 0, 32),
             Err(GuiError::UnsupportedCapability(capability))
                 if capability == "data_grid_metrics"
         ),
-        "GTK must retain its uniform 120px fallback column widths"
+        "GTK row height metrics still report UnsupportedCapability"
     );
 
     let accessibility_window = ui
@@ -1549,17 +1566,20 @@ fn gtk_system_tray_contracts() {
             1000,
             gtk::gio::Cancellable::NONE,
         ) {
-            let (rev, (root_id, _props, children)): (
-                u32,
-                (
-                    i32,
-                    std::collections::HashMap<String, gtk::glib::Variant>,
-                    Vec<gtk::glib::Variant>,
-                ),
-            ) = layout_res.get().unwrap();
+            type DbusMenuLayoutNode = (
+                i32,
+                std::collections::HashMap<String, gtk::glib::Variant>,
+                Vec<gtk::glib::Variant>,
+            );
+            type DbusMenuLayoutReply = (u32, DbusMenuLayoutNode);
+            let (rev, (root_id, _props, children)): DbusMenuLayoutReply = layout_res.get().unwrap();
             assert_eq!(rev, 1);
             assert_eq!(root_id, 0);
-            assert_eq!(children.len(), 1, "DBusMenu layout contains the 1 attached menu item");
+            assert_eq!(
+                children.len(),
+                1,
+                "DBusMenu layout contains the 1 attached menu item"
+            );
         }
 
         // Verify DBusMenu GetGroupProperties returns populated item properties (B-1387)
@@ -1580,15 +1600,24 @@ fn gtk_system_tray_contracts() {
             assert_eq!(group_props.len(), 1);
             assert_eq!(group_props[0].0, item.0 as i32);
             assert_eq!(
-                group_props[0].1.get("label").and_then(|v| v.get::<String>()),
+                group_props[0]
+                    .1
+                    .get("label")
+                    .and_then(|v| v.get::<String>()),
                 Some("Exit".to_string())
             );
             assert_eq!(
-                group_props[0].1.get("enabled").and_then(|v| v.get::<bool>()),
+                group_props[0]
+                    .1
+                    .get("enabled")
+                    .and_then(|v| v.get::<bool>()),
                 Some(true)
             );
             assert_eq!(
-                group_props[0].1.get("visible").and_then(|v| v.get::<bool>()),
+                group_props[0]
+                    .1
+                    .get("visible")
+                    .and_then(|v| v.get::<bool>()),
                 Some(true)
             );
         }
@@ -1703,23 +1732,33 @@ fn gtk_system_tray_contracts() {
 fn gtk_composite_multi_select_dropdown_contracts() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_multi_select"));
-    let window = ui.create(WidgetKind::Window, Some("Dropdown Test")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Dropdown Test"))
+        .unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
     ui.attach(window, container).unwrap();
 
     let wrapper = ui.create(WidgetKind::Container, None).unwrap();
-    ui.set_container_direction(wrapper, native_gui::ContainerDirection::Vertical).unwrap();
+    ui.set_container_direction(wrapper, native_gui::ContainerDirection::Vertical)
+        .unwrap();
     ui.attach(container, wrapper).unwrap();
 
-    let button = ui.create(WidgetKind::Button, Some("Select options... (0 selected)  ▼")).unwrap();
+    let button = ui
+        .create(
+            WidgetKind::Button,
+            Some("Select options... (0 selected)  ▼"),
+        )
+        .unwrap();
     ui.attach(wrapper, button).unwrap();
 
     let popup = ui.create(WidgetKind::Container, None).unwrap();
-    ui.set_container_direction(popup, native_gui::ContainerDirection::Vertical).unwrap();
+    ui.set_container_direction(popup, native_gui::ContainerDirection::Vertical)
+        .unwrap();
     ui.attach(wrapper, popup).unwrap();
 
     let search_input = ui.create(WidgetKind::TextInput, Some("")).unwrap();
-    ui.set_placeholder_text(search_input, "Search options...").unwrap();
+    ui.set_placeholder_text(search_input, "Search options...")
+        .unwrap();
     ui.attach(popup, search_input).unwrap();
     assert_eq!(
         ui.widget(search_input)
@@ -1755,13 +1794,20 @@ fn gtk_composite_multi_select_dropdown_contracts() {
     ui.show(popup).unwrap();
     assert!(ui.is_visible(popup), "popup becomes visible when opened");
     ui.focus(search_input).unwrap();
-    assert_eq!(ui.focused(), Some(search_input), "search input is focused on open");
+    assert_eq!(
+        ui.focused(),
+        Some(search_input),
+        "search input is focused on open"
+    );
 
     // 2. Search / filter: filter for "Al" -> hide Beta, show Alpha
     ui.show(cb1).unwrap();
     ui.hide(cb2).unwrap();
     assert!(ui.is_visible(cb1), "Alpha matches 'Al' and is visible");
-    assert!(!ui.is_visible(cb2), "Beta does not match 'Al' and is hidden");
+    assert!(
+        !ui.is_visible(cb2),
+        "Beta does not match 'Al' and is hidden"
+    );
 
     // 3. Simulate checking Alpha
     assert!(ui.backend().native_click(cb1).unwrap());
@@ -1773,7 +1819,10 @@ fn gtk_composite_multi_select_dropdown_contracts() {
             }
         }
     });
-    assert!(toggled_alpha, "native_click on checkbox emitted Toggled event");
+    assert!(
+        toggled_alpha,
+        "native_click on checkbox emitted Toggled event"
+    );
     assert_eq!(ui.widget(cb1).unwrap().checked, Some(true));
 
     // 4. Change filter to "Bet": Alpha filtered out, Beta shown

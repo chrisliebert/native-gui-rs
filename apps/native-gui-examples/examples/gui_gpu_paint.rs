@@ -1429,7 +1429,6 @@ mod metal_cube {
             pos: [-1.0, 1.0, 1.0],
             color: [0.92, 0.28, 0.34],
         },
-
         // Back face (-Z): Light Blue (64, 184, 245)
         CubeVertex {
             pos: [1.0, -1.0, -1.0],
@@ -1447,7 +1446,6 @@ mod metal_cube {
             pos: [1.0, 1.0, -1.0],
             color: [0.25, 0.72, 0.96],
         },
-
         // Left face (-X): Green (77, 217, 133)
         CubeVertex {
             pos: [-1.0, -1.0, -1.0],
@@ -1465,7 +1463,6 @@ mod metal_cube {
             pos: [-1.0, 1.0, -1.0],
             color: [0.30, 0.85, 0.52],
         },
-
         // Right face (+X): Yellow (250, 181, 64)
         CubeVertex {
             pos: [1.0, -1.0, 1.0],
@@ -1483,7 +1480,6 @@ mod metal_cube {
             pos: [1.0, 1.0, 1.0],
             color: [0.98, 0.71, 0.25],
         },
-
         // Top face (+Y): Purple (184, 112, 245)
         CubeVertex {
             pos: [-1.0, 1.0, 1.0],
@@ -1501,7 +1497,6 @@ mod metal_cube {
             pos: [-1.0, 1.0, -1.0],
             color: [0.72, 0.44, 0.96],
         },
-
         // Bottom face (-Y): Orange (250, 138, 77)
         CubeVertex {
             pos: [-1.0, -1.0, -1.0],
@@ -1522,9 +1517,9 @@ mod metal_cube {
     ];
 
     const BASE_CUBE_INDICES: [u16; 36] = [
-        0, 1, 2, 2, 3, 0,       // Front
-        4, 5, 6, 6, 7, 4,       // Back
-        8, 9, 10, 10, 11, 8,    // Left
+        0, 1, 2, 2, 3, 0, // Front
+        4, 5, 6, 6, 7, 4, // Back
+        8, 9, 10, 10, 11, 8, // Left
         12, 13, 14, 14, 15, 12, // Right
         16, 17, 18, 18, 19, 16, // Top
         20, 21, 22, 22, 23, 20, // Bottom
@@ -1828,7 +1823,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let _: () = msg_send![color_att, setTexture: texture];
                 let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
                 let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
-                // B-1348: white clear color matching GTK/Win32/Web canvas presentation
+                                                                        // B-1348: white clear color matching GTK/Win32/Web canvas presentation
                 let clear_color = MTLClearColor {
                     red: 1.0,
                     green: 1.0,

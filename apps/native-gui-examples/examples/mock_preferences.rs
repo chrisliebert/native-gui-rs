@@ -266,7 +266,11 @@ fn main() {
 
     let mut theme_prefs = Preferences::new();
     theme_prefs.set_theme(Theme::Dark);
-    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    apply_theme_to_ui(
+        &mut theme_ui,
+        theme_prefs.settings().theme,
+        &mut theme_prefs,
+    );
     harness.check(
         theme_ui.theme_mode() == ThemeMode::Dark
             && theme_ui.backend().theme.as_ref().map(|t| t.mode) == Some(ThemeMode::Dark),
@@ -275,7 +279,11 @@ fn main() {
 
     // 15. Reverting theme restores the saved snapshot and re-applies to UI (B-1466).
     theme_prefs.revert();
-    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    apply_theme_to_ui(
+        &mut theme_ui,
+        theme_prefs.settings().theme,
+        &mut theme_prefs,
+    );
     harness.check(
         theme_ui.theme_mode() == ThemeMode::Light
             && theme_ui.backend().theme.as_ref().map(|t| t.mode) == Some(ThemeMode::Light),
@@ -284,12 +292,19 @@ fn main() {
 
     // 16. Resetting defaults restores system theme and re-applies to UI (B-1466).
     theme_prefs.set_theme(Theme::Dark);
-    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    apply_theme_to_ui(
+        &mut theme_ui,
+        theme_prefs.settings().theme,
+        &mut theme_prefs,
+    );
     theme_prefs.reset_defaults();
-    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    apply_theme_to_ui(
+        &mut theme_ui,
+        theme_prefs.settings().theme,
+        &mut theme_prefs,
+    );
     harness.check(
-        theme_prefs.settings().theme == Theme::System
-            && theme_ui.theme_mode() == ThemeMode::Light,
+        theme_prefs.settings().theme == Theme::System && theme_ui.theme_mode() == ThemeMode::Light,
         "reset defaults restores System theme and re-applies to the active UI",
     );
 
@@ -315,7 +330,9 @@ fn main() {
 
     // 18. Injected system theme mode is resolved when Theme::System is selected (B-1466).
     let mut sys_ui = Ui::new(MockBackend::default());
-    sys_ui.backend_mut().inject_system_theme_mode(ThemeMode::Dark);
+    sys_ui
+        .backend_mut()
+        .inject_system_theme_mode(ThemeMode::Dark);
     let mut sys_prefs = Preferences::new();
     assert_eq!(sys_prefs.settings().theme, Theme::System);
     apply_theme_to_ui(&mut sys_ui, sys_prefs.settings().theme, &mut sys_prefs);
@@ -337,7 +354,14 @@ fn main() {
     );
 
     // Cleanup temp trees.
-    for dir in [data_dir, foreign_dir, missing, bad_path, blocker, startup_dir] {
+    for dir in [
+        data_dir,
+        foreign_dir,
+        missing,
+        bad_path,
+        blocker,
+        startup_dir,
+    ] {
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_file(&dir);
     }

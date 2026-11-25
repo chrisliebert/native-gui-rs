@@ -172,7 +172,7 @@ stored evidence.
 
 ## The widget model is closed — extend it on purpose
 
-`WidgetKind` (`crates/native-gui-core/src/widgets.rs`) is a deliberately closed enum — 31 variants today,
+`WidgetKind` (`crates/native-gui-core/src/widgets.rs`) is a deliberately closed enum — 34 variants today,
 listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
 and known (the book's Closed-World Soundness Theorem, Chapter 5). Adding or extending
 a widget does not break that assumption; bypassing the model does.

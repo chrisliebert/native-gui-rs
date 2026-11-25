@@ -16,8 +16,8 @@ use native_gui_core::widgets::CanvasPrimitive;
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CanvasScene, CanvasSurface, Color, ContainerDirection, DataGridModel,
-    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, LabelWrap, RichTextImage, TextRun, TreeItem, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, LabelWrap, RichTextImage,
+    TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use native_gui_core::{Backend, Theme, ThemeOverride, TrayIconId, TrayIconSpec};
 use native_gui_core::{LoopFlow, Ui};
@@ -1303,7 +1303,9 @@ impl WebBackend {
                     .create_element("div")
                     .map_err(|e| GuiError::Backend(format!("create_element div failed: {:?}", e)))?
                     .dyn_into()
-                    .map_err(|e| GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e)))?;
+                    .map_err(|e| {
+                        GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                    })?;
                 body.set_class_name("ng-window-body");
                 let style = body.style();
                 let _ = style.set_property("position", "absolute");
@@ -1321,12 +1323,16 @@ impl WebBackend {
             }
         };
         let _ = body;
-        let bar = match window_el.query_selector(":scope > .ng-menubar").ok().flatten() {
+        let bar = match window_el
+            .query_selector(":scope > .ng-menubar")
+            .ok()
+            .flatten()
+        {
             Some(bar) => bar,
             None => {
-                let bar = document
-                    .create_element("nav")
-                    .map_err(|e| GuiError::Backend(format!("create_element nav failed: {:?}", e)))?;
+                let bar = document.create_element("nav").map_err(|e| {
+                    GuiError::Backend(format!("create_element nav failed: {:?}", e))
+                })?;
                 bar.set_class_name("ng-menubar");
                 let _ = bar.set_attribute("role", "menubar");
                 let _ = window_el.prepend_with_node_1(&bar);
@@ -1555,7 +1561,11 @@ impl WebBackend {
 /// which blurs every line and letter drawn on it.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 fn canvas_backing_extent(css: u32, ratio: f64) -> u32 {
-    let ratio = if ratio.is_finite() && ratio > 0.0 { ratio } else { 1.0 };
+    let ratio = if ratio.is_finite() && ratio > 0.0 {
+        ratio
+    } else {
+        1.0
+    };
     ((f64::from(css) * ratio).round() as u32).max(css.min(1))
 }
 
@@ -1592,9 +1602,7 @@ fn mark_canvas_unscaled(canvas: &web_sys::HtmlCanvasElement) {
 /// The 2D context of a scene canvas with its transform set so scene
 /// primitives, which are in logical (CSS) pixels, land on device pixels.
 #[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
-fn scene_context(
-    canvas: &web_sys::HtmlCanvasElement,
-) -> Option<web_sys::CanvasRenderingContext2d> {
+fn scene_context(canvas: &web_sys::HtmlCanvasElement) -> Option<web_sys::CanvasRenderingContext2d> {
     let ctx = canvas
         .get_context("2d")
         .ok()
@@ -1621,9 +1629,8 @@ fn label_white_space_style(wrap: LabelWrap) -> &'static str {
 
 /// Picks a black or white CSS color that stays readable on `background`.
 fn readable_css_foreground(background: Color) -> &'static str {
-    let lum = 0.299 * background.r as f32
-        + 0.587 * background.g as f32
-        + 0.114 * background.b as f32;
+    let lum =
+        0.299 * background.r as f32 + 0.587 * background.g as f32 + 0.114 * background.b as f32;
     if lum > 150.0 {
         "#1a1a1a"
     } else {
@@ -1712,7 +1719,6 @@ impl TextMeasure for WebBackend {
         )))
     }
 }
-
 
 #[cfg(target_arch = "wasm32")]
 fn apply_list_scroll_top_now(el: &web_sys::HtmlElement, index: usize) {
@@ -2429,7 +2435,8 @@ impl Backend for WebBackend {
                             }
                         }
                     }
-                    self.multi_selected_indices.insert(spec.id, spec.selected_indices.clone());
+                    self.multi_selected_indices
+                        .insert(spec.id, spec.selected_indices.clone());
                     let queue = Rc::clone(&self.event_queue);
                     let widget_id = spec.id;
                     let select_clone = select.clone();
@@ -2439,17 +2446,18 @@ impl Backend for WebBackend {
                             let options = select_clone.options();
                             for i in 0..options.length() {
                                 if let Some(opt_node) = options.item(i) {
-                                    if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                                    if let Ok(opt) =
+                                        opt_node.dyn_into::<web_sys::HtmlOptionElement>()
+                                    {
                                         if opt.selected() {
                                             indices.push(i as usize);
                                         }
                                     }
                                 }
                             }
-                            queue.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                                widget_id,
-                                indices,
-                            });
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
                         },
                     ));
                     let _ = html_el.add_event_listener_with_callback(
@@ -2885,13 +2893,16 @@ impl Backend for WebBackend {
                         canvas.set_height(surface.height());
                         mark_canvas_unscaled(&canvas);
                         if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>()
+                            {
                                 let clamped = wasm_bindgen::Clamped(surface.pixels());
-                                if let Ok(image_data) = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
-                                    clamped,
-                                    surface.width(),
-                                    surface.height(),
-                                ) {
+                                if let Ok(image_data) =
+                                    web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+                                        clamped,
+                                        surface.width(),
+                                        surface.height(),
+                                    )
+                                {
                                     let _ = ctx.put_image_data(&image_data, 0.0, 0.0);
                                 }
                             }
@@ -2901,7 +2912,9 @@ impl Backend for WebBackend {
                 html_el
             }
             #[cfg(feature = "widgets-data")]
-            WidgetKind::DataGrid | WidgetKind::TreeView => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::DataGrid | WidgetKind::TreeView => {
+                widgets_remaining::create_widget(self, &document, spec)?
+            }
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::Calendar => widgets_remaining::create_widget(self, &document, spec)?,
             WidgetKind::Toolbar => widgets_remaining::create_widget(self, &document, spec)?,
@@ -2914,9 +2927,7 @@ impl Backend for WebBackend {
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::MetalCanvas => {
-                widgets_remaining::create_widget(self, &document, spec)?
-            }
+            WidgetKind::MetalCanvas => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => widgets_remaining::create_widget(self, &document, spec)?,
             _ => unreachable!(),
@@ -3203,9 +3214,7 @@ impl Backend for WebBackend {
                             .get(&widget_id)
                             .cloned()
                             .unwrap_or_default();
-                        widgets_remaining::populate_rich_text_dom(
-                            &doc, el, text, &runs, &images,
-                        )?;
+                        widgets_remaining::populate_rich_text_dom(&doc, el, text, &runs, &images)?;
                     } else {
                         el.set_text_content(Some(text));
                     }
@@ -3268,11 +3277,13 @@ impl Backend for WebBackend {
                         if sibling_id != widget_id {
                             self.checked_states.insert(sibling_id, false);
                             if let Some(s_el) = self.elements.get(&sibling_id) {
-                                if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
+                                if let Ok(input) =
+                                    s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
                                 {
                                     input.set_checked(false);
                                 } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
-                                    if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>()
+                                    if let Ok(input) =
+                                        input_el.dyn_into::<web_sys::HtmlInputElement>()
                                     {
                                         input.set_checked(false);
                                     }
@@ -3466,7 +3477,11 @@ impl Backend for WebBackend {
         // (see `Ui::style_tab_page`). Each page lives in the tab body, so it
         // always starts at the body's origin; otherwise the selected page of
         // a Tabs whose first tab is not selected was drawn off to the right.
-        let (x, y) = if self.is_tab_page(widget_id) { (0, 0) } else { (x, y) };
+        let (x, y) = if self.is_tab_page(widget_id) {
+            (0, 0)
+        } else {
+            (x, y)
+        };
         let el = self.element_or_test_guard(widget_id)?;
         if let Some(el) = el {
             let style = el.style();
@@ -3523,7 +3538,11 @@ impl Backend for WebBackend {
                 #[cfg(not(feature = "widgets-canvas"))]
                 let scaled = false;
                 #[cfg(feature = "widgets-canvas")]
-                let ratio = if scaled { page_device_pixel_ratio() } else { 1.0 };
+                let ratio = if scaled {
+                    page_device_pixel_ratio()
+                } else {
+                    1.0
+                };
                 #[cfg(not(feature = "widgets-canvas"))]
                 let ratio = 1.0;
                 let (backing_w, backing_h) = (
@@ -4212,7 +4231,11 @@ impl Backend for WebBackend {
             return Ok(el.scroll_top() + client >= scroll - 1);
         }
         let items = self.list_items.get(&widget_id).map(Vec::len).unwrap_or(0);
-        let anchor = self.list_scroll_anchors.get(&widget_id).copied().unwrap_or(0);
+        let anchor = self
+            .list_scroll_anchors
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(0);
         Ok(items == 0 || anchor + 1 >= items)
     }
 
@@ -4801,11 +4824,13 @@ impl Backend for WebBackend {
                     if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
                         if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
                             let clamped = wasm_bindgen::Clamped(surface.pixels());
-                            if let Ok(image_data) = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
-                                clamped,
-                                surface.width(),
-                                surface.height(),
-                            ) {
+                            if let Ok(image_data) =
+                                web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+                                    clamped,
+                                    surface.width(),
+                                    surface.height(),
+                                )
+                            {
                                 let _ = ctx.put_image_data(&image_data, 0.0, 0.0);
                             }
                         }
@@ -5037,33 +5062,40 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
     let _ = ui.attach(input_row, mirror_lbl);
 
     // Checkbox
-    let check = ui
-        .create(WidgetKind::Checkbox, Some("Enable live canvas animation"))
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(main_cont, check);
+    #[cfg(feature = "widgets-choice")]
+    {
+        let check = ui
+            .create(WidgetKind::Checkbox, Some("Enable live canvas animation"))
+            .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+        let _ = ui.attach(main_cont, check);
+    }
 
     // Slider & Progress Bar
-    let slider_row = ui
-        .create(WidgetKind::Container, None)
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui
-        .backend_mut()
-        .set_container_direction(slider_row, ContainerDirection::Horizontal);
-    let _ = ui.backend_mut().set_container_gap(slider_row, 10);
-    let _ = ui.attach(main_cont, slider_row);
+    #[cfg(feature = "widgets-range")]
+    let (slider, progress) = {
+        let slider_row = ui
+            .create(WidgetKind::Container, None)
+            .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+        let _ = ui
+            .backend_mut()
+            .set_container_direction(slider_row, ContainerDirection::Horizontal);
+        let _ = ui.backend_mut().set_container_gap(slider_row, 10);
+        let _ = ui.attach(main_cont, slider_row);
 
-    let slider = ui
-        .create(WidgetKind::Slider, None)
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.backend_mut().set_slider_range(slider, 0, 100);
-    let _ = ui.backend_mut().set_slider_value(slider, 45);
-    let _ = ui.attach(slider_row, slider);
+        let slider = ui
+            .create(WidgetKind::Slider, None)
+            .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+        let _ = ui.backend_mut().set_slider_range(slider, 0, 100);
+        let _ = ui.backend_mut().set_slider_value(slider, 45);
+        let _ = ui.attach(slider_row, slider);
 
-    let progress = ui
-        .create(WidgetKind::ProgressBar, None)
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.backend_mut().set_progress_value(progress, 45);
-    let _ = ui.attach(slider_row, progress);
+        let progress = ui
+            .create(WidgetKind::ProgressBar, None)
+            .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+        let _ = ui.backend_mut().set_progress_value(progress, 45);
+        let _ = ui.attach(slider_row, progress);
+        (slider, progress)
+    };
 
     // 2D HTML5 Canvas
     #[cfg(feature = "widgets-canvas")]
@@ -5129,6 +5161,7 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
             UiEvent::TextChanged { widget_id, text } if widget_id == text_in => {
                 let _ = ui.set_text(mirror_lbl, &format!("Live text: {}", text));
             }
+            #[cfg(feature = "widgets-range")]
             UiEvent::ValueChanged { widget_id, value } if widget_id == slider => {
                 let _ = ui.backend_mut().set_progress_value(progress, value);
             }
@@ -5175,10 +5208,22 @@ mod tests {
         use super::canvas_backing_extent;
         assert_eq!(canvas_backing_extent(800, 1.0), 800);
         assert_eq!(canvas_backing_extent(800, 2.0), 1600);
-        assert_eq!(canvas_backing_extent(301, 1.5), 452, "rounds to the nearest pixel");
-        assert_eq!(canvas_backing_extent(1, 0.5), 1, "never collapses a visible canvas");
+        assert_eq!(
+            canvas_backing_extent(301, 1.5),
+            452,
+            "rounds to the nearest pixel"
+        );
+        assert_eq!(
+            canvas_backing_extent(1, 0.5),
+            1,
+            "never collapses a visible canvas"
+        );
         assert_eq!(canvas_backing_extent(0, 2.0), 0);
-        assert_eq!(canvas_backing_extent(640, f64::NAN), 640, "bad ratios fall back to 1");
+        assert_eq!(
+            canvas_backing_extent(640, f64::NAN),
+            640,
+            "bad ratios fall back to 1"
+        );
         assert_eq!(canvas_backing_extent(640, -2.0), 640);
     }
 
@@ -5752,7 +5797,10 @@ mod tests {
         assert!(link_pieces[0].2.link.is_none());
         assert!(!link_pieces[0].2.underline);
         assert_eq!(link_pieces[1].1, "doc");
-        assert_eq!(link_pieces[1].2.link.as_deref(), Some("https://example.com"));
+        assert_eq!(
+            link_pieces[1].2.link.as_deref(),
+            Some("https://example.com")
+        );
         assert!(link_pieces[1].2.underline);
         assert_eq!(link_pieces[1].2.fg_color, Some(Color::rgb(11, 92, 171)));
         assert_eq!(link_pieces[2].1, "](https://example.com)");
@@ -6327,5 +6375,4 @@ mod tests {
             .unwrap();
         assert!((fixed.width - 100.0).abs() < 1e-4);
     }
-
 }

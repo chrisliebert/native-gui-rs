@@ -102,9 +102,7 @@ fn main() {
                 UiEvent::CalendarDateSelected { date, .. } => {
                     let text = format!(
                         "Selected date: {:04}-{:02}-{:02}",
-                        date.year,
-                        date.month,
-                        date.day
+                        date.year, date.month, date.day
                     );
                     let _ = ui.set_text(status_label, &text);
                 }

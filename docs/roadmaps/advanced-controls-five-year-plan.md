@@ -477,7 +477,7 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 - [Widget model](../../crates/native-gui-core/src/widgets.rs), [backend contract](../../crates/native-gui-core/src/ui.rs), and [event model](../../crates/native-gui-core/src/events.rs) - T1 current implementation, reviewed 2026-09-12.
 - [WYSIWYG editor design](../design/wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
 - [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](widget-expansion-roadmap.md), and [backlog](../backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
-- [Brand guidelines](../business/brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.
+- Brand guidelines — current positioning maintained in `the-native-contract` (`../the-native-contract`), reviewed 2026-09-12.
 
 ### External technical references
 

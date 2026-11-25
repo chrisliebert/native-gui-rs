@@ -1206,12 +1206,30 @@ fn w5_delivery_contract_constants_and_oracle_conformance() {
     assert_eq!(w5["queue_batches"], 10);
 
     let golden_digests = [
-        ((1024, 1), "28d89f900d18a7d89ac6b27d0be4401bbf2a55c9e9a2af1fcda3fc9d28292b07"),
-        ((1024, 10), "b7f6968a966b5a4130cd943e59f3991ffa769c80a80020e99a55ec8ba13aeadf"),
-        ((65536, 1), "d7eecf43d8fee50b5d019b74ae6e943418abfc920db43b119454e901f2a25d35"),
-        ((65536, 10), "ff0cff8808a8303ccac0f08f3d014168b9990932868fbeed1c072169254dd0b9"),
-        ((1048576, 1), "bb9b557d590cdb2daec11806af435cd0dcde6f78ab864eba4521b5eccc8afbf3"),
-        ((1048576, 10), "fbee7762db85d03552e7b1f806531959e4f80f3bf345a0941999200be4c1ab66"),
+        (
+            (1024, 1),
+            "28d89f900d18a7d89ac6b27d0be4401bbf2a55c9e9a2af1fcda3fc9d28292b07",
+        ),
+        (
+            (1024, 10),
+            "b7f6968a966b5a4130cd943e59f3991ffa769c80a80020e99a55ec8ba13aeadf",
+        ),
+        (
+            (65536, 1),
+            "d7eecf43d8fee50b5d019b74ae6e943418abfc920db43b119454e901f2a25d35",
+        ),
+        (
+            (65536, 10),
+            "ff0cff8808a8303ccac0f08f3d014168b9990932868fbeed1c072169254dd0b9",
+        ),
+        (
+            (1048576, 1),
+            "bb9b557d590cdb2daec11806af435cd0dcde6f78ab864eba4521b5eccc8afbf3",
+        ),
+        (
+            (1048576, 10),
+            "fbee7762db85d03552e7b1f806531959e4f80f3bf345a0941999200be4c1ab66",
+        ),
     ];
     for ((payload, rate), expected_sha) in golden_digests {
         let total = payload as u64 * rate as u64 * 60;

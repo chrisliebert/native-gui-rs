@@ -191,110 +191,79 @@ impl DialogHandle {
             return driver.respond_confirm_dialog(token, true);
         }
 
+        #[cfg(feature = "widgets-pickers")]
         let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+        #[cfg(feature = "widgets-pickers")]
+        let is_file_chooser = self.kind == WidgetKind::FileChooserDialog;
+        #[cfg(not(feature = "widgets-pickers"))]
+        let is_file_chooser = false;
 
-        match self.kind {
-            #[cfg(feature = "widgets-pickers")]
-            WidgetKind::ColorDialog => {
-                if is_mock {
-                    let initial = driver
-                        .ui
-                        .widget(self.widget_id)
-                        .and_then(|s| s.color_dialog_data.as_ref())
-                        .map(|d| d.initial)
-                        .unwrap_or_else(|| native_gui_core::Rgba::new(0, 0, 0, 255));
-                    let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
-                    if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
-                        mock.inject_color_dialog_result(self.widget_id, Some(initial));
-                        mock.events.push_back(UiEvent::ColorSelected {
-                            widget_id: self.widget_id,
-                            color: Some(initial),
-                        });
-                    }
-                }
-            }
-            #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FontDialog => {
-                if is_mock {
-                    let data = driver
-                        .ui
-                        .widget(self.widget_id)
-                        .and_then(|s| s.font_dialog_data.clone());
-                    let desc = data.as_ref().map(|d| d.initial.clone()).unwrap_or_else(|| {
-                        native_gui_core::FontDescriptor::new("sans-serif", 12.0)
-                    });
-                    let effects = data.as_ref().map(|d| d.effects).unwrap_or_default();
-                    let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
-                    if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
-                        mock.inject_font_dialog_result(
-                            self.widget_id,
-                            Some((desc.clone(), effects)),
-                        );
-                        mock.events.push_back(UiEvent::FontSelected {
-                            widget_id: self.widget_id,
-                            selection: Some((desc, effects)),
-                        });
-                    }
-                }
-            }
-            #[cfg(feature = "widgets-containers")]
-            WidgetKind::AlertDialog => {
-                // Look for positive confirmation buttons
-                let confirm_labels = [
+        if is_file_chooser || self.kind == WidgetKind::Window {
+            self.click_button_or_close(
+                driver,
+                &[
                     "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
-                ];
-                let mut clicked = false;
-                for label in &confirm_labels {
-                    let btn_loc = Locator::text(*label).child_of(Locator::id(self.widget_id));
-                    if let Ok(Some(btn)) = driver.find(&btn_loc) {
-                        btn.click(driver)?;
-                        clicked = true;
-                        break;
-                    }
-                }
-                if !clicked {
-                    self.close(driver)?;
-                }
-            }
-            #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog |
-            WidgetKind::Window => {
-                // Look for positive confirmation buttons
-                let confirm_labels = [
-                    "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
-                ];
-                let mut clicked = false;
-                for label in &confirm_labels {
-                    let btn_loc = Locator::text(*label).child_of(Locator::id(self.widget_id));
-                    if let Ok(Some(btn)) = driver.find(&btn_loc) {
-                        btn.click(driver)?;
-                        clicked = true;
-                        break;
-                    }
-                }
-                if !clicked {
-                    // Try by generic button inside dialog
-                    let any_btn =
-                        Locator::kind(WidgetKind::Button).in_window(Locator::id(self.widget_id));
-                    if let Ok(buttons) = driver.find_all(&any_btn) {
-                        for btn in buttons {
-                            if let Ok(txt) = btn.text(driver) {
-                                if confirm_labels.iter().any(|&l| l.eq_ignore_ascii_case(&txt)) {
-                                    btn.click(driver)?;
-                                    clicked = true;
-                                    break;
-                                }
-                            }
+                ],
+                true,
+            )?;
+        } else {
+            match self.kind {
+                #[cfg(feature = "widgets-pickers")]
+                WidgetKind::ColorDialog => {
+                    if is_mock {
+                        let initial = driver
+                            .ui
+                            .widget(self.widget_id)
+                            .and_then(|s| s.color_dialog_data.as_ref())
+                            .map(|d| d.initial)
+                            .unwrap_or_else(|| native_gui_core::Rgba::new(0, 0, 0, 255));
+                        let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
+                        if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                            mock.inject_color_dialog_result(self.widget_id, Some(initial));
+                            mock.events.push_back(UiEvent::ColorSelected {
+                                widget_id: self.widget_id,
+                                color: Some(initial),
+                            });
                         }
                     }
                 }
-                if !clicked {
-                    // Default to closing the dialog
+                #[cfg(feature = "widgets-pickers")]
+                WidgetKind::FontDialog => {
+                    if is_mock {
+                        let data = driver
+                            .ui
+                            .widget(self.widget_id)
+                            .and_then(|s| s.font_dialog_data.clone());
+                        let desc = data.as_ref().map(|d| d.initial.clone()).unwrap_or_else(|| {
+                            native_gui_core::FontDescriptor::new("sans-serif", 12.0)
+                        });
+                        let effects = data.as_ref().map(|d| d.effects).unwrap_or_default();
+                        let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
+                        if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {
+                            mock.inject_font_dialog_result(
+                                self.widget_id,
+                                Some((desc.clone(), effects)),
+                            );
+                            mock.events.push_back(UiEvent::FontSelected {
+                                widget_id: self.widget_id,
+                                selection: Some((desc, effects)),
+                            });
+                        }
+                    }
+                }
+                #[cfg(feature = "widgets-containers")]
+                WidgetKind::AlertDialog => {
+                    self.click_button_or_close(
+                        driver,
+                        &[
+                            "OK", "Ok", "Save", "Submit", "Yes", "Accept", "Confirm", "Open",
+                        ],
+                        false,
+                    )?;
+                }
+                _ => {
                     self.close(driver)?;
                 }
-            }
-            _ => {
-                self.close(driver)?;
             }
         }
 
@@ -303,6 +272,44 @@ impl DialogHandle {
         }
 
         driver.pump()?;
+        Ok(())
+    }
+
+    fn click_button_or_close<B: E2eBackend, H>(
+        &self,
+        driver: &mut Driver<B, H>,
+        labels: &[&str],
+        scan_all_buttons: bool,
+    ) -> GuiResult<()>
+    where
+        H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        let mut clicked = false;
+        for label in labels {
+            let btn_loc = Locator::text(*label).child_of(Locator::id(self.widget_id));
+            if let Ok(Some(btn)) = driver.find(&btn_loc) {
+                btn.click(driver)?;
+                clicked = true;
+                break;
+            }
+        }
+        if !clicked && scan_all_buttons {
+            let any_btn = Locator::kind(WidgetKind::Button).in_window(Locator::id(self.widget_id));
+            if let Ok(buttons) = driver.find_all(&any_btn) {
+                for btn in buttons {
+                    if let Ok(txt) = btn.text(driver) {
+                        if labels.iter().any(|&l| l.eq_ignore_ascii_case(&txt)) {
+                            btn.click(driver)?;
+                            clicked = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if !clicked {
+            self.close(driver)?;
+        }
         Ok(())
     }
 
@@ -315,6 +322,7 @@ impl DialogHandle {
             return driver.respond_confirm_dialog(token, false);
         }
 
+        #[cfg(feature = "widgets-pickers")]
         let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
 
         match self.kind {

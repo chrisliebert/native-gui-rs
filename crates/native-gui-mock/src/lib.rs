@@ -16,10 +16,10 @@ use native_gui_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, Toolb
 use native_gui_core::widgets::{DataGridModel, RichTextImage};
 use native_gui_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, ContainerWrap, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
-    DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode, GpuDegradationPolicy,
-    GpuSurfaceCapabilities, ImageData, ImageFit, ImageResourceCapabilities, ImageResourceId,
-    LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, MotionCapabilities,
+    ColumnSpec, ContainerDirection, ContainerWrap, DragCapabilities, DragPayload, DragPayloadKind,
+    DragSessionId, DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode,
+    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageData, ImageFit, ImageResourceCapabilities,
+    ImageResourceId, LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, MotionCapabilities,
     PopupDismissReason, ShowEffect, TextRun, TimerCapabilities, TimerFire, TimerId, TimerSpec,
     TimerStopPolicy, TrayIconId, TrayIconSpec, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
     WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
@@ -495,6 +495,9 @@ pub struct MockBackend {
     /// Coalesced refresh counts per host.
     #[cfg(feature = "property-grid")]
     pub property_grid_refreshes: HashMap<WidgetId, usize>,
+    /// Per-widget natural size overrides injected by layout tests (e.g.
+    /// `Some((0, 0))` for chrome-hosted toolbars).
+    natural_size_overrides: HashMap<WidgetId, (i32, i32)>,
     /// Set by `UiProxy` posts; `wait_event`/`poll_event` report the internal
     /// `UiEvent::TasksPending` once per set so `Ui` can drain the queue.
     wake_flag: Arc<AtomicBool>,
@@ -587,6 +590,11 @@ impl MockBackend {
     /// Overrides typed image-resource support for refusal tests.
     pub fn set_image_resource_capabilities(&mut self, capabilities: ImageResourceCapabilities) {
         self.image_resource_capabilities_override = Some(capabilities);
+    }
+
+    /// Overrides the natural size reported for `widget_id`.
+    pub fn set_natural_size_override(&mut self, widget_id: WidgetId, size: (i32, i32)) {
+        self.natural_size_overrides.insert(widget_id, size);
     }
 
     /// Looks up the pixels retained for a live image resource.
@@ -2276,7 +2284,8 @@ impl Backend for MockBackend {
             .created
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .kind == WidgetKind::Checkbox;
+            .kind
+            == WidgetKind::Checkbox;
         #[cfg(not(feature = "widgets-choice"))]
         let is_checkbox = false;
 
@@ -3048,6 +3057,9 @@ impl Backend for MockBackend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         self.natural_size_probes.fetch_add(1, Ordering::Relaxed);
+        if let Some(&override_size) = self.natural_size_overrides.get(&widget_id) {
+            return Some(override_size);
+        }
         if !self.natural_sizes {
             return None;
         }
@@ -3152,11 +3164,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_container_wrap(
-        &mut self,
-        widget_id: WidgetId,
-        wrap: ContainerWrap,
-    ) -> GuiResult<()> {
+    fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };

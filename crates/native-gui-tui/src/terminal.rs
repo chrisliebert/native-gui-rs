@@ -7,13 +7,13 @@
 //! - Focus cycling and input routing for interactive terminal apps (B-1449)
 
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Once;
 #[cfg(windows)]
 use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Once;
 
-use native_gui_core::Color;
 use crate::grid::CellGrid;
+use native_gui_core::Color;
 
 /// One logical key or input event parsed from terminal input.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -445,7 +445,9 @@ pub struct TerminalModeGuard {
 fn set_raw_mode_unix(enable: bool) {
     let flag = if enable { "raw" } else { "-raw" };
     let echo = if enable { "-echo" } else { "echo" };
-    let _ = std::process::Command::new("stty").args([flag, echo]).status();
+    let _ = std::process::Command::new("stty")
+        .args([flag, echo])
+        .status();
 }
 
 /// Enters raw mode and the alternate screen, returning a guard that restores
@@ -517,8 +519,8 @@ impl Drop for TerminalModeGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_core::Color;
     use crate::grid::CellStyle;
+    use native_gui_core::Color;
 
     #[test]
     fn parse_single_keys() {
@@ -526,8 +528,14 @@ mod tests {
         assert_eq!(parse_ansi_sequence(b"\t"), Some((TerminalKey::Tab, 1)));
         assert_eq!(parse_ansi_sequence(b"\r"), Some((TerminalKey::Enter, 1)));
         assert_eq!(parse_ansi_sequence(b"\n"), Some((TerminalKey::Enter, 1)));
-        assert_eq!(parse_ansi_sequence(b"\x7f"), Some((TerminalKey::Backspace, 1)));
-        assert_eq!(parse_ansi_sequence(b"\x03"), Some((TerminalKey::Ctrl('c'), 1)));
+        assert_eq!(
+            parse_ansi_sequence(b"\x7f"),
+            Some((TerminalKey::Backspace, 1))
+        );
+        assert_eq!(
+            parse_ansi_sequence(b"\x03"),
+            Some((TerminalKey::Ctrl('c'), 1))
+        );
         assert_eq!(parse_ansi_sequence(b"\x1b"), Some((TerminalKey::Escape, 1)));
     }
 
@@ -535,21 +543,39 @@ mod tests {
     fn parse_csi_sequences() {
         assert_eq!(parse_ansi_sequence(b"\x1b[A"), Some((TerminalKey::Up, 3)));
         assert_eq!(parse_ansi_sequence(b"\x1b[B"), Some((TerminalKey::Down, 3)));
-        assert_eq!(parse_ansi_sequence(b"\x1b[C"), Some((TerminalKey::Right, 3)));
+        assert_eq!(
+            parse_ansi_sequence(b"\x1b[C"),
+            Some((TerminalKey::Right, 3))
+        );
         assert_eq!(parse_ansi_sequence(b"\x1b[D"), Some((TerminalKey::Left, 3)));
         assert_eq!(parse_ansi_sequence(b"\x1b[H"), Some((TerminalKey::Home, 3)));
         assert_eq!(parse_ansi_sequence(b"\x1b[F"), Some((TerminalKey::End, 3)));
-        assert_eq!(parse_ansi_sequence(b"\x1b[Z"), Some((TerminalKey::BackTab, 3)));
-        assert_eq!(parse_ansi_sequence(b"\x1b[3~"), Some((TerminalKey::Delete, 4)));
-        assert_eq!(parse_ansi_sequence(b"\x1b[5~"), Some((TerminalKey::PageUp, 4)));
-        assert_eq!(parse_ansi_sequence(b"\x1b[6~"), Some((TerminalKey::PageDown, 4)));
+        assert_eq!(
+            parse_ansi_sequence(b"\x1b[Z"),
+            Some((TerminalKey::BackTab, 3))
+        );
+        assert_eq!(
+            parse_ansi_sequence(b"\x1b[3~"),
+            Some((TerminalKey::Delete, 4))
+        );
+        assert_eq!(
+            parse_ansi_sequence(b"\x1b[5~"),
+            Some((TerminalKey::PageUp, 4))
+        );
+        assert_eq!(
+            parse_ansi_sequence(b"\x1b[6~"),
+            Some((TerminalKey::PageDown, 4))
+        );
     }
 
     #[test]
     fn parse_ss3_sequences() {
         assert_eq!(parse_ansi_sequence(b"\x1bOA"), Some((TerminalKey::Up, 3)));
         assert_eq!(parse_ansi_sequence(b"\x1bOB"), Some((TerminalKey::Down, 3)));
-        assert_eq!(parse_ansi_sequence(b"\x1bOC"), Some((TerminalKey::Right, 3)));
+        assert_eq!(
+            parse_ansi_sequence(b"\x1bOC"),
+            Some((TerminalKey::Right, 3))
+        );
         assert_eq!(parse_ansi_sequence(b"\x1bOD"), Some((TerminalKey::Left, 3)));
         assert_eq!(parse_ansi_sequence(b"\x1bOH"), Some((TerminalKey::Home, 3)));
         assert_eq!(parse_ansi_sequence(b"\x1bOF"), Some((TerminalKey::End, 3)));
@@ -558,14 +584,27 @@ mod tests {
     #[test]
     fn parse_utf8_char() {
         let input = "🦀".as_bytes();
-        assert_eq!(parse_ansi_sequence(input), Some((TerminalKey::Char('🦀'), 4)));
+        assert_eq!(
+            parse_ansi_sequence(input),
+            Some((TerminalKey::Char('🦀'), 4))
+        );
     }
 
     #[test]
     fn render_ansi_output() {
         let mut grid = CellGrid::new(2, 4);
-        grid.put(0, 0, 'O', CellStyle::new(Color::rgb(255, 0, 0), Color::rgb(0, 0, 0)).with_bold(true));
-        grid.put(0, 1, 'K', CellStyle::new(Color::rgb(255, 0, 0), Color::rgb(0, 0, 0)).with_bold(true));
+        grid.put(
+            0,
+            0,
+            'O',
+            CellStyle::new(Color::rgb(255, 0, 0), Color::rgb(0, 0, 0)).with_bold(true),
+        );
+        grid.put(
+            0,
+            1,
+            'K',
+            CellStyle::new(Color::rgb(255, 0, 0), Color::rgb(0, 0, 0)).with_bold(true),
+        );
 
         let mut buf = Vec::new();
         render_grid_ansi(&grid, &mut buf).expect("render");

@@ -291,10 +291,6 @@ fn page(app: &SqliteExplorerApp) -> Option<native_gui::WidgetId> {
     app.widget_ids().map(|ids| ids.lbl_page_info)
 }
 
-fn header(app: &SqliteExplorerApp) -> Option<native_gui::WidgetId> {
-    app.widget_ids().map(|ids| ids.db_info)
-}
-
 /// A custom query that shows filtering and ordering on real catalogue data.
 pub const CUSTOM_QUERY: &str =
     "SELECT name, sku, price, stock_qty FROM products WHERE price > 100 ORDER BY price DESC;";

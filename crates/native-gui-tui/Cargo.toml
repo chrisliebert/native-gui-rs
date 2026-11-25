@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Headless cell-grid TUI backend for Native GUI screenshots and smoke frames"
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 include = [
   "src/**/*.rs",
   "README.md",

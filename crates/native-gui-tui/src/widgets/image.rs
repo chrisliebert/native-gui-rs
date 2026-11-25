@@ -52,12 +52,9 @@ pub(crate) fn draw_image(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
     for row in 2..inner.height {
         for col in 0..inner.width {
             if col % 4 == (row % 2) * 2 {
-                painter.grid.put(
-                    inner.row + row,
-                    inner.col + col,
-                    '\u{00B7}',
-                    pattern_style,
-                );
+                painter
+                    .grid
+                    .put(inner.row + row, inner.col + col, '\u{00B7}', pattern_style);
             }
         }
     }

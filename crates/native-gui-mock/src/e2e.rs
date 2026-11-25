@@ -244,23 +244,19 @@ impl MockBackend {
             .created
             .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if matches!(
-            spec.kind,
-            WidgetKind::Container
-                | WidgetKind::ListView
-                | WidgetKind::TreeView
-                | WidgetKind::DataGrid
-        ) {
+        let supported = match spec.kind {
+            WidgetKind::Container => true,
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::TextArea => true,
+            #[cfg(feature = "widgets-data")]
+            WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => true,
+            _ => false,
+        };
+        if supported {
             let row_offset = (delta_y.round() as i32).max(0) as usize;
             self.scroll_anchors.insert(widget_id, row_offset);
             Ok(())
         } else {
-            #[cfg(feature = "widgets-text")]
-            if spec.kind == WidgetKind::TextArea {
-                let row_offset = (delta_y.round() as i32).max(0) as usize;
-                self.scroll_anchors.insert(widget_id, row_offset);
-                return Ok(());
-            }
             Err(GuiError::UnsupportedWidget("e2e.scroll"))
         }
     }
@@ -830,6 +826,7 @@ impl RasterCanvas<'_> {
         self.draw_rect(x, y, w, h, bg_color);
         self.draw_border(x, y, w, h, border_color);
 
+        #[cfg(feature = "widgets-choice")]
         if spec.kind == WidgetKind::Checkbox {
             let box_size = 14u32.min(h.saturating_sub(4));
             let bx = x + 4;
@@ -849,11 +846,11 @@ impl RasterCanvas<'_> {
                 WidgetKind::LinkLabel => [25, 103, 210, 255],
                 _ => [40, 44, 52, 255],
             };
-            let text_x = if spec.kind == WidgetKind::Checkbox {
-                x + 24
-            } else {
-                x + 6
-            };
+            #[cfg(feature = "widgets-choice")]
+            let is_checkbox = spec.kind == WidgetKind::Checkbox;
+            #[cfg(not(feature = "widgets-choice"))]
+            let is_checkbox = false;
+            let text_x = if is_checkbox { x + 24 } else { x + 6 };
             self.draw_text_indicator(text_x, y, w.saturating_sub(12), h, text, text_color);
         }
     }
@@ -979,7 +976,16 @@ impl<B: E2eBackend, H> Driver<B, H> {
                     let is_text = false;
                     is_text
                 }
-                Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+                Operation::Check | Operation::Checked => {
+                    #[cfg(feature = "widgets-choice")]
+                    {
+                        spec.kind == WidgetKind::Checkbox
+                    }
+                    #[cfg(not(feature = "widgets-choice"))]
+                    {
+                        false
+                    }
+                }
                 Operation::Text => true,
                 Operation::Press => {
                     #[cfg(feature = "widgets-text")]
@@ -1046,21 +1052,29 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 Operation::Click => spec.kind == WidgetKind::Button,
                 Operation::Text => {
                     #[cfg(feature = "widgets-text")]
-                    let is_text = matches!(
-                        spec.kind,
-                        WidgetKind::TextInput | WidgetKind::TextArea
-                    );
+                    let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
                     #[cfg(not(feature = "widgets-text"))]
                     let is_text = false;
+                    #[cfg(feature = "widgets-choice")]
+                    let is_checkbox = spec.kind == WidgetKind::Checkbox;
+                    #[cfg(not(feature = "widgets-choice"))]
+                    let is_checkbox = false;
                     matches!(
                         spec.kind,
-                        WidgetKind::Button
-                            | WidgetKind::Label
-                            | WidgetKind::Checkbox
-                            | WidgetKind::Window
-                    ) || is_text
+                        WidgetKind::Button | WidgetKind::Label | WidgetKind::Window
+                    ) || is_checkbox
+                        || is_text
                 }
-                Operation::Check | Operation::Checked => spec.kind == WidgetKind::Checkbox,
+                Operation::Check | Operation::Checked => {
+                    #[cfg(feature = "widgets-choice")]
+                    {
+                        spec.kind == WidgetKind::Checkbox
+                    }
+                    #[cfg(not(feature = "widgets-choice"))]
+                    {
+                        false
+                    }
+                }
                 Operation::TypeText => {
                     #[cfg(feature = "widgets-text")]
                     let is_text = matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea);
@@ -1508,14 +1522,12 @@ impl<B: E2eBackend, H> Driver<B, H> {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (420, 240),
             #[cfg(feature = "widgets-pickers")]
-            WidgetKind::FileChooserDialog
-            | WidgetKind::ColorDialog
-            | WidgetKind::FontDialog => (420, 240),
+            WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
+                (420, 240)
+            }
             WidgetKind::Container => (320, 200),
             #[cfg(feature = "widgets-containers")]
-            WidgetKind::GroupBox
-            | WidgetKind::SplitPane
-            | WidgetKind::Tabs => (320, 200),
+            WidgetKind::GroupBox | WidgetKind::SplitPane | WidgetKind::Tabs => (320, 200),
             WidgetKind::Button => (100, 32),
             #[cfg(feature = "widgets-text")]
             WidgetKind::LinkLabel => (100, 32),
@@ -1869,13 +1881,16 @@ impl<B: E2eBackend, H> Driver<B, H> {
         }
 
         // Include any pending confirm dialog requests on MockBackend
-        let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
-        if is_mock {
-            let any_backend: &dyn std::any::Any = self.ui.backend();
-            if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
-                for (token, _title, _msg) in &mock.confirm_requests {
-                    let fake_id = self.active_modal.unwrap_or(WidgetId(999_000 + *token));
-                    result.push(DialogHandle::for_token(fake_id, *token));
+        #[cfg(feature = "widgets-containers")]
+        {
+            let is_mock = std::any::TypeId::of::<B>() == std::any::TypeId::of::<MockBackend>();
+            if is_mock {
+                let any_backend: &dyn std::any::Any = self.ui.backend();
+                if let Some(mock) = any_backend.downcast_ref::<MockBackend>() {
+                    for (token, _title, _msg) in &mock.confirm_requests {
+                        let fake_id = self.active_modal.unwrap_or(WidgetId(999_000 + *token));
+                        result.push(DialogHandle::for_token(fake_id, *token));
+                    }
                 }
             }
         }

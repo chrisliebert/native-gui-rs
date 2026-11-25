@@ -2007,7 +2007,8 @@ impl PaintDocument {
 
     /// Pans the canvas viewport internally by `(dx, dy)` pixels.
     pub fn pan_viewport(&mut self, dx: i32, dy: i32) {
-        self.viewport.pan(dx, dy, self.image.width(), self.image.height());
+        self.viewport
+            .pan(dx, dy, self.image.width(), self.image.height());
     }
 
     /// Resets the canvas viewport offset to `(0, 0)`.

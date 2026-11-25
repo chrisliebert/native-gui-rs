@@ -214,7 +214,8 @@ fn main() {
     );
     apply_theme_override(&mut ui, heading, ThemeOverride::FontSize(20.0));
     // Increased min height AND width to ensure the larger text fits without clipping
-    ui.set_min_size(heading, 400, 50).expect("heading minimum size");
+    ui.set_min_size(heading, 400, 50)
+        .expect("heading minimum size");
     // Add vertical padding/gap to ensure content doesn't overlap
     ui.set_container_gap(root, 16)
         .expect("root gap should be set");

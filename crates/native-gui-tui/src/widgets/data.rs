@@ -3,9 +3,9 @@
 
 use std::collections::HashSet;
 
-use native_gui_core::{LabelAlignment, WidgetSpec};
 #[cfg(feature = "widgets-choice")]
 use native_gui_core::WidgetKind;
+use native_gui_core::{LabelAlignment, WidgetSpec};
 
 use crate::render::{fit, px_to_cols, Painter, Rect, MUTED_FG};
 

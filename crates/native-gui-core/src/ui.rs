@@ -24,9 +24,9 @@ use crate::image_resource::{
 use crate::layout::{LayoutNodeId, LayoutTree};
 use crate::menus::{MenuId, MenuItemId};
 use crate::motion::{ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE};
-use crate::pickers::{ColorDialogData, FontDialogData};
 #[cfg(any(feature = "widgets-pickers", test))]
 use crate::pickers::FontDescriptor;
+use crate::pickers::{ColorDialogData, FontDialogData};
 #[cfg(feature = "routes")]
 use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
@@ -36,8 +36,8 @@ use crate::tray::{TrayIconId, TrayIconSpec};
 #[cfg(feature = "widgets-data")]
 use crate::widgets::diff_rows;
 use crate::widgets::{
-    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
-    ClipboardImage, Color, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
+    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ClipboardImage, Color,
+    ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
     GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
     RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
@@ -1413,6 +1413,7 @@ pub trait Backend: TextMeasure {
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
+type AutoLayoutFn<B> = fn(&mut Ui<B>, WidgetId, f32, f32) -> GuiResult<()>;
 
 /// Fallback minimum height for a `Tabs` widget strip (B-657, B-662), ensuring empty
 /// tab pages do not collapse the tab bar to zero height when the backend does not
@@ -1516,6 +1517,10 @@ pub struct Ui<B: Backend> {
     pub layout_tree: LayoutTree,
     /// Mapping of WidgetId to owned LayoutNodeId (B-1095).
     pub layout_nodes: std::collections::HashMap<WidgetId, LayoutNodeId>,
+    /// Auto-layout hook installed once layout sizing, container flow, or
+    /// explicit layout roots are used so minimal apps that never configure
+    /// layout do not statically link the full solver in `show`/`pre_dispatch`.
+    auto_layout_fn: Option<AutoLayoutFn<B>>,
     /// Lifecycle events produced by `drain_task_commands`; the event
     /// functions return them before backend events.
     pending_events: VecDeque<UiEvent>,
@@ -1595,6 +1600,7 @@ impl<B: Backend> Ui<B> {
             theme_overrides: HashMap::new(),
             layout_tree: LayoutTree::new(),
             layout_nodes: std::collections::HashMap::new(),
+            auto_layout_fn: None,
             pending_events: VecDeque::new(),
             #[cfg(feature = "property-grid")]
             next_operation_id: 1,
@@ -1726,7 +1732,9 @@ impl<B: Backend> Ui<B> {
         // which apply the computed geometry (`gui_widget_background_colors`
         // captures, Figure 12.2).
         let direction = container_direction.or(match kind {
-            WidgetKind::Container | WidgetKind::GroupBox => Some(ContainerDirection::Vertical),
+            WidgetKind::Container => Some(ContainerDirection::Vertical),
+            #[cfg(feature = "widgets-containers")]
+            WidgetKind::GroupBox => Some(ContainerDirection::Vertical),
             _ => None,
         });
         if let Some(direction) = direction {
@@ -1753,10 +1761,7 @@ impl<B: Backend> Ui<B> {
             WidgetKind::Container | WidgetKind::Window | WidgetKind::SplitPane | WidgetKind::Tabs
         );
         #[cfg(not(feature = "widgets-containers"))]
-        let is_stretch_container = matches!(
-            kind,
-            WidgetKind::Container | WidgetKind::Window
-        );
+        let is_stretch_container = matches!(kind, WidgetKind::Container | WidgetKind::Window);
         if is_stretch_container {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
@@ -3100,6 +3105,7 @@ impl<B: Backend> Ui<B> {
             return Err(error);
         }
         self.sync_layout_size(widget_id, width, height);
+        self.enable_auto_layout();
         if self.layout_roots.contains(&widget_id) {
             self.layout_root_sizes
                 .insert(widget_id, (width as f32, height as f32));
@@ -3129,6 +3135,7 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.enable_auto_layout();
         if let Some(&lnode) = self.layout_nodes.get(&widget_id) {
             if let Ok(mut lstyle) = self.layout_tree.style(lnode).cloned() {
                 if lstyle.flex_grow != grow {
@@ -3174,6 +3181,7 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) || !self.layout_nodes.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.enable_auto_layout();
         self.backend.set_min_size(widget_id, width, height)?;
         let previous = if width == 0 && height == 0 {
             self.min_sizes.remove(&widget_id)
@@ -3205,6 +3213,7 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.enable_auto_layout();
         let Some(&lnode) = self.layout_nodes.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -3248,6 +3257,7 @@ impl<B: Backend> Ui<B> {
         let Some(&lnode) = self.layout_nodes.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        self.enable_auto_layout();
         style.validate()?;
         self.layout_tree.set_style(lnode, style)?;
         self.invalidate_layout(widget_id);
@@ -3617,7 +3627,11 @@ impl<B: Backend> Ui<B> {
     }
 
     #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
-    pub fn set_data_list_items(&mut self, _widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+    pub fn set_data_list_items(
+        &mut self,
+        _widget_id: WidgetId,
+        _items: &[String],
+    ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("set_data_list_items"))
     }
 
@@ -3916,7 +3930,11 @@ impl<B: Backend> Ui<B> {
     }
 
     #[cfg(not(feature = "widgets-data"))]
-    pub fn set_rows_keyed(&mut self, _widget_id: WidgetId, _rows: &[RowSet]) -> GuiResult<RowDelta> {
+    pub fn set_rows_keyed(
+        &mut self,
+        _widget_id: WidgetId,
+        _rows: &[RowSet],
+    ) -> GuiResult<RowDelta> {
         Err(GuiError::UnsupportedWidget("set_rows_keyed"))
     }
 
@@ -4428,12 +4446,8 @@ impl<B: Backend> Ui<B> {
             #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
             #[cfg(feature = "widgets-text")]
-            WidgetKind::TextInput | WidgetKind::TextArea => {
-                spec.text.clone().unwrap_or_default()
-            }
-            WidgetKind::Label => {
-                spec.text.clone().unwrap_or_default()
-            }
+            WidgetKind::TextInput | WidgetKind::TextArea => spec.text.clone().unwrap_or_default(),
+            WidgetKind::Label => spec.text.clone().unwrap_or_default(),
             _ => return Err(GuiError::UnsupportedWidget("copy_to_clipboard")),
         };
 
@@ -4469,12 +4483,8 @@ impl<B: Backend> Ui<B> {
                 self.set_data_grid_rows(widget_id, &rows)
             }
             #[cfg(feature = "widgets-text")]
-            WidgetKind::TextInput | WidgetKind::TextArea => {
-                self.set_text(widget_id, &clipboard)
-            }
-            WidgetKind::Label => {
-                self.set_text(widget_id, &clipboard)
-            }
+            WidgetKind::TextInput | WidgetKind::TextArea => self.set_text(widget_id, &clipboard),
+            WidgetKind::Label => self.set_text(widget_id, &clipboard),
             _ => Err(GuiError::UnsupportedWidget("paste_from_clipboard")),
         }
     }
@@ -4958,6 +4968,7 @@ impl<B: Backend> Ui<B> {
             }
             return Err(error);
         }
+        self.enable_auto_layout();
         // Keep the layout tree in sync so `compute_layout` agrees with the
         // native auto-layout direction (imperative and declarative authoring
         // must produce the same result).
@@ -4991,6 +5002,7 @@ impl<B: Backend> Ui<B> {
             }
             return Err(error);
         }
+        self.enable_auto_layout();
         if let Some(&node) = self.layout_nodes.get(&widget_id) {
             if let Ok(mut style) = self.layout_tree.style(node).cloned() {
                 style.flex_wrap = match wrap {
@@ -5035,6 +5047,7 @@ impl<B: Backend> Ui<B> {
         let previous = spec.container_gap;
         let gap = gap.max(0);
         spec.container_gap = Some(gap);
+        self.enable_auto_layout();
         if let Some(&node) = self.layout_nodes.get(&widget_id) {
             if let Ok(mut style) = self.layout_tree.style(node).cloned() {
                 let length = crate::layout::LengthPercentage::length(gap as f32);
@@ -5073,6 +5086,7 @@ impl<B: Backend> Ui<B> {
         let previous = spec.container_padding;
         let padding = padding.max(0);
         spec.container_padding = Some(padding);
+        self.enable_auto_layout();
         if let Some(&node) = self.layout_nodes.get(&widget_id) {
             if let Ok(mut style) = self.layout_tree.style(node).cloned() {
                 let length = crate::layout::LengthPercentage::length(padding as f32);
@@ -5139,6 +5153,10 @@ impl<B: Backend> Ui<B> {
         self.backend.draw_demo_cube(widget_id)
     }
 
+    fn enable_auto_layout(&mut self) {
+        self.auto_layout_fn = Some(Self::compute_layout);
+    }
+
     /// Computes and applies layout for `root_id` (PERF-006).
     ///
     /// The pass is bounded by the strict topological dirty flags maintained
@@ -5148,6 +5166,7 @@ impl<B: Backend> Ui<B> {
     /// changed. An unchanged pass performs no measurements and no writes
     /// while still applying any layout the tree reports as changed.
     pub fn compute_layout(&mut self, root_id: WidgetId, width: f32, height: f32) -> GuiResult<()> {
+        self.enable_auto_layout();
         let Some(root_owned_node) = self.layout_nodes.get(&root_id).copied() else {
             return Err(GuiError::WidgetNotFound(root_id.0));
         };
@@ -5514,17 +5533,15 @@ impl<B: Backend> Ui<B> {
                 .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
             #[cfg(not(feature = "widgets-containers"))]
             let in_split_pane = false;
-            let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| {
-                match spec.kind {
-                    WidgetKind::Button => true,
-                    #[cfg(feature = "widgets-pickers")]
-                    WidgetKind::DatePicker => true,
-                    #[cfg(feature = "widgets-choice")]
-                    WidgetKind::Checkbox | WidgetKind::RadioButton => true,
-                    #[cfg(feature = "widgets-range")]
-                    WidgetKind::SpinBox => true,
-                    _ => false,
-                }
+            let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| match spec.kind {
+                WidgetKind::Button => true,
+                #[cfg(feature = "widgets-pickers")]
+                WidgetKind::DatePicker => true,
+                #[cfg(feature = "widgets-choice")]
+                WidgetKind::Checkbox | WidgetKind::RadioButton => true,
+                #[cfg(feature = "widgets-range")]
+                WidgetKind::SpinBox => true,
+                _ => false,
             });
             let wants_width = !in_split_pane
                 && (parent_row || is_intrinsic_control)
@@ -5603,10 +5620,7 @@ impl<B: Backend> Ui<B> {
             #[cfg(not(feature = "widgets-containers"))]
             let is_tabs = false;
 
-            if self.preferred_widths.contains_key(&id)
-                && app_min_height == 0
-                && !is_tabs
-            {
+            if self.preferred_widths.contains_key(&id) && app_min_height == 0 && !is_tabs {
                 if next.min_size.height != crate::layout::Dimension::Auto {
                     next.min_size.height = crate::layout::Dimension::Auto;
                     changed = true;
@@ -5949,11 +5963,13 @@ impl<B: Backend> Ui<B> {
         }
         self.invalidate_layout(widget_id);
         if self.widgets.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Window) {
-            if !self.layout_roots.contains(&widget_id) {
-                let _ = self.add_layout_root(widget_id);
-            }
+            self.layout_roots.insert(widget_id);
             if let Some((w, h)) = self.widgets.get(&widget_id).and_then(|spec| spec.size) {
-                let _ = self.compute_layout(widget_id, w as f32, h as f32);
+                self.layout_root_sizes
+                    .insert(widget_id, (w as f32, h as f32));
+                if let Some(compute) = self.auto_layout_fn {
+                    let _ = compute(self, widget_id, w as f32, h as f32);
+                }
             }
         }
         self.backend.show(widget_id)?;
@@ -6825,27 +6841,29 @@ impl<B: Backend> Ui<B> {
 
         self.task_callbacks.insert(
             task_id,
-            Box::new(move |ui: &mut Ui<B>, boxed: Box<dyn std::any::Any + Send>| {
-                if token_for_check.is_cancelled() {
-                    return Ok(());
-                }
-                if let Ok(res) = boxed.downcast::<Result<T, String>>() {
-                    match *res {
-                        Ok(val) => callback(ui, val),
-                        Err(panic_msg) => {
-                            ui.pending_events.push_back(UiEvent::Task(
-                                crate::async_ui::TaskEvent::Failed {
-                                    task: task_id,
-                                    message: format!("worker panicked: {panic_msg}"),
-                                },
-                            ));
-                            Ok(())
-                        }
+            Box::new(
+                move |ui: &mut Ui<B>, boxed: Box<dyn std::any::Any + Send>| {
+                    if token_for_check.is_cancelled() {
+                        return Ok(());
                     }
-                } else {
-                    Ok(())
-                }
-            }),
+                    if let Ok(res) = boxed.downcast::<Result<T, String>>() {
+                        match *res {
+                            Ok(val) => callback(ui, val),
+                            Err(panic_msg) => {
+                                ui.pending_events.push_back(UiEvent::Task(
+                                    crate::async_ui::TaskEvent::Failed {
+                                        task: task_id,
+                                        message: format!("worker panicked: {panic_msg}"),
+                                    },
+                                ));
+                                Ok(())
+                            }
+                        }
+                    } else {
+                        Ok(())
+                    }
+                },
+            ),
         );
 
         let handle = crate::async_ui::TaskHandle::new(token);
@@ -7365,7 +7383,9 @@ impl<B: Backend> Ui<B> {
         } = event
         {
             if self.layout_roots.contains(widget_id) {
-                let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
+                if let Some(compute) = self.auto_layout_fn {
+                    let _ = compute(self, *widget_id, *width as f32, *height as f32);
+                }
             }
         }
         if let UiEvent::FocusChanged { widget_id, focused } = event {
@@ -7613,6 +7633,7 @@ impl<B: Backend> Ui<B> {
     /// recompute layout on resize without clobbering other windows.
     pub fn add_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
         self.ensure_window(window_id, WidgetProperty::LayoutRoot)?;
+        self.enable_auto_layout();
         self.layout_roots.insert(window_id);
         if let Some((w, h)) = self.widgets.get(&window_id).and_then(|spec| spec.size) {
             self.layout_root_sizes
@@ -7641,6 +7662,9 @@ impl<B: Backend> Ui<B> {
     /// known size instead of waiting for the next window resize. Free when
     /// nothing is scheduled; roots that were never laid out are skipped.
     pub fn flush_layout_roots(&mut self) {
+        let Some(compute) = self.auto_layout_fn else {
+            return;
+        };
         if self.layout_dirty.is_empty() {
             return;
         }
@@ -7656,7 +7680,7 @@ impl<B: Backend> Ui<B> {
             .map(|(root, size)| (*root, *size))
             .collect();
         for (root, (width, height)) in pending {
-            let _ = self.compute_layout(root, width, height);
+            let _ = compute(self, root, width, height);
         }
     }
 
@@ -9782,9 +9806,7 @@ mod tests {
     fn scroll_to_row_moves_the_mock_anchor() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
-        let list = ui
-            .create(WidgetKind::DataList, None)
-            .expect("list");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
         ui.set_data_list_items(list, &["a".into(), "b".into(), "c".into()])
             .expect("items");
         ui.scroll_to_row(list, 2).expect("scroll");
@@ -10485,27 +10507,47 @@ mod tests {
         let sep = ui.create(WidgetKind::Separator, None).expect("separator");
         assert_eq!(ui.widget(sep).map(|s| s.kind), Some(WidgetKind::Separator));
 
-        let group = ui.create(WidgetKind::GroupBox, Some("Options")).expect("group");
+        let group = ui
+            .create(WidgetKind::GroupBox, Some("Options"))
+            .expect("group");
         assert_eq!(ui.widget(group).map(|s| s.kind), Some(WidgetKind::GroupBox));
 
         let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
         assert_eq!(ui.widget(tabs).map(|s| s.kind), Some(WidgetKind::Tabs));
-        ui.set_tab_items(tabs, &["Tab A".to_string(), "Tab B".to_string()]).expect("tab items");
-        assert_eq!(ui.widget(tabs).unwrap().tab_items, vec!["Tab A".to_string(), "Tab B".to_string()]);
+        ui.set_tab_items(tabs, &["Tab A".to_string(), "Tab B".to_string()])
+            .expect("tab items");
+        assert_eq!(
+            ui.widget(tabs).unwrap().tab_items,
+            vec!["Tab A".to_string(), "Tab B".to_string()]
+        );
         ui.set_selected_index(tabs, 1).expect("selected index");
         assert_eq!(ui.widget(tabs).unwrap().selected_index, Some(1));
 
-        let split = ui.create_with(WidgetKind::SplitPane, |s| {
-            s.split_ratio = Some(70);
-            s.container_direction = Some(ContainerDirection::Horizontal);
-        }).expect("split pane");
-        assert_eq!(ui.widget(split).map(|s| s.kind), Some(WidgetKind::SplitPane));
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |s| {
+                s.split_ratio = Some(70);
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("split pane");
+        assert_eq!(
+            ui.widget(split).map(|s| s.kind),
+            Some(WidgetKind::SplitPane)
+        );
         assert_eq!(ui.widget(split).and_then(|s| s.split_ratio), Some(70));
 
-        let alert = ui.create(WidgetKind::AlertDialog, Some("Caution")).expect("alert");
-        assert_eq!(ui.widget(alert).map(|s| s.kind), Some(WidgetKind::AlertDialog));
-        ui.set_alert_level(alert, AlertLevel::Warning).expect("alert level");
-        assert_eq!(ui.widget(alert).and_then(|s| s.alert_level), Some(AlertLevel::Warning));
+        let alert = ui
+            .create(WidgetKind::AlertDialog, Some("Caution"))
+            .expect("alert");
+        assert_eq!(
+            ui.widget(alert).map(|s| s.kind),
+            Some(WidgetKind::AlertDialog)
+        );
+        ui.set_alert_level(alert, AlertLevel::Warning)
+            .expect("alert level");
+        assert_eq!(
+            ui.widget(alert).and_then(|s| s.alert_level),
+            Some(AlertLevel::Warning)
+        );
     }
 
     #[test]
@@ -11631,11 +11673,11 @@ mod tests {
             (input, AccessibleNotification::FocusChanged),
             (
                 alert,
-                AccessibleNotification::Announcement("Saved".to_owned())
+                AccessibleNotification::Announcement("Saved".to_owned()),
             ),
             (
                 input,
-                AccessibleNotification::Announcement("Continue?. Save first?".to_owned())
+                AccessibleNotification::Announcement("Continue?. Save first?".to_owned()),
             ),
         ];
         #[cfg(not(feature = "widgets-range"))]
@@ -11644,11 +11686,11 @@ mod tests {
             (input, AccessibleNotification::FocusChanged),
             (
                 alert,
-                AccessibleNotification::Announcement("Saved".to_owned())
+                AccessibleNotification::Announcement("Saved".to_owned()),
             ),
             (
                 input,
-                AccessibleNotification::Announcement("Continue?. Save first?".to_owned())
+                AccessibleNotification::Announcement("Continue?. Save first?".to_owned()),
             ),
         ];
         assert_eq!(
@@ -13067,15 +13109,21 @@ mod tests {
             GuiError::UnsupportedWidget("set_date_value")
         );
         assert_eq!(
-            ui.set_file_chooser_mode(label, FileChooserMode::PickFolder).unwrap_err(),
+            ui.set_file_chooser_mode(label, FileChooserMode::PickFolder)
+                .unwrap_err(),
             GuiError::UnsupportedWidget("set_file_chooser_mode")
         );
         assert_eq!(
-            ui.set_color_dialog_data(label, ColorDialogData::default()).unwrap_err(),
+            ui.set_color_dialog_data(label, ColorDialogData::default())
+                .unwrap_err(),
             GuiError::UnsupportedWidget("set_color_dialog_data")
         );
         assert_eq!(
-            ui.set_font_dialog_data(label, FontDialogData::new(FontDescriptor::new("Inter", 12.0))).unwrap_err(),
+            ui.set_font_dialog_data(
+                label,
+                FontDialogData::new(FontDescriptor::new("Inter", 12.0))
+            )
+            .unwrap_err(),
             GuiError::UnsupportedWidget("set_font_dialog_data")
         );
         assert_eq!(
@@ -13087,11 +13135,13 @@ mod tests {
             GuiError::UnsupportedWidget("set_calendar_bounds")
         );
         assert_eq!(
-            ui.set_calendar_first_day_of_week(label, CalendarFirstDayOfWeek::Monday).unwrap_err(),
+            ui.set_calendar_first_day_of_week(label, CalendarFirstDayOfWeek::Monday)
+                .unwrap_err(),
             GuiError::UnsupportedWidget("set_calendar_first_day_of_week")
         );
         assert_eq!(
-            ui.set_calendar_selection_mode(label, CalendarSelectionMode::Single).unwrap_err(),
+            ui.set_calendar_selection_mode(label, CalendarSelectionMode::Single)
+                .unwrap_err(),
             GuiError::UnsupportedWidget("set_calendar_selection_mode")
         );
     }
@@ -13115,7 +13165,8 @@ mod tests {
             GuiError::UnsupportedWidget("set_text_selection")
         );
         assert_eq!(
-            ui.set_text_completion_items(label, &["one".to_string()]).unwrap_err(),
+            ui.set_text_completion_items(label, &["one".to_string()])
+                .unwrap_err(),
             GuiError::UnsupportedWidget("set_text_completion_items")
         );
         assert_eq!(
@@ -14763,8 +14814,10 @@ mod tests {
             .create(WidgetKind::TextInput, None)
             .expect("input should be created");
 
-        ui.backend_mut()
-            .push_event(UiEvent::TextChanged { widget_id: input, text: "new text".to_string() });
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: input,
+            text: "new text".to_string(),
+        });
 
         ui.poll_event().expect("poll should succeed");
 
@@ -14784,8 +14837,11 @@ mod tests {
             .expect("window should be created");
         ui.add_layout_root(window).expect("add layout root");
 
-        ui.backend_mut()
-            .push_event(UiEvent::WindowResized { widget_id: window, width: 800, height: 600 });
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 800,
+            height: 600,
+        });
 
         ui.poll_event().expect("poll should succeed");
 

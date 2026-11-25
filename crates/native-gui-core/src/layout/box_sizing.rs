@@ -491,12 +491,44 @@ where
     }
 }
 
+/// Quantized hash key for [`TextMeasurementCache`] avoiding heap allocation and float formatting.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct TextMeasureKey {
+    text: String,
+    known_hundredths: Option<i64>,
+    avail_tag: u8,
+    avail_hundredths: i64,
+    font_tenths: i64,
+}
+
+impl TextMeasureKey {
+    fn from_inputs(
+        text: &str,
+        font_size: f32,
+        known_dimensions: Size<Option<f32>>,
+        available_space: Size<AvailableSpace>,
+    ) -> Self {
+        let (avail_tag, avail_hundredths) = match available_space.width {
+            AvailableSpace::Definite(w) => (0, (w * 100.0).round() as i64),
+            AvailableSpace::MinContent => (1, 0),
+            AvailableSpace::MaxContent => (2, 0),
+        };
+        Self {
+            text: text.to_owned(),
+            known_hundredths: known_dimensions.width.map(|w| (w * 100.0).round() as i64),
+            avail_tag,
+            avail_hundredths,
+            font_tenths: (font_size * 10.0).round() as i64,
+        }
+    }
+}
+
 /// Cache and evaluator for intrinsic text measurements with call counting and constraint caching.
 #[derive(Debug, Clone, Default)]
 pub struct TextMeasurementCache {
     measure_calls: usize,
     cache_hits: usize,
-    cache: HashMap<String, Size<f32>>,
+    cache: HashMap<TextMeasureKey, Size<f32>>,
 }
 
 impl TextMeasurementCache {
@@ -540,16 +572,7 @@ impl TextMeasurementCache {
         known_dimensions: Size<Option<f32>>,
         available_space: Size<AvailableSpace>,
     ) -> Size<f32> {
-        let avail_key = match available_space.width {
-            AvailableSpace::Definite(w) => format!("def:{:.2}", w),
-            AvailableSpace::MinContent => "min".to_string(),
-            AvailableSpace::MaxContent => "max".to_string(),
-        };
-        let known_key = match known_dimensions.width {
-            Some(w) => format!("k:{:.2}", w),
-            None => "k:none".to_string(),
-        };
-        let key = format!("{}|{}|{}|{:.1}", text, known_key, avail_key, font_size);
+        let key = TextMeasureKey::from_inputs(text, font_size, known_dimensions, available_space);
 
         if let Some(&cached) = self.cache.get(&key) {
             self.cache_hits += 1;

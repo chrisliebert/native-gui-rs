@@ -151,7 +151,9 @@ fn main() {
             matches!(rejected, EditOutcome::Rejected { .. }),
             "expected {bad:?} to be rejected"
         );
-        assert!(rejected.status().contains("price must look like 89.50 or $1,234.50"));
+        assert!(rejected
+            .status()
+            .contains("price must look like 89.50 or $1,234.50"));
         assert!(!rejected.status().contains("invalid float literal"));
     }
     // Restore $1,234.50 so subsequent scenario totals match

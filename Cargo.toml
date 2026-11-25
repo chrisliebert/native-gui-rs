@@ -28,6 +28,10 @@ version = "1.0.0"
 edition = "2021"
 rust-version = "1.92"
 license = "MIT"
+repository = "https://github.com/chrisliebert/native-gui-rs"
+homepage = "https://github.com/chrisliebert/native-gui-rs"
+keywords = ["gui", "native", "cross-platform", "gtk", "win32"]
+categories = ["gui"]
 
 [workspace.dependencies]
 native-gui = { path = "crates/native-gui", version = "1.0.0" }
@@ -36,6 +40,8 @@ native-gui-gtk = { path = "crates/native-gui-gtk", version = "1.0.0", default-fe
 native-gui-win32 = { path = "crates/native-gui-win32", version = "1.0.0", default-features = false }
 native-gui-cocoa = { path = "crates/native-gui-cocoa", version = "1.0.0", default-features = false }
 native-gui-mock = { path = "crates/native-gui-mock", version = "1.0.0", default-features = false }
+native-gui-web = { path = "crates/native-gui-web", version = "1.0.0", default-features = false }
+native-gui-tui = { path = "crates/native-gui-tui", version = "1.0.0", default-features = false }
 native-gui-host = { path = "crates/native-gui-host", version = "1.0.0", default-features = false }
 native-gui-showcase = { path = "crates/native-gui-showcase", version = "1.0.0" }
 serde = { version = "1.0.229", features = ["derive"] }

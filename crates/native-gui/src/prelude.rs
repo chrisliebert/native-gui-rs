@@ -31,12 +31,12 @@
 //! ```
 
 pub use crate::app::{self, backend_name, has_native_backend, App, AppFlow};
+#[cfg(feature = "async")]
+pub use crate::async_ui::TaskHandle;
 #[cfg(feature = "mock")]
 pub use crate::backend::mock::MockBackend;
 #[cfg(feature = "bindings")]
 pub use crate::bindings::Bindings;
-#[cfg(feature = "async")]
-pub use crate::async_ui::TaskHandle;
 pub use crate::error::{GuiError, GuiResult};
 pub use crate::events::UiEvent;
 pub use crate::menus::{MenuId, MenuItemId};
@@ -45,6 +45,6 @@ pub use crate::routes::Routes;
 pub use crate::state::Signal;
 pub use crate::ui::{Backend, LoopFlow, Ui};
 pub use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, ContainerWrap, GpuDegradationPolicy, GpuSurfaceCapabilities,
-    LabelAlignment, LabelWrap, WidgetId, WidgetKind,
+    AlertLevel, Color, ContainerDirection, ContainerWrap, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, LabelAlignment, LabelWrap, WidgetId, WidgetKind,
 };

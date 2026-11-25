@@ -42,7 +42,10 @@ fn main() {
 
     // Initial state: dropdown starts collapsed, popup is hidden
     assert!(!multi_select.is_open, "dropdown starts closed");
-    assert!(!ui.is_visible(multi_select.popup), "popup container is hidden initially");
+    assert!(
+        !ui.is_visible(multi_select.popup),
+        "popup container is hidden initially"
+    );
 
     // Click button to open dropdown
     let click_open = UiEvent::Clicked {
@@ -52,7 +55,10 @@ fn main() {
         .handle_event(&mut ui, &click_open)
         .expect("handle click open");
     assert!(multi_select.is_open, "dropdown is open after click");
-    assert!(ui.is_visible(multi_select.popup), "popup container is visible when open");
+    assert!(
+        ui.is_visible(multi_select.popup),
+        "popup container is visible when open"
+    );
     assert_eq!(
         ui.focused(),
         Some(multi_select.filter_input),
@@ -62,7 +68,10 @@ fn main() {
         .widget(multi_select.button)
         .and_then(|w| w.text.as_deref())
         .unwrap_or_default();
-    assert!(btn_text.contains('▲'), "button arrow flips to up when open: {btn_text}");
+    assert!(
+        btn_text.contains('▲'),
+        "button arrow flips to up when open: {btn_text}"
+    );
     assert_eq!(multi_select.visible_items(&ui).len(), 6);
 
     // Test OAF LOV Table Actions: Select All
@@ -94,10 +103,7 @@ fn main() {
         .handle_event(&mut ui, &text_yt)
         .expect("handle filter yt");
     assert_eq!(multi_select.query, "yt");
-    assert_eq!(
-        multi_select.visible_items(&ui),
-        vec!["Python".to_string()]
-    );
+    assert_eq!(multi_select.visible_items(&ui), vec!["Python".to_string()]);
 
     // Reset filter via Reset button -> all 6 visible
     let click_reset = UiEvent::Clicked {
@@ -123,9 +129,7 @@ fn main() {
     assert_eq!(res, Some(vec!["Rust".to_string()]));
 
     // Filter by "o" -> matches Python, Go. Rust is filtered out.
-    multi_select
-        .filter(&mut ui, "o")
-        .expect("filter by o");
+    multi_select.filter(&mut ui, "o").expect("filter by o");
     assert_eq!(
         multi_select.visible_items(&ui),
         vec!["Python".to_string(), "Go".to_string()]
@@ -149,8 +153,14 @@ fn main() {
         .widget(multi_select.button)
         .and_then(|w| w.text.as_deref())
         .unwrap_or_default();
-    assert!(btn_text.contains("2 selected"), "button reflects selection count: {btn_text}");
-    assert!(btn_text.contains('▲'), "button retains up arrow while open: {btn_text}");
+    assert!(
+        btn_text.contains("2 selected"),
+        "button reflects selection count: {btn_text}"
+    );
+    assert!(
+        btn_text.contains('▲'),
+        "button retains up arrow while open: {btn_text}"
+    );
 
     // Clear filter programmatically
     multi_select.clear_filter(&mut ui).expect("clear filter");
@@ -161,7 +171,10 @@ fn main() {
             .and_then(|w| w.text.as_deref()),
         Some("")
     );
-    assert_eq!(multi_select.selected_items(&ui), vec!["Rust".to_string(), "Go".to_string()]);
+    assert_eq!(
+        multi_select.selected_items(&ui),
+        vec!["Rust".to_string(), "Go".to_string()]
+    );
 
     // Click button to close dropdown
     let click_close = UiEvent::Clicked {
@@ -170,14 +183,26 @@ fn main() {
     multi_select
         .handle_event(&mut ui, &click_close)
         .expect("handle click close");
-    assert!(!multi_select.is_open, "dropdown is closed after second click");
-    assert!(!ui.is_visible(multi_select.popup), "popup container is hidden when closed");
+    assert!(
+        !multi_select.is_open,
+        "dropdown is closed after second click"
+    );
+    assert!(
+        !ui.is_visible(multi_select.popup),
+        "popup container is hidden when closed"
+    );
     let btn_text = ui
         .widget(multi_select.button)
         .and_then(|w| w.text.as_deref())
         .unwrap_or_default();
-    assert!(btn_text.contains('▼'), "button arrow flips to down when closed: {btn_text}");
-    assert!(btn_text.contains("2 selected"), "selection count retained after close: {btn_text}");
+    assert!(
+        btn_text.contains('▼'),
+        "button arrow flips to down when closed: {btn_text}"
+    );
+    assert!(
+        btn_text.contains("2 selected"),
+        "selection count retained after close: {btn_text}"
+    );
 
     // Test OAF Apply (done_btn) closes popover and focuses search_input
     multi_select
@@ -220,7 +245,11 @@ fn main() {
         .expect("handle delimiter completion for Zig");
     assert_eq!(
         res,
-        Some(vec!["Rust".to_string(), "Go".to_string(), "Zig".to_string()]),
+        Some(vec![
+            "Rust".to_string(),
+            "Go".to_string(),
+            "Zig".to_string()
+        ]),
         "comma delimiter commits Zig into selection"
     );
     assert_eq!(
@@ -273,7 +302,9 @@ fn main() {
     assert_eq!(final_selected.len(), 5);
 
     // 4. Verify composite accessibility instrumentation (B-1422)
-    let search_spec = ui.widget(multi_select.search_input).expect("search_input spec");
+    let search_spec = ui
+        .widget(multi_select.search_input)
+        .expect("search_input spec");
     assert_eq!(
         search_spec.accessibility.name.as_deref(),
         Some("Options quick entry"),
@@ -291,32 +322,45 @@ fn main() {
         "button accessible name"
     );
     assert!(
-        btn_spec.accessibility.description.as_deref().unwrap_or("").contains("5 of 6 selected"),
+        btn_spec
+            .accessibility
+            .description
+            .as_deref()
+            .unwrap_or("")
+            .contains("5 of 6 selected"),
         "button accessible description has updated count"
     );
 
-    let filter_spec = ui.widget(multi_select.filter_input).expect("filter_input spec");
+    let filter_spec = ui
+        .widget(multi_select.filter_input)
+        .expect("filter_input spec");
     assert_eq!(
         filter_spec.accessibility.name.as_deref(),
         Some("Filter options"),
         "filter_input accessible name"
     );
 
-    let reset_spec = ui.widget(multi_select.clear_filter_btn).expect("clear_filter_btn spec");
+    let reset_spec = ui
+        .widget(multi_select.clear_filter_btn)
+        .expect("clear_filter_btn spec");
     assert_eq!(
         reset_spec.accessibility.name.as_deref(),
         Some("Reset filter"),
         "clear_filter_btn accessible name"
     );
 
-    let select_all_spec = ui.widget(multi_select.select_all_btn).expect("select_all_btn spec");
+    let select_all_spec = ui
+        .widget(multi_select.select_all_btn)
+        .expect("select_all_btn spec");
     assert_eq!(
         select_all_spec.accessibility.name.as_deref(),
         Some("Select all"),
         "select_all_btn accessible name"
     );
 
-    let select_none_spec = ui.widget(multi_select.clear_all_btn).expect("clear_all_btn spec");
+    let select_none_spec = ui
+        .widget(multi_select.clear_all_btn)
+        .expect("clear_all_btn spec");
     assert_eq!(
         select_none_spec.accessibility.name.as_deref(),
         Some("Select none"),

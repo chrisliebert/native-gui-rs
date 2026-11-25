@@ -385,10 +385,7 @@ impl MultiSelectDropdown {
                 Ok(None)
             }
             // Checkbox toggled in the options list
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } => {
+            UiEvent::Toggled { widget_id, checked } => {
                 if self.items.iter().any(|(id, _)| id == widget_id) {
                     ui.set_checked(*widget_id, *checked)?;
                     let selected = self.selected_items(ui);
@@ -485,18 +482,10 @@ impl MultiSelectDropdown {
     ) -> Result<(), GuiError> {
         self.query = query.to_string();
         let needle = query.trim().to_lowercase();
-        if ui
-            .widget(self.search_input)
-            .and_then(|w| w.text.as_deref())
-            != Some(query)
-        {
+        if ui.widget(self.search_input).and_then(|w| w.text.as_deref()) != Some(query) {
             let _ = ui.set_text(self.search_input, query);
         }
-        if ui
-            .widget(self.filter_input)
-            .and_then(|w| w.text.as_deref())
-            != Some(query)
-        {
+        if ui.widget(self.filter_input).and_then(|w| w.text.as_deref()) != Some(query) {
             let _ = ui.set_text(self.filter_input, query);
         }
         for (id, label) in &self.items {
@@ -511,10 +500,7 @@ impl MultiSelectDropdown {
 
     /// Clears the filter query, shows all items, and clears search input texts.
     #[allow(dead_code)]
-    pub fn clear_filter<B: native_gui::Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-    ) -> Result<(), GuiError> {
+    pub fn clear_filter<B: native_gui::Backend>(&mut self, ui: &mut Ui<B>) -> Result<(), GuiError> {
         let _ = ui.set_text(self.search_input, "");
         let _ = ui.set_text(self.filter_input, "");
         self.filter(ui, "")

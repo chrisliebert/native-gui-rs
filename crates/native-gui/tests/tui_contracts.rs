@@ -581,45 +581,80 @@ fn interactive_terminal_keyboard_navigation_and_resize() {
     let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
     assert!(ui.backend().is_interactive());
 
-    let window = ui.create(WidgetKind::Window, Some("Interactive TUI")).expect("window");
+    let window = ui
+        .create(WidgetKind::Window, Some("Interactive TUI"))
+        .expect("window");
     let container = ui.create(WidgetKind::Container, None).expect("container");
     ui.attach(window, container).expect("attach container");
 
     let btn1 = ui.create(WidgetKind::Button, Some("Submit")).expect("btn1");
     let input = ui.create(WidgetKind::TextInput, Some("")).expect("input");
-    let chk = ui.create(WidgetKind::Checkbox, Some("Enable")).expect("chk");
+    let chk = ui
+        .create(WidgetKind::Checkbox, Some("Enable"))
+        .expect("chk");
     ui.attach(container, btn1).expect("attach btn1");
     ui.attach(container, input).expect("attach input");
     ui.attach(container, chk).expect("attach chk");
     ui.show(window).expect("show");
 
     // 1. Tab navigation cycles through focusable controls (B-1449)
-    let events = ui.backend_mut().feed_terminal_input(b"\t").expect("feed tab");
+    let events = ui
+        .backend_mut()
+        .feed_terminal_input(b"\t")
+        .expect("feed tab");
     assert_eq!(events.len(), 1);
     assert_eq!(ui.backend().focused_widget(), Some(btn1));
 
-    let events2 = ui.backend_mut().feed_terminal_input(b"\t").expect("feed tab 2");
+    let events2 = ui
+        .backend_mut()
+        .feed_terminal_input(b"\t")
+        .expect("feed tab 2");
     assert_eq!(events2.len(), 1);
     assert_eq!(ui.backend().focused_widget(), Some(input));
 
     // 2. Typing into focused text input produces TextChanged events
-    let events_text = ui.backend_mut().feed_terminal_input(b"abc").expect("feed abc");
+    let events_text = ui
+        .backend_mut()
+        .feed_terminal_input(b"abc")
+        .expect("feed abc");
     assert_eq!(events_text.len(), 3);
-    assert_eq!(ui.backend().widget(input).unwrap().text.as_deref(), Some("abc"));
+    assert_eq!(
+        ui.backend().widget(input).unwrap().text.as_deref(),
+        Some("abc")
+    );
 
     // 3. Backspace deletes characters
-    let events_bs = ui.backend_mut().feed_terminal_input(b"\x7f").expect("feed backspace");
+    let events_bs = ui
+        .backend_mut()
+        .feed_terminal_input(b"\x7f")
+        .expect("feed backspace");
     assert_eq!(events_bs.len(), 1);
-    assert_eq!(ui.backend().widget(input).unwrap().text.as_deref(), Some("ab"));
+    assert_eq!(
+        ui.backend().widget(input).unwrap().text.as_deref(),
+        Some("ab")
+    );
 
     // 4. Tab to checkbox and toggle with Space
-    ui.backend_mut().feed_terminal_input(b"\t").expect("tab to chk");
+    ui.backend_mut()
+        .feed_terminal_input(b"\t")
+        .expect("tab to chk");
     assert_eq!(ui.backend().focused_widget(), Some(chk));
-    let events_toggle = ui.backend_mut().feed_terminal_input(b" ").expect("space toggle");
-    assert_eq!(events_toggle, vec![UiEvent::Toggled { widget_id: chk, checked: true }]);
+    let events_toggle = ui
+        .backend_mut()
+        .feed_terminal_input(b" ")
+        .expect("space toggle");
+    assert_eq!(
+        events_toggle,
+        vec![UiEvent::Toggled {
+            widget_id: chk,
+            checked: true
+        }]
+    );
 
     // 5. Shift-Tab (BackTab) cycles backward
-    ui.backend_mut().feed_terminal_input(b"\x1b[Z").expect("shift-tab");
+    ui.backend_mut()
+        .feed_terminal_input(b"\x1b[Z")
+        .expect("shift-tab");
     assert_eq!(ui.backend().focused_widget(), Some(input));
 
     // 6. Terminal resize event handling
@@ -633,11 +668,20 @@ fn interactive_terminal_keyboard_navigation_and_resize() {
             break;
         }
     }
-    assert_eq!(resize_ev, Some(UiEvent::WindowResized { widget_id: window, width: 120 * 8, height: 40 * 16 }));
+    assert_eq!(
+        resize_ev,
+        Some(UiEvent::WindowResized {
+            widget_id: window,
+            width: 120 * 8,
+            height: 40 * 16
+        })
+    );
 
     // 7. ANSI rendering buffer check
     let mut ansi_buf = Vec::new();
-    ui.backend_mut().render_ansi(&mut ansi_buf).expect("render ansi");
+    ui.backend_mut()
+        .render_ansi(&mut ansi_buf)
+        .expect("render ansi");
     assert!(!ansi_buf.is_empty());
     let ansi_str = String::from_utf8_lossy(&ansi_buf);
     assert!(ansi_str.contains("\x1b[H"));
@@ -646,8 +690,12 @@ fn interactive_terminal_keyboard_navigation_and_resize() {
 #[test]
 fn test_b1474_interactive_calculator_key_sequence_and_ctrl_q() {
     let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
-    let win = ui.create(WidgetKind::Window, Some("Calculator")).expect("win");
-    let display = ui.create(WidgetKind::TextInput, Some("0")).expect("display");
+    let win = ui
+        .create(WidgetKind::Window, Some("Calculator"))
+        .expect("win");
+    let display = ui
+        .create(WidgetKind::TextInput, Some("0"))
+        .expect("display");
     let btn1 = ui.create(WidgetKind::Button, Some("1")).expect("btn1");
     let btn_plus = ui.create(WidgetKind::Button, Some("+")).expect("btn_plus");
     let btn2 = ui.create(WidgetKind::Button, Some("2")).expect("btn2");
@@ -660,15 +708,24 @@ fn test_b1474_interactive_calculator_key_sequence_and_ctrl_q() {
     ui.show(win).expect("show");
 
     // Feed Tab to navigate to btn1 and activate with Enter
-    let events_tab = ui.backend_mut().feed_terminal_input(b"\t\t\r").expect("feed 1");
+    let events_tab = ui
+        .backend_mut()
+        .feed_terminal_input(b"\t\t\r")
+        .expect("feed 1");
     assert_eq!(ui.backend().focused_widget(), Some(btn1));
     assert!(events_tab.contains(&UiEvent::Clicked { widget_id: btn1 }));
 
     // Feed arrow navigation
-    let _events_arrow = ui.backend_mut().feed_terminal_input(b"\x1b[C").expect("arrow right");
+    let _events_arrow = ui
+        .backend_mut()
+        .feed_terminal_input(b"\x1b[C")
+        .expect("arrow right");
     assert_eq!(ui.backend().focused_widget(), Some(btn_plus));
 
     // Feed Ctrl-Q to cleanly request WindowClosed
-    let events_close = ui.backend_mut().feed_terminal_input(b"\x11").expect("ctrl-q");
+    let events_close = ui
+        .backend_mut()
+        .feed_terminal_input(b"\x11")
+        .expect("ctrl-q");
     assert_eq!(events_close, vec![UiEvent::WindowClosed { widget_id: win }]);
 }

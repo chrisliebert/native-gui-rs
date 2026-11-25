@@ -85,7 +85,8 @@ fn main() {
     ui.set_container_gap(root, 16).expect("root gap");
     ui.set_container_padding(root, 16).expect("root padding");
     ui.set_container_gap(vertical, 10).expect("vertical gap");
-    ui.set_container_gap(horizontal, 10).expect("horizontal gap");
+    ui.set_container_gap(horizontal, 10)
+        .expect("horizontal gap");
 
     ui.attach(vertical, v_title).expect("attach vertical title");
     ui.attach(vertical, v_one)

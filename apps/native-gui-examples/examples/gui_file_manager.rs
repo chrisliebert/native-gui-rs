@@ -1152,56 +1152,54 @@ fn main() {
 
     use native_gui::declarative::{Container, DeclarativeUi, Node, Window};
 
-    let mut ui_node = Window::new("File Manager")
-        .bind_id(&mut window)
-        .child(
-            Container::vertical()
-                .bind_id(&mut column)
-                .percent_size(1.0, 1.0)
-                .flex_grow(1.0)
-                .padding(spacing.lg as f32)
-                .gap(spacing.md as f32, spacing.md as f32)
-                .child(
-                    Container::horizontal()
-                        .bind_id(&mut tab_bar)
-                        .gap(spacing.sm as f32, 0.0)
-                        // 36 px so a later rebuild of the tab buttons cannot
-                        // collapse this row and paint over the path field
-                        // (macOS capture: focused path overlapped the tabs).
-                        .min_height(36.0),
-                )
-                .child({
-                    let mut node = Container::horizontal()
-                        .bind_id(&mut toolbar_row)
-                        .gap(spacing.sm as f32, 0.0);
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        node = node.min_height(32.0);
-                    }
-                    node
-                })
-                // Path + filter sit on their own row so the toolbar can keep
-                // its full button strip and the path field still gets a
-                // readable share (B-1623). A 140 px min on the same row as
-                // the toolbar was squeezed to ~80 px on Win32.
-                .child(
-                    Container::horizontal()
-                        .bind_id(&mut path_row)
-                        .gap(spacing.sm as f32, 0.0)
-                        .min_height(32.0)
-                        .child(
-                            Node::new(WidgetKind::TextInput)
-                                .bind_id(&mut path_input)
-                                .min_width(240.0)
-                                .flex_grow(1.0),
-                        )
-                        .child(
-                            Node::new(WidgetKind::TextInput)
-                                .bind_id(&mut filter_input)
-                                .min_width(120.0)
-                                .flex_shrink(0.0),
-                        ),
-                )
+    let mut ui_node = Window::new("File Manager").bind_id(&mut window).child(
+        Container::vertical()
+            .bind_id(&mut column)
+            .percent_size(1.0, 1.0)
+            .flex_grow(1.0)
+            .padding(spacing.lg as f32)
+            .gap(spacing.md as f32, spacing.md as f32)
+            .child(
+                Container::horizontal()
+                    .bind_id(&mut tab_bar)
+                    .gap(spacing.sm as f32, 0.0)
+                    // 36 px so a later rebuild of the tab buttons cannot
+                    // collapse this row and paint over the path field
+                    // (macOS capture: focused path overlapped the tabs).
+                    .min_height(36.0),
+            )
+            .child({
+                let mut node = Container::horizontal()
+                    .bind_id(&mut toolbar_row)
+                    .gap(spacing.sm as f32, 0.0);
+                #[cfg(not(target_os = "macos"))]
+                {
+                    node = node.min_height(32.0);
+                }
+                node
+            })
+            // Path + filter sit on their own row so the toolbar can keep
+            // its full button strip and the path field still gets a
+            // readable share (B-1623). A 140 px min on the same row as
+            // the toolbar was squeezed to ~80 px on Win32.
+            .child(
+                Container::horizontal()
+                    .bind_id(&mut path_row)
+                    .gap(spacing.sm as f32, 0.0)
+                    .min_height(32.0)
+                    .child(
+                        Node::new(WidgetKind::TextInput)
+                            .bind_id(&mut path_input)
+                            .min_width(240.0)
+                            .flex_grow(1.0),
+                    )
+                    .child(
+                        Node::new(WidgetKind::TextInput)
+                            .bind_id(&mut filter_input)
+                            .min_width(120.0)
+                            .flex_shrink(0.0),
+                    ),
+            )
             .child(
                 Container::horizontal()
                     .bind_id(&mut crumb_bar)
@@ -2043,9 +2041,9 @@ fn main() {
                 | Action::CloseTabAt(_) => {}
                 Action::WindowResized => {
                     let _ = ui.compute_layout(window, window_width, window_height);
-    // Re-assert after layout: shrinking the path field to fit beside the
-    // toolbar otherwise keeps the tail of the path visible (W1).
-    let _ = ui.set_text_selection(path_input, 0, 0);
+                    // Re-assert after layout: shrinking the path field to fit beside the
+                    // toolbar otherwise keeps the tail of the path visible (W1).
+                    let _ = ui.set_text_selection(path_input, 0, 0);
                 }
                 Action::DialogResized(width, height) => {
                     resize_dialog(&mut ui, &dialog, width, height)
@@ -2328,7 +2326,8 @@ fn main() {
                             Err(file_manager_core::FsError::AlreadyExists) => {
                                 // Keep dialog open on collision (B-1451)
                                 pending_dialog = Pending::Rename(path);
-                                let msg = format!("An entry named \"{dialog_input}\" already exists.");
+                                let msg =
+                                    format!("An entry named \"{dialog_input}\" already exists.");
                                 let selection = basename_selection(&dialog_input);
                                 let _ = show_dialog_with_selection(
                                     &mut ui,
@@ -2668,9 +2667,9 @@ fn main() {
                         tab.model.last_action = "Dual pane off".to_owned();
                     }
                     let _ = ui.compute_layout(window, window_width, window_height);
-    // Re-assert after layout: shrinking the path field to fit beside the
-    // toolbar otherwise keeps the tail of the path visible (W1).
-    let _ = ui.set_text_selection(path_input, 0, 0);
+                    // Re-assert after layout: shrinking the path field to fit beside the
+                    // toolbar otherwise keeps the tail of the path visible (W1).
+                    let _ = ui.set_text_selection(path_input, 0, 0);
                 }
                 Action::BookmarkAdd => {
                     let path = tab.model.current_dir().to_path_buf();
@@ -2874,9 +2873,9 @@ fn main() {
             );
             tab_bar_dirty = false;
             let _ = ui.compute_layout(window, window_width, window_height);
-    // Re-assert after layout: shrinking the path field to fit beside the
-    // toolbar otherwise keeps the tail of the path visible (W1).
-    let _ = ui.set_text_selection(path_input, 0, 0);
+            // Re-assert after layout: shrinking the path field to fit beside the
+            // toolbar otherwise keeps the tail of the path visible (W1).
+            let _ = ui.set_text_selection(path_input, 0, 0);
         }
         if entries_dirty {
             // Restart the incremental population for the new view (FS-320).
@@ -2924,9 +2923,9 @@ fn main() {
             }
             banner_text_shown = banner_wanted;
             let _ = ui.compute_layout(window, window_width, window_height);
-    // Re-assert after layout: shrinking the path field to fit beside the
-    // toolbar otherwise keeps the tail of the path visible (W1).
-    let _ = ui.set_text_selection(path_input, 0, 0);
+            // Re-assert after layout: shrinking the path field to fit beside the
+            // toolbar otherwise keeps the tail of the path visible (W1).
+            let _ = ui.set_text_selection(path_input, 0, 0);
         }
         if !tabs[active_tab].is_searching() {
             search_cursor = None;

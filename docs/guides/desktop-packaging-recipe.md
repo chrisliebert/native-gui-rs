@@ -1,6 +1,7 @@
 # Desktop Packaging and Distribution Recipe
 
-> Canonical Reference: [Chapter 36 — Packaging, Distribution, and Shipping](../../book/part-2-building-applications/ch-36-packaging-and-shipping.md)  
+> Canonical Reference: *The Native Contract*, Chapter 36 — Packaging, Distribution, and Shipping (`../the-native-contract`)
+>
 > Quality Audit: [v1.0 Release Readiness Audit](../quality/v1-release-readiness-audit.md)  
 > Tracking Item: `B-612`
 

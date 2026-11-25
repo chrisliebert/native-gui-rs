@@ -275,14 +275,13 @@ impl Default for CsvEditorApp {
     }
 }
 
-
 #[path = "../user_path.rs"]
+#[allow(clippy::duplicate_mod)]
 mod user_path;
 
 fn display_user_path(path: &std::path::Path) -> String {
     user_path::abbreviate_user_path(path)
 }
-
 
 impl CsvEditorApp {
     pub fn new() -> Self {
@@ -1389,22 +1388,23 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         "The document has unsaved edits. Open another file and discard them?",
                     )?;
                     self.open_confirmation = Some((token, PathBuf::from(&path)));
-                    self.status = "Confirm whether to discard unsaved edits before opening".to_owned();
+                    self.status =
+                        "Confirm whether to discard unsaved edits before opening".to_owned();
                     self.refresh_widgets(ui)?;
                     return Ok(AppFlow::Continue);
                 }
                 match self.open_source(Path::new(&path)) {
-                Ok(()) => {
-                    if let Some(proposal) = &self.proposal {
-                        let preview_rows = proposal.preview.records.len();
-                        let confidence = format!("{:?}", proposal.delimiter_confidence);
-                        let preview_error = proposal
-                            .preview
-                            .error
-                            .as_ref()
-                            .map(|error| format!(" · preview stopped: {}", error.message))
-                            .unwrap_or_default();
-                        self.set_status(
+                    Ok(()) => {
+                        if let Some(proposal) = &self.proposal {
+                            let preview_rows = proposal.preview.records.len();
+                            let confidence = format!("{:?}", proposal.delimiter_confidence);
+                            let preview_error = proposal
+                                .preview
+                                .error
+                                .as_ref()
+                                .map(|error| format!(" · preview stopped: {}", error.message))
+                                .unwrap_or_default();
+                            self.set_status(
                             ui,
                             format!(
                                 "Preview: {preview_rows} records · delimiter {:?} ({confidence}) · {:?} header{preview_error} · press Confirm import",
@@ -1412,11 +1412,11 @@ impl<B: Backend> App<B> for CsvEditorApp {
                                 proposal.header
                             ),
                         )?;
+                        }
+                        self.refresh_widgets(ui)?;
                     }
-                    self.refresh_widgets(ui)?;
+                    Err(error) => self.handle_error(ui, error),
                 }
-                Err(error) => self.handle_error(ui, error),
-            }
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -1888,7 +1888,10 @@ mod tests {
             index: None,
         };
         assert_eq!(app.update(&mut ui, event).unwrap(), AppFlow::Continue);
-        assert!(app.open_confirmation.is_some(), "open_confirmation token must be set");
+        assert!(
+            app.open_confirmation.is_some(),
+            "open_confirmation token must be set"
+        );
         let token = app.open_confirmation.as_ref().unwrap().0;
         assert_eq!(ui.backend().confirm_requests.len(), 1);
 
