@@ -259,7 +259,7 @@ actually touched, not another architecture review or screenshot review.
 
 ## Phase 9 — Re-examination (optional)
 
-If the cycle closed P0/P1 review findings, run a short `technical-review` re-examination scoped to those rows (precedent: `docs/defense/phd-defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
+If the cycle closed P0/P1 review findings, run a short `technical-review` re-examination scoped to those rows (precedent: `docs/defense/defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
 
 ## Phase 10 — Fix blockers
 

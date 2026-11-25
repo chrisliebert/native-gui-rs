@@ -56,8 +56,8 @@ MIN_REPAIR_LEN = 3
 # evidence, not damage.
 INTENTIONAL_MOJIBAKE_PATHS = frozenset(
     {
-        "docs/defense/phd-defense-confirmation-2026-09-18.md",
-        "docs/defense/phd-defense-independent-review-2026-09-15.md",
+        "docs/defense/defense-confirmation-2026-09-18.md",
+        "docs/defense/defense-independent-review-2026-09-15.md",
         "scripts/check_mojibake.py",
     }
 )
@@ -348,7 +348,7 @@ def self_test() -> int:
     expect("two-character coincidence stays untouched", repaired == coincidence)
     expect(
         "intentional docs are excluded",
-        is_intentional_mojibake(repo_root() / "docs" / "defense" / "phd-defense-confirmation-2026-09-18.md"),
+        is_intentional_mojibake(repo_root() / "docs" / "defense" / "defense-confirmation-2026-09-18.md"),
     )
     expect(
         "backlog is not excluded",

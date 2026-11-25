@@ -152,7 +152,7 @@ mapping predicates stay documented as capabilities, not model rows).
 
 ## References
 
-- Finding: `docs/defense/phd-defense-examination-2026-09-13.md` (Type Systems & Architecture Reviewer, Q1.3)
+- Finding: `docs/defense/defense-examination-2026-09-13.md` (Type Systems & Architecture Reviewer, Q1.3)
 - Backlog: `docs/backlog.md` — `B-331` (this record), `B-380` (guard table + matrix
   test), `B-381` (typed view evaluation)
 - Model: `crates/native-gui-core/src/widgets.rs` (`WidgetSpec`, `WidgetKind`), `crates/native-gui-core/src/ui.rs` (setter guards)

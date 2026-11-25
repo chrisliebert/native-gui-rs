@@ -731,7 +731,7 @@ The format is based on Keep a Changelog.
 - CI rustdoc gate: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` now runs in the
   Mock lane (B-694).
 - 2026-10-03 adopter-contract defense record
-  (`docs/defense/phd-defense-examination-2026-10-03.md`).
+  (`docs/defense/defense-examination-2026-10-03.md`).
 - Cocoa `ColorDialog` and `FontDialog`:
   - they create as push buttons that open the shared `NSColorPanel` and
     `NSFontPanel`;

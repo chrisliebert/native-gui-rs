@@ -132,4 +132,4 @@ session as step 1.
 
 *Sources:* `crates/native-gui-win32/src/lib.rs` (measured 2026-09-24),
 `docs/guides/backend-development.md`, `docs/backlog.md` (`B-415`),
-`docs/defense/phd-defense-reexamination-2026-09-16.md`.
+`docs/defense/defense-reexamination-2026-09-16.md`.
