@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Quintuple-Substrate Native Drag Session Bisimulation, AppKit FFI Exception Isolation, and Complete Desktop Host Quiescence*
 
@@ -15,21 +15,21 @@
 
 ## Part I: Examination Committee Constitution
 
-| Persona Archetype | Synthetic Fictional Name | Institutional / Intellectual Focus |
+| Review Lens | Reviewer Role | Institutional / Intellectual Focus |
 |---|---|---|
-| **Systems Architecture & OS Runtimes (Chair)** | *Prof. Alistair Vance, Ph.D.* | AppKit windowing, `NSApplication` run loops, `NSPasteboard` transport, native event routing |
-| **Formal Methods, PL & Concurrency** | *Prof. Elena Rostova, Ph.D.* | Cross-platform state machine bisimulation $\mathcal{M}_{\text{Drag}}$, FFI unwind boundaries, affine event ordering |
-| **HCI, Typography & Platform Fidelity** | *Prof. Marcus Thorne, Ph.D.* | Native drag affordances, drop effect cursor feedback, multi-platform HIG consistency |
-| **Industry Native Platform Architect** | *Dr. Sarah Chen, Ph.D., PE* | Cross-platform desktop framework parity, telemetry, zero-overhead abstraction integrity |
+| **Systems Architecture & OS Runtimes (Chair)** | *Systems & OS Runtimes Reviewer* | AppKit windowing, `NSApplication` run loops, `NSPasteboard` transport, native event routing |
+| **Formal Methods, PL & Concurrency** | *Concurrency & Formal Invariants Reviewer* | Cross-platform state machine bisimulation $\mathcal{M}_{\text{Drag}}$, FFI unwind boundaries, affine event ordering |
+| **HCI, Typography & Platform Fidelity** | *HCI & Typography Reviewer* | Native drag affordances, drop effect cursor feedback, multi-platform HIG consistency |
+| **Industry Native Platform Architect** | *Native Platform Specialist* | Cross-platform desktop framework parity, telemetry, zero-overhead abstraction integrity |
 
 ---
 
 ## Part II: Adversarial Cross-Examination
 
 ### Session 1: AppKit `NSDraggingDestination` Protocol Bridging and Invariant Preservation
-**Examiner:** *Prof. Alistair Vance, Ph.D.*
+**Examiner:** *Systems & OS Runtimes Reviewer*
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "Candidate, under `B-1047`, you bridged the macOS AppKit dragging subsystem into Native GUI's unified `DragPhaseEvent` stream. Unlike Win32 which relies on COM `IDropTarget` OLE callbacks or GTK4 which uses `GtkDropTarget` controllers, macOS AppKit forwards `NSDraggingDestination` messages (`draggingEntered:`, `draggingUpdated:`, `draggingExited:`, `prepareForDragOperation:`, `performDragOperation:`) to the window delegate once a window is registered for dragged types via `-[NSWindow registerForDraggedTypes:]`.
 
 However, Native GUI already had an external file-drop bridge (`UiEvent::FilesDropped`) registered on windows. How did your implementation bridge text and custom-MIME drag sessions without corrupting or interfering with Finder file drops, and how do you ensure that dragging over nested subviews correctly tracks enter/move/exit transitions?"
@@ -50,9 +50,9 @@ However, Native GUI already had an external file-drop bridge (`UiEvent::FilesDro
 ---
 
 ### Session 2: FFI Boundary Soundness, Foreign Exceptions, and Thread-Local Constness
-**Examiner:** *Prof. Elena Rostova, Ph.D.*
+**Examiner:** *Concurrency & Formal Invariants Reviewer*
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "During your test execution on macOS, an early test run encountered a crash (`SIGABRT`) originating from `___rust_foreign_exception` when an Objective-C exception crossed an `extern "C"` boundary into Rust runtime code. 
 
 Explain the semantics of foreign exception unwinding in Rust 2024 / rustc 1.94, why cross-FFI exceptions must be trapped at the Objective-C boundary, and how your const-initialization of thread-local statics (`const { RefCell::new(...) }`) satisfies clippy's zero-cost initialization guarantees."
@@ -73,9 +73,9 @@ Explain the semantics of foreign exception unwinding in Rust 2024 / rustc 1.94, 
 ---
 
 ### Session 3: Complete Quad-Platform Parity and the Closure of CAP-009
-**Examiner:** *Dr. Sarah Chen, Ph.D., PE* & *Prof. Marcus Thorne, Ph.D.*
+**Examiner:** *Native Platform Specialist* & *HCI & Typography Reviewer*
 
-**Dr. Chen:**  
+**Native Platform Specialist:**
 "With the completion of `B-1047` on macOS, parent epic `B-575` has been marked `done`. Provide empirical evidence that the drag-and-drop contract (`CAP-009`) now exhibits identical semantic behavior across all four primary platforms (Mock, Win32, GTK4, and Cocoa)."
 
 **Candidate Working Group:**  

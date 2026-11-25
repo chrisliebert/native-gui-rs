@@ -10,7 +10,7 @@
 | Unit | Chapter 37 — Accessibility |
 | Source | [`book/part-2-building-applications/ch-37-accessibility.md`](../../../book/part-2-building-applications/ch-37-accessibility.md) |
 | Words / pages | 3,032 / 10.1 |
-| Board | Prof. Marcus Thorne (HCI/accessibility), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification) |
+| Board | HCI & Typography Reviewer (HCI/accessibility), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |
 | Score | 2.8 / 5.00 |
 
@@ -37,19 +37,19 @@ The accessibility chapter: `AccessibilitySpec` roles/names/states, automatic met
 
 ## 3. Cross-examination
 
-### Prof. Marcus Thorne — HCI/accessibility
+### HCI & Typography Reviewer — HCI/accessibility
 
 **Q:** You mark Windows screen-reader announcements as "Verified (NVDA / Narrator)." Where is that evidence?
 
 **A:** I could not find it. The repository has a macOS VoiceOver audit and GTK AT-SPI event observations, but no NVDA/Narrator transcript, test, or capture. This is the single most serious claim in the chapter: it tells a reader that Windows assistive technology has been validated when the evidence is absent. Either produce the audit (a transcript/capture) or change the cell to "UIA provider implemented; screen-reader speech unverified."
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** B-721, B-1009, and B-129 are all done, yet the matrix says Win32 notifications are pending, toolbar names are unmapped, and canvas semantics are unsupported. How did the matrix fall this far behind?
 
 **A:** The accessibility bridge work landed in waves and the matrix was not regenerated. The code now has Win32 dynamic notifications, toolbar names, and canvas semantics. The matrix should be generated from the backlog/evidence ledger, not hand-maintained.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The gap matrix mixes "Mapped via UIA/MSAA", "Supported", and "Verified". Are those the same evidence level?
 

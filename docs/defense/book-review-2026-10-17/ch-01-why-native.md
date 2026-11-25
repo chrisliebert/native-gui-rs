@@ -10,7 +10,7 @@
 | Unit | Chapter 1 — Why Native |
 | Source | [`book/part-1-foundations/ch-01-why-native.md`](../../../book/part-1-foundations/ch-01-why-native.md) |
 | Words / pages | 2,338 / 7.8 |
-| Board | Prof. Marcus Thorne (HCI), Prof. David Okonkwo (empirical systems), Dr. Sarah Chen (native platforms) |
+| Board | HCI & Typography Reviewer (HCI), Verification & Empirical Systems Reviewer (empirical systems), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |
 | Score | 4.6 / 5.00 |
 
@@ -36,19 +36,19 @@ The opening argument: native controls avoid the webview tax and the uncanny vall
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical systems
+### Verification & Empirical Systems Reviewer — empirical systems
 
 **Q:** The time-to-window medians moved by hundreds of milliseconds between runs. Why show them at all?
 
 **A:** Because the chapter shows them with the right caveat: the medians are descriptive, the sub-200 ms ranking is explicitly unproven, and the raw samples are in `comparison.json`. That is the correct way to publish noisy data. The one improvement is to put the sample count and the host in the table caption, not only in the surrounding prose.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** You say a custom renderer "guarantees" pixel-identical rendering. Is that a fair trade-off statement?
 
 **A:** Yes, with a caveat. A custom renderer can guarantee the same pixels across platforms, but it also guarantees the same *foreign* look on every platform. The table says that in the next clause. It is one of the few places where the chapter's rhetoric matches its evidence.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Promise 2 names Win32, GTK4, and Cocoa but says "each backend." Why omit Web and TUI?
 

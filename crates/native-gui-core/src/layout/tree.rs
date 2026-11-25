@@ -1111,24 +1111,40 @@ impl LayoutTree {
                 origin.x + box_dims.padding.left,
                 origin.y + box_dims.padding.top,
             );
-            let inner_content_w = if box_dims.content.width > 0.0 || !auto_w {
+            let constraints =
+                crate::layout::box_sizing::resolve_box_constraints(&style, available_space);
+            let keep_box_w = !auto_w
+                || (style.aspect_ratio.is_some() && !auto_h && box_dims.content.width > 0.0);
+            let inner_content_w = if keep_box_w {
                 box_dims.content.width
             } else {
                 match available_space.width {
                     AvailableSpace::Definite(w) => {
-                        (w - box_dims.padding.left - box_dims.padding.right).max(0.0)
+                        let clamped = crate::layout::box_sizing::BoxConstraints::clamp_dimension(
+                            w,
+                            constraints.min_size.width,
+                            constraints.max_size.width,
+                        );
+                        (clamped - box_dims.padding.left - box_dims.padding.right).max(0.0)
                     }
-                    _ => 0.0,
+                    _ => box_dims.content.width,
                 }
             };
-            let inner_content_h = if box_dims.content.height > 0.0 || !auto_h {
+            let keep_box_h = !auto_h
+                || (style.aspect_ratio.is_some() && !auto_w && box_dims.content.height > 0.0);
+            let inner_content_h = if keep_box_h {
                 box_dims.content.height
             } else {
                 match available_space.height {
                     AvailableSpace::Definite(h) => {
-                        (h - box_dims.padding.top - box_dims.padding.bottom).max(0.0)
+                        let clamped = crate::layout::box_sizing::BoxConstraints::clamp_dimension(
+                            h,
+                            constraints.min_size.height,
+                            constraints.max_size.height,
+                        );
+                        (clamped - box_dims.padding.top - box_dims.padding.bottom).max(0.0)
                     }
-                    _ => 0.0,
+                    _ => box_dims.content.height,
                 }
             };
             let inner_content_size = Size::new(inner_content_w, inner_content_h);
@@ -1403,5 +1419,64 @@ mod tests {
         // Removing root must prune the cache
         tree.remove_node(root).unwrap();
         assert_eq!(tree.cache.len(), 0, "removing root must prune the cache");
+    }
+
+    #[test]
+    fn auto_container_with_min_size_distributes_grown_definite_space() {
+        let mut tree = LayoutTree::new();
+        let root = tree.create_node(Style {
+            flex_direction: crate::layout::FlexDirection::Row,
+            ..Style::default()
+        });
+        let sidebar = tree.create_node(Style {
+            size: Size::new(Dimension::Length(220.0), Dimension::Auto),
+            ..Style::default()
+        });
+        // Auto-sized, flex-grown container with a min_size smaller than its
+        // final definite slot (860 vs 640): children must divide 860, not 640.
+        let split = tree.create_node(Style {
+            flex_direction: crate::layout::FlexDirection::Row,
+            flex_grow: 1.0,
+            min_size: Size::new(Dimension::Length(640.0), Dimension::Length(0.0)),
+            ..Style::default()
+        });
+        let left_pane = tree.create_node(Style {
+            flex_grow: 0.72,
+            min_size: Size::new(Dimension::Length(456.0), Dimension::Length(0.0)),
+            ..Style::default()
+        });
+        let right_pane = tree.create_node(Style {
+            flex_grow: 0.28,
+            min_size: Size::new(Dimension::Length(260.0), Dimension::Length(0.0)),
+            ..Style::default()
+        });
+        tree.attach_child(root, sidebar).unwrap();
+        tree.attach_child(root, split).unwrap();
+        tree.attach_child(split, left_pane).unwrap();
+        tree.attach_child(split, right_pane).unwrap();
+
+        let rect = tree
+            .compute_layout(
+                root,
+                Size::new(
+                    AvailableSpace::Definite(1080.0),
+                    AvailableSpace::Definite(700.0),
+                ),
+            )
+            .expect("layout succeeds");
+        assert_eq!(rect.width, 1080.0);
+
+        let split_rect = tree.layout(split).unwrap();
+        let left_rect = tree.layout(left_pane).unwrap();
+        let right_rect = tree.layout(right_pane).unwrap();
+        assert_eq!(split_rect.width, 860.0);
+        assert!(
+            (left_rect.width + right_rect.width - 860.0).abs() < 0.5,
+            "children must consume grown split width 860, got {} + {}",
+            left_rect.width,
+            right_rect.width
+        );
+        assert!(left_rect.width >= 456.0);
+        assert!(right_rect.width >= 260.0);
     }
 }

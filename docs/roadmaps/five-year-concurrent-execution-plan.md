@@ -218,7 +218,7 @@ Execution records for the 2026-09-24 to 2026-09-25 dispatch window are collected
 
 | Program | Strategy | Backlog | Test source |
 |---|---|---|---|
-| Desktop v1 | `prd.md`, `docs/roadmaps/product-improvements-roadmap.md` | M1-M16 and current desktop rows | `docs/quality/test-plan.md`, `docs/quality/testing-matrix.md` |
+| Desktop v1 | `docs/prds/prd-core.md`, `docs/roadmaps/product-improvements-roadmap.md` | M1-M16 and current desktop rows | `docs/quality/test-plan.md`, `docs/quality/testing-matrix.md` |
 | Canvas | `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` | B-118-B-131 | Canvas section of `docs/quality/test-plan.md` |
 | Advanced controls | `docs/roadmaps/advanced-controls-five-year-plan.md` | B-067-B-100 | `docs/quality/advanced-controls-test-plan.md` |
 

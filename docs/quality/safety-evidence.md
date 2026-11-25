@@ -119,8 +119,7 @@ a finding rather than silently skipped.
 
 ## Unsafe FFI audit (B-335 / DEFENSE-010, 2026-09-25)
 
-Read-only audit of every `unsafe` block in the two native backends (Prof.
-Voronova Q3.2). No production code was changed. Snapshot: the working tree of
+Read-only audit of every `unsafe` block in the two native backends (Concurrency & Async Systems Reviewer Q3.2). No production code was changed. Snapshot: the working tree of
 2026-09-25 01:56 UTC (the Win32 file was under concurrent B-332 edits, so
 quoted line numbers are those of the snapshot).
 

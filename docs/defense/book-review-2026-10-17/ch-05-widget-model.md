@@ -10,7 +10,7 @@
 | Unit | Chapter 5 — The Widget Model |
 | Source | [`book/part-1-foundations/ch-05-widget-model.md`](../../../book/part-1-foundations/ch-05-widget-model.md) |
 | Words / pages | 3,519 / 11.7 |
-| Board | Prof. Eleanor Richter (type theory), Prof. Marcus Thorne (HCI), Dr. Sarah Chen (native platforms) |
+| Board | Type Systems & Architecture Reviewer (type theory), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.8 / 5.00 |
 
@@ -35,19 +35,19 @@ The chapter defines the vocabulary (`WidgetKind`), the description (`WidgetSpec`
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** You call a closed enum a "theorem." What is the statement and the proof?
 
 **A:** The statement is "if the widget vocabulary is closed, the Mock oracle can exhaustively cover it." That is a design implication, not a theorem: it assumes the Mock covers every variant and every property, and that no backend extends the vocabulary behind the trait. Those are testable invariants, and the chapter's own functional canary tests them. Call it the "closed-world invariant" and state the assumptions; the label "theorem" invites a proof demand the chapter cannot meet.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** Your `WidgetSpec` field table looks complete but omits the text-selection, completion, calendar, toolbar, and rich-text fields. Why does that matter?
 
 **A:** Because this is the chapter a reader uses to discover what the model can express. Omitting `text_selection`, `completion_items`, `placeholder_text`, and the calendar/toolbar/rich-text fields makes the model look smaller than it is, and it hides the feature-gated families that Chapter 28 and Appendix A depend on. Mark the table "selected fields" or generate it from the struct.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You say the framework "must implement" a `TextMeasure` trait. It already exists and is a supertrait of `Backend`. What is actually missing?
 

@@ -10,7 +10,7 @@
 | Unit | Chapter 9 — Events and Input |
 | Source | [`book/part-2-building-applications/ch-09-events-and-input.md`](../../../book/part-2-building-applications/ch-09-events-and-input.md) |
 | Words / pages | 3,070 / 10.2 |
-| Board | Prof. Alistair Vance (OS runtimes), Prof. Marcus Thorne (HCI), Prof. Elena Rostova (formal methods) |
+| Board | Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI), Concurrency & Formal Invariants Reviewer (formal methods) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.1 / 5.00 |
 
@@ -35,19 +35,19 @@ The event catalog, the five delivery runners, the fixed pre-handler order, re-en
 
 ## 3. Cross-examination
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** You say native callbacks never invoke application closures directly. Does the GTK signal path ever call a handler synchronously?
 
 **A:** GTK signals enqueue `UiEvent` values; the application handler runs only from the `Ui` drain. The exception is a backend that calls a `Ui` method synchronously from a signal (for example, a setter inside a signal closure); that is not an application closure, but it can still re-enter a backend. The chapter should distinguish "application closures" from "backend re-entry."
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** "Accelerators shadow key events — partly" is a useful phrase, but a reader needs the rule. What is it?
 
 **A:** The rule is: a registered accelerator consumes the key before `KeyDown` reaches the app, except when a text control has focus and the key is an editing key (copy/cut/paste/select-all/undo/redo), in which case the control keeps it. The chapter states this; it could add the exact `is_text_editing_stroke` list so a reader can predict the behavior.
 
-### Prof. Elena Rostova — formal methods
+### Concurrency & Formal Invariants Reviewer — formal methods
 
 **Q:** The "Continuous Input Virtualization Algebra" sounds formal. Is there a model behind it?
 

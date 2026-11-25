@@ -2,7 +2,7 @@
 
 Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. CAP-026's shared degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, and `defense/` (technical reviews and historical defense archive).
 
 **Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
@@ -131,6 +131,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 📋 Product Requirements Documents (PRDs)
 
+- [Core Platform PRD](prds/prd-core.md) — Core Native GUI v1.0 product requirements, backend scope, and milestones (`GH-001`–`GH-019`, `GH-035`, `GH-081`–`GH-090`).
 - [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Planned equivalent-task comparisons against egui, iced, Slint, fltk-rs and required Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth (B-769/B-779; implementation B-770-B-778, B-780/B-781).
 - [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
 - [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
@@ -180,10 +181,10 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## 📜 Reviews, Defense & Project History
+## 📜 Technical Reviews, Defense Archive & Project History
 
 - [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
-- [Doctoral Defense & Adversarial Review Archive](defense/README.md) — The centralized defense archive. *(Notice: Defense proceedings and examination boards are synthetic adversarial simulations conducted via AI prompts—formalized in the [`phd-review` skill](../.agents/skills/phd-review/SKILL.md). All named professors, academic committees, and universities are fictional personas created to stress-test architecture and code quality without marketing bias; they are not real people or actual academic degree conferrals.)*
+- [Technical Review & Historical Defense Archive](defense/README.md) — The centralized review archive. *(Current reviews follow the [`technical-review` skill](../.agents/skills/technical-review/SKILL.md) using multi-discipline engineering lenses. Earlier 2026 records archived below as `phd-defense-*` used fictional AI academic personas to stress-test architecture and code quality without marketing bias and are preserved verbatim as historical snapshots.)*
   - [Doctoral Dissertation Defense Examination: Empirical Presentation Feedback, Quintuple-Substrate Visual Parity, and Closed-World Host Quiescence in Unified Native Desktop Runtimes (2026-11-22)](defense/phd-defense-examination-2026-11-22.md) — Defense of GTK4 `FramePacingReport` and `GdkFrameTimings` presentation feedback instrumentation (`B-1236`), 5-platform visual parity & screenshot matrix completion (451 captures, 0 visual defects), high-DPI observation closure (`B-1637`), and release readiness on Linux x86_64 (`chris-rtx`, RTX 3090 Ti).
   - [Doctoral Dissertation Defense Examination: Quintuple-Substrate Native Drag Session Bisimulation, AppKit FFI Exception Isolation, and Complete Desktop Host Quiescence (2026-11-17 Session B)](defense/phd-defense-examination-2026-11-17b.md) — Defense of the completion of CAP-009 Cocoa AppKit native drag-and-drop sessions (`B-1047`), closure of parent epic (`B-575`) across Mock, GTK4, Win32, and Cocoa, AppKit `NSDraggingDestination` delegate routing, Objective-C foreign exception isolation, and complete host quiescence on Apple Silicon macOS Darwin ($\mathcal{D}_{\text{macOS}} = \emptyset$).
   - [Doctoral Dissertation Defense Examination: Quintuple-Substrate Decoupling, Modular Widget-Family Feature Slicing, and Cross-Platform Native Drag Session Bisimulation in Retained GUI Architectures (2026-11-17)](defense/phd-defense-examination-2026-11-17.md) — Defense of the 8-family modular widget slicing plan (`B-1023` / `B-1519`..`B-1524`), cross-platform GTK4 and Win32 native drag-and-drop session protocols (`B-1516`, `B-1518`), TUI and Web picker capability progression (`B-1517`, `B-1488`), and physical inobservability limits for frame-pacing and compositor jitter (`B-777`, `B-1236`).
@@ -320,6 +321,7 @@ python scripts/update_screenshot_gallery.py
 | [Contract: PG-116 EXIF Orientation](decisions/pg-116-exif-orientation-contract.md) | Architecture | EXIF rotation and decode limits contract |
 | [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) | Architecture | Photo viewer Canvas transform and zoom ladder contract |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
+| [Core Platform PRD](prds/prd-core.md) | PRDs | Core Native GUI v1.0 product requirements and milestones |
 | [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility (B-875) |
 | [Development Cycle (`/dev-cycle`)](guides/dev-cycle.md) | Guides | Composite review → capture → gallery review → dispatch-wave workflow |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
@@ -412,7 +414,7 @@ python scripts/update_screenshot_gallery.py
 3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
 4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
 5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
-6. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
+6. Product scope lives in [the core PRD](prds/prd-core.md) (`docs/prds/prd-core.md`) and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
 7. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
 
 When two documents disagree, update the narrower derived page to match the applicable source of truth and record a follow-up in `backlog.md` when the disagreement affects implementation or release criteria.

@@ -10,7 +10,7 @@
 | Unit | Chapter 6 — Anatomy of a Real App: Notepad |
 | Source | [`book/part-2-building-applications/ch-06-notepad-walkthrough.md`](../../../book/part-2-building-applications/ch-06-notepad-walkthrough.md) |
 | Words / pages | 3,862 / 12.9 |
-| Board | Prof. Marcus Thorne (HCI), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical systems) |
+| Board | HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical systems) |
 | Verdict | **Pass** |
 | Score | 4.5 / 5.00 |
 
@@ -34,19 +34,19 @@ The first full application walkthrough: the core + native shell + headless twin 
 
 ## 3. Cross-examination
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The walkthrough teaches undo, find, and recents, but the UI is a text editor. Does it show the user-visible failure modes, or only the happy path?
 
 **A:** It shows the important ones: dirty guards on close, save-without-target returning `None`, missing-file errors, undo past the save point, and the bounded history. The Mock twin's fifteen scenarios cover those. What it does not show is a native IME/undo interaction on each lane; that is Chapter 9/37 material.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The shell uses a `Toolbar` and a `TextArea`. Are those native controls on all three desktop lanes?
 
 **A:** Yes, with lane-specific composition: Win32 composes a toolbar and an `EDIT`/`RichEdit`-class control, GTK uses a `TextView`/`Entry` composition, Cocoa uses `NSTextView` and an `NSToolbar`. The chapter says "native shell" and points at the backend chapters; it does not overclaim pixel parity.
 
-### Prof. David Okonkwo — empirical systems
+### Verification & Empirical Systems Reviewer — empirical systems
 
 **Q:** The core has 23 tests and the Mock twin has 15 scenarios. Do the numbers overlap?
 

@@ -10,7 +10,7 @@
 | Unit | Chapter 31 — Case Study: A Photo Gallery |
 | Source | [`book/part-5-case-studies/ch-31-photo-gallery.md`](../../../book/part-5-case-studies/ch-31-photo-gallery.md) |
 | Words / pages | 1,398 / 4.7 |
-| Board | Prof. Mariana Silva (HCI), Prof. Eleanor Richter (systems), Prof. David Okonkwo (empirical verification) |
+| Board | Accessibility & HCI Reviewer (HCI), Type Systems & Architecture Reviewer (systems), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |
 | Score | 2.8 / 5.00 |
 
@@ -37,19 +37,19 @@ The gallery chapter argues that scale is a pattern rather than a feature: scan c
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — systems
+### Type Systems & Architecture Reviewer — systems
 
 **Q:** The chapter's central image is a bounded queue with visible-first priority. What does the code actually do?
 
 **A:** Two workers pull from an unbounded FIFO channel, deduplicate by path, skip stale generations, and push results into a mutex-protected vector. There is no priority and no `TaskSendError::Full` path. The design may be the intended one — the PRD's §7.3 describes a 256-capacity `UiProxy` pipeline — but the case study claims it as shipped. Either implement the priority/backpressure policy or rewrite the section as a proposed design with the current FIFO described honestly.
 
-### Prof. Mariana Silva — HCI
+### Accessibility & HCI Reviewer — HCI
 
 **Q:** The chapter promises multi-select batch actions. The PRD says v1 is single-selection. Which is right?
 
 **A:** The PRD is right and the model agrees: `selection: Option<PhotoId>`. This is not a small wording slip — it changes the interaction model the chapter teaches and implies user-facing capability the app does not have. Remove the bullet and describe the identity-based single selection that is actually implemented; the deferral is a legitimate design choice.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** You claim the twin exercises a 2,000-item folder. What is the largest fixture in the twin?
 

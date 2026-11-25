@@ -16,13 +16,13 @@
 
 ## 1. Examination Board Members
 
-1. **Prof. Eleanor Richter, Ph.D. (Chair)** — *Division of Systems Architecture & OS Runtimes*  
+1. **Type Systems & Architecture Reviewer (Chair)** — Systems Architecture & OS Runtimes
    *Focus:* Event pump architectures, browser microtask scheduling, cooperative vs. preemptive window dispatch.
-2. **Prof. Elena Rostova, Ph.D.** — *Institute of Formal Methods & Programming Languages*  
+2. **Concurrency & Formal Invariants Reviewer** — Concurrency & Formal Invariants
    *Focus:* Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Web}}$, transactional state rollbacks, affine lifetime constraints.
-3. **Prof. Marcus Thorne, Ph.D.** — *Center for Human-Computer Interaction & Accessibility Systems*  
+3. **HCI & Typography Reviewer** — HCI & Accessibility Systems
    *Focus:* W3C WAI-ARIA semantic roles, browser user-agent font rasterization, high-contrast theming.
-4. **Dr. Sarah Chen, Ph.D., PE** — *Director of Platform Engineering & Systems FFI*  
+4. **Native Platform Specialist** — Native Platform Engineering & Systems FFI
    *Focus:* `wasm-bindgen`/`web-sys` FFI boundary safety, closure lifecycle management, DOM tree disposal without memory leaks.
 
 ---
@@ -44,21 +44,21 @@ The event ordering and state mutations preserve strict observational bisimulatio
 ## 3. Adversarial Cross-Examination
 
 ### Round 1: Event Pump Invariants & Browser Thread Starvation
-**Prof. Eleanor Richter (Chair):**
+**Type Systems & Architecture Reviewer (Chair):**
 > *"In desktop backends, your message loop blocks synchronously (`GetMessageW`, `g_main_context_iteration`). In WebAssembly within a browser tab, a blocking loop wedges the browser compositor. How does `WebBackend` prevent main-thread starvation while preserving the synchronous imperative `Ui::dispatch_events` API contract?"*
 
 **Candidate Working Group Defense:**
 The candidate decoupled event queuing from event pumping. When widgets are instantiated in `WebBackend`, DOM event listeners are registered via `wasm-bindgen::Closure`. These closures do not execute arbitrary user code synchronously; instead, they capture the `WidgetId` and payload, immediately serializing the observation into a local `VecDeque<UiEvent>`. The application runner `run_web` attaches to the browser's `requestAnimationFrame` lifecycle. During each animation frame, all pending queued events are dispatched to the user's `update_fn`, after which execution immediately yields back to the browser event loop. On native test targets, `run_web` drains the queue synchronously and exits cleanly, ensuring 100% non-blocking execution across all environments.
 
 ### Round 2: Memory Safety & Closure Leaks at the FFI Seam
-**Dr. Sarah Chen, PE:**
+**Native Platform Specialist:**
 > *"Every `Closure::wrap` passed to a DOM event listener allocates a JavaScript heap callback holding a reference into Rust memory. When a widget is dynamically removed via `Ui::remove`, how do you guarantee these closures do not leak in JavaScript memory or cause use-after-free panics?"*
 
 **Candidate Working Group Defense:**
 The candidate designed an owned closure store: `listener_closures: HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>`. When `Backend::remove(widget_id)` is invoked, `WebBackend` recursively deletes the element from the DOM and removes all associated closures from `listener_closures`. The `Drop` implementation of `wasm_bindgen::Closure` automatically releases the underlying Wasm table index and unbinds the JS callback reference, preventing dangling references and memory leaks.
 
 ### Round 3: Semantic Accessibility (A11y) & ARIA Compliance
-**Prof. Marcus Thorne:**
+**HCI & Typography Reviewer:**
 > *"Custom canvas toolkits in WebAssembly notoriously violate WCAG accessibility rules because screen readers cannot inspect canvas pixels. How does `native-gui-web` maintain compliance with screen readers like NVDA, JAWS, and VoiceOver in web environments?"*
 
 **Candidate Working Group Defense:**

@@ -91,8 +91,8 @@ Cross-framework comparator numbers (bare windows, release builds, one protocol) 
 
 | Source | Budget | Measured | Verdict |
 |---|---|---|---|
-| `prd.md` §8.3 | widget graph mutation < 100 µs on 10,000 nodes (Mock) | `set_text` 77–103 ns, `set_background_color` 26–41 ns | **PASS** (~1,000× margin) |
-| `prd.md` §8.3 | `poll_event` dispatch < 1 ms | 60–93 ns single poll, ~64 ns/event batched | **PASS** (~10,000× margin) |
+| `docs/prds/prd-core.md` §8.3 | widget graph mutation < 100 µs on 10,000 nodes (Mock) | `set_text` 77–103 ns, `set_background_color` 26–41 ns | **PASS** (~1,000× margin) |
+| `docs/prds/prd-core.md` §8.3 | `poll_event` dispatch < 1 ms | 60–93 ns single poll, ~64 ns/event batched | **PASS** (~10,000× margin) |
 | `docs/audits/the-webview-tax.md` | < 2 MB binary | 0.66 MiB single-window release example | **PASS** |
 | `docs/audits/the-webview-tax.md` | < 5 MB RAM | 2.44 MiB private commit; 16.31 MiB working set | **REVISED** — claim now states the metric; see below |
 
@@ -121,7 +121,7 @@ Single mutations on an existing **10,000-node** tree:
 | mutate + full `compute_layout` | 1.28 ms | 3.47 ms |
 
 Creation throughput is dominated by per-widget allocation and map insertion;
-the mutation budget in `prd.md` §8.3 is met with three orders of magnitude to
+the mutation budget in `docs/prds/prd-core.md` §8.3 is met with three orders of magnitude to
 spare, and relayout of a 10,000-node tree costs 1.2–3.5 ms.
 
 ## Event dispatch latency (Mock)

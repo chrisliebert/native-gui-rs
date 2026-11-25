@@ -513,22 +513,38 @@ impl RecentFiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn temp_file() -> PathBuf {
+    static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+    fn unique_token() -> String {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("native_gui_text_editor_core_{nanos}.txt"))
+        let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        // Include sanitized module_path!() so twin test modules compiling
+        // `text_editor_core` (gui_text_editor and showcase_editors) never collide
+        // in parallel runs (B-1697).
+        let module: String = module_path!()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        format!("{module}_{pid}_{seq}_{nanos}")
+    }
+
+    fn temp_file() -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "native_gui_text_editor_core_{}.txt",
+            unique_token()
+        ))
     }
 
     fn temp_dir() -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("native_gui_text_editor_recent_{nanos}"));
+        let dir =
+            std::env::temp_dir().join(format!("native_gui_text_editor_recent_{}", unique_token()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }

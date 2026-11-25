@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Backend trait surface, monolithic trait anti-patterns, contract drift quantification |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Thread affinity soundness, MainThreadMarker absence, SAFETY comment formalism |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Documentation fidelity, marketing accuracy, claim evidence coherence |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Cocoa AppKit realization, silent stubs, cross-backend behavioural asymmetry |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Backend trait surface, monolithic trait anti-patterns, contract drift quantification |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Thread affinity soundness, MainThreadMarker absence, SAFETY comment formalism |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Documentation fidelity, marketing accuracy, claim evidence coherence |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Cocoa AppKit realization, silent stubs, cross-backend behavioural asymmetry |
 
 ---
 
@@ -126,9 +126,9 @@ The 51-variant `UiEvent` enum and the 6-variant `GuiError` enum provide the obse
 
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
-## 3.1 Prof. Richter (Chair) — Systems Architecture
+## 3.1 Type Systems & Architecture Reviewer (Chair) — Systems Architecture
 
-> **Prof. Richter:** "Your Backend trait has grown from a documented 93 methods to an actual 128 — a 37.6% undocumented expansion. That's not a small oversight. It means 35 methods were appended without updating the architectural contract that new backend authors are supposed to follow. Your own docstring itemises 13 subsystems summing to 93. Which methods escaped the ledger, and why?"
+> **Type Systems & Architecture Reviewer:** "Your Backend trait has grown from a documented 93 methods to an actual 128 — a 37.6% undocumented expansion. That's not a small oversight. It means 35 methods were appended without updating the architectural contract that new backend authors are supposed to follow. Your own docstring itemises 13 subsystems summing to 93. Which methods escaped the ledger, and why?"
 
 **Candidate Rebuttal:** The drift is genuine and unacceptable from an architectural governance standpoint. The 35 undocumented methods were added incrementally during the E2E framework (B-753, 16 `e2e_*` methods), the screenshot/capture subsystem (3 `screenshot_*`/`capture_*` methods), the clipboard image extension (2 methods), the rich text system (2 methods), calendar expansion (3 methods), data grid metrics (4 methods), and miscellaneous layout/presentation additions. Each addition followed the `Ui::set_*` pattern and received tests, but the docstring table was never refreshed. The formal claim:
 
@@ -136,7 +136,7 @@ $$|\text{Methods}_{\text{documented}}| = 93, \quad |\text{Methods}_{\text{actual
 
 The candidate proposes an immediate docstring refresh and a governance rule: the trait docstring table must be updated in the same commit that adds a method.
 
-> **Prof. Richter:** "More alarming: you have 337 unit tests in `native-gui-core` — your foundational crate — that are **never executed in CI**. Your `Cargo.toml` excludes `native-gui-core` from `default-members`, and CI step 90 only runs `cargo check`, not `cargo test`. How did 337 tests go dark?"
+> **Type Systems & Architecture Reviewer:** "More alarming: you have 337 unit tests in `native-gui-core` — your foundational crate — that are **never executed in CI**. Your `Cargo.toml` excludes `native-gui-core` from `default-members`, and CI step 90 only runs `cargo check`, not `cargo test`. How did 337 tests go dark?"
 
 **Candidate Rebuttal:** This is a P0 finding and the candidate does not contest it. The exclusion of `native-gui-core` from `default-members` was a deliberate decision (B-880) to avoid circular workspace compilation issues when `native-gui-core`'s test harness depends on `native-gui-mock`. The CI step was filed as a compilation-only check, with the intent to add a dedicated `cargo test -p native-gui-core` step later. That step was never added. The 337 tests pass locally — the candidate verified them during this examination — but they provide zero CI regression coverage.
 
@@ -144,9 +144,9 @@ $$\text{TestCoverage}_{\text{CI}} = \frac{305}{305 + 337} = 47.5\%$$
 
 Nearly half the project's test mass is invisible to CI. The fix is a single CI step: `cargo test -p native-gui-core --all-features`.
 
-## 3.2 Prof. Rostova — Formal Methods & Concurrency
+## 3.2 Concurrency & Formal Invariants Reviewer — Formal Methods & Concurrency
 
-> **Prof. Rostova:** "You upgraded from the deprecated `cocoa` crate to `objc2 0.6.4` — a crate whose entire raison d'être is compile-time thread-affinity proofs via `MainThreadMarker`. Your 11,840-line Cocoa backend uses it zero times. You define `type id = *mut AnyObject` and cast raw pointers everywhere. Is your safety claim purely performative?"
+> **Concurrency & Formal Invariants Reviewer:** "You upgraded from the deprecated `cocoa` crate to `objc2 0.6.4` — a crate whose entire raison d'être is compile-time thread-affinity proofs via `MainThreadMarker`. Your 11,840-line Cocoa backend uses it zero times. You define `type id = *mut AnyObject` and cast raw pointers everywhere. Is your safety claim purely performative?"
 
 **Candidate Rebuttal:** The candidate cannot defend this gap. The `objc2` migration (B-630) was motivated by the deprecation of the `cocoa` and `objc` crates, not by a deliberate adoption of `objc2`'s type-safety model. The thread-affinity mechanism was left for a follow-up that never landed. The formal position:
 
@@ -157,7 +157,7 @@ The candidate proposes a phased migration:
 - **Phase 2:** Mark `MacosBackend` as `!Send + !Sync` via `PhantomData<*mut ()>`.
 - **Phase 3:** Replace `type id = *mut AnyObject` with typed `Retained<T>` references.
 
-> **Prof. Rostova:** "Your SAFETY comments pass CI because `check_safety_comments.py` only verifies the string `// SAFETY:` exists on the preceding line. You have four boilerplate phrases covering 100+ unsafe blocks. This is a textbook Goodhart's Law failure — the metric became the target. What is your proposal?"
+> **Concurrency & Formal Invariants Reviewer:** "Your SAFETY comments pass CI because `check_safety_comments.py` only verifies the string `// SAFETY:` exists on the preceding line. You have four boilerplate phrases covering 100+ unsafe blocks. This is a textbook Goodhart's Law failure — the metric became the target. What is your proposal?"
 
 **Candidate Rebuttal:** Correct. The four boilerplate phrases are:
 
@@ -168,18 +168,18 @@ The candidate proposes a phased migration:
 
 Each is partially correct but insufficiently specific. A meaningful SAFETY comment must describe: (a) why the pointer is non-null and live at this specific call site, (b) the specific lifetime invariant maintained, (c) why the selector signature matches. The candidate proposes extending `check_safety_comments.py` to detect and flag duplicated SAFETY comments within the same function, and to require at least one site-specific token (variable name, selector, or lifetime bound) distinguishing it from the generic templates.
 
-## 3.3 Prof. Thorne — HCI & Documentation Integrity
+## 3.3 HCI & Typography Reviewer — HCI & Documentation Integrity
 
-> **Prof. Thorne:** "Your README lists 14 widgets. You ship 32. Your widget reference claims 31. Your roadmap says RichText is 'planned'. Your Backend docstring says 93 methods but you have 128. Your CAP-026 claim says 'not implemented' but B-719 delivered it. At how many places does a reader encounter stale numbers?"
+> **HCI & Typography Reviewer:** "Your README lists 14 widgets. You ship 32. Your widget reference claims 31. Your roadmap says RichText is 'planned'. Your Backend docstring says 93 methods but you have 128. Your CAP-026 claim says 'not implemented' but B-719 delivered it. At how many places does a reader encounter stale numbers?"
 
 **Candidate Rebuttal:** At least seven surfaces are stale (findings F1–F7). The root cause is that the `doc-first` convention in `AGENTS.md` — which mandates updating documentation before or alongside code — was not enforced during the rapid Widget Expansion waves (Tiers 1–3), the Picker/Toolbar/Calendar additions, the RichText sprint (B-795 through B-798), or the E2E framework build-out. Each of these waves had backlog items tracking the code changes but no corresponding documentation-sync items. The candidate proposes:
 
 1. A pre-commit lint that checks for WidgetKind variant count consistency across README, widget-reference, and `ALL_KINDS`.
 2. A CI step that counts `fn ` declarations inside `pub trait Backend` and compares to the docstring's claimed count.
 
-## 3.4 Dr. Chen — Native Platform Architecture
+## 3.4 Native Platform Specialist — Native Platform Architecture
 
-> **Dr. Chen:** "Your Cocoa backend registers 11 custom Objective-C classes via `ClassBuilder` — an impressive AppKit surface. But I found three contract violations. First, `set_file_drop_target` returns `Ok(())` without installing any native drag handler — a false success. Second, `measure_text` returns `None` instead of a typed error. Third, `set_calendar_selection_mode` always returns `Err` regardless of whether single selection is requested — even though `NSDatePicker` natively supports single selection. These aren't theoretical; they silently break consumer code."
+> **Native Platform Specialist:** "Your Cocoa backend registers 11 custom Objective-C classes via `ClassBuilder` — an impressive AppKit surface. But I found three contract violations. First, `set_file_drop_target` returns `Ok(())` without installing any native drag handler — a false success. Second, `measure_text` returns `None` instead of a typed error. Third, `set_calendar_selection_mode` always returns `Err` regardless of whether single selection is requested — even though `NSDatePicker` natively supports single selection. These aren't theoretical; they silently break consumer code."
 
 **Candidate Rebuttal:** All three are genuine contract violations of the invariant that every operation either succeeds with observable effect or fails with a typed error:
 

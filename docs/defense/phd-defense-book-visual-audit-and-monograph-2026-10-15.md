@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Alistair Vance, Prof. Elena Rostova, Prof. Kenji Tanaka, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. David Okonkwo) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **Fictional Personas:** The committee members, professors, and external examiners are completely fictitious names and personas constructed by AI agents. They are **not real people**.
 > - **Fictional Institutions & Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -33,13 +33,13 @@ October 15, 2026.
 
 | Role | Name | Academic Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Programming Language Design, Type Theory & Formal Semantics | Closed-world enum typing, `WidgetSpec` dynamic property bags vs compile-time safety, expression problem |
-| **Examiner** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Native message pumps, non-reentrant dispatch, event wake handles (`WM_NATIVE_GUI_WAKE`, `CFRunLoopWakeUp`) |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Concurrent Systems & Observational Bisimulation | Observational bisimulation between `MockBackend` and native runtimes, deterministic clock semantics |
-| **Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Operating Systems, Platform Abstractions & FFI | Native handle lifetimes, zero third-party core dependencies, GPU surface isolation (`MetalCanvas` vs `VulkanCanvas`) |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Design | Platform HIG fidelity, subpixel typographic metrics, 3-platform visual comparison cards, accessibility bridges |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Control compound assembly, virtualized data grids, scroll view boundaries, real-world deployment ergonomics |
-| **External Examiner** | **Prof. David Okonkwo, Ph.D.** | Software Verification & Empirical Systems Engineering | Test pyramid hierarchy (L0–L4), claim ledger verification (RBE-004), book maintenance and page metric truth |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Programming Language Design, Type Theory & Formal Semantics | Closed-world enum typing, `WidgetSpec` dynamic property bags vs compile-time safety, expression problem |
+| **Examiner** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Native message pumps, non-reentrant dispatch, event wake handles (`WM_NATIVE_GUI_WAKE`, `CFRunLoopWakeUp`) |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Concurrent Systems & Observational Bisimulation | Observational bisimulation between `MockBackend` and native runtimes, deterministic clock semantics |
+| **Examiner** | **Platform Abstraction & QA Reviewer** | Operating Systems, Platform Abstractions & FFI | Native handle lifetimes, zero third-party core dependencies, GPU surface isolation (`MetalCanvas` vs `VulkanCanvas`) |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Design | Platform HIG fidelity, subpixel typographic metrics, 3-platform visual comparison cards, accessibility bridges |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Control compound assembly, virtualized data grids, scroll view boundaries, real-world deployment ergonomics |
+| **External Examiner** | **Verification & Empirical Systems Reviewer** | Software Verification & Empirical Systems Engineering | Test pyramid hierarchy (L0–L4), claim ledger verification (RBE-004), book maintenance and page metric truth |
 
 ---
 
@@ -146,7 +146,7 @@ governed by CAP-026 typed capability refusal $\operatorname{Err}(\text{Unsupport
 ## 5. Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: The Expressiveness of Dynamic Property Bags vs. Static Type Safety
-**Examiner:** *Prof. Eleanor Richter, Ph.D. (Committee Chair)*  
+**Examiner:** *Type Systems & Architecture Reviewer (Committee Chair)*
 > *"In Chapter 5, the monograph proudly describes `WidgetSpec` as a dynamic property bag that guards its accessors at runtime, returning `Err(GuiError::UnsupportedWidget)` rather than leveraging Rust's compile-time affine type system or generalized algebraic data types (`ButtonSpec`, `SliderSpec`). While this achieves uniform serialization for the WYSIWYG builder (Chapter 32), does it not compromise Rust's core premise: that structural invalidity should be rejected at compile time?"*
 
 **Candidate Rebuttal:**  
@@ -158,7 +158,7 @@ The candidate working group acknowledges the foundational tension between compil
 ---
 
 ### Interrogation 2: Non-Reentrancy and Event Loop Deadlock Prevention
-**Examiner:** *Prof. Alistair Vance, Ph.D.*  
+**Examiner:** *Systems & OS Runtimes Reviewer*
 > *"In Chapter 9 and Chapter 19, the monograph documents the Win32 bridging pattern: Win32 message procedures receive `WM_COMMAND` and `WM_NOTIFY`, then post private `WM_BRIDGED_*` messages back into the message queue. Under re-entrant modal operations (such as `MessageBoxW` or modal drag operations), how does the runtime guarantee that worker thread event loop wake handles (`WM_NATIVE_GUI_WAKE`) do not cause thread starvation or re-entrant state corruption?"*
 
 **Candidate Rebuttal:**  
@@ -170,7 +170,7 @@ The runtime architecture strictly enforces non-reentrant event pump isolation:
 ---
 
 ### Interrogation 3: Observational Bisimulation of Virtual vs. Wall-Clock Timers
-**Examiner:** *Prof. Elena Rostova, Ph.D.*  
+**Examiner:** *Concurrency & Formal Invariants Reviewer*
 > *"In Chapter 18 and Chapter 24, the book asserts that `MockBackend` serves as an authoritative semantic oracle for native platform runtimes. Yet native GUI toolkits depend on asynchronous timer tick interrupts from hardware clocks (such as Win32 `SetTimer` or Cocoa `NSTimer`). How can a synchronous virtual clock in Mock prove bisimulation with asynchronous, jitter-prone native operating system clocks?"*
 
 **Candidate Rebuttal:**  
@@ -182,7 +182,7 @@ Under observational bisimulation, temporal jitter is classified as an unobservab
 ---
 
 ### Interrogation 4: Visual Style Discrepancies and Three-Platform Presentation Fidelity
-**Examiner:** *Prof. Marcus Thorne, Ph.D.*  
+**Examiner:** *HCI & Typography Reviewer*
 > *"In earlier revisions of the monograph, readers encountered a jarring visual disparity: Chapters 1 and 5 displayed dark, decorated 1400x860 marketing cards originally authored for blog posts, while Chapter 3 dumped raw, undecorated window captures that stacked vertically and suffered from 2.5x Retina scaling distortion. Furthermore, those legacy cards proclaimed 'WIN32 + GTK4 + MOCK', completely omitting macOS Cocoa. How has the candidate rectified this visual epistemic failure?"*
 
 **Candidate Rebuttal:**  
@@ -195,7 +195,7 @@ The candidate working group has systematically remediated this visual defect acr
 ---
 
 ### Interrogation 5: GPU Surface Capability Degradation & Zero-Leak Isolation
-**Examiner:** *Prof. Kenji Tanaka, Ph.D.*  
+**Examiner:** *Platform Abstraction & QA Reviewer*
 > *"In Chapter 14 and Chapter 22, the monograph explains CAP-026: on Windows and Linux, `VulkanCanvas` exposes an external swapchain surface, whereas on macOS, `VulkanCanvas` returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))` and native GPU rendering requires `MetalCanvas` (`CAMetalLayer`). Does this bifurcation not violate the core thesis of 'one shared Rust API'?"*
 
 **Candidate Rebuttal:**  
@@ -207,7 +207,7 @@ The bifurcation is intentional, principled, and strictly typed under the princip
 ---
 
 ### Interrogation 6: Empirical Evidence Ledger & Claim Verification
-**Examiner:** *Prof. David Okonkwo, Ph.D.*  
+**Examiner:** *Verification & Empirical Systems Reviewer*
 > *"In Appendix C and Chapter 24, the monograph tabulates platform capabilities and screenshot coverage. In past audits, documentation metrics frequently drifted from code reality—such as claiming 56/61 captures when 73/74 existed, or listing 30 widget variants when the core defined 33. What empirical guarantees ensure that the monograph is not once again drifting into fantasy?"*
 
 **Candidate Rebuttal:**  
@@ -244,13 +244,13 @@ $$\mathbf{VERDICT: \quad PASS \quad WITH \quad HIGHEST \quad DISTINCTION \quad (
 **Conferred Honors:**  
 The Candidate Working Group is awarded unanimous commendation for the defense of *The Native Contract*. The monograph is certified as the definitive, verified technical standard for the Native GUI architecture.
 
-**Signatures of the Examination Board:**
+**Review Panel Sign-Off:**
 
-- *Prof. Eleanor Richter, Ph.D.* — Committee Chair  
-- *Prof. Alistair Vance, Ph.D.* — Systems Architecture & OS Runtimes  
-- *Prof. Elena Rostova, Ph.D.* — Formal Methods & Concurrency  
-- *Prof. Kenji Tanaka, Ph.D.* — Operating Systems & Platform Abstractions  
-- *Prof. Marcus Thorne, Ph.D.* — Human-Computer Interaction & Accessibility  
-- *Dr. Sarah Chen, Ph.D., PE* — Distinguished Native Platform Architect  
-- *Prof. David Okonkwo, Ph.D.* — Software Verification & Empirical Systems  
+- *Type Systems & Architecture Reviewer* — Committee Chair
+- *Systems & OS Runtimes Reviewer* — Systems Architecture & OS Runtimes
+- *Concurrency & Formal Invariants Reviewer* — Formal Methods & Concurrency
+- *Platform Abstraction & QA Reviewer* — Operating Systems & Platform Abstractions
+- *HCI & Typography Reviewer* — Human-Computer Interaction & Accessibility
+- *Native Platform Specialist* — Distinguished Native Platform Architect
+- *Verification & Empirical Systems Reviewer* — Software Verification & Empirical Systems
 

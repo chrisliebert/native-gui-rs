@@ -10,7 +10,7 @@
 | Unit | Chapter 3 — Hello, Window |
 | Source | [`book/part-1-foundations/ch-03-hello-window.md`](../../../book/part-1-foundations/ch-03-hello-window.md) |
 | Words / pages | 1,788 / 6.0 |
-| Board | Prof. Eleanor Richter (type theory), Prof. Marcus Thorne (HCI), Dr. Sarah Chen (native platforms) |
+| Board | Type Systems & Architecture Reviewer (type theory), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.2 / 5.00 |
 
@@ -34,19 +34,19 @@ The first runnable program: one `main`, one `App` implementation, no `#[cfg]`, a
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** You promise "no backend type named anywhere" and then name `MockBackend` four lines later. Which is it?
 
 **A:** The sentence means "no *platform* backend type," but it says "no backend type." The Mock fallback is deliberate and necessary for the default-feature example, and it is the one exception a reader needs to understand. Say "no platform backend type" and call out `MockBackend` as the headless fallback. As written, an attentive reader will distrust the next absolute claim.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The example's `main` has a branch that prints a message and exits. Is that good pedagogy or a confusing first impression?
 
 **A:** It is good pedagogy because the chapter explains why the branch exists: the example doubles as the CI tutorial and must run without a display. A reader copying the template into a real app will remove the branch when they pick a backend feature. The explanation is clear; keep it.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Does `app::run` really initialize GTK, the Win32 window class, and the Cocoa application in one function?
 

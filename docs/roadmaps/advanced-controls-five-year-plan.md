@@ -473,7 +473,7 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 
 ### Repository evidence
 
-- [PRD](../../prd.md), especially team composition and macOS-first sequencing - T1 internal source, reviewed 2026-09-12.
+- [PRD](../prds/prd-core.md), especially team composition and macOS-first sequencing - T1 internal source, reviewed 2026-09-12.
 - [Widget model](../../crates/native-gui-core/src/widgets.rs), [backend contract](../../crates/native-gui-core/src/ui.rs), and [event model](../../crates/native-gui-core/src/events.rs) - T1 current implementation, reviewed 2026-09-12.
 - [WYSIWYG editor design](../design/wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
 - [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](widget-expansion-roadmap.md), and [backlog](../backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.

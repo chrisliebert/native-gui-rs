@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Alistair Vance, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -26,11 +26,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | ANSI DFA event pump invariants, non-blocking raw-mode terminal polling, process lifecycle, signal handling |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{TUI}}$, continuous-to-discrete quantization homomorphisms ($\mathbb{R}^2 \to \mathbb{Z}^2$), layout containment |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Unicode character-cell width invariants (WCWidth), box-drawing glyph alignment, text truncation, ANSI color contrast |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & Systems Engineer | Zero-dependency frame buffer rasterization (`snapshot_rgba`), pure Rust embedded font rendering, PNG encoder memory bounds |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Runtime Substrates | Headless frame capture pipeline, RBE-004 anti-falsification degradation frames, multi-platform screenshot parity |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | ANSI DFA event pump invariants, non-blocking raw-mode terminal polling, process lifecycle, signal handling |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{TUI}}$, continuous-to-discrete quantization homomorphisms ($\mathbb{R}^2 \to \mathbb{Z}^2$), layout containment |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Unicode character-cell width invariants (WCWidth), box-drawing glyph alignment, text truncation, ANSI color contrast |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & Systems Engineer | Zero-dependency frame buffer rasterization (`snapshot_rgba`), pure Rust embedded font rendering, PNG encoder memory bounds |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Runtime Substrates | Headless frame capture pipeline, RBE-004 anti-falsification degradation frames, multi-platform screenshot parity |
 
 ---
 
@@ -91,28 +91,28 @@ maps character glyphs and ANSI 24-bit RGB cell attributes into an exact pixel bu
 
 # Part II: Adversarial Cross-Examination & Committee Deliberations
 
-### 2.1 Prof. Elena Rostova: On Quantization Drift and Border Clipping
-*Prof. Elena Rostova:* "In Theorem 1, you claim that continuous-to-discrete quantization preserves topological disjointness. However, integer floor division in dense flexbox layouts frequently collapses 1-pixel borders or rounds small elements to zero width. How does `native-gui-tui` prevent layout collapse when packing multiple controls into an 80x24 terminal?"
+### 2.1 Concurrency & Formal Invariants Reviewer: On Quantization Drift and Border Clipping
+*Concurrency & Formal Invariants Reviewer:* "In Theorem 1, you claim that continuous-to-discrete quantization preserves topological disjointness. However, integer floor division in dense flexbox layouts frequently collapses 1-pixel borders or rounds small elements to zero width. How does `native-gui-tui` prevent layout collapse when packing multiple controls into an 80x24 terminal?"
 
 *Candidate Response:* "The TUI substrate enforces a strict lower bound on cell dimension: for any instantiated widget node $w \in \mathcal{W}$, $\operatorname{Width}_{\text{cells}}(w) \ge 1$ and $\operatorname{Height}_{\text{cells}}(w) \ge 1$. Containers distribute remainder cells across flex-grow children using Bresenham-style integer error accumulation rather than independent coordinate rounding. This guarantees that container boundaries never invert or collapse to zero dimension."
 
-### 2.2 Prof. Eleanor Richter: On ANSI Input DFA and Raw Mode Invariants
-*Prof. Eleanor Richter:* "A standard terminal input stream multiplexes user keystrokes, ANSI cursor escape sequences, mouse reporting, and bracketed paste into a single byte sequence. How does your event pump differentiate an authentic `Escape` keypress from the leading byte of an arrow key sequence without stalling the event loop?"
+### 2.2 Type Systems & Architecture Reviewer: On ANSI Input DFA and Raw Mode Invariants
+*Type Systems & Architecture Reviewer:* "A standard terminal input stream multiplexes user keystrokes, ANSI cursor escape sequences, mouse reporting, and bracketed paste into a single byte sequence. How does your event pump differentiate an authentic `Escape` keypress from the leading byte of an arrow key sequence without stalling the event loop?"
 
 *Candidate Response:* "The `native-gui-tui` event pump implements a deterministic state-machine parser with a bounded debounce timer. When a solitary `0x1B` byte arrives, the parser checks the non-blocking input buffer; if subsequent bytes match an escape sequence pattern (`[A`, `[B`, etc.), they are decoded immediately into the corresponding `UiEvent::KeyDown` event. If no further bytes arrive within the timeout window, an isolated `UiEvent::KeyDown(Key::Escape)` is emitted. This preserves non-blocking semantics without stalling application state."
 
-### 2.3 Prof. Marcus Thorne: On Unicode Width and Box-Drawing Alignment
-*Prof. Marcus Thorne:* "Terminal emulators vary wildly in their handling of CJK wide characters, emojis, and combining marks. If a `Label` contains full-width characters, how does the grid prevent horizontal desynchronization of box-drawing frames?"
+### 2.3 HCI & Typography Reviewer: On Unicode Width and Box-Drawing Alignment
+*HCI & Typography Reviewer:* "Terminal emulators vary wildly in their handling of CJK wide characters, emojis, and combining marks. If a `Label` contains full-width characters, how does the grid prevent horizontal desynchronization of box-drawing frames?"
 
 *Candidate Response:* "The cell grid tracks character cell occupancy using standard Unicode East Asian Width (EAW) rules. Half-width glyphs occupy exactly one cell; full-width glyphs occupy two cells, with the second cell marked as a trailing continuation. During cell-grid clipping, wide characters that would breach the right border of a container are truncated and replaced by a boundary space, ensuring that framing borders and box-drawing edges remain strictly columnar."
 
-### 2.4 Dr. Sarah Chen: On Pure-Rust Zero-Dependency Frame Buffer Rasterization
-*Dr. Sarah Chen:* "Your CI capture pipeline captures 74 out of 74 example targets at 640x384 resolution into PNG format without invoking Xvfb, tmux, or external screenshot utilities. How is this achieved within the pure-core, zero-dependency mandate?"
+### 2.4 Native Platform Specialist: On Pure-Rust Zero-Dependency Frame Buffer Rasterization
+*Native Platform Specialist:* "Your CI capture pipeline captures 74 out of 74 example targets at 640x384 resolution into PNG format without invoking Xvfb, tmux, or external screenshot utilities. How is this achieved within the pure-core, zero-dependency mandate?"
 
 *Candidate Response:* "In `crates/native-gui-tui/src/png.rs` and `font.rs`, the crate embeds a minimalist $8 \times 16$ 1-bit bitmap font spanning ASCII and essential Unicode box-drawing codepoints (U+2500 through U+257F). The `snapshot_rgba` function blits the 80x24 character grid directly into a $640 \times 384$ 32-bit RGBA pixel buffer. A lightweight, self-contained Deflate/PNG writer serializes this buffer directly to disk. The entire process requires zero dynamic libraries, zero C dependencies, and zero OS display server allocation."
 
-### 2.5 Prof. Kenji Tanaka: On Contract Degradation Labels
-*Prof. Kenji Tanaka:* "Certain widgets—such as `VulkanCanvas`, `MetalCanvas`, `Image`, or platform picker dialogs—cannot render hardware graphics inside a text grid. How does the TUI substrate satisfy RBE-004 without misrepresenting its capabilities?"
+### 2.5 Platform Abstraction & QA Reviewer: On Contract Degradation Labels
+*Platform Abstraction & QA Reviewer:* "Certain widgets—such as `VulkanCanvas`, `MetalCanvas`, `Image`, or platform picker dialogs—cannot render hardware graphics inside a text grid. How does the TUI substrate satisfy RBE-004 without misrepresenting its capabilities?"
 
 *Candidate Response:* "In accordance with RBE-004, the TUI substrate implements explicit, contract-labeled degradation frames. Unsupported hardware targets render a standardized textual diagnostic box specifying the widget kind, the unsupported capability token, and the active backend. For example, `MetalCanvas` displays `[MetalCanvas: Unsupported on TUI Substrate]`. This provides honest, automated evidence in visual regression suites and prevents fraudulent presentation claims."
 

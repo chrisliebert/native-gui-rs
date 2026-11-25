@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review` (including cross-platform visual comparison and glitch vs platform-difference triage), backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `technical-review`, fresh serialized screenshot collection, `gallery-review` (including cross-platform visual comparison and glitch vs platform-difference triage), backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining technical-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
@@ -10,7 +10,7 @@ An orchestration skill. It owns **sequencing, gates, and termination**; each pha
 
 ```mermaid
 flowchart TD
-    P0["0. Preflight & baseline"] --> P1["1. /phd-review"]
+    P0["0. Preflight & baseline"] --> P1["1. /technical-review"]
     P1 --> P2["2. Screenshot collection"]
     P2 --> P3["3. /gallery-review"]
     P3 --> P4["4. Backlog triage & gating"]
@@ -44,7 +44,7 @@ When a phase seems to need a git write, stop and report it as a blocker.
 | Input | Default | Notes |
 |---|---|---|
 | Iterations | 1 | Complete cycles to run sequentially (Phase 0→9 each); early-stops on a blocker or when nothing is left to do |
-| Review scope | Whole project, weighted to work landed since the newest `docs/defense/` record | Passed to `phd-review` |
+| Review scope | Whole project, weighted to work landed since the newest `docs/defense/` record | Passed to `technical-review` |
 | Lanes per wave | `dispatch-wave` default (~5; fewer when scopes overlap) | Never fabricate lanes to hit a count |
 | Wave cap | 8 waves | Hard stop against runaway loops; the user may raise it |
 | Stall limit | 2 consecutive waves that close zero rows | Stop and report blockers |
@@ -100,12 +100,12 @@ Damage is not always left in the working tree by a dead process. On 2026-10-05 o
 
 Never "fix" corruption by editing the stub or deleting the file — that erases both the evidence and the content. Corrupting commits stay in history; the repair is a normal forward commit.
 
-## Phase 1 — Adversarial review (`phd-review`)
+## Phase 1 — Adversarial review (`technical-review`)
 
-Load `phd-review` and run its full seven-step workflow on the chosen scope, using the Phase 0 matrix output as the empirical evidence. Required outputs:
+Load `technical-review` and run its full seven-step workflow on the chosen scope, using the Phase 0 matrix output as the empirical evidence. Required outputs:
 
-- `docs/defense/phd-defense-examination-<YYYY-MM-DD>.md` with the synthetic-persona notice, indexed in `docs/defense/README.md` and `docs/README.md`.
-- New backlog rows (next free IDs, 8-cell format), each with target files, concrete actions, measurable success criteria, and `Source: phd-review <date>`.
+- `docs/defense/technical-review-<YYYY-MM-DD>.md` with the review-panel notice, indexed in `docs/defense/README.md` and `docs/README.md`.
+- New backlog rows (next free IDs, 8-cell format), each with target files, concrete actions, measurable success criteria, and `Source: technical-review <date>`.
 
 Before filing, query `docs/backlog.md` **and** `docs/archive/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
 
@@ -210,7 +210,7 @@ Waves routinely discover follow-on work, so the open count can rise between wave
 
 Run this once after the wave loop reaches a termination condition and before
 closeout. It is a focused final regression hunt over the work this cycle
-actually touched, not another architecture defense or screenshot review.
+actually touched, not another architecture review or screenshot review.
 
 1. Confirm every wave lane has finished or released its claim. Review the
    cumulative cycle diff and wave verification output; identify changed
@@ -219,7 +219,7 @@ actually touched, not another architecture defense or screenshot review.
 2. Query open P0/P1 backlog rows and compare them with the changed surfaces.
    Check for concrete missed regressions, stale assumptions or incomplete
    fixes; avoid speculative cleanup and duplicate findings already filed by
-   `phd-review`, `gallery-review` or wave lanes.
+   `technical-review`, `gallery-review` or wave lanes.
 3. For each actionable bug found (including visual/layout glitches spotted during
    triage), record or extend a backlog row, claim it before editing, add a regression
    test or scratch visual capture where practical, make the smallest complete fix,
@@ -259,7 +259,7 @@ actually touched, not another architecture defense or screenshot review.
 
 ## Phase 9 — Re-examination (optional)
 
-If the cycle closed P0/P1 review findings, run a short `phd-review` re-examination scoped to those rows (precedent: `docs/defense/phd-defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
+If the cycle closed P0/P1 review findings, run a short `technical-review` re-examination scoped to those rows (precedent: `docs/defense/phd-defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
 
 ## Phase 10 — Fix blockers
 
@@ -313,7 +313,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 
 ## Related skills
 
-- `phd-review` — Phase 1 and the optional Phase 9 re-examination.
+- `technical-review` — Phase 1 and the optional Phase 9 re-examination.
 - `gallery-review` — Phase 3 and capture conventions.
 - `dispatch-wave` — Phase 5 wave mechanics.
 - `test-matrix`, `macos-verify` — Phase 0 baseline, Phase 6 gates, and Phase 7 fix verification.

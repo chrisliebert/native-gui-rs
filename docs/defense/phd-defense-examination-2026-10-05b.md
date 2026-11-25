@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Guard scan windows, build-surface coverage, recovery determinism |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Non-vacuity of test oracles, suppressible verification predicates |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Documentation truth, archive indexing, claim-to-evidence discipline |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Regression-prevention blast radius, containment under concurrent writers |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Guard scan windows, build-surface coverage, recovery determinism |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Non-vacuity of test oracles, suppressible verification predicates |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Documentation truth, archive indexing, claim-to-evidence discipline |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Regression-prevention blast radius, containment under concurrent writers |
 
 ---
 
@@ -104,16 +104,16 @@ The tree passed both guards at 01:59:23Z and was gutted by 02:01:00Z. Detection 
 
 # Part III: Review Board Cross-Examination
 
-**Prof. Rostova (I1).** *"You claim non-vacuity. Show me the predicate. Is it evaluated in both branches of the feature gate, or only the branch you ran?"*
+**Concurrency & Formal Invariants Reviewer (I1).** *"You claim non-vacuity. Show me the predicate. Is it evaluated in both branches of the feature gate, or only the branch you ran?"*
 The candidate concedes: the predicate was placed in a translation unit that the gate deletes. The correct constructions are a `[[test]]` target with `required-features = ["e2e"]` (cargo then reports the skip explicitly), or an unconditional sibling test target that asserts the gate. `crates/native-gui/Cargo.toml` already uses `required-features` for the bench and `cocoa_contracts` targets, so the pattern exists in-repo and was simply not applied to the two files the row named.
 
-**Dr. Chen (I2).** *"A suppression that is commit-wide converts a precise safety signal into a blanket. What is its blast radius on the commit you just allow-listed?"*
+**Native Platform Specialist (I2).** *"A suppression that is commit-wide converts a precise safety signal into a blanket. What is its blast radius on the commit you just allow-listed?"*
 `d49815b` is now allow-listed as a whole commit; had it also contained legitimate work — as `d8e9baf` did — that work would be permanently excused from the shrink check. This is exactly the attenuation defect B-898 was filed to fix, and it remains live at `HEAD`. The board notes the mitigation currently in force is textual (the allowlist entry records both halves and states it is not proof of safety), not structural.
 
-**Prof. Vance (I3).** *"Recovery determinism: when the writer is live, what stops a restore from being overwritten, and did that hold today?"*
+**Systems & OS Runtimes Reviewer (I3).** *"Recovery determinism: when the writer is live, what stops a restore from being overwritten, and did that hold today?"*
 The Phase 0 repair followed the documented protocol: liveness probe (no writes for 3.5 min), single restore attempt, no staging or committing while the writer was active, then allowlist triage. The repair held. But the protocol's *detection* is poll-driven; the 70-second window in which ten files were gutted and committed is inside any plausible polling interval.
 
-**Prof. Thorne (I3).** *"Two of the three rows you audited record verification output that cannot be reproduced. What does that say about the ledger?"*
+**HCI & Typography Reviewer (I3).** *"Two of the three rows you audited record verification output that cannot be reproduced. What does that say about the ledger?"*
 It says verification evidence must be a command plus its observable, and that both must be re-runnable from a clean checkout. `docs/quality/claim-evidence-ledger.md` (restored in Phase 0) is the right home for the *product* claims; row-level completion claims need the same discipline.
 
 ---

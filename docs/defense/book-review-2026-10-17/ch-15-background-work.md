@@ -10,7 +10,7 @@
 | Unit | Chapter 15 — Background Work and Async UI |
 | Source | [`book/part-2-building-applications/ch-15-background-work.md`](../../../book/part-2-building-applications/ch-15-background-work.md) |
 | Words / pages | 2,592 / 8.6 |
-| Board | Prof. Elena Rostova (concurrency), Prof. Alistair Vance (OS runtimes), Dr. Sarah Chen (native platforms) |
+| Board | Concurrency & Formal Invariants Reviewer (concurrency), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |
 | Score | 4.4 / 5.00 |
 
@@ -35,19 +35,19 @@ The async UI model: `UiProxy`, bounded queues, `TaskId`/`TaskEvent`, wake hooks,
 
 ## 3. Cross-examination
 
-### Prof. Elena Rostova — concurrency
+### Concurrency & Formal Invariants Reviewer — concurrency
 
 **Q:** `send_lossless` blocks the producer when the queue is full. Can that deadlock if the producer holds a lock the UI thread needs?
 
 **A:** Yes, in principle. The contract is "producer blocks until space," which is safe only if the producer does not hold a resource the UI thread requires to drain. The chapter explains the backpressure taxonomy but not that assumption. Add a sentence: never call `send_lossless` while holding a lock the UI thread may take.
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** The wake hook is optional and defaults to `None`. What happens on a lane without it?
 
 **A:** The task commands apply at the next organic event; a worker result can wait until the user moves the mouse or a timer fires. The chapter says this, and it is the honest behavior. It should name the lanes that implement a real wake hook and the ones that rely on organic events.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The chapter says "there is no async runtime." Does that hold on Web, where the event loop is cooperative?
 

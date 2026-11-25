@@ -10,7 +10,7 @@
 | Unit | Appendix D — Glossary |
 | Source | [`book/appendices/ap-d-glossary.md`](../../../book/appendices/ap-d-glossary.md) |
 | Words / pages | 562 / 1.9 |
-| Board | Prof. Eleanor Richter (type theory), Prof. Mariana Silva (HCI), Dr. Sarah Chen (native platforms) |
+| Board | Type Systems & Architecture Reviewer (type theory), Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.2 / 5.00 |
 
@@ -38,19 +38,19 @@ A compact shared vocabulary for the book and repository: app core and shell, bac
 
 ## 3. Cross-examination
 
-### Prof. Mariana Silva — human-computer interaction
+### Accessibility & HCI Reviewer — human-computer interaction
 
 **Q:** A glossary is where a confused reader goes first. The manifest entry sends them to a Linux-only legacy file. What happens next?
 
 **A:** They open a 35-entry `features` array, conclude the five-platform gallery status is not recorded, and stop. The canonical file is `docs/screenshots/manifest.json`, which inventories applications, demos, and widgets across the five lanes. The legacy file should be labeled as legacy if it is mentioned at all.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** “Mock is always compiled” and “layout root is `set_layout_root`” are both almost true. Does that matter in a glossary?
 
 **A:** Yes, because both omit a qualifier that changes usage. Mock is compiled only when the `mock` feature is selected (the default `full` set selects it); `add_layout_root` is the API for more than one root. A glossary can be short, but it should not be unconditional when the code is conditional.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Does the glossary distinguish a Cargo feature, a capability family, and an evidence tier?
 

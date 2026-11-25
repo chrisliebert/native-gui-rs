@@ -10,7 +10,7 @@
 | Unit | Chapter 36 — Packaging, Distribution, and Shipping |
 | Source | [`book/part-2-building-applications/ch-36-packaging-and-shipping.md`](../../../book/part-2-building-applications/ch-36-packaging-and-shipping.md) |
 | Words / pages | 2,650 / 8.8 |
-| Board | Dr. Sarah Chen (native platforms), Prof. Alistair Vance (OS runtimes), Prof. Marcus Thorne (HCI) |
+| Board | Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.0 / 5.00 |
 
@@ -35,19 +35,19 @@ The shipping chapter: native dependency model, Windows manifests/icons/installer
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You tell readers to "always use `winres`," but the library's own build script uses linker arguments and no `winres` dependency. Which should they copy?
 
 **A:** Copy the build script's approach if they want zero dependencies: emit `/MANIFESTINPUT` and `/MANIFESTUAC` from `build.rs`. `winres` is a valid higher-level alternative, but "always" is wrong and contradicts the reference implementation. Say "the library uses linker arguments; `winres` is an alternative if you prefer a crate."
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** The 15–30 MB executable range — where does it come from?
 
 **A:** It is an estimate, not a measured artifact. The book's own benchmark table has a 0.67 MiB bare window and 6–9 MiB for other Rust frameworks; a GTK-linked app can be much larger, but the range depends on the toolkit and packaging. Either cite a measured example or label it as an estimate.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** Does the chapter tell a reader how to verify the shipped app actually runs on a clean machine?
 

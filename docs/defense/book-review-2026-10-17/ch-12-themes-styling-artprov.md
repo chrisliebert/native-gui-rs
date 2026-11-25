@@ -10,7 +10,7 @@
 | Unit | Chapter 12 — Themes, Styling, and Stock Art |
 | Source | [`book/part-2-building-applications/ch-12-themes-styling-artprov.md`](../../../book/part-2-building-applications/ch-12-themes-styling-artprov.md) |
 | Words / pages | 4,601 / 15.3 pp |
-| Board | Prof. Adaeze Okonkwo (Rust API surface and type-system integrity); Dr. Henrik Voss (native backends and evidence discipline); Prof. Mira Castellanos (technical communication and reproducibility) |
+| Board | Rust API & Type Integrity Reviewer (Rust API surface and type-system integrity); Native Backends & Evidence Reviewer (native backends and evidence discipline); Technical Communication Reviewer (technical communication and reproducibility) |
 | Verdict | **Conditional Fail** |
 | Score | 2.7 / 5.00 |
 
@@ -45,7 +45,7 @@ longer exists.
 
 ## 3. Cross-examination
 
-### Prof. Adaeze Okonkwo — Rust API surface and type-system integrity
+### Rust API & Type Integrity Reviewer — Rust API surface and type-system integrity
 
 **Q:** The chapter tells the reader to branch on `art.native_stock_icons`. That field
 does not exist; the struct at `artprov.rs:324-333` exposes `native_icons`. How did a
@@ -64,7 +64,7 @@ caught this along with the `FontDescriptor.size` and `format_number` errors in t
 same chapter. The chapter should either add that step or label every block
 "illustrative" — it currently does neither.
 
-### Dr. Henrik Voss — native backends and evidence discipline
+### Native Backends & Evidence Reviewer — native backends and evidence discipline
 
 **Q:** The "Honesty" box at line 100 says native theme application is future work
 under B-230 and only Mock is testable. Yet GTK, Win32, and Cocoa each implement
@@ -83,7 +83,7 @@ capability-gated when the native lanes now detect light/dark and high contrast. 
 correction is to state the verified matrix and keep "best-effort" as guidance, not
 as a description of today's lanes.
 
-### Prof. Mira Castellanos — technical communication and reproducibility
+### Technical Communication Reviewer — technical communication and reproducibility
 
 **Q:** The localization section is the chapter's most ambitious pedagogy, ending in a
 "complete, runnable" example. Walk me through what happens when a reader pastes it

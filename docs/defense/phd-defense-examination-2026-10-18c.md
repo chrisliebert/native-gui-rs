@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Synthetic AI Adversarial Review Notice:**  
-> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" (e.g., Prof. Eleanor Richter, Prof. Elena Rostova, Prof. Marcus Thorne, Dr. Sarah Chen, Prof. Kenji Tanaka) appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
+> All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" appearing in this document and throughout the project documentation are **fictional, synthetic personas created via AI system prompts**.
 >
 > - **No Real People:** The committee members, professors, and external examiners are completely fictitious personas constructed by AI agents. They are **not real people**.
 > - **No Real Universities or Degrees:** The academic departments, university divisions, and doctoral degrees are evaluative and pedagogical framing devices; no real-world academic institution or degree conferral is involved.
-> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
+> - **Engineering Purpose:** This framework is an internal AI engineering prompt and evaluation methodology (formalized in the [`technical-review` skill](../../.agents/skills/technical-review/SKILL.md)) designed to subject systems software to rigorous, multi-perspective adversarial critique, eliminate marketing bias, stress-test architectural invariants, and systematically derive verified remediation items for the project backlog.
 
 ---
 
@@ -27,11 +27,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Focus of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture, Concurrency & Operating Systems Runtimes | Process tree memory attribution (WebView2 subordinate processes), message pump reentrancy during tabular item manipulation, and native handle lifetimes |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic homomorphism of `diff_row_ops` and `apply_row_ops`, transactional state rollback equivalence $\mathcal{S}_{\text{pre}} \equiv \mathcal{S}_{\text{rollback}}$, and bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Win32}}$ |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Universal Accessibility | Tabular scroll anchor stability during row insertion/deletion, accessibility focus preservation across delta updates, and screen reader announcements |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Platform Architect & Systems Engineer | Multi-backend parity for incremental delta updates: GTK4 `g_list_model_items_changed` and Cocoa `NSTableView` native row mutations vs full model replacement overhead |
-| **External Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Hardware Systems, Graphics Isolation & Empirical Methodologies | DWM extended frame boundary calculations, screenshot capture fidelity, and multi-framework benchmark repeatability |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture, Concurrency & Operating Systems Runtimes | Process tree memory attribution (WebView2 subordinate processes), message pump reentrancy during tabular item manipulation, and native handle lifetimes |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Observational Bisimulation | Algebraic homomorphism of `diff_row_ops` and `apply_row_ops`, transactional state rollback equivalence $\mathcal{S}_{\text{pre}} \equiv \mathcal{S}_{\text{rollback}}$, and bisimulation $\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Win32}}$ |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Universal Accessibility | Tabular scroll anchor stability during row insertion/deletion, accessibility focus preservation across delta updates, and screen reader announcements |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Platform Architect & Systems Engineer | Multi-backend parity for incremental delta updates: GTK4 `g_list_model_items_changed` and Cocoa `NSTableView` native row mutations vs full model replacement overhead |
+| **External Examiner** | **Platform Abstraction & QA Reviewer** | Hardware Systems, Graphics Isolation & Empirical Methodologies | DWM extended frame boundary calculations, screenshot capture fidelity, and multi-framework benchmark repeatability |
 
 ---
 
@@ -83,27 +83,27 @@ where $\operatorname{Descendants}(P_{\text{root}})$ includes the WebView2 Runtim
 
 ### 2.1 OS Runtimes & Concurrency: Process Accounting & Message Pump Stability
 
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 "Candidate, let us inspect `scripts/benchmarks/runner/runner.py` and your newly landed `tauri-form`, `tauri-table`, and `tauri-log` adapters. When Tauri runs on Windows, it initializes WebView2 via `CoreWebView2Environment`. WebView2 does not execute inside the host application's address space; it spawns a separate process hierarchy under a dedicated user data folder. Does your benchmark runner's sampling loop inspect the Windows Job Object or enumerate child processes via toolhelp snapshots, or are your memory measurements capturing solely the parent Rust runner process?"
 
 **Candidate Working Group:**  
-"Professor Richter, the current runner oracles in `runner.py` monitor the root process PID launched by `subprocess.Popen`. In `tauri-min`, where WebView2 is initialized, the root process hosts the Tauri Rust event pump and webview controller, but the DOM rendering engine and V8 execution tree reside in child `msedgewebview2.exe` processes. We acknowledge that while the timing oracles (input-to-ack and presentation hashes) are rigorous and verified, the resource memory accounting for Tauri requires Windows Job Object assignment or child process tree summation. We have formalized this requirement as work order `B-1279` to guarantee that hybrid benchmark comparisons capture full multi-process resource footprints."
+"Type Systems & Architecture Reviewer, the current runner oracles in `runner.py` monitor the root process PID launched by `subprocess.Popen`. In `tauri-min`, where WebView2 is initialized, the root process hosts the Tauri Rust event pump and webview controller, but the DOM rendering engine and V8 execution tree reside in child `msedgewebview2.exe` processes. We acknowledge that while the timing oracles (input-to-ack and presentation hashes) are rigorous and verified, the resource memory accounting for Tauri requires Windows Job Object assignment or child process tree summation. We have formalized this requirement as work order `B-1279` to guarantee that hybrid benchmark comparisons capture full multi-process resource footprints."
 
 ### 2.2 Formal Methods & Bisimulation: Tabular Permutation Soundness
 
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In `crates/native-gui-core/src/widgets.rs`, your `diff_row_ops` function identifies single element insertions, removals, updates, and moves, but for arbitrary permutations it falls back to `RowOp::Reorder { order }`. How have you mathematically proven that `apply_row_ops_to_rows`, `apply_row_ops_to_cells`, and `apply_row_ops_to_items` maintain identical semantics under arbitrary reorderings? What happens if an element is removed while another is shifted in the same transaction?"
 
 **Candidate Working Group:**  
-"Professor Rostova, `diff_row_ops` is conservative by construction: if a transformation cannot be mapped to an atomic single-operation delta (or a pure permutation $\pi \in S_n$), `diff_row_ops` returns `None`. When `diff_row_ops` returns `None`, `Ui::set_rows_keyed` immediately bypasses `apply_row_delta` and executes the verified full replacement path (`set_data_grid_rows_shared` / `set_list_rows`). Thus, no malformed multi-operation sequence is ever submitted to the backend. However, we recognize that our unit test suite currently covers discrete single-case operations rather than randomized property-based permutations. We will implement work order `B-1278` to provide an exhaustive differential fuzzing suite that asserts exact observational bisimulation between full replacement and delta application across random permutations."
+"Concurrency & Formal Invariants Reviewer, `diff_row_ops` is conservative by construction: if a transformation cannot be mapped to an atomic single-operation delta (or a pure permutation $\pi \in S_n$), `diff_row_ops` returns `None`. When `diff_row_ops` returns `None`, `Ui::set_rows_keyed` immediately bypasses `apply_row_delta` and executes the verified full replacement path (`set_data_grid_rows_shared` / `set_list_rows`). Thus, no malformed multi-operation sequence is ever submitted to the backend. However, we recognize that our unit test suite currently covers discrete single-case operations rather than randomized property-based permutations. We will implement work order `B-1278` to provide an exhaustive differential fuzzing suite that asserts exact observational bisimulation between full replacement and delta application across random permutations."
 
 ### 2.3 Native Platform Architecture: GTK4 and Cocoa Parity
 
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "Candidate, in `crates/native-gui-win32/src/lib.rs` line 8789, you implemented `apply_row_delta` using `LVM_INSERTITEM`, `LVM_DELETEITEM`, and `patch_data_list_items`. Yet in `crates/native-gui-gtk` and `crates/native-gui-cocoa`, the trait methods are absent, defaulting to `Err(GuiError::UnsupportedCapability("apply_row_delta"))`. On Linux and macOS, your applications fall back to full table repainting on every keystroke in a filtered search box. When will native GTK and Cocoa platforms receive true incremental delta support?"
 
 **Candidate Working Group:**  
-"Dr. Chen, the architectural contract established in `PERF-016` intentionally defined the shared seam and verified it on `MockBackend` and `Win32Backend` first, adhering to the project's 'Mock first, then parity' rule. The fallback mechanism in `Ui::set_rows_keyed` guarantees complete functional equivalence on GTK and Cocoa today without breakage. To achieve optimal performance parity on all tier-1 desktop platforms, we have filed work order `B-1277` to implement `apply_row_delta` for `GtkBackend` using `GListModel`'s `g_list_model_items_changed` signal and for `CocoaBackend` using `NSTableView`'s `insertRowsAtIndexes:` and `removeRowsAtIndexes:` batch updates."
+"Native Platform Specialist, the architectural contract established in `PERF-016` intentionally defined the shared seam and verified it on `MockBackend` and `Win32Backend` first, adhering to the project's 'Mock first, then parity' rule. The fallback mechanism in `Ui::set_rows_keyed` guarantees complete functional equivalence on GTK and Cocoa today without breakage. To achieve optimal performance parity on all tier-1 desktop platforms, we have filed work order `B-1277` to implement `apply_row_delta` for `GtkBackend` using `GListModel`'s `g_list_model_items_changed` signal and for `CocoaBackend` using `NSTableView`'s `insertRowsAtIndexes:` and `removeRowsAtIndexes:` batch updates."
 
 ---
 

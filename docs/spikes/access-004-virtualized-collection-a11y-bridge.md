@@ -4,7 +4,7 @@ Status: **evaluation and roadmap landed** (B-507, 2026-09-25). This document rec
 viewport-only exposure of virtualized collections, surveys the native virtual accessibility
 APIs per platform, defines the target contract, and recommends a staged implementation
 roadmap. It changes no code.
-Source: PhD defence critical review 2026-09-24 (Prof. Silva, Vulnerability 4) —
+Source: PhD defence critical review 2026-09-24 (Accessibility & HCI Reviewer, Vulnerability 4) —
 "screen readers cannot inspect un-realized rows in virtualized data grids … outline the
 planned `IAccessibleTable2` / AT-SPI Collection roadmap"
 (`docs/defense/phd-defense-book-critical-review-2026-09-24.md`).

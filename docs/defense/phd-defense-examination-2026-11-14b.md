@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Autonomous Multi-Platform Backlog Drain Calculus, Native Stepper Affordance Harmonization, and Headless Substrate Bisimulation in Heterogeneous GUI Architectures*
 
@@ -20,10 +20,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Multi-platform scheduler convergence, host quiescence invariants, Xvfb headless display bounds |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Observational bisimulation, state synchronization automata, discrete stepper algebras |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Ergonomics | Native HIG compliance, color contrast luminance thresholds, interactive control affordance semantics |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Native AppKit/Win32/GTK compound controls, cross-platform visual parity, headless test harnesses |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Multi-platform scheduler convergence, host quiescence invariants, Xvfb headless display bounds |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Observational bisimulation, state synchronization automata, discrete stepper algebras |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Ergonomics | Native HIG compliance, color contrast luminance thresholds, interactive control affordance semantics |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Native AppKit/Win32/GTK compound controls, cross-platform visual parity, headless test harnesses |
 
 ---
 
@@ -94,18 +94,18 @@ Prior to commit `29c35e0b` and Wave 192, `gui_spin_control` on Linux GTK4 and ma
 # Part II: Adversarial Board Cross-Examination
 
 ### Interrogation 1: Scheduler Soundness & Non-Vacuous Gating
-**Prof. Alistair Vance:** "Candidate, your claim of host quiescence ($D_H = \emptyset$) is a convenient way to declare success without doing work if the gating predicates are overly permissive. Specifically, why could rows such as `B-1486` (Web screenshot viewport framing) or `B-1488` (Picker capability progression) not be resolved on this Linux machine? Linux has browsers and text editors. Why are you calling them host-gated?"
+**Systems & OS Runtimes Reviewer:** "Candidate, your claim of host quiescence ($D_H = \emptyset$) is a convenient way to declare success without doing work if the gating predicates are overly permissive. Specifically, why could rows such as `B-1486` (Web screenshot viewport framing) or `B-1488` (Picker capability progression) not be resolved on this Linux machine? Linux has browsers and text editors. Why are you calling them host-gated?"
 
-**Candidate Working Group:** "Prof. Vance, our gating definitions are grounded in verifiable dependency checks, not convenience. In Phase 0 of Wave 192, we verified the active tooling: `node missing`, `npm missing`. The Web screenshot capture harness (`scripts/capture_web_screenshots.sh` and `scripts/test_crop_widgets.mjs`) is an ES module script requiring Node.js 22+ with CDP WebSocket bindings to headless browser or Edge. Attempting to execute that harness without a Node runtime results in an immediate `command not found` failure. Under `docs/guides/agent-verification-contract.md` §5, an agent must never claim verification of a platform it cannot execute.
+**Candidate Working Group:** "Systems & OS Runtimes Reviewer, our gating definitions are grounded in verifiable dependency checks, not convenience. In Phase 0 of Wave 192, we verified the active tooling: `node missing`, `npm missing`. The Web screenshot capture harness (`scripts/capture_web_screenshots.sh` and `scripts/test_crop_widgets.mjs`) is an ES module script requiring Node.js 22+ with CDP WebSocket bindings to headless browser or Edge. Attempting to execute that harness without a Node runtime results in an immediate `command not found` failure. Under `docs/guides/agent-verification-contract.md` §5, an agent must never claim verification of a platform it cannot execute.
 
 Regarding `B-1488`, this is an architectural hold enforced by formal contract testing. `docs/design/tui-and-wasm-screenshot-contract.md` §8 explicitly specifies that headless browsers and character-cell terminal substrates MUST render the exact string `[degraded capability placeholder]` for unsupported OS dialogs. If an agent unilaterally replaces those placeholders with synthetic HTML inputs or ANSI boxes, the regression test `capability_placeholders_never_paint_fake_controls` immediately fails. Modifying that behavior requires an RFC amendment to Contract §8, which is an architectural governance procedure, not an ad-hoc code patch."
 
 ---
 
 ### Interrogation 2: Photometric Luminance and Theme Invariants
-**Prof. Marcus Thorne:** "In `B-1494`, you report that `gui_file_manager.png` on Linux had its mean luminance shifted from $38.04$ to $247.58$. While this demonstrates that the window is now light rather than dark, a luminance of $247.58$ on an 8-bit scale ($[0, 255]$) suggests an extremely bleached palette. Did the capture wash out text contrast, or are Adwaita's standard background tokens preserved?"
+**HCI & Typography Reviewer:** "In `B-1494`, you report that `gui_file_manager.png` on Linux had its mean luminance shifted from $38.04$ to $247.58$. While this demonstrates that the window is now light rather than dark, a luminance of $247.58$ on an 8-bit scale ($[0, 255]$) suggests an extremely bleached palette. Did the capture wash out text contrast, or are Adwaita's standard background tokens preserved?"
 
-**Candidate Working Group:** "Prof. Thorne, the mean luminance calculation $\mu_L$ is computed over the entire $960 \times 600$ viewport:
+**Candidate Working Group:** "HCI & Typography Reviewer, the mean luminance calculation $\mu_L$ is computed over the entire $960 \times 600$ viewport:
 $$ \mu_L = \frac{1}{W \cdot H} \sum_{x=1}^{W} \sum_{y=1}^{H} L(x, y) $$
 In the Adwaita Light theme, the central file icon view and list canvas occupies over $75\%$ of the window area, painted with standard background color `#FFFFFF` ($L = 255$) or `#F6F6F6` ($L = 246$). The remaining $25\%$ of the window contains the Adwaita sidebar (`#EBEBEB`), header bar, crumb bar, and high-contrast dark text `#2E3436` ($L \approx 50$). 
 
@@ -114,9 +114,9 @@ The previous capture had $\mu_L = 38.04$ because `gui_file_manager.rs` previousl
 ---
 
 ### Interrogation 3: GTK SpinButton Realization and Range Clamping
-**Dr. Sarah Chen:** "Regarding `gui_spin_control` in `B-1515`: on GTK4, `GtkSpinButton` wraps a `GtkAdjustment`. When `Ui::set_spin_box_range` or `Ui::set_spin_box_value` is called from Rust, how does `GtkBackend` handle boundary clamping and reentrant `ValueChanged` signal loops?"
+**Native Platform Specialist:** "Regarding `gui_spin_control` in `B-1515`: on GTK4, `GtkSpinButton` wraps a `GtkAdjustment`. When `Ui::set_spin_box_range` or `Ui::set_spin_box_value` is called from Rust, how does `GtkBackend` handle boundary clamping and reentrant `ValueChanged` signal loops?"
 
-**Candidate Working Group:** "Dr. Chen, in `crates/native-gui-gtk/src/lib.rs`, `GtkBackend` constructs a `gtk4::SpinButton` with a `gtk4::Adjustment::new(value, min, max, step, page, 0.0)`. GTK4 automatically clamps $v \in [v_{\min}, v_{\max}]$ within the `Adjustment`. To prevent reentrant feedback when programmatic updates occur via `Ui::set_spin_box_value`, the backend suppresses callback emission during internal setter execution:
+**Candidate Working Group:** "Native Platform Specialist, in `crates/native-gui-gtk/src/lib.rs`, `GtkBackend` constructs a `gtk4::SpinButton` with a `gtk4::Adjustment::new(value, min, max, step, page, 0.0)`. GTK4 automatically clamps $v \in [v_{\min}, v_{\max}]$ within the `Adjustment`. To prevent reentrant feedback when programmatic updates occur via `Ui::set_spin_box_value`, the backend suppresses callback emission during internal setter execution:
 ```rust
 let guard = self.suppress_events.enter();
 spin_button.set_value(val);
@@ -148,8 +148,8 @@ The Doctoral Examination Board unanimously concludes that the candidate Working 
 
 ### Signatures
 
-*Prof. Alistair Vance, Ph.D.* — Committee Chair  
-*Prof. Elena Rostova, Ph.D.* — Examiner  
-*Prof. Marcus Thorne, Ph.D.* — Examiner  
-*Dr. Sarah Chen, Ph.D., PE* — Industry External Examiner  
+*Systems & OS Runtimes Reviewer* — Committee Chair<br>
+*Concurrency & Formal Invariants Reviewer* — Examiner<br>
+*HCI & Typography Reviewer* — Examiner<br>
+*Native Platform Specialist* — Industry External Examiner<br>
 *Recorded at Linux Ubuntu aarch64 node `yogacl`, November 14, 2026.*

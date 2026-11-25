@@ -1,11 +1,11 @@
 # Doctoral Defense Re-Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Native GUI — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
 
-**Candidate:** Chris Liebert
+**Subject:** The `Native GUI` Core Architecture Working Group
 **Date of Re-Examination:** September 16, 2026
 **Institution:** Department of Computer Science, Systems Programming Division
 **Degree Sought:** Doctor of Philosophy in Computer Science
@@ -17,17 +17,17 @@
 
 | Role | Name | Specialization |
 |---|---|---|
-| **Committee Chair** | Prof. Eleanor Richter | Programming Language Design & Type Systems |
-| **External Examiner** | Prof. Kenji Tanaka | Operating Systems & Platform Abstraction |
-| **Examiner** | Prof. Mariana Silva | Human–Computer Interaction & Accessibility |
-| **Examiner** | Prof. David Okonkwo | Software Verification & Formal Methods |
-| **Examiner** | Prof. Lena Voronova | Concurrent Systems & Asynchronous Architecture |
+| **Committee Chair** | Type Systems & Architecture Reviewer | Programming Language Design & Type Systems |
+| **External Examiner** | Platform Abstraction & QA Reviewer | Operating Systems & Platform Abstraction |
+| **Examiner** | Accessibility & HCI Reviewer | Human–Computer Interaction & Accessibility |
+| **Examiner** | Verification & Empirical Systems Reviewer | Software Verification & Formal Methods |
+| **Examiner** | Concurrency & Async Systems Reviewer | Concurrent Systems & Asynchronous Architecture |
 
 ---
 
 ## I. Procedural Note
 
-> *Prof. Richter (Chair):* This re-examination convenes 48 hours after the committee's initial verdict of "Pass with Revisions." The candidate was issued three mandatory revisions, two recommended revisions, and twelve additional findings (DEFENSE-001 through DEFENSE-017). The purpose of today's session is threefold: (1) to evaluate the candidate's response to the mandatory and recommended revisions, (2) to examine areas of the project that have evolved since the initial defense, including the technical book *The Native Contract*, and (3) to render a final verdict.
+> *Type Systems & Architecture Reviewer (Chair):* This re-examination convenes 48 hours after the committee's initial verdict of "Pass with Revisions." The candidate was issued three mandatory revisions, two recommended revisions, and twelve additional findings (DEFENSE-001 through DEFENSE-017). The purpose of today's session is threefold: (1) to evaluate the candidate's response to the mandatory and recommended revisions, (2) to examine areas of the project that have evolved since the initial defense, including the technical book *The Native Contract*, and (3) to render a final verdict.
 >
 > The candidate has submitted an updated dissertation comprising 39,457 lines of Rust across 29 source files, 253 passing tests in the core suite, 236 example-embedded tests, 114 runnable examples, 30 widget primitives, an 80-method Backend trait, 45 UiEvent variants, Criterion benchmark evidence, a cross-framework comparison, and a 240-page technical book. The backlog tracks 382 items, of which 190 are resolved.
 >
@@ -37,7 +37,7 @@
 
 ## II. Assessment of Mandatory Revisions
 
-### Mandatory Revision 1 (Prof. Okonkwo): Replace informal performance claims with Criterion benchmarks
+### Mandatory Revision 1 (Verification & Empirical Systems Reviewer): Replace informal performance claims with Criterion benchmarks
 
 **Required:** Establish a Criterion benchmark suite measuring graph mutation latency, event dispatch throughput, and instantiation cost against the PRD §8 budgets.
 
@@ -54,7 +54,7 @@
   - vs egui 0.32: 5.5× smaller binary, 9× lower private commit
   - vs iced 0.13: 13× smaller binary, 20× lower private commit
 
-**Prof. Okonkwo's Assessment:**
+**Verification & Empirical Systems Reviewer's Assessment:**
 
 > The benchmark infrastructure is now exemplary. I specifically commend two things: first, the intellectual honesty in revising the memory claim from "< 5 MB" to a disambiguated private-commit vs. working-set breakdown. That correction demonstrates exactly the kind of precision I expect in dissertation-quality work. Second, the cross-framework comparison explicitly refuses to rank sub-200 ms startup differences and states when scheduling noise makes a number unreliable. This is how benchmarks should be reported.
 >
@@ -64,7 +64,7 @@
 
 ---
 
-### Mandatory Revision 2 (Prof. Tanaka): Add unit test coverage for the GTK backend
+### Mandatory Revision 2 (Platform Abstraction & QA Reviewer): Add unit test coverage for the GTK backend
 
 **Required:** The GTK backend (`src/backend/linux_gtk.rs`) must carry ≥ 15 unit tests covering widget creation, setter validation, and signal wiring.
 
@@ -74,7 +74,7 @@
 - `xvfb-run` step added to the CI matrix for headless GTK test execution
 - Tests cover: widget creation for all supported kinds, text/value round-trips, kind-guard rejections, container direction, data list items, tree items, accessibility metadata, and signal-to-UiEvent translation
 
-**Prof. Tanaka's Assessment:**
+**Platform Abstraction & QA Reviewer's Assessment:**
 
 > The test count meets the threshold (16 ≥ 15). The tests are structurally sound — they instantiate a GTK application context under Xvfb, exercise the lane through the same `Backend` trait surface the real code uses, and validate both happy paths and typed rejections. The signal-to-event tests are particularly important because they verify that the GTK signal wiring produces the same `UiEvent` variants as the Mock and Win32 lanes — this is parity verification by construction.
 >
@@ -84,7 +84,7 @@
 
 ---
 
-### Mandatory Revision 3 (Prof. Okonkwo): Enable example-embedded tests in CI
+### Mandatory Revision 3 (Verification & Empirical Systems Reviewer): Enable example-embedded tests in CI
 
 **Required:** The ~190 tests embedded in example binaries must run as part of CI, not silently skipped by `cargo test`.
 
@@ -94,7 +94,7 @@
 - 236 tests across 93 example targets now execute and pass in CI
 - The count grew from ~190 to 236 as new examples were added post-defense
 
-**Prof. Okonkwo's Assessment:**
+**Verification & Empirical Systems Reviewer's Assessment:**
 
 > This was the most urgent of the three mandatory revisions. A test suite that silently excludes 190 tests is worse than having no tests — it creates false confidence. The fix is clean: `cargo test --examples` is now a CI gate on every mock lane. The test count exceeding my original estimate (236 > 190) reflects the project's active development pace, not inflation.
 >
@@ -104,7 +104,7 @@
 
 ---
 
-### Recommended Revision 4 (Prof. Silva): Visual regression golden-image baselines
+### Recommended Revision 4 (Accessibility & HCI Reviewer): Visual regression golden-image baselines
 
 **Required:** Establish screenshot capture with pixel-diff baselines for automated visual QA.
 
@@ -114,7 +114,7 @@
 - Gallery documents and comparison pages in `docs/`
 - Pixel-diff golden-image baselines (the actual diffing infrastructure) remain tracked as B-329
 
-**Prof. Silva's Assessment:**
+**Accessibility & HCI Reviewer's Assessment:**
 
 > The capture infrastructure is mature — automated Xvfb capture, ImageMagick processing, manifest bidirectional verification, and gallery generation. What is still missing is the *diffing* step: comparing captured images against blessed baselines to detect regressions automatically. This is the difference between "we can capture screenshots" and "we can detect visual regressions." The former is done; the latter is tracked but not shipped.
 >
@@ -124,7 +124,7 @@
 
 ---
 
-### Recommended Revision 5 (Prof. Voronova): Eliminate parallel Win32 test flakiness
+### Recommended Revision 5 (Concurrency & Async Systems Reviewer): Eliminate parallel Win32 test flakiness
 
 **Required:** Win32 tests must pass deterministically under parallel test runners.
 
@@ -134,7 +134,7 @@
 - All 248 Win32 tests pass with 0 failures, 0 ignored
 - The guard serializes window creation and message pump operations, eliminating the focus-stealing race conditions that caused flaky failures
 
-**Prof. Voronova's Assessment:**
+**Concurrency & Async Systems Reviewer's Assessment:**
 
 > The serialization approach is the correct solution for Win32's thread-affinity constraints. A global mutex is heavier than fine-grained locking, but Win32's message loop model fundamentally requires that window operations happen on a single thread with a single message pump. The guard enforces this at the test boundary rather than trying to partition message loops.
 >
@@ -160,13 +160,13 @@
 
 ## IV. Oral Re-Examination — Round 1: Architecture Evolution
 
-### Prof. Richter (Chair — Programming Languages & Type Systems)
+### Type Systems & Architecture Reviewer (Chair — Programming Languages & Type Systems)
 
 ---
 
 **Q1.1: On the growth from 55 to 80 Backend trait methods.**
 
-> *Prof. Richter:* In September you defended a 55-method Backend trait. Today it is 80 methods across 13 functional subsystems. That is a 45% growth in 48 hours. Walk me through the expansion — is this accretion, or is there a principled reason each method exists?
+> *Type Systems & Architecture Reviewer:* In September you defended a 55-method Backend trait. Today it is 80 methods across 13 functional subsystems. That is a 45% growth in 48 hours. Walk me through the expansion — is this accretion, or is there a principled reason each method exists?
 
 **Assessment:**
 
@@ -190,7 +190,7 @@ Every new method follows the established default-implementation taxonomy: method
 
 **Q1.2: On the `WidgetProperty` applicability table as a single source of truth.**
 
-> *Prof. Richter:* The previous defense raised the expression problem — adding a widget requires touching many files. You've since introduced a `WidgetProperty` applicability table that every backend derives its guards from. Has this actually reduced the activation energy for adding a widget?
+> *Type Systems & Architecture Reviewer:* The previous defense raised the expression problem — adding a widget requires touching many files. You've since introduced a `WidgetProperty` applicability table that every backend derives its guards from. Has this actually reduced the activation energy for adding a widget?
 
 **Assessment:**
 
@@ -209,13 +209,13 @@ Chapter 23 (Porting a Widget End to End) documents this as a 10-step process. Th
 
 ---
 
-### Prof. Tanaka (External Examiner — Operating Systems & Platform Abstraction)
+### Platform Abstraction & QA Reviewer (External Examiner — Operating Systems & Platform Abstraction)
 
 ---
 
 **Q1.3: On the Win32 backend's growth to 12,325 lines.**
 
-> *Prof. Tanaka:* The Win32 backend has grown from 8,854 to 12,325 lines — nearly 40% in 48 hours. Is this sustainable? At what point does a single-file backend become unmaintainable?
+> *Platform Abstraction & QA Reviewer:* The Win32 backend has grown from 8,854 to 12,325 lines — nearly 40% in 48 hours. Is this sustainable? At what point does a single-file backend become unmaintainable?
 
 **Assessment:**
 
@@ -231,7 +231,7 @@ The single-file structure is a deliberate choice documented in the project's con
 
 **Q1.4: On the 45-variant UiEvent enum and platform normalization fidelity.**
 
-> *Prof. Tanaka:* You now have 45 UiEvent variants. The IME composition semantics (where `CompositionChanged` with `None` arrives before or after `Char` depending on the platform) were one of my concerns in the first defense. Has the normalization improved?
+> *Platform Abstraction & QA Reviewer:* You now have 45 UiEvent variants. The IME composition semantics (where `CompositionChanged` with `None` arrives before or after `Char` depending on the platform) were one of my concerns in the first defense. Has the normalization improved?
 
 **Assessment:**
 
@@ -249,13 +249,13 @@ The new variants (`ColorChanged`, `ColorSelected`, `FontChanged`, `FontSelected`
 
 ## V. Oral Re-Examination — Round 2: Verification Maturity
 
-### Prof. Okonkwo (Software Verification & Formal Methods)
+### Verification & Empirical Systems Reviewer (Software Verification & Formal Methods)
 
 ---
 
 **Q2.1: On the test expansion from 150 to 253 core tests plus 236 example tests.**
 
-> *Prof. Okonkwo:* The numbers are impressive — a 68.7% core test increase and 236 newly activated example tests. But quantity is not coverage. What *kinds* of failures do these new tests catch that the old suite did not?
+> *Verification & Empirical Systems Reviewer:* The numbers are impressive — a 68.7% core test increase and 236 newly activated example tests. But quantity is not coverage. What *kinds* of failures do these new tests catch that the old suite did not?
 
 **Assessment:**
 
@@ -277,13 +277,13 @@ The example tests catch application-level regressions: the WYSIWYG editor's undo
 
 ---
 
-### Prof. Silva (Human–Computer Interaction & Accessibility)
+### Accessibility & HCI Reviewer (Human–Computer Interaction & Accessibility)
 
 ---
 
 **Q2.2: On the accessibility architecture at 30 widgets.**
 
-> *Prof. Silva:* You've grown from 27 to 30 widget kinds. Every kind maps to an `AccessibleRole`. Walk me through how `ColorDialog`, `FontDialog`, and `Toolbar` participate in the accessibility tree.
+> *Accessibility & HCI Reviewer:* You've grown from 27 to 30 widget kinds. Every kind maps to an `AccessibleRole`. Walk me through how `ColorDialog`, `FontDialog`, and `Toolbar` participate in the accessibility tree.
 
 **Assessment:**
 
@@ -305,7 +305,7 @@ The i18n expansion (B-397–B-399) is relevant here: accessible names should be 
 
 **Q2.3: On the i18n expansion and CLDR coverage.**
 
-> *Prof. Silva:* The first defense flagged i18n as shallow. You've since implemented Arabic six-category plurals, French zero-as-singular, and RTL bidi detection. What's the test evidence?
+> *Accessibility & HCI Reviewer:* The first defense flagged i18n as shallow. You've since implemented Arabic six-category plurals, French zero-as-singular, and RTL bidi detection. What's the test evidence?
 
 **Assessment:**
 
@@ -326,13 +326,13 @@ The Fluent evaluation (B-398) was documented as a spike rather than adopted, wit
 
 ## VI. Oral Re-Examination — Round 3: The Book as a Scholarly Artifact
 
-### Prof. Richter (Chair)
+### Type Systems & Architecture Reviewer (Chair)
 
 ---
 
 **Q3.1: On *The Native Contract* as a dissertation companion.**
 
-> *Prof. Richter:* You've submitted a 240-page technical book maintained alongside the code. This is unusual for a dissertation defense. What role does the book play in your contribution, and how do you maintain its accuracy?
+> *Type Systems & Architecture Reviewer:* You've submitted a 240-page technical book maintained alongside the code. This is unusual for a dissertation defense. What role does the book play in your contribution, and how do you maintain its accuracy?
 
 **Assessment:**
 
@@ -354,13 +354,13 @@ One weakness: the density of internal reference codes (B-nnn, MATRIX-nnn, CAP-nn
 
 ---
 
-### Prof. Voronova (Concurrent Systems & Asynchronous Architecture)
+### Concurrency & Async Systems Reviewer (Concurrent Systems & Asynchronous Architecture)
 
 ---
 
 **Q3.2: On the `UiProxy` evolution and the `TaskCommand` gap.**
 
-> *Prof. Voronova:* I see a new backlog item (B-401) noting that `UiProxy` cannot send collection updates — background threads stream data through `TextArea` text because there's no `SetDataListItems` command. Has the concurrency architecture evolved since the first defense, or is it the same design with more surface area?
+> *Concurrency & Async Systems Reviewer:* I see a new backlog item (B-401) noting that `UiProxy` cannot send collection updates — background threads stream data through `TextArea` text because there's no `SetDataListItems` command. Has the concurrency architecture evolved since the first defense, or is it the same design with more surface area?
 
 **Assessment:**
 
@@ -376,7 +376,7 @@ The typed command closures suggestion from the first defense (DEFENSE-014 / B-37
 
 **Q3.3: On `unsafe` quarantine and the safety boundary.**
 
-> *Prof. Voronova:* The first defense discussed the `unsafe` profile. Has it changed with the 50% codebase expansion?
+> *Concurrency & Async Systems Reviewer:* The first defense discussed the `unsafe` profile. Has it changed with the 50% codebase expansion?
 
 **Assessment:**
 
@@ -475,7 +475,7 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 
 ### Individual Assessments
 
-#### Prof. Eleanor Richter (Chair — Programming Languages & Type Systems)
+#### Type Systems & Architecture Reviewer (Chair — Programming Languages & Type Systems)
 
 | Dimension | Sep 13 | Sep 16 | Notes |
 |---|---|---|---|
@@ -485,7 +485,7 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 | Documentation & exposition | 5 | 5 | 240-page book with automated maintenance; exceptional |
 | **Overall** | **4.25** | **4.75** | |
 
-#### Prof. Kenji Tanaka (External Examiner — Operating Systems)
+#### Platform Abstraction & QA Reviewer (External Examiner — Operating Systems)
 
 | Dimension | Sep 13 | Sep 16 | Notes |
 |---|---|---|---|
@@ -495,7 +495,7 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 | Cross-platform evidence | 3 | 5 | Criterion suite + cross-framework comparison + honest caveats |
 | **Overall** | **3.75** | **4.75** | |
 
-#### Prof. Mariana Silva (HCI & Accessibility)
+#### Accessibility & HCI Reviewer (HCI & Accessibility)
 
 | Dimension | Sep 13 | Sep 16 | Notes |
 |---|---|---|---|
@@ -505,7 +505,7 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 | Widget expressiveness | 4 | 4 | 30 widgets; picker dialogs; toolbar model |
 | **Overall** | **3.00** | **3.75** | |
 
-#### Prof. David Okonkwo (Software Verification)
+#### Verification & Empirical Systems Reviewer (Software Verification)
 
 | Dimension | Sep 13 | Sep 16 | Notes |
 |---|---|---|---|
@@ -515,7 +515,7 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 | Formal analysis | 3 | 3 | Guard-table exhaustiveness; no Miri/sanitizer evidence yet |
 | **Overall** | **2.50** | **4.50** | |
 
-#### Prof. Lena Voronova (Concurrent Systems)
+#### Concurrency & Async Systems Reviewer (Concurrent Systems)
 
 | Dimension | Sep 13 | Sep 16 | Notes |
 |---|---|---|---|
@@ -529,11 +529,11 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 
 | Examiner | Sep 13 | Sep 16 |
 |---|---|---|
-| Prof. Richter (Chair) | 4.25 | **4.75** |
-| Prof. Tanaka (External) | 3.75 | **4.75** |
-| Prof. Silva (HCI) | 3.00 | **3.75** |
-| Prof. Okonkwo (Verification) | 2.50 | **4.50** |
-| Prof. Voronova (Concurrency) | 3.75 | **4.50** |
+| Type Systems & Architecture Reviewer (Chair) | 4.25 | **4.75** |
+| Platform Abstraction & QA Reviewer (External) | 3.75 | **4.75** |
+| Accessibility & HCI Reviewer (HCI) | 3.00 | **3.75** |
+| Verification & Empirical Systems Reviewer (Verification) | 2.50 | **4.50** |
+| Concurrency & Async Systems Reviewer (Concurrency) | 3.75 | **4.50** |
 | **Committee Average** | **3.45** | **4.45** |
 | **Weighted (Chair ×1.5)** | **3.72** | **4.51** |
 
@@ -554,7 +554,7 @@ The committee unanimously finds:
 1. **All three mandatory revisions have been fully resolved** with reproducible evidence.
 2. **Four of five total revisions are resolved**; the remaining item (visual regression diffing, B-329) has its infrastructure in place and is tracked.
 3. **The test suite has expanded by 68.7% in core tests and added 236 example tests** to CI, addressing the committee's primary concern from the initial defense.
-4. **The empirical evidence system** — the weakest area in the initial defense (2.50/5.00, Prof. Okonkwo) — has been **transformed** to the strongest (4.50/5.00), with Criterion benchmarks, cross-framework comparisons, and honest budget validation.
+4. **The empirical evidence system** — the weakest area in the initial defense (2.50/5.00, Verification & Empirical Systems Reviewer) — has been **transformed** to the strongest (4.50/5.00), with Criterion benchmarks, cross-framework comparisons, and honest budget validation.
 5. **The technical book** is a genuine scholarly artifact with exceptional maintenance infrastructure, adding a dimension of contribution not present at the initial defense.
 6. **The safety profile** (0 `unsafe` in core, 2 `unwrap()` in production) has held through a 50% codebase expansion.
 
@@ -583,4 +583,4 @@ The committee wishes to record three commendations:
 
 *Signed by the examination committee, September 16, 2026.*
 
-*Prof. Eleanor Richter (Chair) · Prof. Kenji Tanaka · Prof. Mariana Silva · Prof. David Okonkwo · Prof. Lena Voronova*
+*Type Systems & Architecture Reviewer (Chair) · Platform Abstraction & QA Reviewer · Accessibility & HCI Reviewer · Verification & Empirical Systems Reviewer · Concurrency & Async Systems Reviewer*

@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Asynchronous Task Bridge Observational Bisimulation, Async-Signal-Safe Terminal Restoration Algebras, and Bounded Flex Wrap Calculus in Heterogeneous Native Desktop Runtimes*
 
@@ -22,10 +22,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Asynchronous thread lifecycles, POSIX signal safety, terminal state machine restoration |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Worker thread panic boundaries, typed callback bisimulation, channel drain liveness |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Accessibility & Ergonomics | Auto-wrapping flow container reflow calculus, responsive badge/chip layouts, focus traversal |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Native AppKit/Win32/GTK container flow parity, FFI resource exhaustion, production hardening |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Asynchronous thread lifecycles, POSIX signal safety, terminal state machine restoration |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Worker thread panic boundaries, typed callback bisimulation, channel drain liveness |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Accessibility & Ergonomics | Auto-wrapping flow container reflow calculus, responsive badge/chip layouts, focus traversal |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Native AppKit/Win32/GTK container flow parity, FFI resource exhaustion, production hardening |
 
 ---
 
@@ -97,32 +97,32 @@ The Review Board audited the newly landed surfaces from Wave 180 across the L0�
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: The POSIX Signal Handler Async-Safety Fallacy
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 "In `B-1480`, you commendably recognized the necessity of emergency terminal restoration when a user terminates a TUI process with `Ctrl+C` (`SIGINT`) or `kill` (`SIGTERM`). However, your implementation commits a cardinal sin of systems programming: inside `emergency_signal_handler`, you invoke `std::process::Command::new("stty")`. `std::process::Command` allocates `Vec` and `String` buffers, invokes `posix_spawnp`, and interacts with libc internals. If `SIGINT` arrives while the application or another thread is executing `malloc()`, your signal handler deadlocks on the heap lock. The terminal remains frozen in raw alternate-screen mode. How do you defend this?"
 
 **Candidate Working Group Rebuttal:**  
-"Professor Richter’s critique is irrefutable and pinpoints an authentic systems hazard. While `write(1, EMERGENCY_LEAVE, ...)` was deliberately coded as async-signal-safe, delegating line discipline restoration to `stty` was a stopgap that breached the POSIX async-signal-safety boundary.  
+"Type Systems & Architecture Reviewer's critique is irrefutable and pinpoints an authentic systems hazard. While `write(1, EMERGENCY_LEAVE, ...)` was deliberately coded as async-signal-safe, delegating line discipline restoration to `stty` was a stopgap that breached the POSIX async-signal-safety boundary.
 We accept this finding unconditionally and file **`B-1484`**. We will replace the process invocation with native POSIX `termios` API calls: caching the initial terminal configuration via `tcgetattr(0, &mut ORIG_TERMIOS)` upon entering raw mode and restoring it via `tcsetattr(0, TCSANOW, &ORIG_TERMIOS)` directly inside `emergency_signal_handler`. Because `tcsetattr` is explicitly enumerated as async-signal-safe under POSIX.1-2008 §2.4.3, this completely eliminates all child process spawning and heap allocations from the signal path."
 
 ---
 
 ### Interrogation 2: Asynchronous Task Panic Leaks and Thread Exhaustion
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In `B-1482`, you introduced `Ui::spawn_task_with_callback` to replicate the developer experience of Tauri’s `invoke()`. But consider the failure modes. What happens if a background worker executes a division by zero, attempts to index an empty array, or otherwise panics? The thread terminates during unwinding. The completion sender is never called. Back on the UI thread, `self.task_callbacks` and `self.task_handles` retain the boxed closures and atomic tokens indefinitely. The task never transitions to finished, and application code polling `TaskHandle::is_finished()` hangs in an infinite state machine. Why is there no catch-unwind wrapper or panic propagation?"
 
 **Candidate Working Group Rebuttal:**  
-"Professor Rostova highlights an essential deficiency in our async state machine. When designing `spawn_task_with_callback`, we guaranteed clean cancellation via `TaskHandle::cancel()` and atomic token queries. However, unhandled panics inside the background worker break the completion guarantee:
+"Concurrency & Formal Invariants Reviewer highlights an essential deficiency in our async state machine. When designing `spawn_task_with_callback`, we guaranteed clean cancellation via `TaskHandle::cancel()` and atomic token queries. However, unhandled panics inside the background worker break the completion guarantee:
 $$\operatorname{Panic}(\mathcal{W}) \implies \neg \operatorname{Sent}(\tau) \implies \text{Leak}(\mathcal{C}) \land \text{state}(\tau) \ne \text{Applied}$$
 To close this gap, we accept this finding and file **`B-1485`**. We will wrap the worker execution inside `std::panic::catch_unwind(std::panic::AssertUnwindSafe(...))`. If a panic occurs, a specialized error marker is transmitted to `Ui::drain_task_callbacks`, ensuring that the closure in `task_callbacks` is safely dropped, the handle is marked finished, and an optional failure handler or `UiEvent::Task(TaskEvent::Failed)` is dispatched."
 
 ---
 
 ### Interrogation 3: Multi-Platform Flow Container Wrapping Semantics
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "In `B-1481`, you introduced `ContainerWrap::Wrap` and declarative `flow_container()`. Your test suite verifies that Taffy calculates wrapping coordinates correctly in `crates/native-gui/tests/layout_containers.rs`. But what happens on native Linux GTK4 or macOS AppKit when an application relies on native container flow rather than Taffy layout? In `crates/native-gui-gtk`, `WidgetKind::Container` is realized as a `GtkBox`. A `GtkBox` in GTK4 is strictly linear and cannot wrap children. Does Native GUI claim that wrapping is native on GTK?"
 
 **Candidate Working Group Rebuttal:**  
-"Dr. Chen’s question touches upon our architectural dualism between native container layout and Taffy flexbox layout. In Native GUI, whenever declarative layout or explicit `set_layout_style` is employed, the `Ui` engine computes exact coordinates for every child widget using Taffy flexbox and positions each native widget via `backend.set_position(child, x, y)` and `backend.set_size(child, w, h)`. On GTK4, flow children that receive explicit positioning are placed into the container's overlay, overriding linear `GtkBox` flow.  
+"Native Platform Specialist's question touches upon our architectural dualism between native container layout and Taffy flexbox layout. In Native GUI, whenever declarative layout or explicit `set_layout_style` is employed, the `Ui` engine computes exact coordinates for every child widget using Taffy flexbox and positions each native widget via `backend.set_position(child, x, y)` and `backend.set_size(child, w, h)`. On GTK4, flow children that receive explicit positioning are placed into the container's overlay, overriding linear `GtkBox` flow.
 However, for pure imperative code where Taffy layout is unconfigured and the native container manages child placement directly, `Backend::set_container_wrap` is currently a default no-op on GTK and Cocoa. We have documented this in *The Native Contract* Chapter 33: auto-wrapping flow containers rely on the Taffy layout engine across all platforms to ensure identical cross-platform row-breaking behavior."
 
 ---

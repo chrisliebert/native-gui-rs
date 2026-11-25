@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Multi-crate dependency boundaries, Win32 runtime contracts |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Test oracle vacuity, silent feature evasion in test harnesses |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Test-plan documentation truth, evidence-backed claims |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Guard allowlist blast-radius control and regression prevention |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Multi-crate dependency boundaries, Win32 runtime contracts |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Test oracle vacuity, silent feature evasion in test harnesses |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Test-plan documentation truth, evidence-backed claims |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Guard allowlist blast-radius control and regression prevention |
 
 ---
 
@@ -66,15 +66,15 @@ This silent pass gives false confidence in CI and local developer flows, masking
 
 # Part III: Adversarial Cross-Examination
 
-**Prof. Vance (Chair):** The workspace split in B-829 was intended to isolate dependencies. Why did `win32_runtime_evidence.rs` fail to declare its platform requirements?
+**Systems & OS Runtimes Reviewer (Chair):** The workspace split in B-829 was intended to isolate dependencies. Why did `win32_runtime_evidence.rs` fail to declare its platform requirements?
 
 **Candidate:** Prior to the split, dependencies were inherited transitively across a monolithic crate manifest. In splitting `apps/native-gui-examples` into its own crate, the test was retained but the explicit target dependency declaration was overlooked. We have established F1 (B-897) to enforce explicit dependencies and test resolution.
 
-**Prof. Rostova:** If an integration test reports `0 tests run; ok`, in what formal sense can you claim that your regression contracts are enforced?
+**Concurrency & Formal Invariants Reviewer:** If an integration test reports `0 tests run; ok`, in what formal sense can you claim that your regression contracts are enforced?
 
 **Candidate:** Formally, we cannot. A test reporting zero assertions is equivalent to the empty assertion $\top$, which trivially satisfies any contract without testing reality. Under F3 (B-899), we are introducing explicit fallback assertion tests that fire when required feature gates are missing, preventing silent vacuity.
 
-**Dr. Chen:** When you allow-list a commit in `check_content_shrink.py`, how do you know future files touched by that commit are not silently gutted?
+**Native Platform Specialist:** When you allow-list a commit in `check_content_shrink.py`, how do you know future files touched by that commit are not silently gutted?
 
 **Candidate:** Under the legacy model, we did not. That was a serious gap. Under F2 (B-898), the allowlist is now path-specific: `<commit-sha> <path> <reason>`. Any deletion in a different file in that same commit will immediately fail the guard.
 

@@ -9,7 +9,7 @@
 - Date: 2026-10-03
 - Epic design for backlog rows `B-792` (epic) and `MD-001`–`MD-008` (`B-793`–`B-803`); see `docs/backlog.md`.
 
-User story IDs continue the canonical scheme in `prd.md` and the sibling PRDs; the highest id in use is `GH-072`, so this epic starts at `GH-073`.
+User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) and the sibling PRDs; the highest id in use is `GH-072`, so this epic starts at `GH-073`.
 
 ### 1.2 Product summary
 

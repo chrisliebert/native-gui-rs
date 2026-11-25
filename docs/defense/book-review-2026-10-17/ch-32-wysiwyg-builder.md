@@ -10,7 +10,7 @@
 | Unit | Chapter 32 — Case Study: The WYSIWYG Builder |
 | Source | [`book/part-5-case-studies/ch-32-wysiwyg-builder.md`](../../../book/part-5-case-studies/ch-32-wysiwyg-builder.md) |
 | Words / pages | 2,867 / 9.6 |
-| Board | Prof. Eleanor Richter (systems), Dr. Sarah Chen (native platforms), Prof. Mariana Silva (HCI) |
+| Board | Type Systems & Architecture Reviewer (systems), Native Platform Specialist (native platforms), Accessibility & HCI Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
 | Score | 4.2 / 5.00 |
 
@@ -38,19 +38,19 @@ The builder chapter's thesis is that a visual designer built with the library it
 
 ## 3. Cross-examination
 
-### Prof. Eleanor Richter — systems
+### Type Systems & Architecture Reviewer — systems
 
 **Q:** The chapter says every edit is a `Command` with `apply`/`invert`. Are document replacement operations (New, Open, recovery) also commands, or is there a second mutation path?
 
 **A:** New/Open/recovery replace the document wholesale and reset history; that is normal and not what the chapter's claim covers. The claim is about *edits*, and `commands.rs` does keep them invertible, including subtree snapshots. It would help to say explicitly that document replacement is outside the command stack, so a reader does not go looking for an `OpenCommand`.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The layout module guarantees non-overlapping bounds mathematically. Does that prove the native panes do not overlap?
 
 **A:** No, and the chapter says so ("Native allocation and scrolling still need runtime verification"). That honesty is exemplary. Keep it, and add the GTK capture reference next to the math so the reader sees which lane actually exercised it.
 
-### Prof. Mariana Silva — HCI
+### Accessibility & HCI Reviewer — HCI
 
 **Q:** "The palette offers exactly what it can design" — is that true for `Toolbar` and `Canvas`?
 

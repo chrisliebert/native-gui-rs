@@ -2,7 +2,7 @@
 
 - **Status:** Accepted — refactor deferred to the v2 breaking-change window; incremental hardening adopted now
 - **Date:** 2026-09-14
-- **Finding:** DEFENSE-006 (Prof. Richter Q1.3), backlog `B-331`
+- **Finding:** DEFENSE-006 (Type Systems & Architecture Reviewer Q1.3), backlog `B-331`
 - **Deciders:** backlog-dev lane (autonomous), from the evidence below
 
 ## Context
@@ -12,7 +12,7 @@ directly:
 
 > "Nothing in the type system prevents `set_range` on a `Label` — a per-kind typed
 > spec would make this a compile-time error."
-> — Prof. Richter, PhD defense examination (Q1.3)
+> — Type Systems & Architecture Reviewer defense examination (Q1.3)
 
 Today `WidgetSpec` is a single flat struct shared by `Ui` and every backend. Invalid
 per-kind property access is rejected at runtime: each `Ui::set_*` method looks up the
@@ -133,7 +133,7 @@ mapping predicates stay documented as capabilities, not model rows).
 
 ## Consequences
 
-- Professor Richter's finding is on record with a dated, evidence-backed decision
+- Type Systems & Architecture Reviewer's finding is on record with a dated, evidence-backed decision
   instead of an unexamined score.
 - The runtime guard contract becomes single-sourced and exhaustively tested (B-380),
   shrinking the practical distance between flat and typed while the enum waits.
@@ -152,8 +152,8 @@ mapping predicates stay documented as capabilities, not model rows).
 
 ## References
 
-- Finding: `docs/defense/phd-defense-examination-2026-09-13.md` (Prof. Richter, Q1.3)
+- Finding: `docs/defense/phd-defense-examination-2026-09-13.md` (Type Systems & Architecture Reviewer, Q1.3)
 - Backlog: `docs/backlog.md` — `B-331` (this record), `B-380` (guard table + matrix
   test), `B-381` (typed view evaluation)
 - Model: `crates/native-gui-core/src/widgets.rs` (`WidgetSpec`, `WidgetKind`), `crates/native-gui-core/src/ui.rs` (setter guards)
-- Product scope: `prd.md` (v1.0 stability posture)
+- Product scope: `docs/prds/prd-core.md` (v1.0 stability posture)

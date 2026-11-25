@@ -10,7 +10,7 @@
 | Unit | Chapter 29 — Case Study: A File Manager |
 | Source | [`book/part-5-case-studies/ch-29-file-manager.md`](../../../book/part-5-case-studies/ch-29-file-manager.md) |
 | Words / pages | 2,478 / 8.3 |
-| Board | Prof. Mariana Silva (HCI), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification) |
+| Board | Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.8 / 5.00 |
 
@@ -36,19 +36,19 @@ The chapter's thesis is that the file manager is the repository's canonical appl
 
 ## 3. Cross-examination
 
-### Prof. Mariana Silva — HCI
+### Accessibility & HCI Reviewer — HCI
 
 **Q:** The chapter says the acceptance matrix is a bijection. A reader will use it to decide which test proves a story. Is it usable that way?
 
 **A:** No. GH-022 alone maps to four scenarios, and several rows reuse the same worker-pipeline evidence. That is a perfectly good traceability matrix, but calling it a bijection is a category error: a bijection would require one scenario per story and no shared scenarios. Call it a traceability map and state the real counts (15 stories, 21 scenarios).
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The chapter claims applications must extend the library rather than work around gaps, then celebrates the `DataGrid` → `ListView` pivot. Is that not a workaround?
 
 **A:** It is a documented choice around a *missing capability*, not a platform `#[cfg]` hack — the distinction the chapter draws is legitimate. The evidence supports it: `gui_file_manager.rs:239-240` records B-031, and the library's `DataGrid` row is still the tracked follow-up. Keep the example, but stop calling the result a clean library-first outcome for every phase; this one was deliberately deferred.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** You quote a `PASS` line with an ellipsis and a scenario count. Why does that matter?
 

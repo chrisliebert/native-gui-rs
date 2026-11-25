@@ -10,7 +10,7 @@
 | Unit | Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal |
 | Source | [`book/part-3-backends/ch-41-wasm-and-tui.md`](../../../book/part-3-backends/ch-41-wasm-and-tui.md) |
 | Words / pages | 3,693 / 12.3 |
-| Board | Prof. Amara Nwosu (WebAssembly and compilers), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical capture audit) |
+| Board | WebAssembly & Compilers Reviewer (WebAssembly and compilers), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical capture audit) |
 | Verdict | **Pass** |
 | Score | 4.5 / 5.00 |
 
@@ -38,7 +38,7 @@ The chapter tests the seam's central claim: a backend needs widgets, events, pro
 
 ## 3. Cross-examination
 
-### Prof. Amara Nwosu — WebAssembly and compilers
+### WebAssembly & Compilers Reviewer — WebAssembly and compilers
 
 **Q:** The chapter calls the semantic-HTML lane a "native platform". Is that more than branding?
 
@@ -48,7 +48,7 @@ The chapter tests the seam's central claim: a backend needs widgets, events, pro
 
 **A:** Yes, provided the build enables `host`: `run_web_with_host` is gated by that feature, and `js_host()` decides at runtime whether `window.nativeGuiHost` exists. The chapter states the feature gate.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Your TUI section says the backend has an "embedded 8 x 16 bitmap font". Is that what the code contains?
 
@@ -58,7 +58,7 @@ The chapter tests the seam's central claim: a backend needs widgets, events, pro
 
 **A:** No. The viewport is 80 x 24 cells at 8 x 16 px, so 640 x 384 is correct regardless of the glyph bitmap size. It is a documentation precision defect, not a capture defect.
 
-### Prof. David Okonkwo — empirical capture audit
+### Verification & Empirical Systems Reviewer — empirical capture audit
 
 **Q:** Does 74/74 prove the TUI and Web lanes work?
 

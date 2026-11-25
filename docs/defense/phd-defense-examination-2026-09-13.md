@@ -1,11 +1,11 @@
 # Doctoral Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Native GUI — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
 
-**Candidate:** Chris Liebert
+**Subject:** The `Native GUI` Core Architecture Working Group
 **Date of Defense:** September 13, 2026
 **Institution:** Department of Computer Science, Systems Programming Division
 **Degree Sought:** Doctor of Philosophy in Computer Science
@@ -16,11 +16,11 @@
 
 | Role | Name | Specialization |
 |---|---|---|
-| **Committee Chair** | Prof. Eleanor Richter | Programming Language Design & Type Systems |
-| **External Examiner** | Prof. Kenji Tanaka | Operating Systems & Platform Abstraction |
-| **Examiner** | Prof. Mariana Silva | Human–Computer Interaction & Accessibility |
-| **Examiner** | Prof. David Okonkwo | Software Verification & Formal Methods |
-| **Examiner** | Prof. Lena Voronova | Concurrent Systems & Asynchronous Architecture |
+| **Committee Chair** | Type Systems & Architecture Reviewer | Programming Language Design & Type Systems |
+| **External Examiner** | Platform Abstraction & QA Reviewer | Operating Systems & Platform Abstraction |
+| **Examiner** | Accessibility & HCI Reviewer | Human–Computer Interaction & Accessibility |
+| **Examiner** | Verification & Empirical Systems Reviewer | Software Verification & Formal Methods |
+| **Examiner** | Concurrency & Async Systems Reviewer | Concurrent Systems & Asynchronous Architecture |
 
 ---
 
@@ -50,13 +50,13 @@
 
 ## III. Oral Examination — Round 1: Architecture & Type System
 
-### Prof. Richter (Chair — Programming Languages & Type Systems)
+### Type Systems & Architecture Reviewer (Chair — Programming Languages & Type Systems)
 
 ---
 
 **Q1.1: On the choice of static dispatch over dynamic dispatch for the `Backend` trait.**
 
-> *Prof. Richter:* Your `Ui<B: Backend>` uses a type parameter rather than a trait object `Box<dyn Backend>`. This means every function that accepts a `Ui` must be generic over `B`, or concretely instantiated. What drove this decision? Have you measured the monomorphization cost?
+> *Type Systems & Architecture Reviewer:* Your `Ui<B: Backend>` uses a type parameter rather than a trait object `Box<dyn Backend>`. This means every function that accepts a `Ui` must be generic over `B`, or concretely instantiated. What drove this decision? Have you measured the monomorphization cost?
 
 **Assessment:**
 
@@ -76,7 +76,7 @@ This is a sound architectural decision. Static dispatch via `Ui<B: Backend>` pro
 
 **Q1.2: On the `WidgetKind` enum and the "expression problem."**
 
-> *Prof. Richter:* You have a closed `WidgetKind` enum with 27 variants. Adding a new widget requires modifying the enum, every match arm, every backend, and several canary tests. This is the classic expression problem — easy to add new operations (methods), hard to add new data variants (widgets). Have you considered an open/extensible widget system? What is the cost of the current design?
+> *Type Systems & Architecture Reviewer:* You have a closed `WidgetKind` enum with 27 variants. Adding a new widget requires modifying the enum, every match arm, every backend, and several canary tests. This is the classic expression problem — easy to add new operations (methods), hard to add new data variants (widgets). Have you considered an open/extensible widget system? What is the cost of the current design?
 
 **Assessment:**
 
@@ -96,7 +96,7 @@ The closed-enum design is **deliberately chosen** and well-defended:
 
 **Q1.3: On `WidgetSpec` as a monolithic metadata struct.**
 
-> *Prof. Richter:* `WidgetSpec` carries 40+ fields — `text`, `checked`, `value`, `range_min`, `range_max`, `tab_items`, `data_items`, `tree_items`, `image_source`, `image_fit`, `date_value`, `link_url`, `alert_level`, `canvas_scene`, etc. Most fields are irrelevant for most widget kinds. A `Label` has no use for `range_min`. Why not use per-kind typed specs (e.g., `SliderSpec { min, max, step, value }`) instead of a single flat struct?
+> *Type Systems & Architecture Reviewer:* `WidgetSpec` carries 40+ fields — `text`, `checked`, `value`, `range_min`, `range_max`, `tab_items`, `data_items`, `tree_items`, `image_source`, `image_fit`, `date_value`, `link_url`, `alert_level`, `canvas_scene`, etc. Most fields are irrelevant for most widget kinds. A `Label` has no use for `range_min`. Why not use per-kind typed specs (e.g., `SliderSpec { min, max, step, value }`) instead of a single flat struct?
 
 **Assessment:**
 
@@ -118,13 +118,13 @@ But the costs are real:
 
 ---
 
-### Prof. Tanaka (External Examiner — Operating Systems & Platform Abstraction)
+### Platform Abstraction & QA Reviewer (External Examiner — Operating Systems & Platform Abstraction)
 
 ---
 
 **Q1.4: On the normalization of fundamentally different event models.**
 
-> *Prof. Tanaka:* Win32 uses a synchronous message pump (`GetMessage`/`DispatchMessage`), GTK4 uses a GLib main loop with signal handlers, and macOS uses `NSRunLoop` with modal event pumping. Your `UiEvent` enum normalizes all of these into a single stream. How do you handle the semantic gaps — for example, Win32's distinction between `WM_COMMAND` (control notifications) and `WM_NOTIFY` (common control notifications), or GTK's signal chaining with return-value propagation?
+> *Platform Abstraction & QA Reviewer:* Win32 uses a synchronous message pump (`GetMessage`/`DispatchMessage`), GTK4 uses a GLib main loop with signal handlers, and macOS uses `NSRunLoop` with modal event pumping. Your `UiEvent` enum normalizes all of these into a single stream. How do you handle the semantic gaps — for example, Win32's distinction between `WM_COMMAND` (control notifications) and `WM_NOTIFY` (common control notifications), or GTK's signal chaining with return-value propagation?
 
 **Assessment:**
 
@@ -144,7 +144,7 @@ The event normalization is one of the dissertation's **strongest contributions**
 
 **Q1.5: On Win32 state management via window properties.**
 
-> *Prof. Tanaka:* Your Win32 backend stores accessibility metadata, canvas scenes, and background brushes via `SetPropW`/`GetPropW` on `HWND`s, using string keys like `NGRS_A11Y`, `NGRS_CANVAS_SCENE`, `NGRS_BG_BRUSH`. This is unconventional — most Win32 frameworks use `GWLP_USERDATA` or control-block pointers. Why this approach?
+> *Platform Abstraction & QA Reviewer:* Your Win32 backend stores accessibility metadata, canvas scenes, and background brushes via `SetPropW`/`GetPropW` on `HWND`s, using string keys like `NGRS_A11Y`, `NGRS_CANVAS_SCENE`, `NGRS_BG_BRUSH`. This is unconventional — most Win32 frameworks use `GWLP_USERDATA` or control-block pointers. Why this approach?
 
 **Assessment:**
 
@@ -164,7 +164,7 @@ The property-based approach solves a genuine architectural constraint:
 
 **Q1.6: On the Cocoa backend's maturity relative to Win32 and GTK.**
 
-> *Prof. Tanaka:* Your Win32 backend is 8,854 lines, GTK is 3,304 lines, and Cocoa is 4,222 lines. The PRD lists macOS Cocoa as user story `GH-005` — a headline v1.0 epic. What is the actual parity status? Can you honestly assess which capabilities are missing on Cocoa?
+> *Platform Abstraction & QA Reviewer:* Your Win32 backend is 8,854 lines, GTK is 3,304 lines, and Cocoa is 4,222 lines. The PRD lists macOS Cocoa as user story `GH-005` — a headline v1.0 epic. What is the actual parity status? Can you honestly assess which capabilities are missing on Cocoa?
 
 **Assessment:**
 
@@ -195,13 +195,13 @@ The Cocoa backend has achieved **substantial but incomplete** parity:
 
 ## IV. Oral Examination — Round 2: Verification & Testing
 
-### Prof. Okonkwo (Examiner — Software Verification & Formal Methods)
+### Verification & Empirical Systems Reviewer (Examiner — Software Verification & Formal Methods)
 
 ---
 
 **Q2.1: On the MockBackend as a "semantic oracle."**
 
-> *Prof. Okonkwo:* You claim the Mock backend is the "authoritative semantic oracle." But an oracle is only useful if it faithfully models the systems it abstracts. How do you ensure that Mock's behavior matches the native backends? What prevents a scenario where Mock passes but Win32 silently does the wrong thing?
+> *Verification & Empirical Systems Reviewer:* You claim the Mock backend is the "authoritative semantic oracle." But an oracle is only useful if it faithfully models the systems it abstracts. How do you ensure that Mock's behavior matches the native backends? What prevents a scenario where Mock passes but Win32 silently does the wrong thing?
 
 **Assessment:**
 
@@ -224,7 +224,7 @@ This is a **fundamental question** that the dissertation addresses through multi
 
 **Q2.2: On the test count and coverage topology.**
 
-> *Prof. Okonkwo:* You report 381+ tests across the codebase. Let me probe the coverage topology. Your GTK backend (`linux_gtk.rs`, 3,304 lines) has *zero* unit tests. Your Mock backend (`mock.rs`, 737 lines) has *zero* unit tests. Your `examples/common/` directory contains ~190 tests that *do not run in CI*. How do you justify this distribution?
+> *Verification & Empirical Systems Reviewer:* You report 381+ tests across the codebase. Let me probe the coverage topology. Your GTK backend (`linux_gtk.rs`, 3,304 lines) has *zero* unit tests. Your Mock backend (`mock.rs`, 737 lines) has *zero* unit tests. Your `examples/common/` directory contains ~190 tests that *do not run in CI*. How do you justify this distribution?
 
 **Assessment:**
 
@@ -254,7 +254,7 @@ This is a **significant finding** that warrants direct examination:
 
 **Q2.3: On the absence of performance benchmarks.**
 
-> *Prof. Okonkwo:* The PRD specifies performance budgets — graph mutations under 100 µs on Mock with 10,000 nodes, `poll_event` under 1 ms. Backlog item `B-194` tracks a benchmark suite. How can you claim the system meets its performance requirements without benchmarks?
+> *Verification & Empirical Systems Reviewer:* The PRD specifies performance budgets — graph mutations under 100 µs on Mock with 10,000 nodes, `poll_event` under 1 ms. Backlog item `B-194` tracks a benchmark suite. How can you claim the system meets its performance requirements without benchmarks?
 
 **Assessment:**
 
@@ -271,13 +271,13 @@ The candidate has been transparent about this gap (tracking it as `B-194`), but 
 
 ---
 
-### Prof. Silva (Examiner — HCI & Accessibility)
+### Accessibility & HCI Reviewer (Examiner — HCI & Accessibility)
 
 ---
 
 **Q2.4: On the accessibility architecture (CAP-001).**
 
-> *Prof. Silva:* You've implemented Win32 `IAccessible` via `WM_GETOBJECT`, GTK accessibility via AT-SPI (inherited from GTK4), and macOS via `NSAccessibility`. Let me probe the depth. Does your Win32 implementation support the full MSAA navigation model — `accNavigate`, `accHitTest`, `accLocation`, `get_accChildCount`, `get_accChild`? Or is it a surface-level name/role/state exposure?
+> *Accessibility & HCI Reviewer:* You've implemented Win32 `IAccessible` via `WM_GETOBJECT`, GTK accessibility via AT-SPI (inherited from GTK4), and macOS via `NSAccessibility`. Let me probe the depth. Does your Win32 implementation support the full MSAA navigation model — `accNavigate`, `accHitTest`, `accLocation`, `get_accChildCount`, `get_accChild`? Or is it a surface-level name/role/state exposure?
 
 **Assessment:**
 
@@ -306,7 +306,7 @@ The Win32 accessibility implementation is **substantive but not exhaustive**:
 
 **Q2.5: On the localization substrate (CAP-003).**
 
-> *Prof. Silva:* Your `src/i18n.rs` implements CLDR-lite plural rules, locale-aware number formatting, and date formatting. Seven unit tests cover English and Slavic plural families. How many locales are actually supported? Is this a production-ready i18n system or a proof of concept?
+> *Accessibility & HCI Reviewer:* Your `src/i18n.rs` implements CLDR-lite plural rules, locale-aware number formatting, and date formatting. Seven unit tests cover English and Slavic plural families. How many locales are actually supported? Is this a production-ready i18n system or a proof of concept?
 
 **Assessment:**
 
@@ -332,13 +332,13 @@ The i18n implementation is a **well-designed proof of concept**, not a productio
 
 ## V. Oral Examination — Round 3: Concurrency, Safety & Systems Design
 
-### Prof. Voronova (Examiner — Concurrent Systems & Async Architecture)
+### Concurrency & Async Systems Reviewer (Examiner — Concurrent Systems & Async Architecture)
 
 ---
 
 **Q3.1: On the `UiProxy` async bridge and UI-thread safety.**
 
-> *Prof. Voronova:* Your `UiProxy` provides `Send + Sync + Clone` access to a bounded `mpsc` channel that posts commands to the UI thread. The UI thread drains these commands during event polling. Walk me through the thread-safety invariants. What prevents a background thread from mutating the widget tree directly?
+> *Concurrency & Async Systems Reviewer:* Your `UiProxy` provides `Send + Sync + Clone` access to a bounded `mpsc` channel that posts commands to the UI thread. The UI thread drains these commands during event polling. Walk me through the thread-safety invariants. What prevents a background thread from mutating the widget tree directly?
 
 **Assessment:**
 
@@ -366,7 +366,7 @@ The `UiProxy` design enforces a **strict ownership boundary**:
 
 **Q3.2: On unsafe FFI isolation and soundness.**
 
-> *Prof. Voronova:* The Win32 backend is 8,854 lines of code interfacing with the Win32 API through `windows-rs`. How much `unsafe` code exists? What invariants must hold for soundness? Have you audited for use-after-free on `HWND` handles?
+> *Concurrency & Async Systems Reviewer:* The Win32 backend is 8,854 lines of code interfacing with the Win32 API through `windows-rs`. How much `unsafe` code exists? What invariants must hold for soundness? Have you audited for use-after-free on `HWND` handles?
 
 **Assessment:**
 
@@ -393,7 +393,7 @@ The `unsafe` footprint is concentrated in the three native backends:
 
 **Q3.3: On the handler-context reentrancy model.**
 
-> *Prof. Voronova:* `Ui::run_until_closed_with(|ui, event| LoopFlow)` passes `&mut Ui` to the handler, allowing direct mutation during event dispatch. What prevents reentrancy — a handler calling `activate()` which generates a `Clicked` event which triggers the handler again?
+> *Concurrency & Async Systems Reviewer:* `Ui::run_until_closed_with(|ui, event| LoopFlow)` passes `&mut Ui` to the handler, allowing direct mutation during event dispatch. What prevents reentrancy — a handler calling `activate()` which generates a `Clicked` event which triggers the handler again?
 
 **Assessment:**
 
@@ -430,7 +430,7 @@ Binary size < 2 MB         ???      None (claimed in README)
 Memory idle < 5 MB         ???      None (claimed in README)
 ```
 
-> **Prof. Okonkwo:** "You cannot claim performance characteristics you have not measured. The README states '< 5 MB' idle memory and '< 2 MB' binary size. These are marketing claims without evidence."
+> **Verification & Empirical Systems Reviewer:** "You cannot claim performance characteristics you have not measured. The README states '< 5 MB' idle memory and '< 2 MB' binary size. These are marketing claims without evidence."
 
 **Candidate's acknowledged remediation:** Backlog `B-194` tracks a Criterion benchmark suite. The committee requires this before final approval.
 
@@ -438,7 +438,7 @@ Memory idle < 5 MB         ???      None (claimed in README)
 
 #### Gap 2: GTK Backend Has Zero Unit Tests (Severity: High)
 
-> **Prof. Tanaka:** "3,304 lines of platform-critical code with no unit tests is below the standard expected of doctoral work. The 20-second crash-or-pass smoke test is not a substitute for property assertions."
+> **Platform Abstraction & QA Reviewer:** "3,304 lines of platform-critical code with no unit tests is below the standard expected of doctoral work. The 20-second crash-or-pass smoke test is not a substitute for property assertions."
 
 **Candidate's defense:** GTK's internal architecture makes unit testing difficult — `gtk::init()` requires a display server, and GTK objects cannot be created in a headless context without `xvfb-run`. However, the committee notes that `xvfb-run` *is* available in CI and could be used for GTK unit tests, not just smoke runs.
 
@@ -446,7 +446,7 @@ Memory idle < 5 MB         ???      None (claimed in README)
 
 #### Gap 3: ~190 Example Tests Not Running in CI (Severity: Medium)
 
-> **Prof. Okonkwo:** "You have invested significant effort writing pure-Rust application tests in `examples/common/` — paint_core has 27 tests, wysiwyg_editor has 30+, photo_gallery has 20+. These tests validate the most complex application logic in the repository. And they are silently skipped in CI because nextest does not run with `--all-targets`. You have 4 known failing tests in `mock_wysiwyg_editor` that CI cannot detect."
+> **Verification & Empirical Systems Reviewer:** "You have invested significant effort writing pure-Rust application tests in `examples/common/` — paint_core has 27 tests, wysiwyg_editor has 30+, photo_gallery has 20+. These tests validate the most complex application logic in the repository. And they are silently skipped in CI because nextest does not run with `--all-targets`. You have 4 known failing tests in `mock_wysiwyg_editor` that CI cannot detect."
 
 **Remediation:** Add `--all-targets` to the nextest invocation, or add a separate CI step: `cargo test --examples`.
 
@@ -454,7 +454,7 @@ Memory idle < 5 MB         ???      None (claimed in README)
 
 #### Gap 4: No Automated Visual Regression Testing (Severity: Medium)
 
-> **Prof. Silva:** "You capture screenshots and verify they are non-empty PNGs. But you never compare them against baselines. A widget that renders at half size, or with wrong colors, or with clipped text, would still produce a 'valid' non-empty PNG. You need perceptual hash diffing or pixel-level comparison against golden images."
+> **Accessibility & HCI Reviewer:** "You capture screenshots and verify they are non-empty PNGs. But you never compare them against baselines. A widget that renders at half size, or with wrong colors, or with clipped text, would still produce a 'valid' non-empty PNG. You need perceptual hash diffing or pixel-level comparison against golden images."
 
 **Candidate's defense:** Cross-platform pixel diffs are inherently fragile due to font rendering, anti-aliasing, and theme differences. The committee accepts this concern but notes that *within a single platform* (e.g., GTK on Ubuntu with a pinned theme), golden-image comparison is feasible and standard practice.
 
@@ -462,7 +462,7 @@ Memory idle < 5 MB         ???      None (claimed in README)
 
 #### Gap 5: Win32 Test Flakiness Under Parallel Execution (Severity: Low-Medium)
 
-> **Prof. Voronova:** "Backlog `B-314` documents intermittent Win32 focus test failures. The root cause — message-queue contention across test threads — is well-understood. The fix is straightforward: `--test-threads=1` for Win32 native tests, or a global mutex. Why hasn't this been resolved?"
+> **Concurrency & Async Systems Reviewer:** "Backlog `B-314` documents intermittent Win32 focus test failures. The root cause — message-queue contention across test threads — is well-understood. The fix is straightforward: `--test-threads=1` for Win32 native tests, or a global mutex. Why hasn't this been resolved?"
 
 ---
 
@@ -530,11 +530,11 @@ The comparative toolkit audits ([wxwidgets-sample-audit.md](../audits/wxwidgets-
 
 | Examiner | Architecture | Implementation | Testing | Documentation | Novelty | Overall |
 |---|---|---|---|---|---|---|
-| Prof. Richter | 4/5 | 4/5 | 3/5 | 5/5 | 4/5 | **4.0** |
-| Prof. Tanaka | 5/5 | 3/5 | 2/5 | 4/5 | 4/5 | **3.6** |
-| Prof. Silva | 3/5 | 3/5 | 3/5 | 4/5 | 4/5 | **3.4** |
-| Prof. Okonkwo | 4/5 | 3/5 | 2/5 | 5/5 | 3/5 | **3.4** |
-| Prof. Voronova | 5/5 | 4/5 | 4/5 | 4/5 | 4/5 | **4.2** |
+| Type Systems & Architecture Reviewer | 4/5 | 4/5 | 3/5 | 5/5 | 4/5 | **4.0** |
+| Platform Abstraction & QA Reviewer | 5/5 | 3/5 | 2/5 | 4/5 | 4/5 | **3.6** |
+| Accessibility & HCI Reviewer | 3/5 | 3/5 | 3/5 | 4/5 | 4/5 | **3.4** |
+| Verification & Empirical Systems Reviewer | 4/5 | 3/5 | 2/5 | 5/5 | 3/5 | **3.4** |
+| Concurrency & Async Systems Reviewer | 5/5 | 4/5 | 4/5 | 4/5 | 4/5 | **4.2** |
 | **Committee Average** | **4.2** | **3.4** | **2.8** | **4.4** | **3.8** | **3.72** |
 
 ### Scoring Rubric
@@ -594,7 +594,7 @@ The following **mandatory revisions** are required before the degree is conferre
 
 ### Committee Chair's Closing Remarks
 
-> *Prof. Richter:* "This is an ambitious and admirably executed systems project. The architecture is clean, the documentation is exceptional — 42 documents, formal product requirements, comparative toolkit audits, and a five-year execution plan represent a level of rigor rarely seen in open-source systems work.
+> *Type Systems & Architecture Reviewer:* "This is an ambitious and admirably executed systems project. The architecture is clean, the documentation is exceptional — 42 documents, formal product requirements, comparative toolkit audits, and a five-year execution plan represent a level of rigor rarely seen in open-source systems work.
 >
 > The core intellectual contribution — that Rust's type system and trait-based polymorphism can cleanly separate widget semantics from platform-specific native control management, enabling both compile-time backend selection and headless CI verification — is original and significant. The three-backend implementation (Win32, GTK4, Cocoa) validates this thesis convincingly.
 >

@@ -3,7 +3,7 @@
 **Status: planned readiness item — the refactor is explicitly *not* executed by
 this document.** It defines the module boundaries, the extraction sequence, and
 the file-size trigger that will start the work. Backlog: `B-415` (PhD
-re-examination 2026-09-16, Prof. Tanaka Q1.3). Companion guidance:
+re-examination 2026-09-16, Platform Abstraction & QA Reviewer Q1.3). Companion guidance:
 `docs/guides/backend-development.md` and the AGENTS.md platform-work convention.
 
 ## Why

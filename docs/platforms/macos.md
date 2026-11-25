@@ -11,7 +11,7 @@ sponsorship bounty.
 
 ## Requirements
 
-Canonical v1.0 requirements and user stories live in `prd.md` (`GH-005`); this document details the Cocoa backend specifically.
+Canonical v1.0 requirements and user stories live in `docs/prds/prd-core.md` (`GH-005`); this document details the Cocoa backend specifically.
 
 ### Overview
 The macOS backend provides native desktop GUI rendering for `native-gui` applications running on macOS. It uses `objc2`, `objc2-foundation`, and `objc2-app-kit` to interface with AppKit controls.

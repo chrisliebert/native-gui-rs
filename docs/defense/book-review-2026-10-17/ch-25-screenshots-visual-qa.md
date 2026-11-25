@@ -10,7 +10,7 @@
 | Unit | Chapter 25 — Screenshots and Visual QA |
 | Source | [`book/part-4-quality/ch-25-screenshots-visual-qa.md`](../../../book/part-4-quality/ch-25-screenshots-visual-qa.md) |
 | Words / pages | 3,402 / 11.3 |
-| Board | Dr. Sarah Chen (native platforms), Prof. Marcus Thorne (HCI), Prof. David Okonkwo (empirical verification) |
+| Board | Native Platform Specialist (native platforms), HCI & Typography Reviewer (HCI), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |
 | Score | 2.4 / 5.00 |
 
@@ -35,19 +35,19 @@ The chapter documents the screenshot pipeline (script → PNG → manifest → g
 
 ## 3. Cross-examination
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You say the TUI runner and capture script do not exist. They are in the repository, and CI runs them. What happened?
 
 **A:** The chapter froze at the moment the capture contract was written, before `B-1188`/`B-1190` landed. The prose still describes the contract's future implementation. This is worse than a stale number: it tells a contributor there is no way to capture the lane, so they will not try. The fix is to replace the whole TUI paragraph with the current workflow and point at `scripts/capture_tui_screenshots.sh` and the 74 committed frames.
 
-### Prof. Marcus Thorne — HCI
+### HCI & Typography Reviewer — HCI
 
 **Q:** The Linux count moved from 59/61 to 71/74 and the Windows count from six outstanding to two. Why does the chapter keep denominators that no longer match the manifest?
 
 **A:** The chapter narrates a historical wave ("Wave 13/14", B-667/B-732) in the present tense. Historical recount is legitimate, but it must be dated and separated from the current status table. Right now a reader cannot tell whether "59 of 61" is the state after that wave or the state today. Add a dated status table generated from the manifest, and move the wave narrative into a clearly marked history subsection.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The verifier checks that a PNG is not one uniform color. Does that prove the control rendered correctly?
 

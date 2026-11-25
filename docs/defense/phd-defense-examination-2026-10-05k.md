@@ -17,18 +17,18 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Top-level window and dialog lifecycle, native window manager abstractions, GTK4 widget query interfaces |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Type safety of facade accessors, fallback invariants, error domain mappings across backends |
-| **Examiner** | **Prof. Kenji Tanaka, Ph.D.** | Human-Computer Interaction & Automated Software Testing | In-process E2E testing fidelity, live text/checked state readbacks, simulated event injection |
-| **External Examiner** | **Dr. Sarah Chen, Ph.D.** | Cross-Platform Systems & Verification Infrastructure | Linux/Wayland/X11 automation boundaries, headless testing parity, CI matrix contracts |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Top-level window and dialog lifecycle, native window manager abstractions, GTK4 widget query interfaces |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Type safety of facade accessors, fallback invariants, error domain mappings across backends |
+| **Examiner** | **Platform Abstraction & QA Reviewer** | Human-Computer Interaction & Automated Software Testing | In-process E2E testing fidelity, live text/checked state readbacks, simulated event injection |
+| **External Examiner** | **Native Platform Specialist** | Cross-Platform Systems & Verification Infrastructure | Linux/Wayland/X11 automation boundaries, headless testing parity, CI matrix contracts |
 
 ---
 
 ## Examination Proceedings & Cross-Examinations
 
-### 1. Interrogation by Prof. Alistair Vance: Dialog Capture Topology & Top-Level Invariants
+### 1. Interrogation by Systems & OS Runtimes Reviewer: Dialog Capture Topology & Top-Level Invariants
 
-**Prof. Vance:**  
+**Systems & OS Runtimes Reviewer:**
 "The candidate has successfully added `Ui::capture_window_rgba` and `MockBackend::capture_window_rgba` (B-946, B-947). However, when we inspect line 3644 of `crates/native-gui-core/src/ui.rs`:
 ```rust
 if spec.kind != WidgetKind::Window {
@@ -38,13 +38,13 @@ if spec.kind != WidgetKind::Window {
 The implementation restricts window captures strictly to `WidgetKind::Window`. But in the native contract and `cap-026` (`SCR-001`), secondary windows, alert dialogs, file chooser dialogs, color dialogs, and font dialogs are distinct top-level widget kinds. The E2E test harness (`Driver::mock_screenshot`) had to special-case dialog kinds (`AlertDialog`, `FileChooserDialog`, `ColorDialog`, `FontDialog`) precisely because dialogs are top-level surfaces. By rejecting dialogs at the `Ui` facade, application authors and test suites cannot capture dialog surfaces through the standard `Ui::capture_window_rgba` interface. Why was dialog support excluded from top-level window capture, and how will the candidate restore top-level capture soundness?"
 
 **Candidate Defense:**  
-"The initial implementation of `Ui::capture_window_rgba` focused on validating the primary window primitive. However, Prof. Vance's critique is exact: `AlertDialog`, `FileChooserDialog`, `ColorDialog`, and `FontDialog` represent independent top-level windows in the platform widget model. We propose adding `pub fn is_top_level(self) -> bool` or `pub fn is_window_like(self) -> bool` to `WidgetKind`, allowing `Ui::capture_window_rgba` and `MockBackend::capture_window_rgba` to capture any top-level window or dialog surface seamlessly."
+"The initial implementation of `Ui::capture_window_rgba` focused on validating the primary window primitive. However, Systems & OS Runtimes Reviewer's critique is exact: `AlertDialog`, `FileChooserDialog`, `ColorDialog`, and `FontDialog` represent independent top-level windows in the platform widget model. We propose adding `pub fn is_top_level(self) -> bool` or `pub fn is_window_like(self) -> bool` to `WidgetKind`, allowing `Ui::capture_window_rgba` and `MockBackend::capture_window_rgba` to capture any top-level window or dialog surface seamlessly."
 
 ---
 
-### 2. Interrogation by Prof. Kenji Tanaka: Native E2E Readback Parity on GTK4
+### 2. Interrogation by Platform Abstraction & QA Reviewer: Native E2E Readback Parity on GTK4
 
-**Prof. Tanaka:**  
+**Platform Abstraction & QA Reviewer:**
 "Let us turn to live automation primitives. In `crates/native-gui-win32/src/lib.rs`, the Win32 backend provides live native inspection and action primitives: `native_read_text` (via `WM_GETTEXT`), `native_read_checked` (via `BM_GETCHECK`), `native_click` (via `BM_CLICK`), and `native_type_text`. The Mock backend also provides `native_read_text` and `native_read_checked`.  
 Yet when we examine `crates/native-gui-gtk/src/lib.rs`, neither `native_read_text`, `native_read_checked`, `native_click`, nor `native_type_text` is implemented! GTK4 simply falls back to the default `Backend` trait methods returning `Ok(None)` or `false`. Consequently, an E2E test driving a real GTK4 application cannot read the live text of an entry, verify a checkbox toggle, or click a button through the native inspection interface. Why does GTK4 lag behind Win32 in native inspection parity, and what is the remediation roadmap?"
 
@@ -58,9 +58,9 @@ This brings GTK4 into full feature parity with Win32 and Mock."
 
 ---
 
-### 3. Interrogation by Prof. Elena Rostova: Top-Level `Ui` E2E Facade Accessors
+### 3. Interrogation by Concurrency & Formal Invariants Reviewer: Top-Level `Ui` E2E Facade Accessors
 
-**Prof. Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "A recurring architectural flaw in `native-gui` is exposing backend capabilities in `Backend` trait methods while failing to provide corresponding facade methods on `Ui<B: Backend>`. Callers should not have to pierce the facade and call `ui.backend().native_read_text(id)` directly, because the `Ui` manager possesses the canonical widget specification map (`self.widgets`). If `Ui::native_read_text` and `Ui::native_read_checked` are provided on `Ui<B>`, the facade can:
 1. Verify that `widget_id` exists in the widget tree, returning typed `GuiError::WidgetNotFound`.
 2. Query `self.backend.native_read_*`.
@@ -68,7 +68,7 @@ This brings GTK4 into full feature parity with Win32 and Mock."
 This establishes a mathematically sound, fail-safe readback contract for automated testing. How does the candidate justify the omission of these accessors?"
 
 **Candidate Defense:**  
-"Prof. Rostova's design provides an elegant tiered oracle: live native readback when supported, with lossless fallback to the shared model specification, guaranteed by `WidgetId` validation. We accept this recommendation and will implement `Ui::native_read_text`, `Ui::native_read_checked`, `Ui::native_click`, and `Ui::native_type_text` on `Ui<B: Backend>`."
+"Concurrency & Formal Invariants Reviewer's design provides an elegant tiered oracle: live native readback when supported, with lossless fallback to the shared model specification, guaranteed by `WidgetId` validation. We accept this recommendation and will implement `Ui::native_read_text`, `Ui::native_read_checked`, `Ui::native_click`, and `Ui::native_type_text` on `Ui<B: Backend>`."
 
 ---
 

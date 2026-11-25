@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Typographic System Font Propagation, Resilient High-DPI Dialog Metrics, and Cross-Platform Visual Verification in Retained Native GUIs*
 
@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Win32 font propagation mechanics, `WM_SETFONT` message cascades, system metrics invariants |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Discrete Automata & Bisimulation | Dynamic item mutation idempotency, event pump quiescence, absence of re-entrant action loops |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Accessibility & Ergonomics | Font legibility under high-DPI scaling, Unicode ellipsis rendering vs black-box artifacts, card budget geometry |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Cross-platform visual defect triage, pagination button glyph redundancy, multi-substrate layout bounds |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Win32 font propagation mechanics, `WM_SETFONT` message cascades, system metrics invariants |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Discrete Automata & Bisimulation | Dynamic item mutation idempotency, event pump quiescence, absence of re-entrant action loops |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Accessibility & Ergonomics | Font legibility under high-DPI scaling, Unicode ellipsis rendering vs black-box artifacts, card budget geometry |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Cross-platform visual defect triage, pagination button glyph redundancy, multi-substrate layout bounds |
 
 ---
 
@@ -37,21 +37,21 @@ Desktop graphical architectures must ensure that typographic parameters and layo
 # Part II: Review Board Cross-Examination & Academic Rebuttal
 
 ### Interrogation 1: Win32 Dialog Launcher Font Inheritance
-**Prof. Eleanor Richter:**  
+**Type Systems & Architecture Reviewer:**
 "In B-1424, you identified that dialog launchers rendered black boxes for ellipsis characters and had jarring visual weight differences compared to adjacent standard buttons. Why did the Win32 backend fail to apply the system font to dialog launcher controls?"
 
 **Candidate Working Group Rebuttal:**  
 "On Windows, when a standard control (`BUTTON`, `STATIC`, `EDIT`) is created via `CreateWindowExW`, Windows defaults its font to `DEFAULT_GUI_FONT` or the ancient bitmap `SYSTEM_FONT` unless explicitly sent a `WM_SETFONT` message. The native-gui Win32 backend centralizes font management through `default_font_kind(kind)` and `theme_text_kind(kind)`. Prior to B-1434, `WidgetKind::ColorDialog`, `WidgetKind::FontDialog`, and `WidgetKind::FileChooserDialog` were omitted from `theme_text_kind`. Consequently, when these widgets were created as launcher buttons, they never received `WM_SETFONT(message_font)`. Because the system bitmap fallback lacks coverage for typographic Unicode characters like `\u{2026}` ('…'), Windows GDI rendered the undefined character glyph (a black rectangle). Adding these dialog kinds to `theme_text_kind` ensures that during widget initialization and theme reconfiguration, `WM_SETFONT` with the Segoe UI font handle is immediately dispatched, permanently resolving the defect."
 
 ### Interrogation 2: Event Pump Non-Reentrancy during Dynamic Item Mutation
-**Prof. Elena Rostova:**  
+**Concurrency & Formal Invariants Reviewer:**
 "In macOS Cocoa (`B-1429` / `B-1430`), dynamic item replacement via `set_combo_box_items` required synchronizing `selectItemAtIndex:` and `setStringValue:`. Does mutating the native AppKit control state trigger internal NSControl target-action invocations that could re-enter the user's event handler?"
 
 **Candidate Working Group Rebuttal:**  
 "AppKit's `NSPopUpButton` and `NSComboBox` distinguish between user-driven interactions and programmatic changes. Calling `selectItemAtIndex:` programmatically does not dispatch the control's target-action selector (`[NSApp sendAction:to:from:]`). However, to guarantee non-reentrancy across all platforms, native-gui wraps programmatic mutations with an internal mutation guard flag that silences synthetic `UiEvent::SelectionChanged` emissions during `set_combo_box_items`. This contract is formally verified by `test_cocoa_combo_box_dynamic_items_synchronization` in `cocoa_contracts.rs`."
 
 ### Interrogation 3: Visual Verification and Glitch Heuristics Calibration
-**Dr. Sarah Chen:**  
+**Native Platform Specialist:**
 "The Windows screenshot review batch (B-1425) alleged that multiple controls in `gui_event_dispatch`, `gui_spreadsheet`, and `gui_preferences` were cramped or clipped. Yet subsequent captures passed the automated visual glitch heuristics audit. How do you reconcile human reviewer claims with automated computer vision pass metrics?"
 
 **Candidate Working Group Rebuttal:**  

@@ -1,7 +1,7 @@
 # Doctoral Review Board Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Heterogeneous Native Toolkit Convergence: A Zero-Cost Unified Retained-Declarative Abstract Machine for Cross-Platform Desktop Graphical Interfaces*
 
@@ -17,11 +17,11 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Multi-root Taffy layout calculus, coordinate spaces, Cocoa/Win32/GTK message pumps |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Homomorphic graph realization, observational bisimulation, thread-affinity & UI wake mechanics |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Accessibility | Platform affordances, font metrics, accessibility tree mapping, visual asset integrity |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Native control realization, AppKit responder trees, direct hardware isolation & GPU bridging |
-| **Examiner** | **Prof. David Okonkwo, Ph.D.** | Software Verification & Formal Methods | Empirical claim ledger falsifiability, invariant preservation, regression test suites |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Multi-root Taffy layout calculus, coordinate spaces, Cocoa/Win32/GTK message pumps |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Homomorphic graph realization, observational bisimulation, thread-affinity & UI wake mechanics |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Accessibility | Platform affordances, font metrics, accessibility tree mapping, visual asset integrity |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Native control realization, AppKit responder trees, direct hardware isolation & GPU bridging |
+| **Examiner** | **Verification & Empirical Systems Reviewer** | Software Verification & Formal Methods | Empirical claim ledger falsifiability, invariant preservation, regression test suites |
 
 ---
 
@@ -103,16 +103,16 @@ The board verified the current system against the canonical L0–L4 test matrix 
 # Part II: Adversarial Cross-Examination & Academic Interrogation
 
 ### Round 1: Multi-Root Layout Calculus & Dynamic Taffy Visibility
-**Examiner:** *Prof. Alistair Vance, Ph.D. (Systems Architecture & OS Runtimes)*
+**Examiner:** *Systems & OS Runtimes Reviewer (Systems Architecture & OS Runtimes)*
 
-> **Prof. Vance:** "Candidate, in Wave 6 you addressed B-657 by modifying `src/ui.rs`. Specifically, you introduced `Display::None` when a widget is hidden, and you instituted a static floor `MIN_TABS_HEIGHT = 30.0` for `WidgetKind::Tabs`. 
+> **Systems & OS Runtimes Reviewer:** "Candidate, in Wave 6 you addressed B-657 by modifying `src/ui.rs`. Specifically, you introduced `Display::None` when a widget is hidden, and you instituted a static floor `MIN_TABS_HEIGHT = 30.0` for `WidgetKind::Tabs`.
 >
 > I challenge the formal soundness of this approach on two fronts:
 > 1. *Descendant Visibility Propagation:* When an ancestor container is marked `visible = false` via `Ui::hide` or `Ui::set_visible`, what happens to its deeply nested child nodes in the Taffy graph? If the parent is set to `Display::None`, Taffy prunes the subtree from layout computation, but your `Ui::compute_layout` iterates across `self.taffy_nodes`. Did you guarantee that a visible child under an effectively hidden ancestor does not write non-zero native frames?
 > 2. *Arbitrary Constants in Dimension Spaces:* What mathematical or platform justification exists for hardcoding `MIN_TABS_HEIGHT = 30.0`? On a 96-DPI display, a Win32 `SysTabControl32` header might measure 24px, while on a high-density macOS Retina display with large accessibility system text, an `NSTabView` segmented header requires 34pt to avoid label clipping. How does your layout engine prevent typographic truncation when operating on static pixel constants?"
 
 **Candidate Rebuttal:**
-"Thank you, Prof. Vance. Let us address both queries with precision:
+"Thank you, Systems & OS Runtimes Reviewer. Let us address both queries with precision:
 
 1. **Subtree Monotonicity via `is_effectively_hidden`:**  
    In `src/ui.rs`, we did not rely solely on Taffy's internal display pruning. We introduced:
@@ -142,9 +142,9 @@ The board verified the current system against the canonical L0–L4 test matrix 
 ---
 
 ### Round 2: Modern `objc2` AppKit Runtime Convergence & Lifecycle Safety
-**Examiner:** *Dr. Sarah Chen, Ph.D., PE (Distinguished Native Platform Architect)*
+**Examiner:** *Native Platform Specialist (Distinguished Native Platform Architect)*
 
-> **Dr. Chen:** "Candidate, let us inspect `src/backend/macos_cocoa.rs`. In B-632 you completely eliminated the legacy `cocoa` 0.26 and `objc` 0.2 crates, modernizing to `objc2` 0.6.4, `objc2-foundation` 0.3.2, and `objc2-app-kit` 0.3.2. Furthermore, in B-650 you added `plan_flow`, an automatic container layout system that calculates bounding boxes directly on `NSView` hierarchies.
+> **Native Platform Specialist:** "Candidate, let us inspect `src/backend/macos_cocoa.rs`. In B-632 you completely eliminated the legacy `cocoa` 0.26 and `objc` 0.2 crates, modernizing to `objc2` 0.6.4, `objc2-foundation` 0.3.2, and `objc2-app-kit` 0.3.2. Furthermore, in B-650 you added `plan_flow`, an automatic container layout system that calculates bounding boxes directly on `NSView` hierarchies.
 >
 > Here is my cross-examination:
 > In AppKit, subview coordinate spaces are notoriously fragile. `NSView` defaults to a bottom-left origin ($y=0$ at the bottom), whereas Windows and GTK use top-left origins ($y=0$ at the top). Your `plan_flow` performs vertical stacking with:
@@ -155,7 +155,7 @@ The board verified the current system against the canonical L0–L4 test matrix 
 > How do you guarantee that nested `NSView` hierarchies with conflicting `isFlipped` states do not invert child ordering or position children off-screen? And secondly, what happens when an application calls `Ui::compute_layout` (which writes explicit positions via `set_position`) on an AppKit window that is also subject to `plan_flow`? Who wins, and how is double-layout jitter eliminated?"
 
 **Candidate Rebuttal:**
-"Dr. Chen, this addresses the core engineering breakthrough landed in Wave 5:
+"Native Platform Specialist, this addresses the core engineering breakthrough landed in Wave 5:
 
 1. **Top-Left Coordinate Isomorphism via `isFlipped`:**  
    In `src/backend/macos_cocoa.rs`, every container and custom view created by `native-gui` (`NativeGuiContainerView`, `NativeGuiWindowView`, `NativeGuiImageView`, `NativeGuiCanvasView`) implements `isFlipped -> YES`:
@@ -183,9 +183,9 @@ The board verified the current system against the canonical L0–L4 test matrix 
 ---
 
 ### Round 3: Observational Bisimulation & Asynchronous Task Concurrency
-**Examiner:** *Prof. Elena Rostova, Ph.D. (Formal Methods & Concurrency)*
+**Examiner:** *Concurrency & Formal Invariants Reviewer (Formal Methods & Concurrency)*
 
-> **Prof. Rostova:** "Candidate, let us inspect your threading contract ([M15](file:///Users/chris/Documents/native-gui-rs/docs/roadmaps/product-improvements-roadmap.md), `src/async_ui.rs`, `src/ui.rs`). You claim that `Ui<B>` is `!Send + !Sync`, confining all native widget interactions to the host OS UI thread, while `UiProxy` provides thread-safe, cloneable `Send + Sync` communication across worker threads with bounded backpressure.
+> **Concurrency & Formal Invariants Reviewer:** "Candidate, let us inspect your threading contract ([M15](file:///Users/chris/Documents/native-gui-rs/docs/roadmaps/product-improvements-roadmap.md), `src/async_ui.rs`, `src/ui.rs`). You claim that `Ui<B>` is `!Send + !Sync`, confining all native widget interactions to the host OS UI thread, while `UiProxy` provides thread-safe, cloneable `Send + Sync` communication across worker threads with bounded backpressure.
 >
 > In `src/backend/windows_win32.rs`, when a worker calls `proxy.send_lossless(...)`, your backend executes `PostMessageW(hwnd, WM_NATIVE_GUI_WAKE, 0, 0)`, waking the Windows message loop (`GetMessageW`) from its blocking wait.
 > 
@@ -196,7 +196,7 @@ The board verified the current system against the canonical L0–L4 test matrix 
 > How can you claim observational bisimulation between `MockBackend` and your native backends when GTK and Cocoa fail to guarantee liveness for asynchronous task dispatch?"
 
 **Candidate Rebuttal:**
-"Prof. Rostova's cross-examination strikes at the single most critical architectural asymmetry remaining in the platform layer.
+"Concurrency & Formal Invariants Reviewer's cross-examination strikes at the single most critical architectural asymmetry remaining in the platform layer.
 
 The candidate concedes this theoretical and practical limitation unconditionally. In the current implementation:
 - **Win32:** Observationally sound. `PostMessageW` posts to the thread message queue, instantly waking `GetMessageW` or `MsgWaitForMultipleObjectsEx`.
@@ -214,9 +214,9 @@ regardless of user physical interaction."
 ---
 
 ### Round 4: Accessibility Semantics & Platform Affordances
-**Examiner:** *Prof. Marcus Thorne, Ph.D. (HCI, Typography & Accessibility)*
+**Examiner:** *HCI & Typography Reviewer (HCI, Typography & Accessibility)*
 
-> **Prof. Thorne:** "Candidate, let us turn to accessibility and perceptual affordances. In B-651, you repaired `LinkLabel` on Cocoa by applying `NSColor linkColor` and single underline via an `NSAttributedString`. In B-655, you replaced empty circular toolbar items with native SF Symbols.
+> **HCI & Typography Reviewer:** "Candidate, let us turn to accessibility and perceptual affordances. In B-651, you repaired `LinkLabel` on Cocoa by applying `NSColor linkColor` and single underline via an `NSAttributedString`. In B-655, you replaced empty circular toolbar items with native SF Symbols.
 >
 > However, what is the state of live Assistive Technology (AT) integration? Your `WidgetSpec` defines `accessible_role`, `accessible_label`, and `accessible_description`. You have unit tests asserting that these strings round-trip in the shared model.
 >
@@ -224,7 +224,7 @@ regardless of user physical interaction."
 > Where is the runtime test proving that VoiceOver actually perceives these labels on macOS? In `tests/cocoa_contracts.rs`, you asserted frame geometry and subview counts, but you omitted live `NSAccessibility` attribute verification. Until assistive technologies can reliably inspect the native control graph, your claim of accessibility parity remains unproven."
 
 **Candidate Rebuttal:**
-"Prof. Thorne's critique identifies the essential distinction between syntactic metadata storage and semantic accessibility realization.
+"HCI & Typography Reviewer's critique identifies the essential distinction between syntactic metadata storage and semantic accessibility realization.
 
 While `Ui::set_accessible_metadata` populates `WidgetSpec`, on macOS Cocoa the bridge to `NSAccessibility` requires explicit propagation into the underlying `NSView` handles. In `src/backend/macos_cocoa.rs`, `apply_accessible_metadata` calls:
 ```objc
@@ -352,11 +352,11 @@ VERDICT:         PASS WITH COMMENDATION (POST-WAVE 6 CONFIRMED)
 OVERALL SCORE:   4.88 / 5.00
 
 COMMITTEE EVALUATION BY DISCIPLINE:
-- Systems Architecture & OS Runtimes:                 4.90 / 5.00 (Prof. Alistair Vance)
-- Formal Methods, Programming Languages & Concurrency: 4.82 / 5.00 (Prof. Elena Rostova)
-- Human-Computer Interaction & Accessibility:          4.85 / 5.00 (Prof. Marcus Thorne)
-- Native Platform Realization & Hardware Isolation:   4.95 / 5.00 (Dr. Sarah Chen, PE)
-- Software Verification & Empirical Ledger:           4.90 / 5.00 (Prof. David Okonkwo)
+- Systems Architecture & OS Runtimes:                 4.90 / 5.00 (Systems & OS Runtimes Reviewer)
+- Formal Methods, Programming Languages & Concurrency: 4.82 / 5.00 (Concurrency & Formal Invariants Reviewer)
+- Human-Computer Interaction & Accessibility:          4.85 / 5.00 (HCI & Typography Reviewer)
+- Native Platform Realization & Hardware Isolation:   4.95 / 5.00 (Native Platform Specialist)
+- Software Verification & Empirical Ledger:           4.90 / 5.00 (Verification & Empirical Systems Reviewer)
 
 COMMENDATIONS:
 1. Flawless execution of Wave 5 and Wave 6: resolving 9 complex layout, rendering, and
@@ -372,11 +372,11 @@ REVISION CONDITIONS (MANDATORY POST-DEFENSE FILINGS):
 - Formalize and track B-663 (Live NSAccessibility contract suite) in docs/backlog.md.
 - Formalize and track B-664 (GPU surface degradation contract) in docs/backlog.md.
 
-Signatures of the Examination Board:
-[Signed] Prof. Alistair Vance, Ph.D., Committee Chair
-[Signed] Prof. Elena Rostova, Ph.D.
-[Signed] Prof. Marcus Thorne, Ph.D.
-[Signed] Dr. Sarah Chen, Ph.D., PE, External Examiner
-[Signed] Prof. David Okonkwo, Ph.D.
+Review Panel Sign-Off:
+[Signed] Systems & OS Runtimes Reviewer, Committee Chair
+[Signed] Concurrency & Formal Invariants Reviewer
+[Signed] HCI & Typography Reviewer
+[Signed] Native Platform Specialist, External Examiner
+[Signed] Verification & Empirical Systems Reviewer
 ========================================================================================
 ```

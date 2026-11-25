@@ -10,7 +10,7 @@
 | Unit | Chapter 34 — Working in the Repository |
 | Source | [`book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`](../../../book/part-6-contributing-and-future/ch-34-working-in-the-repo.md) |
 | Words / pages | 2,601 / 8.7 |
-| Board | Prof. David Okonkwo (empirical verification), Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms) |
+| Board | Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.8 / 5.00 |
 
@@ -35,19 +35,19 @@ The contributor operating manual: host preparation, the ten conventions, the bac
 
 ## 3. Cross-examination
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** A new contributor follows this chapter from top to bottom. Where do they fail first?
 
 **A:** At the conventions. The chapter says `AGENTS.md` is an authority and then reproduces ten rules that are no longer in that file. The contributor who opens `AGENTS.md` finds a generated stub proposing `cargo run` and `cargo test`, not the Mock-first, additive-change, or book-maintenance rules. That is not a wording problem: the document the chapter relies on was replaced.
 
-### Prof. Eleanor Richter — type theory
+### Type Systems & Architecture Reviewer — type theory
 
 **Q:** Does “content loss is guarded twice” hold for a wholesale rewrite that keeps the line count plausible?
 
 **A:** No. The corruption guard looks for placeholder signatures; the shrink guard requires at least 30 deleted lines and a 2:1 deletion-to-addition ratio. The `AGENTS.md` replacement deleted 79 lines and added 61, so both guards return OK while the project guidelines are gone. A guard for authority files needs a content inventory or hash, not a line ratio.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** Is “four lanes” still the right scope for an API-multiplication warning?
 

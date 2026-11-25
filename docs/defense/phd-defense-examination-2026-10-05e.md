@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Multi-package workspace boundaries, target execution liveness |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Test non-vacuity, observational bisimulation, assertion truth |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | WYSIWYG editor state model, public contract stability |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | CI pipeline gating, regression prevention, package distribution metadata |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Multi-package workspace boundaries, target execution liveness |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Test non-vacuity, observational bisimulation, assertion truth |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | WYSIWYG editor state model, public contract stability |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | CI pipeline gating, regression prevention, package distribution metadata |
 
 ---
 
@@ -47,7 +47,7 @@
 
 # Part II: Adversarial Examination Board Interrogation
 
-### Prof. Rostova (Formal Methods):
+### Concurrency & Formal Invariants Reviewer (Formal Methods):
 "In Dev-Cycle Iteration 1, row `B-926` was closed with the specific claim that `apps/native-gui-builder/tests/library_contract.rs` was created containing 4 public integration tests exercising `EditorShell`, template catalogs, Mock preview, and localized strings.
 However, empirical inspection of the working tree reveals that `apps/native-gui-builder/tests/library_contract.rs` is literally a 0-byte file. Running `cargo test -p native-gui-builder` reveals:
 ```
@@ -58,7 +58,7 @@ The test suite is entirely empty! How does the candidate reconcile the recorded 
 ### Candidate Response:
 "The candidate working group acknowledges this empirical finding. During the iteration 1 closeout, while the unit tests in `src/lib.rs` and exports were wired, the intended integration test file write was truncated before completion. We must immediately implement the actual non-vacuous integration test suite exercising `EditorShell`, `validate_structure`, `TemplateCatalog`, and `Mock` preview integration."
 
-### Dr. Chen (Industry Platform Architect):
+### Native Platform Specialist (Industry Platform Architect):
 "Even if `tests/library_contract.rs` were implemented, let us inspect `.github/workflows/ci.yml`. Step B-887 at line 108 executes:
 ```yaml
 - name: Check native-gui-builder targets (B-887)
@@ -69,7 +69,7 @@ Notice that this runs `cargo check`, which performs type-checking but **executes
 ### Candidate Response:
 "Step B-887 was originally introduced as a minimal compilation check when `native-gui-builder` was first extracted. Now that `native-gui-builder` has an explicit `[lib]` target and comprehensive unit and integration suites, running `cargo test -p native-gui-builder` in CI is essential. We will update `.github/workflows/ci.yml` accordingly."
 
-### Prof. Richter (Chair):
+### Type Systems & Architecture Reviewer (Chair):
 "Finally, inspecting `apps/native-gui-builder/Cargo.toml` shows minimal package metadata compared to other workspace crates: it lacks `description`, and does not inherit `license.workspace = true`, `edition.workspace = true`, or `rust-version.workspace = true`. A professional workspace should maintain consistent metadata across all published and internal crates."
 
 ### Candidate Response:

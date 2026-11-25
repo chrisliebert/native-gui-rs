@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Multi-Platform Visual Coherence, Aspect Ratio Invariance, Intrinsic Column Auto-Sizing, and Headless Rendering Calculus in Heterogeneous GUI Backends*
 
@@ -22,10 +22,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | OS layout reflow, native coordinate systems, print media CSS engines |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Feature slicing calculus, semver ABI preservation, dead-code elimination |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Typography & Ergonomics | Paged media typography, anamorphic aspect ratio distortion, native control affordances |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Native AppKit/Win32/GTK compound controls, cross-platform visual parity, headless test harnesses |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | OS layout reflow, native coordinate systems, print media CSS engines |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Feature slicing calculus, semver ABI preservation, dead-code elimination |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Typography & Ergonomics | Paged media typography, anamorphic aspect ratio distortion, native control affordances |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Native AppKit/Win32/GTK compound controls, cross-platform visual parity, headless test harnesses |
 
 ---
 
@@ -95,29 +95,29 @@ W_{\text{container}} - 2 \cdot P, & \text{if } \operatorname{AlignSelf}(c_i) = \
 
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
-### Inquiry 1: Prof. Alistair Vance (Systems Architecture & OS Runtimes)
+### Inquiry 1: Systems & OS Runtimes Reviewer (Systems Architecture & OS Runtimes)
 *“In your recent commit `5037ed83`, you resolved atlas plate stretching by injecting inline CSS styles with `object-fit: contain` and `width: auto !important`. How does this layout rule behave when rendered by headless Chromium or Edge under paged media rules (`@page`), and why was a purely CSS-based solution chosen over pre-rasterized downsampling?”*
 
 **Candidate Working Group Rebuttal:**  
-Prof. Vance raises an essential systems rendering question. Pre-rasterized downsampling bakes a specific pixel density (e.g. 72 DPI or 96 DPI) into the asset files, destroying vector fidelity on high-DPI print devices and Retina displays where modern PDF engines render at 300+ DPI. By retaining the full native resolution of the captured PNG (e.g., 2080x1504 on Retina macOS) and governing presentation via declarative CSS containment (`max-width: 100%; height: auto; object-fit: contain;`), we delegate the projective transformation $\mathcal{T}_{\text{contain}}$ to the browser's skia/blink compositor at PDF emission time. Headless Microsoft Edge respects CSS Paged Media Module Level 3 box-sizing constraints, scaling the physical bounds without resampling artifacts or aspect ratio distortion.
+Systems & OS Runtimes Reviewer raises an essential systems rendering question. Pre-rasterized downsampling bakes a specific pixel density (e.g. 72 DPI or 96 DPI) into the asset files, destroying vector fidelity on high-DPI print devices and Retina displays where modern PDF engines render at 300+ DPI. By retaining the full native resolution of the captured PNG (e.g., 2080x1504 on Retina macOS) and governing presentation via declarative CSS containment (`max-width: 100%; height: auto; object-fit: contain;`), we delegate the projective transformation $\mathcal{T}_{\text{contain}}$ to the browser's skia/blink compositor at PDF emission time. Headless Microsoft Edge respects CSS Paged Media Module Level 3 box-sizing constraints, scaling the physical bounds without resampling artifacts or aspect ratio distortion.
 
-### Inquiry 2: Prof. Elena Rostova (Formal Methods & Concurrency)
+### Inquiry 2: Concurrency & Formal Invariants Reviewer (Formal Methods & Concurrency)
 *“In commit `4d1aee84`, you gated `Slider`, `SpinBox`, and `ProgressBar` behind the `widgets-range` Cargo feature. If a consumer compiles with `--no-default-features`, does your runtime guarantee that match statements on `WidgetKind` remain semver-compatible, or does the omission of variants break downstream code?”*
 
 **Candidate Working Group Rebuttal:**  
-Prof. Rostova addresses language-level semver invariants. In `crates/native-gui-core/src/widgets.rs`, the `WidgetKind` enum is annotated with `#[non_exhaustive]` (mandated by milestone `B-830`). When a specific family flag (such as `widgets-range`) is disabled, the variant remains compiled out of the runtime dispatch tables, reducing binary footprint by avoiding dead control linkage. However, because downstream consumers are required by the Rust compiler to include a wildcard arm (`_ => ...`) when matching on `#[non_exhaustive]` enums, downstream code does not suffer compile breakage. Any runtime attempt to instantiate an unlinked widget kind returns a typed error `GuiError::UnsupportedWidget`, preserving both link-time DCE and runtime safety.
+Concurrency & Formal Invariants Reviewer addresses language-level semver invariants. In `crates/native-gui-core/src/widgets.rs`, the `WidgetKind` enum is annotated with `#[non_exhaustive]` (mandated by milestone `B-830`). When a specific family flag (such as `widgets-range`) is disabled, the variant remains compiled out of the runtime dispatch tables, reducing binary footprint by avoiding dead control linkage. However, because downstream consumers are required by the Rust compiler to include a wildcard arm (`_ => ...`) when matching on `#[non_exhaustive]` enums, downstream code does not suffer compile breakage. Any runtime attempt to instantiate an unlinked widget kind returns a typed error `GuiError::UnsupportedWidget`, preserving both link-time DCE and runtime safety.
 
-### Inquiry 3: Prof. Marcus Thorne (HCI, Typography & Ergonomics)
+### Inquiry 3: HCI & Typography Reviewer (HCI, Typography & Ergonomics)
 *“In Figure G.41 (`gui_widget_alert_dialog`) and Figure G.42 (`gui_widget_background_colors`), you shifted from a horizontal layout to a vertical stack across all platforms. Why was this change necessary, and did it compromise platform HIG compliance?”*
 
 **Candidate Working Group Rebuttal:**  
-Prof. Thorne highlights visual ergonomics. On macOS and Windows, alert dialogs containing multi-line message text, informational icons, and action buttons naturally flow vertically. The previous horizontal arrangement forced the action buttons to compress the message text, resulting in clipped descenders on multi-line text strings. Aligning the example scene to a vertical stack honors both the Apple Human Interface Guidelines and Microsoft Windows UX Interaction Guidelines for dialog layouts, giving the informational text full horizontal bandwidth while anchoring action buttons at the bottom.
+HCI & Typography Reviewer highlights visual ergonomics. On macOS and Windows, alert dialogs containing multi-line message text, informational icons, and action buttons naturally flow vertically. The previous horizontal arrangement forced the action buttons to compress the message text, resulting in clipped descenders on multi-line text strings. Aligning the example scene to a vertical stack honors both the Apple Human Interface Guidelines and Microsoft Windows UX Interaction Guidelines for dialog layouts, giving the informational text full horizontal bandwidth while anchoring action buttons at the bottom.
 
-### Inquiry 4: Dr. Sarah Chen (Distinguished Native Platform Architect)
+### Inquiry 4: Native Platform Specialist (Distinguished Native Platform Architect)
 *“You have verified complete host quiescence on macOS Darwin ($D = \emptyset$), leaving 18 rows open in the backlog. What guarantees that the 7 Win32 rows and 3 GTK4 rows will not regress macOS behavior when fixed on their respective native hosts?”*
 
 **Candidate Working Group Rebuttal:**  
-Dr. Chen touches upon backend isolation. The architecture of `Native GUI` enforces strict crate boundaries: `native-gui-win32` and `native-gui-gtk` reside in completely separate crates with no cross-compilation linkage to `native-gui-cocoa`. Layout positioning fixes within `native-gui-win32` (such as `set_layout_position` distinguishing manual layout from flex reflow) are internal to the Win32 backend implementation and do not alter the shared `Backend` trait or the macOS Cocoa event loop. Furthermore, the CI matrix runs automated visual regression and unit tests across all platforms, preventing cross-backend contamination.
+Native Platform Specialist touches upon backend isolation. The architecture of `Native GUI` enforces strict crate boundaries: `native-gui-win32` and `native-gui-gtk` reside in completely separate crates with no cross-compilation linkage to `native-gui-cocoa`. Layout positioning fixes within `native-gui-win32` (such as `set_layout_position` distinguishing manual layout from flex reflow) are internal to the Win32 backend implementation and do not alter the shared `Backend` trait or the macOS Cocoa event loop. Furthermore, the CI matrix runs automated visual regression and unit tests across all platforms, preventing cross-backend contamination.
 
 ---
 
@@ -135,4 +135,4 @@ The board examined all 18 remaining open backlog items:
 The Examination Board concludes that the candidate working group has defended the dissertation with exceptional technical rigor. The active Apple Silicon macOS Darwin host is fully quiescent with zero open host-dispatchable defects, 100% aspect ratio containment verified, and all repo checkers green.
 
 **Final Verdict: PASS WITH UNANIMOUS COMMENDATION (5.00 / 5.00)**  
-*Signed: Prof. Alistair Vance, Ph.D. (Chair); Prof. Elena Rostova, Ph.D.; Prof. Marcus Thorne, Ph.D.; Dr. Sarah Chen, Ph.D., PE.*
+*Signed: Systems & OS Runtimes Reviewer (Chair); Concurrency & Formal Invariants Reviewer; HCI & Typography Reviewer; Native Platform Specialist.*

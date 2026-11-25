@@ -10,7 +10,7 @@
 | Unit | Appendix A — Widget Quick Reference |
 | Source | [`book/appendices/ap-a-widget-quick-reference.md`](../../../book/appendices/ap-a-widget-quick-reference.md) |
 | Words / pages | 1,652 / 5.5 |
-| Board | Prof. Mariana Silva (HCI), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical verification) |
+| Board | Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.4 / 5.00 |
 
@@ -38,19 +38,19 @@ One lookup table for the whole widget vocabulary at the tracked version: purpose
 
 ## 3. Cross-examination
 
-### Prof. Mariana Silva — HCI
+### Accessibility & HCI Reviewer — HCI
 
 **Q:** A quick reference is read at the moment of need. Is a stale status cell worse than a missing row?
 
 **A:** Yes. A missing row sends the reader to the chapter; a wrong “pending” label tells them a shipped capability is unavailable. The Calendar row is the clearest case: it says GTK verification and Win32 mapping are pending when both lanes emit both events and both rows are closed.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** The DatePicker anchor says GTK uses a formatted `Entry`. What does GTK actually build?
 
 **A:** A `MenuButton` whose popover contains a `gtk::Calendar`; the day-selected signal emits `DateChanged`. The anchor is a generation behind the B-351 rework. A quick-reference anchor should name the composite, not the control it replaced.
 
-### Prof. David Okonkwo — empirical verification
+### Verification & Empirical Systems Reviewer — empirical verification
 
 **Q:** The event columns for Image and RichText are wrong in opposite directions. How should a table like this be maintained?
 

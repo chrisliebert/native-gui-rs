@@ -38,10 +38,10 @@ This re-examination is strictly scoped to the P1/P2 findings filed during the Se
 
 ## 3. Synthetic Committee Evaluation & Confirmation
 
-**Prof. Alistair Vance (Systems Architecture & OS Runtimes, Chair):**  
+**Systems & OS Runtimes Reviewer (Systems Architecture & OS Runtimes, Chair):**
 "The working group has satisfied the board's core concern. By introducing the explicit `3000ms` fallback when `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` is null or empty, `scripts/run_windows_widget_examples.ps1` no longer exhibits the interactive blocking failure mode. Headless test runs in unconfigured subshells are provably bounded."
 
-**Prof. Elena Rostova (Formal Methods, Programming Languages & Concurrency):**  
+**Concurrency & Formal Invariants Reviewer (Formal Methods, Programming Languages & Concurrency):**
 "The cross-target compilation boundary is restored. Target-specific platform code in `apps/native-gui-examples/examples/test_window_size.rs` is strictly gated behind `#[cfg(all(target_os = "windows", feature = "win32"))]`, preserving the hermetic property of off-Mac `aarch64-apple-darwin` cross-checks."
 
 ---

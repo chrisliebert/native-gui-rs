@@ -13,7 +13,7 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 - `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements (GH-005),
   detailed design and `WidgetKind` → AppKit table, test plan, contributor
   runbook, and bounty.
-- `prd.md` (GH-005, M1) and `docs/backlog.md` (COCOA items B-178…B-181 under epic B-150; B-152 contributor guide).
+- `docs/prds/prd-core.md` (GH-005, M1) and `docs/backlog.md` (COCOA items B-178…B-181 under epic B-150; B-152 contributor guide).
 - `docs/quality/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
 - `docs/backlog.md` is the only source for active/claimable rows; completed rows and dispatch history belong to `docs/archive/backlog-archive.md`. Never claim an archived ID. If the archive is missing or empty while the active backlog says history was moved there, report the mismatch instead of inferring status.
 

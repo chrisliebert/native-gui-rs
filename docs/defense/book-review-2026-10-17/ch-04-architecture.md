@@ -10,7 +10,7 @@
 | Unit | Chapter 4 — The Architecture: One Model, Four Lanes |
 | Source | [`book/part-1-foundations/ch-04-architecture.md`](../../../book/part-1-foundations/ch-04-architecture.md) |
 | Words / pages | 3,118 / 10.4 |
-| Board | Prof. Alistair Vance (OS runtimes), Prof. Elena Rostova (formal methods), Dr. Sarah Chen (native platforms) |
+| Board | Systems & OS Runtimes Reviewer (OS runtimes), Concurrency & Formal Invariants Reviewer (formal methods), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.6 / 5.00 |
 
@@ -36,19 +36,19 @@ The chapter is the book's architectural map: it explains the shared model, the s
 
 ## 3. Cross-examination
 
-### Prof. Alistair Vance — OS runtimes
+### Systems & OS Runtimes Reviewer — OS runtimes
 
 **Q:** Your title, your figure caption, and the architecture PNG say "four lanes." Your own summary says five implementations plus a sixth in development. Which sentence is the architecture?
 
 **A:** The summary is the accurate one. The repository has six backend crates: Mock, Win32, GTK4, Cocoa, Web, and TUI. The title and the blog image are pre-Web/pre-TUI artifacts. This is not a cosmetic inconsistency: a reader who trusts the title will not look for the TUI crate, and a reader who trusts the diagram will not find `native-gui-tui` at all. The fix is to choose one vocabulary — "four desktop parity lanes" for Mock+Win32+GTK+Cocoa, or "five shipped implementations, with TUI in development" — and apply it to the title, SUMMARY, part intro, diagram, and PNG caption.
 
-### Prof. Elena Rostova — formal methods
+### Concurrency & Formal Invariants Reviewer — formal methods
 
 **Q:** You label the re-entrancy argument a theorem and write a set-intersection formula. Where is the proof that a Win32 `WNDPROC` cannot re-enter a Rust `&mut Ui`?
 
 **A:** The mechanism is real: native callbacks enqueue `UiEvent` values and return, and mutation happens only in the drain phase. But the displayed formula is a specification, not a proof; it assumes the queue is the only mutation path and that no backend calls a closure synchronously. The chapter should call it an invariant or a design guarantee, state those two assumptions explicitly, and point to the dispatch tests that exercise removal during dispatch. Calling it a theorem without the assumptions is the kind of overreach a reviewer will use to discount the rest of the chapter.
 
-### Dr. Sarah Chen — native platforms
+### Native Platform Specialist — native platforms
 
 **Q:** You say two native backends in one build is "never valid." Does the compiler enforce that, or is it a convention?
 

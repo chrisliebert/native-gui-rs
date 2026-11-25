@@ -153,7 +153,7 @@ pie showData
 The backlog became the coordination surface, and the project moved to a Mock-first verification regime.
 
 - **Infrastructure**: `B-001`–`B-008` (example compile fixes, `docs/quality/testing-matrix.md`, `.config/nextest.toml`, headless GTK runner, screenshot manifest + verifier scripts).
-- **Product**: `prd.md` (`GH-001`–`GH-019`), defense-style critical analysis, `ADOPTERS.md`, backlog ID hygiene.
+- **Product**: `docs/prds/prd-core.md` (originally `prd.md`, `GH-001`–`GH-019`), defense-style critical analysis, `ADOPTERS.md`, backlog ID hygiene.
 - **Library**: widget lifecycle — `remove`/`hide`/`set_enabled` (`B-012`), blocking event loop helper (`B-014`), declarative builders for every `WidgetKind` (`B-015`), selection index (`B-017`), `TextSubmitted` + tooltips (`B-018`), app data directory (`B-019`), programmatic confirm dialogs (`B-032`), `activate`, context menus (`B-046`), drag-and-drop (`B-047`), OS text clipboard (`B-052`).
 - **Apps**: kanban todo-board pair (`B-010`, hardened by `B-016`/`B-018`/`B-020`), the **file-manager epic across phases 1–3** (`B-022`–`B-028`, `B-039`–`B-050`: core `Fs` model, GUI shell, ops, search, tabs, properties, context menu, drag-and-drop, bookmarks, dual pane), notepad and calculator cores with Mock walkthroughs (`B-033`–`B-038`, `B-186`/`B-187`), interactive DataGrid example (`B-061`).
 - **WYSIWYG editor**: document/JSON/commands/interaction cores (`B-055`/`B-056`), Canvas widget with pointer/keyboard events (`B-054`/`B-057`/`B-058`), editor shell (`B-059`).

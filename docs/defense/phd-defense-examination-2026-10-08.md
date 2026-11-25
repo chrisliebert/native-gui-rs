@@ -17,10 +17,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Alistair Vance, Ph.D.** | Systems Architecture & OS Runtimes | Bounded storage, page/viewport materialization, identity-checked reads |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Order theory, total orders on heterogeneous data, bisimulation of model vs presentation |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction & Accessibility | Selection affordance, rectangular projection, spreadsheet mental-model fidelity |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | `DataGrid` contract, virtual model `col_count`, marketing-vs-evidence discipline |
+| **Committee Chair** | **Systems & OS Runtimes Reviewer** | Systems Architecture & OS Runtimes | Bounded storage, page/viewport materialization, identity-checked reads |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Order theory, total orders on heterogeneous data, bisimulation of model vs presentation |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction & Accessibility | Selection affordance, rectangular projection, spreadsheet mental-model fidelity |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | `DataGrid` contract, virtual model `col_count`, marketing-vs-evidence discipline |
 
 ---
 
@@ -51,7 +51,7 @@ It is theses 1 and 2 — not the bounded-storage claim — that the board falsif
 # Part II: Adversarial Cross-Examination
 
 ### Interrogation 1: The Ordering Thesis (Lexicographic Sort in a "Spreadsheet")
-**Prof. Elena Rostova:**
+**Concurrency & Formal Invariants Reviewer:**
 *"You call this a spreadsheet-style editor. A spreadsheet's sort is a total order induced by the column's semantic type. But your `SortJob` compares cell values with `val_a.cmp(val_b)` where both values are `String`. Show me that `2`, `9`, `10` come out in ascending order."*
 
 **Candidate Working Group:**
@@ -60,7 +60,7 @@ It is theses 1 and 2 — not the bounded-storage claim — that the board falsif
 **Board finding (F1):** The ordering thesis is falsified. A numeric column in a spreadsheet editor that orders `10, 2, 9` is not a total order over the data — it is a total order over the *encodings*. The defect is not that typed sort is absent (that is a legitimate scope cut), but that the UI presents an unqualified "Sort col" command while the adjacent "Validate" command already performs typed numeric analysis, creating a contradictory affordance. Filed as **B-1104 (P1)**.
 
 ### Interrogation 2: The Selection-Bisimulation Thesis (Rectangular Model, Single-Cell Presentation)
-**Prof. Marcus Thorne:**
+**HCI & Typography Reviewer:**
 *"Your `GridSelection` is an anchor/focus rectangle; `copy_selection` copies the whole rectangle; `SelectAll` builds a full-document rectangle. Now show me what the native grid actually highlights when the user presses Select-All and then copies."*
 
 **Candidate Working Group:**
@@ -69,7 +69,7 @@ It is theses 1 and 2 — not the bounded-storage claim — that the board falsif
 **Board finding (F2):** The selection-bisimulation thesis is falsified: $\operatorname{render}(S) \neq \operatorname{Box}(S)$; in fact $\operatorname{render}(S) = \{ \operatorname{focus}(S) \} \subsetneq S$. The `DataGrid` API *accepts* a multi-cell `&[(usize, usize)]`, so this is not a backend limitation — it is a presentation-layer projection that discards the rectangle. A user who selects a rectangle, sees one highlighted cell, and copies the whole rectangle has an inconsistent mental model. Filed as **B-1105 (P1)**.
 
 ### Interrogation 3: The Virtual-Model Contract (Ragged Widths and `col_count`)
-**Dr. Sarah Chen:**
+**Native Platform Specialist:**
 *"Your parser deliberately preserves ragged record widths — `CsvRecord::cell` returns `None` for an absent column and `Some("")` for a present empty one, and `FormatMetadata.ragged` is surfaced. Now: what does `CsvGridModel::col_count` report when the header row is narrower than the data rows?"*
 
 **Candidate Working Group:**
@@ -78,7 +78,7 @@ It is theses 1 and 2 — not the bounded-storage claim — that the board falsif
 **Board finding (F3):** The `DataGridModel` contract is internally inconsistent for ragged input: `col_count()` (first row) and the materialized row width (`width_stats().max`) diverge exactly in the ragged case the parser is designed to preserve. This is a latent bounds/coordinate hazard for any backend or assistive-technology consumer that trusts `col_count`. Filed as **B-1106 (P2)**.
 
 ### Interrogation 4: Marketing Language vs. Evidence (RBE-004)
-**Prof. Alistair Vance (Chair):**
+**Systems & OS Runtimes Reviewer (Chair):**
 *"Your public `ADOPTERS.md` describes this as a 'Full-featured spreadsheet-style CSV editor with filtering, bulk ops, and export.' Your own claim-evidence ledger says otherwise. Read it back to the board."*
 
 **Candidate Working Group:**

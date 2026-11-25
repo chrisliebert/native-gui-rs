@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination
 
 > [!NOTE]
-> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/technical-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 ## Dissertation: *Reactive Task Cancellation Semantics, Spatial Focus Chain Algebras in Wrapping Topologies, and Headless Capability Degradation Invariants*
 
@@ -22,10 +22,10 @@
 
 | Role | Examiner | Academic Affiliation / Specialization | Primary Domain of Interrogation |
 |---|---|---|---|
-| **Committee Chair** | **Prof. Eleanor Richter, Ph.D.** | Systems Architecture & OS Runtimes | Multi-threaded async lifecycles, cancellation tokens, thread wake coalescing |
-| **Examiner** | **Prof. Elena Rostova, Ph.D.** | Formal Methods, Programming Languages & Concurrency | Observational bisimulation, panic isolation semantics, cooperative sleep interrupts |
-| **Examiner** | **Prof. Marcus Thorne, Ph.D.** | Human-Computer Interaction, Accessibility & Ergonomics | Spatial vs document focus navigation order in wrapping flex layouts, HIG compliance |
-| **Industry External Examiner** | **Dr. Sarah Chen, Ph.D., PE** | Distinguished Native Platform Architect | Headless capability degradation contracts, platform picker affordances, regression gating |
+| **Committee Chair** | **Type Systems & Architecture Reviewer** | Systems Architecture & OS Runtimes | Multi-threaded async lifecycles, cancellation tokens, thread wake coalescing |
+| **Examiner** | **Concurrency & Formal Invariants Reviewer** | Formal Methods, Programming Languages & Concurrency | Observational bisimulation, panic isolation semantics, cooperative sleep interrupts |
+| **Examiner** | **HCI & Typography Reviewer** | Human-Computer Interaction, Accessibility & Ergonomics | Spatial vs document focus navigation order in wrapping flex layouts, HIG compliance |
+| **Industry External Examiner** | **Native Platform Specialist** | Distinguished Native Platform Architect | Headless capability degradation contracts, platform picker affordances, regression gating |
 
 ---
 
@@ -91,23 +91,23 @@ $$ \forall w_i, w_j \in W, \quad w_i \prec_{\text{spatial}} w_j \implies \operat
 
 # Part III: Review Board Cross-Examination & Academic Rebuttal
 
-### Inquiry 1: Prof. Eleanor Richter (Systems Architecture & OS Runtimes)
+### Inquiry 1: Type Systems & Architecture Reviewer (Systems Architecture & OS Runtimes)
 *“In your Wave 181 patch (`B-1485`), you wrapped background worker closures in `catch_unwind`. However, if a long-running background worker thread calls `std::thread::sleep(Duration::from_secs(30))` in its loop, user-initiated cancellation via `TaskHandle::cancel()` does nothing to interrupt the OS thread sleep. How does your runtime guarantee prompt cancellation without spinning?”*
 
 **Candidate Working Group Rebuttal:**  
-Prof. Richter highlights a fundamental concurrency limitation in standard library thread sleeps. Because Rust's standard library does not expose POSIX pthread cancellation signals (`pthread_cancel`), cancellation must be cooperative. To prevent long sleep delays, we introduce `TaskToken::sleep_or_cancelled(&self, duration: Duration) -> bool` into `native-gui-core::async_ui`. This helper polls cancellation using a condition variable (`std::sync::Condvar`) or quantized time slices ($\le 50\text{ ms}$), awakening immediately upon `token.cancel()` and returning `false` to signal abortion. This eliminates latency while avoiding CPU spinning.
+Type Systems & Architecture Reviewer highlights a fundamental concurrency limitation in standard library thread sleeps. Because Rust's standard library does not expose POSIX pthread cancellation signals (`pthread_cancel`), cancellation must be cooperative. To prevent long sleep delays, we introduce `TaskToken::sleep_or_cancelled(&self, duration: Duration) -> bool` into `native-gui-core::async_ui`. This helper polls cancellation using a condition variable (`std::sync::Condvar`) or quantized time slices ($\le 50\text{ ms}$), awakening immediately upon `token.cancel()` and returning `false` to signal abortion. This eliminates latency while avoiding CPU spinning.
 
-### Inquiry 2: Prof. Marcus Thorne (HCI & Accessibility)
+### Inquiry 2: HCI & Typography Reviewer (HCI & Accessibility)
 *“In `B-1481`, you introduced `flow_container()`. When tags wrap onto second and third lines, human keyboard users expect the Tab key to traverse left-to-right within the current row, then down to the next row. Yet `Ui::focus_order()` relies on `WidgetId` allocation order. If an application prepends a tag to the list, its ID is higher, causing Tab to visit the prepended tag last! How do you defend this violation of WCAG 2.1 reading order?”*
 
 **Candidate Working Group Rebuttal:**  
-Prof. Thorne correctly identifies a gap between structural DOM order and spatial reading order. While creation-order focus is standard for linear forms, 2D wrapping containers require spatial awareness. We propose extending `Ui` with `spatial_focus_order(&self) -> Vec<WidgetId>`, which retrieves layout bounds from the layout engine, quantizes widget $y$-coordinates into row bands based on line height, and orders widgets by $(y_{\text{band}}, x)$. This enables accessible spatial focus chains across responsive layouts without breaking existing linear form assumptions.
+HCI & Typography Reviewer correctly identifies a gap between structural DOM order and spatial reading order. While creation-order focus is standard for linear forms, 2D wrapping containers require spatial awareness. We propose extending `Ui` with `spatial_focus_order(&self) -> Vec<WidgetId>`, which retrieves layout bounds from the layout engine, quantizes widget $y$-coordinates into row bands based on line height, and orders widgets by $(y_{\text{band}}, x)$. This enables accessible spatial focus chains across responsive layouts without breaking existing linear form assumptions.
 
-### Inquiry 3: Dr. Sarah Chen (Distinguished Native Platform Architect)
+### Inquiry 3: Native Platform Specialist (Distinguished Native Platform Architect)
 *“Regarding `B-1488` and the 5-platform screenshot audit: you identified that TUI renders `[degraded capability placeholder]` for `ColorDialog` and `FontDialog`. Why not immediately render a 16-color ANSI grid instead of filing a gated backlog item?”*
 
 **Candidate Working Group Rebuttal:**  
-Dr. Chen touches upon our core verification contract: *Never weaken expectations or alter contractual assertions to make tests green*. The contract test `capability_placeholders_never_paint_fake_controls` and §8 of `docs/design/tui-and-wasm-screenshot-contract.md` explicitly enforce that headless substrates render degraded capability placeholders rather than simulating synthetic native controls. To progress these controls, an architectural RFC must first define the exact ANSI palette interaction protocol and update both the contract document and the automated test assertions simultaneously.
+Native Platform Specialist touches upon our core verification contract: *Never weaken expectations or alter contractual assertions to make tests green*. The contract test `capability_placeholders_never_paint_fake_controls` and §8 of `docs/design/tui-and-wasm-screenshot-contract.md` explicitly enforce that headless substrates render degraded capability placeholders rather than simulating synthetic native controls. To progress these controls, an architectural RFC must first define the exact ANSI palette interaction protocol and update both the contract document and the automated test assertions simultaneously.
 
 ---
 
