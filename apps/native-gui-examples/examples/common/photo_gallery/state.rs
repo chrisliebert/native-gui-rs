@@ -275,8 +275,8 @@ impl GalleryModel {
 
 #[cfg(test)]
 mod tests {
+    use super::super::library::Photo;
     use super::*;
-    use crate::photo_gallery::library::Photo;
 
     fn photo(name: &str, size: u64, modified: Option<u64>) -> Photo {
         Photo::from_parts(std::path::Path::new(name), size, modified)

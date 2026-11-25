@@ -16,6 +16,14 @@ include = [
   "CHANGELOG.md",
 ]
 
+[[example]]
+name = "grid_column_refresh_smoke"
+required-features = ["widgets-data"]
+
+[[example]]
+name = "shared_layout_smoke"
+required-features = ["widgets-containers", "widgets-data"]
+
 [dependencies]
 native-gui-core = { workspace = true, default-features = false, features = ["displays"] }
 objc2 = { workspace = true }

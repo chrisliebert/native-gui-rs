@@ -128,6 +128,7 @@ fn run_contract_suite() {
     cocoa_declarative_window_size_contract(&mut ui);
     link_and_toolbar_affordances(&mut ui);
     separator_and_grid_stacking(&mut ui);
+    cocoa_fixed_height_centering_contract(&mut ui);
     cocoa_grid_cell_format_and_edit_contract(&mut ui);
     cocoa_data_grid_column_width_contract(&mut ui);
     split_pane_side_by_side(&mut ui);
@@ -801,6 +802,167 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
     );
 
     ui.remove(window).expect("remove rules window");
+}
+
+/// B-1679 / B-1615 / B-650: Default-height Labels, LinkLabels, and TextInputs
+/// in automatic flow and `compute_layout` preserve their full default slot
+/// height and top-left origin without shrinking or adding a vertical inset,
+/// while controls placed in explicitly taller slots (such as the 30 pt
+/// Size/Alpha toolbar row in `gui_drawing_board`) vertically center cleanly.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_fixed_height_centering_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+
+    let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
+
+    // 1. Default-height automatic flow preserves origin and y+h+8 stacking.
+    let flow_win = ui
+        .create(WidgetKind::Window, Some("Default Flow Height"))
+        .expect("window");
+    ui.set_size(flow_win, 500, 400).expect("window size");
+    let flow_root = ui.create(WidgetKind::Container, None).expect("root");
+    let flow_label = ui
+        .create(WidgetKind::Label, Some("Default Label"))
+        .expect("label");
+    #[cfg(feature = "widgets-text")]
+    let flow_link = ui
+        .create(WidgetKind::LinkLabel, Some("Default Link"))
+        .expect("link");
+    #[cfg(feature = "widgets-text")]
+    let flow_input = ui.create(WidgetKind::TextInput, None).expect("input");
+    let tail = ui.create(WidgetKind::Button, Some("Tail")).expect("tail");
+
+    ui.attach(flow_win, flow_root).expect("attach root");
+    ui.attach(flow_root, flow_label).expect("attach label");
+    #[cfg(feature = "widgets-text")]
+    {
+        ui.attach(flow_root, flow_link).expect("attach link");
+        ui.attach(flow_root, flow_input).expect("attach input");
+    }
+    ui.attach(flow_root, tail).expect("attach tail");
+
+    let (lx, ly, _, lh) = frame(ui, flow_label);
+    assert_eq!((lx, ly, lh), (0, 0, 20), "default Label keeps 20pt slot");
+    #[cfg(feature = "widgets-text")]
+    {
+        let (kx, ky, _, kh) = frame(ui, flow_link);
+        assert_eq!(
+            (kx, ky, kh),
+            (0, ly + lh + 8, 20),
+            "default LinkLabel flows below Label without shrinking"
+        );
+        let (ix, iy, _, ih) = frame(ui, flow_input);
+        assert_eq!(
+            (ix, iy, ih),
+            (0, ky + kh + 8, 24),
+            "default TextInput flows below LinkLabel with full 24pt height"
+        );
+        let (tx, ty, _, _) = frame(ui, tail);
+        assert_eq!(
+            (tx, ty),
+            (0, iy + ih + 8),
+            "button flows below default TextInput at y+h+8"
+        );
+    }
+    #[cfg(not(feature = "widgets-text"))]
+    {
+        let (tx, ty, _, _) = frame(ui, tail);
+        assert_eq!((tx, ty), (0, ly + lh + 8));
+    }
+    ui.remove(flow_win).expect("remove flow window");
+
+    // 2. Taller mixed-height row (`set_size(..., 30)` like gui_drawing_board)
+    // centers Labels/LinkLabels/TextInputs vertically while the Button keeps
+    // the full 30 pt slot.
+    let row_win = ui
+        .create(WidgetKind::Window, Some("Taller Slot Centering"))
+        .expect("window");
+    ui.set_size(row_win, 600, 120).expect("window size");
+    let row = ui.create(WidgetKind::Container, None).expect("row");
+    ui.set_container_direction(row, ContainerDirection::Horizontal)
+        .expect("row direction");
+    ui.set_container_gap(row, 4).expect("row gap");
+    ui.attach(row_win, row).expect("attach row");
+
+    let row_btn = ui.create(WidgetKind::Button, Some("New")).expect("btn");
+    ui.set_size(row_btn, 72, 30).expect("btn size");
+    let row_label = ui.create(WidgetKind::Label, Some("Size")).expect("label");
+    ui.set_size(row_label, 56, 30).expect("label size");
+    ui.attach(row, row_btn).expect("attach btn");
+    ui.attach(row, row_label).expect("attach label");
+
+    #[cfg(feature = "widgets-text")]
+    let (row_link, row_input) = {
+        let link = ui
+            .create(WidgetKind::LinkLabel, Some("Docs"))
+            .expect("link");
+        ui.set_size(link, 64, 30).expect("link size");
+        let input = ui.create(WidgetKind::TextInput, None).expect("input");
+        ui.set_size(input, 120, 30).expect("input size");
+        ui.attach(row, link).expect("attach link");
+        ui.attach(row, input).expect("attach input");
+        (link, input)
+    };
+
+    let (_, by, _, bh) = frame(ui, row_btn);
+    assert_eq!((by, bh), (0, 30), "button keeps full 30pt height");
+    let (_, rly, _, rlh) = frame(ui, row_label);
+    assert!(
+        rly > 0 && rlh < 30 && (rly - (30 - rly - rlh)).abs() <= 1,
+        "taller 30pt Label must vertically center (got y={rly}, h={rlh})"
+    );
+    #[cfg(feature = "widgets-text")]
+    {
+        let (_, rky, _, rkh) = frame(ui, row_link);
+        assert!(
+            rky > 0 && rkh < 30 && (rky - (30 - rky - rkh)).abs() <= 1,
+            "taller 30pt LinkLabel must vertically center (got y={rky}, h={rkh})"
+        );
+        let (_, riy, _, rih) = frame(ui, row_input);
+        assert!(
+            riy > 0 && rih < 30 && (riy - (30 - riy - rih)).abs() <= 1,
+            "taller 30pt TextInput must vertically center (got y={riy}, h={rih})"
+        );
+    }
+    ui.remove(row_win).expect("remove row window");
+
+    // 3. Shared `compute_layout`: default-height Label keeps full 20pt slot
+    // (gui_widget_background_colors parity), while a Label with `set_min_size`
+    // taller than default centers cleanly inside its 30pt slot.
+    let layout_win = ui
+        .create(WidgetKind::Window, Some("Computed Label Centering"))
+        .expect("window");
+    ui.set_size(layout_win, 400, 200).expect("window size");
+    let col = ui.create(WidgetKind::Container, None).expect("col");
+    ui.set_container_direction(col, ContainerDirection::Vertical)
+        .expect("col direction");
+    let default_lbl = ui
+        .create(WidgetKind::Label, Some("Default Computed"))
+        .expect("default label");
+    let tall_lbl = ui
+        .create(WidgetKind::Label, Some("Tall Computed"))
+        .expect("tall label");
+    ui.set_min_size(tall_lbl, 0, 30).expect("tall label min");
+    ui.attach(layout_win, col).expect("attach col");
+    ui.attach(col, default_lbl).expect("attach default");
+    ui.attach(col, tall_lbl).expect("attach tall");
+    ui.compute_layout(layout_win, 400.0, 200.0)
+        .expect("compute layout");
+
+    let (_, dy, _, dh) = frame(ui, default_lbl);
+    assert_eq!(
+        (dy, dh),
+        (0, 20),
+        "compute_layout default Label keeps full 20pt height at top"
+    );
+    let (_, ty, _, th) = frame(ui, tall_lbl);
+    assert!(
+        ty > 20 && th < 30 && ((ty - 20) - (50 - ty - th)).abs() <= 1,
+        "compute_layout taller 30pt Label centers vertically inside [20..50] (got y={ty}, h={th})"
+    );
+    ui.remove(layout_win)
+        .expect("remove computed layout window");
+    eprintln!("PASS Cocoa fixed-height centering contract (B-650 / B-1615 / B-1679)");
 }
 
 /// B-874: the Cocoa `DataGrid` cell formatting and in-place editing contract.

@@ -483,6 +483,7 @@ impl TodoBoard {
         header.children.push(
             Node::new(WidgetKind::Label)
                 .text("0%")
+                .min_width(48.0)
                 .bind_id(&mut widgets.progress_label),
         );
         root.children.push(header);
@@ -1082,5 +1083,25 @@ mod tests {
         let actions = board.handle_message(BoardMessage::DraftChanged("Task 2".to_owned()));
         assert!(actions.is_empty());
         assert_eq!(board.draft.as_deref(), Some("Task 2"));
+    }
+
+    #[test]
+    fn progress_label_reserves_width_for_three_digit_percentage() {
+        let mut ui = Ui::new(native_gui::backend::mock::MockBackend::with_natural_sizes());
+        let board = TodoBoard::build(&mut ui).expect("build todo board");
+        ui.set_layout_root(board.widgets.window)
+            .expect("layout root");
+        ui.set_size(board.widgets.window, 980, 640)
+            .expect("window size");
+        ui.compute_layout(board.widgets.window, 980.0, 640.0)
+            .expect("compute layout");
+        let rect = ui
+            .layout_rect(board.widgets.progress_label)
+            .expect("progress label rect");
+        assert!(
+            rect.width >= 48.0,
+            "progress_label width ({}) must fit 25%/100% without right-edge clipping (B-1694)",
+            rect.width
+        );
     }
 }

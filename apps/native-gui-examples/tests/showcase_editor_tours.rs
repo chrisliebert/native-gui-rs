@@ -36,10 +36,8 @@ struct IsolatedDataDir(PathBuf);
 impl IsolatedDataDir {
     fn new(tag: &str) -> Self {
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "native_gui_{tag}_{}_{id}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("native_gui_{tag}_{}_{id}", std::process::id()));
         fs::create_dir_all(&dir).expect("create isolated test data dir");
         Self(dir)
     }
@@ -437,10 +435,7 @@ fn editor_selection(ui: &MockUi, app: &MarkPad) -> Option<(usize, usize)> {
 
 fn temp_markdown(name: &str, contents: &str) -> std::path::PathBuf {
     let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "markpad_{name}_{}_{id}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("markpad_{name}_{}_{id}", std::process::id()));
     fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join(format!("{name}.md"));
     fs::write(&path, contents).expect("write document");
@@ -449,7 +444,8 @@ fn temp_markdown(name: &str, contents: &str) -> std::path::PathBuf {
 
 #[test]
 fn markpad_find_replace_and_go_to_line_drive_native_bars() {
-    let (mut ui, mut app, _data_dir) = markpad_ui("# Café\n\nnative one\nNATIVE two\nnative three\n");
+    let (mut ui, mut app, _data_dir) =
+        markpad_ui("# Café\n\nnative one\nNATIVE two\nnative three\n");
     let w = app.widgets.expect("widgets");
     assert!(!ui.is_visible(w.find_bar) && !ui.is_visible(w.goto_bar));
     menu(&mut ui, &mut app, |m| m.item_find);

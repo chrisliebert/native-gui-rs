@@ -1043,7 +1043,7 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     if width == 1 {
         return "…".to_owned();
     }
-    if extra > 1 && core.chars().count() + 1 <= width {
+    if extra > 1 && core.chars().count() < width {
         let mut out = core.to_owned();
         out.push('…');
         return out;
@@ -1053,6 +1053,16 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
         out.push('…');
     }
     out
+}
+
+/// Maps a value in `[min, max]` to a 0..=1 fraction.
+#[cfg(feature = "widgets-range")]
+pub(crate) fn fraction(value: i32, min: i32, max: i32) -> f32 {
+    if max <= min {
+        return 0.0;
+    }
+    let clamped = value.clamp(min, max);
+    (clamped - min) as f32 / (max - min) as f32
 }
 
 #[cfg(test)]
@@ -1088,14 +1098,4 @@ mod fit_tests {
             "added an extra ellipsis: {out:?}"
         );
     }
-}
-
-/// Maps a value in `[min, max]` to a 0..=1 fraction.
-#[cfg(feature = "widgets-range")]
-pub(crate) fn fraction(value: i32, min: i32, max: i32) -> f32 {
-    if max <= min {
-        return 0.0;
-    }
-    let clamped = value.clamp(min, max);
-    (clamped - min) as f32 / (max - min) as f32
 }

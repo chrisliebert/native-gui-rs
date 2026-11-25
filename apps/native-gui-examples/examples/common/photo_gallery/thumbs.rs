@@ -1661,8 +1661,97 @@ mod tests {
     use native_gui::Ui;
     use std::time::{Duration, Instant};
 
-    fn temp_root(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("native-gui-thumbs-{tag}-{}", std::process::id()))
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+            let module_tag = module_path!().replace("::", "-");
+            let base = std::env::temp_dir();
+            let _ = fs::create_dir_all(&base);
+            loop {
+                let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+                let path = base.join(format!(
+                    "native-gui-thumbs-{tag}-{module_tag}-{}-{seq}",
+                    std::process::id()
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                }
+            }
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn temp_root(tag: &str) -> TempDir {
+        TempDir::new(tag)
+    }
+
+    #[test]
+    fn temp_root_isolates_concurrent_and_twin_module_dirs() {
+        // B-1686 regression: concurrent callers (and twin module mounts such as
+        // `photo_gallery` vs `showcase_utils::photo_gallery` inside
+        // `gui_photo_gallery`) must never collide on PID-only temp paths, and
+        // each guard must clean up its directory on drop.
+        let module_tag = module_path!().replace("::", "-");
+        let paths: Vec<PathBuf> = {
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    thread::spawn(|| {
+                        (0..4)
+                            .map(|_| {
+                                let dir = temp_root("b1686");
+                                assert!(dir.path().is_dir(), "temp dir created on disk");
+                                let name = dir
+                                    .path()
+                                    .file_name()
+                                    .and_then(|n| n.to_str())
+                                    .expect("utf-8 temp dir name")
+                                    .to_owned();
+                                (dir, name)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+
+            let mut guards = Vec::new();
+            let mut seen = HashSet::new();
+            for handle in handles {
+                for (dir, name) in handle.join().expect("thread join") {
+                    assert!(
+                        name.contains(&module_tag),
+                        "temp dir name {name} must carry module path tag {module_tag}"
+                    );
+                    assert!(
+                        seen.insert(dir.path().to_path_buf()),
+                        "duplicate temp dir allocated: {}",
+                        dir.path().display()
+                    );
+                    guards.push(dir);
+                }
+            }
+            seen.into_iter().collect()
+        };
+
+        for path in paths {
+            assert!(
+                !path.exists(),
+                "RAII drop should remove isolated temp dir {}",
+                path.display()
+            );
+        }
     }
 
     fn photo_at(path: &Path, size: u64, modified: Option<u64>) -> Photo {
@@ -1704,8 +1793,7 @@ mod tests {
     #[test]
     fn cache_miss_then_hit_and_atomic_write() {
         let root = temp_root("cache");
-        let _ = fs::remove_dir_all(&root);
-        let cache = ThumbnailCache::new(&root);
+        let cache = ThumbnailCache::new(root.path());
         let photo = photo_at(Path::new("/photos/a.jpg"), 64, Some(1));
 
         assert!(cache.lookup(&photo).is_none(), "cold cache misses");
@@ -1722,17 +1810,15 @@ mod tests {
             cache.lookup(&other).is_none(),
             "metadata changes invalidate the cache"
         );
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn pipeline_produces_a_cover_cropped_jpeg() {
         let root = temp_root("produce");
-        let _ = fs::remove_dir_all(&root);
-        let source = root.join("wide.png");
+        let source = root.path().join("wide.png");
         write_fixture_png(&source, 640, 100).expect("fixture");
         let photo = photo_at(&source, fs::metadata(&source).expect("meta").len(), Some(7));
-        let cache = ThumbnailCache::new(root.join("cache"));
+        let cache = ThumbnailCache::new(root.path().join("cache"));
         let (_proxy, cancel) = token_and_proxy();
 
         let outcome = produce_thumbnail(&photo, &cache, &cancel);
@@ -1746,14 +1832,12 @@ mod tests {
             ThumbOutcome::Ready(path),
             "second request is a cache hit"
         );
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn cancellation_stops_before_decoding() {
         let root = temp_root("cancel");
-        let cache = ThumbnailCache::new(&root);
+        let cache = ThumbnailCache::new(root.path());
         let photo = photo_at(Path::new("/photos/a.jpg"), 64, Some(1));
         let (_proxy, cancel) = token_and_proxy();
         cancel.cancel();
@@ -1766,9 +1850,8 @@ mod tests {
     #[test]
     fn decode_failures_are_contained() {
         let root = temp_root("failure");
-        let _ = fs::remove_dir_all(&root);
-        let cache = ThumbnailCache::new(root.join("cache"));
-        let missing = photo_at(&root.join("missing.jpg"), 1, Some(1));
+        let cache = ThumbnailCache::new(root.path().join("cache"));
+        let missing = photo_at(&root.path().join("missing.jpg"), 1, Some(1));
         let (_proxy, cancel) = token_and_proxy();
         match produce_thumbnail(&missing, &cache, &cancel) {
             ThumbOutcome::Failed(message) => {
@@ -1778,8 +1861,7 @@ mod tests {
         }
 
         // A corrupt file fails without poisoning the cache.
-        let corrupt = root.join("corrupt.jpg");
-        fs::create_dir_all(&root).expect("dirs");
+        let corrupt = root.path().join("corrupt.jpg");
         fs::write(&corrupt, b"not an image").expect("write");
         let photo = photo_at(&corrupt, 12, Some(1));
         assert!(matches!(
@@ -1787,13 +1869,12 @@ mod tests {
             ThumbOutcome::Failed(_)
         ));
         assert!(cache.lookup(&photo).is_none());
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn pool_coalesces_duplicate_requests() {
         let root = temp_root("coalesce");
-        let cache = ThumbnailCache::new(root);
+        let cache = ThumbnailCache::new(root.path());
         let (proxy, cancel) = token_and_proxy();
         // Queue-only mode (no workers) keeps the coalescing check deterministic.
         let pool = ThumbnailPool::start(cache, 0, proxy, cancel);
@@ -1808,7 +1889,7 @@ mod tests {
     #[test]
     fn stale_generations_are_rejected() {
         let root = temp_root("stale");
-        let cache = ThumbnailCache::new(root);
+        let cache = ThumbnailCache::new(root.path());
         let (proxy, cancel) = token_and_proxy();
         let pool = ThumbnailPool::start(cache, 0, proxy, cancel);
         let photo = photo_at(Path::new("/photos/a.jpg"), 64, Some(1));
@@ -1846,10 +1927,9 @@ mod tests {
         // as stale and the grid stays hidden while the status line counts the
         // photos (the pool starts at generation 0).
         let root = temp_root("first-generation");
-        let _ = fs::remove_dir_all(&root);
-        let source = root.join("a.png");
+        let source = root.path().join("a.png");
         write_fixture_png(&source, 64, 64).expect("fixture");
-        let cache = ThumbnailCache::new(root.join("cache"));
+        let cache = ThumbnailCache::new(root.path().join("cache"));
         let (proxy, cancel) = token_and_proxy();
         let pool = ThumbnailPool::start(cache, 2, proxy, cancel);
         pool.set_generation(1);
@@ -1865,17 +1945,14 @@ mod tests {
         assert_eq!(fresh[0].id, photo.id);
         assert!(matches!(fresh[0].outcome, ThumbOutcome::Ready(_)));
         pool.shutdown();
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn pool_produces_results_with_bounded_workers() {
         let root = temp_root("workers");
-        let _ = fs::remove_dir_all(&root);
-        let source = root.join("a.png");
+        let source = root.path().join("a.png");
         write_fixture_png(&source, 200, 200).expect("fixture");
-        let cache = ThumbnailCache::new(root.join("cache"));
+        let cache = ThumbnailCache::new(root.path().join("cache"));
         let (proxy, cancel) = token_and_proxy();
         let pool = ThumbnailPool::start(cache, 99, proxy, cancel);
         let photo = photo_at(&source, fs::metadata(&source).expect("meta").len(), Some(3));
@@ -1893,8 +1970,6 @@ mod tests {
         }
         assert!(!pool.is_pending(&photo.id), "pending entry cleared");
         pool.shutdown();
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     fn create_test_image(width: u32, height: u32) -> image::RgbImage {
@@ -2508,11 +2583,9 @@ mod tests {
     #[test]
     fn b618_fixture_test_generator_simulated_large_images() {
         let root = temp_root("fixture-gen");
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).expect("create dir");
 
         // 1. Generate simulated 8192x8192 JPEG with Orientation Tag 6
-        let jpeg_path = root.join("simulated_8k_tag6.jpg");
+        let jpeg_path = root.path().join("simulated_8k_tag6.jpg");
         write_simulated_large_jpeg(&jpeg_path, 8192, 8192, ExifOrientation::Rotate90Cw)
             .expect("write simulated jpeg");
 
@@ -2530,7 +2603,7 @@ mod tests {
         assert_eq!(header.orientation, ExifOrientation::Rotate90Cw);
 
         // 2. Generate simulated PNG
-        let png_path = root.join("simulated_6k.png");
+        let png_path = root.path().join("simulated_6k.png");
         write_simulated_large_png(&png_path, 6000, 4000).expect("write simulated png");
         let png_dims = probe_image_dimensions_from_bytes(&fs::read(&png_path).expect("read"))
             .expect("probe png dims");
@@ -2552,8 +2625,6 @@ mod tests {
         assert!(padded_safe.len() >= 100 * 1024);
         let safe_val = validate_dimensions(4000, 3000, padded_safe.len() as u64, 8192);
         assert_eq!(safe_val, Ok(()));
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

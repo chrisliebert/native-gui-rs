@@ -64,17 +64,17 @@ fn relayout<B: native_gui::Backend>(
         let col = index as i32 % columns;
         let line = index as i32 / columns;
         let x = 20 + col * col_width;
-        let y = 106 + line * 96;
+        let y = 104 + line * 88;
         let _ = ui.set_position(row.label, x, y);
         let _ = ui.set_size(row.label, (col_width - 24).max(260), 18);
-        let _ = ui.set_position(row.small, x, y + 22);
-        let _ = ui.set_position(row.large, x + 44, y + 22);
-        let _ = ui.set_position(row.caption, x + 122, y + 38);
+        let _ = ui.set_position(row.small, x, y + 20);
+        let _ = ui.set_position(row.large, x + 44, y + 20);
+        let _ = ui.set_position(row.caption, x + 122, y + 36);
         let _ = ui.set_size(row.caption, (col_width - 142).max(220), 20);
     }
 
     let preview_rows = ((widgets.previews.len() as i32 + columns - 1) / columns).max(1);
-    let native_top = 106 + preview_rows * 96 + 12;
+    let native_top = 104 + preview_rows * 88 + 10;
     let _ = ui.set_position(widgets.native_heading, 20, native_top);
     let _ = ui.set_size(widgets.native_heading, content_width, 18);
     // AppKit's text view insets its first line, so a 20 px box cut the
@@ -94,7 +94,7 @@ fn relayout<B: native_gui::Backend>(
     }
 
     let native_rows = ((widgets.native.len() as i32 + 1) / 2).max(1);
-    let status_top = native_top + 24 + native_rows * 34 + 8;
+    let status_top = native_top + 24 + native_rows * 34 + 6;
     let _ = ui.set_position(widgets.status, 20, status_top);
     let _ = ui.set_size(widgets.status, content_width, 20);
 }
@@ -111,7 +111,7 @@ fn main() {
     let mut ui = Ui::new(backend);
     let mut demo = artprov_core::ArtprovDemo::build(&mut ui).expect("build artprov demo");
 
-    relayout(&mut ui, &demo.widgets, 1120, 880);
+    relayout(&mut ui, &demo.widgets, 1120, 800);
     demo.render(&mut ui).expect("initial render");
     ui.show(demo.widgets.window).expect("show window");
 

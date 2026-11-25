@@ -320,13 +320,47 @@ mod tests {
 #[cfg(test)]
 mod path_regression {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+            let module_tag = module_path!().replace("::", "-");
+            let base = std::env::temp_dir();
+            let _ = fs::create_dir_all(&base);
+            loop {
+                let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+                let path = base.join(format!(
+                    "native-gui-{tag}-{module_tag}-{}-{seq}",
+                    std::process::id()
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                }
+            }
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn legacy_gtk_paths_and_literal_percent_names() {
-        let root = std::env::temp_dir().join(format!("gallery-dnd-paths-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        let spaced = root.join("a b.jpg");
+        let root = TempDir::new("dnd-paths");
+        let spaced = root.path().join("a b.jpg");
         fs::write(&spaced, b"test").unwrap();
-        let encoded = root.join("a%20b.jpg");
+        let encoded = root.path().join("a%20b.jpg");
         assert_eq!(
             files_dropped_to_paths(&[encoded.display().to_string()]),
             vec![spaced.clone()]
@@ -340,6 +374,5 @@ mod path_regression {
             files_dropped_to_paths(&[encoded.display().to_string()]),
             vec![encoded]
         );
-        fs::remove_dir_all(root).unwrap();
     }
 }

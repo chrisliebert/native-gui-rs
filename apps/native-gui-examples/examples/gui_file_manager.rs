@@ -1169,13 +1169,11 @@ fn main() {
                     .min_height(36.0),
             )
             .child({
-                let mut node = Container::horizontal()
+                let node = Container::horizontal()
                     .bind_id(&mut toolbar_row)
                     .gap(spacing.sm as f32, 0.0);
                 #[cfg(not(target_os = "macos"))]
-                {
-                    node = node.min_height(32.0);
-                }
+                let node = node.min_height(32.0);
                 node
             })
             // Path + filter sit on their own row so the toolbar can keep

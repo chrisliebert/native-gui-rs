@@ -5543,19 +5543,24 @@ impl<B: Backend> Ui<B> {
                 WidgetKind::SpinBox => true,
                 _ => false,
             });
+            let is_toolbar = self
+                .widgets
+                .get(&id)
+                .is_some_and(|spec| spec.kind == WidgetKind::Toolbar);
             let wants_width = !in_split_pane
                 && (parent_row || is_intrinsic_control)
                 && style.size.width == crate::layout::Dimension::Auto;
             let wants_height =
                 !in_split_pane && style.size.height == crate::layout::Dimension::Auto;
-            let natural = if !is_hidden && is_leaf && (wants_width || wants_height) {
+            let natural = if !is_hidden && is_leaf && (wants_width || wants_height || is_toolbar) {
                 self.backend.natural_size(id)
             } else {
                 None
             };
+            let is_chrome_toolbar = !is_hidden && is_toolbar && matches!(natural, Some((_, 0)));
             let mut next = style;
             let mut changed = false;
-            let expected_display = if is_hidden {
+            let expected_display = if is_hidden || is_chrome_toolbar {
                 crate::layout::Display::None
             } else {
                 crate::layout::Display::Flex

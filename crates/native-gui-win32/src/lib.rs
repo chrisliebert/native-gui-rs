@@ -4637,9 +4637,7 @@ unsafe extern "system" fn window_proc(
                         );
                     }
                     drop(transform);
-                    if !demo_prop.0.is_null()
-                        && surface_prop.0.is_null()
-                        && scene_prop.0.is_null()
+                    if !demo_prop.0.is_null() && surface_prop.0.is_null() && scene_prop.0.is_null()
                     {
                         let mut rect = RECT::default();
                         let _ = GetClientRect(hwnd, &mut rect);
@@ -9879,7 +9877,10 @@ impl Backend for Win32Backend {
         // Reset base typography, foreground, and highlight across the control so
         // un-spanned text follows the active theme and toggling themes/edits
         // clears stale colors or emphasis from earlier runs.
-        let full_range = CHARRANGE { cpMin: 0, cpMax: -1 };
+        let full_range = CHARRANGE {
+            cpMin: 0,
+            cpMax: -1,
+        };
         // SAFETY: `hwnd` is a live RichEdit control; `CHARFORMAT2W` and `CHARRANGE` live on the stack for each synchronous message.
         unsafe {
             const CFE_AUTOBACKCOLOR: u32 = 0x0400_0000;
@@ -9897,8 +9898,8 @@ impl Backend for Win32Backend {
                 Some(WPARAM(SCF_DEFAULT as usize)),
                 Some(LPARAM(&mut cf_base as *mut _ as isize)),
             );
-            let fg = read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"))
-                .unwrap_or(COLORREF(0x0000_0000));
+            let fg =
+                read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000));
             cf_base.cbSize = std::mem::size_of::<CHARFORMAT2W>() as u32;
             cf_base.dwMask = CFM_BOLD
                 | CFM_ITALIC
@@ -15868,8 +15869,13 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         let (outline, pressed_face) = button_outline_colors(face);
         let fill_color = COLORREF(if pressed { pressed_face } else { face });
         let border_color = COLORREF(if (item.itemState.0 & ODS_FOCUS.0) != 0 {
-            let lum = (face & 0xFF) * 299 + ((face >> 8) & 0xFF) * 587 + ((face >> 16) & 0xFF) * 114;
-            if lum < 128_000 { 0x00E6_9B4D } else { 0x00AB_5C0B }
+            let lum =
+                (face & 0xFF) * 299 + ((face >> 8) & 0xFF) * 587 + ((face >> 16) & 0xFF) * 114;
+            if lum < 128_000 {
+                0x00E6_9B4D
+            } else {
+                0x00AB_5C0B
+            }
         } else {
             outline
         });
@@ -19846,22 +19852,26 @@ unsafe fn center_single_line_edit(
                                 right: width,
                                 bottom: height,
                             };
-                            let _ = windows::Win32::Graphics::Gdi::FrameRect(
-                                hdc,
-                                &frame,
-                                frame_brush,
-                            );
+                            let _ =
+                                windows::Win32::Graphics::Gdi::FrameRect(hdc, &frame, frame_brush);
                             let _ = DeleteObject(HGDIOBJ(frame_brush.0));
                         }
                         let bottom_accent = COLORREF(if focused {
-                            if is_dark { 0x00E6_9B4D } else { 0x00AB_5C0B }
+                            if is_dark {
+                                0x00E6_9B4D
+                            } else {
+                                0x00AB_5C0B
+                            }
                         } else if is_dark {
                             0x006E_6E6E
                         } else {
                             0x0076_7676
                         });
-                        let bottom_thickness =
-                            if focused && (height - (top + client.bottom)) > 2 { 2 } else { 1 };
+                        let bottom_thickness = if focused && (height - (top + client.bottom)) > 2 {
+                            2
+                        } else {
+                            1
+                        };
                         let bottom_rule = RECT {
                             left: 0,
                             top: (height - bottom_thickness).max(0),
@@ -20725,307 +20735,307 @@ unsafe extern "system" fn data_grid_window_proc(
 
         if msg == WM_PAINT {
             paint_double_buffered(hwnd, |hdc, rc_paint| {
-            let is_dark_mode = !GetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE")).0.is_null();
-            let theme_bg = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"));
-            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
-            if !prop.0.is_null() {
-                let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, rc_paint, HBRUSH(prop.0));
-            } else {
-                let fallback_bg = theme_bg.unwrap_or(if is_dark_mode {
-                    COLORREF(0x001E_1E1E)
+                let is_dark_mode = !GetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE")).0.is_null();
+                let theme_bg = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+                let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+                if !prop.0.is_null() {
+                    let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, rc_paint, HBRUSH(prop.0));
                 } else {
-                    COLORREF(0x00FF_FFFF)
-                });
-                let bg_brush = CreateSolidBrush(fallback_bg);
-                if !bg_brush.0.is_null() {
-                    let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, rc_paint, bg_brush);
-                    let _ = DeleteObject(HGDIOBJ(bg_brush.0));
+                    let fallback_bg = theme_bg.unwrap_or(if is_dark_mode {
+                        COLORREF(0x001E_1E1E)
+                    } else {
+                        COLORREF(0x00FF_FFFF)
+                    });
+                    let bg_brush = CreateSolidBrush(fallback_bg);
+                    if !bg_brush.0.is_null() {
+                        let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, rc_paint, bg_brush);
+                        let _ = DeleteObject(HGDIOBJ(bg_brush.0));
+                    }
                 }
-            }
 
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
-            if !ptr.is_null() {
-                let state = &*ptr;
-                let model = &state.model;
-                let dpi = data_grid_window_dpi(hwnd);
-                // B-872: one cached build per paint instead of four O(n) passes.
-                let metrics = state.grid_metrics(dpi);
-                let row_heights = &metrics.row_heights;
-                let col_widths = &metrics.col_widths;
-                let row_tops = &metrics.row_tops;
-                let col_tops = &metrics.col_tops;
-                let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
-                let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
+                let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                if !ptr.is_null() {
+                    let state = &*ptr;
+                    let model = &state.model;
+                    let dpi = data_grid_window_dpi(hwnd);
+                    // B-872: one cached build per paint instead of four O(n) passes.
+                    let metrics = state.grid_metrics(dpi);
+                    let row_heights = &metrics.row_heights;
+                    let col_widths = &metrics.col_widths;
+                    let row_tops = &metrics.row_tops;
+                    let col_tops = &metrics.col_tops;
+                    let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
+                    let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
 
-                #[allow(unused_imports)]
-                use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
-                let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-                let scroll_y = GetScrollPos(hwnd, SB_VERT);
+                    #[allow(unused_imports)]
+                    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                    let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+                    let scroll_y = GetScrollPos(hwnd, SB_VERT);
 
-                let max_rows = model.row_count();
-                let max_cols = model.col_count();
+                    let max_rows = model.row_count();
+                    let max_cols = model.col_count();
 
-                let paint_bottom = rc_paint.bottom.max(0);
-                let paint_right = rc_paint.right.max(0);
-                let r_start = row_tops
-                    .partition_point(|top| *top <= scroll_y)
-                    .saturating_sub(1)
-                    .min(max_rows);
-                let r_end = row_tops
-                    .partition_point(|top| *top < scroll_y + paint_bottom)
-                    .min(max_rows)
-                    .max(r_start);
-                let c_start = col_tops
-                    .partition_point(|left| *left <= scroll_x)
-                    .saturating_sub(1)
-                    .min(max_cols);
-                let c_end = col_tops
-                    .partition_point(|left| *left < scroll_x + paint_right)
-                    .min(max_cols)
-                    .max(c_start);
+                    let paint_bottom = rc_paint.bottom.max(0);
+                    let paint_right = rc_paint.right.max(0);
+                    let r_start = row_tops
+                        .partition_point(|top| *top <= scroll_y)
+                        .saturating_sub(1)
+                        .min(max_rows);
+                    let r_end = row_tops
+                        .partition_point(|top| *top < scroll_y + paint_bottom)
+                        .min(max_rows)
+                        .max(r_start);
+                    let c_start = col_tops
+                        .partition_point(|left| *left <= scroll_x)
+                        .saturating_sub(1)
+                        .min(max_cols);
+                    let c_end = col_tops
+                        .partition_point(|left| *left < scroll_x + paint_right)
+                        .min(max_cols)
+                        .max(c_start);
 
-                // B-500: the grid is a custom window, so `WM_SETFONT` never
-                // reaches its paint. Select the backend's stored UI font (theme
-                // typography, or the system message font) into the DC for the
-                // whole cell loop; a widget that was never themed falls back to
-                // a freshly built message font.
-                let stored_font = GetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
-                let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
-                let previous_ui_font = if !stored_font.0.is_null() {
-                    windows::Win32::Graphics::Gdi::SelectObject(
-                        hdc,
-                        windows::Win32::Graphics::Gdi::HGDIOBJ(stored_font.0),
-                    )
-                } else {
-                    match make_default_ui_font(hwnd) {
-                        Ok(fallback) => {
-                            owned_ui_font = Some(fallback);
-                            windows::Win32::Graphics::Gdi::SelectObject(
-                                hdc,
-                                windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
-                            )
-                        }
-                        // A paint cannot report, so an exhausted font allocation
-                        // falls back to the DC font (PERF-005a).
-                        Err(_) => windows::Win32::Graphics::Gdi::HGDIOBJ::default(),
-                    }
-                };
-
-                let theme_fg = read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"));
-                let theme_surface = read_color_prop(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
-                let theme_border = read_color_prop(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
-
-                let grid_border_pen = if is_dark_mode {
-                    let border_clr = theme_border.unwrap_or(COLORREF(0x003A_3A3A));
-                    Some(CreatePen(PS_SOLID, 1, border_clr))
-                } else {
-                    None
-                };
-                let old_pen = if let Some(pen) = grid_border_pen {
-                    SelectObject(hdc, HGDIOBJ(pen.0))
-                } else {
-                    HGDIOBJ::default()
-                };
-
-                let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
-                    let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
-                    let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
-                    let y = if is_frozen_r {
-                        row_tops[r]
-                    } else {
-                        row_tops[r] - scroll_y
-                    };
-                    let x = if is_frozen_c {
-                        col_tops[c]
-                    } else {
-                        col_tops[c] - scroll_x
-                    };
-
-                    if !is_frozen_r && y < frozen_height {
-                        return;
-                    }
-                    if !is_frozen_c && x < frozen_width {
-                        return;
-                    }
-                    let attr = model.get_attr(r, c).unwrap_or_default();
-                    let is_selected = state.selection.contains(&(r, c));
-
-                    let mut rect = RECT {
-                        left: x,
-                        top: y,
-                        right: x + cell_w,
-                        bottom: y + cell_h,
-                    };
-                    let text = model.value_at(r, c);
-                    let mut text_w: Vec<u16> =
-                        text.encode_utf16().chain(std::iter::once(0)).collect();
-
-                    let bg_color = if is_selected {
-                        if is_dark_mode {
-                            0x0066_4422 // Dark theme selection blue in BGR format
-                        } else {
-                            0x00FFD7B3 // Light blue in BGR format
-                        }
-                    } else if is_frozen_r || is_frozen_c {
-                        if is_dark_mode {
-                            theme_surface.map(|c| c.0).unwrap_or(0x0025_2525)
-                        } else {
-                            0x00EEEEEE
-                        }
-                    } else if let Some(color) = &attr.bg_color {
-                        (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
-                    } else if let Some(bg) = theme_bg {
-                        bg.0
-                    } else if is_dark_mode {
-                        0x001E_1E1E
-                    } else {
-                        0x00FFFFFF
-                    };
-
-                    let text_color = if let Some(color) = &attr.text_color {
-                        (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
-                    } else if let Some(fg) = theme_fg {
-                        fg.0
-                    } else if is_dark_mode {
-                        0x00F0_F0F0
-                    } else {
-                        0x00000000
-                    };
-
-                    let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
-                        windows::Win32::Foundation::COLORREF(bg_color),
-                    );
-                    windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
-                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(
-                        windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
-                    );
-
-                    windows::Win32::Graphics::Gdi::SetTextColor(
-                        hdc,
-                        windows::Win32::Foundation::COLORREF(text_color),
-                    );
-                    windows::Win32::Graphics::Gdi::SetBkMode(
-                        hdc,
-                        windows::Win32::Graphics::Gdi::TRANSPARENT,
-                    );
-
-                    let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
-                    let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
-                    if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
-                        // B-500: derive from the font selected into the DC (theme
-                        // typography or the message font) instead of a null-face
-                        // `CreateFontW` at a fixed height.
-                        let logfont = data_grid_attribute_logfont(hdc, hwnd, &attr);
-                        let font = windows::Win32::Graphics::Gdi::CreateFontIndirectW(&logfont);
-                        hfont = Some(font);
-                        old_font = windows::Win32::Graphics::Gdi::SelectObject(
+                    // B-500: the grid is a custom window, so `WM_SETFONT` never
+                    // reaches its paint. Select the backend's stored UI font (theme
+                    // typography, or the system message font) into the DC for the
+                    // whole cell loop; a widget that was never themed falls back to
+                    // a freshly built message font.
+                    let stored_font = GetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
+                    let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
+                    let previous_ui_font = if !stored_font.0.is_null() {
+                        windows::Win32::Graphics::Gdi::SelectObject(
                             hdc,
-                            windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                            windows::Win32::Graphics::Gdi::HGDIOBJ(stored_font.0),
+                        )
+                    } else {
+                        match make_default_ui_font(hwnd) {
+                            Ok(fallback) => {
+                                owned_ui_font = Some(fallback);
+                                windows::Win32::Graphics::Gdi::SelectObject(
+                                    hdc,
+                                    windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
+                                )
+                            }
+                            // A paint cannot report, so an exhausted font allocation
+                            // falls back to the DC font (PERF-005a).
+                            Err(_) => windows::Win32::Graphics::Gdi::HGDIOBJ::default(),
+                        }
+                    };
+
+                    let theme_fg = read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"));
+                    let theme_surface = read_color_prop(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
+                    let theme_border = read_color_prop(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
+
+                    let grid_border_pen = if is_dark_mode {
+                        let border_clr = theme_border.unwrap_or(COLORREF(0x003A_3A3A));
+                        Some(CreatePen(PS_SOLID, 1, border_clr))
+                    } else {
+                        None
+                    };
+                    let old_pen = if let Some(pen) = grid_border_pen {
+                        SelectObject(hdc, HGDIOBJ(pen.0))
+                    } else {
+                        HGDIOBJ::default()
+                    };
+
+                    let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                        let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
+                        let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
+                        let y = if is_frozen_r {
+                            row_tops[r]
+                        } else {
+                            row_tops[r] - scroll_y
+                        };
+                        let x = if is_frozen_c {
+                            col_tops[c]
+                        } else {
+                            col_tops[c] - scroll_x
+                        };
+
+                        if !is_frozen_r && y < frozen_height {
+                            return;
+                        }
+                        if !is_frozen_c && x < frozen_width {
+                            return;
+                        }
+                        let attr = model.get_attr(r, c).unwrap_or_default();
+                        let is_selected = state.selection.contains(&(r, c));
+
+                        let mut rect = RECT {
+                            left: x,
+                            top: y,
+                            right: x + cell_w,
+                            bottom: y + cell_h,
+                        };
+                        let text = model.value_at(r, c);
+                        let mut text_w: Vec<u16> =
+                            text.encode_utf16().chain(std::iter::once(0)).collect();
+
+                        let bg_color = if is_selected {
+                            if is_dark_mode {
+                                0x0066_4422 // Dark theme selection blue in BGR format
+                            } else {
+                                0x00FFD7B3 // Light blue in BGR format
+                            }
+                        } else if is_frozen_r || is_frozen_c {
+                            if is_dark_mode {
+                                theme_surface.map(|c| c.0).unwrap_or(0x0025_2525)
+                            } else {
+                                0x00EEEEEE
+                            }
+                        } else if let Some(color) = &attr.bg_color {
+                            (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                        } else if let Some(bg) = theme_bg {
+                            bg.0
+                        } else if is_dark_mode {
+                            0x001E_1E1E
+                        } else {
+                            0x00FFFFFF
+                        };
+
+                        let text_color = if let Some(color) = &attr.text_color {
+                            (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                        } else if let Some(fg) = theme_fg {
+                            fg.0
+                        } else if is_dark_mode {
+                            0x00F0_F0F0
+                        } else {
+                            0x00000000
+                        };
+
+                        let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
+                            windows::Win32::Foundation::COLORREF(bg_color),
                         );
+                        windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
+                        let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                            windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
+                        );
+
+                        windows::Win32::Graphics::Gdi::SetTextColor(
+                            hdc,
+                            windows::Win32::Foundation::COLORREF(text_color),
+                        );
+                        windows::Win32::Graphics::Gdi::SetBkMode(
+                            hdc,
+                            windows::Win32::Graphics::Gdi::TRANSPARENT,
+                        );
+
+                        let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
+                        let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
+                        if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
+                            // B-500: derive from the font selected into the DC (theme
+                            // typography or the message font) instead of a null-face
+                            // `CreateFontW` at a fixed height.
+                            let logfont = data_grid_attribute_logfont(hdc, hwnd, &attr);
+                            let font = windows::Win32::Graphics::Gdi::CreateFontIndirectW(&logfont);
+                            hfont = Some(font);
+                            old_font = windows::Win32::Graphics::Gdi::SelectObject(
+                                hdc,
+                                windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                            );
+                        }
+
+                        let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
+                            | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
+                        match attr
+                            .alignment
+                            .unwrap_or(native_gui_core::widgets::TextAlignment::Left)
+                        {
+                            native_gui_core::widgets::TextAlignment::Left => {
+                                dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
+                                rect.left += 4;
+                            }
+                            native_gui_core::widgets::TextAlignment::Center => {
+                                dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
+                            }
+                            native_gui_core::widgets::TextAlignment::Right => {
+                                dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
+                                rect.right -= 4;
+                            }
+                        }
+
+                        let text_len = text_w.len().saturating_sub(1);
+                        windows::Win32::Graphics::Gdi::DrawTextW(
+                            hdc,
+                            &mut text_w[..text_len],
+                            &mut rect as *mut _,
+                            windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(dt_flags),
+                        );
+
+                        if let Some(font) = hfont {
+                            windows::Win32::Graphics::Gdi::SelectObject(hdc, old_font);
+                            let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                                windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                            );
+                        }
+
+                        let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                        let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + cell_w, y);
+                        let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                        let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + cell_h);
+                    };
+
+                    // B-917: pin the visible band for the cell-read pass below so
+                    // a synchronous delivery from a fetch hook cannot evict a row
+                    // that is about to be painted; the pin is released after the
+                    // frozen-corner loop. Frozen rows read outside the scrolling
+                    // band are folded in while the intervals touch; the single
+                    // band cannot express a disjoint frozen prefix once the grid
+                    // is scrolled away from the top.
+                    let (pin_start, pin_end) =
+                        if state.frozen_rows > 0 && r_start <= state.frozen_rows {
+                            (0, r_end.max(state.frozen_rows))
+                        } else {
+                            (r_start, r_end)
+                        };
+                    model.pin_visible_band(pin_start, pin_end.saturating_sub(pin_start));
+
+                    for r in r_start..r_end {
+                        for c in c_start..c_end {
+                            draw_cell(r, c, false, false);
+                        }
                     }
 
-                    let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
-                        | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
-                    match attr
-                        .alignment
-                        .unwrap_or(native_gui_core::widgets::TextAlignment::Left)
-                    {
-                        native_gui_core::widgets::TextAlignment::Left => {
-                            dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
-                            rect.left += 4;
-                        }
-                        native_gui_core::widgets::TextAlignment::Center => {
-                            dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
-                        }
-                        native_gui_core::widgets::TextAlignment::Right => {
-                            dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
-                            rect.right -= 4;
+                    for r in r_start..r_end {
+                        for c in 0..state.frozen_cols {
+                            if c < max_cols {
+                                draw_cell(r, c, false, true);
+                            }
                         }
                     }
 
-                    let text_len = text_w.len().saturating_sub(1);
-                    windows::Win32::Graphics::Gdi::DrawTextW(
-                        hdc,
-                        &mut text_w[..text_len],
-                        &mut rect as *mut _,
-                        windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(dt_flags),
-                    );
+                    for r in 0..state.frozen_rows {
+                        if r < max_rows {
+                            for c in c_start..c_end {
+                                draw_cell(r, c, true, false);
+                            }
+                        }
+                    }
 
-                    if let Some(font) = hfont {
-                        windows::Win32::Graphics::Gdi::SelectObject(hdc, old_font);
+                    for r in 0..state.frozen_rows {
+                        for c in 0..state.frozen_cols {
+                            if r < max_rows && c < max_cols {
+                                draw_cell(r, c, true, true);
+                            }
+                        }
+                    }
+
+                    // B-917: release the visible-band pin opened for this pass.
+                    model.clear_pinned_band();
+
+                    if let Some(pen) = grid_border_pen {
+                        let _ = SelectObject(hdc, old_pen);
+                        let _ = DeleteObject(HGDIOBJ(pen.0));
+                    }
+
+                    if !previous_ui_font.0.is_null() {
+                        let _ = windows::Win32::Graphics::Gdi::SelectObject(hdc, previous_ui_font);
+                    }
+                    if let Some(font) = owned_ui_font {
                         let _ = windows::Win32::Graphics::Gdi::DeleteObject(
                             windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
                         );
                     }
-
-                    let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                    let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + cell_w, y);
-                    let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                    let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + cell_h);
-                };
-
-                // B-917: pin the visible band for the cell-read pass below so
-                // a synchronous delivery from a fetch hook cannot evict a row
-                // that is about to be painted; the pin is released after the
-                // frozen-corner loop. Frozen rows read outside the scrolling
-                // band are folded in while the intervals touch; the single
-                // band cannot express a disjoint frozen prefix once the grid
-                // is scrolled away from the top.
-                let (pin_start, pin_end) = if state.frozen_rows > 0 && r_start <= state.frozen_rows
-                {
-                    (0, r_end.max(state.frozen_rows))
-                } else {
-                    (r_start, r_end)
-                };
-                model.pin_visible_band(pin_start, pin_end.saturating_sub(pin_start));
-
-                for r in r_start..r_end {
-                    for c in c_start..c_end {
-                        draw_cell(r, c, false, false);
-                    }
                 }
-
-                for r in r_start..r_end {
-                    for c in 0..state.frozen_cols {
-                        if c < max_cols {
-                            draw_cell(r, c, false, true);
-                        }
-                    }
-                }
-
-                for r in 0..state.frozen_rows {
-                    if r < max_rows {
-                        for c in c_start..c_end {
-                            draw_cell(r, c, true, false);
-                        }
-                    }
-                }
-
-                for r in 0..state.frozen_rows {
-                    for c in 0..state.frozen_cols {
-                        if r < max_rows && c < max_cols {
-                            draw_cell(r, c, true, true);
-                        }
-                    }
-                }
-
-                // B-917: release the visible-band pin opened for this pass.
-                model.clear_pinned_band();
-
-                if let Some(pen) = grid_border_pen {
-                    let _ = SelectObject(hdc, old_pen);
-                    let _ = DeleteObject(HGDIOBJ(pen.0));
-                }
-
-                if !previous_ui_font.0.is_null() {
-                    let _ = windows::Win32::Graphics::Gdi::SelectObject(hdc, previous_ui_font);
-                }
-                if let Some(font) = owned_ui_font {
-                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(
-                        windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
-                    );
-                }
-            }
             });
             return LRESULT(0);
         }
@@ -32189,9 +32199,7 @@ mod tests {
         let window = ui
             .create(WidgetKind::Window, Some("Clip smoke"))
             .expect("window");
-        let container = ui
-            .create(WidgetKind::Container, None)
-            .expect("container");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
         ui.attach(window, container).expect("attach container");
 
         let check_style = |backend: &Win32Backend, id: WidgetId, required: u32, name: &str| {
@@ -32363,7 +32371,8 @@ mod tests {
         ui.attach(window, input).expect("attach input");
         ui.set_range(spin, 1, 32).expect("range");
         ui.set_value(spin, 16).expect("programmatic spin value");
-        ui.set_text(input, "programmatic").expect("programmatic text");
+        ui.set_text(input, "programmatic")
+            .expect("programmatic text");
         ui.show(window).expect("show");
 
         let mut echoed_events = Vec::new();
@@ -32419,10 +32428,13 @@ mod tests {
         let backend = Win32Backend::new("NativeGuiRsGroupBoxFixTest").expect("backend");
         let mut ui = Ui::new(backend);
 
-        let window = ui.create(WidgetKind::Window, Some("GroupBox Test")).expect("window");
+        let window = ui
+            .create(WidgetKind::Window, Some("GroupBox Test"))
+            .expect("window");
         ui.set_size(window, 620, 520).expect("size");
         let root = ui.create(WidgetKind::Container, None).expect("root");
-        ui.set_container_direction(root, ContainerDirection::Vertical).expect("dir");
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .expect("dir");
         ui.set_container_padding(root, 12).expect("pad");
         ui.set_container_gap(root, 8).expect("gap");
         ui.attach(window, root).expect("attach root");
@@ -32510,7 +32522,10 @@ mod tests {
                 }
             }
         }
-        assert!(saw_toggle, "GroupBox must forward child WM_COMMAND events to parent");
+        assert!(
+            saw_toggle,
+            "GroupBox must forward child WM_COMMAND events to parent"
+        );
 
         ui.remove(window).ok();
     }
@@ -32520,13 +32535,17 @@ mod tests {
         let backend = Win32Backend::new("NativeGuiRsVulkanResizeTest").expect("backend");
         let mut ui = Ui::new(backend);
 
-        let window = ui.create(WidgetKind::Window, Some("Cube Resize")).expect("window");
+        let window = ui
+            .create(WidgetKind::Window, Some("Cube Resize"))
+            .expect("window");
         ui.set_size(window, 480, 360).expect("initial size");
         let root = ui.create(WidgetKind::Container, None).expect("root");
         ui.set_container_padding(root, 12).expect("pad");
         ui.attach(window, root).expect("attach root");
 
-        let canvas = ui.create(WidgetKind::VulkanCanvas, None).expect("vulkan canvas");
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("vulkan canvas");
         ui.set_min_size(canvas, 300, 200).expect("min size");
         ui.set_flex_grow(canvas, 1.0).expect("flex");
         ui.set_background_color(canvas, Color::rgb(255, 255, 255))
@@ -32558,9 +32577,13 @@ mod tests {
             GetClientRect(canvas_hwnd, &mut client).expect("client rect");
             let hdc = GetDC(Some(canvas_hwnd));
             // Old border x=~455 or near previous right edge must now be clean white background.
-            let sample = windows::Win32::Graphics::Gdi::GetPixel(hdc, client.right - 20, client.bottom / 2);
+            let sample =
+                windows::Win32::Graphics::Gdi::GetPixel(hdc, client.right - 20, client.bottom / 2);
             let _ = ReleaseDC(Some(canvas_hwnd), hdc);
-            assert_eq!(sample.0, 0x00FF_FFFF, "expanded VulkanCanvas interior must erase cleanly");
+            assert_eq!(
+                sample.0, 0x00FF_FFFF,
+                "expanded VulkanCanvas interior must erase cleanly"
+            );
         }
 
         ui.remove(window).ok();
@@ -32596,12 +32619,7 @@ mod tests {
                 "single-line TextInput must not keep WS_BORDER so ComCtl6 EDIT does not paint inner lines"
             );
 
-            let _ = RedrawWindow(
-                Some(hwnd),
-                None,
-                None,
-                REDRAW_WINDOW_FLAGS(0x0585),
-            );
+            let _ = RedrawWindow(Some(hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
 
             let (cw, ch, client_rgba) = capture_hwnd_rgba(hwnd, false).expect("client capture");
             assert!(cw > 24 && ch >= 12, "unexpected EDIT client size {cw}x{ch}");
@@ -32623,7 +32641,10 @@ mod tests {
             }
 
             let (ww, wh, win_rgba) = capture_hwnd_rgba(hwnd, true).expect("window capture");
-            assert!(ww >= 200 && wh >= 30, "unexpected EDIT window size {ww}x{wh}");
+            assert!(
+                ww >= 200 && wh >= 30,
+                "unexpected EDIT window size {ww}x{wh}"
+            );
             let sample_win = |x: u32, y: u32| -> (u8, u8, u8) {
                 let idx = ((y * ww + x) * 4) as usize;
                 (win_rgba[idx], win_rgba[idx + 1], win_rgba[idx + 2])
@@ -32668,7 +32689,9 @@ mod tests {
             .expect("window");
         ui.set_size(window, 300, 160).expect("window size");
         let plain = ui.create(WidgetKind::Button, Some("Plain")).expect("plain");
-        let accent = ui.create(WidgetKind::Button, Some("Accent")).expect("accent");
+        let accent = ui
+            .create(WidgetKind::Button, Some("Accent"))
+            .expect("accent");
         ui.attach(window, plain).expect("attach plain");
         ui.attach(window, accent).expect("attach accent");
         ui.set_position(plain, 20, 20).expect("pos plain");
@@ -32703,12 +32726,7 @@ mod tests {
                     !GetPropW(plain_hwnd, w!("NATIVE_GUI_DARK_BTN")).0.is_null(),
                     "dark push button must opt into custom rounded chrome"
                 );
-                let _ = RedrawWindow(
-                    Some(plain_hwnd),
-                    None,
-                    None,
-                    REDRAW_WINDOW_FLAGS(0x0585),
-                );
+                let _ = RedrawWindow(Some(plain_hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
                 let (pw, ph, rgba) = capture_hwnd_rgba(plain_hwnd, false).expect("capture plain");
                 assert!(pw >= 90 && ph >= 28, "unexpected button bounds {pw}x{ph}");
                 let top_border_idx = ((pw / 2) * 4) as usize;
@@ -32730,12 +32748,7 @@ mod tests {
             }
 
             // Rounded accent button corner pixel (0,0) must blend into the dark parent background, not accent blue.
-            let _ = RedrawWindow(
-                Some(accent_hwnd),
-                None,
-                None,
-                REDRAW_WINDOW_FLAGS(0x0585),
-            );
+            let _ = RedrawWindow(Some(accent_hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
             let (aw, _ah, accent_rgba) =
                 capture_hwnd_rgba(accent_hwnd, false).expect("capture accent");
             assert!(aw >= 90);
@@ -32849,7 +32862,9 @@ mod tests {
         // SAFETY: `chooser_hwnd` remains alive until `ui.remove(window)` below.
         unsafe {
             assert!(
-                GetPropW(chooser_hwnd, w!("NATIVE_GUI_DARK_BTN")).0.is_null(),
+                GetPropW(chooser_hwnd, w!("NATIVE_GUI_DARK_BTN"))
+                    .0
+                    .is_null(),
                 "switching back to light theme clears NATIVE_GUI_DARK_BTN on FileChooserDialog"
             );
         }
@@ -32861,7 +32876,9 @@ mod tests {
     fn data_grid_double_buffered_paint_renders_all_cells_atomically() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-        use windows::Win32::Graphics::Gdi::{InvalidateRect, RedrawWindow, UpdateWindow, REDRAW_WINDOW_FLAGS};
+        use windows::Win32::Graphics::Gdi::{
+            InvalidateRect, RedrawWindow, UpdateWindow, REDRAW_WINDOW_FLAGS,
+        };
         #[allow(unused_imports)]
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
@@ -32878,7 +32895,12 @@ mod tests {
         ui.set_size(grid, 520, 220).expect("size grid");
 
         let rows = vec![
-            vec!["ID".into(), "Company".into(), "Role".into(), "Status".into()],
+            vec![
+                "ID".into(),
+                "Company".into(),
+                "Role".into(),
+                "Status".into(),
+            ],
             vec!["1".into(), "Acme".into(), "Admin".into(), "Active".into()],
             vec!["2".into(), "Beta".into(), "Member".into(), "Ready".into()],
             vec!["3".into(), "Gamma".into(), "Owner".into(), "Done".into()],
@@ -32920,10 +32942,10 @@ mod tests {
                 false
             };
 
-            for r in 0..rows.len() {
+            for (r, row) in rows.iter().enumerate() {
                 let y0 = metrics.row_tops[r].max(0) as usize;
                 let y1 = metrics.row_tops[r + 1].max(0) as usize;
-                for c in 0..rows[r].len() {
+                for c in 0..row.len() {
                     let x0 = metrics.col_tops[c].max(0) as usize;
                     let x1 = metrics.col_tops[c + 1].max(0) as usize;
                     assert!(
@@ -33014,7 +33036,11 @@ mod tests {
             let _ = RedrawWindow(Some(hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
             let (lw, lh, light_rgba) = capture_hwnd_rgba(hwnd, false).expect("capture light rich");
             let l_idx = ((lh.saturating_sub(12) * lw + lw / 2) * 4) as usize;
-            let light_bg = (light_rgba[l_idx], light_rgba[l_idx + 1], light_rgba[l_idx + 2]);
+            let light_bg = (
+                light_rgba[l_idx],
+                light_rgba[l_idx + 1],
+                light_rgba[l_idx + 2],
+            );
             assert!(
                 light_bg.0 > 220 && light_bg.1 > 220 && light_bg.2 > 220,
                 "light theme RichText surface must restore bright background, got {light_bg:?}"
