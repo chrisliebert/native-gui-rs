@@ -29,9 +29,8 @@
 | **R-15** | **Scope creep during launch stabilization** — speculative refactors destabilizing the green baseline | 2 | 3 | 6 | **Medium** | all | maintainer |
 
 *(Historical multi-repo split risks `R-06` ("Repo cutover breaks private lab") and `R-08`
-("Export map misassignment") were retired because *The Native Contract* book already lives in
-its separate repository `../the-native-contract` and `chrisliebert/native-gui-rs` remains
-one unified public monorepo.)*
+("Export map misassignment") were retired because `chrisliebert/native-gui-rs` launches as
+one unified public monorepo without splitting code, apps, tools, or templates.)*
 
 ---
 
@@ -60,9 +59,8 @@ checkpoint rather than rushing unreviewed external visibility flips or `cargo pu
 ### R-01 · Secrets or unreviewed internal material exposed at public flip (High, 10)
 
 **Why it matters:** Once `chrisliebert/native-gui-rs` is made public, search engines, bots, and
-forks index commit trees rapidly. Removing *The Native Contract* book into `../the-native-contract`
-eliminates book coupling, while remaining docs, scripts, and config files still require a clean
-scan for credentials, tokens, host-specific paths, or unintended notes.
+forks index commit trees rapidly. All remaining docs, scripts, and config files require a clean
+scan for credentials, private proprietary drafts, host-specific paths, or unintended notes.
 
 **Mitigations:**
 - Run `python3 scripts/go_live_status.py --scan-root . --verbose` and secret scans

@@ -7,8 +7,7 @@ grid-comparison-arm64.json, plus the screenshots in
 docs/benchmarks/grid-screens/<x64|arm64>/. Writes:
 
     docs/benchmarks/data-grid-comparison.md
-    docs/visualizations/grid-render-time.svg, grid-memory.svg,
-    grid-scroll.svg, grid-latency.svg               (x64 + ARM64 bars)
+    docs/visualizations/grid-render-time.svg, grid-memory.svg  (x64 + ARM64 bars)
     docs/benchmarks/grid-screens/side-by-side-<x64|arm64>.png
 
 Every number, including the host fine print, comes from the JSON or the
@@ -334,7 +333,6 @@ def charts(x, a) -> dict[str, str]:
 
     ms = lambda v: f"{cc.half_up(v, 1):,.1f} ms"
     mib = lambda v: f"{cc.half_up(v, 1):,.1f} MiB"
-    fps = lambda v: f"{cc.half_up(v, 1):,.1f} fps"
     out = {}
     specs = [
         ("grid-render-time.svg", "Grid render time", "process start until the populated grid is on screen · median · lower is better",
@@ -342,16 +340,7 @@ def charts(x, a) -> dict[str, str]:
         ("grid-memory.svg", "Grid memory", "working set of the whole process tree, 3 s after the grid shows · median · lower is better",
          groups_for("memory_tree_mib", lambda n: " · incl. WebView2" if n == "Tauri" else ""), "MiB", mib,
          ["The app plus every child process it started (WebView2 for Tauri)."]),
-        ("grid-scroll.svg", "Scroll frame rate", "screen changes per second while wheel-scrolling · median · higher is better",
-         groups_for("scroll_fps"), "fps", fps, ["Capped by the display refresh. Jank counts are in docs/benchmarks/data-grid-comparison.md."]),
-        ("grid-latency.svg", "F2 to editor on screen", "injected F2 until the cell editor shows · median · lower is better",
-         groups_for("edit_ms"), "ms", ms, ["Click-to-select latency is in docs/benchmarks/data-grid-comparison.md."]),
     ]
-    for r in runs:
-        lab = "x64" if r["_label"] == "x64" else "ARM64"
-        for rows in tiers:
-            for n, secs in stalls(r, rows).items():
-                specs[2][6].append(f"{lab}: " + stall_text(n, rows, secs, len(cell(r, n, rows)["scroll_runs"])) + ".")
     for name, title, subtitle, groups, unit, fmt, notes in specs:
         if not any(v is not None for g in groups for v in (g[1], g[2])):
             continue

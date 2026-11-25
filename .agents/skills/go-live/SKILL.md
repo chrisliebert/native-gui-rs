@@ -1,6 +1,6 @@
 ---
 name: go-live
-description: 'Resume and drive the Native GUI single-repo go-live: prepare chrisliebert/native-gui-rs for public GitHub visibility and publish its 10 workspace crates (1.0.0) to crates.io. The Native Contract book already lives in its own repository, so no multi-repo split is performed. Detects status with scripts/go_live_status.py. Use for "continue the go-live", "make Native GUI public", "publish to crates.io", or "where are we on going public".'
+description: 'Resume and drive the Native GUI single-repo go-live: prepare chrisliebert/native-gui-rs for public GitHub visibility and publish its 10 workspace crates (1.0.0) to crates.io without splitting the repository. Detects status with scripts/go_live_status.py. Use for "continue the go-live", "make Native GUI public", "publish to crates.io", or "where are we on going public".'
 argument-hint: '(none — detects the current phase) or a phase number to inspect'
 ---
 
@@ -11,11 +11,9 @@ next safe chunk of work, and ends with a concise verification report. **Detect, 
 report — stop and ask for confirmation before any external or irreversible operation
 listed under Guardrails.**
 
-*The Native Contract* book already lives in its own separate repository
-(`../the-native-contract`), so **this repository (`chrisliebert/native-gui-rs`) stays
-one unified public monorepo** — no multi-repo split into `native-gui-apps` /
-`native-gui-tools` / `native-gui-template`, no submodule cutover, and no export-map
-relocation is performed.
+**This repository (`chrisliebert/native-gui-rs`) launches as one unified public monorepo** —
+no multi-repo split into `native-gui-apps` / `native-gui-tools` / `native-gui-template`,
+no submodule cutover, and no export-map relocation is performed.
 
 Authoritative references:
 - [Go-Live Package](../../../docs/roadmaps/go-live/README.md) — strategy & locked single-repo decisions
@@ -31,8 +29,8 @@ Authoritative references:
 1. **Single public monorepo (`chrisliebert/native-gui-rs`)** — library crates (`crates/*`),
    examples and WYSIWYG designer (`apps/*`), developer tooling (`tools/*`), starter template
    (`starter-template/`), and cross-platform screenshot gallery stay together in one repo.
-2. **Book already split out** — *The Native Contract* lives in `../the-native-contract`;
-   public library READMEs and crates remain clean and standalone.
+2. **Self-contained open-source surface** — public library READMEs, docs, and crates
+   remain standalone and free of unpublished private materials.
 3. **License posture** — workspace crates publish under `MIT` (`LICENSE` plus per-crate
    `LICENSE` and `README.md` across all 10 publishable crates).
 4. **Topological crates.io release** — all 10 `1.0.0` workspace crates publish in strict
@@ -91,7 +89,7 @@ Plan: [Phase 1](../../../docs/roadmaps/go-live/go-live-plan.md#phase-1--launch-r
 Risk gates: [R-01, R-03, R-05, R-07, R-12](../../../docs/roadmaps/go-live/risk-assessment.md).
 
 1. Confirm root governance & community health files exist and match counsel/maintainer decisions:
-   - `LICENSE` (MIT, noting book exclusion), `GOVERNANCE.md`, `SECURITY.md`,
+   - `LICENSE` (MIT), `GOVERNANCE.md`, `SECURITY.md`,
      `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`.
 2. Confirm packaging readiness across all 10 publishable crates:
    - Every crate has `README.md`, `LICENSE`, `repository`, `homepage`, `keywords`, `categories`.

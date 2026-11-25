@@ -7,10 +7,9 @@
 >
 > This is the **go-live-rebaselined** view of the 2026–2031 horizon. The three source
 > plans remain the detailed sources of truth for their domains; this document adds the
-> strategic frame that the single-repo public launch introduces: *The Native Contract*
-> book already lives in its own repository (`../the-native-contract`), and **the public
-> launch of `chrisliebert/native-gui-rs` + `1.0.0` on crates.io is the Year 1 Q1 event
-> that starts the adoption flywheel.**
+> strategic frame that the single-repo public launch introduces: **the public launch of
+> `chrisliebert/native-gui-rs` + `1.0.0` on crates.io is the Year 1 Q1 event that starts
+> the adoption flywheel.**
 
 ---
 
@@ -150,12 +149,11 @@ Cocoa controls with deterministic Mock testing.
 
 | Dimension | Prior Multi-Repo Plan (Retired) | Single-Repo Public Launch (Current) |
 |---|---|---|
-| **Book separation** | Planned submodule/overlay scrub | Already completed cleanly in sibling repo `../the-native-contract` |
-| **Repo topology** | 4 split public repos + private lab | 1 public monorepo (`chrisliebert/native-gui-rs`) + 10 crates.io packages |
+| **Repository topology** | 4 split public repos + private lab | 1 public monorepo (`chrisliebert/native-gui-rs`) + 10 crates.io packages |
 | **Contributor DX** | Cross-repo PRs & submodule pointer bumps | Single-PR edits spanning core crate, showcase examples, builder, and docs |
 | **CI feedback loop** | Fragmented per-repo CI + sync scripts | Unified `.github/workflows/ci.yml` across crates, examples, docs, and hygiene |
 | **Maintenance overhead** | High (export maps, overlays, sync bots) | Low (zero split plumbing; full baseline engineering focus on quality & adoption) |
-| **License clarity** | Pending split scrubs | Clear MIT license on repo root & 10 crates; book explicitly separate |
+| **License clarity** | Pending split scrubs | Uniform `MIT` license across repo root and all 10 workspace crates |
 
 ---
 

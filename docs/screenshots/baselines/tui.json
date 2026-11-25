@@ -541,7 +541,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-24T23:46:28Z",
+  "generated": "2026-11-25T00:19:26Z",
   "generator": "scripts/visual_regression.py",
   "lane": "tui",
   "schema": "native-gui-visual-baselines/1",

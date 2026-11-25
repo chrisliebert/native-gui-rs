@@ -90,11 +90,11 @@ Rules:
 - File or extend a backlog row with the rate (B-1443 class).
 - Never add retries, sleeps or longer timeouts to make it pass without a root cause.
 
-## 7. Book print and PDF changes (external repository)
+## 7. Book print and PDF changes (when applicable in external repos)
 
-**Trigger:** any change to print CSS, book content, or PDF generation for *The Native Contract*.
+**Trigger:** any change to print CSS, external book layouts, or PDF generation outside this repository.
 
-The book and its build scripts live in the standalone repository `the-native-contract` (`../the-native-contract`). Verification of book builds, print CSS, layout invariants, and PDF rendering must be performed within that repository using its own test and build suite (`check_book.py`, `build_book_pdf.py`).
+Verification of external print CSS, layout invariants, and PDF rendering must be performed in that separate repository using its own build and check suite before citing its outputs.
 
 ## 8. Status reflects acceptance
 
@@ -142,6 +142,6 @@ Every completion report, row result or PR body includes:
 - **Commands:** each exact command with `passed / failed / ignored` counts and the target name. Write `not run (<reason>)` where a command was not run.
 - **Platforms:** for each one, `runtime-verified`, `compile-only`, `not run`, or `hypothesis`.
 - **Visual evidence:** before and after files, lane, capture date, source commit, and whether the frame was viewed at actual size. Otherwise `code fixed, visual pending`.
-- **Book or PDF (when applicable in the-native-contract):** pages before and after, body size, cover, and stranded titles.
+- **External docs (when applicable):** page/link diff or verification notes.
 - **Flaky or residual:** anything that failed once, was skipped, or stays open, with its row ID.
 - **Repo state:** base commit, commits from `main` taken in, and confirmation that no unrelated work was touched.

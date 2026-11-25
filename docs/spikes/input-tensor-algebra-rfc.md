@@ -1,7 +1,6 @@
 # RFC: Continuous Input Tensor Algebra (`InputTensor`)
 
-**Status:** Draft (EVENT-008, B-517), prompted by the Phase IV thesis review and
-Chapter 9 ("Continuous Input Virtualization Algebra") of *The Native Contract*. This RFC exists to make the critique
+**Status:** Draft (EVENT-008, B-517), prompted by the Phase IV architecture review. This RFC exists to make the critique
 concrete; it sanctions **no implementation**. If promoted, it feeds the CAP-019 pen
 and touch program (B-172), which owns delivery.
 

@@ -176,7 +176,7 @@ The 1.0.0 release provides an evidenced, production-grade foundation:
 - **Honest Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 59 × 34 matrix (2,006 cells).
 - **Microbenchmarked Performance:** Widget property mutations execute in 26–103 ns. Event dispatch takes 60–93 ns.
 - **Accessibility:** All 34 widget kinds map to standardized `AccessibleRole` definitions, with active bindings to Windows UI Automation and GTK AT-SPI.
-- **Comprehensive Documentation:** *The Native Contract*, a 35-chapter technical book (~73,000 words), plus complete tutorials, cookbook recipes, and migration guides.
+- **Comprehensive Documentation:** Architecture invariants ([`docs/reference/architecture.md`](../../docs/reference/architecture.md)), the full widget contract reference ([`docs/reference/widget-reference.md`](../../docs/reference/widget-reference.md)), plus tutorials, cookbook recipes, and migration guides.
 
 ---
 

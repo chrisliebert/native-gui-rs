@@ -27,7 +27,7 @@ Every claim in this report is anchored in checked-in code, automated tests, and 
 | **Backend Trait** | 160 items, 17 subsystems | 158 methods + 1 supertrait fn + 1 assoc type in `crates/native-gui-core/src/ui.rs` |
 | **Events** | 63 `UiEvent` variants | Normalized event stream with typed payloads in `crates/native-gui-core/src/events.rs` |
 | **Examples** | 153 runnable `.rs` files | In `apps/native-gui-examples/examples/` (widgets, patterns, and full apps) |
-| **Technical Book** | 35 chapters (~73,000 words) | *The Native Contract*, comprehensive architectural documentation |
+| **Documentation** | Guides & API contracts | `docs/reference/` architecture invariants, widget reference, and recipes |
 | **Backlog** | 1,400+ tracked items | 1,393+ completed in archive, actively triaged in `docs/backlog.md` |
 | **CI Matrix** | 6-lane core matrix | Windows (Win32), Linux (GTK4), macOS (Cocoa) × Mock/Native + Web & TUI |
 
@@ -92,9 +92,9 @@ Key testing policies:
 2. **Win32 test serialization:** To eliminate window station collisions during parallel test execution, native Win32 tests acquire a module-wide synchronization guard (`native_test_guard`), allowing headless tests to run in parallel while Win32 native tests run deterministically.
 3. **Automated visual regression diffing:** Visual regression baselines and CI enforcement (B-429 / B-329) are active. `scripts/visual_regression.py` enforces 64-bit pHash-DCT and exact dimension baselines in CI against committed PNG baselines.
 
-### The Architectural Specification
+### The Architectural Documentation
 
-Alongside the code, the architectural specification (*The Native Contract*) is maintained in its dedicated repository, detailing architectural decisions, pitfall guides, and complete case studies (a file manager, photo viewer, paint application, CSV editor, and visual UI designer).
+Alongside the code, the repository maintains architecture invariants (`docs/reference/architecture.md`), decision records, pitfall guides, and complete example applications (a file manager, photo viewer, paint application, CSV editor, and visual UI designer).
 
 ### Safety: Strict FFI Quarantine
 

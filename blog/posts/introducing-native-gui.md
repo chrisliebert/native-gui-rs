@@ -108,7 +108,7 @@ Native GUI delivers a comprehensive foundation for native desktop application de
 - **MockBackend headless test oracle:** A zero-dependency reference backend executing in microseconds, enabling fast UI unit and integration testing without display servers or GPU drivers.
 - **Comprehensive test suite:** Deterministic headless unit tests, property-matrix contract tests, and example-embedded integration walkthroughs executed across CI lanes on every commit.
 - **150+ runnable examples:** In `apps/native-gui-examples/examples/`, covering single-widget primitives, multi-pane layouts, full desktop applications (text editor, photo gallery, CSV workbench, paint, file manager, calculator, TODO board), and headless twins.
-- **"The Native Contract" book:** A 35-chapter technical reference book (~73,000 words) documenting the complete architecture, threading invariants, platform mappings, and verification procedures.
+- **Comprehensive documentation:** Architecture invariants, widget contracts, tutorials, and cookbook guides in `docs/`.
 - **Criterion benchmark suite:** Automated microbenchmarks tracking widget creation throughput, layout computation time, event dispatch latency (60 to 93 ns), and property mutations (26 to 103 ns) against strict PRD budgets.
 - **Accessibility architecture:** All 34 widget kinds mapped to standardized accessible roles (`AccessibleRole`, `AccessibilitySpec`), with active bindings to Windows UI Automation, GTK AT-SPI, and macOS NSAccessibility.
 - **Automated visual regression testing:** `scripts/visual_regression.py` running 64-bit pHash-DCT and dimension gates in CI against committed baselines.

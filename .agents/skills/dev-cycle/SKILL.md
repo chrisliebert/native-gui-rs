@@ -249,7 +249,7 @@ actually touched, not another architecture defense or screenshot review.
 ## Phase 8 — Re-capture and closeout
 
 1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity. View each frame at actual size. Re-read every documentation caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
-2. **Book & external docs.** If user-visible changes affect *The Native Contract*, track or apply changes in `../the-native-contract`.
+2. **External docs.** Ensure repository guides, README tables, and crate-level docs stay synchronized with any user-visible API or UI change.
 3. **Claims.** Add or update `docs/quality/claim-evidence-ledger.md` rows for any support/parity claim that changed; `python scripts/check_claims.py`.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
 5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
