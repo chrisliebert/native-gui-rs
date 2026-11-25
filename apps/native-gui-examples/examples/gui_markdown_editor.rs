@@ -76,7 +76,10 @@ fn main() {
         if let Err(e) = platform_backend::run_app(
             "NativeGuiRsMarkdownEditor",
             "Markdown Editor",
-            showcase::Showcased::from_env(showcase_editors::markdown_editor::MarkdownEditor::with_sample(), tour),
+            showcase::Showcased::from_env(
+                showcase_editors::markdown_editor::MarkdownEditor::with_sample(),
+                tour,
+            ),
         ) {
             eprintln!("Markdown Editor error: {e}");
         }

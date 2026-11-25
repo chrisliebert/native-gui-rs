@@ -148,3 +148,7 @@ required-features = ["e2e"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(test_standalone)'] }
+
+[lints.clippy]
+# Independent example binaries and `e2e` integration tests share `examples/common/*` via `#[path]`.
+duplicate_mod = "allow"

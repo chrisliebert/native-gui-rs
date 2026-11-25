@@ -328,12 +328,6 @@ impl Model {
             })
             .map(|entry| entry.id)
             .collect();
-        if self
-            .selected
-            .is_some_and(|selected| !self.visible.contains(&selected))
-        {
-            self.selected = None;
-        }
     }
 
     fn mark_incomplete(&mut self) {
@@ -352,6 +346,12 @@ impl Model {
         self.rows
             .iter()
             .find(|entry| Some(entry.id) == self.selected)
+    }
+
+    /// Returns the currently selected entry only if it passes active filters.
+    pub fn selected_visible(&self) -> Option<&Entry> {
+        self.selected()
+            .filter(|entry| self.visible.contains(&entry.id))
     }
 
     pub fn select_visible(&mut self, index: Option<usize>) -> io::Result<()> {

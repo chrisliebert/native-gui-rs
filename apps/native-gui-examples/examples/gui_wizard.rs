@@ -195,8 +195,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     let details_error = ui
         .create(WidgetKind::Label, Some(""))
         .expect("details error label should be created");
-    ui.attach(details, details_error).expect("attach details error label");
-    ui.set_min_size(details_error, 0, 20).expect("details error minimum");
+    ui.attach(details, details_error)
+        .expect("attach details error label");
+    ui.set_min_size(details_error, 0, 20)
+        .expect("details error minimum");
     let _ = ui.set_theme_override(details_error, ThemeOverride::Foreground(theme.colors.error));
 
     // --- Plan page ----------------------------------------------------------
@@ -268,8 +270,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     let billing_error = ui
         .create(WidgetKind::Label, Some(""))
         .expect("billing error label should be created");
-    ui.attach(billing, billing_error).expect("attach billing error label");
-    ui.set_min_size(billing_error, 0, 20).expect("billing error minimum");
+    ui.attach(billing, billing_error)
+        .expect("attach billing error label");
+    ui.set_min_size(billing_error, 0, 20)
+        .expect("billing error minimum");
     let _ = ui.set_theme_override(billing_error, ThemeOverride::Foreground(theme.colors.error));
 
     // --- Review page --------------------------------------------------------
@@ -431,11 +435,7 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, state: &WizardState) {
     let finished = state.page() == Page::Done || state.is_cancelled();
     let action_label = state.primary_action_label();
     let _ = ui.set_text(ids.next, action_label);
-    let action_enabled = if finished {
-        true
-    } else {
-        state.can_advance()
-    };
+    let action_enabled = if finished { true } else { state.can_advance() };
     let _ = ui.set_enabled(ids.next, action_enabled);
     let _ = ui.set_enabled(ids.back, state.page() != Page::Details && !finished);
     let _ = ui.set_enabled(ids.cancel, !finished);

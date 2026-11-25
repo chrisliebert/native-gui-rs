@@ -24,10 +24,15 @@ struct Counter {
 impl<B: Backend> App<B> for Counter {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("{{project-name}}"))?;
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_container_gap(root, 8)?;
+        ui.set_container_padding(root, 12)?;
         let button = ui.create(WidgetKind::Button, Some("+1"))?;
         self.label = ui.create(WidgetKind::Label, Some("Count: 0"))?;
-        ui.attach(window, self.label)?;
-        ui.attach(window, button)?;
+        ui.attach(window, root)?;
+        ui.attach(root, self.label)?;
+        ui.attach(root, button)?;
         self.routes.on(button, Msg::Increment);
         Ok(window)
     }
@@ -65,4 +70,3 @@ fn main() -> GuiResult<()> {
     );
     Ok(())
 }
-

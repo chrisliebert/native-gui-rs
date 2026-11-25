@@ -88,7 +88,10 @@ fn spreadsheet_open_clears_grid_selection_and_accepts_dollar_prices() {
         "backend grid selection must be empty after Open"
     );
     assert!(app.sheet().selection().is_empty());
-    assert_eq!(app.sheet().selection_status(), "No cells selected (0 cells)");
+    assert_eq!(
+        app.sheet().selection_status(),
+        "No cells selected (0 cells)"
+    );
     assert_eq!(app.status_text(), "Opened CSV");
 
     // 6. Test invalid price produces clear message without raw float errors
@@ -133,7 +136,9 @@ fn spreadsheet_price_parser_rules_and_clear_rejection_errors() {
     assert_eq!(parse_price("1,000"), Ok(1000.00));
 
     // B-1467 test suite: malformed prices
-    for bad in ["1,5", "$1$2", "-0", "-0.00", "-5", "89.555", "100001", "1,2345", ",123", "123,"] {
+    for bad in [
+        "1,5", "$1$2", "-0", "-0.00", "-5", "89.555", "100001", "1,2345", ",123", "123,",
+    ] {
         assert!(
             parse_price(bad).is_err(),
             "expected {bad:?} to be rejected by parse_price"

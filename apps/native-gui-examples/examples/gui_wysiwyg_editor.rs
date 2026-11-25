@@ -43,8 +43,8 @@ use std::rc::Rc;
 ))]
 use native_gui::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color, ColorDialogData, ContainerDirection,
-    FileChooserMode, IconRole, MenuItemId, Rgba, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    FileChooserMode, IconRole, MenuItemId, Rgba, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 /// Stable editor tool ids (NPC-008e, B-394): application-owned values shared
@@ -186,7 +186,11 @@ impl<B: native_gui::Backend> native_gui::app::App<B> for showcase_editors::Wysiw
         Ok(self.window)
     }
 
-    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> native_gui::GuiResult<native_gui::app::AppFlow> {
+    fn update(
+        &mut self,
+        ui: &mut Ui<B>,
+        event: UiEvent,
+    ) -> native_gui::GuiResult<native_gui::app::AppFlow> {
         self.handle_event(ui, event)?;
         if self.should_exit {
             Ok(native_gui::app::AppFlow::Exit)
@@ -452,7 +456,11 @@ fn main() {
         input: inspector_input,
         apply: inspector_apply,
         toggle: inspector_actions,
-        toggle_row: [Some(inspector_apply), Some(inspector_toggle), Some(color_control)],
+        toggle_row: [
+            Some(inspector_apply),
+            Some(inspector_toggle),
+            Some(color_control),
+        ],
         status,
     };
     native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
@@ -979,6 +987,11 @@ fn main() {
             let page = ui
                 .create(WidgetKind::Container, None)
                 .expect("tab page creates");
+            // Keep placeholder pages collapsed so GTK's GtkNotebook measures
+            // only the tab bar height rather than an empty scrolled page.
+            ui.set_container_scroll(page, false, false)
+                .expect("tab page disables scroll");
+            ui.set_size(page, 1, 1).expect("tab page collapses height");
             ui.attach(tab_strip, page).expect("tab page attaches");
             tab_pages.push(page);
         }

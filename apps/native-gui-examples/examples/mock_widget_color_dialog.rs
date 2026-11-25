@@ -34,7 +34,8 @@ fn main() {
         .create(WidgetKind::Button, Some(""))
         .expect("color swatch should be created");
     ui.set_size(color_swatch, 48, 28).expect("swatch size");
-    ui.set_min_size(color_swatch, 48, 28).expect("swatch min size");
+    ui.set_min_size(color_swatch, 48, 28)
+        .expect("swatch min size");
     ui.set_background_color(color_swatch, initial_color)
         .expect("swatch color");
 
@@ -51,7 +52,8 @@ fn main() {
         .expect("attach color dialog button");
     ui.attach(preview_row, color_swatch).expect("attach swatch");
     ui.attach(preview_row, status).expect("attach status label");
-    ui.attach(container, preview_row).expect("attach preview row");
+    ui.attach(container, preview_row)
+        .expect("attach preview row");
     ui.show(window).expect("show window");
 
     let chosen = Rgba::rgb(34, 139, 34);
@@ -98,7 +100,8 @@ fn main() {
         "accepted color should update the label foreground color"
     );
     assert_eq!(
-        ui.widget(color_swatch).and_then(|spec| spec.background_color),
+        ui.widget(color_swatch)
+            .and_then(|spec| spec.background_color),
         Some(Color::rgb(34, 139, 34)),
         "accepted color should update the swatch background"
     );

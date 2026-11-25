@@ -1907,7 +1907,8 @@ fn execute_select(
     // Project output columns
     let (output_cols, output_rows) = project_columns(&stmt.columns, &schema_cols, &combined_rows)?;
 
-    let is_count_aggregate = stmt.columns.len() == 1 && parse_count_aggregate(&stmt.columns[0]).is_some();
+    let is_count_aggregate =
+        stmt.columns.len() == 1 && parse_count_aggregate(&stmt.columns[0]).is_some();
     let total_matched = if is_count_aggregate {
         output_rows.len()
     } else {
@@ -2551,8 +2552,8 @@ pub fn plan_grid_column_widths(
     plans.iter().map(|p| p.desired).collect()
 }
 
-
 #[path = "user_path.rs"]
+#[allow(clippy::duplicate_mod)]
 mod user_path;
 
 fn display_user_path(path: &std::path::Path) -> String {
@@ -3589,9 +3590,7 @@ impl SqliteExplorerApp {
                 let duration_str = format_execution_duration(self.query_result.execution_duration);
                 self.status_message = format!(
                     "{} in {} · Read-only active{}",
-                    row_str,
-                    duration_str,
-                    cap_str
+                    row_str, duration_str, cap_str
                 );
             }
             Err(err) => {
@@ -4590,10 +4589,7 @@ mod tests {
         .unwrap();
         let status = label_text(&ui, ids.status_label);
         assert!(status.starts_with("Exported 5 rows to "));
-        let path = app
-            .last_export_path
-            .clone()
-            .expect("export path recorded");
+        let path = app.last_export_path.clone().expect("export path recorded");
 
         let ascending = fs::read_to_string(&path).expect("export file exists");
         let lines: Vec<&str> = ascending.lines().collect();
@@ -4789,7 +4785,11 @@ mod polish_tests {
         let ids = app.ids.unwrap();
 
         // 1. Pagination buttons must not have redundant arrow characters (B-1432).
-        let text_of = |id| ui.widget(id).and_then(|w| w.text.clone()).unwrap_or_default();
+        let text_of = |id| {
+            ui.widget(id)
+                .and_then(|w| w.text.clone())
+                .unwrap_or_default()
+        };
         assert_eq!(text_of(ids.btn_first_page), "First");
         assert_eq!(text_of(ids.btn_prev_page), "Prev");
         assert_eq!(text_of(ids.btn_next_page), "Next");

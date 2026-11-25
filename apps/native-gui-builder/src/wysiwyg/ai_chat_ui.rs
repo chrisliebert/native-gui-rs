@@ -151,13 +151,7 @@ impl AssistantUi {
         let assistant_label = "AI assistant (HTTP or HTTPS)";
         #[cfg(not(feature = "tls"))]
         let assistant_label = "AI assistant (local HTTP only)";
-        control(
-            ui,
-            column,
-            WidgetKind::Label,
-            assistant_label,
-            24,
-        )?;
+        control(ui, column, WidgetKind::Label, assistant_label, 24)?;
         let enable = control(ui, column, WidgetKind::Checkbox, "Enable AI assistant", 28)?;
         ui.set_checked(enable, draft.enabled)?;
         control(ui, column, WidgetKind::Label, "Provider", 20)?;

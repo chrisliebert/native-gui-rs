@@ -3,11 +3,12 @@ use native_gui::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
-    ContainerDirection, ContainerWrap, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
-    GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, RunStop,
-    TaskCommand, TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolDisplay,
-    ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId,
-    TrayIconSpec, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    ContainerDirection, ContainerWrap, FileChooserMode, FontDescriptor, FontDialogData,
+    FontEffects, GuiError, GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow,
+    Rgba, RowSet, RunStop, TaskCommand, TaskEvent, Theme, ThemeCapabilities, ThemeMode,
+    ThemeOverride, ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation,
+    TrayEvent, TrayIconId, TrayIconSpec, TreeItem, Ui, UiEvent, WidgetId, WidgetKind,
+    WidgetProperty,
 };
 
 #[test]
@@ -1801,9 +1802,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::ContainerDirection => {
             |ui, id| ui.set_container_direction(id, ContainerDirection::Vertical)
         }
-        WidgetProperty::ContainerWrap => {
-            |ui, id| ui.set_container_wrap(id, ContainerWrap::Wrap)
-        }
+        WidgetProperty::ContainerWrap => |ui, id| ui.set_container_wrap(id, ContainerWrap::Wrap),
         WidgetProperty::ContainerScroll => |ui, id| ui.set_container_scroll(id, true, false),
         WidgetProperty::ContainerGap => |ui, id| ui.set_container_gap(id, 6),
         WidgetProperty::ContainerPadding => |ui, id| ui.set_container_padding(id, 10),
@@ -3733,7 +3732,9 @@ fn functional_attach_max_layout_depth_boundary_b_1250() {
 #[test]
 fn functional_async_spawn_task_with_callback_typed_payload_delivery() {
     let mut ui = Ui::new(MockBackend::default());
-    let window = ui.create(WidgetKind::Window, Some("Task Bridge Test")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Task Bridge Test"))
+        .unwrap();
     let label = ui.create(WidgetKind::Label, Some("Loading...")).unwrap();
     ui.attach(window, label).unwrap();
 
@@ -3757,7 +3758,10 @@ fn functional_async_spawn_task_with_callback_typed_payload_delivery() {
         },
     );
 
-    assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Loading..."));
+    assert_eq!(
+        ui.widget(label).unwrap().text.as_deref(),
+        Some("Loading...")
+    );
     assert!(!handle.is_cancelled());
 
     // Wait until background task finishes and drains
@@ -3795,9 +3799,7 @@ fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() 
                 "completed"
             }
         },
-        move |ui, text: &'static str| {
-            ui.set_text(label, text)
-        },
+        move |ui, text: &'static str| ui.set_text(label, text),
     );
 
     // Cancel before the worker finishes
@@ -3829,8 +3831,12 @@ fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() 
 #[test]
 fn functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans_up() {
     let mut ui = Ui::new(MockBackend::default());
-    let window = ui.create(WidgetKind::Window, Some("Panic Isolation Test")).unwrap();
-    let label = ui.create(WidgetKind::Label, Some("Pre-Panic Text")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Panic Isolation Test"))
+        .unwrap();
+    let label = ui
+        .create(WidgetKind::Label, Some("Pre-Panic Text"))
+        .unwrap();
     ui.attach(window, label).unwrap();
 
     let callback_invoked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -3854,7 +3860,8 @@ fn functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans
     while !handle.is_finished() && std::time::Instant::now() < deadline {
         if let Ok(Some(UiEvent::Task(TaskEvent::Failed { task, message }))) = ui.poll_event() {
             if task == handle.id() {
-                assert!(message.contains("worker panicked: b1485 catastrophic background worker failure"));
+                assert!(message
+                    .contains("worker panicked: b1485 catastrophic background worker failure"));
                 failure_event_seen = true;
             }
         }
@@ -3878,23 +3885,24 @@ fn functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans
     while let Ok(Some(event)) = ui.poll_event() {
         if let UiEvent::Task(TaskEvent::Failed { task, message }) = event {
             if task == handle.id() {
-                assert!(message.contains("worker panicked: b1485 catastrophic background worker failure"));
+                assert!(message
+                    .contains("worker panicked: b1485 catastrophic background worker failure"));
                 failure_event_seen = true;
                 break;
             }
         }
     }
-    assert!(failure_event_seen, "TaskEvent::Failed must be emitted for panicked worker");
+    assert!(
+        failure_event_seen,
+        "TaskEvent::Failed must be emitted for panicked worker"
+    );
 }
 
 /// B-1485: `try_spawn_task_with_callback` succeeds under normal operation and returns Ok(TaskHandle).
 #[test]
 fn functional_async_try_spawn_task_with_callback_success() {
     let mut ui = Ui::new(MockBackend::default());
-    let handle_res = ui.try_spawn_task_with_callback(
-        |_token| 42usize,
-        |_ui, _val| Ok(()),
-    );
+    let handle_res = ui.try_spawn_task_with_callback(|_token| 42usize, |_ui, _val| Ok(()));
     assert!(handle_res.is_ok());
     let handle = handle_res.unwrap();
     assert!(!handle.is_finished());
@@ -3933,10 +3941,16 @@ fn functional_async_spawn_task_with_callback_interruptible_sleep_on_cancel() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 
-    assert!(handle.is_finished(), "task must finish promptly after cancel");
+    assert!(
+        handle.is_finished(),
+        "task must finish promptly after cancel"
+    );
     assert!(
         worker_cancelled_early.load(std::sync::atomic::Ordering::SeqCst),
         "sleep_or_cancelled must return false when cancelled during sleep"
     );
-    assert!(start.elapsed() < std::time::Duration::from_millis(500), "must terminate in << 5s");
+    assert!(
+        start.elapsed() < std::time::Duration::from_millis(500),
+        "must terminate in << 5s"
+    );
 }

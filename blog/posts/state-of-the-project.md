@@ -131,7 +131,7 @@ Evaluate `native-gui` through its concrete verification artifacts:
 
 1. **Inspect the Testing Matrix:** Read [`docs/quality/testing-matrix.md`](../../docs/quality/testing-matrix.md) to review our L0 through L4 verification taxonomy across all platforms.
 2. **Review the Benchmarks:** Examine [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) and [`docs/benchmarks/benchmark-results.md`](../../docs/benchmarks/benchmark-results.md) for hardware protocols, reproduction commands, and memory disambiguation.
-3. **Read the Architecture:** Browse [`docs/architecture/`](../../docs/architecture/) to inspect our design decisions, error handling conventions, and platform boundary contracts.
+3. **Read the Architecture:** Browse [`docs/reference/architecture.md`](../../docs/reference/architecture.md) to inspect our design decisions, error handling conventions, and platform boundary contracts.
 4. **Try the Starter Template:** Clone the repository and inspect `starter-template/`, which demonstrates the minimal setup required for a production binary.
 
 To verify the library on your own machine:

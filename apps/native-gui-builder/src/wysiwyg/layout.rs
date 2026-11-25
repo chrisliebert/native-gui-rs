@@ -99,7 +99,11 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
             .natural_size(id)
             .map_or(minimum, |(_, h)| h.max(minimum))
     };
-    let toolbar_height = natural_height(widgets.toolbar, TOOLBAR_HEIGHT);
+    let toolbar_height = match ui.backend().natural_size(widgets.toolbar) {
+        Some((_, 0)) => 0,
+        Some((_, h)) => h.max(TOOLBAR_HEIGHT),
+        None => TOOLBAR_HEIGHT,
+    };
     let tabs_height = natural_height(widgets.tabs, TABS_HEIGHT)
         .max(ui.min_tabs_height(widgets.tabs).ceil() as i32);
     // The status label is measured like the other leaves: a fixed 24 px row
@@ -131,11 +135,15 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
         }))
         .max()
         .unwrap_or(ACTION_HEIGHT);
+    if toolbar_height == 0 {
+        ui.hide(widgets.toolbar)?;
+    }
+    let root_gaps = if toolbar_height > 0 { 3 } else { 2 };
     let split_height = (height
         - toolbar_height
         - tabs_height
         - status_height
-        - 3 * ROOT_GAP
+        - root_gaps * ROOT_GAP
         - chat.map_or(0, |(_, height)| height + ROOT_GAP))
     .max(1);
     let left_width = (width * i32::from(SPLIT_RATIO) / 100).max(1);
@@ -143,7 +151,11 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     let canvas_viewport_height = (split_height
         - inspector_height
         - input_height
-        - if apply_in_row { 0 } else { apply_height + CENTER_GAP }
+        - if apply_in_row {
+            0
+        } else {
+            apply_height + CENTER_GAP
+        }
         - toggle_height
         - 3 * CENTER_GAP)
         .max(MIN_CANVAS_VIEWPORT_HEIGHT);
@@ -166,7 +178,6 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     set_root_layout_style(ui, widgets.column)?;
 
     for (id, w, h) in [
-        (widgets.toolbar, width, toolbar_height),
         (widgets.tabs, width, tabs_height),
         (widgets.split, width, split_height),
         (widgets.left, left_width, split_height),
@@ -185,6 +196,10 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     ] {
         ui.set_size(id, w, h)?;
         set_fixed_layout_style(ui, id, (id == widgets.split).then_some(SPLIT_GAP))?;
+    }
+    if toolbar_height > 0 {
+        ui.set_size(widgets.toolbar, width, toolbar_height)?;
+        set_fixed_layout_style(ui, widgets.toolbar, None)?;
     }
     if let Some((panel, panel_height)) = chat {
         ui.set_size(panel, width, panel_height)?;
@@ -670,7 +685,10 @@ mod tests {
             layout.canvas_viewport_height
         );
         let apply = ui.widget(widgets.apply).unwrap().size.unwrap();
-        assert!(apply.0 < layout.right_width, "Apply is no longer full width");
+        assert!(
+            apply.0 < layout.right_width,
+            "Apply is no longer full width"
+        );
     }
 
     /// B-1395: the example's bottom row is a horizontal container holding the
@@ -726,5 +744,29 @@ mod tests {
                 "status ends at the content edge"
             );
         }
+    }
+
+    #[test]
+    fn zero_height_native_toolbar_hides_chrome_slot_and_drops_gap() {
+        let (mut ui, widgets) = editor_on(MockBackend::with_natural_sizes());
+        ui.backend_mut()
+            .set_natural_size_override(widgets.toolbar, (0, 0));
+        apply_editor_layout(&mut ui, widgets, 960, 600).unwrap();
+
+        let tabs = ui.widget(widgets.tabs).unwrap();
+        assert_eq!(
+            tabs.position.unwrap().1,
+            0,
+            "tabs start at top when native toolbar lives in window chrome"
+        );
+        let status = ui.widget(widgets.status).unwrap();
+        assert_eq!(
+            status.position.unwrap().1 + status.size.unwrap().1,
+            600,
+            "status bar stays flush at bottom edge"
+        );
+        let split = ui.widget(widgets.split).unwrap();
+        let total = tabs.size.unwrap().1 + split.size.unwrap().1 + status.size.unwrap().1;
+        assert_eq!(total + 2 * ROOT_GAP, 600);
     }
 }

@@ -59,16 +59,25 @@ fn main() -> GuiResult<()> {
     if app::has_native_backend() && !smoke {
         app::run("Hello Button Probe", app)
     } else {
-        // Mock fallback or smoke mode: construct graph, show window, exit cleanly.
-        let mut ui = Ui::new(native_gui::backend::mock::MockBackend::default());
-        let mut app = app;
-        let window = app.build(&mut ui)?;
-        ui.show(window)?;
-        println!(
-            "size-probe: backend={} widgets={}",
-            app::backend_name(),
-            ui.widget_count()
-        );
-        Ok(())
+        #[cfg(feature = "mock")]
+        {
+            // Mock fallback or smoke mode: construct graph, show window, exit cleanly.
+            let mut ui = Ui::new(native_gui::backend::mock::MockBackend::default());
+            let mut app = app;
+            let window = app.build(&mut ui)?;
+            ui.show(window)?;
+            println!(
+                "size-probe: backend={} widgets={}",
+                app::backend_name(),
+                ui.widget_count()
+            );
+            Ok(())
+        }
+        #[cfg(not(feature = "mock"))]
+        {
+            let _ = &app;
+            println!("size-probe: backend={} smoke=ok", app::backend_name());
+            Ok(())
+        }
     }
 }

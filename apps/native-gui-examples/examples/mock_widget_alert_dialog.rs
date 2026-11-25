@@ -26,7 +26,8 @@ fn main() {
     ui.show(window).expect("window should be shown");
 
     assert_eq!(
-        ui.widget(container).and_then(|spec| spec.container_direction),
+        ui.widget(container)
+            .and_then(|spec| spec.container_direction),
         Some(ContainerDirection::Vertical),
         "container direction should be vertical"
     );
@@ -71,11 +72,14 @@ mod tests {
 
         ui.attach(window, container).expect("attach container");
         ui.attach(container, info_alert).expect("attach info alert");
-        ui.attach(container, warning_alert).expect("attach warning alert");
-        ui.attach(container, error_alert).expect("attach error alert");
+        ui.attach(container, warning_alert)
+            .expect("attach warning alert");
+        ui.attach(container, error_alert)
+            .expect("attach error alert");
 
         assert_eq!(
-            ui.widget(container).and_then(|spec| spec.container_direction),
+            ui.widget(container)
+                .and_then(|spec| spec.container_direction),
             Some(ContainerDirection::Vertical),
             "root container direction must be explicitly vertical"
         );

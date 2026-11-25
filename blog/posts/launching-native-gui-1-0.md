@@ -23,16 +23,18 @@ For years, building a graphical desktop application in Rust has forced developer
 1. **The Webview Wrapper (Tauri, Electron):** Applications embed a browser engine to render HTML, CSS, and JavaScript, bridging UI interactions back to Rust over an asynchronous inter-process communication (IPC) channel. While host-webview systems like Tauri 2 eliminate the burden of bundling Chromium, the browser architecture remains. Every state update must undergo JSON serialization, transit across IPC boundaries, and incur DOM allocations and garbage-collection pressure. More fundamentally, an embedded browser does not behave like a native desktop app: native window menus, OS accessibility trees, system font rasterization, high-DPI scaling policies, and low-latency input handling require endless workarounds.
 2. **The Custom GPU Renderer (egui, iced):** Applications bypass browser engines by rasterizing custom geometric primitives directly to the GPU using OpenGL, Vulkan, or WebGPU. While this keeps application logic inside Rust, it introduces the uncanny valley of desktop interfaces. When a library rasterizes its own push buttons, text inputs, menus, and scrollbars from raw triangles, it must independently recreate the entire visual, behavioral, and accessibility contract of each host operating system. In practice, platform integration features that users depend on—such as complex Input Method Editors (IME) for East Asian typography, native spellchecking, bidirectional text shaping, screen reader integration via operating system accessibility trees (UI Automation on Windows, AT-SPI on Linux, NSAccessibility on macOS), and native system dialogs—are either missing, fragile, or require years of parallel reinvention.
 
-These trade-offs are not aesthetic abstractions; they are quantifiable in memory footprint and binary geometry. Measured under identical conditions on a Windows 11 reference host:
+These trade-offs are not aesthetic abstractions; they are quantifiable in memory footprint, launch latency, and binary size. Measured in bare-window release benchmarks on a Windows 11 x64 reference host (`BENCHMARKS.md`, 2026-11-19):
 
-| Framework | Release Binary | Working Set (RSS) | Private Commit |
+| Framework | Release Binary | Time-to-Window (median) | Working Set (own process) |
 |---|---|---|---|
-| **Native GUI (Win32)** | **0.67 MiB** (~0.85 MB `release-small`) | **16.84 MiB** | **2.44 MiB** |
-| Tauri 2 (WebView2) | 6.68 MiB | 29.64 MiB | Not isolated (multi-process) |
-| egui 0.32 (glow) | 3.67 MiB | 65.58 MiB | ~22.0 MiB |
-| iced 0.13 (wgpu) | 8.88 MiB | 129.71 MiB | ~48.0 MiB |
+| **Native GUI (Win32)** | **1.08 MiB** | **16.0 ms** (P10/P90 14.9 / 31.1 ms) | **13.12 MiB** |
+| Tauri 2 (WebView2) | 7.89 MiB (+ WebView2 runtime) | 31.4 ms (page loaded: 268.5 ms) | 24.31 MiB (main process; child WebView2 processes separate) |
+| egui 0.32 (glow) | 4.02 MiB | 222.9 ms | 62.82 MiB |
+| iced 0.14 (wgpu) | 10.30 MiB | 521.4 ms | 150.80 MiB |
+| Slint 1.19 | 11.36 MiB | 268.1 ms | 62.87 MiB |
+| GPUI 0.2.2 | 10.17 MiB | 348.3 ms | 49.85 MiB |
 
-At **~0.85 MB** stripped (`release-small`), a standalone Native GUI executable is **roughly ten times smaller than Tauri** and **thirteen times smaller than iced**. Its private commit—the non-shareable heap and stack memory allocated directly by the process—is just **2.44 MiB**. Neither webview shells nor custom GPU engines deliver the predictable footprint expected of compiled systems software.
+At **1.08 MiB** release binary (`0.89 MiB` on ARM64 Windows) and **13.12 MiB** working set with real controls ready at **16.0 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 285.70 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
 
 ---
 

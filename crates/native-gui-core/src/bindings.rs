@@ -190,7 +190,11 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "widgets-range", feature = "widgets-choice", feature = "widgets-data"))]
+    #[cfg(all(
+        feature = "widgets-range",
+        feature = "widgets-choice",
+        feature = "widgets-data"
+    ))]
     fn writers_write_once_then_skip_unchanged_values() {
         let (mut ui, mut bindings) = fixture();
         let window = ui.create(WidgetKind::Window, Some("W")).unwrap();

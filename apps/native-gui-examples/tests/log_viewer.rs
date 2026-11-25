@@ -923,14 +923,17 @@ fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
     // 1. Initial open must position at tail window (entries 744..999) without slurping 4 GiB
     wait_until(|| {
         app.poll_incoming(&mut ui).unwrap();
-        app.model.rows().len() == RING_ENTRIES
-            && last_text(&app.model).contains("000999")
+        app.model.rows().len() == RING_ENTRIES && last_text(&app.model).contains("000999")
     });
     assert!(first_text(&app.model).contains("000744"));
     assert!(app.following_tail);
 
     // Verify worker bytes read is memory bounded (< 64 KiB vs 4 GiB file)
-    let bytes_read = app.worker.as_ref().map(|w| w.status().bytes_read).unwrap_or(0);
+    let bytes_read = app
+        .worker
+        .as_ref()
+        .map(|w| w.status().bytes_read)
+        .unwrap_or(0);
     assert!(
         bytes_read < 64 * 1024,
         "bytes read during 4 GiB open must be under 64 KiB: {bytes_read}"
@@ -952,8 +955,7 @@ fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
     .unwrap();
     wait_until(|| {
         app.poll_incoming(&mut ui).unwrap();
-        app.model.rows().len() == RING_ENTRIES
-            && last_text(&app.model).contains("000743")
+        app.model.rows().len() == RING_ENTRIES && last_text(&app.model).contains("000743")
     });
     assert!(first_text(&app.model).contains("000488"));
     assert!(!app.following_tail);
@@ -969,8 +971,7 @@ fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
     .unwrap();
     wait_until(|| {
         app.poll_incoming(&mut ui).unwrap();
-        app.model.rows().len() == RING_ENTRIES
-            && last_text(&app.model).contains("000999")
+        app.model.rows().len() == RING_ENTRIES && last_text(&app.model).contains("000999")
     });
     assert!(first_text(&app.model).contains("000744"));
 
@@ -1000,7 +1001,11 @@ fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
     });
     assert_eq!(last_text(&app.model), "WARN live appended entry 001000");
 
-    let final_bytes_read = app.worker.as_ref().map(|w| w.status().bytes_read).unwrap_or(0);
+    let final_bytes_read = app
+        .worker
+        .as_ref()
+        .map(|w| w.status().bytes_read)
+        .unwrap_or(0);
     assert!(
         final_bytes_read < 256 * 1024,
         "total bytes read for multi-gigabyte operations must remain under 256 KiB: {final_bytes_read}"

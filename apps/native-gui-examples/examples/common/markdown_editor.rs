@@ -947,7 +947,11 @@ impl MarkPad {
         Ok(())
     }
 
-    pub fn request_open_dialog<B: Backend>(&mut self, ui: &mut Ui<B>, chooser: WidgetId) -> GuiResult<()> {
+    pub fn request_open_dialog<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        chooser: WidgetId,
+    ) -> GuiResult<()> {
         if self.doc.is_dirty() {
             let token = ui.show_confirm_dialog(
                 "Unsaved Changes",
@@ -960,7 +964,11 @@ impl MarkPad {
         Ok(())
     }
 
-    pub fn request_open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {
+    pub fn request_open_file<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        path: PathBuf,
+    ) -> GuiResult<()> {
         if self.doc.is_dirty() {
             let token = ui.show_confirm_dialog(
                 "Unsaved Changes",
@@ -1778,12 +1786,20 @@ impl MarkPad {
     }
 
     /// Dispatches a `UiEvent` into MarkPad, returning whether the application should continue.
-    pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+    pub fn handle_event<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        event: UiEvent,
+    ) -> GuiResult<AppFlow> {
         self.update(ui, event)
     }
 
     /// Dispatches a `UiEvent` into MarkPad (alias for `handle_event`).
-    pub fn process_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+    pub fn process_event<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        event: UiEvent,
+    ) -> GuiResult<AppFlow> {
         self.update(ui, event)
     }
 }
@@ -1833,7 +1849,8 @@ impl<B: Backend> App<B> for MarkPad {
         ui.attach(root, open_file_chooser)?;
         ui.hide(open_file_chooser)?;
 
-        let save_file_chooser = ui.create(WidgetKind::FileChooserDialog, Some("Save document as…"))?;
+        let save_file_chooser =
+            ui.create(WidgetKind::FileChooserDialog, Some("Save document as…"))?;
         ui.set_file_chooser_mode(save_file_chooser, FileChooserMode::SaveFile)?;
         ui.attach(root, save_file_chooser)?;
         ui.hide(save_file_chooser)?;
@@ -2629,7 +2646,10 @@ mod tests {
         assert!(!pipe_runs.is_empty());
         for run in pipe_runs {
             assert!(run.style.monospace, "table markers must be monospace");
-            assert_eq!(run.style.scale, None, "table markers must not be scaled down");
+            assert_eq!(
+                run.style.scale, None,
+                "table markers must not be scaled down"
+            );
         }
     }
 
@@ -2645,7 +2665,8 @@ mod tests {
         app.build(&mut ui).expect("build");
 
         // Type something so the document is dirty
-        app.handle_editor_text(&mut ui, "New unsaved content").expect("type");
+        app.handle_editor_text(&mut ui, "New unsaved content")
+            .expect("type");
         assert!(app.is_dirty());
         let widgets = app.widgets.expect("widgets");
         assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
@@ -2653,16 +2674,26 @@ mod tests {
 
         // Attempt Save: must NOT write Untitled.md to cwd, must prompt chooser
         app.save(&mut ui).expect("save prompt");
-        assert!(!cwd_untitled.exists(), "Save on untitled must not silently write Untitled.md in cwd (B-1458)");
-        assert!(app.is_dirty(), "Document must remain dirty while chooser is open");
+        assert!(
+            !cwd_untitled.exists(),
+            "Save on untitled must not silently write Untitled.md in cwd (B-1458)"
+        );
+        assert!(
+            app.is_dirty(),
+            "Document must remain dirty while chooser is open"
+        );
         assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
 
         // Cancel the chooser: document remains unsaved and dirty
-        app.process_event(&mut ui, UiEvent::SelectionChanged {
-            widget_id: widgets.save_file_chooser,
-            selected: None,
-            index: None,
-        }).expect("cancel");
+        app.process_event(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: widgets.save_file_chooser,
+                selected: None,
+                index: None,
+            },
+        )
+        .expect("cancel");
         assert!(!cwd_untitled.exists());
         assert!(app.is_dirty());
         assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
@@ -2671,20 +2702,30 @@ mod tests {
         // Provide a real path from the chooser
         let temp_dir = std::env::temp_dir().join(format!(
             "md_editor_test_{}",
-            SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         let _ = fs::create_dir_all(&temp_dir);
         let save_target = temp_dir.join("saved_document.md");
 
-        app.process_event(&mut ui, UiEvent::SelectionChanged {
-            widget_id: widgets.save_file_chooser,
-            selected: Some(save_target.to_string_lossy().into_owned()),
-            index: None,
-        }).expect("save as selection");
+        app.process_event(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: widgets.save_file_chooser,
+                selected: Some(save_target.to_string_lossy().into_owned()),
+                index: None,
+            },
+        )
+        .expect("save as selection");
 
         // File must exist on disk with the content
         assert!(save_target.exists());
-        assert_eq!(fs::read_to_string(&save_target).unwrap(), "New unsaved content");
+        assert_eq!(
+            fs::read_to_string(&save_target).unwrap(),
+            "New unsaved content"
+        );
 
         // Dirty marker must be cleared from document, window title, and status bar
         assert!(!app.is_dirty());
@@ -2703,7 +2744,10 @@ mod tests {
 
         let temp_dir = std::env::temp_dir().join(format!(
             "md_editor_test_{}",
-            SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         let _ = fs::create_dir_all(&temp_dir);
         let doc_path = temp_dir.join("existing.md");
@@ -2718,7 +2762,8 @@ mod tests {
         assert_eq!(ui.text(widgets.status_dirty).unwrap(), "Saved");
 
         // Type edits
-        app.handle_editor_text(&mut ui, "Initial and modified").expect("type");
+        app.handle_editor_text(&mut ui, "Initial and modified")
+            .expect("type");
         assert!(app.is_dirty());
         assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
         assert!(app.doc.title().starts_with("• "));
@@ -2729,7 +2774,10 @@ mod tests {
         assert!(!app.is_dirty());
         assert_eq!(ui.text(widgets.status_dirty).unwrap(), "Saved");
         assert!(!app.doc.title().starts_with("• "));
-        assert_eq!(fs::read_to_string(&doc_path).unwrap(), "Initial and modified");
+        assert_eq!(
+            fs::read_to_string(&doc_path).unwrap(),
+            "Initial and modified"
+        );
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
@@ -2743,24 +2791,47 @@ mod tests {
         app.build(&mut ui).expect("build");
 
         // Document dirty after typing
-        app.handle_editor_text(&mut ui, "Unsaved text").expect("type");
+        app.handle_editor_text(&mut ui, "Unsaved text")
+            .expect("type");
         assert!(app.is_dirty());
 
         // Requesting New while dirty must raise confirm dialog and preserve content
         app.request_new_document(&mut ui).expect("request new");
-        assert!(app.pending_new_token.is_some(), "pending_new_token must be set");
-        assert_eq!(app.text(), "Unsaved text", "content must remain intact before confirmation");
+        assert!(
+            app.pending_new_token.is_some(),
+            "pending_new_token must be set"
+        );
+        assert_eq!(
+            app.text(),
+            "Unsaved text",
+            "content must remain intact before confirmation"
+        );
 
         // Cancel confirm: content preserved, token cleared
         let token = app.pending_new_token.unwrap();
-        app.handle_event(&mut ui, UiEvent::DialogResponse { token, confirmed: false }).expect("handle dialog cancel");
+        app.handle_event(
+            &mut ui,
+            UiEvent::DialogResponse {
+                token,
+                confirmed: false,
+            },
+        )
+        .expect("handle dialog cancel");
         assert!(app.pending_new_token.is_none());
         assert_eq!(app.text(), "Unsaved text");
 
         // Confirm New: document is cleared
-        app.request_new_document(&mut ui).expect("request new again");
+        app.request_new_document(&mut ui)
+            .expect("request new again");
         let token = app.pending_new_token.unwrap();
-        app.handle_event(&mut ui, UiEvent::DialogResponse { token, confirmed: true }).expect("handle dialog confirm");
+        app.handle_event(
+            &mut ui,
+            UiEvent::DialogResponse {
+                token,
+                confirmed: true,
+            },
+        )
+        .expect("handle dialog confirm");
         assert_eq!(app.text(), "");
         assert!(!app.is_dirty());
     }

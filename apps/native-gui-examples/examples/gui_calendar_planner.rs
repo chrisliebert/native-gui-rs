@@ -346,7 +346,9 @@ impl<B: Backend> App<B> for PlannerApp {
                 if title.trim().is_empty() {
                     self.planner.message = "Enter an appointment title".to_owned();
                 } else {
-                    let outcome = self.planner.upsert_timed(title.trim(), notes.trim(), time.trim());
+                    let outcome =
+                        self.planner
+                            .upsert_timed(title.trim(), notes.trim(), time.trim());
                     if let Err(error) = outcome {
                         self.planner.message = error.to_string();
                     } else {
@@ -390,7 +392,9 @@ impl<B: Backend> App<B> for PlannerApp {
                     if title.trim().is_empty() {
                         self.planner.message = "Enter an appointment title".to_owned();
                     } else {
-                        let outcome = self.planner.upsert_timed(title.trim(), notes.trim(), time.trim());
+                        let outcome =
+                            self.planner
+                                .upsert_timed(title.trim(), notes.trim(), time.trim());
                         if let Err(error) = outcome {
                             self.planner.message = error.to_string();
                         } else {
@@ -605,9 +609,15 @@ mod polish_tests {
         assert_eq!(ui.widget(ids.time).unwrap().position, Some((20, 100)));
 
         assert_eq!(ui.widget(ids.import_ics).unwrap().size, Some((160, 28)));
-        assert_eq!(ui.widget(ids.import_ics).unwrap().position, Some((200, 100)));
+        assert_eq!(
+            ui.widget(ids.import_ics).unwrap().position,
+            Some((200, 100))
+        );
 
         assert_eq!(ui.widget(ids.export_ics).unwrap().size, Some((160, 28)));
-        assert_eq!(ui.widget(ids.export_ics).unwrap().position, Some((380, 100)));
+        assert_eq!(
+            ui.widget(ids.export_ics).unwrap().position,
+            Some((380, 100))
+        );
     }
 }

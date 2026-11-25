@@ -16,7 +16,7 @@ use example_browser_app::ExampleBrowser;
 use example_browser_core::Category;
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{TaskId, TaskEvent, Ui, UiEvent};
+use native_gui::{TaskEvent, TaskId, Ui, UiEvent};
 use std::path::PathBuf;
 
 #[test]
@@ -55,7 +55,11 @@ fn detail_card_rows_are_not_compressed() {
     assert!(height(ids.about) >= 80, "about {}", height(ids.about));
     assert!(width(ids.copy) >= 170, "Copy command {}", width(ids.copy));
     assert!(width(ids.badge) >= 190, "badge {}", width(ids.badge));
-    assert!(height(ids.subtitle) >= 26, "subtitle {}", height(ids.subtitle));
+    assert!(
+        height(ids.subtitle) >= 26,
+        "subtitle {}",
+        height(ids.subtitle)
+    );
     assert!(
         ui.widget(ids.subtitle)
             .and_then(|s| s.text.clone())
@@ -155,7 +159,11 @@ fn search_enter_and_launch_guard_lifecycle() {
             index: Some(0),
         },
     );
-    assert_eq!(browser.launched.len(), 1, "cannot duplicate-launch running example");
+    assert_eq!(
+        browser.launched.len(),
+        1,
+        "cannot duplicate-launch running example"
+    );
 
     // Click on launch button while running does nothing
     let _ = browser.update(
@@ -164,14 +172,16 @@ fn search_enter_and_launch_guard_lifecycle() {
             widget_id: ids.launch,
         },
     );
-    assert_eq!(browser.launched.len(), 1, "cannot duplicate-launch running example via button");
+    assert_eq!(
+        browser.launched.len(),
+        1,
+        "cannot duplicate-launch running example via button"
+    );
 
     // Task finished re-enables launch
     let _ = browser.update(
         &mut ui,
-        UiEvent::Task(TaskEvent::Finished {
-            task: TaskId(101),
-        }),
+        UiEvent::Task(TaskEvent::Finished { task: TaskId(101) }),
     );
     assert!(browser.can_launch());
     assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(true));
@@ -381,10 +391,7 @@ fn interactive_launch_and_multi_task_lifecycle() {
     assert!(!browser.can_launch());
 
     // Task 1 finishes cleanly
-    let _ = browser.update(
-        &mut ui,
-        UiEvent::Task(TaskEvent::Finished { task: task1 }),
-    );
+    let _ = browser.update(&mut ui, UiEvent::Task(TaskEvent::Finished { task: task1 }));
     assert_eq!(browser.running.len(), 1);
     let status_text = ui
         .widget(ids.status)
@@ -508,7 +515,10 @@ fn example_browser_win32_runtime_e2e_interactive_lifecycle() {
             },
         )
         .expect("submit search");
-    assert!(browser.launched.is_empty(), "Enter in search must not launch on Win32");
+    assert!(
+        browser.launched.is_empty(),
+        "Enter in search must not launch on Win32"
+    );
     assert_eq!(ui.focused(), Some(ids.list));
 
     browser
@@ -529,10 +539,7 @@ fn example_browser_win32_runtime_e2e_interactive_lifecycle() {
     assert!(!browser.can_launch());
 
     browser
-        .update(
-            &mut ui,
-            UiEvent::Task(TaskEvent::Finished { task: token }),
-        )
+        .update(&mut ui, UiEvent::Task(TaskEvent::Finished { task: token }))
         .expect("finish task");
     assert!(browser.can_launch());
 }
@@ -589,7 +596,10 @@ fn example_browser_cocoa_runtime_e2e_interactive_lifecycle() {
             },
         )
         .expect("submit search");
-    assert!(browser.launched.is_empty(), "Enter in search must not launch on Cocoa");
+    assert!(
+        browser.launched.is_empty(),
+        "Enter in search must not launch on Cocoa"
+    );
     assert_eq!(ui.focused(), Some(ids.list));
 }
 

@@ -249,9 +249,11 @@ fn is_same_file_entry(from: &Path, to: &Path) -> bool {
             let mut info1 = ByHandleFileInformation::default();
             let mut info2 = ByHandleFileInformation::default();
             // SAFETY: Borrowed raw handle from open `f1`; pointer to valid stack-allocated ByHandleFileInformation.
-            let s1 = unsafe { GetFileInformationByHandle(f1.as_raw_handle() as *mut _, &mut info1) };
+            let s1 =
+                unsafe { GetFileInformationByHandle(f1.as_raw_handle() as *mut _, &mut info1) };
             // SAFETY: Borrowed raw handle from open `f2`; pointer to valid stack-allocated ByHandleFileInformation.
-            let s2 = unsafe { GetFileInformationByHandle(f2.as_raw_handle() as *mut _, &mut info2) };
+            let s2 =
+                unsafe { GetFileInformationByHandle(f2.as_raw_handle() as *mut _, &mut info2) };
             if s1 != 0 && s2 != 0 {
                 return info1.dw_volume_serial_number == info2.dw_volume_serial_number
                     && info1.n_file_index_high == info2.n_file_index_high
@@ -344,10 +346,8 @@ fn rename_no_replace(from: &Path, to: &Path) -> Result<(), FsError> {
             ) -> std::os::raw::c_int;
         }
 
-        let c_src = CString::new(from.as_os_str().as_bytes())
-            .map_err(|_| FsError::InvalidName)?;
-        let c_dst = CString::new(to.as_os_str().as_bytes())
-            .map_err(|_| FsError::InvalidName)?;
+        let c_src = CString::new(from.as_os_str().as_bytes()).map_err(|_| FsError::InvalidName)?;
+        let c_dst = CString::new(to.as_os_str().as_bytes()).map_err(|_| FsError::InvalidName)?;
 
         // SAFETY: `c_src` and `c_dst` are valid null-terminated C strings; `AT_FDCWD` is the standard Linux constant.
         let ret = unsafe {
@@ -396,10 +396,8 @@ fn rename_no_replace(from: &Path, to: &Path) -> Result<(), FsError> {
             ) -> std::os::raw::c_int;
         }
 
-        let c_src = CString::new(from.as_os_str().as_bytes())
-            .map_err(|_| FsError::InvalidName)?;
-        let c_dst = CString::new(to.as_os_str().as_bytes())
-            .map_err(|_| FsError::InvalidName)?;
+        let c_src = CString::new(from.as_os_str().as_bytes()).map_err(|_| FsError::InvalidName)?;
+        let c_dst = CString::new(to.as_os_str().as_bytes()).map_err(|_| FsError::InvalidName)?;
 
         // SAFETY: `c_src` and `c_dst` are valid null-terminated C strings; `AT_FDCWD` is the standard macOS constant.
         let ret = unsafe {
@@ -2478,8 +2476,14 @@ mod tests {
         model.select(vec![index_of(&model, "notes.txt")]);
         let err = model.rename_selected("budget.csv").unwrap_err();
         assert!(matches!(err, FsError::AlreadyExists));
-        assert!(model.entries().iter().any(|entry| entry.name == "notes.txt"));
-        assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "notes.txt"));
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "budget.csv"));
     }
 
     #[test]
@@ -2491,12 +2495,21 @@ mod tests {
         let notes = PathBuf::from("/home/test/Documents/notes.txt");
         let err = model.rename_path(&notes, "budget.csv").unwrap_err();
         assert!(matches!(err, FsError::AlreadyExists));
-        assert!(model.entries().iter().any(|entry| entry.name == "notes.txt"));
-        assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "notes.txt"));
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "budget.csv"));
 
         // Renaming to exact same name is a no-op that succeeds
         model.rename_path(&notes, "notes.txt").unwrap();
-        assert!(model.entries().iter().any(|entry| entry.name == "notes.txt"));
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "notes.txt"));
     }
 
     /// B-1451: `RealFs::rename` and `rename_path` refuse to overwrite an existing

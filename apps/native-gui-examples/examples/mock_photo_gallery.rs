@@ -563,10 +563,8 @@ fn main() {
             "/drop/second".into(),
         ];
         let mixed = dnd::classify_drop(&paths, fake_dir);
-        let images_only = dnd::classify_drop(
-            &["/x/a.png".into(), "/x/sub/b.webp".into()],
-            fake_dir,
-        );
+        let images_only =
+            dnd::classify_drop(&["/x/a.png".into(), "/x/sub/b.webp".into()], fake_dir);
         let unsupported = dnd::classify_drop(&["/x/a.doc".into()], fake_dir);
         let classified = mixed.folders
             == vec![PathBuf::from("/drop/folder"), PathBuf::from("/drop/second")]
@@ -578,7 +576,10 @@ fn main() {
             && dnd::plan_drop(&unsupported, None, None) == DropPlan::Nothing
             && dnd::drop_notice(&unsupported, &DropPlan::Nothing, None)
                 .is_some_and(|n| n.contains("unsupported"));
-        results.push(("dropped paths classify as folders, images, unsupported", classified));
+        results.push((
+            "dropped paths classify as folders, images, unsupported",
+            classified,
+        ));
 
         let folder_wins = dnd::plan_drop(&mixed, Some(Path::new("/lib")), None)
             == DropPlan::Open {
@@ -606,14 +607,13 @@ fn main() {
         let _ = std::fs::remove_dir_all(&base);
         let lib = base.join("lib");
         let outside = base.join("outside");
-        let ok_dirs = std::fs::create_dir_all(&lib).is_ok() && std::fs::create_dir_all(&outside).is_ok();
+        let ok_dirs =
+            std::fs::create_dir_all(&lib).is_ok() && std::fs::create_dir_all(&outside).is_ok();
         let _ = std::fs::write(lib.join("cat.png"), b"original");
         let _ = std::fs::write(outside.join("cat.png"), b"dropped");
         let _ = std::fs::write(outside.join("dog.jpg"), b"dog");
-        let report = dnd::copy_images_into(
-            &lib,
-            &[outside.join("cat.png"), outside.join("dog.jpg")],
-        );
+        let report =
+            dnd::copy_images_into(&lib, &[outside.join("cat.png"), outside.join("dog.jpg")]);
         let no_overwrite = ok_dirs
             && std::fs::read(lib.join("cat.png")).ok().as_deref() == Some(&b"original"[..])
             && std::fs::read(lib.join("cat (2).png")).ok().as_deref() == Some(&b"dropped"[..])
@@ -641,14 +641,25 @@ fn main() {
         let mut drop_state = ShellState::new(6);
         let opened = match dnd::plan_drop(&drop, drop_state.root.as_deref(), None) {
             DropPlan::Open { folder, .. } => {
-                drop_state.apply(&photo_gallery::state::NoRatings, ShellCommand::OpenFolder(folder)).scan
+                drop_state
+                    .apply(
+                        &photo_gallery::state::NoRatings,
+                        ShellCommand::OpenFolder(folder),
+                    )
+                    .scan
                     == Some(lib.clone())
             }
             _ => false,
         };
         let _ = std::fs::remove_dir_all(&base);
-        results.push(("copy into the open folder renames instead of overwriting", no_overwrite));
-        results.push(("a directory dropped on the mock window opens it", target_ok && opened));
+        results.push((
+            "copy into the open folder renames instead of overwriting",
+            no_overwrite,
+        ));
+        results.push((
+            "a directory dropped on the mock window opens it",
+            target_ok && opened,
+        ));
     }
 
     // 17. B-1473: 9 photos with corrupt/zero-byte files; status counts agree,

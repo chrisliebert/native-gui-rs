@@ -130,8 +130,7 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.set_container_padding(container, 12)
         .expect("container padding");
-    ui.set_container_gap(container, 8)
-        .expect("container gap");
+    ui.set_container_gap(container, 8).expect("container gap");
 
     ui.set_layout_root(window).expect("layout root");
     ui.set_size(window, 560, 340).expect("set window size");

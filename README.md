@@ -91,34 +91,49 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 Build a native desktop application in just a few lines of clean, idiomatic Rust:
 
-```rust
-use native_gui::{Ui, WidgetKind, UiEvent};
+```rust,no_run
+use native_gui::prelude::*;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 1. Initialize the native backend for the active operating system
-    let backend = native_gui::default_backend("My Native App")?;
-    let mut ui = Ui::new(backend);
+#[derive(Default)]
+struct HelloApp {
+    clicks: u32,
+    label: Option<WidgetId>,
+    button: Option<WidgetId>,
+}
 
-    // 2. Create native controls (Window, Container, Button)
-    let window = ui.create(WidgetKind::Window, Some("Hello Native GUI"))?;
-    let container = ui.create(WidgetKind::Container, None)?;
-    let button = ui.create(WidgetKind::Button, Some("Click Me!"))?;
+impl<B: Backend> App<B> for HelloApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let window = ui.create(WidgetKind::Window, Some("Hello Native GUI"))?;
+        let container = ui.create(WidgetKind::Container, None)?;
+        let label = ui.create(WidgetKind::Label, Some("Clicks: 0"))?;
+        let button = ui.create(WidgetKind::Button, Some("Click Me!"))?;
 
-    // 3. Assemble hierarchy and show
-    ui.attach(window, container)?;
-    ui.attach(container, button)?;
-    ui.set_container_padding(container, 16)?;
-    ui.show(window)?;
+        ui.set_container_direction(container, ContainerDirection::Vertical)?;
+        ui.set_container_padding(container, 16)?;
+        ui.set_container_gap(container, 8)?;
+        ui.attach(window, container)?;
+        ui.attach(container, label)?;
+        ui.attach(container, button)?;
+        self.label = Some(label);
+        self.button = Some(button);
+        Ok(window)
+    }
 
-    // 4. Native event loop with typed events
-    ui.run_until_closed(|event| {
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         if let UiEvent::Clicked { widget_id } = event {
-            if widget_id == button {
-                println!("Native button clicked!");
+            if Some(widget_id) == self.button {
+                self.clicks += 1;
+                if let Some(label) = self.label {
+                    ui.set_text(label, &format!("Clicks: {}", self.clicks))?;
+                }
             }
         }
-    })?;
-    Ok(())
+        Ok(AppFlow::Continue)
+    }
+}
+
+fn main() -> GuiResult<()> {
+    app::run("My Native App", HelloApp::default())
 }
 ```
 
@@ -127,21 +142,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Test complete UI flows, button clicks, and state transitions headlessly in CI with millisecond runtimes:
 
 ```rust
-#[test]
-fn test_ui_flow_headlessly() {
-    use native_gui::{Ui, WidgetKind, UiEvent};
-    use native_gui::backend::mock::MockBackend;
+use native_gui::backend::mock::MockBackend;
+use native_gui::prelude::*;
 
-    // Use MockBackend — zero display server, zero GPU, runs anywhere!
-    let mut ui = Ui::new(MockBackend::new());
-    let btn = ui.create(WidgetKind::Button, Some("Submit")).unwrap();
+// Use MockBackend — zero display server, zero GPU, runs anywhere!
+let mut ui = Ui::new(MockBackend::default());
+let btn = ui.create(WidgetKind::Button, Some("Submit"))?;
 
-    // Verify initial state
-    assert_eq!(ui.widget_text(btn).unwrap(), "Submit");
+// Verify initial state
+assert_eq!(ui.text(btn)?, "Submit");
 
-    // Simulate native click and assert state
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: btn });
-}
+// Simulate native click and verify dispatched event
+ui.backend_mut().push_event(UiEvent::Clicked { widget_id: btn });
+let mut clicked = false;
+ui.dispatch_events(|event| {
+    if event == (UiEvent::Clicked { widget_id: btn }) {
+        clicked = true;
+    }
+})?;
+assert!(clicked);
+# Ok::<(), native_gui::GuiError>(())
 ```
 
 ### Add to Your Project
@@ -194,16 +214,16 @@ You can run the WYSIWYG builder directly from the repo, or install it globally t
 Install globally:
 ```bash
 # macOS:
-cargo install --path . --bin gui_builder_app --features cocoa-backend
+cargo install --path apps/native-gui-builder --features cocoa-backend
 # Linux:
-cargo install --path . --bin gui_builder_app --features gtk-backend
+cargo install --path apps/native-gui-builder --features gtk-backend
 # Windows:
-cargo install --path . --bin gui_builder_app --features windows-backend
+cargo install --path apps/native-gui-builder --features windows-backend
 ```
 
 Run from source:
 ```bash
-cargo run --features <cocoa-backend|gtk-backend|windows-backend> --bin gui_builder_app
+cargo run -p native-gui-builder --features <cocoa-backend|gtk-backend|windows-backend> --bin native-gui-builder
 ```
 
 The designer's **File > Export Rust source** and **Export runnable project** actions validate the current design, preview destination files and capability diagnostics, and refuse collisions. Generated projects use an explicit local checkout dependency, build/run on Mock by default, and never execute commands as part of export. See the [designer export guide](docs/guides/designer-export.md) for native backend selection and details.
@@ -256,7 +276,12 @@ flowchart LR
    - Zero macro boilerplate: no complex code generation or hidden runtimes.
 
    ```rust
+   use native_gui::backend::mock::MockBackend;
    use native_gui::state::Signal;
+   use native_gui::{Ui, WidgetKind};
+
+   let mut ui = Ui::new(MockBackend::default());
+   let counter_label = ui.create(WidgetKind::Label, Some("Count: 0"))?;
 
    // 1. Define a reactive signal
    let counter = Signal::new(0i32);
@@ -267,8 +292,9 @@ flowchart LR
        let _ = proxy.set_text(counter_label, format!("Count: {}", count));
    });
 
-   // 3. Mutating the signal automatically triggers subscriber updates
+   // 3. Mutating the signal queues the UI update cleanly
    counter.set(42);
+   # Ok::<(), native_gui::GuiError>(())
    ```
 
 3. **Thread-Safe Background Workers (`UiProxy`)**:
@@ -416,7 +442,7 @@ flowchart TB
 ## Native Controls & Capabilities
 
 - **Deterministic headless Mock backend:** Built-in headless backend enabling 100% deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
-- Shared widget model (33 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
+- Shared widget model (34 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `MultiSelect`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
@@ -469,13 +495,20 @@ Native GUI delegates file picking, alerts, color selection, and font choices to 
 Portable toolbar strip with art-provider tool icons, toggle/radio states, dropdowns, and native integration (Win32 `TOOLBARCLASSNAME`, GTK4 `Box`, Cocoa `NSToolbar`):
 
 ```rust
+use native_gui::artprov::IconRole;
+use native_gui::backend::mock::MockBackend;
+use native_gui::toolbar::{ToolId, ToolSpec, ToolbarItem};
+use native_gui::{Ui, WidgetKind};
+
+let mut ui = Ui::new(MockBackend::default());
 let toolbar = ui.create(WidgetKind::Toolbar, Some("Main"))?;
 ui.set_toolbar_items(toolbar, vec![
-    ToolbarItem::Tool(ToolSpec::new(1, "New").with_icon(IconRole::DocumentNew)),
-    ToolbarItem::Tool(ToolSpec::new(2, "Open").with_icon(IconRole::FolderOpen)),
+    ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New").with_icon(IconRole::New)),
+    ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Open").with_icon(IconRole::Open)),
     ToolbarItem::Separator,
-    ToolbarItem::Tool(ToolSpec::new(3, "Cut").with_icon(IconRole::EditCut)),
+    ToolbarItem::Tool(ToolSpec::new(ToolId(3), "Save").with_icon(IconRole::Save)),
 ])?;
+# Ok::<(), native_gui::GuiError>(())
 ```
 
 - **Events:** `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext`.
@@ -725,7 +758,7 @@ The Web and TUI lanes write to their own roots and are serialized with desktop c
 | `gui_widget_vulkan_canvas` | Vulkan host canvas and renderer integration | GTK, Win32 (`vulkan-demo` for animated cube) |
 | `gui_widget_metal_canvas` | Apple Metal host canvas and cube renderer integration | Cocoa (+ Mock twin) |
 | `gui_gpu_paint` | Interactive hardware-accelerated 3D GPU viewport (Metal on macOS, Vulkan on Win32/GTK) | Cocoa, GTK, Win32 |
-| `gui_builder_app` (`--bin`) | Visual GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32, Cocoa |
+| `native-gui-builder` (`-p native-gui-builder`) | Visual GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32, Cocoa |
 | `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32, Cocoa (+ Mock twin) |
 | `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32, Cocoa (+ Mock twin) |
 | `gui_markdown_editor` | Live-rendered Markdown editor (RichText, styles, image paste, drag & drop) | GTK, Win32, Cocoa (+ Mock twin) |

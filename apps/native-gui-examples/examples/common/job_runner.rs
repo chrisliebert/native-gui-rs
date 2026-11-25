@@ -480,7 +480,11 @@ impl Job {
         } else {
             format!("{} {}", self.command, self.args.join(" "))
         };
-        let tag = if self.is_simulated { " [simulated]" } else { "" };
+        let tag = if self.is_simulated {
+            " [simulated]"
+        } else {
+            ""
+        };
         let name_col = format!("{}{}", self.name, tag);
         format!(
             "#{:<2} {:<26} {:<10} {:>5}  {}",
@@ -981,9 +985,9 @@ impl JobRunner {
             let id = job.id;
             job.status = JobStatus::Running;
             job.start_time = Some(Instant::now());
-            let use_simulated = job
-                .simulation_override
-                .unwrap_or(job.is_simulated || self.use_simulated || self.simulated_scripts.contains_key(&id));
+            let use_simulated = job.simulation_override.unwrap_or(
+                job.is_simulated || self.use_simulated || self.simulated_scripts.contains_key(&id),
+            );
 
             let cancel_flag = Arc::new(AtomicBool::new(false));
             let token_opt = proxy.as_ref().map(|p| (p.clone(), p.start_task()));
@@ -1678,7 +1682,12 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
 
     if let Some(job) = runner.selected_job() {
         let sim_badge = if job.is_simulated { " [simulated]" } else { "" };
-        let header = format!("Log: #{}{sim_badge} {} {}", job.id.0, job.name, job.status.pill());
+        let header = format!(
+            "Log: #{}{sim_badge} {} {}",
+            job.id.0,
+            job.name,
+            job.status.pill()
+        );
         ui.set_text(ids.log_header_label, &header)?;
         let mode_desc = if job.is_simulated {
             " | Mode: Demo"

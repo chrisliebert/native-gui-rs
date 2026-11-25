@@ -6,13 +6,12 @@ where the shared layout engine meets each platform's pixel space. The book forma
 both in full; this page is the repository-side digest — the rule plus the code anchor,
 so a change can be checked in one screen. The canonical text stays with the chapters:
 
-- [Chapter 17 — The Backend Contract](../../book/part-3-backends/ch-17-backend-contract.md)
+- *The Native Contract*, Chapter 17 — The Backend Contract (`../the-native-contract`)
   owns the operational semantics: structural invariants, method pre-conditions, and
   post-conditions for the `Backend` trait.
-- [Chapter 8 — State, Lifecycle, and Layout](../../book/part-2-building-applications/ch-08-state-lifecycle-layout.md)
+- *The Native Contract*, Chapter 8 — State, Lifecycle, and Layout (`../the-native-contract`)
   owns the layout lifecycle and the coordinate-space rules.
-- [Chapter 19 — Win32: Real Controls on Windows](../../book/part-3-backends/ch-19-win32-backend.md)
-  and [Chapter 20 — GTK4: Real Controls on Linux](../../book/part-3-backends/ch-20-gtk-backend.md)
+- *The Native Contract*, Chapter 19 — Win32: Real Controls on Windows and Chapter 20 — GTK4: Real Controls on Linux (`../the-native-contract`)
   show how a lane implements both in practice.
 
 This digest was added for BOOK-012 (B-512); if a rule here ever disagrees with a
@@ -96,13 +95,13 @@ visual lanes.
 
 These sit beside the two above; each has one canonical home in the book.
 
-- **Closed-world soundness** — the 30-variant `WidgetKind` set keeps the Mock oracle
-  exhaustive. [Chapter 5](../../book/part-1-foundations/ch-05-widget-model.md);
+- **Closed-world soundness** — the closed `WidgetKind` set (34 variants in `ALL_KINDS`) keeps the Mock oracle
+  exhaustive. Chapter 5 of *The Native Contract* (`../the-native-contract`);
   contributor rules in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - **Re-entrancy isolation** — handlers never run inside native signal dispatch.
-  [Chapter 4](../../book/part-1-foundations/ch-04-architecture.md).
+  Chapter 4 of *The Native Contract* (`../the-native-contract`).
 - **Accessibility graph homomorphism** — the semantic tree stays homomorphic to the
-  layout tree across re-parenting. [Chapter 17](../../book/part-3-backends/ch-17-backend-contract.md);
+  layout tree across re-parenting. Chapter 17 of *The Native Contract* (`../the-native-contract`);
   property tests tracked as ACCESS-005 (B-514).
 - **Monotonic identifiers and a single-parent forest** — `WidgetId`s are never
   recycled and every widget has at most one parent. `crates/native-gui-core/src/ui.rs` module docs;

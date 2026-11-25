@@ -1212,7 +1212,10 @@ mod tests_b708 {
         .unwrap();
 
         // Header-only must report 0 records (B-1459)
-        let status = ui.widget(ids.status).and_then(|s| s.text.clone()).unwrap_or_default();
+        let status = ui
+            .widget(ids.status)
+            .and_then(|s| s.text.clone())
+            .unwrap_or_default();
         assert_eq!(status, "Indexed 0 records · ready");
 
         // 2. Multi-row file: editing a cell enables the Undo button (B-1459)

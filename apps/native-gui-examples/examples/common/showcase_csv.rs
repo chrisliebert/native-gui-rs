@@ -300,8 +300,12 @@ mod tests {
                 ui.is_visible(id),
                 "top control '{name}' must remain visible during open-preview"
             );
-            let spec = ui.widget(id).unwrap_or_else(|| panic!("widget '{name}' must exist"));
-            let (w, h) = spec.size.unwrap_or_else(|| panic!("widget '{name}' must have size"));
+            let spec = ui
+                .widget(id)
+                .unwrap_or_else(|| panic!("widget '{name}' must exist"));
+            let (w, h) = spec
+                .size
+                .unwrap_or_else(|| panic!("widget '{name}' must have size"));
             assert!(
                 w >= 100 && h >= 24,
                 "top control '{name}' size ({w}, {h}) must remain properly laid out during open-preview"
@@ -326,7 +330,10 @@ mod tests {
         ui.compute_layout_if_dirty();
 
         let ids = ids(&app);
-        let confirm_status = ui.widget(ids.status).and_then(|s| s.text.clone()).unwrap_or_default();
+        let confirm_status = ui
+            .widget(ids.status)
+            .and_then(|s| s.text.clone())
+            .unwrap_or_default();
         assert!(
             confirm_status.contains("Indexed"),
             "confirm-import must report indexed records in footer: {confirm_status}"
@@ -339,12 +346,20 @@ mod tests {
         // Grid on confirm-import (page 1) must have header in row 0 and D-2401 in row 1
         let grid_widget = ui.widget(ids.grid).expect("grid widget");
         assert_eq!(
-            grid_widget.data_grid_rows.first().and_then(|r| r.first()).map(String::as_str),
+            grid_widget
+                .data_grid_rows
+                .first()
+                .and_then(|r| r.first())
+                .map(String::as_str),
             Some("deal_id"),
             "page 1 row 0 must be column header deal_id"
         );
         assert_eq!(
-            grid_widget.data_grid_rows.get(1).and_then(|r| r.first()).map(String::as_str),
+            grid_widget
+                .data_grid_rows
+                .get(1)
+                .and_then(|r| r.first())
+                .map(String::as_str),
             Some("D-2401"),
             "page 1 row 1 must be first data record D-2401"
         );
@@ -358,7 +373,10 @@ mod tests {
         .expect("replay next-page inputs");
         ui.compute_layout_if_dirty();
 
-        let next_status = ui.widget(ids.status).and_then(|s| s.text.clone()).unwrap_or_default();
+        let next_status = ui
+            .widget(ids.status)
+            .and_then(|s| s.text.clone())
+            .unwrap_or_default();
         assert!(
             next_status.contains("Indexed 32 records"),
             "next-page must accurately report 32 indexed records: {next_status}"
@@ -371,22 +389,38 @@ mod tests {
         // Grid on next-page (page 2+) MUST retain column header in row 0 and D-2416 in row 1
         let grid_widget = ui.widget(ids.grid).expect("grid widget");
         assert_eq!(
-            grid_widget.data_grid_rows.first().and_then(|r| r.first()).map(String::as_str),
+            grid_widget
+                .data_grid_rows
+                .first()
+                .and_then(|r| r.first())
+                .map(String::as_str),
             Some("deal_id"),
             "next-page row 0 must retain column header deal_id (B-1366)"
         );
         assert_eq!(
-            grid_widget.data_grid_rows.first().and_then(|r| r.get(1)).map(String::as_str),
+            grid_widget
+                .data_grid_rows
+                .first()
+                .and_then(|r| r.get(1))
+                .map(String::as_str),
             Some("company"),
             "next-page row 0 column 1 must retain company header (B-1366)"
         );
         assert_eq!(
-            grid_widget.data_grid_rows.get(1).and_then(|r| r.first()).map(String::as_str),
+            grid_widget
+                .data_grid_rows
+                .get(1)
+                .and_then(|r| r.first())
+                .map(String::as_str),
             Some("D-2416"),
             "next-page row 1 must be record D-2416 below column headers (B-1366)"
         );
         assert_eq!(
-            grid_widget.data_grid_rows.get(1).and_then(|r| r.get(1)).map(String::as_str),
+            grid_widget
+                .data_grid_rows
+                .get(1)
+                .and_then(|r| r.get(1))
+                .map(String::as_str),
             Some("Cyberdyne Systems"),
             "next-page row 1 column 1 must be Cyberdyne Systems below column headers (B-1366)"
         );

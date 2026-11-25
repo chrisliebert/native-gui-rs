@@ -1,6 +1,7 @@
 # Custom Composite Widget Authoring Recipe
 
-> Canonical Reference: [Chapter 8 — Layout, State, and Lifecycle](../../book/part-2-building-applications/ch-08-state-lifecycle-layout.md) · [Chapter 14 — Canvas, Surfaces, and Custom Painting](../../book/part-2-building-applications/ch-14-canvas-and-painting.md)  
+> Canonical Reference: *The Native Contract*, Chapter 8 (Layout, State, and Lifecycle) & Chapter 14 (Canvas, Surfaces, and Custom Painting) (`../the-native-contract`)
+>
 > Architectural Contract: [Widget Expansion Roadmap](../roadmaps/widget-expansion-roadmap.md) · [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
 > Tracking Item: `B-624`
 

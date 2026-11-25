@@ -26,13 +26,8 @@ pub const MAX_ENTRIES: usize = 4096;
 pub const APPLY_GATE: &str =
     "Create a conflict-free preview, then confirm Apply. No files changed yet.";
 
-pub const KNOWN_DOUBLE_EXTENSIONS: &[&str] = &[
-    ".tar.gz",
-    ".tar.bz2",
-    ".tar.xz",
-    ".tar.zst",
-    ".tar.z",
-];
+pub const KNOWN_DOUBLE_EXTENSIONS: &[&str] =
+    &[".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tar.z"];
 
 /// Splits a filename into stem and extension:
 /// - Known compound extensions (such as `.tar.gz`) are treated as a single extension if preceded by a stem.

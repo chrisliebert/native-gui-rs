@@ -87,7 +87,10 @@ mod tests {
         // Find the container, label, and quit button from created widgets
         let root = (1..=4)
             .map(WidgetId)
-            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Container))
+            .find(|&id| {
+                ui.widget(id)
+                    .map_or(false, |s| s.kind == WidgetKind::Container)
+            })
             .expect("container should exist");
         let label = (1..=4)
             .map(WidgetId)
@@ -95,13 +98,19 @@ mod tests {
             .expect("label should exist");
         let quit = (1..=4)
             .map(WidgetId)
-            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Button))
+            .find(|&id| {
+                ui.widget(id)
+                    .map_or(false, |s| s.kind == WidgetKind::Button)
+            })
             .expect("quit button should exist");
 
         // Root container is attached to Window
         let root_spec = ui.widget(root).expect("root container spec");
         assert_eq!(root_spec.parent, Some(window));
-        assert_eq!(root_spec.container_direction, Some(ContainerDirection::Vertical));
+        assert_eq!(
+            root_spec.container_direction,
+            Some(ContainerDirection::Vertical)
+        );
         assert_eq!(root_spec.container_gap, Some(8));
         assert_eq!(root_spec.container_padding, Some(12));
 
@@ -123,11 +132,16 @@ mod tests {
 
         let quit = (1..=4)
             .map(WidgetId)
-            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Button))
+            .find(|&id| {
+                ui.widget(id)
+                    .map_or(false, |s| s.kind == WidgetKind::Button)
+            })
             .expect("quit button");
 
         let click_event = UiEvent::Clicked { widget_id: quit };
-        let flow = hello.update(&mut ui, click_event).expect("update should succeed");
+        let flow = hello
+            .update(&mut ui, click_event)
+            .expect("update should succeed");
         assert_eq!(flow, AppFlow::Exit);
     }
 }

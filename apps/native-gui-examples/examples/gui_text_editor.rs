@@ -1521,23 +1521,38 @@ mod tests {
             Some("Ctrl+N")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&mi_open).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&mi_open)
+                .map(String::as_str),
             Some("Ctrl+O")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&mi_save).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&mi_save)
+                .map(String::as_str),
             Some("Ctrl+S")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&mi_save_as).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&mi_save_as)
+                .map(String::as_str),
             Some("Ctrl+Shift+S")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&mi_find).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&mi_find)
+                .map(String::as_str),
             Some("Ctrl+F")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&mi_goto).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&mi_goto)
+                .map(String::as_str),
             Some("Ctrl+G")
         );
     }

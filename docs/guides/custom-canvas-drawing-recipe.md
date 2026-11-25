@@ -1,6 +1,7 @@
 # Custom Canvas Drawing and Animation Recipe
 
-> Canonical Reference: [Chapter 14 — Canvas, Surfaces, and Custom Painting](../../book/part-2-building-applications/ch-14-canvas-and-painting.md)  
+> Canonical Reference: *The Native Contract*, Chapter 14 — Canvas, Surfaces, and Custom Painting (`../the-native-contract`)
+>
 > Architectural Contract: [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
 > Decision Specifications: [DRAW-004 Retained Display-List Core](../decisions/draw-004-canvas-recorder-core.md) · [DRAW-009 Canvas Damage Scheduling](../decisions/draw-009-canvas-damage-scheduling.md)  
 > Tracking Item: `B-614`

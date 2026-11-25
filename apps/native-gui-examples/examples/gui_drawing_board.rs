@@ -397,11 +397,7 @@ fn perform_save_as<B: Backend>(
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn sync_canvas_dimensions<B: Backend>(
-    ui: &mut Ui<B>,
-    canvas: WidgetId,
-    doc: &PaintDocument,
-) {
+fn sync_canvas_dimensions<B: Backend>(ui: &mut Ui<B>, canvas: WidgetId, doc: &PaintDocument) {
     let (w, h) = (doc.width() as i32, doc.height() as i32);
     let _ = ui.set_size(canvas, w, h);
     let _ = ui.set_min_size(canvas, w, h);
@@ -780,13 +776,12 @@ fn native_main() {
     let current_swatch = ui
         .create(WidgetKind::Button, Some(""))
         .expect("current color swatch");
-    ui.set_size(current_swatch, 28, 28).expect("current swatch size");
-    ui.set_min_size(current_swatch, 28, 28).expect("current swatch min");
+    ui.set_size(current_swatch, 28, 28)
+        .expect("current swatch size");
+    ui.set_min_size(current_swatch, 28, 28)
+        .expect("current swatch min");
     let init_p = doc.primary();
-    let _ = ui.set_background_color(
-        current_swatch,
-        Color::rgb(init_p[0], init_p[1], init_p[2]),
-    );
+    let _ = ui.set_background_color(current_swatch, Color::rgb(init_p[0], init_p[1], init_p[2]));
     let _ = ui.set_tooltip(
         current_swatch,
         "Active primary color (click to open color picker dialog)",

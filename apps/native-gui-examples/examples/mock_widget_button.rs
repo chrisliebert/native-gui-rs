@@ -141,7 +141,9 @@ mod tests {
             .create(WidgetKind::Window, Some("Button widget example"))
             .expect("window");
         let container = ui.create(WidgetKind::Container, None).expect("container");
-        let button = ui.create(WidgetKind::Button, Some("Press")).expect("button");
+        let button = ui
+            .create(WidgetKind::Button, Some("Press"))
+            .expect("button");
 
         ui.attach(window, container).expect("attach container");
         ui.attach(container, button).expect("attach button");

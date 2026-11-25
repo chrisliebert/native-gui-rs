@@ -337,15 +337,9 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     app.sync(ctx)?;
     assert!(!next_btn.is_enabled(ctx.driver)?);
     let details_err = ctx.driver.expect_one(&Locator::id(app.details_error))?;
-    assert_eq!(
-        details_err.text(ctx.driver)?,
-        "Enter a valid email address"
-    );
+    assert_eq!(details_err.text(ctx.driver)?, "Enter a valid email address");
     let status_elem = ctx.driver.expect_one(&Locator::id(app.status_label))?;
-    assert_eq!(
-        status_elem.text(ctx.driver)?,
-        "Enter a valid email address"
-    );
+    assert_eq!(status_elem.text(ctx.driver)?, "Enter a valid email address");
 
     ctx.step("Enter email and verify Next becomes enabled and error clears");
     let email_elem = ctx.driver.expect_one(&Locator::id(app.email_input))?;

@@ -813,27 +813,27 @@ mod tests {
 
         // Malformed and edge cases per B-1467 and harness F-40
         for bad in [
-            "1,5",        // Comma not in thousands grouping
-            "$1$2",       // Embedded dollar sign
-            "-0",         // Negative zero
-            "-0.00",      // Negative zero with decimals
-            "-5",         // Negative price
-            "+5",         // Explicit plus sign
-            "89.555",     // More than 2 decimal digits
-            "100001",     // Exceeds MAX_PRICE
-            "1,000,000",  // Exceeds MAX_PRICE
-            "1,2345",     // Invalid thousands group length
-            ",123",       // Leading comma
-            "123,",       // Trailing comma
-            "1,,234",     // Consecutive commas
-            "89.",        // Trailing decimal point without digits
-            ".89",        // Missing integer part
-            "1.2.3",      // Multiple dots
-            "",           // Empty
-            "   ",        // Whitespace
-            "$",          // Dollar only
-            "abc",        // Non-numeric
-            "NaN",        // Not a number
+            "1,5",       // Comma not in thousands grouping
+            "$1$2",      // Embedded dollar sign
+            "-0",        // Negative zero
+            "-0.00",     // Negative zero with decimals
+            "-5",        // Negative price
+            "+5",        // Explicit plus sign
+            "89.555",    // More than 2 decimal digits
+            "100001",    // Exceeds MAX_PRICE
+            "1,000,000", // Exceeds MAX_PRICE
+            "1,2345",    // Invalid thousands group length
+            ",123",      // Leading comma
+            "123,",      // Trailing comma
+            "1,,234",    // Consecutive commas
+            "89.",       // Trailing decimal point without digits
+            ".89",       // Missing integer part
+            "1.2.3",     // Multiple dots
+            "",          // Empty
+            "   ",       // Whitespace
+            "$",         // Dollar only
+            "abc",       // Non-numeric
+            "NaN",       // Not a number
         ] {
             assert_eq!(
                 parse_price(bad),
@@ -861,7 +861,9 @@ mod tests {
         // B-1467: Bad prices are rejected with readable message, not raw float errors
         let rejected = sheet.apply_edit(2, COL_PRICE, "1,5");
         assert!(matches!(rejected, EditOutcome::Rejected { .. }));
-        assert!(rejected.status().contains("price must look like 89.50 or $1,234.50"));
+        assert!(rejected
+            .status()
+            .contains("price must look like 89.50 or $1,234.50"));
         assert!(!rejected.status().contains("invalid float literal"));
     }
 
@@ -955,7 +957,8 @@ mod csv_tests {
         assert!(Sheet::from_csv(b"wrong,headers\na,b\n").is_err());
 
         // B-1467: CSV with $89.50 and formatted prices loads successfully
-        let dollar_csv = b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
+        let dollar_csv =
+            b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
         let dollar_sheet = Sheet::from_csv(dollar_csv).expect("CSV with $ prices should load");
         assert_eq!(dollar_sheet.items()[0].price, 449.00);
         assert_eq!(dollar_sheet.items()[1].price, 89.50);

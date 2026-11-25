@@ -488,5 +488,4 @@ At the end of a macOS session, leave:
 
 The macOS (Cocoa) backend is shipped and verified using the modern `objc2` stack.
 Consult the current platform matrix and roadmap for capability details.
-For sponsorship and commercial support options, see the
-[donations and sponsorship guide](../business/donations-and-sponsorship.md).
+For project funding configuration, see [`.github/FUNDING.yml`](../../.github/FUNDING.yml) (commercial licensing and sponsorships live in the sibling `the-native-contract` repository).

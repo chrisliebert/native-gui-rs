@@ -5,9 +5,7 @@
 use native_gui_core::AlertLevel;
 #[cfg(feature = "widgets-pickers")]
 use native_gui_core::{CalendarDate, CalendarFirstDayOfWeek};
-use native_gui_core::{
-    LabelAlignment, ToolDisplay, ToolbarItem, ToolbarOrientation, WidgetSpec,
-};
+use native_gui_core::{LabelAlignment, ToolDisplay, ToolbarItem, ToolbarOrientation, WidgetSpec};
 
 #[cfg(feature = "widgets-containers")]
 use crate::render::{fit, wrap_lines, MUTED_FG};

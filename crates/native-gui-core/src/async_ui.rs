@@ -1009,7 +1009,10 @@ mod tests {
         let start = Instant::now();
         let ok = token.sleep_or_cancelled(Duration::from_secs(10));
         assert!(!ok, "pre-cancelled sleep should return false");
-        assert!(start.elapsed() < Duration::from_millis(20), "pre-cancelled sleep must return immediately");
+        assert!(
+            start.elapsed() < Duration::from_millis(20),
+            "pre-cancelled sleep must return immediately"
+        );
     }
 
     #[test]

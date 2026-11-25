@@ -1,176 +1,168 @@
 # Native GUI Five-Year Outlook (2026–2031)
 
-> **Status:** Planning baseline (2026-10-05) · **Consolidates:**
-> [`five-year-concurrent-execution-plan.md`](../../../docs/roadmaps/five-year-concurrent-execution-plan.md),
-> [`advanced-controls-five-year-plan.md`](../../../docs/roadmaps/advanced-controls-five-year-plan.md),
-> [`wysiwyg-builder-five-year-plan.md`](../../../docs/roadmaps/wysiwyg-builder-five-year-plan.md)
+> **Status:** Single-repo open-source baseline (updated 2026-11-24) · **Consolidates:**
+> [`five-year-concurrent-execution-plan.md`](../five-year-concurrent-execution-plan.md),
+> [`advanced-controls-five-year-plan.md`](../advanced-controls-five-year-plan.md),
+> [`wysiwyg-builder-five-year-plan.md`](../wysiwyg-builder-five-year-plan.md)
 >
 > This is the **go-live-rebaselined** view of the 2026–2031 horizon. The three source
 > plans remain the detailed sources of truth for their domains; this document adds the
-> strategic frame that go-live introduces: **the public launch is the Year 1 Q1 event
-> that starts the adoption flywheel which funds the rest of the horizon.**
+> strategic frame that the single-repo public launch introduces: *The Native Contract*
+> book already lives in its own repository (`../the-native-contract`), and **the public
+> launch of `chrisliebert/native-gui-rs` + `1.0.0` on crates.io is the Year 1 Q1 event
+> that starts the adoption flywheel.**
 
 ---
 
 ## 1. The strategic frame: go-live is the flywheel's first turn
 
-The five-year plans were written for a **private** project: one engineer, part-time
-reviewer, internal examples as the only "adopters," no public distribution channel.
-That frame caps the achievable scope at the **reduced plan** (PropertyGrid + a
-StyledText core; WebView deferred) because there is no external adoption loop to fund
-or validate the work.
+The original five-year plans were written for a **private** project: one engineer,
+part-time reviewer, internal examples as the only consumers, and no public crate registry
+distribution. That private frame caps achievable scope at the **reduced plan**
+(PropertyGrid + a StyledText core; WebView deferred) because there is no external adoption
+loop to fund or validate larger investments.
 
-Go-live changes the frame in four ways:
+Launching `chrisliebert/native-gui-rs` as a **single unified public monorepo** paired
+with `1.0.0` on crates.io changes the frame in four ways:
 
-1. **Discoverability.** 1.0.0 on crates.io + a public GitHub org makes `native-gui`
-   searchable, installable in one line, and citable. This is the precondition for the
-   "≥3 real production adopters" metric (PRD 7.2) that the private repo could never
-   meet.
-2. **Contribution surface.** Option A (public `native-gui` is canonical, external PRs land
-   there) converts the project from single-maintainer to community-maintainable. This
-   is the structural answer to the bus-factor risk (R-04) and the capacity gap.
-3. **Funding channel.** A public repo with `FUNDING.yml`, GitHub Sponsors, and the
-   Native GUI Assurance commercial offering turns sponsorship from hypothetical into
-   transactable. The 5-year plans' "secure 4 FTE-equivalents" gate becomes fundable.
-4. **Validation loop.** Public issues, external PRs, and real adopter feedback replace
-   the internal defense-archive as the primary quality signal. The Mock-first,
-   evidence-ledger discipline already in the repo becomes a public trust asset.
+1. **Discoverability.** `1.0.0` across all 10 workspace crates on crates.io plus a public
+   GitHub repository makes `native-gui` searchable, installable via `cargo add native-gui`,
+   and immediately runnable with [`starter-template/`](../../../starter-template/Cargo.toml).
+   This is the precondition for external production adoption rather than internal-only examples.
+2. **Unified Contribution Surface.** Keeping core crates (`crates/`), flagship examples
+   (`apps/native-gui-examples/`), the WYSIWYG builder (`apps/native-gui-builder/`),
+   developer tools (`tools/`), and visual verification scripts (`scripts/`) together in
+   one repository lets contributors fix a widget bug and verify its layout, Mock E2E tests,
+   and platform rendering inside a single pull request without cross-repo submodule coordination.
+3. **Sustainable Governance & Sponsorship Channel.** Public governance docs
+   ([`GOVERNANCE.md`](../../../GOVERNANCE.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md),
+   [`SECURITY.md`](../../../SECURITY.md), [`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md))
+   and verified sponsorship channels turn individual maintenance into a transparent project
+   where optional future commercial support remains cleanly separated from the MIT core.
+4. **Public Validation Loop.** Public GitHub issues, external pull requests with automated
+   CI (`push` and `pull_request` triggers in `.github/workflows/ci.yml`), headless Mock E2E
+   testing, and evidence-backed capability matrices turn internal engineering rigor into a
+   public trust asset.
 
-**Consequence:** the 5-year outlook is no longer "what one engineer can do in 5 years"
-but "what a public project with a growing contributor base and a funding channel can do
-in 5 years, gated on the adoption flywheel actually turning." The gates below are
-therefore **adoption-gated**, not just capacity-gated.
+**Consequence:** the 5-year outlook is not "what one maintainer can build in private" but
+"what a single public repository with real adopter feedback, deterministic testing, and
+eventual contributor/sponsor capacity can responsibly sustain." Multi-year bets below
+remain **adoption-gated**, not fixed calendar promises.
 
 ---
 
-## 2. Capacity reality (unchanged from the source plans)
+## 2. Capacity reality & reduced-plan discipline
 
-| Program | Required | Available (1 eng + PT reviewer) | Gap | Funding gate |
+| Program | Required Scope Effort | Baseline Single-Maintainer Capacity | Funding / Contributor Gate | Fallback Scope (Reduced Plan) |
 |---|---|---|---|---|
-| Advanced controls (PropertyGrid + StyledText + WebView) | 14.0 eng-yr | 3.5 eng-yr | **10.5 eng-yr** | 4 FTE-equivalents, else reduced plan |
-| WYSIWYG builder (M16 core + ingestion + quality + export) | 6.5 eng-yr | 3.5 eng-yr (shared) | **3.0 eng-yr** | 2.0 FTE + PT design, else reduced plan |
+| **Advanced controls** (`PropertyGrid`, `StyledText`, optional `WebView`) | ~14.0 eng-yr | ~3.5 eng-yr | Funded contributor capacity (~4 FTE-eq), else reduced plan | Lean `PropertyGrid` + `StyledText` core; defer `WebView` |
+| **WYSIWYG builder** (`apps/native-gui-builder`: M16 core + ingestion + quality + code-export) | ~6.5 eng-yr | ~3.5 eng-yr (shared) | Dedicated maintainer/design capacity (~2.0 FTE), else reduced plan | Harden core visual inspector & builder parity; defer code-export |
 
-The go-live flywheel is the mechanism that closes these gaps: external contributors
-absorb maintenance and parity work; sponsors/consortium funding pays for the advanced
-control bets; real adopters prioritize the roadmap. **If the flywheel does not turn
-within two quarters of launch, the reduced plan is the honest commitment** (PropertyGrid
-+ StyledText core; WebView and builder code-export deferred).
+Keeping core, builder, examples, and tools in one repository avoids wasting baseline
+engineering capacity on multi-repo cutover, export maps, and submodule synchronization. If
+the adoption flywheel does not turn within two quarters of the `1.0.0` launch, the
+**reduced plan** stays the honest commitment: rock-solid core controls across Win32,
+GTK4, Cocoa, Web, TUI, and Mock, a lean PropertyGrid + StyledText foundation, and a
+dependable visual builder — without promising unfunded multi-year features.
 
 ---
 
-## 3. Year-by-year outlook (rebaselined)
+## 3. Year-by-year outlook (rebaselined for single-repo launch)
 
 ### Year 1 (2026 Q4 – 2027 Q3): Launch, prove, and start the flywheel
 
-**Go-live is the Year 1 Q1 event.** The rest of Year 1 is about converting the launch
-into a working adoption loop.
+**Go-live is the Year 1 Q1 event.** Year 1 converts the clean single-repo workspace into a
+working public open-source project.
 
 | Quarter | Theme | Key outcomes | Gate |
 |---|---|---|---|
-| Y1 Q1 (2026 Q4) | **Go-live** | 8 phases complete; 1.0.0 on crates.io; 4 public repos + private lab; announcement out | All 8 phases green; no Critical/High risk open |
-| Y1 Q2 (2027 Q1) | **Stabilize + first adopters** | Fix launch defects; onboard first 1–2 external adopters; first external PR merged; `SECURITY.md` process exercised | ≥1 external adopter; ≥1 external PR |
-| Y1 Q3 (2027 Q2) | **Disconfirm the architecture** | Public stress-test of the `Backend` trait seam; parity gaps surfaced by real apps; reduced-plan decision if flywheel weak | Architecture confirmed or reduced plan activated |
-| Y1 Q4 (2027 Q3) | **First funded quarter** | Sponsor/consortium funding secured (or reduced plan locked); PropertyGrid substrate work begins | 4 FTE-equivalent gate decision |
+| **Y1 Q1 (2026 Q4)** | **Single-repo Go-Live** | 3-phase go-live complete (`readiness`, `public`, `publish`); all 10 workspace crates `1.0.0` on crates.io; PR CI active; launch announcement out | All 3 phases green in `scripts/go_live_status.py`; zero Critical/High risks open |
+| **Y1 Q2 (2027 Q1)** | **Stabilize + first adopters** | Triage first public issue reports; run live macOS verification/screenshots on macOS CI or hardware; onboard first external adopters and PRs | ≥1 external adopter feedback loop; ≥1 external PR landed cleanly |
+| **Y1 Q3 (2027 Q2)** | **Stress-test the `Backend` seam** | Real downstream apps stress-test layout, dialogs, data grids, IME, and minimal-feature profiles; parity gaps tracked openly | Architecture holds or reduced plan locked honestly |
+| **Y1 Q4 (2027 Q3)** | **Capacity review gate** | Evaluate contributor velocity and sponsorship traction before committing multi-year investments in advanced controls | Capacity / adoption gate review |
 
-**Year 1 falsification test:** if by Y1 Q4 there are zero external adopters, zero
-external contributions, and no funding, the project reverts to the private reduced
-plan and the 5-year horizon is not credible.
+**Year 1 falsification test:** if by Y1 Q4 there is zero external adoption and zero
+outside contribution, the project stays scoped to the **reduced plan** and focuses strictly
+on core backend reliability rather than expanding into heavy control families.
 
 ### Year 2 (2027 Q4 – 2028 Q3): Productize the first proven slices
 
-- **Advanced controls:** PropertyGrid P1–P10 on four backends; first external apps use
-  it. StyledText provider gate (Scintilla/Lexilla packaging) passes.
-- **WYSIWYG:** M16 core hardened; feature-ingestion pipeline running (builder within one
-  quarter of every portable library capability).
-- **Community:** contributor base established; triage process mature; release cadence
-  predictable (the public trust asset).
-- **Gate:** PropertyGrid has ≥2 external adopters; StyledText provider builds
-  reproducibly on all four backends.
+- **Core & Parity:** Keep Win32, GTK4, Cocoa, Web, TUI, and Mock behavior synchronized
+  with automated cross-platform screenshot comparisons and visual glitch audits.
+- **Advanced Controls:** Mature `PropertyGrid` contracts behind opt-in feature flags
+  (preserving minimal `--no-default-features` binary size budgets enforced by `tools/size-probe`);
+  validate any `StyledText` native provider packaging reproducibly across desktop OS targets.
+- **WYSIWYG Builder:** Keep `apps/native-gui-builder` continuously synchronized with every
+  portable widget and layout capability without duplicating core layout semantics.
+- **Community:** Clear contributor workflows via `CONTRIBUTING.md`, predictable minor
+  releases under `1.x` semver stability, and responsive security disclosure under `SECURITY.md`.
+- **Gate:** External apps use `PropertyGrid` cleanly without feature bloat regressions.
 
-### Year 3 (2028 Q4 – 2029 Q3): Advanced-control releases
+### Year 3 (2028 Q4 – 2029 Q3): Independent control maturity
 
-- **Advanced controls:** **PropertyGrid GA**; StyledText S1–S16 + performance gates
-  pass (beta).
-- **WYSIWYG:** PropertyGrid inspector migration complete; accessibility audit #1 clean
-  (WCAG 2.2 AA, zero severity-1/2); code-export alpha.
-- **Community:** the project is maintainable without the original maintainer being the
-  sole blocker (bus-factor risk structurally reduced).
-- **Gate:** each control family releases independently; no bundled failure.
+- **Advanced Controls:** Graduate `PropertyGrid` to GA and advance `StyledText` performance
+  and accessibility contracts only when feature-gated cleanly.
+- **WYSIWYG Builder:** Keyboard-only accessibility audit clean (WCAG 2.2 AA expectations),
+  layout diagnostics integrated, and code-export prototype evaluated only if funded/needed.
+- **Community:** Multiple active reviewers/maintainers reduce single-maintainer bus factor
+  risk (R-04).
+- **Gate:** Each opt-in control family releases modularly without breaking core compile times
+  or binary size budgets.
 
-### Year 4 (2029 Q4 – 2030 Q3): WebView decision + integration
+### Year 4 (2029 Q4 – 2030 Q3): Optional `WebView` entry gate + ecosystem tooling
 
-- **Advanced controls:** **StyledText GA**; WebView W1–W5 with threat model and
-  capability matrix (alpha) — **only if** the Year 4 Q1 entry gate passes (three written
-  adopter use cases, "no webview shell" positioning approved, threat model proven).
-- **WYSIWYG:** code-export beta + templates; components decision; StyledText code-pane
-  evaluation; editor UI localization.
-- **Gate:** WebView secure local fixtures pass; no GA if policy defaults are ambiguous.
+- **Advanced Controls:** Evaluate an opt-in `WebView` widget **only** if written adopter
+  demand proves necessary AND security/threat-model boundaries preserve `"no webview shell"`
+  as the default core architecture.
+- **WYSIWYG Builder:** Localization support, reusable component palettes, and optional
+  templated project generation inside `starter-template/` / builder workflows.
+- **Gate:** Security sandbox defaults verified prior to any opt-in `WebView` release.
 
-### Year 5 (2030 Q4 – 2031 Q3): Stabilization, pilots, independent GA
+### Year 5 (2030 Q4 – 2031 Q3): Long-term stability & sustainable maintenance
 
-- **Advanced controls:** **WebView GA** (if the bet was funded and gated green);
-  all-family accessibility/performance; migration docs; long-duration tests.
-- **WYSIWYG:** GA-quality evidence; all quality metrics green for two consecutive
-  quarters; ledger contains zero unexplained gaps.
-- **Community:** native-gui is a stable, independently-maintained public project with a
-  sustainable funding model.
-- **Gate (2031-09-30):** each family can release independently; no bundled failure;
-  green manifests, adopters, ownership, support docs, and annual SDK update drill.
+- **Cross-Platform Parity:** Consistent accessibility, HiDPI/fractional scaling, IME, and
+  retained `CanvasScene` / `VulkanCanvas` / `MetalCanvas` maturity across supported platforms.
+- **Supply Chain & Safety:** Clean Miri/UBSan/fuzzing hygiene, zero undocumented `unsafe`
+  blocks (`safety_comments` checks green), and deterministic CI visual regression suites
+  running cleanly across Windows, Linux, and macOS runners.
+- **Sustainable Stewardship:** Predictable LTS cadence under `GOVERNANCE.md`.
 
 ---
 
 ## 4. The 2031-09-30 falsification test (consolidated)
 
-The vision is **false** if, on 2031-09-30, **any** of the following holds:
+The long-term vision is **falsified** if, on 2031-09-30, **any** of the following holds:
 
-1. Any control family (PropertyGrid, StyledText, WebView) lacks a stable portable tier
-   on one of the four backends.
-2. Any required behavior forces application code to branch on the operating system.
-3. Any core workflow cannot run headlessly through the Mock backend.
-4. (WYSIWYG) Any portable capability is absent from the builder for more than one
-   quarter after its library landing.
-5. (WYSIWYG) Any core editing task cannot be completed keyboard-only, or an
-   accessibility review finds an open severity-1/2 defect.
-6. The project still depends on a single maintainer with no contributor base or
-   funding channel (the flywheel never turned).
+1. Any core portable control lacks honest, documented native behavior on desktop OS backends.
+2. Application business logic is forced to branch on `#[cfg(target_os = ...)]` for portable widgets.
+3. Core widget layouts, menus, dialogs, or event flows cannot be tested headlessly via the Mock backend.
+4. Opt-in feature flags fail minimal-binary-size discipline when applications disable unused widgets/backends.
+5. Accessibility or keyboard-navigation regressions block core desktop workflows.
+6. The repository remains solely single-maintainer without any external contributors or sustainable support model.
 
-If the test is false, the honest statement is the **reduced plan**: a stable,
-well-maintained native GUI library with PropertyGrid and a StyledText core, no WebView,
-and a hardened WYSIWYG builder — which is still a credible, valuable product.
+If falsified on capacity, the **reduced plan** remains an authoritative, high-value outcome:
+a focused, MIT-licensed, rock-solid native Rust GUI core backed by genuine Win32, GTK4, and
+Cocoa controls with deterministic Mock testing.
 
 ---
 
-## 5. What go-live changes in the 5-year plan (delta summary)
+## 5. What launching as a single public repo changes (delta summary)
 
-| Dimension | Private frame (source plans) | Go-live frame (this outlook) |
+| Dimension | Prior Multi-Repo Plan (Retired) | Single-Repo Public Launch (Current) |
 |---|---|---|
-| Adoption metric | Internal examples only | ≥3 real external production adopters (PRD 7.2) |
-| Contribution | Single maintainer | Community-maintainable (Option A) |
-| Funding | Hypothetical sponsorship | Transactable (Sponsors + Assurance + consortium) |
-| Quality signal | Internal defense archive | Public issues + external PRs + evidence ledger |
-| Capacity gate | 4 FTE or reduced plan | 4 FTE **funded by the flywheel**, or reduced plan |
-| WebView bet | Deferred (no funding) | Fundable if adopter use cases materialize publicly |
-| Risk profile | Bus-factor dominant | Bus-factor reduced by community; leak/legal risks added (managed) |
+| **Book separation** | Planned submodule/overlay scrub | Already completed cleanly in sibling repo `../the-native-contract` |
+| **Repo topology** | 4 split public repos + private lab | 1 public monorepo (`chrisliebert/native-gui-rs`) + 10 crates.io packages |
+| **Contributor DX** | Cross-repo PRs & submodule pointer bumps | Single-PR edits spanning core crate, showcase examples, builder, and docs |
+| **CI feedback loop** | Fragmented per-repo CI + sync scripts | Unified `.github/workflows/ci.yml` across crates, examples, docs, and hygiene |
+| **Maintenance overhead** | High (export maps, overlays, sync bots) | Low (zero split plumbing; full baseline engineering focus on quality & adoption) |
+| **License clarity** | Pending split scrubs | Clear MIT license on repo root & 10 crates; book explicitly separate |
 
 ---
 
-## 6. Decision points the go-live enables
+## 6. Sources
 
-1. **Y1 Q4 capacity gate** — with public adoption data, the "secure 4 FTE or activate
-   reduced plan" decision is evidence-based, not speculative.
-2. **Y4 Q1 WebView entry gate** — public adopter use cases are collectable; the
-   "no webview shell" positioning is testable against real demand.
-3. **Y2 Q2 WYSIWYG code-export gate** — two in-repo adopters using an exported artifact
-   is achievable with a public contributor base.
-4. **Annual SDK update drill (Y5)** — a public release cadence makes the provider
-   upgrade process a real, exercised capability.
-
----
-
-## 7. Sources
-
-- [`five-year-concurrent-execution-plan.md`](../../../docs/roadmaps/five-year-concurrent-execution-plan.md) — execution model, workstreams, quarterly gates, capacity slots.
-- [`advanced-controls-five-year-plan.md`](../../../docs/roadmaps/advanced-controls-five-year-plan.md) — PropertyGrid/StyledText/WebView bets, manifests, capacity gate, kill criteria.
-- [`wysiwyg-builder-five-year-plan.md`](../../../docs/roadmaps/wysiwyg-builder-five-year-plan.md) — builder vision, ingestion pipeline, quality program, code-export gates.
-- [`prd.md`](../../../prd.md) — business goals (2.1 crates.io publish), metrics (7.2 adopters), release criteria (7.4).
-- [`risk-assessment.md`](risk-assessment.md) — R-04 (bus factor), R-05 (overstated claims) as the risks the flywheel mitigates.
+- [`five-year-concurrent-execution-plan.md`](../five-year-concurrent-execution-plan.md) — concurrent workstreams and capacity gating.
+- [`advanced-controls-five-year-plan.md`](../advanced-controls-five-year-plan.md) — `PropertyGrid`, `StyledText`, and `WebView` entry/kill criteria.
+- [`wysiwyg-builder-five-year-plan.md`](../wysiwyg-builder-five-year-plan.md) — builder ingestion pipeline and quality bar.
+- [`prd.md`](../../../prd.md) — product requirements and adoption goals.
+- [`risk-assessment.md`](risk-assessment.md) — launch risks, bus-factor mitigations, and rollback criteria.

@@ -835,21 +835,37 @@ fn test_b1472_count_star_semicolon_and_multiple_statements() {
     );
 
     // 4. Multiple statements are rejected with readable syntax error
-    let err_mult = execute_query(&db, "SELECT * FROM users; SELECT * FROM orders;", None, None);
+    let err_mult = execute_query(
+        &db,
+        "SELECT * FROM users; SELECT * FROM orders;",
+        None,
+        None,
+    );
     match err_mult {
         Err(SqlError::SyntaxError(msg)) => {
             assert!(msg.contains("Only one statement can run at a time"));
         }
-        other => panic!("expected SyntaxError for multiple statements, got: {:?}", other),
+        other => panic!(
+            "expected SyntaxError for multiple statements, got: {:?}",
+            other
+        ),
     }
 
     // 5. Text after semicolon (e.g. ELECT COUNT(*) FROM orders) is rejected
-    let err_trailing = execute_query(&db, "SELECT * FROM users;ELECT COUNT(*) FROM orders", None, None);
+    let err_trailing = execute_query(
+        &db,
+        "SELECT * FROM users;ELECT COUNT(*) FROM orders",
+        None,
+        None,
+    );
     match err_trailing {
         Err(SqlError::SyntaxError(msg)) => {
             assert!(msg.contains("Only one statement can run at a time"));
         }
-        other => panic!("expected SyntaxError for trailing statement, got: {:?}", other),
+        other => panic!(
+            "expected SyntaxError for trailing statement, got: {:?}",
+            other
+        ),
     }
 
     // 6. Mutation in second statement rejected
@@ -865,7 +881,9 @@ fn main() -> GuiResult<()> {
     println!("  [OK] SQL query execution, expressions, Unicode, and tricky identifiers");
 
     test_b1472_count_star_semicolon_and_multiple_statements();
-    println!("  [OK] B-1472 COUNT(*) scalar aggregate, statement split, and multi-statement rejection");
+    println!(
+        "  [OK] B-1472 COUNT(*) scalar aggregate, statement split, and multi-statement rejection"
+    );
 
     test_joins();
     println!("  [OK] Join query execution across tables");

@@ -267,8 +267,8 @@ impl LogViewerApp {
             }
         }
 
-        // Update detail view if an entry is selected
-        if let Some(entry) = self.model.selected() {
+        // Update detail view if an entry is selected and currently visible
+        if let Some(entry) = self.model.selected_visible() {
             if ui.set_text(c.detail, &entry.text).is_err() {
                 display_errors += 1;
                 let _ = ui.set_text(

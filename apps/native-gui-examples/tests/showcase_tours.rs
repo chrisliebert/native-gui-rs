@@ -23,21 +23,17 @@ mod csv_editor;
 mod showcase_csv;
 
 #[path = "../examples/common/showcase_data_apps.rs"]
-#[allow(dead_code)]
 mod showcase_data_apps;
 
 #[path = "../examples/common/showcase_utils.rs"]
-#[allow(dead_code)]
 mod showcase_utils;
 
 pub use showcase_utils::{file_manager_core, photo_gallery};
 
 #[path = "../examples/common/showcase_forms.rs"]
-#[allow(dead_code)]
 mod showcase_forms;
 
 #[path = "../examples/common/showcase_editors.rs"]
-#[allow(dead_code)]
 mod showcase_editors;
 
 use std::collections::{BTreeSet, HashSet};

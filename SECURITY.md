@@ -1,0 +1,30 @@
+# Security Policy
+
+## Supported Versions
+
+| Version | Supported |
+|---|---|
+| `1.0.x` | Yes |
+| `< 1.0` | No |
+
+## Reporting a Vulnerability
+
+Please **do not** report security vulnerabilities through public GitHub issues, pull requests, or discussions.
+
+Instead, please report suspected vulnerabilities privately:
+
+1. Use [GitHub Security Advisories](https://github.com/chrisliebert/native-gui-rs/security/advisories/new) ("Report a vulnerability") on this repository, **or**
+2. If you cannot use GitHub Security Advisories, contact the maintainer privately via the repository owner's GitHub profile (`@chrisliebert`).
+
+Please include:
+- Affected crate(s), backend(s) (`win32`, `gtk`, `cocoa`, `web`, `tui`, `mock`), and version/commit
+- OS and architecture
+- Minimal reproduction steps or proof-of-concept
+
+We aim to acknowledge reports within 72 hours and provide an initial remediation assessment or advisory timeline within 7 business days.
+
+## Safety & Architecture Notes
+
+- The core library (`native-gui-core`) aims to stay safe (`#![forbid(unsafe_code)]` outside FFI backends) and dependency-free in minimal builds.
+- Every `unsafe` block and trait implementation in the platform backends (`native-gui-win32`, `native-gui-cocoa`) carries an explicit `// SAFETY:` invariant comment verified in CI (`scripts/check_safety_comments.py`).
+- See [`docs/quality/safety-evidence.md`](docs/quality/safety-evidence.md) for Miri, sanitizer, and boundary verification notes.

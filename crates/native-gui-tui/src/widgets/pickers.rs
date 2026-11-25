@@ -108,7 +108,13 @@ pub(crate) fn draw_color_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec
                 let (id, name, color) = ANSI_16_PALETTE[color_idx];
                 let col_start = col_idx * col_width;
                 if col_start + 10 <= inner.width {
-                    painter.put_clipped(inner, inner.row + row_idx, inner.col + col_start, "[", base);
+                    painter.put_clipped(
+                        inner,
+                        inner.row + row_idx,
+                        inner.col + col_start,
+                        "[",
+                        base,
+                    );
                     painter.put_clipped(
                         inner,
                         inner.row + row_idx,
@@ -163,7 +169,12 @@ pub(crate) fn draw_font_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec,
         let label = spec
             .font_dialog_data
             .as_ref()
-            .map(|d| format!("[Font: {} {:.0}pt (TTY)]", d.initial.family, d.initial.size_pt))
+            .map(|d| {
+                format!(
+                    "[Font: {} {:.0}pt (TTY)]",
+                    d.initial.family, d.initial.size_pt
+                )
+            })
             .unwrap_or_else(|| "[Font: Monospace (TTY)]".to_owned());
         painter.put_line(
             rect,
@@ -186,7 +197,13 @@ pub(crate) fn draw_font_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec,
     // Row 0: Bold & Italic
     if inner.height > 0 {
         painter.put_clipped(inner, inner.row, inner.col, "[X] ", base);
-        painter.put_clipped(inner, inner.row, inner.col + 4, "Bold / Bright", base.with_bold(true));
+        painter.put_clipped(
+            inner,
+            inner.row,
+            inner.col + 4,
+            "Bold / Bright",
+            base.with_bold(true),
+        );
         if inner.width >= 36 {
             painter.put_clipped(inner, inner.row, inner.col + 22, "[ ] Italic", base);
         }
@@ -194,10 +211,22 @@ pub(crate) fn draw_font_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec,
 
     // Row 1: Dim & Underline
     if inner.height > 1 {
-        painter.put_clipped(inner, inner.row + 1, inner.col, "[ ] Dim / Faint", base.with_fg(MUTED_FG));
+        painter.put_clipped(
+            inner,
+            inner.row + 1,
+            inner.col,
+            "[ ] Dim / Faint",
+            base.with_fg(MUTED_FG),
+        );
         if inner.width >= 36 {
             painter.put_clipped(inner, inner.row + 1, inner.col + 22, "[X] ", base);
-            painter.put_clipped(inner, inner.row + 1, inner.col + 26, "Underline", base.with_underline(true));
+            painter.put_clipped(
+                inner,
+                inner.row + 1,
+                inner.col + 26,
+                "Underline",
+                base.with_underline(true),
+            );
         }
     }
 

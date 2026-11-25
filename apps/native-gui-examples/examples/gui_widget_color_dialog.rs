@@ -59,7 +59,8 @@ fn main() {
         .create(WidgetKind::Button, Some(""))
         .expect("color swatch should be created");
     ui.set_size(color_swatch, 48, 28).expect("swatch size");
-    ui.set_min_size(color_swatch, 48, 28).expect("swatch min size");
+    ui.set_min_size(color_swatch, 48, 28)
+        .expect("swatch min size");
     ui.set_background_color(color_swatch, initial_color)
         .expect("swatch color");
     let _ = ui.set_tooltip(color_swatch, "Current selected color (click to change)");
@@ -78,7 +79,8 @@ fn main() {
         .expect("attach color dialog button");
     ui.attach(preview_row, color_swatch).expect("attach swatch");
     ui.attach(preview_row, status).expect("attach status label");
-    ui.attach(container, preview_row).expect("attach preview row");
+    ui.attach(container, preview_row)
+        .expect("attach preview row");
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 

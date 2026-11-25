@@ -16,10 +16,7 @@ predictable binary size budgets.
 
 ## 1. Minimal `Cargo.toml` Configuration per Operating System
 
-By default, `native-gui` compiles with an empty feature set (`default = []`). This
-compiles only the shared widget graph and the headless `MockBackend`. To build a
-native application, downstream projects must specify `default-features = false`
-and enable the native backend corresponding to the target platform.
+By default, `native-gui` enables `default = ["full"]`, which compiles the full shared widget catalog, convenience modules (`routes`, `bindings`, `i18n`, `window-state`, `async`, `displays`, `declarative`), and the headless `MockBackend` with no OS window dependencies. To build a minimal release application with explicit dependencies, specify `default-features = false` and enable the matching backend feature (plus `"full"` or only the `widgets-*` families your application uses).
 
 ### Target-Specific Dependencies
 

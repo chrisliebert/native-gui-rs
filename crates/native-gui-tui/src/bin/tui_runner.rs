@@ -20,9 +20,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use native_gui_core::{GpuDegradationPolicy, LoopFlow, Ui, UiEvent};
-use native_gui_showcase::{
-    APPLICATION_EXAMPLES, DEMO_EXAMPLES, WIDGET_EXAMPLES,
-};
+use native_gui_showcase::{APPLICATION_EXAMPLES, DEMO_EXAMPLES, WIDGET_EXAMPLES};
 use native_gui_tui::terminal::{enter_raw_terminal, install_panic_hook, install_signal_handlers};
 use native_gui_tui::TuiBackend;
 
@@ -177,20 +175,27 @@ fn run_interactive(config: &RunnerConfig) -> Result<(), String> {
     let mut ui = Ui::new(TuiBackend::new_interactive(config.rows, config.cols));
     ui.set_gpu_degradation_policy(GpuDegradationPolicy::DiagnosticPlaceholder);
 
-    let scene = native_gui_showcase::build_scene(&mut ui, &config.example_id)
-        .map_err(|error| format!("failed to build showcase scene '{}': {error}", config.example_id))?;
+    let scene = native_gui_showcase::build_scene(&mut ui, &config.example_id).map_err(|error| {
+        format!(
+            "failed to build showcase scene '{}': {error}",
+            config.example_id
+        )
+    })?;
 
     ui.show(scene.window)
         .map_err(|error| format!("failed to show window for '{}': {error}", config.example_id))?;
 
-    TuiBackend::constrain_root_layout(&mut ui, scene.window)
-        .map_err(|error| format!("failed to apply layout constraint for '{}': {error}", config.example_id))?;
+    TuiBackend::constrain_root_layout(&mut ui, scene.window).map_err(|error| {
+        format!(
+            "failed to apply layout constraint for '{}': {error}",
+            config.example_id
+        )
+    })?;
 
     // Enter raw non-canonical terminal mode and alternate screen buffer.
     // The RAII guard restores standard terminal settings upon normal drop or loop break.
-    let _guard = enter_raw_terminal().map_err(|error| {
-        format!("failed to initialize raw terminal mode: {error}")
-    })?;
+    let _guard = enter_raw_terminal()
+        .map_err(|error| format!("failed to initialize raw terminal mode: {error}"))?;
 
     // Start background thread to read raw stdin bytes into a channel
     let (tx, rx) = mpsc::channel();
@@ -213,7 +218,9 @@ fn run_interactive(config: &RunnerConfig) -> Result<(), String> {
 
     // Initial render pass
     ui.compute_layout_if_dirty();
-    ui.backend_mut().render_ansi(&mut stdout).map_err(|e| e.to_string())?;
+    ui.backend_mut()
+        .render_ansi(&mut stdout)
+        .map_err(|e| e.to_string())?;
 
     let mut finished = false;
     while !finished {
@@ -236,7 +243,9 @@ fn run_interactive(config: &RunnerConfig) -> Result<(), String> {
 
         if got_input || events_dispatched {
             ui.compute_layout_if_dirty();
-            ui.backend_mut().render_ansi(&mut stdout).map_err(|e| e.to_string())?;
+            ui.backend_mut()
+                .render_ansi(&mut stdout)
+                .map_err(|e| e.to_string())?;
         }
 
         if !finished {
@@ -293,7 +302,11 @@ mod tests {
 
     #[test]
     fn test_b1480_config_parsing_errors() {
-        let bad_rows = vec!["tui_runner".to_string(), "--rows".to_string(), "0".to_string()];
+        let bad_rows = vec![
+            "tui_runner".to_string(),
+            "--rows".to_string(),
+            "0".to_string(),
+        ];
         assert!(RunnerConfig::parse(bad_rows).is_err());
 
         let unknown_flag = vec!["tui_runner".to_string(), "--unknown".to_string()];

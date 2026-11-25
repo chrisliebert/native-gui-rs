@@ -131,10 +131,7 @@ fn rules_operate_on_stem_and_preserve_extension() {
         replacement: None,
         numbering: None,
     };
-    assert_eq!(
-        noext_rules.destination("noext", 0).unwrap(),
-        "bin_noext_v1"
-    );
+    assert_eq!(noext_rules.destination("noext", 0).unwrap(), "bin_noext_v1");
 
     // archive.tar.gz (compound double extension preserved)
     let tar_rules = Rules {
@@ -1039,10 +1036,7 @@ fn guarded_execution_opt_in_mutation_toggle() {
         let win = app.build(&mut ui).unwrap();
         let ids = app.controls.unwrap();
 
-        assert_eq!(
-            ui_text(&ui, win),
-            "Batch Renamer - Preview Only"
-        );
+        assert_eq!(ui_text(&ui, win), "Batch Renamer - Preview Only");
 
         // Preview is conflict-free, but Apply stays disabled in read-only mode
         app.update(&mut ui, clicked(ids.preview)).unwrap();
@@ -1074,10 +1068,7 @@ fn guarded_execution_opt_in_mutation_toggle() {
         let win = app.build(&mut ui).unwrap();
         let ids = app.controls.unwrap();
 
-        assert_eq!(
-            ui_text(&ui, win),
-            "Batch Renamer"
-        );
+        assert_eq!(ui_text(&ui, win), "Batch Renamer");
 
         // Generate preview
         app.update(&mut ui, clicked(ids.preview)).unwrap();

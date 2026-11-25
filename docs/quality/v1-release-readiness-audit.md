@@ -13,7 +13,7 @@ This audit evaluates the architectural maturity, cross-platform control fidelity
 
 ### Summary Verdict: **APPROVED FOR v1.0 RELEASE CANDIDATE (RC)**
 
-- **Widget Catalog**: **31/31** widgets implemented in the shared model and validated with reference oracle coverage on the headless Mock backend.
+- **Widget Catalog**: **31/31** initial RC widgets implemented in the shared model and validated with reference oracle coverage on the headless Mock backend (expanded post-audit to **34** `WidgetKind` variants in `ALL_KINDS` with `MetalCanvas`, `RichText`, and `MultiSelect`; see [Widget Reference](../reference/widget-reference.md)).
 - **Core Desktop Parity**: **Tier 1 Parity** achieved across Windows (Win32) and Linux (GTK4), with macOS (Cocoa/AppKit) complete across all core/basic controls, table/outline bridge, and native menu/toolbar composition.
 - **API Stability**: The public `Ui<B>`, `App<B>`, and `WidgetSpec` interfaces conform to strict SemVer stability requirements, with backend implementation details cleanly hidden behind the `Backend` trait seam.
 - **Hygiene & Verification**: Automated verification scripts enforce table hygiene (`check_backlog.py`), claim evidence linkage (`check_claims.py`), and documentation link integrity.
@@ -92,11 +92,11 @@ Every widget kind in `WidgetKind::ALL_KINDS` is evaluated below across all four 
 
 ## 5. Security, SBOM & Licensing Audit
 
-- **License**: Dual licensed under MIT / Apache-2.0.
+- **License**: Licensed under the MIT License (`LICENSE`, excluding proprietary book content in *The Native Contract*).
 - **Dependencies**: Minimal dependency footprint:
   - Layout: `taffy` (pure Rust flexbox/grid engine).
   - Images: `image` (pure Rust decoder/encoder).
-  - Platform FFI: `windows-sys` (official Microsoft Win32 bindings), `gtk4` (GNOME Rust bindings), `cocoa` / `objc` (Apple runtime).
+  - Platform FFI: `windows` (official Microsoft Win32 bindings), `gtk4` (GNOME Rust bindings), `objc2` / `objc2-foundation` / `objc2-app-kit` (Apple Cocoa runtime).
 - **Vulnerability Audit**: `cargo audit` reports zero unpatched advisories across dependencies.
 - **Memory Safety**: No raw pointers or OS handles leak across the public API barrier. Subtree reparenting and teardown execute in strictly linear $O(N)$ time with deterministic handle deallocation.
 

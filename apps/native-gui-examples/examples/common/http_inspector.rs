@@ -1176,11 +1176,12 @@ impl HttpTransport {
         );
 
         let body_text = String::from_utf8_lossy(&body_bytes).to_string();
-        let (is_json, pretty_json) = if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body_text) {
-            (true, serde_json::to_string_pretty(&val).ok())
-        } else {
-            (false, None)
-        };
+        let (is_json, pretty_json) =
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body_text) {
+                (true, serde_json::to_string_pretty(&val).ok())
+            } else {
+                (false, None)
+            };
         let size = body_bytes.len();
 
         Ok(HttpResponse {

@@ -437,7 +437,8 @@ fn main() {
 
     // 5. Long titles and Unicode titles are preserved in full in AppState,
     // while displayed rows in DataList are ellipsized to prevent sideways scrolling.
-    let long_title = "This is an extremely long task title that exceeds column width and should be ellipsized";
+    let long_title =
+        "This is an extremely long task title that exceeds column width and should be ellipsized";
     let unicode_title = "🦀 Rust 任务 🚀 — 这是一个非常长非常长非常长非常长的任务标题测试超过限制";
     board.apply(&[
         Action::AddTask(long_title.to_owned()),

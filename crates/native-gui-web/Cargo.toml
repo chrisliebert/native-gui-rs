@@ -1,15 +1,26 @@
 [package]
 name = "native-gui-web"
-version = "1.0.0"
-edition = "2021"
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = "WebAssembly/HTML5 DOM backend for Native GUI"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-native-gui-core = { path = "../native-gui-core", default-features = false }
+native-gui-core = { workspace = true, default-features = false }
 # Shared backend-generic gallery builders (B-1212). This is a leaf crate that
 # depends only on native-gui-core, so it cannot recreate the facade cycle the
 # old duplicated registry worked around.

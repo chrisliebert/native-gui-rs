@@ -20,6 +20,10 @@ use gtk4 as gtk;
 use wrap_layout::WrapLayout;
 
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use native_gui_core::drag::{
+    DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
+    DragTargetOptions, DropCancelReason, DropEffect,
+};
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use native_gui_core::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
@@ -29,20 +33,17 @@ use native_gui_core::windowing::{
     ShowEffect, Stacking, WindowCapabilities, WindowOptions, WindowRole, WindowShape,
 };
 use native_gui_core::VulkanCanvasHandle;
-use native_gui_core::drag::{
-    DragCapabilities, DragPayload, DragPayloadKind, DragSessionId, DragSourceOptions,
-    DragTargetOptions, DropCancelReason, DropEffect,
-};
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasScene, CanvasSurface, Color,
-    ColorDialogData, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, FontDialogData,
-    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, TrayIconId,
-    TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColorDialogData, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode,
+    FontDialogData, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, MenuId,
+    MenuItemId, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    WidgetSpec,
 };
-#[cfg(feature = "widgets-pickers")]
-use native_gui_core::{FontDescriptor, FontWeight, Rgba};
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect};
+#[cfg(feature = "widgets-pickers")]
+use native_gui_core::{FontDescriptor, FontWeight, Rgba};
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
 /// probed on the wave host, `32767` rasterizes and `32768` reports
@@ -350,9 +351,7 @@ fn honor_paned_child_minimum(child: &gtk::Widget) {
     if min <= 0 {
         return;
     }
-    let is_start = paned
-        .start_child()
-        .is_some_and(|start| start == *child);
+    let is_start = paned.start_child().is_some_and(|start| start == *child);
     if is_start {
         paned.set_shrink_start_child(false);
     } else if paned.end_child().is_some_and(|end| end == *child) {
@@ -360,7 +359,11 @@ fn honor_paned_child_minimum(child: &gtk::Widget) {
     } else {
         return;
     }
-    let extent = if horizontal { paned.width() } else { paned.height() };
+    let extent = if horizontal {
+        paned.width()
+    } else {
+        paned.height()
+    };
     if extent <= 0 {
         return;
     }
@@ -375,15 +378,22 @@ fn honor_paned_child_minimum(child: &gtk::Widget) {
             .start_child()
             .map(|start| paned_child_request(&paned, &start))
             .unwrap_or(0);
-        paned.set_position(clamp_split_position(paned.position(), extent, start_min, min));
+        paned.set_position(clamp_split_position(
+            paned.position(),
+            extent,
+            start_min,
+            min,
+        ));
     }
 }
 
+#[cfg(feature = "widgets-containers")]
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
 }
 
 /// Minimum size request of a paned child along the sash axis.
+#[cfg(feature = "widgets-containers")]
 fn paned_child_request(paned: &gtk::Paned, child: &gtk::Widget) -> i32 {
     if paned.orientation() == gtk::Orientation::Horizontal {
         child.width_request()
@@ -396,11 +406,14 @@ fn paned_child_request(paned: &gtk::Paned, child: &gtk::Widget) -> i32 {
 /// Clamps a divider position so both children keep their minimums when the
 /// allocation is large enough, and never sits on the far edge (a first-frame
 /// extent with only the start minimum honored used to collapse the end pane).
+#[cfg(feature = "widgets-containers")]
 fn clamp_split_position(desired: i32, extent: i32, start_min: i32, end_min: i32) -> i32 {
     if extent <= 0 {
         return 0;
     }
-    let max_pos = (extent - end_min.max(0)).max(0).min(extent.saturating_sub(1));
+    let max_pos = (extent - end_min.max(0))
+        .max(0)
+        .min(extent.saturating_sub(1));
     let min_pos = start_min.max(0).min(max_pos);
     desired.max(min_pos).min(max_pos)
 }
@@ -2011,7 +2024,6 @@ fn box_orientation(content: &gtk::Box) -> gtk::Orientation {
     }
 }
 
-
 /// Installs the layout a tool strip needs for `orientation`. Horizontal
 /// strips wrap (GTK4 has no overflow chevron); vertical strips keep a
 /// normal box layout so `GtkBox::orientation` remains authoritative.
@@ -2088,16 +2100,37 @@ fn decorative_prefix_bytes(label: &str) -> usize {
                 || matches!(
                     *ch,
                     '<' | '>'
-                        | '«' | '»'
-                        | '‹' | '›'
-                        | '←' | '→' | '↑' | '↓'
-                        | '◀' | '▶' | '▲' | '▼'
-                        | '◁' | '▷'
-                        | '⇦' | '⇨' | '⬅' | '➡'
-                        | '⟵' | '⟶'
-                        | '×' | '✕' | '✖' | '⊗' | '⊕'
-                        | '•' | '·' | '–' | '—'
-                        | '◆' | '■'
+                        | '«'
+                        | '»'
+                        | '‹'
+                        | '›'
+                        | '←'
+                        | '→'
+                        | '↑'
+                        | '↓'
+                        | '◀'
+                        | '▶'
+                        | '▲'
+                        | '▼'
+                        | '◁'
+                        | '▷'
+                        | '⇦'
+                        | '⇨'
+                        | '⬅'
+                        | '➡'
+                        | '⟵'
+                        | '⟶'
+                        | '×'
+                        | '✕'
+                        | '✖'
+                        | '⊗'
+                        | '⊕'
+                        | '•'
+                        | '·'
+                        | '–'
+                        | '—'
+                        | '◆'
+                        | '■'
                 )
         })
         .map(|ch| ch.len_utf8())
@@ -2212,7 +2245,11 @@ fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
     // fallback cubes stay aligned.
     for face in native_gui_core::project_demo_cube(width, height) {
         let (r, g, b) = face.color;
-        cr.set_source_rgb(f64::from(r) / 255.0, f64::from(g) / 255.0, f64::from(b) / 255.0);
+        cr.set_source_rgb(
+            f64::from(r) / 255.0,
+            f64::from(g) / 255.0,
+            f64::from(b) / 255.0,
+        );
         cr.move_to(face.points[0][0], face.points[0][1]);
         for point in &face.points[1..] {
             cr.line_to(point[0], point[1]);
@@ -2347,10 +2384,7 @@ fn data_grid_col_x(widths: &std::collections::HashMap<usize, i32>, col: usize) -
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
-fn data_grid_content_width_for(
-    cols: usize,
-    widths: &std::collections::HashMap<usize, i32>,
-) -> i32 {
+fn data_grid_content_width_for(cols: usize, widths: &std::collections::HashMap<usize, i32>) -> i32 {
     let extent: u64 = (0..cols)
         .map(|col| data_grid_col_width(widths, col).max(0) as u64)
         .sum();
@@ -2358,7 +2392,11 @@ fn data_grid_content_width_for(
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
-fn data_grid_col_at_x(widths: &std::collections::HashMap<usize, i32>, cols: usize, x: f64) -> Option<usize> {
+fn data_grid_col_at_x(
+    widths: &std::collections::HashMap<usize, i32>,
+    cols: usize,
+    x: f64,
+) -> Option<usize> {
     if x < 0.0 || cols == 0 {
         return None;
     }
@@ -2476,28 +2514,26 @@ mod data_grid_render_tests {
                 &ctx,
                 &layout,
                 "Ship native menu implementation",
-                0.0,
-                0.0,
-                f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
-                24.0,
-                native_gui_core::widgets::TextAlignment::Left,
-                false,
-                false,
-                None,
+                DataGridCellRect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+                    height: 24.0,
+                },
+                DataGridCellTextStyle::default(),
             );
         }
         draw_data_grid_cell_text(
             &ctx,
             &layout,
             "Mina",
-            f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
-            0.0,
-            f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
-            24.0,
-            native_gui_core::widgets::TextAlignment::Left,
-            false,
-            false,
-            None,
+            DataGridCellRect {
+                x: f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+                y: 0.0,
+                width: f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
+                height: 24.0,
+            },
+            DataGridCellTextStyle::default(),
         );
 
         drop(ctx);
@@ -2522,14 +2558,13 @@ mod data_grid_render_tests {
             &ctx,
             &layout,
             "田中 太郎",
-            0.0,
-            0.0,
-            120.0,
-            24.0,
-            native_gui_core::widgets::TextAlignment::Left,
-            false,
-            false,
-            None,
+            DataGridCellRect {
+                x: 0.0,
+                y: 0.0,
+                width: 120.0,
+                height: 24.0,
+            },
+            DataGridCellTextStyle::default(),
         );
 
         drop(ctx);
@@ -2627,38 +2662,61 @@ fn ellipsize_data_grid_text(ctx: &gtk::cairo::Context, text: &str, max_width: f6
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+#[derive(Clone, Copy)]
+struct DataGridCellRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+#[derive(Clone, Copy)]
+struct DataGridCellTextStyle {
+    alignment: native_gui_core::widgets::TextAlignment,
+    bold: bool,
+    italic: bool,
+    font_size: Option<u8>,
+}
+
+impl Default for DataGridCellTextStyle {
+    fn default() -> Self {
+        Self {
+            alignment: native_gui_core::widgets::TextAlignment::Left,
+            bold: false,
+            italic: false,
+            font_size: None,
+        }
+    }
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn draw_data_grid_cell_text(
     ctx: &gtk::cairo::Context,
     layout: &gtk::pango::Layout,
     text: &str,
-    x: f64,
-    y: f64,
-    col_width: f64,
-    row_height: f64,
-    alignment: native_gui_core::widgets::TextAlignment,
-    font_bold: bool,
-    font_italic: bool,
-    font_size: Option<u8>,
+    rect: DataGridCellRect,
+    style: DataGridCellTextStyle,
 ) {
     if ctx.save().is_err() {
         return;
     }
 
-    ctx.rectangle(x, y, col_width, row_height);
+    ctx.rectangle(rect.x, rect.y, rect.width, rect.height);
     ctx.clip();
 
     let mut desc = gtk::pango::FontDescription::new();
     desc.set_family("Sans");
     // Default 13 px matches the themed UI body; 14 pt was ~18 px and
     // made grid cells ellipsize sooner than the rest of the app (csv editor).
-    let size = f64::from(font_size.unwrap_or(13));
+    let size = f64::from(style.font_size.unwrap_or(13));
     desc.set_absolute_size(size * f64::from(gtk::pango::SCALE));
-    if font_bold {
+    if style.bold {
         desc.set_weight(gtk::pango::Weight::Bold);
     } else {
         desc.set_weight(gtk::pango::Weight::Normal);
     }
-    if font_italic {
+    if style.italic {
         desc.set_style(gtk::pango::Style::Italic);
     } else {
         desc.set_style(gtk::pango::Style::Normal);
@@ -2666,11 +2724,11 @@ fn draw_data_grid_cell_text(
     layout.set_font_description(Some(&desc));
 
     layout.set_text(text);
-    let inner_width = (col_width - 8.0).max(0.0);
+    let inner_width = (rect.width - 8.0).max(0.0);
     layout.set_width((inner_width * f64::from(gtk::pango::SCALE)) as i32);
     layout.set_ellipsize(gtk::pango::EllipsizeMode::End);
 
-    match alignment {
+    match style.alignment {
         native_gui_core::widgets::TextAlignment::Left => {
             layout.set_alignment(gtk::pango::Alignment::Left);
         }
@@ -2684,8 +2742,8 @@ fn draw_data_grid_cell_text(
 
     let (_, logical) = layout.pixel_extents();
     let text_height = f64::from(logical.height());
-    let text_y = y + ((row_height - text_height) / 2.0).max(0.0);
-    let text_x = x + 4.0;
+    let text_y = rect.y + ((rect.height - text_height) / 2.0).max(0.0);
+    let text_x = rect.x + 4.0;
 
     ctx.move_to(text_x, text_y);
     pango_show_layout(ctx, layout);
@@ -3529,7 +3587,9 @@ impl GtkBackend {
     /// Returns the DragSourceOptions registered for the widget (B-1516 verification).
     #[doc(hidden)]
     pub fn native_drag_source_options(&self, widget_id: WidgetId) -> Option<DragSourceOptions> {
-        self.native_drag_sources.get(&widget_id).map(|(_, o)| o.clone())
+        self.native_drag_sources
+            .get(&widget_id)
+            .map(|(_, o)| o.clone())
     }
 
     /// Returns true if a native drop target is registered for the widget (B-1516 verification).
@@ -3541,7 +3601,9 @@ impl GtkBackend {
     /// Returns the DragTargetOptions registered for the widget (B-1516 verification).
     #[doc(hidden)]
     pub fn native_drop_target_options(&self, widget_id: WidgetId) -> Option<DragTargetOptions> {
-        self.native_drop_targets.get(&widget_id).map(|(_, o)| o.clone())
+        self.native_drop_targets
+            .get(&widget_id)
+            .map(|(_, o)| o.clone())
     }
 
     /// Programmatically triggers a GTK native drag session on a configured source widget (B-1516 verification).
@@ -3556,11 +3618,13 @@ impl GtkBackend {
         let session = DragSessionId(id);
         *self.active_drag_session.borrow_mut() = Some(session);
         *self.active_drag_source.borrow_mut() = Some(widget_id);
-        self.events.borrow_mut().push_back(UiEvent::DragSessionStarted {
-            widget_id,
-            session,
-            kinds: options.kinds,
-        });
+        self.events
+            .borrow_mut()
+            .push_back(UiEvent::DragSessionStarted {
+                widget_id,
+                session,
+                kinds: options.kinds,
+            });
         Ok(session)
     }
 
@@ -3617,10 +3681,9 @@ impl GtkBackend {
         if *self.active_drag_session.borrow() != Some(session) {
             return false;
         }
-        self.events.borrow_mut().push_back(UiEvent::DragExited {
-            target,
-            session,
-        });
+        self.events
+            .borrow_mut()
+            .push_back(UiEvent::DragExited { target, session });
         true
     }
 
@@ -3661,10 +3724,9 @@ impl GtkBackend {
         }
         *self.active_drag_session.borrow_mut() = None;
         *self.active_drag_source.borrow_mut() = None;
-        self.events.borrow_mut().push_back(UiEvent::DragCancelled {
-            session,
-            reason,
-        });
+        self.events
+            .borrow_mut()
+            .push_back(UiEvent::DragCancelled { session, reason });
         true
     }
 
@@ -4252,13 +4314,9 @@ impl GtkBackend {
                 }
             }
             #[cfg(feature = "widgets-containers")]
-            NativeWidget::AlertDialog(_) => {
-                capture_gtk_widget_rgba(native.widget())
-            }
+            NativeWidget::AlertDialog(_) => capture_gtk_widget_rgba(native.widget()),
             #[cfg(feature = "widgets-pickers")]
-            NativeWidget::FileChooserDialog(_) => {
-                capture_gtk_widget_rgba(native.widget())
-            }
+            NativeWidget::FileChooserDialog(_) => capture_gtk_widget_rgba(native.widget()),
             _ => Err(GuiError::UnsupportedWidget("capture_window")),
         }
     }
@@ -4276,7 +4334,8 @@ impl GtkBackend {
 
         let Some(clock) = window.frame_clock() else {
             return Err(GuiError::Backend(
-                "no GdkFrameClock available for window (window may not be mapped or realized)".into(),
+                "no GdkFrameClock available for window (window may not be mapped or realized)"
+                    .into(),
             ));
         };
 
@@ -4493,8 +4552,10 @@ impl GtkBackend {
                                             )
                                         } else {
                                             gtk::glib::Variant::from(
-                                                gtk::glib::variant::ObjectPath::try_from("/NO_DBUSMENU")
-                                                    .unwrap(),
+                                                gtk::glib::variant::ObjectPath::try_from(
+                                                    "/NO_DBUSMENU",
+                                                )
+                                                .unwrap(),
                                             )
                                         }
                                     }
@@ -4515,7 +4576,8 @@ impl GtkBackend {
                                         }
                                     }
                                     "IconName" => {
-                                        if let Ok(name) = std::env::var("NATIVE_GUI_TRAY_ICON_NAME") {
+                                        if let Ok(name) = std::env::var("NATIVE_GUI_TRAY_ICON_NAME")
+                                        {
                                             name.to_variant()
                                         } else {
                                             "".to_variant()
@@ -4547,7 +4609,8 @@ impl GtkBackend {
 
             // Register com.canonical.dbusmenu object on the session bus
             let menu_object_path = format!("/StatusNotifierItem/native_gui_{}/Menu", spec.id.0);
-            if let Ok(dbusmenu_node_info) = gtk::gio::DBusNodeInfo::for_xml(DBUSMENU_INTERFACE_XML) {
+            if let Ok(dbusmenu_node_info) = gtk::gio::DBusNodeInfo::for_xml(DBUSMENU_INTERFACE_XML)
+            {
                 if let Some(dbusmenu_iface) = dbusmenu_node_info.interfaces().first() {
                     let dbusmenu_state = Rc::clone(&state);
                     let dbusmenu_events = Rc::clone(&self.events);
@@ -4556,13 +4619,7 @@ impl GtkBackend {
                     let registered_menu = conn
                         .register_object(&menu_object_path, dbusmenu_iface)
                         .method_call(
-                            move |_conn,
-                                  _sender,
-                                  _path,
-                                  _interface,
-                                  method,
-                                  params,
-                                  invocation| {
+                            move |_conn, _sender, _path, _interface, method, params, invocation| {
                                 match method {
                                     "GetLayout" => {
                                         let bound_menu = dbusmenu_state.borrow().menu;
@@ -4592,8 +4649,8 @@ impl GtkBackend {
                                         invocation.return_value(None);
                                     }
                                     "EventGroup" => {
-                                        if let Some((events,)) =
-                                            params.get::<(Vec<(i32, String, gtk::glib::Variant, u32)>,)>()
+                                        if let Some((events,)) = params
+                                            .get::<(Vec<(i32, String, gtk::glib::Variant, u32)>,)>()
                                         {
                                             for (id, event_id, _data, _ts) in events {
                                                 if event_id == "clicked" {
@@ -4620,7 +4677,8 @@ impl GtkBackend {
                                     "AboutToShowGroup" => {
                                         let updates: Vec<i32> = Vec::new();
                                         let errors: Vec<i32> = Vec::new();
-                                        invocation.return_value(Some(&(updates, errors).to_variant()));
+                                        invocation
+                                            .return_value(Some(&(updates, errors).to_variant()));
                                     }
                                     "GetGroupProperties" => {
                                         let mut group_props: Vec<(
@@ -4648,12 +4706,9 @@ impl GtkBackend {
                                     }
                                     "GetProperty" => {
                                         let mut result = "".to_variant();
-                                        if let Some((id, name)) =
-                                            params.get::<(i32, String)>()
-                                        {
+                                        if let Some((id, name)) = params.get::<(i32, String)>() {
                                             let menus = dbusmenu_menus.borrow();
-                                            if let Some(props) =
-                                                get_dbusmenu_item_props(&menus, id)
+                                            if let Some(props) = get_dbusmenu_item_props(&menus, id)
                                             {
                                                 if let Some(val) = props.get(&name) {
                                                     result = val.clone();
@@ -4669,7 +4724,12 @@ impl GtkBackend {
                             },
                         )
                         .property(
-                            move |_conn, _sender, _path, _interface, property| -> gtk::glib::Variant {
+                            move |_conn,
+                                  _sender,
+                                  _path,
+                                  _interface,
+                                  property|
+                                  -> gtk::glib::Variant {
                                 match property {
                                     "Version" => 3u32.to_variant(),
                                     "TextDirection" => "ltr".to_variant(),
@@ -4975,9 +5035,7 @@ impl GtkBackend {
             return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
         }
         if !caps.widget_timers {
-            return Err(GuiError::UnsupportedCapability(
-                "widget_timer".to_owned(),
-            ));
+            return Err(GuiError::UnsupportedCapability("widget_timer".to_owned()));
         }
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -5242,11 +5300,7 @@ fn build_dbusmenu_children(
                         props.insert("enabled", gtk::glib::Variant::from(entry.enabled));
                         props.insert("visible", gtk::glib::Variant::from(true));
                         let empty_children: Vec<gtk::glib::Variant> = Vec::new();
-                        let item_tuple = (
-                            entry.item_id.0 as i32,
-                            props,
-                            empty_children,
-                        );
+                        let item_tuple = (entry.item_id.0 as i32, props, empty_children);
                         children_variants.push(item_tuple.to_variant());
                     }
                 }
@@ -5286,14 +5340,23 @@ fn get_dbusmenu_item_props(
     for menu in menus.values() {
         if let Some(entry) = menu.entries.get(&target_item_id) {
             let mut props = std::collections::HashMap::new();
-            props.insert("label".to_string(), gtk::glib::Variant::from(entry.text.as_str()));
-            props.insert("enabled".to_string(), gtk::glib::Variant::from(entry.enabled));
+            props.insert(
+                "label".to_string(),
+                gtk::glib::Variant::from(entry.text.as_str()),
+            );
+            props.insert(
+                "enabled".to_string(),
+                gtk::glib::Variant::from(entry.enabled),
+            );
             props.insert("visible".to_string(), gtk::glib::Variant::from(true));
             return Some(props);
         }
         if let Some(label) = menu.submenus.get(&target_menu_id) {
             let mut props = std::collections::HashMap::new();
-            props.insert("label".to_string(), gtk::glib::Variant::from(label.as_str()));
+            props.insert(
+                "label".to_string(),
+                gtk::glib::Variant::from(label.as_str()),
+            );
             props.insert(
                 "children-display".to_string(),
                 gtk::glib::Variant::from("submenu"),
@@ -6255,8 +6318,69 @@ impl Backend for GtkBackend {
                 // first allocation. A single tick at the first non-zero extent
                 // (sometimes the unconstrained natural width) left the sash at
                 // the far edge once the window settled, collapsing the end pane.
+                // Track real pointer drags or handle key navigation so GTK's
+                // initial layout and resize allocations do not mark the sash as
+                // user-moved before `split_ratio` can be applied.
                 let user_dragged = Rc::new(Cell::new(false));
                 let applying = Rc::new(Cell::new(false));
+                let pointer_dragging = Rc::new(Cell::new(false));
+                let key_moving = Rc::new(Cell::new(false));
+
+                let drag_controller = gtk::GestureDrag::new();
+                drag_controller.set_button(0);
+                drag_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+                let drag_active_update = Rc::clone(&pointer_dragging);
+                drag_controller.connect_drag_update(move |_, dx, dy| {
+                    if dx != 0.0 || dy != 0.0 {
+                        drag_active_update.set(true);
+                    }
+                });
+                let drag_active_end = Rc::clone(&pointer_dragging);
+                drag_controller.connect_drag_end(move |_, _, _| {
+                    drag_active_end.set(false);
+                });
+                let drag_active_cancel = Rc::clone(&pointer_dragging);
+                drag_controller.connect_cancel(move |_, _| {
+                    drag_active_cancel.set(false);
+                });
+                paned.add_controller(drag_controller);
+
+                let key_controller = gtk::EventControllerKey::new();
+                key_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+                let key_paned = paned.clone();
+                let key_active_press = Rc::clone(&key_moving);
+                key_controller.connect_key_pressed(move |_, key, _, _| {
+                    let focus_in_child = key_paned.focus_child().is_some_and(|focus| {
+                        key_paned
+                            .start_child()
+                            .is_some_and(|child| focus == child || focus.is_ancestor(&child))
+                            || key_paned
+                                .end_child()
+                                .is_some_and(|child| focus == child || focus.is_ancestor(&child))
+                    });
+                    if !focus_in_child
+                        && matches!(
+                            key,
+                            gtk::gdk::Key::Left
+                                | gtk::gdk::Key::Right
+                                | gtk::gdk::Key::Up
+                                | gtk::gdk::Key::Down
+                                | gtk::gdk::Key::Home
+                                | gtk::gdk::Key::End
+                                | gtk::gdk::Key::Page_Up
+                                | gtk::gdk::Key::Page_Down
+                        )
+                    {
+                        key_active_press.set(true);
+                    }
+                    gtk::glib::Propagation::Proceed
+                });
+                let key_active_release = Rc::clone(&key_moving);
+                key_controller.connect_key_released(move |_, _, _, _| {
+                    key_active_release.set(false);
+                });
+                paned.add_controller(key_controller);
+
                 let tick_dragged = Rc::clone(&user_dragged);
                 let tick_applying = Rc::clone(&applying);
                 paned.add_tick_callback(move |paned, _clock| {
@@ -6295,13 +6419,17 @@ impl Backend for GtkBackend {
                 let split_events = Rc::clone(&events);
                 let notify_dragged = Rc::clone(&user_dragged);
                 let notify_applying = Rc::clone(&applying);
+                let notify_pointer_dragging = Rc::clone(&pointer_dragging);
+                let notify_key_moving = Rc::clone(&key_moving);
                 paned.connect_position_notify(move |paned| {
                     let extent = match paned.orientation() {
                         gtk::Orientation::Horizontal => paned.width(),
                         _ => paned.height(),
                     };
                     if extent > 0 {
-                        if !notify_applying.get() {
+                        if !notify_applying.get()
+                            && (notify_pointer_dragging.get() || notify_key_moving.get())
+                        {
                             notify_dragged.set(true);
                         }
                         split_events
@@ -7174,11 +7302,7 @@ impl Backend for GtkBackend {
                                 } else {
                                     (r as f64) * row_height
                                 };
-                                let x = if is_frozen_c {
-                                    col_x + clip_x1
-                                } else {
-                                    col_x
-                                };
+                                let x = if is_frozen_c { col_x + clip_x1 } else { col_x };
 
                                 if !is_frozen_r
                                     && y < clip_y1 + (f_rows as f64 * row_height)
@@ -7186,10 +7310,7 @@ impl Backend for GtkBackend {
                                 {
                                     return;
                                 }
-                                if !is_frozen_c
-                                    && x < clip_x1 + frozen_width
-                                    && x >= frozen_width
-                                {
+                                if !is_frozen_c && x < clip_x1 + frozen_width && x >= frozen_width {
                                     return;
                                 }
                                 let text = model.value_at(r, c);
@@ -7232,15 +7353,20 @@ impl Backend for GtkBackend {
                                     ctx,
                                     &layout,
                                     &text,
-                                    x,
-                                    y,
-                                    col_width,
-                                    row_height,
-                                    attr.alignment
-                                        .unwrap_or(native_gui_core::widgets::TextAlignment::Left),
-                                    attr.font_bold,
-                                    attr.font_italic,
-                                    attr.font_size,
+                                    DataGridCellRect {
+                                        x,
+                                        y,
+                                        width: col_width,
+                                        height: row_height,
+                                    },
+                                    DataGridCellTextStyle {
+                                        alignment: attr.alignment.unwrap_or(
+                                            native_gui_core::widgets::TextAlignment::Left,
+                                        ),
+                                        bold: attr.font_bold,
+                                        italic: attr.font_italic,
+                                        font_size: attr.font_size,
+                                    },
                                 );
                             };
 
@@ -7978,22 +8104,21 @@ impl Backend for GtkBackend {
             self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
         }
         if let Some(role) = spec.icon {
-            let icon_capable = spec.kind == WidgetKind::Button
-                || {
-                    #[cfg(feature = "widgets-pickers")]
-                    {
-                        matches!(
-                            spec.kind,
-                            WidgetKind::FileChooserDialog
-                                | WidgetKind::ColorDialog
-                                | WidgetKind::FontDialog
-                        )
-                    }
-                    #[cfg(not(feature = "widgets-pickers"))]
-                    {
-                        false
-                    }
-                };
+            let icon_capable = spec.kind == WidgetKind::Button || {
+                #[cfg(feature = "widgets-pickers")]
+                {
+                    matches!(
+                        spec.kind,
+                        WidgetKind::FileChooserDialog
+                            | WidgetKind::ColorDialog
+                            | WidgetKind::FontDialog
+                    )
+                }
+                #[cfg(not(feature = "widgets-pickers"))]
+                {
+                    false
+                }
+            };
             if icon_capable {
                 // ARTPROV-UI-005 (B-586): a declarative icon applies after
                 // registration like the other creation-time spec fields.
@@ -8039,7 +8164,8 @@ impl Backend for GtkBackend {
                 .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
         }
         #[cfg(feature = "widgets-containers")]
-        let is_container_or_group = matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox);
+        let is_container_or_group =
+            matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox);
         #[cfg(not(feature = "widgets-containers"))]
         let is_container_or_group = spec.kind == WidgetKind::Container;
         if is_container_or_group {
@@ -8417,7 +8543,8 @@ impl Backend for GtkBackend {
             // the index when still valid, silently (no SelectionChanged echo).
             self.without_echo(|| {
                 combo_box.set_model(Some(&model));
-                let keep = previous != gtk::INVALID_LIST_POSITION && (previous as usize) < _items.len();
+                let keep =
+                    previous != gtk::INVALID_LIST_POSITION && (previous as usize) < _items.len();
                 combo_box.set_selected(if keep {
                     previous
                 } else if _items.is_empty() {
@@ -8633,22 +8760,21 @@ impl Backend for GtkBackend {
         // ARTPROV-UI-005 (B-586): an icon-capable button owns a composed
         // child, so the label update rebuilds the presentation from the
         // recorded halves instead of replacing the icon child.
-        let icon_capable = matches!(widget, NativeWidget::Button(_))
-            || {
-                #[cfg(feature = "widgets-pickers")]
-                {
-                    matches!(
-                        widget,
-                        NativeWidget::FileChooserDialog(_)
-                            | NativeWidget::ColorDialog(_)
-                            | NativeWidget::FontDialog(_)
-                    )
-                }
-                #[cfg(not(feature = "widgets-pickers"))]
-                {
-                    false
-                }
-            };
+        let icon_capable = matches!(widget, NativeWidget::Button(_)) || {
+            #[cfg(feature = "widgets-pickers")]
+            {
+                matches!(
+                    widget,
+                    NativeWidget::FileChooserDialog(_)
+                        | NativeWidget::ColorDialog(_)
+                        | NativeWidget::FontDialog(_)
+                )
+            }
+            #[cfg(not(feature = "widgets-pickers"))]
+            {
+                false
+            }
+        };
         if icon_capable {
             self.button_labels.insert(widget_id, text.to_owned());
             return self.refresh_button_presentation(widget_id);
@@ -8707,8 +8833,7 @@ impl Backend for GtkBackend {
             NativeWidget::ComboBox(_) | NativeWidget::MultiSelect(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
-            NativeWidget::Container(_)
-            | NativeWidget::Toolbar(_) => {
+            NativeWidget::Container(_) | NativeWidget::Toolbar(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-pickers")]
@@ -8716,9 +8841,7 @@ impl Backend for GtkBackend {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-containers")]
-            NativeWidget::SplitPane(_)
-            | NativeWidget::Separator(_)
-            | NativeWidget::Tabs(_) => {
+            NativeWidget::SplitPane(_) | NativeWidget::Separator(_) | NativeWidget::Tabs(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-data")]
@@ -8729,9 +8852,7 @@ impl Backend for GtkBackend {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-range")]
-            NativeWidget::ProgressBar(_)
-            | NativeWidget::Slider(_)
-            | NativeWidget::SpinBox(_) => {
+            NativeWidget::ProgressBar(_) | NativeWidget::Slider(_) | NativeWidget::SpinBox(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-canvas")]
@@ -9503,12 +9624,10 @@ impl Backend for GtkBackend {
                         .map(|p| p.to_string_lossy().into_owned())
                         .or_else(|| drop_paths::file_drop_path(&file.uri()));
                     if let Some(path) = path {
-                        events
-                            .borrow_mut()
-                            .push_back(UiEvent::FilesDropped {
-                                widget_id,
-                                paths: vec![path],
-                            });
+                        events.borrow_mut().push_back(UiEvent::FilesDropped {
+                            widget_id,
+                            paths: vec![path],
+                        });
                         return true;
                     }
                 }
@@ -9664,10 +9783,12 @@ impl Backend for GtkBackend {
                     gtk::gdk::DragCancelReason::UserCancelled => DropCancelReason::Escape,
                     _ => DropCancelReason::BackendFailed,
                 };
-                events_cancel.borrow_mut().push_back(UiEvent::DragCancelled {
-                    session,
-                    reason: cancel_reason,
-                });
+                events_cancel
+                    .borrow_mut()
+                    .push_back(UiEvent::DragCancelled {
+                        session,
+                        reason: cancel_reason,
+                    });
             }
             true
         });
@@ -9686,7 +9807,8 @@ impl Backend for GtkBackend {
         });
 
         gtk_widget.add_controller(drag_source.clone());
-        self.native_drag_sources.insert(widget_id, (drag_source, options.clone()));
+        self.native_drag_sources
+            .insert(widget_id, (drag_source, options.clone()));
         Ok(())
     }
 
@@ -9715,14 +9837,8 @@ impl Backend for GtkBackend {
             DropEffect::None => gtk::gdk::DragAction::empty(),
         };
 
-        let drop_target = gtk::DropTarget::new(
-            gtk::glib::Type::STRING,
-            action,
-        );
-        drop_target.set_types(&[
-            gtk::glib::Type::STRING,
-            gtk::glib::Bytes::static_type(),
-        ]);
+        let drop_target = gtk::DropTarget::new(gtk::glib::Type::STRING, action);
+        drop_target.set_types(&[gtk::glib::Type::STRING, gtk::glib::Bytes::static_type()]);
 
         let events = Rc::clone(&self.events);
         let active_session = Rc::clone(&self.active_drag_session);
@@ -9749,7 +9865,13 @@ impl Backend for GtkBackend {
 
             let offered_mimes: Vec<String> = target
                 .current_drop()
-                .map(|d| d.formats().mime_types().into_iter().map(|s| s.to_string()).collect())
+                .map(|d| {
+                    d.formats()
+                        .mime_types()
+                        .into_iter()
+                        .map(|s| s.to_string())
+                        .collect()
+                })
                 .unwrap_or_default();
 
             let compatible_offered: Vec<String> = kinds_enter
@@ -9800,7 +9922,10 @@ impl Backend for GtkBackend {
         let active_session_drop = Rc::clone(&active_session);
         let target_kinds_drop = target_kinds.clone();
         drop_target.connect_drop(move |_target, value, x, y| {
-            let session = active_session_drop.borrow_mut().take().unwrap_or(DragSessionId(1));
+            let session = active_session_drop
+                .borrow_mut()
+                .take()
+                .unwrap_or(DragSessionId(1));
 
             let payload = if let Ok(text) = value.get::<String>() {
                 DragPayload::Text { text }
@@ -9817,7 +9942,9 @@ impl Backend for GtkBackend {
                     bytes: bytes.to_vec(),
                 }
             } else {
-                DragPayload::Text { text: String::new() }
+                DragPayload::Text {
+                    text: String::new(),
+                }
             };
 
             events_drop.borrow_mut().push_back(UiEvent::DragDropped {
@@ -9831,7 +9958,8 @@ impl Backend for GtkBackend {
         });
 
         gtk_widget.add_controller(drop_target.clone());
-        self.native_drop_targets.insert(widget_id, (drop_target, options.clone()));
+        self.native_drop_targets
+            .insert(widget_id, (drop_target, options.clone()));
         Ok(())
     }
 
@@ -9906,9 +10034,7 @@ impl Backend for GtkBackend {
             && !is_text
             && !matches!(
                 widget,
-                NativeWidget::Toolbar(_)
-                    | NativeWidget::Label(_)
-                    | NativeWidget::Button(_)
+                NativeWidget::Toolbar(_) | NativeWidget::Label(_) | NativeWidget::Button(_)
             )
         {
             return None;
@@ -10017,12 +10143,12 @@ impl Backend for GtkBackend {
                 area.scroller.set_min_content_height(req_h);
                 area.scroller.set_size_request(req_w, -1);
                 area.scroller.set_propagate_natural_height(false);
+                #[cfg(feature = "widgets-containers")]
                 honor_paned_child_minimum(widget.widget());
                 return Ok(());
             }
-            widget
-                .widget()
-                .set_size_request(req_w, req_h);
+            widget.widget().set_size_request(req_w, req_h);
+            #[cfg(feature = "widgets-containers")]
             honor_paned_child_minimum(widget.widget());
         }
         Ok(())
@@ -11027,9 +11153,7 @@ impl Backend for GtkBackend {
 
         for role in ["bg", "fg", "pad", "font"] {
             let class_name = format!("native-gui-ov-{role}-{}", widget_id.0);
-            widget
-                .widget()
-                .remove_css_class(&class_name);
+            widget.widget().remove_css_class(&class_name);
             #[cfg(feature = "widgets-text")]
             if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
                 area.view.remove_css_class(&class_name);
@@ -11923,8 +12047,8 @@ impl Backend for GtkBackend {
         };
         #[cfg(not(feature = "widgets-choice"))]
         let child_radio: Option<gtk::CheckButton> = None;
-        let flow_root = child_widget.as_container().is_some()
-            && !self.widget_positions.contains_key(&child);
+        let flow_root =
+            child_widget.as_container().is_some() && !self.widget_positions.contains_key(&child);
         if matches!(&attach, Attach::Window(_)) {
             if let Some(container) = child_widget.as_container() {
                 container.scroller.set_propagate_natural_width(false);
@@ -12070,8 +12194,9 @@ impl Backend for GtkBackend {
         if let Some(scroller) = widget.row_list_scroller() {
             scroller.set_visible(false);
         }
-        self.timers
-            .retain(|_, timer| timer.widget_scope != Some((widget_id, TimerStopPolicy::RemoveOrHide)));
+        self.timers.retain(|_, timer| {
+            timer.widget_scope != Some((widget_id, TimerStopPolicy::RemoveOrHide))
+        });
         Ok(())
     }
 
@@ -12260,7 +12385,9 @@ impl Backend for GtkBackend {
                 {
                     matches!(
                         widget,
-                        NativeWidget::TextInput(_) | NativeWidget::TextArea(_) | NativeWidget::RichText(_)
+                        NativeWidget::TextInput(_)
+                            | NativeWidget::TextArea(_)
+                            | NativeWidget::RichText(_)
                     )
                 }
                 #[cfg(not(feature = "widgets-text"))]
@@ -13210,7 +13337,11 @@ mod tests {
         assert_eq!(controllers_of::<gtk::DragSource>(&source_widget), 1);
         assert!(backend.has_native_drag_source(source_id));
         assert_eq!(
-            backend.native_drag_source_options(source_id).unwrap().kinds.len(),
+            backend
+                .native_drag_source_options(source_id)
+                .unwrap()
+                .kinds
+                .len(),
             2
         );
 
@@ -13223,7 +13354,11 @@ mod tests {
             .expect("update source");
         assert_eq!(controllers_of::<gtk::DragSource>(&source_widget), 1);
         assert_eq!(
-            backend.native_drag_source_options(source_id).unwrap().kinds.len(),
+            backend
+                .native_drag_source_options(source_id)
+                .unwrap()
+                .kinds
+                .len(),
             1
         );
 
@@ -13247,7 +13382,10 @@ mod tests {
         assert_eq!(controllers_of::<gtk::DropTarget>(&target_widget), 1);
         assert!(backend.has_native_drop_target(target_id));
         assert_eq!(
-            backend.native_drop_target_options(target_id).unwrap().effect,
+            backend
+                .native_drop_target_options(target_id)
+                .unwrap()
+                .effect,
             DropEffect::Move
         );
 
@@ -13395,7 +13533,10 @@ mod tests {
                 .find(|line| line.starts_with("entry > text > selection"))
                 .unwrap_or_else(|| panic!("no selection rule in {css}"));
             assert!(rule.contains("textview > text > selection"), "{rule}");
-            assert!(rule.contains(&format!("background-color: {accent};")), "{rule}");
+            assert!(
+                rule.contains(&format!("background-color: {accent};")),
+                "{rule}"
+            );
             assert!(rule.contains("color: rgb(255, 255, 255);"), "{rule}");
         }
     }
@@ -15090,16 +15231,12 @@ mod tests {
 
         let mut backend = backend();
         let parent = create(&mut backend, 410, WidgetKind::Container, None);
-        backend
-            .set_container_scroll(parent, true, false)
-            .unwrap();
+        backend.set_container_scroll(parent, true, false).unwrap();
         backend.set_size(parent, 400, 80).unwrap();
         let row = create(&mut backend, 411, WidgetKind::Container, None);
         backend.add_child(parent, row).unwrap();
         backend.set_size(row, 400, 30).unwrap();
-        backend
-            .set_layout_size(row, 400, 10, false, false)
-            .unwrap();
+        backend.set_layout_size(row, 400, 10, false, false).unwrap();
         let NativeWidget::Container(native) = backend.widgets.get(&row).unwrap() else {
             panic!("row container");
         };
@@ -16871,13 +17008,25 @@ mod tests {
             .set_container_direction(row, ContainerDirection::Horizontal)
             .unwrap();
         backend.set_container_gap(row, 8).unwrap();
-        backend.set_container_wrap(row, ContainerWrap::Wrap).unwrap();
-        let labels = ["Preview", "Recheck metadata only", "Discard preview", "Apply (guarded)"];
+        backend
+            .set_container_wrap(row, ContainerWrap::Wrap)
+            .unwrap();
+        let labels = [
+            "Preview",
+            "Recheck metadata only",
+            "Discard preview",
+            "Apply (guarded)",
+        ];
         let buttons: Vec<WidgetId> = labels
             .iter()
             .enumerate()
             .map(|(index, text)| {
-                create(&mut backend, 83 + index as u64, WidgetKind::Button, Some(text))
+                create(
+                    &mut backend,
+                    83 + index as u64,
+                    WidgetKind::Button,
+                    Some(text),
+                )
             })
             .collect();
         backend.add_child(window, root).unwrap();
@@ -16919,18 +17068,24 @@ mod tests {
                 && rects[rects.len() - 1].1 > rects[0].1
         };
         assert!(
-            pump_until(&mut backend, |backend| bounds(backend).is_some_and(|b| settled(&b))),
+            pump_until(&mut backend, |backend| bounds(backend)
+                .is_some_and(|b| settled(&b))),
             "the wrapped row never fit its buttons: {:?}",
             bounds(&backend)
         );
 
         // Turning wrapping off restores a box layout with the same axis and gap.
-        backend.set_container_wrap(row, ContainerWrap::NoWrap).unwrap();
+        backend
+            .set_container_wrap(row, ContainerWrap::NoWrap)
+            .unwrap();
         let NativeWidget::Container(container) = backend.widgets.get(&row).unwrap() else {
             panic!("row is a container")
         };
         assert!(wrap_layout_of(&container.content).is_none());
-        assert_eq!(container.content.orientation(), gtk::Orientation::Horizontal);
+        assert_eq!(
+            container.content.orientation(),
+            gtk::Orientation::Horizontal
+        );
         assert_eq!(container.content.spacing(), 8);
     }
 
@@ -18916,10 +19071,19 @@ mod tests {
         let caps = backend.window_capabilities();
         assert!(caps.undecorated, "GTK4 supports undecorated windows");
         assert!(caps.transient_ownership, "GTK4 supports set_transient_for");
-        assert!(caps.uniform_translucency, "GTK4 supports window set_opacity");
+        assert!(
+            caps.uniform_translucency,
+            "GTK4 supports window set_opacity"
+        );
         assert!(!caps.always_on_top, "GTK4 does not expose always_on_top");
-        assert!(!caps.shape_rounded, "GTK4 window manager manages border shapes");
-        assert!(!caps.anchored_popups, "GTK popups use separate popover lane");
+        assert!(
+            !caps.shape_rounded,
+            "GTK4 window manager manages border shapes"
+        );
+        assert!(
+            !caps.anchored_popups,
+            "GTK popups use separate popover lane"
+        );
 
         // Rejection on unknown widget
         let unknown_id = WidgetId(9100);
@@ -18937,7 +19101,12 @@ mod tests {
         ));
 
         // Refusal of always-on-top
-        let win_id = create(&mut backend, 9102, WidgetKind::Window, Some("Extended Window"));
+        let win_id = create(
+            &mut backend,
+            9102,
+            WidgetKind::Window,
+            Some("Extended Window"),
+        );
         let top_opts = WindowOptions {
             stacking: Stacking::AlwaysOnTop,
             ..Default::default()
@@ -18964,7 +19133,12 @@ mod tests {
     #[test]
     fn test_gtk_window_options_application() {
         let mut backend = GtkBackend::new("org.native_gui.test.window_options");
-        let parent_win = create(&mut backend, 9110, WidgetKind::Window, Some("Parent Window"));
+        let parent_win = create(
+            &mut backend,
+            9110,
+            WidgetKind::Window,
+            Some("Parent Window"),
+        );
         let child_win = create(&mut backend, 9111, WidgetKind::Window, Some("Child Window"));
 
         let opts = WindowOptions {
@@ -19047,7 +19221,11 @@ mod tests {
         // Wait and service
         std::thread::sleep(std::time::Duration::from_millis(25));
         backend.service_due_timers().expect("service");
-        let event = backend.events.borrow_mut().pop_front().expect("fired event");
+        let event = backend
+            .events
+            .borrow_mut()
+            .pop_front()
+            .expect("fired event");
         match event {
             UiEvent::TimerFired { timer, missed, .. } => {
                 assert_eq!(timer, timer_id);
@@ -19109,7 +19287,10 @@ mod tests {
         let win = create(&mut backend, 1, WidgetKind::Window, Some("B-1236 Test"));
         // Prior to being mapped/realized, frame_clock() is None and reports an error
         let pre_show = backend.frame_pacing_timings(win);
-        assert!(pre_show.is_err(), "unmapped window should not have an active frame clock");
+        assert!(
+            pre_show.is_err(),
+            "unmapped window should not have an active frame clock"
+        );
 
         assert!(backend.show(win).is_ok());
 
@@ -19136,8 +19317,14 @@ mod tests {
         let report = report.unwrap();
         assert!(report.sample_count > 0, "must collect frame timing samples");
         assert!(report.presented_frames > 0, "must record presented frames");
-        assert_eq!(report.sample_count, report.presented_frames + report.dropped_frames);
-        assert!(report.interval_p50_ms > 0.0, "p50 interval must be non-zero");
+        assert_eq!(
+            report.sample_count,
+            report.presented_frames + report.dropped_frames
+        );
+        assert!(
+            report.interval_p50_ms > 0.0,
+            "p50 interval must be non-zero"
+        );
         assert!(report.current_frame_counter >= 0);
     }
 }

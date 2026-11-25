@@ -450,7 +450,11 @@ fn test_seeded_jobs_are_labeled_simulated_and_user_jobs_run_real() {
     let mut runner = JobRunner::new(default_demo_jobs(), 2);
     // 1. Verify all seeded jobs are flagged as simulated and rows carry the label
     for job in &runner.jobs {
-        assert!(job.is_simulated, "seeded job {} must be marked simulated", job.name);
+        assert!(
+            job.is_simulated,
+            "seeded job {} must be marked simulated",
+            job.name
+        );
         assert!(
             job.display_row().contains("[simulated]"),
             "seeded row must display [simulated]: {}",
@@ -472,7 +476,10 @@ fn test_seeded_jobs_are_labeled_simulated_and_user_jobs_run_real() {
         .add_job("real-user-job", "cargo", "--version")
         .expect("add user job");
     let user_job = runner.find_job(user_job_id).expect("user job exists");
-    assert!(!user_job.is_simulated, "user-added job must not be marked simulated");
+    assert!(
+        !user_job.is_simulated,
+        "user-added job must not be marked simulated"
+    );
     assert!(
         !user_job.display_row().contains("[simulated]"),
         "user-added job row must not contain [simulated]: {}",
@@ -484,10 +491,7 @@ fn test_seeded_jobs_are_labeled_simulated_and_user_jobs_run_real() {
     let deadline = Instant::now() + Duration::from_secs(5);
     while runner.is_running || runner.active_count() > 0 {
         runner.drain_messages(None);
-        assert!(
-            Instant::now() < deadline,
-            "user job execution timed out"
-        );
+        assert!(Instant::now() < deadline, "user job execution timed out");
         thread::sleep(Duration::from_millis(5));
     }
 

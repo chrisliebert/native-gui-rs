@@ -1,183 +1,148 @@
 # Native GUI Legal Review Package
 
-> **Status:** Planning baseline (2026-10-05) · **Audience:** qualified legal counsel
+> **Status:** Single-repo launch posture (updated 2026-11-24) · **Audience:** qualified legal counsel
 >
-> **Purpose:** This is a **gap checklist + drafts** for counsel to review, adapt, and
-> finalize. The maintainer is **not** providing legal advice and does not self-opine on
-> law. Every item below is either (a) a gap that must be closed before the Phase 7
-> public flip, or (b) a draft that needs counsel's sign-off. The open-source launch
-> does **not** depend on the commercial contract being final — see §7
-> fallback.
+> **Purpose:** Checklist and reference drafts for counsel to review, adapt, and finalize prior
+> to or alongside the public launch of `chrisliebert/native-gui-rs` and crates.io `1.0.0`.
+> The maintainer does **not** provide self-service legal advice. Every item below is either
+> (a) a pre-launch check for public distribution under MIT, or (b) a commercial item that is
+> **explicitly deferred** so it never blocks the open-source `1.0.0` release (see §6 fallback).
 
 ---
 
-## 0. Scope and posture
+## 0. Scope and license posture
 
-- **Core Library** (the `native-gui` crate: Win32, GTK4, Cocoa, Mock backends, shared
-  `Ui`/`Backend` API, examples, and public docs) is currently licensed **MIT**. Before
-  the first public snapshot, the maintainer must decide whether to keep MIT-only or
-  adopt `MIT OR Apache-2.0`; counsel should review the selected license and confirm
-  contributor rights and notices. Until that decision is recorded, do not create or
-  push public snapshots.
-- **Premium Software** (proprietary: advanced controls, visual tooling, infrastructure
-  services, compliance packs) is governed by the **EULA** and is **not** part of the
-  public launch. It is a separate, later commercial offering.
-- The go-live (public repos + crates.io 1.0.0) is an **open-source** event. The legal
-  work that is **blocking** for go-live is therefore limited to: license clarity,
-  contributor license, governance files, and disclosure. The EULA finalization is
-  **blocking only for the commercial offering**, not for the public launch.
+- **Open-Source Core Monorepo (`chrisliebert/native-gui-rs`):**
+  All 10 publishable crates (`native-gui-core`, `native-gui-host`, `native-gui-mock`,
+  `native-gui-gtk`, `native-gui-win32`, `native-gui-cocoa`, `native-gui-showcase`,
+  `native-gui-tui`, `native-gui-web`, `native-gui`), flagship apps (`apps/native-gui-examples`,
+  `apps/native-gui-builder`), developer tools (`tools/`), starter template, and documentation
+  are licensed **MIT** across root [`LICENSE`](../../../LICENSE) and per-crate `LICENSE` files.
+  Before running immutable `cargo publish` for `1.0.0`, confirm the final open-source license
+  choice (`MIT` vs `MIT OR Apache-2.0`).
+- **Separate Book Repository (`../the-native-contract`):**
+  *The Native Contract* book already lives in its own repository and is explicitly excluded
+  from the repository MIT grant in [`LICENSE`](../../../LICENSE).
+- **Optional Future Commercial Offering (Deferred):**
+  Any future commercial support, Assurance SOWs, proprietary controls, or compliance packs
+  remain completely separate from the MIT workspace and are **not** required to build, embed,
+  or distribute applications using `native-gui`.
 
 ---
 
-## 1. Gap checklist
+## 1. Review checklist
 
-### 1.1 Blocking for the public launch (Phase 7 flip)
+### 1.1 Public open-source launch items
 
-| # | Gap | Current state | Required action | Owner |
+| # | Gap / Item | Current state | Action for counsel / maintainer | Owner |
 |---|---|---|---|---|
-| L-01 | **Core license text** | [`LICENSE`](../../../LICENSE) currently contains the MIT text and "Copyright (c) 2026 Native GUI contributors" | Counsel confirms the license file(s) match the maintainer's recorded MIT-only or `MIT OR Apache-2.0` choice, use standard text, and identify contributors appropriately | counsel |
-| L-02 | **Contributor License Agreement (CLA)** | Only a summary in EULA draft Appendix A; no standalone CLA | Counsel drafts a standalone CLA (individual + corporate) that the public `native-gui` repo will require for external PRs (Option A makes external contributions the norm) | counsel |
-| L-03 | **Core-license vs Premium boundary** | EULA Preamble states the boundary, but the public README/`LICENSE` do not explain it | Counsel reviews the public-facing wording so a reader cannot confuse the selected open-source core license with the Premium offering; confirm no public file implies Premium is required | counsel |
-| L-04 | **`SECURITY.md`** | Absent | Counsel reviews the vulnerability disclosure policy (contact, scope, safe-harbor language, response SLA) for the public repos | counsel + maintainer |
-| L-05 | **`CODE_OF_CONDUCT.md`** | Absent | Counsel reviews the contributor covenant for the public repos | counsel |
-| L-06 | **Trademark** | "native-gui" name + logo in use; no trademark filing or policy | Counsel advises on trademark search/filing for "native-gui" and the logo, and drafts a short trademark-usage policy for the public repos | counsel |
-| L-07 | **Privacy** | No privacy policy; EULA §11 references telemetry/infrastructure/license-verification | Counsel drafts a privacy policy covering any data collected (telemetry, license verification, sponsor/donation data) — required before any data collection goes live | counsel |
-| L-08 | **Funding terms** | [`FUNDING.yml`](../../../.github/FUNDING.yml) lists `chrisliebert`; Sponsors onboarding unverified | Counsel confirms the funding/sponsorship terms (tax treatment, no-ownership-of-IP clause) and that the funding button will not create an unintended license grant | counsel |
+| **L-01** | **Core license text** | Root [`LICENSE`](../../../LICENSE) and 10 per-crate `LICENSE` files use MIT (`Copyright (c) 2026 Chris Liebert`), excluding `../the-native-contract` | Confirm `MIT` vs `MIT OR Apache-2.0` choice, copyright attribution, and consistent SPDX headers before immutable `1.0.0` publish | maintainer + counsel |
+| **L-02** | **Contributor terms (DCO / CLA)** | [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) and `.github/PULL_REQUEST_TEMPLATE.md` present; no standalone CLA finalized | Decide whether standard MIT inbound=outbound, Developer Certificate of Origin (`Signed-off-by:`), or a standalone Individual/Corporate CLA is needed | counsel + maintainer |
+| **L-03** | **Open-source vs optional commercial boundary** | Root `README.md`, `LICENSE`, and crate READMEs clearly present MIT open-source usage | Verify public copy never implies a commercial EULA or paid tier is needed to ship production apps | counsel |
+| **L-04** | **`SECURITY.md`** | Present at [`SECURITY.md`](../../../SECURITY.md) | Review disclosure contact channel, scope boundaries (excluding OS platform internals), safe-harbor clause, and target response SLA | counsel + maintainer |
+| **L-05** | **`CODE_OF_CONDUCT.md`** | Present at [`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md) | Confirm Contributor Covenant version, public repo/community scope, and enforcement contact process | counsel |
+| **L-06** | **Trademark & attribution guidance** | `"native-gui"` name and brand assets present | Advise on name/trademark usage policy for third parties citing `native-gui` in apps or forks | counsel |
+| **L-07** | **Privacy notice** | Open-source workspace crates contain zero telemetry, analytics, or network phone-home by default | Confirm privacy statement matches code behavior; draft standalone notice only if any hosted service ships later | counsel |
+| **L-08** | **Sponsorship & funding terms** | [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) lists `github: [chrisliebert]` | Verify GitHub Sponsors onboarding is active (else remove `.github/FUNDING.yml` before public flip) and confirm sponsorship confers no IP assignment or support SLA | maintainer + counsel |
 
-### 1.2 Blocking for the commercial offering (not the public launch)
+### 1.2 Later commercial items (non-blocking for public launch)
 
-| # | Gap | Current state | Required action | Owner |
+| # | Item | Current status | Required action if ever offered | Owner |
 |---|---|---|---|---|
-| L-09 | **EULA placeholders** | EULA draft §12.1 `[STATE/JURISDICTION]`, §12.2 `[ARBITRATION BODY]` + `[CITY, STATE]`, §12.7/§13 `legal@[domain]`, `[URL]` | Counsel fills all placeholders and finalizes the EULA | counsel |
-| L-10 | **EULA enforceability** | Draft marked "NOT a binding legal document" | Counsel reviews the full EULA (definitions, license grant, restrictions, warranty disclaimer, liability cap, term/termination, export, US Gov) for enforceability in the chosen jurisdiction | counsel |
-| L-11 | **Native GUI Assurance services agreement** | Services offering (separate from the EULA) | Counsel drafts a separate services agreement/SOW (the EULA explicitly disclaims covering Assurance) | counsel |
-| L-12 | **Compliance Packs** | EULA §3.5 lists IEC 62304, Section 508/WCAG, Gov/Defense/ITAR packs | Counsel reviews the claims made about these packs so they are not over-stated (ties to risk R-05) | counsel |
-| L-13 | **Seat/subscription counting** | EULA §1 defines "Seat"; FAQ asks how seat counting works | Counsel confirms the seat-counting and transfer terms are clear and enforceable | counsel |
+| **L-09** | **Commercial EULA & jurisdictional terms** | Not shipped in public workspace | Complete governing law, arbitration/venue, notices, and warranty disclaimer clauses prior to any paid offering | counsel |
+| **L-10** | **Services / Assurance SOWs** | Deferred | Draft separate commercial consulting/support agreements cleanly decoupled from MIT library grants | counsel |
+| **L-11** | **Regulated compliance packs** | Not shipped | Legal + engineering audit prior to making any IEC 62304 / WCAG / HIPAA / ITAR readiness claims | counsel + engineering |
+| **L-12** | **Licensing / seat definitions** | Deferred | Define entitlement metrics only if commercial add-on software is released | counsel |
 
 ---
 
-## 2. Drafts for counsel
+## 2. Draft guidance for counsel review
 
-### 2.1 Standalone CLA (draft skeleton)
+### 2.1 Contributor license options (inbound contributions)
+Because `chrisliebert/native-gui-rs` welcomes external PRs into one unified repository:
+1. **Option 1 — Standard MIT inbound = outbound (GitHub Terms):** lowest friction for Rust
+   ecosystem contributors; works well when staying MIT (or dual-licensed at creation).
+2. **Option 2 — DCO (`Signed-off-by:`):** certifies contributor authority to submit under MIT
+   without adding CLA signature bots or legal paperwork for small fixes.
+3. **Option 3 — Standalone Individual & Corporate CLA:** appropriate only if retaining rights
+   to relicense future add-on modules beyond MIT; requires explicit separation between
+   submitted patches and contributors' unrelated employer IP, plus clear warranty disclaimers.
 
-The EULA Appendix A summary is the starting point. Counsel should expand it into a
-standalone CLA with:
+### 2.2 `SECURITY.md` review points ([`SECURITY.md`](../../../SECURITY.md))
+- **Scope:** all crates and tooling in `chrisliebert/native-gui-rs`; explicitly distinguishes
+  vulnerabilities in upstream OS toolkits (`GTK4`, `Win32`, `AppKit`, system `sqlite`) vs
+  `native-gui` wrapper/FFI boundaries.
+- **Channel:** GitHub Private Security Advisories (never public GitHub issues for unpatched flaws).
+- **Safe Harbor:** good-faith security research adhering to coordinated disclosure guidelines
+  is welcomed without threat of legal retaliation.
+- **Response Targets:** realistic maintainer triage acknowledgment window and coordinated
+  release/advisory timeline after patching.
 
-- **Individual CLA** and **Corporate CLA** variants (external PRs under Option A will
-  come from both individuals and companies).
-- The four representations from Appendix A, made precise:
-  1. Perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use,
-     reproduce, modify, distribute, and sublicense the contribution under MIT and/or any
-     future license.
-  2. Representation of legal right to grant the license and originality/right to submit.
-  3. Acknowledgement that the contribution becomes part of the MIT Core Library and may
-     be incorporated into Premium Software (no free Premium license conferred).
-  4. No support obligation.
-- **Ownership of pre-existing IP** — clarify that the CLA covers only the contribution,
-  not the contributor's other work.
-- **No warranty / disclaimer** from the contributor.
-- A mechanism for enforcement (e.g., a CLA bot or manual check on PRs) — counsel to
-  advise on the standard approach.
+### 2.3 `CODE_OF_CONDUCT.md` review points ([`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md))
+- Uses standard Contributor Covenant expectations covering public repository issues, pull
+  requests, discussions, and associated community spaces, with transparent maintainer
+  enforcement escalation.
 
-### 2.2 `SECURITY.md` (draft skeleton)
+### 2.4 Trademark & third-party naming guidance
+- Clarifies factual reference rules ("Built with `native-gui`", crates.io forks renamed cleanly)
+  while preserving trademark distinction so third-party packages cannot impersonate official
+  releases.
 
-- **Scope:** the `native-gui` crate and its public dependencies; explicitly exclude Premium
-  Software (governed by the EULA).
-- **Reporting:** a dedicated security contact (not the public issue tracker); encrypted
-  reporting option (PGP key).
-- **Safe harbor:** a statement that good-faith vulnerability reporting will not be
-  subject to legal action.
-- **Response SLA:** acknowledgement window and target fix window (counsel to confirm the
-  language is appropriate).
-- **Coordinated disclosure:** the process for public disclosure after a fix ships.
-
-### 2.3 `CODE_OF_CONDUCT.md` (draft skeleton)
-
-- Adopt the Contributor Covenant (version to be confirmed by counsel) or an equivalent.
-- Scope: the public repos, issue tracker, and any community channels.
-- Enforcement roles and reporting channel.
-- A note that the private lab (`chrisliebert/native-gui-rs`) is not subject to the public CoC.
-
-### 2.4 Trademark-usage policy (draft skeleton)
-
-- Statement of what "native-gui" and the logo may and may not be used for by third parties.
-- A "native-gui is a trademark of [holder]" line for the public repos.
-- Guidance for adopters listing native-gui in their `ADOPTERS`/credits.
-
-### 2.5 Privacy policy (draft skeleton)
-
-- What data is collected (if any) by the open-source project vs the Premium offering.
-- Telemetry (EULA §11.1), license verification (§11.3), and sponsor/donation data.
-- Data subject rights and contact.
-- A clear statement that the MIT core collects **no** data by default.
+### 2.5 Privacy posture
+- Affirm plainly that `native-gui` crates perform **zero** background telemetry, usage
+  collection, or license checks at compile time or runtime. (`native-gui` depends only on
+  OS GUI APIs, pure Rust layout/utility crates, and explicitly documented optional backend features.)
 
 ---
 
-## 3. License & versioning (cross-cutting)
+## 3. License & versioning checks before `cargo publish`
 
-- **Core license:** confirm the `LICENSE` file(s) reflect the maintainer's recorded
-  choice (MIT-only or `MIT OR Apache-2.0`) and use the standard text. The copyright
-  line "Native GUI contributors" is acceptable for a multi-contributor project but counsel
-  should confirm whether a specific entity should be named.
-- **Version:** [`Cargo.toml`](../../../Cargo.toml) is `1.0.0`; [`CHANGELOG.md`](../../../CHANGELOG.md)
-  is not reconciled (see [`go-live-plan.md`](go-live-plan.md) workstream 2.1). Counsel
-  should confirm the public 1.0.0 changelog overlay makes no legal claims (warranties,
-  compliance) that the EULA does not support.
-- **Dual-licensing clarity:** the public `README` and `LICENSE` must make it
-  unambiguous that the core is MIT and that Premium is a separate, optional, paid
-  offering. Counsel to review the exact public wording (risk R-03, R-05).
+- **SPDX metadata parity:** every workspace crate (`crates/*/Cargo.toml`) specifies
+  `license.workspace = true` resolving to `MIT` in root `Cargo.toml`, and carries an identical
+  copy of `LICENSE` inside its `.crate` package tarball (verified via `cargo package --list`).
+- **Third-party dependency licenses:** verify transitive dependency compatibility (e.g., MIT,
+  Apache-2.0, MPL-2.0 for optional components, system GTK/Win32/AppKit bindings) before `1.0.0`.
+- **Immutable `1.0.0` changelog:** confirm [`CHANGELOG.md`](../../../CHANGELOG.md) describes
+  shipped behavior accurately without legally binding warranty or regulatory compliance language.
 
 ---
 
-## 4. Funding & sponsorship
+## 4. Funding & sponsorship review
 
-- [`FUNDING.yml`](../../../.github/FUNDING.yml) lists `github: [chrisliebert]`. Counsel to
-  confirm:
-  - GitHub Sponsors onboarding is actually enabled (so the button does not 404 — risk
-    R-10).
-  - Sponsorship does not create an ownership or license grant over the MIT core.
-  - Tax treatment of donations/sponsorship is handled correctly (counsel to advise; the
-    maintainer is not a tax advisor).
-- Ko-fi (donations and sponsorship setup)
-  is a separate channel; counsel to confirm the terms are consistent with the GitHub
-  Sponsors terms.
+- Confirm GitHub Sponsors profile (`chrisliebert`) is live before retaining `.github/FUNDING.yml`
+  (else remove `.github/FUNDING.yml` pre-launch to eliminate 404 risk R-10).
+- Add clear notice that GitHub Sponsors / voluntary donations support ongoing open-source
+  maintenance and do **not** transfer copyright ownership, alter MIT terms, or create support SLAs.
+- Handle tax and accounting treatment appropriately with qualified financial/tax advisors.
 
 ---
 
-## 5. What counsel should NOT need to do for the public launch
+## 5. Items counsel does NOT need before public launch
 
-To keep the launch unblocked, the following are **out of scope** for the Phase 7 flip
-and belong to the later commercial offering:
-
-- Finalizing the full EULA (L-09, L-10) — the MIT core launches without it.
-- The Native GUI Assurance services agreement (L-11).
-- Compliance Pack claims (L-12).
-- Seat/subscription counting (L-13).
-
-These can be finalized in parallel and do not gate the open-source launch.
+The following commercial-only topics remain out of scope for the open-source `1.0.0` release:
+- Commercial EULA placeholders or arbitration clauses (`L-09`)
+- Enterprise support SOWs (`L-10`)
+- Regulatory compliance pack attestations (`L-11`)
+- Seat/subscription counting terms (`L-12`)
 
 ---
 
-## 6. Fallback if counsel is not available by the target date
+## 6. Fallback if counsel review completes post-launch
 
-The open-source launch **proceeds** with:
-
-- The open-source core (fully licensed by the selected [`LICENSE`](../../../LICENSE)).
-- A `SECURITY.md` and `CODE_OF_CONDUCT.md` using standard, well-known templates
-  (Contributor Covenant; a standard security-disclosure policy) — these are low-risk
-  and do not require bespoke counsel review to be acceptable.
-- A CLA using a standard open-source CLA template (e.g., the Linux Foundation CLA or a
-  simple individual CLA) — acceptable for launch, refined by counsel later.
-
-The **Premium offering is deferred** until counsel finalizes the EULA, CLA, and
-compliance claims. This is the safe, honest position: the library is fully usable under
-MIT, and the paid tiers are simply not yet offered.
+Standard open-source industry practice — **MIT** license (`LICENSE` + crate SPDX metadata),
+standard **Contributor Covenant** (`CODE_OF_CONDUCT.md`), GitHub Private Security Advisories
+(`SECURITY.md`), honest `ADOPTERS.md`, and inbound=outbound MIT contributions — enables a clean,
+well-governed `1.0.0` open-source launch while deferring any optional commercial offerings
+until formal legal review is finished.
 
 ---
 
 ## 7. Sources
 
-- [`LICENSE`](../../../LICENSE) — current core license; confirm it matches the
-  maintainer's recorded choice before the public snapshot.
-- [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) — funding button wiring.
-- [`risk-assessment.md`](risk-assessment.md) — R-03 (legal exposure), R-05 (overstated claims), R-07 (attack surface), R-10 (funding 404).
+- [`LICENSE`](../../../LICENSE)
+- [`.github/FUNDING.yml`](../../../.github/FUNDING.yml)
+- [`SECURITY.md`](../../../SECURITY.md)
+- [`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md)
+- [`GOVERNANCE.md`](../../../GOVERNANCE.md)
+- [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)
+- [`risk-assessment.md`](risk-assessment.md)

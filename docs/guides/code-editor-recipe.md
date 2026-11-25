@@ -1103,32 +1103,71 @@ impl CodeEditorState {
 
 The main entry point creates an `native_gui::Ui` instance, attaches the canvas, registers a layout root, and wires the status line:
 
-```rust
-fn main() {
-    let mut ui = Ui::new(native_gui::backend::create_default_backend());
+```rust,no_run
+use native_gui::prelude::*;
 
-    let window = ui.create_window(WindowOptions {
-        title: "native-gui Code Editor".to_string(),
-        width: 900,
-        height: 650,
-        resizable: true,
-    }).expect("Failed to create editor window");
+struct EditorApp {
+    state: CodeEditorState,
+    canvas: WidgetId,
+    status_bar: WidgetId,
+}
 
-    let root_box = ui.create_widget(WidgetKind::Container)
-        .with_direction(ContainerDirection::Vertical);
-    ui.attach(root_box, window).unwrap();
+impl<B: Backend> App<B> for EditorApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let window = ui.create(WidgetKind::Window, Some("native-gui Code Editor"))?;
+        ui.set_size(window, 900, 650)?;
 
-    let canvas = ui.create_widget(WidgetKind::Canvas);
-    ui.set_size(canvas, 900, 610).unwrap();
-    ui.attach(canvas, root_box).unwrap();
+        let root_box = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root_box, ContainerDirection::Vertical)?;
+        ui.attach(window, root_box)?;
 
-    let status_bar = ui.create_widget(WidgetKind::Label)
-        .with_text("Ln 1, Col 1 | UTF-8 | Rust");
-    ui.attach(status_bar, root_box).unwrap();
+        self.canvas = ui.create(WidgetKind::Canvas, None)?;
+        ui.set_size(self.canvas, 900, 610)?;
+        ui.set_flex_grow(self.canvas, 1.0)?;
+        ui.attach(root_box, self.canvas)?;
 
-    ui.set_layout_root(window);
-    ui.show(window).unwrap();
+        self.status_bar = ui.create(WidgetKind::Label, Some("Ln 1, Col 1 | UTF-8 | Rust"))?;
+        ui.attach(root_box, self.status_bar)?;
 
+        let scene = self.state.render_scene();
+        ui.set_canvas_scene(self.canvas, &scene)?;
+        Ok(window)
+    }
+
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        match event {
+            UiEvent::KeyDown { key, modifiers, .. } => {
+                if self.state.handle_key_down(key, modifiers) {
+                    let scene = self.state.render_scene();
+                    ui.set_canvas_scene(self.canvas, &scene)?;
+
+                    let pos = self.state.buffer.caret_position();
+                    let lc = self.state.buffer.line_column_from_position(pos).unwrap();
+                    let dirty_flag = if self.state.buffer.is_dirty() { " *" } else { "" };
+                    let status = format!(
+                        "Ln {}, Col {} | {} lines | {} bytes{} | UTF-8 | Rust",
+                        lc.line + 1,
+                        lc.column + 1,
+                        self.state.buffer.line_count(),
+                        self.state.buffer.len(),
+                        dirty_flag,
+                    );
+                    let _ = ui.set_text(self.status_bar, &status);
+                }
+            }
+            UiEvent::WindowResized { width, height, .. } => {
+                self.state.viewport_width = width as f32;
+                self.state.viewport_height = height.saturating_sub(40) as f32;
+                let scene = self.state.render_scene();
+                ui.set_canvas_scene(self.canvas, &scene)?;
+            }
+            _ => {}
+        }
+        Ok(AppFlow::Continue)
+    }
+}
+
+fn main() -> GuiResult<()> {
     let initial_source = r#"// Welcome to the Native GUI Native Code Editor!
 fn fibonacci(n: u64) -> u64 {
     match n {
@@ -1143,41 +1182,12 @@ fn main() {
 }
 "#;
 
-    let mut state = CodeEditorState::new(initial_source);
-    let scene = state.render_scene();
-    ui.set_canvas_scene(canvas, &scene).unwrap();
-
-    // Event Loop
-    ui.run_until_closed(move |event| {
-        match event {
-            UiEvent::KeyDown { key, modifiers, .. } => {
-                if state.handle_key_down(key, modifiers) {
-                    let scene = state.render_scene();
-                    ui.set_canvas_scene(canvas, &scene).unwrap();
-
-                    // Update status line
-                    let pos = state.buffer.caret_position();
-                    let lc = state.buffer.line_column_from_position(pos).unwrap();
-                    let dirty_flag = if state.buffer.is_dirty() { " *" } else { "" };
-                    let status = format!(
-                        "Ln {}, Col {} | {} lines | {} bytes{}{}",
-                        lc.line + 1, lc.column + 1,
-                        state.buffer.line_count(), state.buffer.len(),
-                        dirty_flag,
-                        " | UTF-8 | Rust"
-                    );
-                    let _ = ui.set_text(status_bar, &status);
-                }
-            }
-            UiEvent::WindowResized { width, height, .. } => {
-                state.viewport_width = width as f32;
-                state.viewport_height = (height.saturating_sub(40)) as f32;
-                let scene = state.render_scene();
-                ui.set_canvas_scene(canvas, &scene).unwrap();
-            }
-            _ => {}
-        }
-    });
+    let app = EditorApp {
+        state: CodeEditorState::new(initial_source),
+        canvas: WidgetId(0),
+        status_bar: WidgetId(0),
+    };
+    app::run("native-gui Code Editor", app)
 }
 ```
 

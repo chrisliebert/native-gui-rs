@@ -470,8 +470,7 @@ mod tests {
     #[test]
     fn backlog_query_filters_by_status_id_and_limit() {
         let (is_error, open) = tool_call("backlog_query", json!({ "status": "open" }));
-        assert!(!is_error, "query must succeed: {open}");
-        assert!(open["matched"].as_u64().unwrap() > 0);
+        assert!(!is_error, "open query must succeed: {open}");
         assert!(
             open["malformed_rows"].as_u64().is_some(),
             "the tool always reports row hygiene"
@@ -480,7 +479,14 @@ mod tests {
             assert_eq!(row["status"], "open");
         }
 
-        let known_id = open["rows"][0]["id"].as_str().unwrap();
+        let (is_error, done) = tool_call("backlog_query", json!({ "status": "done" }));
+        assert!(!is_error, "done query must succeed: {done}");
+        assert!(done["matched"].as_u64().unwrap() > 0);
+        for row in done["rows"].as_array().unwrap() {
+            assert_eq!(row["status"], "done");
+        }
+
+        let known_id = done["rows"][0]["id"].as_str().unwrap();
         let (_, by_id) = tool_call("backlog_query", json!({ "id": known_id }));
         assert_eq!(by_id["matched"], 1);
         // Row status is volatile (items move through the backlog); assert

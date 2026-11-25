@@ -140,7 +140,11 @@ fn test_b1481_flow_container_wrapping_and_row_breakdown() -> GuiResult<()> {
 
     // Row 3 chip (wrapped onto line 3)
     assert_eq!(r4.x, 0.0);
-    assert!(r4.y > r2.y, "r4.y ({}) must wrap to row 3 below row 2", r4.y);
+    assert!(
+        r4.y > r2.y,
+        "r4.y ({}) must wrap to row 3 below row 2",
+        r4.y
+    );
 
     // Flow container layout height expands to enclose all 3 wrapped rows
     let flow_rect = ui.layout_rect(flow)?;
@@ -152,7 +156,9 @@ fn test_b1481_flow_container_wrapping_and_row_breakdown() -> GuiResult<()> {
     );
 
     // Verify rejection on non-container widget
-    let err = ui.set_container_wrap(chips[0], ContainerWrap::Wrap).unwrap_err();
+    let err = ui
+        .set_container_wrap(chips[0], ContainerWrap::Wrap)
+        .unwrap_err();
     assert_eq!(err, GuiError::UnsupportedWidget("set_container_wrap"));
 
     Ok(())
@@ -168,15 +174,29 @@ fn test_b1481_declarative_flow_container_wrapping() -> GuiResult<()> {
     let mut c1_id = WidgetId(0);
     let mut c2_id = WidgetId(0);
 
-    let mut tree = native_gui_core::declarative::Node::new(WidgetKind::Window)
-        .child(
-            flow_container()
-                .gap(6.0, 6.0)
-                .bind(&mut root_id)
-                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("A").size(80.0, 24.0).bind(&mut c0_id))
-                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("B").size(80.0, 24.0).bind(&mut c1_id))
-                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("C").size(80.0, 24.0).bind(&mut c2_id))
-        );
+    let mut tree = native_gui_core::declarative::Node::new(WidgetKind::Window).child(
+        flow_container()
+            .gap(6.0, 6.0)
+            .bind(&mut root_id)
+            .child(
+                native_gui_core::declarative::Node::new(WidgetKind::Button)
+                    .text("A")
+                    .size(80.0, 24.0)
+                    .bind(&mut c0_id),
+            )
+            .child(
+                native_gui_core::declarative::Node::new(WidgetKind::Button)
+                    .text("B")
+                    .size(80.0, 24.0)
+                    .bind(&mut c1_id),
+            )
+            .child(
+                native_gui_core::declarative::Node::new(WidgetKind::Button)
+                    .text("C")
+                    .size(80.0, 24.0)
+                    .bind(&mut c2_id),
+            ),
+    );
 
     let window = tree.mount(&mut ui, None)?;
     ui.set_layout_root(window)?;
@@ -243,15 +263,29 @@ fn test_b1490_spatial_focus_order_in_wrapping_container() -> GuiResult<()> {
     let mut f1 = WidgetId(0);
     let mut f2 = WidgetId(0);
 
-    let mut tree = native_gui_core::declarative::Node::new(WidgetKind::Window)
-        .child(
-            flow_container()
-                .gap(6.0, 6.0)
-                .bind(&mut root_flow)
-                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("F0").size(80.0, 24.0).bind(&mut f0))
-                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("F1").size(80.0, 24.0).bind(&mut f1))
-                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("F2").size(80.0, 24.0).bind(&mut f2))
-        );
+    let mut tree = native_gui_core::declarative::Node::new(WidgetKind::Window).child(
+        flow_container()
+            .gap(6.0, 6.0)
+            .bind(&mut root_flow)
+            .child(
+                native_gui_core::declarative::Node::new(WidgetKind::Button)
+                    .text("F0")
+                    .size(80.0, 24.0)
+                    .bind(&mut f0),
+            )
+            .child(
+                native_gui_core::declarative::Node::new(WidgetKind::Button)
+                    .text("F1")
+                    .size(80.0, 24.0)
+                    .bind(&mut f1),
+            )
+            .child(
+                native_gui_core::declarative::Node::new(WidgetKind::Button)
+                    .text("F2")
+                    .size(80.0, 24.0)
+                    .bind(&mut f2),
+            ),
+    );
 
     let win = tree.mount(&mut ui, None)?;
     ui.set_layout_root(win)?;
@@ -259,7 +293,10 @@ fn test_b1490_spatial_focus_order_in_wrapping_container() -> GuiResult<()> {
 
     let flow_spatial = ui.spatial_focus_order();
     // Flow spatial focus order should order f0 (row 1), f1 (row 2), f2 (row 3)
-    let flow_ids: Vec<WidgetId> = flow_spatial.into_iter().filter(|id| [f0, f1, f2].contains(id)).collect();
+    let flow_ids: Vec<WidgetId> = flow_spatial
+        .into_iter()
+        .filter(|id| [f0, f1, f2].contains(id))
+        .collect();
     assert_eq!(flow_ids, vec![f0, f1, f2]);
 
     Ok(())

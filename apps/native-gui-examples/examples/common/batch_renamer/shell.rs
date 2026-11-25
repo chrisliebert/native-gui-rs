@@ -7,8 +7,8 @@ use super::{
 };
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, ContainerWrap, FileChooserMode, GuiError, GuiResult, IconRole, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    Backend, ContainerDirection, ContainerWrap, FileChooserMode, GuiError, GuiResult, IconRole, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 use std::path::{Path, PathBuf};
 

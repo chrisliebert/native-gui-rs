@@ -53,14 +53,26 @@ pub(crate) fn draw_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
         return;
     }
 
-    let map_x = |x: i32| inner.col + ((x.max(0) as f32 * scale_x) as usize).min(inner.width.saturating_sub(1));
-    let map_y = |y: i32| inner.row + ((y.max(0) as f32 * scale_y) as usize).min(inner.height.saturating_sub(1));
-    let clip = |row: usize, col: usize| row < inner.bottom() && col < inner.right() && row >= inner.row && col >= inner.col;
+    let map_x = |x: i32| {
+        inner.col + ((x.max(0) as f32 * scale_x) as usize).min(inner.width.saturating_sub(1))
+    };
+    let map_y = |y: i32| {
+        inner.row + ((y.max(0) as f32 * scale_y) as usize).min(inner.height.saturating_sub(1))
+    };
+    let clip = |row: usize, col: usize| {
+        row < inner.bottom() && col < inner.right() && row >= inner.row && col >= inner.col
+    };
 
     // Drop the full-scene backdrop (designed as a light page) and paint cards
     // with terminal-adapted fills so white blocks do not punch through.
     for primitive in &scene.primitives {
-        if let CanvasPrimitive::Rect { rect: shape, fill, stroke, .. } = primitive {
+        if let CanvasPrimitive::Rect {
+            rect: shape,
+            fill,
+            stroke,
+            ..
+        } = primitive
+        {
             if is_scene_backdrop(shape, scene.logical_width, scene.logical_height) {
                 continue;
             }
@@ -68,7 +80,9 @@ pub(crate) fn draw_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
                 continue;
             }
             let fill_color = fill.map(crate::render::adapt_terminal_background);
-            let stroke_color = (*stroke).or(fill_color).unwrap_or(Color::rgb(0x8a, 0x92, 0x9c));
+            let stroke_color = (*stroke)
+                .or(fill_color)
+                .unwrap_or(Color::rgb(0x8a, 0x92, 0x9c));
             let x0 = map_x(shape.x);
             let y0 = map_y(shape.y);
             let x1 = map_x(shape.x.saturating_add(shape.width.max(1)));
@@ -79,10 +93,7 @@ pub(crate) fn draw_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
                     let h = (y1 - y0).max(1);
                     painter.fill(
                         Rect::new(y0, x0, w, h),
-                        CellStyle::new(
-                            crate::render::readable_foreground(fill_color),
-                            fill_color,
-                        ),
+                        CellStyle::new(crate::render::readable_foreground(fill_color), fill_color),
                     );
                 }
             }
@@ -110,14 +121,17 @@ pub(crate) fn draw_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
 
     for primitive in &scene.primitives {
         match primitive {
-            CanvasPrimitive::Line { from, to, color, width: _ } => {
+            CanvasPrimitive::Line {
+                from,
+                to,
+                color,
+                width: _,
+            } => {
                 if cramped {
                     continue;
                 }
-                let cell_style = CellStyle::new(
-                    crate::render::adapt_terminal_background(*color),
-                    style.bg,
-                );
+                let cell_style =
+                    CellStyle::new(crate::render::adapt_terminal_background(*color), style.bg);
                 let (x0, y0) = (map_x(from.0) as f32, map_y(from.1) as f32);
                 let (x1, y1) = (map_x(to.0) as f32, map_y(to.1) as f32);
                 for step in 0..=32 {
@@ -129,7 +143,12 @@ pub(crate) fn draw_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
                     }
                 }
             }
-            CanvasPrimitive::Text { pos, text, color, size: _ } => {
+            CanvasPrimitive::Text {
+                pos,
+                text,
+                color,
+                size: _,
+            } => {
                 let bg = style.bg;
                 let fg = {
                     let adapted = crate::render::adapt_terminal_background(*color);
@@ -154,7 +173,10 @@ pub(crate) fn draw_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
                     );
                 }
             }
-            CanvasPrimitive::Image { rect: shape, source } => {
+            CanvasPrimitive::Image {
+                rect: shape,
+                source,
+            } => {
                 painter.put_str(
                     map_y(shape.y),
                     map_x(shape.x),
@@ -175,10 +197,7 @@ fn is_scene_backdrop(
 ) -> bool {
     let w = shape.width as f32;
     let h = shape.height as f32;
-    shape.x <= 2
-        && shape.y <= 2
-        && w >= logical_width * 0.85
-        && h >= logical_height * 0.85
+    shape.x <= 2 && shape.y <= 2 && w >= logical_width * 0.85 && h >= logical_height * 0.85
 }
 
 fn is_shadow_rect(shape: &native_gui_core::CanvasRect, primitives: &[CanvasPrimitive]) -> bool {
@@ -220,7 +239,10 @@ fn draw_cramped_canvas(
 ) {
     let mut cards: Vec<CanvasCard> = Vec::new();
     for primitive in &scene.primitives {
-        if let CanvasPrimitive::Rect { rect: shape, fill, .. } = primitive {
+        if let CanvasPrimitive::Rect {
+            rect: shape, fill, ..
+        } = primitive
+        {
             if fill.is_none() {
                 continue;
             }
@@ -238,19 +260,31 @@ fn draw_cramped_canvas(
         }
     }
     // Dedup almost-identical body rects (body + outline pair).
-    cards.sort_by_key(|(shape, _)| (shape.y, shape.x, std::cmp::Reverse(shape.width * shape.height)));
+    cards.sort_by_key(|(shape, _)| {
+        (
+            shape.y,
+            shape.x,
+            std::cmp::Reverse(shape.width * shape.height),
+        )
+    });
     let mut unique = Vec::new();
     for (shape, texts) in cards {
-        if unique.iter().any(|(other, _): &(native_gui_core::CanvasRect, _)| {
-            (other.x - shape.x).abs() <= 4 && (other.y - shape.y).abs() <= 4
-        }) {
+        if unique
+            .iter()
+            .any(|(other, _): &(native_gui_core::CanvasRect, _)| {
+                (other.x - shape.x).abs() <= 4 && (other.y - shape.y).abs() <= 4
+            })
+        {
             continue;
         }
         unique.push((shape, texts));
     }
 
     for primitive in &scene.primitives {
-        if let CanvasPrimitive::Text { pos, text, color, .. } = primitive {
+        if let CanvasPrimitive::Text {
+            pos, text, color, ..
+        } = primitive
+        {
             if let Some((_, texts)) = unique.iter_mut().find(|(shape, _)| {
                 pos.0 >= shape.x
                     && pos.1 >= shape.y

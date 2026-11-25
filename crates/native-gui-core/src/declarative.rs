@@ -6,7 +6,9 @@ pub use crate::layout::{
     AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, JustifyContent,
     LengthPercentage, LengthPercentageAuto, Rect, Size, Style,
 };
-use crate::{Backend, Color, ContainerDirection, ContainerWrap, GuiResult, Ui, WidgetId, WidgetKind};
+use crate::{
+    Backend, Color, ContainerDirection, ContainerWrap, GuiResult, Ui, WidgetId, WidgetKind,
+};
 
 /// A declarative representation of a UI widget tree.
 pub struct Node<'a> {
@@ -99,7 +101,11 @@ impl<'a> Node<'a> {
     }
 
     /// Renders this node tree into `ui` and optionally attaches the root to `parent`.
-    pub fn mount<B: Backend>(&mut self, ui: &mut Ui<B>, parent: Option<WidgetId>) -> GuiResult<WidgetId> {
+    pub fn mount<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        parent: Option<WidgetId>,
+    ) -> GuiResult<WidgetId> {
         use crate::declarative::DeclarativeUi;
         let id = ui.render(self)?;
         if let Some(p) = parent {

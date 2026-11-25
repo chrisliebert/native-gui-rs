@@ -8830,6 +8830,7 @@ impl MacosBackend {
             let Some(host_idx) = order.iter().position(|&id| id == host) else {
                 continue;
             };
+            #[cfg_attr(not(feature = "widgets-text"), allow(unused_mut))]
             let mut grow_text = None;
             let mut grow_container = None;
             for &sib in &order[host_idx + 1..] {
@@ -14087,7 +14088,8 @@ impl Backend for MacosBackend {
                         let max_dim = 16.0f64;
                         if cur_size.width > max_dim || cur_size.height > max_dim {
                             let scale = (max_dim / cur_size.width).min(max_dim / cur_size.height);
-                            let new_size = NSSize::new(cur_size.width * scale, cur_size.height * scale);
+                            let new_size =
+                                NSSize::new(cur_size.width * scale, cur_size.height * scale);
                             let _: () = msg_send![copy, setSize: new_size];
                         }
                         let _: () = msg_send![view, setImage: copy];
@@ -19011,19 +19013,22 @@ mod tests {
         ui.set_size(window, 800, 600).unwrap();
 
         let column = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(column, ContainerDirection::Vertical).unwrap();
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .unwrap();
         ui.set_flex_grow(column, 1.0).unwrap();
         ui.attach(window, column).unwrap();
 
         // Sibling 0: tab bar
         let tab_bar = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(tab_bar, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_direction(tab_bar, ContainerDirection::Horizontal)
+            .unwrap();
         ui.set_min_size(tab_bar, 0, 32).unwrap();
         ui.attach(column, tab_bar).unwrap();
 
         // Sibling 1: toolbar row hosting a Toolbar
         let toolbar_row = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal)
+            .unwrap();
         ui.set_min_size(toolbar_row, 0, 32).unwrap();
         ui.attach(column, toolbar_row).unwrap();
         let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
@@ -19031,7 +19036,8 @@ mod tests {
 
         // Sibling 2: path row
         let path_row = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(path_row, ContainerDirection::Horizontal).unwrap();
+        ui.set_container_direction(path_row, ContainerDirection::Horizontal)
+            .unwrap();
         ui.set_min_size(path_row, 0, 32).unwrap();
         ui.attach(column, path_row).unwrap();
 
@@ -19062,7 +19068,13 @@ mod tests {
         let tab_bar_frame_2 = ui.backend().native_frame(tab_bar).unwrap();
         let path_row_frame_2 = ui.backend().native_frame(path_row).unwrap();
 
-        assert_eq!(tab_bar_frame_1, tab_bar_frame_2, "tab_bar frame must not drift");
-        assert_eq!(path_row_frame_1, path_row_frame_2, "path_row frame must not drift");
+        assert_eq!(
+            tab_bar_frame_1, tab_bar_frame_2,
+            "tab_bar frame must not drift"
+        );
+        assert_eq!(
+            path_row_frame_1, path_row_frame_2,
+            "path_row frame must not drift"
+        );
     }
 }

@@ -309,15 +309,16 @@ impl TuiBackend {
                     return true;
                 }
                 #[cfg(feature = "widgets-choice")]
-                if matches!(spec.kind, WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox) {
+                if matches!(
+                    spec.kind,
+                    WidgetKind::Checkbox | WidgetKind::RadioButton | WidgetKind::ComboBox
+                ) {
                     return true;
                 }
                 #[cfg(feature = "widgets-text")]
                 if matches!(
                     spec.kind,
-                    WidgetKind::TextInput
-                        | WidgetKind::TextArea
-                        | WidgetKind::LinkLabel
+                    WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::LinkLabel
                 ) {
                     return true;
                 }
@@ -336,7 +337,8 @@ impl TuiBackend {
                 }
                 false
             });
-            if is_focusable && spec.kind != WidgetKind::Window && spec.kind != WidgetKind::Container {
+            if is_focusable && spec.kind != WidgetKind::Window && spec.kind != WidgetKind::Container
+            {
                 focusable.push(id);
             }
         }
@@ -589,7 +591,10 @@ impl TuiBackend {
                             let cur = spec.value.unwrap_or(min);
                             let next = (cur - step).clamp(min, max);
                             spec.value = Some(next);
-                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            let ev = UiEvent::ValueChanged {
+                                widget_id: focused,
+                                value: next,
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
@@ -631,8 +636,9 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = cur.saturating_sub(1);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
                                 let ev = UiEvent::SelectionChanged {
                                     widget_id: focused,
                                     selected: text,
@@ -657,8 +663,9 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = cur.saturating_sub(1);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
                                 let ev = UiEvent::SelectionChanged {
                                     widget_id: focused,
                                     selected: text,
@@ -709,7 +716,10 @@ impl TuiBackend {
                             let cur = spec.value.unwrap_or(min);
                             let next = (cur + step).clamp(min, max);
                             spec.value = Some(next);
-                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            let ev = UiEvent::ValueChanged {
+                                widget_id: focused,
+                                value: next,
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
@@ -751,8 +761,9 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = (cur + 1).min(count - 1);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
                                 let ev = UiEvent::SelectionChanged {
                                     widget_id: focused,
                                     selected: text,
@@ -777,8 +788,9 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = (cur + 1).min(count - 1);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
                                 let ev = UiEvent::SelectionChanged {
                                     widget_id: focused,
                                     selected: text,
@@ -825,41 +837,65 @@ impl TuiBackend {
                         WidgetKind::Slider => {
                             let min = spec.range.map(|r| r.0).unwrap_or(0);
                             spec.value = Some(min);
-                            let ev = UiEvent::ValueChanged { widget_id: focused, value: min };
+                            let ev = UiEvent::ValueChanged {
+                                widget_id: focused,
+                                value: min,
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
                         #[cfg(feature = "widgets-choice")]
                         WidgetKind::ComboBox => {
                             spec.selected_index = Some(0);
-                            let text = spec.data_list_items.first().cloned()
-                                .or_else(|| spec.text.as_ref().and_then(|t| t.split('|').next().map(str::to_string)));
-                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(0) };
+                            let text = spec.data_list_items.first().cloned().or_else(|| {
+                                spec.text
+                                    .as_ref()
+                                    .and_then(|t| t.split('|').next().map(str::to_string))
+                            });
+                            let ev = UiEvent::SelectionChanged {
+                                widget_id: focused,
+                                selected: text,
+                                index: Some(0),
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
                         #[cfg(feature = "widgets-choice")]
                         WidgetKind::MultiSelect => {
                             spec.selected_index = Some(0);
-                            let text = spec.data_list_items.first().cloned()
-                                .or_else(|| spec.list_rows.first().and_then(|r| r.first().cloned()));
-                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(0) };
+                            let text = spec.data_list_items.first().cloned().or_else(|| {
+                                spec.list_rows.first().and_then(|r| r.first().cloned())
+                            });
+                            let ev = UiEvent::SelectionChanged {
+                                widget_id: focused,
+                                selected: text,
+                                index: Some(0),
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
                         #[cfg(feature = "widgets-data")]
                         WidgetKind::DataList | WidgetKind::ListView => {
                             spec.selected_index = Some(0);
-                            let text = spec.data_list_items.first().cloned()
-                                .or_else(|| spec.list_rows.first().and_then(|r| r.first().cloned()));
-                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(0) };
+                            let text = spec.data_list_items.first().cloned().or_else(|| {
+                                spec.list_rows.first().and_then(|r| r.first().cloned())
+                            });
+                            let ev = UiEvent::SelectionChanged {
+                                widget_id: focused,
+                                selected: text,
+                                index: Some(0),
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
                         #[cfg(feature = "widgets-containers")]
                         WidgetKind::Tabs => {
                             spec.selected_index = Some(0);
-                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: spec.tab_items.first().cloned(), index: Some(0) };
+                            let ev = UiEvent::SelectionChanged {
+                                widget_id: focused,
+                                selected: spec.tab_items.first().cloned(),
+                                index: Some(0),
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
@@ -877,7 +913,10 @@ impl TuiBackend {
                         WidgetKind::Slider => {
                             let max = spec.range.map(|r| r.1).unwrap_or(100);
                             spec.value = Some(max);
-                            let ev = UiEvent::ValueChanged { widget_id: focused, value: max };
+                            let ev = UiEvent::ValueChanged {
+                                widget_id: focused,
+                                value: max,
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
@@ -893,7 +932,11 @@ impl TuiBackend {
                             if !items.is_empty() {
                                 let last = items.len() - 1;
                                 spec.selected_index = Some(last);
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: items.last().cloned(), index: Some(last) };
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: items.last().cloned(),
+                                    index: Some(last),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -912,9 +955,14 @@ impl TuiBackend {
                             if count > 0 {
                                 let last = count - 1;
                                 spec.selected_index = Some(last);
-                                let text = spec.data_list_items.get(last).cloned()
-                                    .or_else(|| spec.list_rows.get(last).and_then(|r| r.first().cloned()));
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(last) };
+                                let text = spec.data_list_items.get(last).cloned().or_else(|| {
+                                    spec.list_rows.get(last).and_then(|r| r.first().cloned())
+                                });
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(last),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -933,9 +981,14 @@ impl TuiBackend {
                             if count > 0 {
                                 let last = count - 1;
                                 spec.selected_index = Some(last);
-                                let text = spec.data_list_items.get(last).cloned()
-                                    .or_else(|| spec.list_rows.get(last).and_then(|r| r.first().cloned()));
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(last) };
+                                let text = spec.data_list_items.get(last).cloned().or_else(|| {
+                                    spec.list_rows.get(last).and_then(|r| r.first().cloned())
+                                });
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(last),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -947,7 +1000,11 @@ impl TuiBackend {
                             if !spec.tab_items.is_empty() {
                                 let last = spec.tab_items.len() - 1;
                                 spec.selected_index = Some(last);
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: spec.tab_items.last().cloned(), index: Some(last) };
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: spec.tab_items.last().cloned(),
+                                    index: Some(last),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -972,7 +1029,10 @@ impl TuiBackend {
                             let cur = spec.value.unwrap_or(min);
                             let next = (cur - step).clamp(min, max);
                             spec.value = Some(next);
-                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            let ev = UiEvent::ValueChanged {
+                                widget_id: focused,
+                                value: next,
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
@@ -989,9 +1049,14 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = cur.saturating_sub(5);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -1011,9 +1076,14 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = cur.saturating_sub(5);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -1038,7 +1108,10 @@ impl TuiBackend {
                             let cur = spec.value.unwrap_or(min);
                             let next = (cur + step).clamp(min, max);
                             spec.value = Some(next);
-                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            let ev = UiEvent::ValueChanged {
+                                widget_id: focused,
+                                value: next,
+                            };
                             self.events.push_back(ev.clone());
                             Ok(Some(ev))
                         }
@@ -1055,9 +1128,14 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = (cur + 5).min(count - 1);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -1077,9 +1155,14 @@ impl TuiBackend {
                                 let cur = spec.selected_index.unwrap_or(0);
                                 let next = (cur + 5).min(count - 1);
                                 spec.selected_index = Some(next);
-                                let text = spec.data_list_items.get(next).cloned()
-                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
-                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                let text = spec.data_list_items.get(next).cloned().or_else(|| {
+                                    spec.list_rows.get(next).and_then(|r| r.first().cloned())
+                                });
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
                                 self.events.push_back(ev.clone());
                                 Ok(Some(ev))
                             } else {
@@ -1537,6 +1620,7 @@ impl TuiBackend {
         // Showcase (and some examples) create a ProgressBar with text "65" or
         // "70" and never call set_value. The renderer reads spec.value, which
         // stayed 0 and every TUI progress bar captured as 0%.
+        #[cfg(feature = "widgets-range")]
         if spec.kind == WidgetKind::ProgressBar && spec.value.is_none() {
             if let Some(text) = spec.text.as_deref() {
                 let trimmed = text.trim().trim_end_matches('%');
@@ -2421,6 +2505,7 @@ impl Backend for TuiBackend {
 
         match self.e2e_capability(widget_id, Operation::Click)? {
             Capability::Supported { .. } => {
+                #[cfg_attr(not(feature = "widgets-text"), allow(unused_variables))]
                 let spec = self
                     .widgets
                     .get(&widget_id)
@@ -2684,16 +2769,16 @@ impl Backend for TuiBackend {
 mod tests {
     use super::*;
     use native_gui_core::widgets::ALL_KINDS;
+    #[cfg(feature = "widgets-data")]
+    use native_gui_core::ColumnSpec;
+    #[cfg(feature = "widgets-text")]
+    use native_gui_core::TextStyle;
     use native_gui_core::Ui;
     #[cfg(feature = "widgets-canvas")]
     use native_gui_core::{CanvasPrimitive, CanvasScene};
-    #[cfg(feature = "widgets-data")]
-    use native_gui_core::ColumnSpec;
     #[cfg(feature = "widgets-pickers")]
     use native_gui_core::{FontDescriptor, Rgba};
     use native_gui_core::{MenuId, MenuItemId, ThemeMode, ToolId};
-    #[cfg(feature = "widgets-text")]
-    use native_gui_core::TextStyle;
     #[cfg(feature = "widgets-data")]
     use std::sync::Arc;
 
@@ -3061,11 +3146,26 @@ mod tests {
     fn tui_color_dialog_renders_ansi_palette_grid() {
         let backend = catalog_backend(WidgetKind::ColorDialog);
         let text = backend.frame_text();
-        assert!(text.contains("ColorDialog"), "must have ColorDialog title:\n{text}");
-        assert!(text.contains("0:Blk"), "must render 0:Blk color cell:\n{text}");
-        assert!(text.contains("4:Blu"), "must render 4:Blu color cell:\n{text}");
-        assert!(!text.contains("unsupported on TUI lane"), "must not be placeholder:\n{text}");
-        assert!(!text.contains("[degraded capability placeholder]"), "must not have degraded banner:\n{text}");
+        assert!(
+            text.contains("ColorDialog"),
+            "must have ColorDialog title:\n{text}"
+        );
+        assert!(
+            text.contains("0:Blk"),
+            "must render 0:Blk color cell:\n{text}"
+        );
+        assert!(
+            text.contains("4:Blu"),
+            "must render 4:Blu color cell:\n{text}"
+        );
+        assert!(
+            !text.contains("unsupported on TUI lane"),
+            "must not be placeholder:\n{text}"
+        );
+        assert!(
+            !text.contains("[degraded capability placeholder]"),
+            "must not have degraded banner:\n{text}"
+        );
     }
 
     #[test]
@@ -3073,11 +3173,26 @@ mod tests {
     fn tui_font_dialog_renders_terminal_attributes() {
         let backend = catalog_backend(WidgetKind::FontDialog);
         let text = backend.frame_text();
-        assert!(text.contains("FontDialog"), "must have FontDialog title:\n{text}");
-        assert!(text.contains("Bold / Bright"), "must render Bold toggle:\n{text}");
-        assert!(text.contains("Underline"), "must render Underline toggle:\n{text}");
-        assert!(!text.contains("unsupported on TUI lane"), "must not be placeholder:\n{text}");
-        assert!(!text.contains("[degraded capability placeholder]"), "must not have degraded banner:\n{text}");
+        assert!(
+            text.contains("FontDialog"),
+            "must have FontDialog title:\n{text}"
+        );
+        assert!(
+            text.contains("Bold / Bright"),
+            "must render Bold toggle:\n{text}"
+        );
+        assert!(
+            text.contains("Underline"),
+            "must render Underline toggle:\n{text}"
+        );
+        assert!(
+            !text.contains("unsupported on TUI lane"),
+            "must not be placeholder:\n{text}"
+        );
+        assert!(
+            !text.contains("[degraded capability placeholder]"),
+            "must not have degraded banner:\n{text}"
+        );
     }
 
     #[cfg(feature = "widgets-data")]
@@ -3836,19 +3951,26 @@ mod tests {
 
         let items = ["Rust", "TypeScript", "Python", "Go", "C++", "Kotlin"];
         for item in &items {
-            let cb = ui.create(WidgetKind::Checkbox, Some(item)).expect("checkbox");
+            let cb = ui
+                .create(WidgetKind::Checkbox, Some(item))
+                .expect("checkbox");
             ui.attach(container, cb).expect("attach checkbox");
         }
 
         let actions = ui.create(WidgetKind::Container, None).expect("actions");
         ui.set_container_direction(actions, ContainerDirection::Horizontal)
             .expect("horizontal");
-        ui.set_container_padding(actions, 0).expect("actions padding");
+        ui.set_container_padding(actions, 0)
+            .expect("actions padding");
         ui.set_container_gap(actions, 0).expect("actions gap");
         ui.attach(container, actions).expect("attach actions");
 
-        let btn_all = ui.create(WidgetKind::Button, Some("Select All")).expect("btn_all");
-        let btn_clear = ui.create(WidgetKind::Button, Some("Clear")).expect("btn_clear");
+        let btn_all = ui
+            .create(WidgetKind::Button, Some("Select All"))
+            .expect("btn_all");
+        let btn_clear = ui
+            .create(WidgetKind::Button, Some("Clear"))
+            .expect("btn_clear");
         ui.attach(actions, btn_all).expect("attach btn_all");
         ui.attach(actions, btn_clear).expect("attach btn_clear");
 
@@ -3865,7 +3987,10 @@ mod tests {
         backend.render();
         let text = backend.frame().text();
 
-        assert!(text.contains("Select Technologies:"), "header missing: {text}");
+        assert!(
+            text.contains("Select Technologies:"),
+            "header missing: {text}"
+        );
         for item in &items {
             assert!(text.contains(item), "item {item} missing: {text}");
         }
@@ -3998,7 +4123,14 @@ mod tests {
                 || er_text.to_ascii_lowercase().contains("sql (read-only):"),
             "ER view SQL label missing: {er_text}"
         );
-        for needle in ["[Run]", "[Cancel]", "[Clear]", "[Join]", "[IDs]", "SQL (read-only):"] {
+        for needle in [
+            "[Run]",
+            "[Cancel]",
+            "[Clear]",
+            "[Join]",
+            "[IDs]",
+            "SQL (read-only):",
+        ] {
             assert!(
                 er_text.contains(needle)
                     || er_text
@@ -4010,9 +4142,7 @@ mod tests {
         let lower = er_text.to_ascii_lowercase();
         // The narrow ER results grid ellipsizes "Alice" to "Al…".
         assert!(
-            lower.contains("alice")
-                || lower.contains("al…")
-                || lower.contains("johnson"),
+            lower.contains("alice") || lower.contains("al…") || lower.contains("johnson"),
             "ER view must show at least one result row, not only the column header:\n{er_text}"
         );
         // Page chrome was hidden so the rows could fit; don't regress mid-word clips.
@@ -4083,7 +4213,12 @@ mod tests {
         // one, so stacked buttons looked uneven and the last was clipped.
         let ui = captured_scene("gui_taborder");
         let text = ui.backend().frame().text();
-        for label in ["Delete (non-focusable)", "Save", "Focus next (Tab)", "Focus previous"] {
+        for label in [
+            "Delete (non-focusable)",
+            "Save",
+            "Focus next (Tab)",
+            "Focus previous",
+        ] {
             let rows = text
                 .lines()
                 .filter(|line| line.contains(label) && line.contains('['))
@@ -4115,7 +4250,13 @@ mod tests {
         assert!(key_rows[4].contains("M+") && key_rows[4].contains("MC"));
         let right_edges: Vec<usize> = key_rows
             .iter()
-            .map(|line| line.chars().collect::<Vec<_>>().iter().rposition(|c| *c == ']').unwrap_or(0))
+            .map(|line| {
+                line.chars()
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .rposition(|c| *c == ']')
+                    .unwrap_or(0)
+            })
             .collect();
         assert!(
             right_edges.windows(2).all(|pair| pair[0] == pair[1]),
@@ -4146,32 +4287,93 @@ mod tests {
         ui.set_step(slider, 5).expect("step");
         ui.set_value(slider, 50).expect("val");
 
-        let combo = ui.create(WidgetKind::ComboBox, Some("Apple|Banana|Cherry")).expect("combo");
+        let combo = ui
+            .create(WidgetKind::ComboBox, Some("Apple|Banana|Cherry"))
+            .expect("combo");
 
         // Focus slider
         ui.backend_mut().focused_widget = Some(slider);
 
         // Arrow Up / Right increments slider
-        let ev = ui.backend_mut().handle_terminal_key(TerminalKey::Up).expect("up");
-        assert_eq!(ev, Some(UiEvent::ValueChanged { widget_id: slider, value: 45 }));
-        let ev2 = ui.backend_mut().handle_terminal_key(TerminalKey::Right).expect("right");
-        assert_eq!(ev2, Some(UiEvent::ValueChanged { widget_id: slider, value: 50 }));
+        let ev = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::Up)
+            .expect("up");
+        assert_eq!(
+            ev,
+            Some(UiEvent::ValueChanged {
+                widget_id: slider,
+                value: 45
+            })
+        );
+        let ev2 = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::Right)
+            .expect("right");
+        assert_eq!(
+            ev2,
+            Some(UiEvent::ValueChanged {
+                widget_id: slider,
+                value: 50
+            })
+        );
 
         // Home / End
-        let ev_home = ui.backend_mut().handle_terminal_key(TerminalKey::Home).expect("home");
-        assert_eq!(ev_home, Some(UiEvent::ValueChanged { widget_id: slider, value: 0 }));
-        let ev_end = ui.backend_mut().handle_terminal_key(TerminalKey::End).expect("end");
-        assert_eq!(ev_end, Some(UiEvent::ValueChanged { widget_id: slider, value: 100 }));
+        let ev_home = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::Home)
+            .expect("home");
+        assert_eq!(
+            ev_home,
+            Some(UiEvent::ValueChanged {
+                widget_id: slider,
+                value: 0
+            })
+        );
+        let ev_end = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::End)
+            .expect("end");
+        assert_eq!(
+            ev_end,
+            Some(UiEvent::ValueChanged {
+                widget_id: slider,
+                value: 100
+            })
+        );
 
         // Focus combo
         ui.backend_mut().focused_widget = Some(combo);
-        let ev_down = ui.backend_mut().handle_terminal_key(TerminalKey::Down).expect("down");
-        assert_eq!(ev_down, Some(UiEvent::SelectionChanged { widget_id: combo, selected: Some("Banana".to_string()), index: Some(1) }));
-        let ev_end_combo = ui.backend_mut().handle_terminal_key(TerminalKey::End).expect("end");
-        assert_eq!(ev_end_combo, Some(UiEvent::SelectionChanged { widget_id: combo, selected: Some("Cherry".to_string()), index: Some(2) }));
+        let ev_down = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::Down)
+            .expect("down");
+        assert_eq!(
+            ev_down,
+            Some(UiEvent::SelectionChanged {
+                widget_id: combo,
+                selected: Some("Banana".to_string()),
+                index: Some(1)
+            })
+        );
+        let ev_end_combo = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::End)
+            .expect("end");
+        assert_eq!(
+            ev_end_combo,
+            Some(UiEvent::SelectionChanged {
+                widget_id: combo,
+                selected: Some("Cherry".to_string()),
+                index: Some(2)
+            })
+        );
 
         // Escape closes window
-        let ev_esc = ui.backend_mut().handle_terminal_key(TerminalKey::Escape).expect("esc");
+        let ev_esc = ui
+            .backend_mut()
+            .handle_terminal_key(TerminalKey::Escape)
+            .expect("esc");
         assert_eq!(ev_esc, Some(UiEvent::WindowClosed { widget_id: win }));
     }
 
@@ -4185,10 +4387,12 @@ mod tests {
         let backend = ui.backend_mut();
         backend.render();
         let frame = backend.frame();
-        let cell = frame
-            .cell(0, 2)
-            .expect("title bar cell");
-        assert_eq!(cell.style.bg, Color::rgb(0x2f, 0x81, 0xf7), "title bar background");
+        let cell = frame.cell(0, 2).expect("title bar cell");
+        assert_eq!(
+            cell.style.bg,
+            Color::rgb(0x2f, 0x81, 0xf7),
+            "title bar background"
+        );
         let lum = 0.299 * cell.style.fg.r as f32
             + 0.587 * cell.style.fg.g as f32
             + 0.114 * cell.style.fg.b as f32;
@@ -4288,9 +4492,7 @@ mod tests {
         let window = ui
             .create(WidgetKind::Window, Some("Progress"))
             .expect("window");
-        let bar = ui
-            .create(WidgetKind::ProgressBar, Some("65"))
-            .expect("bar");
+        let bar = ui.create(WidgetKind::ProgressBar, Some("65")).expect("bar");
         ui.attach(window, bar).expect("attach");
         ui.show(window).expect("show");
         let backend = ui.backend_mut();

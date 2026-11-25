@@ -68,7 +68,10 @@ fn main() {
     {
         table.select(index.saturating_sub(1));
         let col_count = table.rows().first().map(|r| r.len()).unwrap_or(5);
-        assert_eq!(col_count, 5, "TaskTable has 5 columns: ID, Task, Owner, Status, Priority");
+        assert_eq!(
+            col_count, 5,
+            "TaskTable has 5 columns: ID, Task, Owner, Status, Priority"
+        );
         let selection: Vec<(usize, usize)> = (0..col_count).map(|c| (index, c)).collect();
         ui.set_data_grid_selection(grid, &selection)
             .expect("set row selection across all columns");

@@ -1,323 +1,200 @@
 # Native GUI Go-Live Plan (Consolidated)
 
-> **Status:** Planning baseline (2026-10-05) · **Builds on:** the `go-live` skill +
+> **Status:** Single-repository launch plan (updated 2026-11-24) · **Builds on:** the `go-live` skill +
 > [`scripts/go_live_status.py`](../../../scripts/go_live_status.py)
 >
-> This is the consolidated, phase-by-phase plan for taking `native-gui` public on GitHub and
-> publishing 1.0.0 to crates.io. It defines strategy and sequencing; the
-> [`go-live` skill](../../../.agents/skills/go-live/SKILL.md) is the executable runbook,
-> and [`scripts/go_live_status.py`](../../../scripts/go_live_status.py) detects live
-> phase state. The locked decisions in the package README govern; keep this plan, skill,
-> and status detector synchronized when changing them.
+> *The Native Contract* book already lives in its own repository (`../the-native-contract`).
+> Everything in `chrisliebert/native-gui-rs` stays together in **one single public monorepo** —
+> there is no multi-repo code/app/tool/template split, no submodule cutover, and no export-map
+> relocation. The [`go-live` skill](../../../.agents/skills/go-live/SKILL.md) is the executable
+> runbook, and [`scripts/go_live_status.py`](../../../scripts/go_live_status.py) detects live
+> phase state automatically.
 
 ---
 
-## 0. Current state (2026-10-05)
+## 0. Current launch baseline
 
 | Fact | Evidence |
 |---|---|
-| Single private monorepo at `chrisliebert/native-gui-rs`, branch `main` | `.git/config` |
-| **Phase 1 not started** — no `private/` directory; `docs/defense/`, `docs/marketing/`, and `blog/` are at the repo root | `list_files` of repo root |
-| Workspace version is already `1.0.0` | [`Cargo.toml`](../../../Cargo.toml) `[workspace.package]` |
-| `CHANGELOG.md` still reads `[Unreleased]` + `[0.1.1]` + `[0.1.0]` — **not** reconciled to 1.0.0 | [`CHANGELOG.md`](../../../CHANGELOG.md) |
-| Not yet on crates.io (README says install-from-git) | [`README.md`](../../../README.md) |
-| `ADOPTERS.md` lists 3 internal examples as "production apps" | [`ADOPTERS.md`](../../../ADOPTERS.md) |
-| `EULA-DRAFT.md` is a draft with placeholders (`[STATE/JURISDICTION]`, `[ARBITRATION BODY]`, `legal@[domain]`, `[URL]`) | private commercial documentation |
-| No `SECURITY.md`, no `CODE_OF_CONDUCT.md`, no standalone CLA | repo root listing |
-| `FUNDING.yml` present (`github: [chrisliebert]`) but Sponsors onboarding unverified | [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) |
-| PRD says 26 widgets; README says 32 (drift) | [`prd.md`](../../../prd.md) vs [`README.md`](../../../README.md) |
-| `launch-blog-post.md` marked "Historical draft (2026-09-17)" | private launch draft |
+| Single repository at `chrisliebert/native-gui-rs`, branch `main` | `.git/config` |
+| *The Native Contract* book already separated in `../the-native-contract` | [`LICENSE`](../../../LICENSE) & [`docs/README.md`](../../README.md) |
+| Workspace version unified at `1.0.0` across 10 publishable crates | [`Cargo.toml`](../../../Cargo.toml) `[workspace.package]` |
+| Crate metadata, per-crate `LICENSE`/`README.md`, and self-contained showcase assets present | [`scripts/package-allowlist.txt`](../../../scripts/package-allowlist.txt) |
+| Public governance files present (`LICENSE`, `GOVERNANCE.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/PULL_REQUEST_TEMPLATE.md`) | Repo root + `.github/` |
+| [`CHANGELOG.md`](../../../CHANGELOG.md) and [`ADOPTERS.md`](../../../ADOPTERS.md) reconciled for `1.0.0` honest status | [`CHANGELOG.md`](../../../CHANGELOG.md), [`ADOPTERS.md`](../../../ADOPTERS.md) |
+| [`starter-template/Cargo.toml`](../../../starter-template/Cargo.toml) targets git during pre-publish testing and switches to crates.io `1.0` in Phase 3 | [`starter-template/Cargo.toml`](../../../starter-template/Cargo.toml) |
+| [`FUNDING.yml`](../../../.github/FUNDING.yml) points to `github: [chrisliebert]` (Sponsors onboarding requires maintainer verification) | [`.github/FUNDING.yml`](../../../.github/FUNDING.yml) |
+| PR/push triggers currently commented out in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) | `.github/workflows/ci.yml` lines 4–8 |
 
-**Implication:** the go-live work is dominated by the repository split (phases 1–7)
-before any `cargo publish` (phase 8). The crates.io 1.0.0 publication is the *capstone*,
-not the first step.
+**Implication:** removing the deprecated multi-repo split reduces go-live from an 8-phase
+split operation to **3 clean, focused phases** centered on CI readiness, final public-repo
+verification, and strict topological crates.io `1.0.0` publication.
 
 ---
 
-## 1. The 8-phase plan
+## 1. The 3-phase single-repo plan
 
-Each phase below states: **goal**, **concrete actions** (the bounded chunks the skill
-executes), **verification**, and **exit criteria** (what flips the phase to done in
-`go_live_status.py`).
+Each phase states: **goal**, **concrete actions** (bounded units executed via the
+[`go-live` skill](../../../.agents/skills/go-live/SKILL.md)), **verification**, and **exit
+criteria** checked by [`scripts/go_live_status.py`](../../../scripts/go_live_status.py).
 
-### Phase 1 — Quarantine private material under `private/`
+### Phase 1 — Launch Readiness (`readiness`)
 
-**Goal:** move every lab-only path out of the public surface so later phases only ever
-touch public files.
-
-**Actions (one bounded chunk each):**
-1. `git mv` each private path in the monorepo:
-   - `docs/defense/` → `private/defense/`
-   - `docs/marketing/` → `private/marketing/`
-   - `blog/` → `private/blog/`
-2. Repair everything that hard-codes the old paths:
-   - the moved scripts' roots
-   - [`scripts/check_all.py`](../../../scripts/check_all.py), [`scripts/check_mojibake.py`](../../../scripts/check_mojibake.py) and other hygiene globs
-   - [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) (point the book steps at `private/scripts/`)
-   - the `book-update` skill
-   - [`docs/README.md`](../../../docs/README.md)
-   - the book's relative links into the repo (one more `../`; `private/scripts/check_book.py` reports them)
-
-**Verification:** `python3 scripts/go_live_status.py --offline --verbose` shows Phase 1
-checks passing; `cargo test`, `cargo check --examples`, `python3 scripts/check_all.py`
-all green.
-
-**Exit criteria:** all `PRIVATE_MOVES` paths exist under `private/` and no public CI
-references the old paths.
-
----
-
-### Phase 2 — Scrub public files and add the leak guard
-
-**Goal:** remove every lab-only reference from public files and install a permanent
-guard so they cannot return.
-
-**Leak categories (from the script):** `review-archive` (doctoral-review wording,
-defense-archive links), `business` (business docs, paid offerings, monetization),
-`book` (book links/title), `backlog-id` (`B-nnn`).
-
-**Actions (work from `--verbose` output, highest-count files first; per file choose one):**
-- **Scrub in place** — source code and public docs. Strip `B-nnn` tokens but keep the
-  explanation (`// B-906: live adapter` → `// Live adapter`; `(B-123, B-456)` → nothing).
-  Use a one-off codemod in the session folder, review the diff, never blind-replace.
-- **Assign to the lab** — internal artifacts with no public value: `docs/archive/**`,
-  internal roadmaps (including `docs/roadmaps/go-live/**` and the five-year execution
-  plan), audits, the claim-evidence ledger, `scripts/content-shrink-allowlist.txt`.
-  Phase 3's export map records this; classify the go-live package under `"lab"` because
-  its detailed legal, business, and repository-split material is not public documentation.
-- **Replace with an overlay** — files the public needs a curated version of:
-  `CHANGELOG.md` (fresh public 1.0.0 history), `README.md`/`docs/README.md` if scrubbing
-  is noisier than rewriting, `.github/FUNDING.yml`. Overlays live in
-  `private/go-live/overlays/<repo>/` and are leak-scanned too.
-
-**Final action:** add `scripts/check_public_leaks.py` (neutral wording, `--self-test`,
-scans tracked files, honours the export map when present) and wire it into `ci.yml` and
-`check_all.py`.
-
-**Verification:** `go_live_status.py --offline --verbose` shows all four leak categories
-at zero in public files; the leak guard exists and runs in CI.
-
-**Exit criteria:** no `review-archive`/`business`/`book`/`backlog-id` references in
-public files; leak guard present and wired into CI.
-
-> **Note for the legal package:** the `CHANGELOG.md` overlay (fresh public 1.0.0 history)
-> is authored here. It must reconcile the current `[Unreleased]`/`[0.1.1]`/`[0.1.0]`
-> entries into a single, honest `1.0.0` release entry. See
-> [`legal-review-package.md`](legal-review-package.md) §License & versioning.
-
----
-
-### Phase 3 — Decouple apps/tools/screenshots and author the export map
-
-**Goal:** make each public repo buildable standalone and define exactly which file goes
-where.
+**Goal:** ensure the single repository builds cleanly across all profiles, passes local tests
+and hygiene guards, packages every workspace crate cleanly, exposes complete governance and
+contributor documentation, and enables automated public CI on pushes and pull requests.
 
 **Actions:**
-1. Copy a small widget showcase (button, label, text input, list, layout, dialog) into
-   `crates/native-gui/examples/gui_widget_*.rs`; update
-   [`scripts/check_example_coverage.py`](../../../scripts/check_example_coverage.py).
-2. `git mv docs/screenshots apps/screenshots` and `docs/screenshot-gallery.md` →
-   `apps/screenshot-gallery.md`; fix `update_screenshot_gallery.py`, capture scripts,
-   `verify_screenshot_manifest.sh`, and the MCP `gallery_verify` tool.
-3. Make `tools/*/Cargo.toml` use `workspace = true` instead of
-   `path = "../../crates/…"` (including the `native_gui_shim`/`native-gui-rs` compat crate —
-   decide core vs tools).
-4. Write `private/go-live/export-map.json` — `{"repos": {"native-gui": [...], "native-gui-apps":
-   [{"from": "apps/", "to": ""}, ...], "native-gui-tools": [{"from": "tools/", "to": ""}],
-   "native-gui-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`.
-   Rules are exact paths, `dir/` prefixes, fnmatch globs, or relocations. **Every
-   tracked file must match exactly once**; classify `scripts/` into core hygiene, apps
-   capture, tools, or lab.
-5. Overlays per public repo: root `Cargo.toml` (native-gui: crates-only workspace; native-gui-apps and
-   native-gui-tools: their own workspace with `native-gui = { git = "https://github.com/<org>/native-gui" }`),
-   `README.md`, `LICENSE`, `.github/workflows/ci.yml`, public `AGENTS.md`.
+1. **Governance, licensing, and community health:**
+   - Verify [`LICENSE`](../../../LICENSE) (MIT license, explicitly noting *The Native Contract*
+     book resides in its own repository) matches all 10 per-crate `LICENSE` files.
+   - Verify [`GOVERNANCE.md`](../../../GOVERNANCE.md), [`SECURITY.md`](../../../SECURITY.md),
+     [`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md),
+     and [`.github/PULL_REQUEST_TEMPLATE.md`](../../../.github/PULL_REQUEST_TEMPLATE.md) are
+     present, accurate, and contain zero broken internal links.
+   - Verify [`ADOPTERS.md`](../../../ADOPTERS.md) clearly distinguishes first-party showcase apps
+     from external production adopters (never over-claiming adoption).
+   - Confirm `.github/FUNDING.yml` points to an onboarded GitHub Sponsors profile (or remove
+     `.github/FUNDING.yml` before the public flip so the Sponsor button never 404s).
+2. **CI triggers & full verification parity:**
+   - Uncomment `push:` and `pull_request:` triggers in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)
+     so external PRs and branch pushes run checks automatically.
+   - Keep `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`,
+     `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, `guide_doctests`, `check_all.py`,
+     `check_doc_drift.py`, `tools/size-probe`, and platform test suites green.
+   - Refresh platform screenshots cleanly whenever UI/layout code changes (`linux` GTK4, `tui`,
+     and cross-OS Windows/macOS captures on their respective runners).
+3. **Standalone packaging & dependency audit:**
+   - Run `python3 scripts/check_package_allowlist.py` (`10 crates`) and `cargo package --allow-dirty`
+     to verify every crate packages standalone without missing assets (`crates/native-gui-showcase/assets/image.png`),
+     uncommitted path dependencies, or missing `README.md`/`LICENSE` files.
+   - Run secret/hygiene checks (`python3 scripts/go_live_status.py --scan-root . --verbose` and
+     `gitleaks detect --no-git` if installed).
 
-**Verification:** `go_live_status.py --offline --verbose` shows no relative path deps
-into `crates/`, core keeps widget examples, screenshots moved out, export map assigns
-every tracked file once, and standalone `Cargo.toml` overlays exist.
+**Verification:** `python3 scripts/go_live_status.py --offline --verbose` reports all Phase 1
+readiness checks green once `ci.yml` push/PR triggers are active.
 
-**Exit criteria:** apps/tools have no relative path deps into `crates/`; export map is
-complete and unambiguous; overlays authored.
+**Exit criteria:** governance files present, all 10 crates ready with per-crate `README.md`/`LICENSE`,
+zero detected secrets or workspace link breakage, and active push/PR CI triggers.
 
 ---
 
-### Phase 4 — Split the agent surface
+### Phase 2 — Final Review and Public GitHub Flip (`public`)
 
-**Goal:** public repos carry a scrubbed agent surface; the lab keeps its private
-tooling.
+**Goal:** run a clean-room pre-public audit of `chrisliebert/native-gui-rs`, confirm branch
+protection and community settings, and flip the GitHub repository to public visibility.
 
 **Actions:**
-- Assign the lab-only skill folders (both `.agents/` and `.github/` trees),
-  `docs/guides/dev-cycle.md`, `docs/roadmaps/go-live/**`, and backlog tooling to `lab` in the map.
-- Scrub public skills, `AGENTS.md`, `CONTRIBUTING.md`, `.github/agents/*` and
-  `check_all.py` of references to the backlog and lab-only skills.
-- Write `private/AGENTS.md` (becomes the lab's root `AGENTS.md`: backlog protocol,
-  dev-cycle, book upkeep, submodule workflow).
-- Make `tools/mcp` read the backlog from `NATIVE_GUI_BACKLOG_PATH` and disable the backlog
-  tools when it is unset, so public `native-gui-tools` never mentions the lab backlog.
+1. **Final pre-flip validation sweep:**
+   - Run full host test suites (`cargo test`, `cargo test -p native-gui-core --all-features`,
+     `cargo test -p native-gui-examples --examples`, `cargo test -p native-gui-builder`,
+     `cargo test -p native-gui-mcp`, `cargo test --doc`, `nextest` GTK lib suite, GTK integration tests).
+   - Run `python3 scripts/check_all.py`, `python3 scripts/check_doc_drift.py`,
+     `python3 scripts/audit_visual_glitches.py --lane all`, and `python3 scripts/visual_regression.py`
+     for host-runnable lanes.
+   - Run `python3 scripts/go_live_status.py --scan-root . --verbose` and inspect the output carefully.
+   - Perform a manual pass over root `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, and screenshot
+     gallery links to verify accurate claims, honest platform states, and zero internal artifacts.
+2. **Record final pre-public scan checkpoint:**
+   ```bash
+   python3 scripts/go_live_status.py --mark final-scan --note "final review clean"
+   ```
+   Commit prepared release changes cleanly on `main` (only when ready to publish — never commit
+   without verifying clean `git diff --check` and `git status`).
+3. **Flip GitHub visibility (explicit maintainer confirmation required):**
+   ```bash
+   gh repo edit chrisliebert/native-gui-rs --visibility public --accept-visibility-change-consequences
+   ```
+4. **Post-flip GitHub configuration:**
+   - Confirm branch protection on `main` requires CI status checks before merge.
+   - Verify issue templates, PR template, Security Advisories, and optional Sponsor button render cleanly.
+   - Confirm CI workflow runs green on the public `main` branch across Ubuntu, Windows, and macOS runners.
 
-**Verification:** `go_live_status.py --offline --verbose` shows public files never point
-at the backlog or lab-only skills; `private/AGENTS.md` exists; MCP backlog path is
-configurable.
+**Verification:** `python3 scripts/go_live_status.py` (online, without `--offline`) confirms
+`chrisliebert/native-gui-rs` responds HTTP 200 publicly and `final-scan` mark is recorded.
 
-**Exit criteria:** agent surface split; MCP backlog path configurable.
-
----
-
-### Phase 5 — Trial export
-
-**Goal:** prove every public repo builds and is leak-free before any external step.
-
-**Actions:**
-1. `python3 scripts/go_live_status.py --export /tmp/native-gui-go-live` copies each public repo
-   (map + overlays) and leak-scans it; it must report `leaks=0` everywhere.
-2. In each export: `git init -q`, `cargo build --all-targets`, `cargo test`,
-   `cargo check --examples`.
-3. For `native-gui-apps`/`native-gui-tools` point the git dep at the local export:
-   `cargo --config 'patch."https://github.com/<org>/native-gui".native-gui.path="/tmp/native-gui-go-live/native-gui/crates/native-gui"' test`.
-4. For `native-gui`: `cargo package --workspace` (or `cargo publish --dry-run -p native-gui-core`).
-5. Run a secret scan (`gitleaks detect --no-git` if installed, otherwise grep for
-   keys/tokens).
-6. When all are green: `--mark trial-export --note "<summary>"` and commit the state
-   file.
-
-**Verification:** all four public repos build green and leak-free; secret scan clean.
-
-**Exit criteria:** `trial-export` mark recorded.
+**Exit criteria:** `chrisliebert/native-gui-rs` is public on GitHub, CI workflows run cleanly on
+hosted OS runners, and no secrets or broken links appear.
 
 ---
 
-### Phase 6 — Cutover (confirmation required for each external step)
+### Phase 3 — Crates.io `1.0.0` Publication & Launch Announcement (`publish`)
 
-**Goal:** create the real GitHub repos and wire the lab to consume them.
+**Goal:** publish all 10 workspace crates (`1.0.0`) to crates.io in dependency order, verify
+`docs.rs` documentation rendering, update `starter-template/` to depend on crates.io `1.0`,
+and publish the coordinated launch announcement.
 
-**Prereqs:** `gh` installed and authenticated; the maintainer has selected and created
-the public GitHub organization and recorded it with
-`python3 scripts/go_live_status.py --org <org>`. Re-run the export at the final HEAD
-first. The private lab remains `chrisliebert/native-gui-rs`; do not rename or transfer it. If the
-organization is not selected, stop before any Phase 6 external action.
+**Actions (explicit confirmation required for `cargo login` and every `cargo publish`):**
+1. **Dry-run publish verification:**
+   - Confirm crate names on `https://crates.io/api/v1/crates/<name>` (risk R-14).
+   - Verify `cargo package --list` and `cargo publish --dry-run` on workspace crates (`-p native-gui-core`, etc.).
+2. **Strict topological publication order (pause after each tier until crates.io indexes):**
+   - **Tier 1 (Foundation):**
+     `cargo publish -p native-gui-core`
+   - **Tier 2 (Host, Backends, Showcase):**
+     `cargo publish -p native-gui-host`
+     `cargo publish -p native-gui-mock`
+     `cargo publish -p native-gui-gtk`
+     `cargo publish -p native-gui-win32`
+     `cargo publish -p native-gui-cocoa`
+     `cargo publish -p native-gui-showcase`
+   - **Tier 3 (TUI & Web Backends):**
+     `cargo publish -p native-gui-tui`
+     `cargo publish -p native-gui-web`
+   - **Tier 4 (Top-level Umbrella Crate):**
+     `cargo publish -p native-gui`
+3. **Verify `docs.rs` & external consumption:**
+   - Confirm `docs.rs/native-gui/1.0.0` and `docs.rs/native-gui-core/1.0.0` build cleanly without feature failures.
+4. **Update `starter-template/Cargo.toml` to crates.io dependency:**
+   ```toml
+   native-gui = { version = "1.0", default-features = false, features = ["mock", "routes"] }
+   ```
+   Verify `python3 scripts/check_dx_metrics.py --run` compiles cleanly against the published registry crate, then mark:
+   ```bash
+   python3 scripts/go_live_status.py --mark template-on-crates-io
+   ```
+5. **Execute launch announcement sequence:**
+   - Tag release commit (`v1.0.0`) and create GitHub Release with release notes anchored to [`CHANGELOG.md`](../../../CHANGELOG.md).
+   - Publish [`blog/posts/launching-native-gui-1-0.md`](../../../blog/posts/launching-native-gui-1-0.md) and outreach posts per [`release-announcement.md`](release-announcement.md).
 
-**Actions (each external step requires explicit confirmation):**
-1. Configure organization security (require 2FA, default member permission *read*, the
-   maintainer as sole owner).
-2. `gh repo create <org>/<repo> --private` for Native GUI, native-gui-apps, native-gui-tools,
-   native-gui-template (private until phase 7).
-3. Per export: `git init -b main && git add -A && git commit -m "Initial public release"`,
-   add the remote, push `main`. Enable branch protection.
-4. In the lab: remove from the lab worktree the paths the map assigns to public repos
-   (never remove lab/private paths), then
-   `git submodule add git@github.com:<org>/<repo>.git <repo>` for all four; move
-   `private/AGENTS.md` to the root; add `.cargo/config.toml` with
-   `[patch."https://github.com/<org>/native-gui"] native-gui = { path = "native-gui/crates/native-gui" }`;
-   symlink public skills from `native-gui/.agents/skills/*` into the lab's `.agents/skills/`;
-   set `NATIVE_GUI_BACKLOG_PATH` in the lab's `.vscode/mcp.json`; give the lab its own CI.
-5. From now on, library changes are PRs to `native-gui`; the lab bumps submodule pointers.
+**Verification:** `python3 scripts/go_live_status.py` confirms all 10 crates return HTTP 200 on
+crates.io and `template-on-crates-io` is marked.
 
-**Verification:** `go_live_status.py` (no `--offline`) confirms this checkout is still
-`chrisliebert/native-gui-rs`, records the selected org, and shows all four public repos as
-submodules with remotes under that org.
-
-**Exit criteria:** cutover complete; lab consumes the public repos as submodules.
-
----
-
-### Phase 7 — Final review and flip public
-
-**Goal:** a last clean-room check, then make the repos public.
-
-**Actions:**
-1. Fresh-clone each public repo to a temp dir and run
-   `python3 scripts/go_live_status.py --scan-root <clone>` (must be 0), a secret scan,
-   and a README/LICENSE/links review. Confirm the Phase 7 governance, legal, adopter,
-   and funding gates in workstreams 2.2–2.4 and the counsel package.
-2. `--mark final-scan`.
-3. With confirmation:
-   `gh repo edit <org>/<repo> --visibility public
-   --accept-visibility-change-consequences` for the four public repos.
-   `chrisliebert/native-gui-rs` stays private.
-
-**Verification:** `go_live_status.py` shows all four `<org>` repos return HTTP 200 and
-`chrisliebert/native-gui-rs` remains private; `final-scan` mark recorded.
-
-**Exit criteria:** repos are public; lab stays private.
-
-> Prepare public announcement assets at the flip, but publish the announcement only
-> after Phase 8 makes 1.0.0 available on crates.io. See
-> [`release-announcement.md`](release-announcement.md) for the sequencing.
-
----
-
-### Phase 8 — Publish crates (the 1.0.0 capstone)
-
-**Goal:** publish 1.0.0 to crates.io and point the template at it.
-
-**Actions (with confirmation, `cargo login` first):**
-1. Publish in dependency order, waiting for each to index:
-   `native-gui-core` → `native-gui-mock` → `native-gui-gtk`, `native-gui-win32`, `native-gui-cocoa` → `native-gui`.
-2. Check docs.rs.
-3. Switch `native-gui-apps`/`native-gui-tools` from the git dep to `native-gui = "1.0"`.
-4. Switch `native-gui-template` to the crates.io release.
-5. `--mark template-on-crates-io`.
-6. Announce (see [`release-announcement.md`](release-announcement.md)).
-
-**Verification:** `go_live_status.py` shows all six crates return HTTP 200 on
-crates.io and the `template-on-crates-io` mark is recorded.
-
-**Exit criteria:** 1.0.0 is live on crates.io; the template depends on the crates.io
-release.
+**Exit criteria:** all 10 crates (`1.0.0`) live on crates.io, `docs.rs` builds green,
+`starter-template/` installs cleanly from crates.io, and launch announcement is live.
 
 ---
 
 ## 2. Cross-cutting workstreams
 
-These are not phases; they run alongside the phases and must be complete before the
-relevant phase exits.
+These workstreams run alongside Phases 1–3 and must be satisfied prior to their gate phase:
 
-### 2.1 Version & changelog reconciliation (before Phase 2 overlay)
+### 2.1 Version, Widget Count, & Benchmark Accuracy (before Phase 2)
+- Ensure `Cargo.toml` workspace version (`1.0.0`), `CHANGELOG.md`, `README.md` (`34` `WidgetKind`
+  variants across `10` workspace crates), `BENCHMARKS.md`, and `testing-matrix.md` match current
+  test output and `tools/size-probe` measurements verbatim.
+- Ensure every example and doctest (`guide_doctests`) referenced in public docs compiles cleanly.
 
-- Reconcile [`CHANGELOG.md`](../../../CHANGELOG.md) to a single honest `1.0.0` entry.
-  The current `[Unreleased]` + `[0.1.1]` + `[0.1.0]` structure must collapse into the
-  public 1.0.0 history overlay authored in Phase 2.
-- Confirm [`Cargo.toml`](../../../Cargo.toml) `version = "1.0.0"` is the published version
-  (it already is).
-- Reconcile the PRD (26 widgets) vs README (32 widgets) drift so the public README and
-  the claim-evidence ledger agree on the widget count.
+### 2.2 Public Governance & Security Readiness (before Phase 2)
+- Keep [`LICENSE`](../../../LICENSE), [`SECURITY.md`](../../../SECURITY.md),
+  [`CODE_OF_CONDUCT.md`](../../../CODE_OF_CONDUCT.md), [`GOVERNANCE.md`](../../../GOVERNANCE.md),
+  [`CONTRIBUTING.md`](../../../CONTRIBUTING.md), and [`.github/PULL_REQUEST_TEMPLATE.md`](../../../.github/PULL_REQUEST_TEMPLATE.md)
+  consistent and complete.
 
-### 2.2 Governance files (before Phase 7 flip)
+### 2.3 Honest Adopters & Working Sponsorship (before Phase 2)
+- Verify [`ADOPTERS.md`](../../../ADOPTERS.md) separates first-party reference applications cleanly
+  from external adopters.
+- Confirm `.github/FUNDING.yml` points to an active Sponsors profile (or remove it prior to flip).
 
-Create the missing public governance files so the repos are not bare when they go
-public:
-- `SECURITY.md` — vulnerability disclosure policy (contact, scope, response SLA).
-- `CODE_OF_CONDUCT.md` — contributor covenant (or equivalent).
-- A standalone `CLA` (the EULA-DRAFT Appendix A is only a summary; counsel finalizes the
-  real one — see [`legal-review-package.md`](legal-review-package.md)).
-- `PULL_REQUEST_TEMPLATE.md` (currently absent from `.github/ISSUE_TEMPLATE/`).
+### 2.4 Legal & Licensing Separation (see [`legal-review-package.md`](legal-review-package.md))
+- Confirm MIT core license posture across root `LICENSE` and all 10 crates (`MIT` vs `MIT OR Apache-2.0`
+  decision finalized before immutable `1.0.0` publish).
+- Keep any optional future commercial/Assurance services strictly separate and non-blocking for open-source launch.
 
-### 2.3 Adopters & funding (before Phase 7 flip)
-
-- [`ADOPTERS.md`](../../../ADOPTERS.md): decide whether the 3 internal examples stay listed
-  (honestly labeled as first-party examples) or are removed so the file only lists real
-  external adopters. PRD metric 7.2 requires ≥3 real production apps — do not overstate.
-- [`FUNDING.yml`](../../../.github/FUNDING.yml): verify GitHub Sponsors onboarding is
-  actually enabled before the repos go public, or remove the funding button so it does
-  not 404. See [`legal-review-package.md`](legal-review-package.md) §Funding.
-
-### 2.4 Legal (before Phase 7 flip)
-
-- Complete the public-launch legal gates in the [counsel package](legal-review-package.md):
-  confirm the selected core license, contributor terms, public governance and
-  disclosure documents, trademark wording, privacy requirements, and funding terms.
-- Resolve the maintainer's MIT-only versus `MIT OR Apache-2.0` choice before the first
-  public snapshot. Counsel reviews the selected core license and confirms the boundary
-  with any separate Premium offering is unambiguous in the public `LICENSE` and README.
-- Finalizing the EULA placeholders is **not** a public-launch gate; defer the Premium
-  offering until counsel completes the commercial-only items in §1.2 of the counsel
-  package.
-
-### 2.5 Announcement (prepare at Phase 7; publish after Phase 8)
-
-- Refresh the press release and launch blog post (both currently stale/historical).
-- Sequence the channel plan. See [`release-announcement.md`](release-announcement.md).
+### 2.5 Coordinated Launch Announcement (prepare in Phase 1–2; publish after Phase 3 indexing)
+- Verify [`blog/posts/launching-native-gui-1-0.md`](../../../blog/posts/launching-native-gui-1-0.md)
+  and channel drafts in [`release-announcement.md`](release-announcement.md) only cite observed,
+  reproducible numbers and honest platform coverage states.
 
 ---
 
@@ -325,35 +202,29 @@ public:
 
 ```mermaid
 flowchart TD
-    P1[Phase 1: Quarantine private material] --> P2[Phase 2: Scrub + leak guard]
-    P2 --> P3[Phase 3: Decouple + export map]
-    P3 --> P4[Phase 4: Split agent surface]
-    P4 --> P5[Phase 5: Trial export]
-    P5 --> P6[Phase 6: Cutover - create repos]
-    P6 --> P7[Phase 7: Final review + flip public]
-    P7 --> P8[Phase 8: Publish 1.0.0 to crates.io]
+    P1["Phase 1: Launch Readiness (Governance, CI triggers, packaging, size-probe, checks)"] --> P2["Phase 2: Final scan + flip chrisliebert/native-gui-rs public"]
+    P2 --> P3["Phase 3: Publish 10 crates (1.0.0) in 4 tiers + update starter-template"]
+    P3 --> ANN["Publish Launch Announcement + GitHub v1.0.0 Release"]
 
-    W1[Version + changelog reconcile] -.-> P2
-    W2[Governance files] -.-> P7
-    W3[Adopters + funding] -.-> P7
-    W4[Legal finalize] -.-> P7
-    W5[Announcement] -.-> P7
-    P8 --> ANN[Release announcement goes out]
+    W1["2.1 Accuracy & Doctests"] -.-> P2
+    W2["2.2 Governance & Security"] -.-> P2
+    W3["2.3 Adopters & Funding"] -.-> P2
+    W4["2.4 Counsel Review (Core MIT / CLA)"] -.-> P3
+    W5["2.5 Announcement Prep"] -.-> P3
 ```
 
-**Critical path:** Phase 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. The cross-cutting workstreams
-(2.1–2.5) are prerequisites for their target phase, not parallel to the whole.
+**Critical path:** Phase 1 → Phase 2 → Phase 3 → Public Announcement.
+Cross-cutting workstreams feed into Phase 2 and Phase 3 gates rather than blocking cleanup work.
 
 ---
 
 ## 4. Definition of done (go-live complete)
 
-- [ ] All 8 phases show done in `go_live_status.py`.
-- [ ] Four public repos live under the selected org and leak-free; `chrisliebert/native-gui-rs` stays private and unchanged.
-- [ ] 1.0.0 published to crates.io (all six crates); docs.rs renders.
-- [ ] `native-gui-template` depends on the crates.io release.
-- [ ] Public `SECURITY.md`, `CODE_OF_CONDUCT.md`, CLA, PR template present.
-- [ ] `ADOPTERS.md` and `FUNDING.yml` are honest and functional.
-- [ ] Public-launch legal gates complete; do not offer Premium until the EULA is finalized by counsel.
-- [ ] Press release + launch post published; channel plan executed.
-- [ ] `CHANGELOG.md` public overlay reconciled to 1.0.0.
+- [ ] `python3 scripts/go_live_status.py` reports Phases 1, 2, and 3 complete.
+- [ ] `chrisliebert/native-gui-rs` is public on GitHub with `push`/`pull_request` CI running green across OS runners.
+- [ ] All 10 crates (`1.0.0`) live on crates.io and indexed; `docs.rs` renders cleanly.
+- [ ] `starter-template/Cargo.toml` points to `native-gui = "1.0"` on crates.io and passes `check_dx_metrics.py --run`.
+- [ ] Governance files (`LICENSE`, `GOVERNANCE.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/PULL_REQUEST_TEMPLATE.md`) live and linked cleanly.
+- [ ] `ADOPTERS.md` honest and `.github/FUNDING.yml` verified non-404ing.
+- [ ] Open-source license/contributor posture confirmed cleanly (without blocking on deferred commercial items).
+- [ ] Launch blog post and channel announcements published after crates.io indexing completes.
