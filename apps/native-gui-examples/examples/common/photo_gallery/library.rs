@@ -468,18 +468,52 @@ mod tests {
 
     #[test]
     fn real_scan_walks_a_temp_tree_deterministically() {
-        let root =
-            std::env::temp_dir().join(format!("native-gui-gallery-scan-{}", std::process::id()));
-        let nested = root.join("nested");
-        let _ = fs::remove_dir_all(&root);
+        use std::io;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        struct TempDir(PathBuf);
+
+        impl TempDir {
+            fn new(tag: &str) -> Self {
+                static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+                let module_tag = module_path!().replace("::", "-");
+                let base = std::env::temp_dir();
+                let _ = fs::create_dir_all(&base);
+                loop {
+                    let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+                    let path = base.join(format!(
+                        "native-gui-{tag}-{module_tag}-{}-{seq}",
+                        std::process::id()
+                    ));
+                    match fs::create_dir(&path) {
+                        Ok(()) => return Self(path),
+                        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+                        Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                    }
+                }
+            }
+
+            fn path(&self) -> &Path {
+                &self.0
+            }
+        }
+
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let root = TempDir::new("gallery-scan");
+        let nested = root.path().join("nested");
         fs::create_dir_all(&nested).expect("fixture dirs");
-        fs::write(root.join("b.png"), b"bb").expect("fixture");
-        fs::write(root.join("a.jpg"), b"a").expect("fixture");
+        fs::write(root.path().join("b.png"), b"bb").expect("fixture");
+        fs::write(root.path().join("a.jpg"), b"a").expect("fixture");
         fs::write(nested.join("c.JPG"), b"ccc").expect("fixture");
         fs::write(nested.join("readme.txt"), b"x").expect("fixture");
 
         let (_proxy, cancel) = token();
-        let (photos, outcome) = RealPhotoSource.collect(&root, &cancel, &mut |_| {});
+        let (photos, outcome) = RealPhotoSource.collect(root.path(), &cancel, &mut |_| {});
         assert_eq!(
             outcome,
             ScanOutcome::Completed {
@@ -491,11 +525,9 @@ mod tests {
         assert_eq!(names, vec!["a.jpg", "b.png", "c.JPG"], "sorted walk order");
 
         let metadata = RealPhotoSource
-            .metadata(&root.join("a.jpg"))
+            .metadata(&root.path().join("a.jpg"))
             .expect("metadata");
         assert_eq!(metadata.size, 1);
         assert!(metadata.modified.is_some());
-
-        let _ = fs::remove_dir_all(&root);
     }
 }

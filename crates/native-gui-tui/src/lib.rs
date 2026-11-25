@@ -2922,6 +2922,8 @@ mod tests {
     }
 
     #[test]
+    // Under `--no-default-features --features widgets-pickers`, only `FileChooserDialog` remains.
+    #[allow(clippy::single_element_loop)]
     fn narrow_capability_placeholders_still_name_capability_and_lane() {
         for kind in [
             #[cfg(feature = "widgets-canvas")]
@@ -3113,6 +3115,8 @@ mod tests {
     }
 
     #[test]
+    // Under `--no-default-features`, only `WidgetKind::Toolbar` remains in the list.
+    #[allow(clippy::single_element_loop)]
     fn real_mappings_are_not_labelled_placeholders() {
         for kind in [
             #[cfg(feature = "widgets-range")]
@@ -4139,12 +4143,15 @@ mod tests {
                 "ER view missing `{needle}`: {er_text}"
             );
         }
-        let lower = er_text.to_ascii_lowercase();
-        // The narrow ER results grid ellipsizes "Alice" to "Al…".
-        assert!(
-            lower.contains("alice") || lower.contains("al…") || lower.contains("johnson"),
-            "ER view must show at least one result row, not only the column header:\n{er_text}"
-        );
+        #[cfg(feature = "widgets-data")]
+        {
+            let lower = er_text.to_ascii_lowercase();
+            // The narrow ER results grid ellipsizes "Alice" to "Al…".
+            assert!(
+                lower.contains("alice") || lower.contains("al…") || lower.contains("johnson"),
+                "ER view must show at least one result row, not only the column header:\n{er_text}"
+            );
+        }
         // Page chrome was hidden so the rows could fit; don't regress mid-word clips.
         for broken in ["[ CA ]", "[CA]", "[Fir…]", "[ SAMPL"] {
             assert!(
@@ -4403,6 +4410,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "widgets-text")]
     #[test]
     fn light_chrome_backgrounds_do_not_leave_dark_text_area_stripes() {
         let mut ui = Ui::new(TuiBackend::default());

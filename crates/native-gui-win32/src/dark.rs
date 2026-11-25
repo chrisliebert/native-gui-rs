@@ -19,7 +19,7 @@ use windows::Win32::Foundation::{COLORREF, HANDLE, HWND, LPARAM, LRESULT, RECT, 
 use windows::Win32::Graphics::Gdi::{
     CreatePen, CreateSolidBrush, DeleteObject, DrawTextW, FillRect, GetTextExtentPoint32W,
     GetWindowDC, OffsetRect, ReleaseDC, RoundRect, SelectObject, SetBkMode, SetTextColor,
-    DRAW_TEXT_FORMAT, DT_CENTER, DT_HIDEPREFIX, DT_SINGLELINE, DT_VCENTER, HDC, HGDIOBJ, HBRUSH,
+    DRAW_TEXT_FORMAT, DT_CENTER, DT_HIDEPREFIX, DT_SINGLELINE, DT_VCENTER, HBRUSH, HDC, HGDIOBJ,
     PS_SOLID, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};

@@ -213,11 +213,39 @@ impl RatingEdit for RatingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
-    fn store_file(tag: &str) -> PathBuf {
-        std::env::temp_dir()
-            .join(format!("native-gui-gallery-{tag}-{}", std::process::id()))
-            .join("library.json")
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+            let module_tag = module_path!().replace("::", "-");
+            let base = std::env::temp_dir();
+            let _ = fs::create_dir_all(&base);
+            loop {
+                let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+                let path = base.join(format!(
+                    "native-gui-{tag}-{module_tag}-{}-{seq}",
+                    std::process::id()
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                }
+            }
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     #[test]
@@ -266,37 +294,32 @@ mod tests {
             Err("foreign version 99".to_owned())
         );
 
-        let file = store_file("foreign");
-        let _ = fs::remove_dir_all(file.parent().expect("parent"));
-        fs::create_dir_all(file.parent().expect("parent")).expect("dirs");
+        let dir = TempDir::new("gallery-foreign");
+        let file = dir.path().join("library.json");
         fs::write(&file, json).expect("write");
         assert_eq!(
             RatingsStore::load_from(&file),
             StoreLoad::ForeignVersion(99)
         );
-        let _ = fs::remove_dir_all(file.parent().expect("parent"));
     }
 
     #[test]
     fn missing_files_and_invalid_json_are_distinguished() {
-        let file = store_file("missing");
-        let _ = fs::remove_dir_all(file.parent().expect("parent"));
+        let dir = TempDir::new("gallery-missing");
+        let file = dir.path().join("library.json");
         assert_eq!(RatingsStore::load_from(&file), StoreLoad::Missing);
 
-        fs::create_dir_all(file.parent().expect("parent")).expect("dirs");
         fs::write(&file, "not json").expect("write");
         assert!(matches!(
             RatingsStore::load_from(&file),
             StoreLoad::Invalid(_)
         ));
-        let _ = fs::remove_dir_all(file.parent().expect("parent"));
     }
 
     #[test]
     fn save_load_round_trip_is_atomic() {
-        let file = store_file("roundtrip");
-        let dir = file.parent().expect("parent").to_path_buf();
-        let _ = fs::remove_dir_all(&dir);
+        let dir = TempDir::new("gallery-roundtrip");
+        let file = dir.path().join("nested").join("library.json");
 
         let mut store = RatingsStore::new();
         store.set_rating(&PhotoId("/p/a.jpg".to_owned()), 5);
@@ -306,8 +329,6 @@ mod tests {
             StoreLoad::Loaded(loaded) => assert_eq!(loaded, store),
             other => panic!("expected a loaded store, got {other:?}"),
         }
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -321,21 +342,16 @@ mod tests {
 
     #[test]
     fn prune_missing_drops_vanished_files() {
-        let root =
-            std::env::temp_dir().join(format!("native-gui-gallery-prune-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).expect("dirs");
-        let kept = root.join("kept.jpg");
+        let root = TempDir::new("gallery-prune");
+        let kept = root.path().join("kept.jpg");
         fs::write(&kept, b"x").expect("write");
 
         let mut store = RatingsStore::new();
         store.set_rating(&PhotoId::from_path(&kept), 4);
-        store.set_favorite(&PhotoId::from_path(&root.join("gone.jpg")), true);
+        store.set_favorite(&PhotoId::from_path(&root.path().join("gone.jpg")), true);
         assert_eq!(store.prune_missing(), 1);
         assert_eq!(store.rating(&PhotoId::from_path(&kept)), 4);
         assert!(store.favorites.is_empty());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

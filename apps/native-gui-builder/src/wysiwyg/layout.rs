@@ -135,9 +135,6 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
         }))
         .max()
         .unwrap_or(ACTION_HEIGHT);
-    if toolbar_height == 0 {
-        ui.hide(widgets.toolbar)?;
-    }
     let root_gaps = if toolbar_height > 0 { 3 } else { 2 };
     let split_height = (height
         - toolbar_height
@@ -753,6 +750,10 @@ mod tests {
             .set_natural_size_override(widgets.toolbar, (0, 0));
         apply_editor_layout(&mut ui, widgets, 960, 600).unwrap();
 
+        assert!(
+            ui.is_visible(widgets.toolbar),
+            "chrome toolbar must stay visible so macOS does not hide NSToolbar (B-1692)"
+        );
         let tabs = ui.widget(widgets.tabs).unwrap();
         assert_eq!(
             tabs.position.unwrap().1,
