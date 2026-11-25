@@ -360,6 +360,7 @@ impl<B: Backend> App<B> for LogViewerApp {
         ui.set_size(file_chooser, 180, 32)?;
         ui.set_size(reveal_btn, 180, 32)?;
         ui.set_icon(file_chooser, Some(IconRole::Open))?;
+        ui.set_icon(reveal_btn, Some(IconRole::Folder))?;
         ui.set_tooltip(file_chooser, "Choose a log file to follow")?;
 
         let pause_btn = child(ui, toolbar, WidgetKind::Button, "Pause")?;

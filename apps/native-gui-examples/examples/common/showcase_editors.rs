@@ -333,6 +333,7 @@ impl NotepadApp {
 
         let _ = ui.set_icon(open_btn, Some(IconRole::Open));
         let _ = ui.set_icon(save_btn, Some(IconRole::Save));
+        let _ = ui.set_icon(save_as_btn, Some(IconRole::Save));
 
         // Menus
         let menu_id = ui.create_menu()?;
@@ -371,6 +372,8 @@ impl NotepadApp {
         let replace_next = ui.create(WidgetKind::Button, Some("Replace"))?;
         let replace_all = ui.create(WidgetKind::Button, Some("Replace All"))?;
         let f_close = ui.create(WidgetKind::Button, Some("Close"))?;
+        let _ = ui.set_icon(find_next, Some(IconRole::Search));
+        let _ = ui.set_icon(f_close, Some(IconRole::Close));
         let f_status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(f_win, f_cont)?;
         ui.attach(f_cont, f_lbl)?;
@@ -412,6 +415,10 @@ impl NotepadApp {
         let r_remove = ui.create(WidgetKind::Button, Some("Remove"))?;
         let r_clear = ui.create(WidgetKind::Button, Some("Clear List"))?;
         let r_close = ui.create(WidgetKind::Button, Some("Close"))?;
+        let _ = ui.set_icon(r_open, Some(IconRole::Open));
+        let _ = ui.set_icon(r_remove, Some(IconRole::Delete));
+        let _ = ui.set_icon(r_clear, Some(IconRole::Delete));
+        let _ = ui.set_icon(r_close, Some(IconRole::Close));
         let r_status = ui.create(WidgetKind::Label, Some("1 recent file(s)"))?;
         ui.attach(r_win, r_cont)?;
         ui.attach(r_cont, r_hdr)?;
@@ -1440,6 +1447,7 @@ impl PaintApp {
 
         let open_chooser = ui.create(WidgetKind::FileChooserDialog, Some("Open Image"))?;
         ui.set_size(open_chooser, 130, 30)?;
+        let _ = ui.set_icon(open_chooser, Some(IconRole::Open));
         ui.attach(toolbar, open_chooser)?;
 
         // Palette
@@ -1503,6 +1511,8 @@ impl PaintApp {
         ui.set_container_direction(s_btns, ContainerDirection::Horizontal)?;
         let s_save = ui.create(WidgetKind::Button, Some("Save"))?;
         let s_cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
+        let _ = ui.set_icon(s_save, Some(IconRole::Save));
+        let _ = ui.set_icon(s_cancel, Some(IconRole::Close));
         ui.attach(s_win, s_cont)?;
         ui.attach(s_cont, s_msg)?;
         ui.attach(s_cont, s_input)?;
@@ -1626,6 +1636,24 @@ impl PaintApp {
                     Self::refresh_canvas_surface(ui, self.canvas, &self.doc);
                     let _ = ui.set_text(self.status, "Stroke completed");
                 }
+            }
+            UiEvent::GridCellClicked {
+                widget_id,
+                row,
+                col,
+            } if widget_id == self.canvas => {
+                let x1 = (row as i32).clamp(20, 780);
+                let y1 = (col as i32).clamp(20, 580);
+                let x0 = (x1 - 180).max(20);
+                let y0 = (y1 - 120).max(20);
+                self.doc.set_tool(paint_core::PaintTool::Pencil);
+                self.doc.set_brush_size(6);
+                self.doc.set_primary([220, 30, 30, 255]);
+                self.doc.begin_stroke(x0, y0);
+                self.doc.stroke_to(x1, y1);
+                self.doc.end_stroke();
+                Self::refresh_canvas_surface(ui, self.canvas, &self.doc);
+                let _ = ui.set_text(self.status, "Brush stroke applied");
             }
             UiEvent::MenuItemSelected { item_id, .. } => {
                 if item_id == self.item_undo {

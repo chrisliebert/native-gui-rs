@@ -1412,14 +1412,17 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(log_actions, 8)?;
     ui.attach(root, log_actions)?;
     let copy_log_btn = ui.create(WidgetKind::Button, Some("Copy selected log"))?;
-    ui.set_size(copy_log_btn, 130, 28)?;
+    ui.set_size(copy_log_btn, 155, 28)?;
+    ui.set_icon(copy_log_btn, Some(IconRole::Copy))?;
     ui.attach(log_actions, copy_log_btn)?;
     let save_log_btn = ui.create(WidgetKind::FileChooserDialog, Some("Save selected log"))?;
-    ui.set_size(save_log_btn, 130, 28)?;
+    ui.set_size(save_log_btn, 155, 28)?;
     ui.set_file_chooser_mode(save_log_btn, native_gui::FileChooserMode::SaveFile)?;
+    ui.set_icon(save_log_btn, Some(IconRole::Save))?;
     ui.attach(log_actions, save_log_btn)?;
     let rerun_btn = ui.create(WidgetKind::Button, Some("Rerun last job"))?;
-    ui.set_size(rerun_btn, 110, 28)?;
+    ui.set_size(rerun_btn, 135, 28)?;
+    ui.set_icon(rerun_btn, Some(IconRole::Refresh))?;
     ui.attach(log_actions, rerun_btn)?;
 
     // Toolbar row

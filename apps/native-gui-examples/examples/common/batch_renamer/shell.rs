@@ -299,7 +299,7 @@ impl<B: Backend> App<B> for RenamerApp {
             "Batch Renamer - Preview Only"
         };
         let window = ui.create(WidgetKind::Window, Some(title))?;
-        ui.set_size(window, 800, 880)?;
+        ui.set_size(window, 880, 880)?;
         let root = child(ui, window, WidgetKind::Container, "Batch renamer")?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.set_container_gap(root, 8)?;
@@ -351,6 +351,7 @@ impl<B: Backend> App<B> for RenamerApp {
             WidgetKind::Button,
             "Roll back interrupted batch",
         )?;
+        ui.set_icon(recover, Some(IconRole::Undo))?;
         ui.set_tooltip(
             recover,
             "Restore original names from the chosen folder's rename journal",

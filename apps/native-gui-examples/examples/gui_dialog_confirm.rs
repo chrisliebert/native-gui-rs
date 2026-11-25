@@ -15,7 +15,7 @@ mod platform_backend;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{ContainerDirection, Ui, WidgetKind};
+use native_gui::{ContainerDirection, IconRole, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -54,12 +54,15 @@ fn main() {
     let save_btn = ui
         .create(WidgetKind::Button, Some("Save"))
         .expect("save button");
+    let _ = ui.set_icon(save_btn, Some(IconRole::Save));
     let dont_save_btn = ui
         .create(WidgetKind::Button, Some("Don't Save"))
         .expect("dont save button");
+    let _ = ui.set_icon(dont_save_btn, Some(IconRole::Delete));
     let cancel_btn = ui
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("cancel button");
+    let _ = ui.set_icon(cancel_btn, Some(IconRole::Close));
 
     ui.attach(button_bar, save_btn).expect("attach save");
     ui.attach(button_bar, dont_save_btn)

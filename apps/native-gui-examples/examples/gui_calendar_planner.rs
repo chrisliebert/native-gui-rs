@@ -140,12 +140,14 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.set_position(import_ics, 200, 100)?;
     ui.set_size(import_ics, 160, 28)?;
     ui.set_min_size(import_ics, 160, 28)?;
+    ui.set_icon(import_ics, Some(IconRole::Open))?;
     let export_ics = ui.create(WidgetKind::FileChooserDialog, Some("Export ICS"))?;
     ui.set_file_chooser_mode(export_ics, native_gui::FileChooserMode::SaveFile)?;
     ui.attach(root, export_ics)?;
     ui.set_position(export_ics, 380, 100)?;
     ui.set_size(export_ics, 160, 28)?;
     ui.set_min_size(export_ics, 160, 28)?;
+    ui.set_icon(export_ics, Some(IconRole::Save))?;
     let rows = ui.create(WidgetKind::DataList, None)?;
     ui.attach(root, rows)?;
     ui.set_position(rows, 20, 140)?;

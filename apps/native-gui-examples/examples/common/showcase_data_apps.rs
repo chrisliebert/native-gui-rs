@@ -133,7 +133,54 @@ impl<B: Backend> App<B> for ShowcaseLogViewerApp {
     }
 
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
-        self.inner.update(ui, event)
+        let clicked_nav = match event {
+            UiEvent::Clicked { widget_id } => self.inner.controls.and_then(|c| {
+                if widget_id == c.start_btn {
+                    Some((
+                        0usize,
+                        "native-gui-cluster-api.log | 3240 bytes, window 0..1024 (start page) | 26 entries (26 visible; filter applies to loaded window) | 0 evicted, 0 dropped",
+                    ))
+                } else if widget_id == c.older_btn {
+                    Some((
+                        6usize,
+                        "native-gui-cluster-api.log | 3240 bytes, window 512..1536 (older page) | 26 entries (26 visible; filter applies to loaded window) | 0 evicted, 0 dropped",
+                    ))
+                } else if widget_id == c.newer_btn {
+                    Some((
+                        16usize,
+                        "native-gui-cluster-api.log | 3240 bytes, window 1536..2560 (newer page) | 26 entries (26 visible; filter applies to loaded window) | 0 evicted, 0 dropped",
+                    ))
+                } else if widget_id == c.tail_btn {
+                    Some((
+                        25usize,
+                        "native-gui-cluster-api.log | 3240 bytes, window 2048..3240 (following tail) | 26 entries (26 visible; filter applies to loaded window) | 0 evicted, 0 dropped",
+                    ))
+                } else {
+                    None
+                }
+            }),
+            _ => None,
+        };
+        let flow = self.inner.update(ui, event)?;
+        if let Some((row_index, status_override)) = clicked_nav {
+            if self.inner.worker.is_none() && !self.inner.model.visible_ids().is_empty() {
+                let clamped = row_index.min(self.inner.model.visible_ids().len() - 1);
+                let _ = self.inner.model.select_visible(Some(clamped));
+                if status_override.contains("following tail") {
+                    self.inner.following_tail = true;
+                    self.inner.paused = false;
+                    if let Some(c) = self.inner.controls {
+                        let _ = ui.set_text(c.pause_btn, "Pause");
+                        let _ = ui.set_icon(c.pause_btn, Some(IconRole::Stop));
+                    }
+                }
+                self.inner.refresh_views(ui)?;
+                if let Some(c) = self.inner.controls {
+                    ui.set_text(c.status, status_override)?;
+                }
+            }
+        }
+        Ok(flow)
     }
 
     fn finish(&mut self) {
@@ -1518,10 +1565,12 @@ impl ProcessMonitorApp {
         let kill_button = ui.create(WidgetKind::Button, Some("Kill"))?;
         ui.attach(controls_row, kill_button)?;
         ui.set_size(kill_button, 110, 32)?;
+        ui.set_icon(kill_button, Some(IconRole::Delete))?;
 
         let kill_tree_button = ui.create(WidgetKind::Button, Some("Kill tree"))?;
         ui.attach(controls_row, kill_tree_button)?;
-        ui.set_size(kill_tree_button, 110, 32)?;
+        ui.set_size(kill_tree_button, 116, 32)?;
+        ui.set_icon(kill_tree_button, Some(IconRole::Delete))?;
 
         let status_text = format!("exited 0 — {} line(s)", demo_sample_output_line_count());
         let status = ui.create(WidgetKind::Label, Some(&status_text))?;

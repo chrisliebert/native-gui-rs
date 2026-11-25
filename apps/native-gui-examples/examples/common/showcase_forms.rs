@@ -112,7 +112,7 @@ fn add_calc_row<B: Backend>(
     ui.set_container_direction(row, ContainerDirection::Horizontal)?;
     ui.set_container_gap(row, 6)?;
     ui.set_flex_grow(row, 1.0)?;
-    ui.set_min_size(row, 286, 36)?;
+    ui.set_min_size(row, 388, 36)?;
     ui.attach(parent, row)?;
 
     for &(label, token, width) in buttons {
@@ -131,7 +131,7 @@ impl<B: Backend> App<B> for ShowcaseCalculatorApp {
         let _ = ui.set_theme_mode(ThemeMode::Dark);
 
         let window = ui.create(WidgetKind::Window, Some("Calculator"))?;
-        ui.set_size(window, 318, 322)?;
+        ui.set_size(window, 420, 360)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -141,20 +141,20 @@ impl<B: Backend> App<B> for ShowcaseCalculatorApp {
         ui.attach(window, root)?;
 
         let display = ui.create(WidgetKind::Label, Some("0"))?;
-        ui.set_min_size(display, 286, 48)?;
+        ui.set_min_size(display, 388, 48)?;
         ui.set_flex_grow(display, 0.22)?;
         let _ = ui.set_theme_override(display, ThemeOverride::FontSize(24.0));
         ui.attach(root, display)?;
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
-        ui.set_min_size(status, 286, 20)?;
+        ui.set_min_size(status, 388, 20)?;
         ui.set_flex_grow(status, 0.08)?;
         ui.attach(root, status)?;
 
         let keypad = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(keypad, ContainerDirection::Vertical)?;
         ui.set_container_gap(keypad, 8)?;
-        ui.set_min_size(keypad, 286, 168)?;
+        ui.set_min_size(keypad, 388, 168)?;
         ui.set_flex_grow(keypad, 0.7)?;
         ui.attach(root, keypad)?;
 
@@ -661,6 +661,7 @@ impl<B: Backend> App<B> for ShowcaseCalendarPlannerApp {
         ui.attach(root, add)?;
         ui.set_position(add, 20, 345)?;
         ui.set_min_size(add, 140, 32)?;
+        let _ = ui.set_icon(add, Some(IconRole::New));
 
         let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
         ui.attach(root, delete)?;
@@ -926,6 +927,7 @@ use preferences_core::{LogLevel, Preferences, Settings, Theme};
 #[derive(Clone, Copy, Debug)]
 pub struct PreferencesIds {
     pub window: WidgetId,
+    pub tabs: WidgetId,
     pub restore: WidgetId,
     pub updates: WidgetId,
     pub theme_list: WidgetId,
@@ -1065,6 +1067,8 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.attach(advanced, expand)?;
 
         let advanced_box = ui.create(WidgetKind::GroupBox, Some("Diagnostic Logging"))?;
+        let _ = ui.set_container_padding(advanced_box, 10);
+        let _ = ui.set_container_gap(advanced_box, 8);
         ui.attach(advanced, advanced_box)?;
 
         let logging = ui.create(WidgetKind::Checkbox, Some("Enable diagnostic logging"))?;
@@ -1086,10 +1090,16 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
 
         let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
         ui.attach(actions, save_button)?;
+        ui.set_min_size(save_button, 100, 32)?;
+        let _ = ui.set_icon(save_button, Some(IconRole::Save));
         let reset_button = ui.create(WidgetKind::Button, Some("Reset Defaults"))?;
         ui.attach(actions, reset_button)?;
+        ui.set_min_size(reset_button, 150, 32)?;
+        let _ = ui.set_icon(reset_button, Some(IconRole::Refresh));
         let revert_button = ui.create(WidgetKind::Button, Some("Revert"))?;
         ui.attach(actions, revert_button)?;
+        ui.set_min_size(revert_button, 110, 32)?;
+        let _ = ui.set_icon(revert_button, Some(IconRole::Undo));
 
         let status = ui.create(
             WidgetKind::Label,
@@ -1101,9 +1111,13 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.attach(root, message)?;
 
         let _ = ui.set_layout_root(window);
+        if !self.prefs.advanced_expanded() {
+            let _ = ui.hide(advanced_box);
+        }
 
         let ids = PreferencesIds {
             window,
+            tabs,
             restore,
             updates,
             theme_list,
@@ -1181,6 +1195,11 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.expand => {
                 self.prefs.toggle_advanced();
+                if self.prefs.advanced_expanded() {
+                    let _ = ui.show(ids.advanced_box);
+                } else {
+                    let _ = ui.hide(ids.advanced_box);
+                }
                 self.prefs.message = "Advanced options toggled".to_owned();
             }
             UiEvent::Toggled { widget_id, checked } if widget_id == ids.logging => {
@@ -1288,7 +1307,10 @@ pub fn preferences_tour() -> Tour<ShowcasePreferencesApp> {
                 description: "Sets editor font size to 18pt within allowed bounds.",
                 script: |app| {
                     let ids = app.ids.unwrap();
-                    vec![Input::Type(ids.font_spin, "18".into())]
+                    vec![
+                        Input::Select(ids.tabs, 1, Some("Editor".into())),
+                        Input::Type(ids.font_spin, "18".into()),
+                    ]
                 },
                 expect: Some(Expect {
                     widget: pref_message,
@@ -1302,7 +1324,10 @@ pub fn preferences_tour() -> Tour<ShowcasePreferencesApp> {
                 description: "Attempting to exceed maximum font size 32 displays validation error message.",
                 script: |app| {
                     let ids = app.ids.unwrap();
-                    vec![Input::Type(ids.font_spin, "40".into())]
+                    vec![
+                        Input::Select(ids.tabs, 1, Some("Editor".into())),
+                        Input::Type(ids.font_spin, "40".into()),
+                    ]
                 },
                 expect: Some(Expect {
                     widget: pref_message,
@@ -1316,7 +1341,10 @@ pub fn preferences_tour() -> Tour<ShowcasePreferencesApp> {
                 description: "Expands or collapses diagnostic options container.",
                 script: |app| {
                     let ids = app.ids.unwrap();
-                    vec![Input::Click(ids.expand)]
+                    vec![
+                        Input::Select(ids.tabs, 2, Some("Advanced".into())),
+                        Input::Click(ids.expand),
+                    ]
                 },
                 expect: Some(Expect {
                     widget: pref_message,
@@ -1513,10 +1541,16 @@ impl<B: Backend> App<B> for ShowcaseWizardApp {
 
         let back = ui.create(WidgetKind::Button, Some("Back"))?;
         ui.attach(buttons, back)?;
+        ui.set_min_size(back, 96, 32)?;
+        let _ = ui.set_icon(back, Some(IconRole::NavigateBack));
         let next = ui.create(WidgetKind::Button, Some("Next"))?;
         ui.attach(buttons, next)?;
+        ui.set_min_size(next, 96, 32)?;
+        let _ = ui.set_icon(next, Some(IconRole::NavigateForward));
         let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.attach(buttons, cancel)?;
+        ui.set_min_size(cancel, 104, 32)?;
+        let _ = ui.set_icon(cancel, Some(IconRole::Close));
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
@@ -1929,6 +1963,7 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
         ui.attach(window, reset_button)?;
         ui.set_position(reset_button, 20, 470)?;
         ui.set_min_size(reset_button, 100, 28)?;
+        let _ = ui.set_icon(reset_button, Some(IconRole::Refresh));
 
         let status = ui.create(WidgetKind::Label, Some(&self.lab.status_line()))?;
         ui.attach(window, status)?;
@@ -2436,7 +2471,8 @@ impl<B: Backend> App<B> for ShowcaseSocketChatApp {
 
         let send = ui.create(WidgetKind::Button, Some("Send"))?;
         ui.attach(input_row, send)?;
-        ui.set_size(send, 74, 28)?;
+        ui.set_size(send, 90, 28)?;
+        let _ = ui.set_icon(send, Some(IconRole::Play));
 
         let action_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(action_row, ContainerDirection::Horizontal)?;
@@ -2444,11 +2480,13 @@ impl<B: Backend> App<B> for ShowcaseSocketChatApp {
 
         let disconnect = ui.create(WidgetKind::Button, Some("Disconnect"))?;
         ui.attach(action_row, disconnect)?;
-        ui.set_size(disconnect, 110, 28)?;
+        ui.set_size(disconnect, 120, 28)?;
+        let _ = ui.set_icon(disconnect, Some(IconRole::Stop));
 
         let reconnect = ui.create(WidgetKind::Button, Some("Reconnect"))?;
         ui.attach(action_row, reconnect)?;
-        ui.set_size(reconnect, 110, 28)?;
+        ui.set_size(reconnect, 120, 28)?;
+        let _ = ui.set_icon(reconnect, Some(IconRole::Refresh));
         let _ = ui.set_enabled(reconnect, false);
 
         let hint = ui.create(

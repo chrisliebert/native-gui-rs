@@ -229,10 +229,16 @@ impl<B: Backend> App<B> for DownloadManagerApp {
 
         let paste = ui.create(WidgetKind::Button, Some("Paste URL"))?;
         ui.attach(button_row, paste)?;
+        ui.set_size(paste, 115, 28)?;
+        ui.set_icon(paste, Some(IconRole::Paste))?;
         let open = ui.create(WidgetKind::Button, Some("Open completed"))?;
         ui.attach(button_row, open)?;
+        ui.set_size(open, 145, 28)?;
+        ui.set_icon(open, Some(IconRole::Open))?;
         let reveal = ui.create(WidgetKind::Button, Some("Reveal completed"))?;
         ui.attach(button_row, reveal)?;
+        ui.set_size(reveal, 155, 28)?;
+        ui.set_icon(reveal, Some(IconRole::Folder))?;
         let history_label = ui.create(
             WidgetKind::Label,
             Some("Completed downloads (persisted under the app data directory):"),

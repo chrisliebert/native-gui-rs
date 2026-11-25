@@ -159,8 +159,6 @@ use windows::Win32::UI::Shell::{
 };
 #[cfg(feature = "widgets-range")]
 use windows::Win32::UI::WindowsAndMessaging::ES_NUMBER;
-#[cfg(any(feature = "widgets-range", feature = "widgets-containers"))]
-use windows::Win32::UI::WindowsAndMessaging::WS_CLIPSIBLINGS;
 #[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
@@ -180,7 +178,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
     WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER,
-    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 #[cfg(feature = "widgets-containers")]
 #[allow(unused_imports)]
@@ -1026,12 +1025,14 @@ const WM_BRIDGED_NATIVE_DRAG_CANCEL: u32 = 0x8024;
 const WM_SETREDRAW: u32 = 0x000B;
 const EM_EXGETSEL: u32 = 0x0434;
 const EM_EXSETSEL: u32 = 0x0437;
+const EM_GETCHARFORMAT: u32 = 0x043A;
 const EM_SETCHARFORMAT: u32 = 0x0444;
 const EM_SETPARAFORMAT: u32 = 0x0447;
 #[allow(dead_code)]
 const EM_SETBKGNDCOLOR: u32 = 0x0443;
 #[allow(dead_code)]
 const EM_SETEVENTMASK: u32 = 0x0445;
+const SCF_DEFAULT: u32 = 0x0000;
 const SCF_SELECTION: u32 = 0x0001;
 #[allow(dead_code)]
 const SCF_ALL: u32 = 0x0004;
@@ -2853,7 +2854,20 @@ impl Win32Backend {
                     let is_image = false;
                     if Self::is_layout_container(widget.kind) || is_image {
                         width = core_width;
-                        height = core_height;
+                        #[cfg(feature = "widgets-containers")]
+                        if widget.kind == WidgetKind::GroupBox {
+                            // GroupBox reserves GROUPBOX_TITLE_INSET and child
+                            // flow gaps on Win32 that the shared flex box does
+                            // not include by default; never crush children out
+                            // of its frame.
+                            height = height.max(core_height);
+                        } else {
+                            height = core_height;
+                        }
+                        #[cfg(not(feature = "widgets-containers"))]
+                        {
+                            height = core_height;
+                        }
                     } else if widget.kind == WidgetKind::Label {
                         height = core_height;
                     }
@@ -3937,6 +3951,20 @@ unsafe extern "system" fn window_proc(
         }
 
         if msg == WM_COMMAND {
+            // Suppress programmatic text-change notifications from `set_text`
+            // and `set_value` (`SpinBox`) so initial widget population or app
+            // refreshes cannot echo back as spurious `TextChanged`/`ValueChanged`
+            // events (mirroring `mark_list_view_silent`).
+            const EN_CHANGE: u16 = 0x0300;
+            let notification_code = ((wparam.0 >> 16) & 0xFFFF) as u16;
+            let child = HWND(lparam.0 as *mut _);
+            if notification_code == EN_CHANGE
+                && !child.0.is_null()
+                && !GetPropW(child, w!("NATIVE_GUI_EDIT_SILENT")).0.is_null()
+            {
+                return LRESULT(0);
+            }
+
             let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
             if !parent.0.is_null() {
                 SendMessageW(parent, msg, Some(wparam), Some(lparam));
@@ -3951,6 +3979,17 @@ unsafe extern "system" fn window_proc(
             // A tab control reports selection changes to its parent window;
             // bridge the tab handle so the pump emits `SelectionChanged`.
             let header = &*(lparam.0 as *const NMHDR);
+            if let Some(result) = dark::handle_button_custom_draw(
+                header,
+                lparam,
+                ancestor_background_brush(header.hwndFrom).unwrap_or_else(|| {
+                    windows::Win32::Graphics::Gdi::GetSysColorBrush(
+                        windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(5),
+                    )
+                }),
+            ) {
+                return result;
+            }
             // WINWIDGET-012a (B-562): a columned `ListView` reports through
             // `WM_NOTIFY`; translate the two notifications the shared contract
             // names into the command vocabulary the pump already maps, so
@@ -4549,6 +4588,15 @@ unsafe extern "system" fn window_proc(
         }
 
         if msg == WM_ERASEBKGND {
+            #[cfg(feature = "widgets-canvas")]
+            if !GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE")).0.is_null()
+                || !GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE")).0.is_null()
+                || !GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE")).0.is_null()
+            {
+                // Canvas `WM_PAINT` fills and draws into an off-screen backbuffer;
+                // claiming erase here avoids intermediate white flash and tearing.
+                return LRESULT(1);
+            }
             // Themed windows fill with their attached brush instead of the
             // class stock background (CAP-004b); controls keep the default path.
             let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
@@ -4571,30 +4619,33 @@ unsafe extern "system" fn window_proc(
             let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
             let demo_prop = GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
-                let mut ps = PAINTSTRUCT::default();
-                let hdc = BeginPaint(hwnd, &mut ps);
-                // B-1632: scenes and surfaces are in logical pixels; draw them
-                // through a DPI world transform so vector shapes and text stay
-                // sharp and land under the (logical) pointer.
-                let scale = hwnd_layout_scale(hwnd) as f32;
-                let transform = CanvasDpiTransform::begin(hdc, scale);
-                if !surface_prop.0.is_null() {
-                    paint_canvas_surface(hdc, &*(surface_prop.0 as *const CanvasSurfaceProp));
-                }
-                if !scene_prop.0.is_null() {
-                    paint_canvas_scene(
-                        hdc,
-                        &*(scene_prop.0 as *const CanvasScene),
-                        surface_prop.0.is_null(),
-                    );
-                }
-                drop(transform);
-                if !demo_prop.0.is_null() && surface_prop.0.is_null() && scene_prop.0.is_null() {
-                    let mut rect = RECT::default();
-                    let _ = GetClientRect(hwnd, &mut rect);
-                    paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
-                }
-                let _ = EndPaint(hwnd, &ps);
+                paint_double_buffered(hwnd, |hdc, _rc_paint| {
+                    fill_hwnd_background(hwnd, hdc);
+                    // B-1632: scenes and surfaces are in logical pixels; draw them
+                    // through a DPI world transform so vector shapes and text stay
+                    // sharp and land under the (logical) pointer.
+                    let scale = hwnd_layout_scale(hwnd) as f32;
+                    let transform = CanvasDpiTransform::begin(hdc, scale);
+                    if !surface_prop.0.is_null() {
+                        paint_canvas_surface(hdc, &*(surface_prop.0 as *const CanvasSurfaceProp));
+                    }
+                    if !scene_prop.0.is_null() {
+                        paint_canvas_scene(
+                            hdc,
+                            &*(scene_prop.0 as *const CanvasScene),
+                            surface_prop.0.is_null(),
+                        );
+                    }
+                    drop(transform);
+                    if !demo_prop.0.is_null()
+                        && surface_prop.0.is_null()
+                        && scene_prop.0.is_null()
+                    {
+                        let mut rect = RECT::default();
+                        let _ = GetClientRect(hwnd, &mut rect);
+                        paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+                    }
+                });
                 return LRESULT(0);
             }
         }
@@ -4791,6 +4842,108 @@ unsafe fn install_control_subclass(hwnd: HWND) {
     }
 }
 
+/// True when `hwnd` is a `BUTTON` control using the `BS_GROUPBOX` frame style.
+#[cfg(feature = "widgets-containers")]
+unsafe fn is_groupbox_hwnd(hwnd: HWND) -> bool {
+    // SAFETY: `hwnd` is live on the UI thread; stack class buffer bounds are checked before UTF-16 slice conversion.
+    unsafe {
+        let mut class_name = [0u16; 32];
+        let len = GetClassNameW(hwnd, &mut class_name).max(0) as usize;
+        if !String::from_utf16_lossy(&class_name[..len.min(class_name.len())])
+            .eq_ignore_ascii_case("button")
+        {
+            return false;
+        }
+        ((GetWindowLongW(hwnd, GWL_STYLE) as u32) & (BS_TYPEMASK as u32)) == BS_GROUPBOX as u32
+    }
+}
+
+/// Fills `hwnd`'s client area with its own background brush, an inheritable
+/// ancestor theme brush, or `COLOR_WINDOW` so transparent controls clipped by a
+/// `WS_CLIPCHILDREN` parent never retain stale interior pixels.
+#[cfg(any(feature = "widgets-containers", feature = "widgets-canvas"))]
+unsafe fn fill_hwnd_background(hwnd: HWND, hdc: HDC) {
+    // SAFETY: `hwnd` and `hdc` are live for the active GDI draw/erase message; returned stock/sys brushes are non-owned.
+    unsafe {
+        let mut rect = RECT::default();
+        if GetClientRect(hwnd, &mut rect).is_err() {
+            return;
+        }
+        let mut current = hwnd;
+        let mut brush = None;
+        while !current.0.is_null() {
+            let prop = GetPropW(current, w!("NATIVE_GUI_BG_BRUSH"));
+            if !prop.0.is_null() && (current == hwnd || background_brush_is_inheritable(current)) {
+                brush = Some(HBRUSH(prop.0));
+                break;
+            }
+            current = GetParent(current).unwrap_or_default();
+        }
+        let fill_brush = brush.unwrap_or_else(|| {
+            const COLOR_WINDOW: i32 = 5;
+            windows::Win32::Graphics::Gdi::GetSysColorBrush(
+                windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(COLOR_WINDOW),
+            )
+        });
+        let _ = FillRect(hdc, &rect, fill_brush);
+    }
+}
+
+/// Runs `draw(hdc, rc_paint)` inside an off-screen backbuffer matching `hwnd`'s
+/// client dimensions and blits `rc_paint` atomically via `BitBlt`, falling back
+/// cleanly to direct `paint_hdc` if GDI allocation fails.
+///
+/// # Safety
+/// `hwnd` must be a live window handling `WM_PAINT`.
+unsafe fn paint_double_buffered<F: FnOnce(HDC, &RECT)>(hwnd: HWND, draw: F) {
+    // SAFETY: `BeginPaint`/`EndPaint` pair around a live `hwnd`; any off-screen DC/bitmap is deselected and destroyed before return.
+    unsafe {
+        let mut ps = PAINTSTRUCT::default();
+        let paint_hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
+        let mut client = RECT::default();
+        let _ = GetClientRect(hwnd, &mut client);
+        let client_w = (client.right - client.left).max(1);
+        let client_h = (client.bottom - client.top).max(1);
+        let mem_dc = CreateCompatibleDC(Some(paint_hdc));
+        let mem_bmp = if !mem_dc.0.is_null() {
+            CreateCompatibleBitmap(paint_hdc, client_w, client_h)
+        } else {
+            windows::Win32::Graphics::Gdi::HBITMAP::default()
+        };
+        if !mem_dc.0.is_null() && !mem_bmp.0.is_null() {
+            let prev_bmp = SelectObject(mem_dc, HGDIOBJ(mem_bmp.0));
+            draw(mem_dc, &ps.rcPaint);
+            let blit_w = (ps.rcPaint.right - ps.rcPaint.left).max(0);
+            let blit_h = (ps.rcPaint.bottom - ps.rcPaint.top).max(0);
+            if blit_w > 0 && blit_h > 0 {
+                let _ = BitBlt(
+                    paint_hdc,
+                    ps.rcPaint.left,
+                    ps.rcPaint.top,
+                    blit_w,
+                    blit_h,
+                    Some(mem_dc),
+                    ps.rcPaint.left,
+                    ps.rcPaint.top,
+                    SRCCOPY,
+                );
+            }
+            let _ = SelectObject(mem_dc, prev_bmp);
+            let _ = DeleteObject(HGDIOBJ(mem_bmp.0));
+            let _ = DeleteDC(mem_dc);
+        } else {
+            if !mem_bmp.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(mem_bmp.0));
+            }
+            if !mem_dc.0.is_null() {
+                let _ = DeleteDC(mem_dc);
+            }
+            draw(paint_hdc, &ps.rcPaint);
+        }
+        let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
+    }
+}
+
 /// Serves the accessibility snapshot on `WM_GETOBJECT`, bridges focus
 /// transitions, raw keys, committed characters, and the IME composition
 /// lifecycle, and releases the snapshot on `WM_DESTROY` for standard
@@ -4807,7 +4960,29 @@ unsafe extern "system" fn control_subclass_proc(
     unsafe {
         const WM_DESTROY: u32 = 0x0002;
         #[allow(dead_code)]
+        const WM_SIZE: u32 = 0x0005;
+        #[allow(dead_code)]
         const WM_PAINT: u32 = 0x000F;
+        #[allow(dead_code)]
+        const WM_ERASEBKGND: u32 = 0x0014;
+        #[allow(dead_code)]
+        const WM_NOTIFY: u32 = 0x004E;
+        #[allow(dead_code)]
+        const WM_COMMAND: u32 = 0x0111;
+        #[allow(dead_code)]
+        const WM_HSCROLL: u32 = 0x0114;
+        #[allow(dead_code)]
+        const WM_CTLCOLOREDIT: u32 = 0x0133;
+        #[allow(dead_code)]
+        const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+        #[allow(dead_code)]
+        const WM_CTLCOLORBTN: u32 = 0x0135;
+        #[allow(dead_code)]
+        const WM_CTLCOLORDLG: u32 = 0x0136;
+        #[allow(dead_code)]
+        const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
+        #[allow(dead_code)]
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
         const WM_SETFOCUS: u32 = 0x0007;
         const WM_KILLFOCUS: u32 = 0x0008;
         const WM_KEYDOWN: u32 = 0x0100;
@@ -4823,6 +4998,44 @@ unsafe extern "system" fn control_subclass_proc(
         const WM_LBUTTONUP: u32 = 0x0202;
         const WM_CAPTURECHANGED: u32 = 0x0215;
         const VK_ESCAPE: usize = 0x1B;
+
+        #[cfg(feature = "widgets-containers")]
+        if is_groupbox_hwnd(hwnd) {
+            if msg == WM_ERASEBKGND {
+                let hdc = HDC(wparam.0 as *mut _);
+                if !hdc.0.is_null() {
+                    fill_hwnd_background(hwnd, hdc);
+                }
+                return LRESULT(1);
+            }
+            if matches!(
+                msg,
+                WM_CTLCOLOREDIT
+                    | WM_CTLCOLORLISTBOX
+                    | WM_CTLCOLORBTN
+                    | WM_CTLCOLORDLG
+                    | WM_CTLCOLORSCROLLBAR
+                    | WM_CTLCOLORSTATIC
+            ) {
+                let parent = GetParent(hwnd).unwrap_or_default();
+                if !parent.0.is_null() {
+                    return SendMessageW(parent, msg, Some(wparam), Some(lparam));
+                }
+            }
+            if msg == WM_COMMAND || msg == WM_HSCROLL {
+                let parent = GetParent(hwnd).unwrap_or_default();
+                if !parent.0.is_null() && lparam.0 != hwnd.0 as isize {
+                    return SendMessageW(parent, msg, Some(wparam), Some(lparam));
+                }
+            }
+            if msg == WM_NOTIFY {
+                let parent = GetParent(hwnd).unwrap_or_default();
+                let header = lparam.0 as *const NMHDR;
+                if !parent.0.is_null() && !header.is_null() && (*header).hwndFrom != hwnd {
+                    return SendMessageW(parent, msg, Some(wparam), Some(lparam));
+                }
+            }
+        }
 
         if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
@@ -5082,6 +5295,21 @@ unsafe extern "system" fn control_subclass_proc(
         }
 
         #[cfg(feature = "widgets-canvas")]
+        if msg == WM_SIZE && !GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE")).0.is_null() {
+            // `STATIC` lacks CS_HREDRAW|CS_VREDRAW, so growing the canvas
+            // under a WS_CLIPCHILDREN container would retain the previous
+            // border and cube pixels without a full invalidate+frame redraw.
+            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                Some(hwnd),
+                None,
+                None,
+                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                    | windows::Win32::Graphics::Gdi::RDW_ERASE
+                    | windows::Win32::Graphics::Gdi::RDW_FRAME,
+            );
+        }
+
+        #[cfg(feature = "widgets-canvas")]
         if msg == WM_PAINT {
             // `VulkanCanvas` is a standard STATIC control, so its own paint would
             // erase the built-in demo cube; when the window carries the flag,
@@ -5090,6 +5318,7 @@ unsafe extern "system" fn control_subclass_proc(
             if !demo_prop.0.is_null() {
                 let mut ps = PAINTSTRUCT::default();
                 let hdc = BeginPaint(hwnd, &mut ps);
+                fill_hwnd_background(hwnd, hdc);
                 let mut rect = RECT::default();
                 let _ = GetClientRect(hwnd, &mut rect);
                 paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
@@ -7775,7 +8004,7 @@ impl Backend for Win32Backend {
             let (class_ptr, style, parent, x, y, width, height) = match spec.kind {
                 WidgetKind::Window => (
                     PCWSTR(self.class_name.as_ptr()),
-                    WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                    WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
                     HWND(null_mut()),
                     spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
                     spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
@@ -7786,6 +8015,8 @@ impl Backend for Win32Backend {
                     PCWSTR(self.class_name.as_ptr()),
                     WS_CHILD
                         | WS_VISIBLE
+                        | WS_CLIPCHILDREN
+                        | WS_CLIPSIBLINGS
                         | if spec.container_scroll_vertical {
                             WS_VSCROLL
                         } else {
@@ -7805,7 +8036,11 @@ impl Backend for Win32Backend {
                 #[cfg(feature = "widgets-containers")]
                 WidgetKind::GroupBox => (
                     w!("BUTTON"),
-                    WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_GROUPBOX as u32),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_CLIPCHILDREN
+                        | WS_CLIPSIBLINGS
+                        | WINDOW_STYLE(BS_GROUPBOX as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -7815,7 +8050,7 @@ impl Backend for Win32Backend {
                 #[cfg(feature = "widgets-containers")]
                 WidgetKind::SplitPane => (
                     PCWSTR(self.class_name.as_ptr()),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -7867,11 +8102,7 @@ impl Backend for Win32Backend {
                 #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider => (
                     TRACKBAR_CLASSW,
-                    WS_CHILD
-                        | WS_VISIBLE
-                        | WS_TABSTOP
-                        | WINDOW_STYLE(TBS_HORZ)
-                        | WINDOW_STYLE(0x1000), // TBS_TRANSPARENTBKGND (W13)
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(TBS_HORZ),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -7905,7 +8136,7 @@ impl Backend for Win32Backend {
                 #[cfg(feature = "widgets-containers")]
                 WidgetKind::Tabs => (
                     w!("SysTabControl32"),
-                    WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP,
+                    WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_TABSTOP,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -8002,7 +8233,7 @@ impl Backend for Win32Backend {
                 #[cfg(feature = "widgets-text")]
                 WidgetKind::TextInput => (
                     w!("EDIT"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    WS_CHILD | WS_VISIBLE,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -8276,7 +8507,9 @@ impl Backend for Win32Backend {
                 if is_multiline_text || spec.kind == WidgetKind::TextInput {
                     raise_edit_text_limit(hwnd, spec.kind);
                 }
-                if let Err(error) = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())) {
+                if let Err(error) =
+                    mark_edit_change_silent(hwnd, || SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())))
+                {
                     self.widgets.remove(&spec.id);
                     return match DestroyWindow(hwnd) {
                         Ok(()) => Err(GuiError::Backend(error.to_string())),
@@ -9326,7 +9559,7 @@ impl Backend for Win32Backend {
             ) {
                 raise_edit_text_limit(hwnd, kind);
             }
-            SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
+            mark_edit_change_silent(hwnd, || SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
             #[cfg(feature = "widgets-text")]
             if kind == WidgetKind::TextInput {
@@ -9642,6 +9875,53 @@ impl Backend for Win32Backend {
         // SAFETY: window_text reads the current control text from the UI thread.
         let text = unsafe { window_text(hwnd) };
         let clean_text = from_multiline_text(&text);
+
+        // Reset base typography, foreground, and highlight across the control so
+        // un-spanned text follows the active theme and toggling themes/edits
+        // clears stale colors or emphasis from earlier runs.
+        let full_range = CHARRANGE { cpMin: 0, cpMax: -1 };
+        // SAFETY: `hwnd` is a live RichEdit control; `CHARFORMAT2W` and `CHARRANGE` live on the stack for each synchronous message.
+        unsafe {
+            const CFE_AUTOBACKCOLOR: u32 = 0x0400_0000;
+            let _ = SendMessageW(
+                hwnd,
+                EM_EXSETSEL,
+                Some(WPARAM(0)),
+                Some(LPARAM(&full_range as *const _ as isize)),
+            );
+            let mut cf_base: CHARFORMAT2W = std::mem::zeroed();
+            cf_base.cbSize = std::mem::size_of::<CHARFORMAT2W>() as u32;
+            let _ = SendMessageW(
+                hwnd,
+                EM_GETCHARFORMAT,
+                Some(WPARAM(SCF_DEFAULT as usize)),
+                Some(LPARAM(&mut cf_base as *mut _ as isize)),
+            );
+            let fg = read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"))
+                .unwrap_or(COLORREF(0x0000_0000));
+            cf_base.cbSize = std::mem::size_of::<CHARFORMAT2W>() as u32;
+            cf_base.dwMask = CFM_BOLD
+                | CFM_ITALIC
+                | CFM_UNDERLINE
+                | CFM_STRIKEOUT
+                | CFM_LINK
+                | CFM_COLOR
+                | CFM_BACKCOLOR;
+            if cf_base.yHeight > 0 {
+                cf_base.dwMask |= CFM_SIZE;
+            }
+            if cf_base.szFaceName[0] != 0 {
+                cf_base.dwMask |= CFM_FACE;
+            }
+            cf_base.dwEffects = CFE_AUTOBACKCOLOR;
+            cf_base.crTextColor = fg;
+            let _ = SendMessageW(
+                hwnd,
+                EM_SETCHARFORMAT,
+                Some(WPARAM(SCF_SELECTION as usize)),
+                Some(LPARAM(&cf_base as *const _ as isize)),
+            );
+        }
 
         for run in runs {
             let start_cp = utf16_units_for_byte_offset(&clean_text, run.range.start) as i32;
@@ -9962,22 +10242,23 @@ impl Backend for Win32Backend {
 
                 // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
                 unsafe {
-                    SetWindowTextW(widget.hwnd, PCWSTR(value_w.as_ptr()))
-                        .map_err(|e| GuiError::Backend(e.to_string()))?;
-                }
-                // Keep the stepper's position in sync so its arrows continue
-                // from the programmatic value.
-                #[cfg(feature = "widgets-range")]
-                if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
-                    // SAFETY: The target HWND is live on the UI thread; synchronous UDM_SETPOS32 parameters obey that control message's ABI and pointed-to inputs remain live through the call.
-                    unsafe {
-                        SendMessageW(
-                            buddy,
-                            UDM_SETPOS32,
-                            Some(WPARAM(0)),
-                            Some(LPARAM(value as isize)),
-                        );
-                    }
+                    mark_edit_change_silent(widget.hwnd, || {
+                        SetWindowTextW(widget.hwnd, PCWSTR(value_w.as_ptr()))
+                            .map_err(|e| GuiError::Backend(e.to_string()))?;
+                        // Keep the stepper's position in sync so its arrows continue
+                        // from the programmatic value (with EN_CHANGE suppressed so the
+                        // buddy's UDS_SETBUDDYINT update never echoes back as ValueChanged).
+                        #[cfg(feature = "widgets-range")]
+                        if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
+                            SendMessageW(
+                                buddy,
+                                UDM_SETPOS32,
+                                Some(WPARAM(0)),
+                                Some(LPARAM(value as isize)),
+                            );
+                        }
+                        Ok::<(), GuiError>(())
+                    })?;
                 }
             }
         }
@@ -10619,6 +10900,12 @@ impl Backend for Win32Backend {
             let (min_w, min_h) = self.leaf_size(widget);
             applied_width = applied_width.max(min_w);
             applied_height = applied_height.max(min_h);
+        }
+        #[cfg(feature = "widgets-containers")]
+        if widget.kind == WidgetKind::GroupBox && !self.explicit_sizes.contains_key(&widget_id) {
+            if let Ok((_, (_, content_height))) = self.layout_plan(widget_id, None) {
+                applied_height = applied_height.max(content_height.max(1));
+            }
         }
         if expand_width || expand_height {
             self.flex_sizes.insert(
@@ -11735,6 +12022,11 @@ impl Backend for Win32Backend {
     }
 
     fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        let previous_mode = self
+            .theme
+            .as_ref()
+            .map(|existing| existing.mode)
+            .unwrap_or(ThemeMode::Light);
         self.theme = Some(theme.clone());
 
         // Restyle every existing widget; widgets created later inherit the
@@ -11744,8 +12036,24 @@ impl Backend for Win32Backend {
             .iter()
             .map(|(widget_id, widget)| (*widget_id, widget.kind, widget.hwnd))
             .collect();
-        for (widget_id, kind, hwnd) in widgets {
+        for &(widget_id, kind, hwnd) in &widgets {
             self.apply_widget_theme(widget_id, kind, hwnd)?;
+        }
+        // Button and toolbar icons bake the active theme's light/dark stroke
+        // palette into image lists; rebuild them whenever ThemeMode flips.
+        if previous_mode != theme.mode {
+            for &(widget_id, _, _) in &widgets {
+                if let Some(role) = self.button_icon_roles.get(&widget_id).copied() {
+                    let _ = Backend::set_icon(self, widget_id, Some(role));
+                }
+                if let Some((items, orientation)) = self
+                    .toolbars
+                    .get(&widget_id)
+                    .map(|state| (state.items.clone(), state.orientation))
+                {
+                    let _ = self.apply_toolbar_items(widget_id, &items, orientation);
+                }
+            }
         }
         Ok(())
     }
@@ -12495,7 +12803,14 @@ impl Backend for Win32Backend {
                     w!("NATIVE_GUI_CANVAS_SCENE"),
                     Some(HANDLE(boxed as *mut _)),
                 );
-                let _ = InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                    Some(hwnd),
+                    None,
+                    None,
+                    windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                        | windows::Win32::Graphics::Gdi::RDW_ERASE
+                        | windows::Win32::Graphics::Gdi::RDW_UPDATENOW,
+                );
             }
             Ok(())
         }
@@ -12535,7 +12850,14 @@ impl Backend for Win32Backend {
                     w!("NATIVE_GUI_CANVAS_SURFACE"),
                     Some(HANDLE(boxed as *mut _)),
                 );
-                let _ = InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                    Some(hwnd),
+                    None,
+                    None,
+                    windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                        | windows::Win32::Graphics::Gdi::RDW_ERASE
+                        | windows::Win32::Graphics::Gdi::RDW_UPDATENOW,
+                );
             }
             Ok(())
         }
@@ -12642,6 +12964,24 @@ impl Backend for Win32Backend {
                     }
                 }
             }
+        }
+
+        // Flush a synchronous paint of the laid-out window and all child controls
+        // now that `ShowWindow`, reflow, and initial control state updates are
+        // complete. With `WS_CLIPCHILDREN`, parent containers do not erase
+        // over their children during this pass.
+        // SAFETY: `hwnd` is a live HWND owned by this backend on the UI thread.
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                Some(hwnd),
+                None,
+                None,
+                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                    | windows::Win32::Graphics::Gdi::RDW_ERASE
+                    | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN
+                    | windows::Win32::Graphics::Gdi::RDW_UPDATENOW
+                    | windows::Win32::Graphics::Gdi::RDW_FRAME,
+            );
         }
 
         Ok(())
@@ -15169,6 +15509,7 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
         if hdc.0.is_null() {
             return Ok(());
         }
+        fill_hwnd_background(hwnd, hdc);
         paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
         let _ = ReleaseDC(Some(hwnd), hdc);
         Ok(())
@@ -15479,15 +15820,29 @@ fn button_outline_colors(face: u32) -> (u32, u32) {
     }
 }
 
-/// Paints an owner-drawn push button (B-360): fills the face with the
-/// attached background brush, draws the standard raised (or sunken while
-/// pressed) edge, and centers the window text in the control font using the
-/// theme foreground color when one is attached.
-unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
-    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+/// Walks ancestor windows of `child` for the nearest inheritable background
+/// brush (`NATIVE_GUI_BG_BRUSH`), returning `None` when none is attached.
+unsafe fn ancestor_background_brush(child: HWND) -> Option<HBRUSH> {
+    // SAFETY: `child` and its parent chain are live HWNDs on the UI thread.
     unsafe {
-        const WM_GETFONT: u32 = 0x0031;
+        let mut ancestor = GetParent(child).unwrap_or_default();
+        while !ancestor.0.is_null() {
+            let ancestor_brush = GetPropW(ancestor, w!("NATIVE_GUI_BG_BRUSH"));
+            if !ancestor_brush.0.is_null() && background_brush_is_inheritable(ancestor) {
+                return Some(HBRUSH(ancestor_brush.0));
+            }
+            ancestor = GetParent(ancestor).unwrap_or_default();
+        }
+        None
+    }
+}
 
+/// Paints an owner-drawn push button (B-360): fills the face with the
+/// attached background brush, draws a modern 4 px rounded edge, and centers
+/// the window text cleanly without trailing NUL padding.
+unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
+    // SAFETY: The widget ID resolves to a live HWND on the UI thread; GDI resources are released before returning.
+    unsafe {
         let hdc = item.hDC;
         let hwnd = item.hwndItem;
         let rect = item.rcItem;
@@ -15498,10 +15853,6 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         } else {
             HBRUSH(stored.0)
         };
-        // A flat face with a 1 px outline a step lighter (dark faces) or
-        // darker (light faces) than the fill. The classic raised edge drew a
-        // white bevel that glared on dark themes (gui_calculator,
-        // gui_todo_board, gui_wizard).
         let mut logbrush = windows::Win32::Graphics::Gdi::LOGBRUSH::default();
         let face = if GetObjectW(
             HGDIOBJ(brush.0),
@@ -15515,52 +15866,32 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
         };
         let pressed = (item.itemState.0 & ODS_SELECTED.0) != 0;
         let (outline, pressed_face) = button_outline_colors(face);
-        if pressed {
-            let pressed_brush = CreateSolidBrush(COLORREF(pressed_face));
-            let _ = FillRect(hdc, &rect, pressed_brush);
-            let _ = DeleteObject(HGDIOBJ(pressed_brush.0));
+        let fill_color = COLORREF(if pressed { pressed_face } else { face });
+        let border_color = COLORREF(if (item.itemState.0 & ODS_FOCUS.0) != 0 {
+            let lum = (face & 0xFF) * 299 + ((face >> 8) & 0xFF) * 587 + ((face >> 16) & 0xFF) * 114;
+            if lum < 128_000 { 0x00E6_9B4D } else { 0x00AB_5C0B }
         } else {
-            let _ = FillRect(hdc, &rect, brush);
-        }
-        let outline_brush = CreateSolidBrush(COLORREF(outline));
-        let _ = windows::Win32::Graphics::Gdi::FrameRect(hdc, &rect, outline_brush);
-        let _ = DeleteObject(HGDIOBJ(outline_brush.0));
-
-        let mut text_w = to_wide(&window_text(hwnd));
-        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
-        let previous_font = if font.0 != 0 {
-            SelectObject(hdc, HGDIOBJ(font.0 as *mut std::ffi::c_void))
-        } else {
-            HGDIOBJ(std::ptr::null_mut())
-        };
-
-        let _ = SetBkMode(hdc, TRANSPARENT);
-        let color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
+            outline
+        });
+        let text_color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
             COLORREF(0x0080_8080)
         } else {
             read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
         };
-        let _ = SetTextColor(hdc, color);
-
-        let mut text_rect = rect;
-        let flags = windows::Win32::Graphics::Gdi::DT_CENTER.0
-            | windows::Win32::Graphics::Gdi::DT_VCENTER.0
-            | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
-            | windows::Win32::Graphics::Gdi::DT_NOPREFIX.0;
-        windows::Win32::Graphics::Gdi::DrawTextW(
+        let parent_bg = ancestor_background_brush(hwnd).unwrap_or_else(|| {
+            windows::Win32::Graphics::Gdi::GetSysColorBrush(
+                windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(5),
+            )
+        });
+        dark::paint_rounded_push_button(
+            hwnd,
             hdc,
-            &mut text_w,
-            &mut text_rect as *mut _,
-            windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(flags),
+            rect,
+            parent_bg,
+            fill_color,
+            border_color,
+            text_color,
         );
-
-        if (item.itemState.0 & ODS_FOCUS.0) != 0 {
-            let _ = windows::Win32::Graphics::Gdi::DrawFocusRect(hdc, &rect);
-        }
-
-        if !previous_font.0.is_null() {
-            let _ = SelectObject(hdc, previous_font);
-        }
     }
 }
 
@@ -15622,6 +15953,26 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     #[cfg(not(feature = "widgets-text"))]
     let is_text = false;
     matches!(kind, WidgetKind::Button | WidgetKind::Label) || is_text
+}
+
+/// Widget kinds backed by native push-button HWNDs that opt into dark-mode
+/// rounded push-button custom draw in `apply_widget_theme`.
+fn is_push_button_theme_kind(kind: WidgetKind) -> bool {
+    if kind == WidgetKind::Button {
+        return true;
+    }
+    #[cfg(feature = "widgets-pickers")]
+    if matches!(
+        kind,
+        WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog
+    ) {
+        return true;
+    }
+    #[cfg(feature = "widgets-containers")]
+    if kind == WidgetKind::AlertDialog {
+        return true;
+    }
+    false
 }
 
 /// Widget kinds that receive the system message font at creation: the
@@ -16041,6 +16392,7 @@ unsafe fn apply_control_window_theme(hwnd: HWND, dark: bool) {
             Some(func)
         });
         if let Some(set_theme) = set_window_theme {
+            dark::allow_window_dark(hwnd, dark);
             let sub_app = if dark {
                 w!("DarkMode_Explorer")
             } else {
@@ -16550,7 +16902,7 @@ impl Win32Backend {
                     dark::apply_window(hwnd, is_dark);
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
-                WidgetKind::Button => {
+                kind if is_push_button_theme_kind(kind) => {
                     attach_foreground_color(hwnd, theme.colors.text);
                     // Themed push buttons kept the light face on a dark
                     // theme; an explicit background already owner-draws.
@@ -16595,6 +16947,44 @@ impl Win32Backend {
                         attach_background_brush(hwnd, theme.colors.surface)?;
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
+                }
+                #[cfg(feature = "widgets-text")]
+                WidgetKind::RichText => {
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_control_window_theme(hwnd, is_dark);
+                    attach_foreground_color(hwnd, theme.colors.text);
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.surface)?;
+                        let surface = colorref(theme.colors.surface);
+                        let _ = SendMessageW(
+                            hwnd,
+                            EM_SETBKGNDCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(surface.0 as isize)),
+                        );
+                    }
+                    let mut cf_default: CHARFORMAT2W = std::mem::zeroed();
+                    cf_default.cbSize = std::mem::size_of::<CHARFORMAT2W>() as u32;
+                    cf_default.dwMask = CFM_COLOR;
+                    cf_default.dwEffects = 0;
+                    cf_default.crTextColor = colorref(theme.colors.text);
+                    let _ = SendMessageW(
+                        hwnd,
+                        EM_SETCHARFORMAT,
+                        Some(WPARAM(SCF_DEFAULT as usize)),
+                        Some(LPARAM(&cf_default as *const _ as isize)),
+                    );
+                    if let Some(runs) = self.rich_text_runs.get(&widget_id).cloned() {
+                        self.set_rich_text_runs(widget_id, &runs)?;
+                    } else {
+                        let _ = SendMessageW(
+                            hwnd,
+                            EM_SETCHARFORMAT,
+                            Some(WPARAM(SCF_ALL as usize)),
+                            Some(LPARAM(&cf_default as *const _ as isize)),
+                        );
+                    }
+                    let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => {
@@ -18807,6 +19197,19 @@ unsafe fn mark_list_view_silent(hwnd: HWND, apply: impl FnOnce()) {
     }
 }
 
+/// Runs `apply` with edit `EN_CHANGE` notifications suppressed: programmatic
+/// `SetWindowTextW` / `UDM_SETPOS32` updates synchronously emit `EN_CHANGE`,
+/// which must not surface later as user `TextChanged` or `ValueChanged` events.
+unsafe fn mark_edit_change_silent<R>(hwnd: HWND, apply: impl FnOnce() -> R) -> R {
+    // SAFETY: `hwnd` is a live control HWND on the UI thread; the property marker is set only for the duration of the synchronous closure.
+    unsafe {
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_EDIT_SILENT"), Some(HANDLE(hwnd.0)));
+        let result = apply();
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_EDIT_SILENT"));
+        result
+    }
+}
+
 /// Selected item indices of a report-mode list view (B-562).
 unsafe fn list_view_selected_indices(hwnd: HWND) -> Vec<usize> {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
@@ -19261,7 +19664,7 @@ unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
         }
         let text = window_text(hwnd);
         let text_w = to_wide(&text);
-        let _ = SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()));
+        let _ = mark_edit_change_silent(hwnd, || SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())));
         let _ = SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
     }
 }
@@ -19313,6 +19716,14 @@ unsafe fn center_single_line_edit(
                 let params = &mut *(lparam.0
                     as *mut windows::Win32::UI::WindowsAndMessaging::NCCALCSIZE_PARAMS);
                 let client = &mut params.rgrc[0];
+                // Keep a 1 px horizontal frame outside the client area so
+                // WM_NCPAINT draws one outer border without colliding with text.
+                if (client.right - client.left) > 4
+                    && (GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_BORDER.0) == 0
+                {
+                    client.left += 1;
+                    client.right -= 1;
+                }
                 let height = client.bottom - client.top;
                 let hdc = GetDC(Some(hwnd));
                 if !hdc.0.is_null() {
@@ -19331,6 +19742,9 @@ unsafe fn center_single_line_edit(
                         let extra = height - line;
                         client.top += extra / 2;
                         client.bottom -= extra - extra / 2;
+                    } else if height > 4 {
+                        client.top += 1;
+                        client.bottom -= 1;
                     }
                 }
                 Some(result)
@@ -19353,9 +19767,8 @@ unsafe fn center_single_line_edit(
                 {
                     let mut origin = POINT { x: 0, y: 0 };
                     let _ = windows::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut origin);
-                    let left = origin.x - window.left;
-                    let top = origin.y - window.top;
-                    let border = left.max(0);
+                    let left = (origin.x - window.left).max(0);
+                    let top = (origin.y - window.top).max(0);
                     let width = window.right - window.left;
                     let height = window.bottom - window.top;
                     let hdc = GetWindowDC(Some(hwnd));
@@ -19375,49 +19788,90 @@ unsafe fn center_single_line_edit(
                                 windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(5),
                             )
                         };
-                        // The themed border hugs the client area, so after
-                        // the inset it framed a short box in the middle.
-                        // Cover it with the field background and redraw the
-                        // frame, in the color the theme used, at the edge.
-                        let edge = (border - 1).max(0);
-                        let frame_color = windows::Win32::Graphics::Gdi::GetPixel(
-                            hdc,
-                            edge,
-                            top + client.bottom / 2,
-                        );
+                        let mut logbrush = windows::Win32::Graphics::Gdi::LOGBRUSH::default();
+                        let bg_rgb = if GetObjectW(
+                            HGDIOBJ(brush.0),
+                            size_of::<windows::Win32::Graphics::Gdi::LOGBRUSH>() as i32,
+                            Some(&mut logbrush as *mut _ as *mut core::ffi::c_void),
+                        ) != 0
+                        {
+                            logbrush.lbColor.0
+                        } else {
+                            0x00FF_FFFF
+                        };
+                        let lum = (bg_rgb & 0xFF) * 299
+                            + ((bg_rgb >> 8) & 0xFF) * 587
+                            + ((bg_rgb >> 16) & 0xFF) * 114;
+                        let is_dark = lum < 128_000;
+                        let focused = GetFocus() == hwnd;
+
+                        // Clear all four non-client bands inside the 1 px outer rim.
                         let top_band = RECT {
-                            left: edge + 1,
-                            top: edge + 1,
-                            right: width - edge - 1,
-                            bottom: top,
+                            left: 1,
+                            top: 1,
+                            right: (width - 1).max(1),
+                            bottom: top.max(1),
                         };
                         let bottom_band = RECT {
-                            left: edge + 1,
-                            top: top + client.bottom,
-                            right: width - edge - 1,
-                            bottom: height - edge - 1,
+                            left: 1,
+                            top: (top + client.bottom).max(1),
+                            right: (width - 1).max(1),
+                            bottom: (height - 1).max(1),
                         };
-                        for band in [top_band, bottom_band] {
-                            if band.bottom > band.top {
+                        let left_band = RECT {
+                            left: 1,
+                            top: 1,
+                            right: left.max(1),
+                            bottom: (height - 1).max(1),
+                        };
+                        let right_band = RECT {
+                            left: (left + client.right).max(1),
+                            top: 1,
+                            right: (width - 1).max(1),
+                            bottom: (height - 1).max(1),
+                        };
+                        for band in [top_band, bottom_band, left_band, right_band] {
+                            if band.bottom > band.top && band.right > band.left {
                                 FillRect(hdc, &band, brush);
                             }
                         }
-                        if frame_color.0 != u32::MAX && top > edge + 1 {
-                            let frame_brush = CreateSolidBrush(frame_color);
-                            if !frame_brush.0.is_null() {
-                                let frame = RECT {
-                                    left: edge,
-                                    top: edge,
-                                    right: width - edge,
-                                    bottom: height - edge,
-                                };
-                                let _ = windows::Win32::Graphics::Gdi::FrameRect(
-                                    hdc,
-                                    &frame,
-                                    frame_brush,
-                                );
-                                let _ = DeleteObject(HGDIOBJ(frame_brush.0));
-                            }
+
+                        // Draw one crisp Windows 11 style outer frame + bottom rule.
+                        let frame_color = COLORREF(if is_dark { 0x0048_4848 } else { 0x00B8_B8B8 });
+                        let frame_brush = CreateSolidBrush(frame_color);
+                        if !frame_brush.0.is_null() {
+                            let frame = RECT {
+                                left: 0,
+                                top: 0,
+                                right: width,
+                                bottom: height,
+                            };
+                            let _ = windows::Win32::Graphics::Gdi::FrameRect(
+                                hdc,
+                                &frame,
+                                frame_brush,
+                            );
+                            let _ = DeleteObject(HGDIOBJ(frame_brush.0));
+                        }
+                        let bottom_accent = COLORREF(if focused {
+                            if is_dark { 0x00E6_9B4D } else { 0x00AB_5C0B }
+                        } else if is_dark {
+                            0x006E_6E6E
+                        } else {
+                            0x0076_7676
+                        });
+                        let bottom_thickness =
+                            if focused && (height - (top + client.bottom)) > 2 { 2 } else { 1 };
+                        let bottom_rule = RECT {
+                            left: 0,
+                            top: (height - bottom_thickness).max(0),
+                            right: width,
+                            bottom: height,
+                        };
+                        let accent_brush = CreateSolidBrush(bottom_accent);
+                        if !accent_brush.0.is_null() && bottom_rule.bottom > bottom_rule.top {
+                            FillRect(hdc, &bottom_rule, accent_brush);
+                            let _ = DeleteObject(HGDIOBJ(accent_brush.0));
                         }
                         let _ = ReleaseDC(Some(hwnd), hdc);
                     }
@@ -20155,14 +20609,10 @@ unsafe extern "system" fn data_grid_window_proc(
 
         const WM_ERASEBKGND: u32 = 0x0014;
         if msg == WM_ERASEBKGND {
-            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
-            if !prop.0.is_null() {
-                let hdc = HDC(wparam.0 as *mut _);
-                let mut rect = RECT::default();
-                let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect);
-                let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, &rect, HBRUSH(prop.0));
-                return LRESULT(1);
-            }
+            // `DataGrid` paints its full dirty region into an off-screen backbuffer
+            // inside `WM_PAINT`; suppressing `DefWindowProcW` erase eliminates
+            // white flash and mid-paint tearing between cells.
+            return LRESULT(1);
         }
 
         if msg == WM_GETOBJECT {
@@ -20274,12 +20724,23 @@ unsafe extern "system" fn data_grid_window_proc(
         }
 
         if msg == WM_PAINT {
-            let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
-            let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
-
+            paint_double_buffered(hwnd, |hdc, rc_paint| {
+            let is_dark_mode = !GetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE")).0.is_null();
+            let theme_bg = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"));
             let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
-                let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, &ps.rcPaint, HBRUSH(prop.0));
+                let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, rc_paint, HBRUSH(prop.0));
+            } else {
+                let fallback_bg = theme_bg.unwrap_or(if is_dark_mode {
+                    COLORREF(0x001E_1E1E)
+                } else {
+                    COLORREF(0x00FF_FFFF)
+                });
+                let bg_brush = CreateSolidBrush(fallback_bg);
+                if !bg_brush.0.is_null() {
+                    let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, rc_paint, bg_brush);
+                    let _ = DeleteObject(HGDIOBJ(bg_brush.0));
+                }
             }
 
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -20304,14 +20765,14 @@ unsafe extern "system" fn data_grid_window_proc(
                 let max_rows = model.row_count();
                 let max_cols = model.col_count();
 
-                let view_height = (ps.rcPaint.bottom - ps.rcPaint.top).max(0);
-                let view_width = (ps.rcPaint.right - ps.rcPaint.left).max(0);
+                let paint_bottom = rc_paint.bottom.max(0);
+                let paint_right = rc_paint.right.max(0);
                 let r_start = row_tops
                     .partition_point(|top| *top <= scroll_y)
                     .saturating_sub(1)
                     .min(max_rows);
                 let r_end = row_tops
-                    .partition_point(|top| *top < scroll_y + view_height)
+                    .partition_point(|top| *top < scroll_y + paint_bottom)
                     .min(max_rows)
                     .max(r_start);
                 let c_start = col_tops
@@ -20319,7 +20780,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     .saturating_sub(1)
                     .min(max_cols);
                 let c_end = col_tops
-                    .partition_point(|left| *left < scroll_x + view_width)
+                    .partition_point(|left| *left < scroll_x + paint_right)
                     .min(max_cols)
                     .max(c_start);
 
@@ -20350,8 +20811,6 @@ unsafe extern "system" fn data_grid_window_proc(
                     }
                 };
 
-                let is_dark_mode = !GetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE")).0.is_null();
-                let theme_bg = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"));
                 let theme_fg = read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"));
                 let theme_surface = read_color_prop(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
                 let theme_border = read_color_prop(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
@@ -20484,9 +20943,10 @@ unsafe extern "system" fn data_grid_window_proc(
                         }
                     }
 
+                    let text_len = text_w.len().saturating_sub(1);
                     windows::Win32::Graphics::Gdi::DrawTextW(
                         hdc,
-                        &mut text_w,
+                        &mut text_w[..text_len],
                         &mut rect as *mut _,
                         windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(dt_flags),
                     );
@@ -20566,8 +21026,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     );
                 }
             }
-
-            let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
+            });
             return LRESULT(0);
         }
 
@@ -29485,12 +29944,24 @@ mod tests {
             );
 
             // Ground truth: the label strip paints the theme background, not
-            // a light system fill. Sample right of the text.
-            let _ = InvalidateRect(Some(window_hwnd), None, true);
-            let _ = UpdateWindow(window_hwnd);
-            let hdc = GetDC(Some(window_hwnd));
-            let strip = GetPixel(hdc, 280, 24);
-            let _ = ReleaseDC(Some(window_hwnd), hdc);
+            // a light system fill. Sample the child static right of its text
+            // directly so `WS_CLIPCHILDREN` on the parent never hides it.
+            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                Some(window_hwnd),
+                None,
+                None,
+                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                    | windows::Win32::Graphics::Gdi::RDW_ERASE
+                    | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN
+                    | windows::Win32::Graphics::Gdi::RDW_UPDATENOW,
+            );
+            let mut status_client = RECT::default();
+            let _ = GetClientRect(status_hwnd, &mut status_client);
+            let sample_x = (status_client.right - 20).max(1);
+            let sample_y = (status_client.bottom / 2).max(1);
+            let hdc = GetDC(Some(status_hwnd));
+            let strip = GetPixel(hdc, sample_x, sample_y);
+            let _ = ReleaseDC(Some(status_hwnd), hdc);
             assert_eq!(
                 strip,
                 colorref(dark.colors.background),
@@ -31703,6 +32174,853 @@ mod tests {
         );
 
         ui.remove(list).ok();
+        ui.remove(window).ok();
+    }
+
+    /// Parents and containers must carry `WS_CLIPCHILDREN` so `WM_ERASEBKGND`
+    /// never overpaints child controls, and containers/`SplitPane`/`Tabs`
+    /// carry `WS_CLIPSIBLINGS`.
+    #[test]
+    fn windows_and_containers_set_ws_clipchildren() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiClipChildrenSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Clip smoke"))
+            .expect("window");
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container");
+        ui.attach(window, container).expect("attach container");
+
+        let check_style = |backend: &Win32Backend, id: WidgetId, required: u32, name: &str| {
+            let hwnd = backend.widgets.get(&id).expect("hwnd").hwnd;
+            // SAFETY: live HWND created on this thread.
+            let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) as u32 };
+            assert_ne!(
+                style & required,
+                0,
+                "{name} must include style bits 0x{required:08x}, got 0x{style:08x}"
+            );
+        };
+
+        check_style(ui.backend(), window, WS_CLIPCHILDREN.0, "Window");
+        check_style(
+            ui.backend(),
+            container,
+            WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0,
+            "Container",
+        );
+
+        #[cfg(feature = "widgets-containers")]
+        {
+            let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+            let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+            ui.attach(container, split).expect("attach split");
+            ui.attach(container, tabs).expect("attach tabs");
+            check_style(
+                ui.backend(),
+                split,
+                WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0,
+                "SplitPane",
+            );
+            check_style(
+                ui.backend(),
+                tabs,
+                WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0,
+                "Tabs",
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// `Slider` without `TBS_TRANSPARENTBKGND` still uses `COLOR_WINDOW` via
+    /// `WM_CTLCOLORSTATIC` and renders visible non-background pixels under
+    /// `capture_window_rgba` (`PrintWindow(PW_RENDERFULLCONTENT)`).
+    #[cfg(feature = "widgets-range")]
+    #[test]
+    fn slider_renders_visible_pixels_under_window_capture() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSliderCaptureSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Slider widget example"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let slider = ui
+            .create(WidgetKind::Slider, Some("Value"))
+            .expect("slider");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, slider).expect("attach slider");
+        ui.set_range(slider, 0, 100).expect("range");
+        ui.set_value(slider, 35).expect("value");
+        ui.set_container_padding(container, 16).expect("padding");
+        ui.set_flex_grow(container, 1.0).expect("flex");
+        ui.set_size(window, 400, 160).expect("size");
+        ui.show(window).expect("show");
+
+        let (width, height, rgba) = ui
+            .backend()
+            .capture_window_rgba(window, false)
+            .expect("capture client rgba");
+        assert!(width >= 300 && height >= 100);
+        let non_white_pixels = rgba
+            .chunks_exact(4)
+            .filter(|px| px[0] < 245 || px[1] < 245 || px[2] < 245)
+            .count();
+        assert!(
+            non_white_pixels >= 100,
+            "captured slider client area must contain visible track/thumb pixels, found {non_white_pixels}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Top controls (`Label` + `TextInput`) must stay visibly painted after
+    /// `show()` + `reflow_from()` without needing an external `RedrawWindow`.
+    #[cfg(feature = "widgets-text")]
+    #[test]
+    fn show_paints_top_form_controls_cleanly() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiFormPaintSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Form Validation Errors"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.set_container_padding(container, 12).expect("padding");
+        ui.set_container_gap(container, 4).expect("gap");
+
+        let banner = ui
+            .create(
+                WidgetKind::Label,
+                Some("[!] Error: Please correct 2 highlighted issues."),
+            )
+            .expect("banner");
+        let name_lbl = ui
+            .create(WidgetKind::Label, Some("User Name: *"))
+            .expect("name label");
+        let name_input = ui
+            .create(WidgetKind::TextInput, Some("usr"))
+            .expect("name input");
+
+        ui.attach(container, banner).expect("attach banner");
+        ui.attach(container, name_lbl).expect("attach name lbl");
+        ui.attach(container, name_input).expect("attach name input");
+        ui.attach(window, container).expect("attach container");
+        ui.set_layout_root(window).expect("layout root");
+        ui.set_size(window, 480, 320).expect("window size");
+        ui.show(window).expect("show");
+
+        let (width, height, rgba) = ui
+            .backend()
+            .capture_window_rgba(window, false)
+            .expect("capture client");
+        assert!(width >= 400 && height >= 200);
+        // Inspect only the top banner + name band (rows 8..45): prior to the
+        // WS_CLIPCHILDREN + show RedrawWindow fix this band painted solid white.
+        let top_non_white = rgba
+            .chunks_exact(width as usize * 4)
+            .skip(8)
+            .take(45)
+            .flat_map(|row| row.chunks_exact(4))
+            .filter(|px| px[0] < 245 || px[1] < 245 || px[2] < 245)
+            .count();
+        assert!(
+            top_non_white >= 50,
+            "top label/banner band must contain painted ink pixels after show(), found {top_non_white}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Programmatic `set_value` on a `SpinBox` and `set_text` on `TextInput`
+    /// must not emit spurious `ValueChanged`/`TextChanged` events back into the
+    /// Win32 message queue (matching the silent setter contract).
+    #[cfg(all(feature = "widgets-range", feature = "widgets-text"))]
+    #[test]
+    fn programmatic_spin_box_and_text_setters_stay_silent() {
+        let _guard = native_test_guard();
+        const WM_COMMAND: u32 = 0x0111;
+        const EN_CHANGE: u16 = 0x0300;
+
+        let backend = Win32Backend::new("NativeGuiSilentEditSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Silent setters"))
+            .expect("window");
+        let spin = ui.create(WidgetKind::SpinBox, None).expect("spin");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("initial"))
+            .expect("input");
+        ui.attach(window, spin).expect("attach spin");
+        ui.attach(window, input).expect("attach input");
+        ui.set_range(spin, 1, 32).expect("range");
+        ui.set_value(spin, 16).expect("programmatic spin value");
+        ui.set_text(input, "programmatic").expect("programmatic text");
+        ui.show(window).expect("show");
+
+        let mut echoed_events = Vec::new();
+        for _ in 0..128 {
+            if let Some(event) = ui.poll_event().expect("poll") {
+                if matches!(
+                    event,
+                    UiEvent::ValueChanged { .. } | UiEvent::TextChanged { .. }
+                ) {
+                    echoed_events.push(event);
+                }
+            }
+        }
+        assert!(
+            echoed_events.is_empty(),
+            "programmatic set_value/set_text must not echo change events: {echoed_events:?}"
+        );
+
+        // User-driven EN_CHANGE still surfaces normally.
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let spin_hwnd = ui.backend().widgets.get(&spin).expect("spin").hwnd;
+        let updated_w = to_wide("24");
+        // SAFETY: live HWNDs owned on this UI thread; buffer outlives SetWindowTextW.
+        unsafe {
+            SetWindowTextW(spin_hwnd, PCWSTR(updated_w.as_ptr())).expect("set user text");
+            SendMessageW(
+                window_hwnd,
+                WM_COMMAND,
+                Some(WPARAM((EN_CHANGE as usize) << 16)),
+                Some(LPARAM(spin_hwnd.0 as isize)),
+            );
+        }
+        let mut saw_user_change = false;
+        for _ in 0..64 {
+            if let Some(UiEvent::ValueChanged { widget_id, value }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == spin && value == 24 {
+                    saw_user_change = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            saw_user_change,
+            "user EN_CHANGE on SpinBox must still deliver ValueChanged(24)"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn groupbox_paints_interior_forwards_ctlcolor_and_fits_children() {
+        let backend = Win32Backend::new("NativeGuiRsGroupBoxFixTest").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("GroupBox Test")).expect("window");
+        ui.set_size(window, 620, 520).expect("size");
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        ui.set_container_direction(root, ContainerDirection::Vertical).expect("dir");
+        ui.set_container_padding(root, 12).expect("pad");
+        ui.set_container_gap(root, 8).expect("gap");
+        ui.attach(window, root).expect("attach root");
+
+        let group = ui
+            .create(WidgetKind::GroupBox, Some("Diagnostic Logging"))
+            .expect("groupbox");
+        ui.set_container_padding(group, 10).expect("group pad");
+        ui.set_container_gap(group, 8).expect("group gap");
+        ui.attach(root, group).expect("attach group");
+
+        let cb = ui
+            .create(WidgetKind::Checkbox, Some("Enable diagnostic logging"))
+            .expect("checkbox");
+        let lbl = ui
+            .create(WidgetKind::Label, Some("Log verbosity:"))
+            .expect("label");
+        let combo = ui
+            .create(WidgetKind::ComboBox, Some("Error|Warning|Info|Debug"))
+            .expect("combo");
+        ui.attach(group, cb).expect("attach cb");
+        ui.attach(group, lbl).expect("attach lbl");
+        ui.attach(group, combo).expect("attach combo");
+
+        ui.set_layout_root(window).expect("root");
+        ui.show(window).expect("show");
+        ui.compute_layout_if_dirty();
+
+        let group_hwnd = ui.backend().widgets.get(&group).expect("group").hwnd;
+        let lbl_hwnd = ui.backend().widgets.get(&lbl).expect("lbl").hwnd;
+        let cb_hwnd = ui.backend().widgets.get(&cb).expect("cb").hwnd;
+        let combo_hwnd = ui.backend().widgets.get(&combo).expect("combo").hwnd;
+
+        let mut gr = RECT::default();
+        let mut cr = RECT::default();
+        // SAFETY: live HWNDs owned by this backend on the UI thread.
+        unsafe {
+            GetWindowRect(group_hwnd, &mut gr).expect("group rect");
+            GetWindowRect(combo_hwnd, &mut cr).expect("combo rect");
+        }
+        assert!(
+            cr.bottom <= gr.bottom,
+            "ComboBox bottom ({}) must fit inside GroupBox bottom ({})",
+            cr.bottom,
+            gr.bottom
+        );
+
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+        // SAFETY: live HWNDs and transient GDI DC obtained and released synchronously.
+        unsafe {
+            let hdc = GetDC(Some(group_hwnd));
+            let sys_window_brush = windows::Win32::Graphics::Gdi::GetSysColorBrush(
+                windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(5),
+            );
+            let answered = SendMessageW(
+                group_hwnd,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(lbl_hwnd.0 as isize)),
+            )
+            .0;
+            let _ = ReleaseDC(Some(group_hwnd), hdc);
+            assert_eq!(
+                answered,
+                sys_window_brush.0 as isize,
+                "GroupBox must forward WM_CTLCOLORSTATIC to parent container instead of returning gray COLOR_BTNFACE"
+            );
+
+            // Simulate user click inside GroupBox forwarding through WM_COMMAND.
+            const WM_COMMAND: u32 = 0x0111;
+            const BN_CLICKED: usize = 0;
+            SendMessageW(
+                group_hwnd,
+                WM_COMMAND,
+                Some(WPARAM(BN_CLICKED << 16)),
+                Some(LPARAM(cb_hwnd.0 as isize)),
+            );
+        }
+        let mut saw_toggle = false;
+        for _ in 0..64 {
+            if let Some(UiEvent::Toggled { widget_id, .. }) = ui.poll_event().expect("poll") {
+                if widget_id == cb {
+                    saw_toggle = true;
+                    break;
+                }
+            }
+        }
+        assert!(saw_toggle, "GroupBox must forward child WM_COMMAND events to parent");
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn demo_cube_vulkan_canvas_erases_old_frame_on_resize() {
+        let backend = Win32Backend::new("NativeGuiRsVulkanResizeTest").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Cube Resize")).expect("window");
+        ui.set_size(window, 480, 360).expect("initial size");
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        ui.set_container_padding(root, 12).expect("pad");
+        ui.attach(window, root).expect("attach root");
+
+        let canvas = ui.create(WidgetKind::VulkanCanvas, None).expect("vulkan canvas");
+        ui.set_min_size(canvas, 300, 200).expect("min size");
+        ui.set_flex_grow(canvas, 1.0).expect("flex");
+        ui.set_background_color(canvas, Color::rgb(255, 255, 255))
+            .expect("bg");
+        ui.attach(root, canvas).expect("attach canvas");
+
+        ui.set_layout_root(window).expect("root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 480.0, 360.0).expect("layout 1");
+        ui.draw_demo_cube(canvas).expect("draw demo cube");
+
+        // Grow window and relayout so canvas enlarges past previous border/cube bounds.
+        ui.set_size(window, 720, 520).expect("grow");
+        ui.compute_layout(window, 720.0, 520.0).expect("layout 2");
+
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        // SAFETY: live canvas HWND owned on the UI thread; DC is released after sampling.
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                Some(canvas_hwnd),
+                None,
+                None,
+                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                    | windows::Win32::Graphics::Gdi::RDW_ERASE
+                    | windows::Win32::Graphics::Gdi::RDW_UPDATENOW
+                    | windows::Win32::Graphics::Gdi::RDW_FRAME,
+            );
+            let mut client = RECT::default();
+            GetClientRect(canvas_hwnd, &mut client).expect("client rect");
+            let hdc = GetDC(Some(canvas_hwnd));
+            // Old border x=~455 or near previous right edge must now be clean white background.
+            let sample = windows::Win32::Graphics::Gdi::GetPixel(hdc, client.right - 20, client.bottom / 2);
+            let _ = ReleaseDC(Some(canvas_hwnd), hdc);
+            assert_eq!(sample.0, 0x00FF_FFFF, "expanded VulkanCanvas interior must erase cleanly");
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_single_line_text_input_has_single_outer_border_no_inner_double_lines() {
+        let _guard = native_test_guard();
+        #[allow(unused_imports)]
+        use windows::Win32::Graphics::Gdi::{RedrawWindow, REDRAW_WINDOW_FLAGS};
+
+        let backend = Win32Backend::new("NativeGuiTextInputBorderSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("TextInput Border"))
+            .expect("window");
+        ui.set_size(window, 320, 120).expect("window size");
+        let input = ui.create(WidgetKind::TextInput, Some("")).expect("input");
+        ui.attach(window, input).expect("attach input");
+        ui.set_position(input, 20, 20).expect("input pos");
+        ui.set_size(input, 220, 32).expect("input size");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+
+        // SAFETY: `hwnd` is a live EDIT control owned by `ui`; `RedrawWindow` and `capture_hwnd_rgba` operate synchronously before `ui.remove(window)`.
+        unsafe {
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            assert_eq!(
+                style & WS_BORDER.0,
+                0,
+                "single-line TextInput must not keep WS_BORDER so ComCtl6 EDIT does not paint inner lines"
+            );
+
+            let _ = RedrawWindow(
+                Some(hwnd),
+                None,
+                None,
+                REDRAW_WINDOW_FLAGS(0x0585),
+            );
+
+            let (cw, ch, client_rgba) = capture_hwnd_rgba(hwnd, false).expect("client capture");
+            assert!(cw > 24 && ch >= 12, "unexpected EDIT client size {cw}x{ch}");
+            let sample_client = |x: u32, y: u32| -> (u8, u8, u8) {
+                let idx = ((y * cw + x) * 4) as usize;
+                (client_rgba[idx], client_rgba[idx + 1], client_rgba[idx + 2])
+            };
+            for x in 16..cw.saturating_sub(16) {
+                let top = sample_client(x, 0);
+                let bottom = sample_client(x, ch - 1);
+                assert!(
+                    top.0 > 240 && top.1 > 240 && top.2 > 240,
+                    "EDIT ClientDC top row at x={x} must be interior background, got {top:?}"
+                );
+                assert!(
+                    bottom.0 > 240 && bottom.1 > 240 && bottom.2 > 240,
+                    "EDIT ClientDC bottom row at x={x} must be interior background, got {bottom:?}"
+                );
+            }
+
+            let (ww, wh, win_rgba) = capture_hwnd_rgba(hwnd, true).expect("window capture");
+            assert!(ww >= 200 && wh >= 30, "unexpected EDIT window size {ww}x{wh}");
+            let sample_win = |x: u32, y: u32| -> (u8, u8, u8) {
+                let idx = ((y * ww + x) * 4) as usize;
+                (win_rgba[idx], win_rgba[idx + 1], win_rgba[idx + 2])
+            };
+            let mid_x = ww / 2;
+            let outer_top = sample_win(mid_x, 0);
+            let inner_top = sample_win(mid_x, 1);
+            let inner_bottom = sample_win(mid_x, wh - 2);
+            let outer_bottom = sample_win(mid_x, wh - 1);
+            assert!(
+                outer_top.0 < 235 && outer_top.1 < 235,
+                "expected single top outer border pixel, got {outer_top:?}"
+            );
+            assert!(
+                inner_top.0 > 240 && inner_top.1 > 240 && inner_top.2 > 240,
+                "expected clean NC inset at y=1 (no double top line), got {inner_top:?}"
+            );
+            assert!(
+                inner_bottom.0 > 240 && inner_bottom.1 > 240 && inner_bottom.2 > 240,
+                "expected clean NC inset at y=wh-2 (no double bottom line), got {inner_bottom:?}"
+            );
+            assert!(
+                outer_bottom.0 < 200 && outer_bottom.1 < 200,
+                "expected single bottom border rule, got {outer_bottom:?}"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_dark_and_colored_push_buttons_use_rounded_custom_or_owner_draw() {
+        let _guard = native_test_guard();
+        #[allow(unused_imports)]
+        use windows::Win32::Graphics::Gdi::{RedrawWindow, REDRAW_WINDOW_FLAGS};
+
+        let backend = Win32Backend::new("NativeGuiDarkButtonSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Button Chrome"))
+            .expect("window");
+        ui.set_size(window, 300, 160).expect("window size");
+        let plain = ui.create(WidgetKind::Button, Some("Plain")).expect("plain");
+        let accent = ui.create(WidgetKind::Button, Some("Accent")).expect("accent");
+        ui.attach(window, plain).expect("attach plain");
+        ui.attach(window, accent).expect("attach accent");
+        ui.set_position(plain, 20, 20).expect("pos plain");
+        ui.set_size(plain, 100, 32).expect("size plain");
+        ui.set_position(accent, 20, 68).expect("pos accent");
+        ui.set_size(accent, 100, 32).expect("size accent");
+        let blue = Color::rgb(0x28, 0x64, 0xDC);
+        ui.set_background_color(accent, blue).expect("bg color");
+        ui.set_theme_mode(ThemeMode::Dark).expect("dark theme");
+        ui.show(window).expect("show");
+
+        let plain_hwnd = ui.backend().widgets.get(&plain).expect("plain").hwnd;
+        let accent_hwnd = ui.backend().widgets.get(&accent).expect("accent").hwnd;
+
+        // SAFETY: `plain_hwnd` and `accent_hwnd` are live child BUTTON controls owned by `ui` through synchronous inspection.
+        unsafe {
+            let plain_style = GetWindowLongW(plain_hwnd, GWL_STYLE) as u32;
+            assert_eq!(
+                plain_style & (BS_OWNERDRAW as u32),
+                0,
+                "dark theme uncolored push button keeps native BS_PUSHBUTTON style"
+            );
+            let accent_style = GetWindowLongW(accent_hwnd, GWL_STYLE) as u32;
+            assert_ne!(
+                accent_style & (BS_OWNERDRAW as u32),
+                0,
+                "colored push button uses owner-draw rounded chrome"
+            );
+
+            if dark::supported() {
+                assert!(
+                    !GetPropW(plain_hwnd, w!("NATIVE_GUI_DARK_BTN")).0.is_null(),
+                    "dark push button must opt into custom rounded chrome"
+                );
+                let _ = RedrawWindow(
+                    Some(plain_hwnd),
+                    None,
+                    None,
+                    REDRAW_WINDOW_FLAGS(0x0585),
+                );
+                let (pw, ph, rgba) = capture_hwnd_rgba(plain_hwnd, false).expect("capture plain");
+                assert!(pw >= 90 && ph >= 28, "unexpected button bounds {pw}x{ph}");
+                let top_border_idx = ((pw / 2) * 4) as usize;
+                let border_rgb = (
+                    rgba[top_border_idx],
+                    rgba[top_border_idx + 1],
+                    rgba[top_border_idx + 2],
+                );
+                assert!(
+                    border_rgb.0 < 140 && border_rgb.1 < 140 && border_rgb.2 < 140,
+                    "dark push button must not keep ComCtl6 bright-white border, got {border_rgb:?}"
+                );
+                let face_idx = ((8 * pw + 8) * 4) as usize;
+                let face_rgb = (rgba[face_idx], rgba[face_idx + 1], rgba[face_idx + 2]);
+                assert!(
+                    face_rgb.0 < 80 && face_rgb.1 < 80 && face_rgb.2 < 80,
+                    "expected dark push button fill, got {face_rgb:?}"
+                );
+            }
+
+            // Rounded accent button corner pixel (0,0) must blend into the dark parent background, not accent blue.
+            let _ = RedrawWindow(
+                Some(accent_hwnd),
+                None,
+                None,
+                REDRAW_WINDOW_FLAGS(0x0585),
+            );
+            let (aw, _ah, accent_rgba) =
+                capture_hwnd_rgba(accent_hwnd, false).expect("capture accent");
+            assert!(aw >= 90);
+            let corner_rgb = (accent_rgba[0], accent_rgba[1], accent_rgba[2]);
+            assert_ne!(
+                corner_rgb,
+                (blue.r, blue.g, blue.b),
+                "rounded owner-draw button corner must blend into ancestor background"
+            );
+        }
+
+        ui.set_theme_mode(ThemeMode::Light).expect("light theme");
+        // SAFETY: `plain_hwnd` remains alive until `ui.remove(window)` below.
+        unsafe {
+            assert!(
+                GetPropW(plain_hwnd, w!("NATIVE_GUI_DARK_BTN")).0.is_null(),
+                "switching back to light theme clears NATIVE_GUI_DARK_BTN"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_file_chooser_dialog_themes_dark_and_refreshes_icons_across_theme_modes() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiFileChooserThemeIconSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Icon Theme Smoke"))
+            .expect("window");
+        ui.set_size(window, 360, 160).expect("window size");
+
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open CSV"))
+            .expect("chooser");
+        ui.attach(window, chooser).expect("attach chooser");
+        ui.set_position(chooser, 16, 48).expect("pos chooser");
+        ui.set_size(chooser, 120, 30).expect("size chooser");
+        ui.set_icon(chooser, Some(IconRole::Open))
+            .expect("chooser icon");
+
+        let toolbar = ui
+            .create_with(WidgetKind::Toolbar, |spec| {
+                spec.toolbar_items = vec![ToolbarItem::Tool(
+                    native_gui_core::toolbar::ToolSpec::new(
+                        native_gui_core::toolbar::ToolId(1),
+                        "Save",
+                    )
+                    .with_icon(IconRole::Save),
+                )];
+            })
+            .expect("toolbar");
+        ui.attach(window, toolbar).expect("attach toolbar");
+        ui.set_position(toolbar, 16, 8).expect("pos toolbar");
+        ui.set_size(toolbar, 220, 32).expect("size toolbar");
+
+        ui.show(window).expect("show");
+
+        let chooser_hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
+        let light_btn_iml = ui
+            .backend()
+            .button_icons
+            .get(&chooser)
+            .copied()
+            .expect("light button image list");
+        let light_tb_iml = ui
+            .backend()
+            .toolbars
+            .get(&toolbar)
+            .and_then(|s| s.image_list)
+            .expect("light toolbar image list");
+
+        ui.set_theme_mode(ThemeMode::Dark).expect("dark theme");
+
+        let dark_btn_iml = ui
+            .backend()
+            .button_icons
+            .get(&chooser)
+            .copied()
+            .expect("dark button image list");
+        let dark_tb_iml = ui
+            .backend()
+            .toolbars
+            .get(&toolbar)
+            .and_then(|s| s.image_list)
+            .expect("dark toolbar image list");
+        assert_ne!(
+            light_btn_iml.0, dark_btn_iml.0,
+            "FileChooserDialog image list should rebuild on dark theme switch"
+        );
+        assert_ne!(
+            light_tb_iml.0, dark_tb_iml.0,
+            "Toolbar image list should rebuild on dark theme switch"
+        );
+
+        // SAFETY: `chooser_hwnd` is a live child BUTTON control owned by `ui` until `ui.remove(window)`.
+        unsafe {
+            if dark::supported() {
+                assert!(
+                    !GetPropW(chooser_hwnd, w!("NATIVE_GUI_DARK_BTN"))
+                        .0
+                        .is_null(),
+                    "FileChooserDialog must opt into dark rounded push button chrome"
+                );
+            }
+        }
+
+        ui.set_theme_mode(ThemeMode::Light).expect("light theme");
+        // SAFETY: `chooser_hwnd` remains alive until `ui.remove(window)` below.
+        unsafe {
+            assert!(
+                GetPropW(chooser_hwnd, w!("NATIVE_GUI_DARK_BTN")).0.is_null(),
+                "switching back to light theme clears NATIVE_GUI_DARK_BTN on FileChooserDialog"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn data_grid_double_buffered_paint_renders_all_cells_atomically() {
+        let _guard = native_test_guard();
+        #[allow(unused_imports)]
+        use windows::Win32::Graphics::Gdi::{InvalidateRect, RedrawWindow, UpdateWindow, REDRAW_WINDOW_FLAGS};
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+
+        let backend = Win32Backend::new("NativeGuiDataGridBackbufferSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid double buffer"))
+            .expect("window");
+        ui.set_size(window, 560, 260).expect("window size");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_position(grid, 10, 10).expect("pos grid");
+        ui.set_size(grid, 520, 220).expect("size grid");
+
+        let rows = vec![
+            vec!["ID".into(), "Company".into(), "Role".into(), "Status".into()],
+            vec!["1".into(), "Acme".into(), "Admin".into(), "Active".into()],
+            vec!["2".into(), "Beta".into(), "Member".into(), "Ready".into()],
+            vec!["3".into(), "Gamma".into(), "Owner".into(), "Done".into()],
+            vec!["4".into(), "Delta".into(), "Guest".into(), "Idle".into()],
+        ];
+        ui.set_data_grid_rows(grid, &rows).expect("set rows");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        // SAFETY: `hwnd` is a live custom DataGrid HWND owned by `ui` through synchronous inspection.
+        unsafe {
+            let erase_res = windows::Win32::UI::WindowsAndMessaging::SendMessageW(
+                hwnd,
+                0x0014, // WM_ERASEBKGND
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            );
+            assert_eq!(
+                erase_res,
+                LRESULT(1),
+                "WM_ERASEBKGND must defer to atomic WM_PAINT backbuffer"
+            );
+
+            let _ = RedrawWindow(Some(hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
+            let (gw, gh, rgba) = capture_hwnd_rgba(hwnd, false).expect("grid capture");
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const DataGridState;
+            assert!(!ptr.is_null());
+            let metrics = (*ptr).grid_metrics(data_grid_window_dpi(hwnd));
+
+            let has_ink = |x0: usize, y0: usize, x1: usize, y1: usize| -> bool {
+                for y in y0..y1.min(gh as usize) {
+                    for x in x0..x1.min(gw as usize) {
+                        let idx = (y * gw as usize + x) * 4;
+                        if rgba[idx] < 160 && rgba[idx + 1] < 160 && rgba[idx + 2] < 160 {
+                            return true;
+                        }
+                    }
+                }
+                false
+            };
+
+            for r in 0..rows.len() {
+                let y0 = metrics.row_tops[r].max(0) as usize;
+                let y1 = metrics.row_tops[r + 1].max(0) as usize;
+                for c in 0..rows[r].len() {
+                    let x0 = metrics.col_tops[c].max(0) as usize;
+                    let x1 = metrics.col_tops[c + 1].max(0) as usize;
+                    assert!(
+                        has_ink(x0 + 2, y0 + 2, x1.saturating_sub(2), y1.saturating_sub(2)),
+                        "missing cell text ink at row={r} col={c}"
+                    );
+                }
+            }
+
+            // Also verify partial lower-right dirty rect renders bottom-right cell cleanly.
+            let partial = RECT {
+                left: metrics.col_tops[2],
+                top: metrics.row_tops[3],
+                right: gw as i32,
+                bottom: gh as i32,
+            };
+            let _ = InvalidateRect(Some(hwnd), Some(&partial), false);
+            let _ = UpdateWindow(hwnd);
+            let (pw, ph, p_rgba) = capture_hwnd_rgba(hwnd, false).expect("partial grid capture");
+            let x0 = metrics.col_tops[3].max(0) as usize + 2;
+            let y0 = metrics.row_tops[4].max(0) as usize + 2;
+            let x1 = (metrics.col_tops[4].max(0) as usize).min(pw as usize);
+            let y1 = (metrics.row_tops[5].max(0) as usize).min(ph as usize);
+            let found_bottom_right = (y0..y1).any(|y| {
+                (x0..x1).any(|x| {
+                    let idx = (y * pw as usize + x) * 4;
+                    p_rgba[idx] < 160 && p_rgba[idx + 1] < 160 && p_rgba[idx + 2] < 160
+                })
+            });
+            assert!(
+                found_bottom_right,
+                "partial invalidation must still paint bottom-right visible cell"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_rich_text_theme_mode_switches_surface_and_default_foreground() {
+        let _guard = native_test_guard();
+        #[allow(unused_imports)]
+        use windows::Win32::Graphics::Gdi::{RedrawWindow, REDRAW_WINDOW_FLAGS};
+
+        let backend = Win32Backend::new("NativeGuiRichTextDarkSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("RichText Theme"))
+            .expect("window");
+        ui.set_size(window, 360, 180).expect("window size");
+        let rich = ui
+            .create(WidgetKind::RichText, Some("Plain and accented text"))
+            .expect("rich text");
+        ui.attach(window, rich).expect("attach rich");
+        ui.set_position(rich, 12, 12).expect("pos rich");
+        ui.set_size(rich, 320, 120).expect("size rich");
+        ui.set_rich_text_runs(
+            rich,
+            &[TextRun::new(
+                10..18,
+                native_gui_core::TextStyle::new()
+                    .bold(true)
+                    .fg_color(Color::rgb(240, 240, 240)),
+            )],
+        )
+        .expect("set runs");
+
+        ui.set_theme_mode(ThemeMode::Dark).expect("dark theme");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&rich).expect("rich").hwnd;
+        // SAFETY: `hwnd` is a live RichEdit HWND owned by `ui` through synchronous inspection.
+        unsafe {
+            let _ = RedrawWindow(Some(hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
+            let (dw, dh, dark_rgba) = capture_hwnd_rgba(hwnd, false).expect("capture dark rich");
+            assert!(dw >= 200 && dh >= 80);
+            let bg_x = dw / 2;
+            let bg_y = dh.saturating_sub(12);
+            let idx = ((bg_y * dw + bg_x) * 4) as usize;
+            let dark_bg = (dark_rgba[idx], dark_rgba[idx + 1], dark_rgba[idx + 2]);
+            assert!(
+                dark_bg.0 < 60 && dark_bg.1 < 60 && dark_bg.2 < 60,
+                "dark theme RichText surface must be dark, got {dark_bg:?}"
+            );
+
+            ui.set_theme_mode(ThemeMode::Light).expect("light theme");
+            let _ = RedrawWindow(Some(hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
+            let (lw, lh, light_rgba) = capture_hwnd_rgba(hwnd, false).expect("capture light rich");
+            let l_idx = ((lh.saturating_sub(12) * lw + lw / 2) * 4) as usize;
+            let light_bg = (light_rgba[l_idx], light_rgba[l_idx + 1], light_rgba[l_idx + 2]);
+            assert!(
+                light_bg.0 > 220 && light_bg.1 > 220 && light_bg.2 > 220,
+                "light theme RichText surface must restore bright background, got {light_bg:?}"
+            );
+        }
+
         ui.remove(window).ok();
     }
 }

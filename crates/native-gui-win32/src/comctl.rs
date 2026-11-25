@@ -39,7 +39,7 @@ use std::sync::OnceLock;
 
 use windows::core::{s, w, BOOL, PCSTR, PCWSTR};
 use windows::Win32::Foundation::{HANDLE, HMODULE, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::HBITMAP;
+use windows::Win32::Graphics::Gdi::{HBITMAP, HDC};
 use windows::Win32::System::ApplicationInstallationAndServicing::{
     ActivateActCtx, CreateActCtxW, ACTCTXW,
 };
@@ -199,6 +199,7 @@ type ImageListAddFn = unsafe extern "system" fn(HIMAGELIST, HBITMAP, HBITMAP) ->
 type ImageListDestroyFn = unsafe extern "system" fn(HIMAGELIST) -> BOOL;
 type ImageListCountFn = unsafe extern "system" fn(HIMAGELIST) -> i32;
 type ImageListIconSizeFn = unsafe extern "system" fn(HIMAGELIST, *mut i32, *mut i32) -> BOOL;
+type ImageListDrawFn = unsafe extern "system" fn(HIMAGELIST, i32, HDC, i32, i32, u32) -> BOOL;
 type SetWindowSubclassFn = unsafe extern "system" fn(HWND, SUBCLASSPROC, usize, usize) -> BOOL;
 type DefSubclassProcFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
 
@@ -255,6 +256,22 @@ pub(crate) unsafe fn image_list_icon_size(list: HIMAGELIST, cx: &mut i32, cy: &m
     match comctl_fn!(F, "ImageList_GetIconSize", ImageListIconSizeFn) {
         // SAFETY: forwarded with the caller's list and two writable out-parameters.
         Some(f) => unsafe { f(list, cx, cy) }.as_bool(),
+        None => false,
+    }
+}
+
+/// `ImageList_Draw` from [`comctl32`].
+pub(crate) unsafe fn image_list_draw(
+    list: HIMAGELIST,
+    index: i32,
+    hdc: HDC,
+    x: i32,
+    y: i32,
+    flags: u32,
+) -> bool {
+    match comctl_fn!(F, "ImageList_Draw", ImageListDrawFn) {
+        // SAFETY: forwarded with the caller's image list, index, DC, and coordinates.
+        Some(f) => unsafe { f(list, index, hdc, x, y, flags) }.as_bool(),
         None => false,
     }
 }

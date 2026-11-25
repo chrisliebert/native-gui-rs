@@ -341,6 +341,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("attach reset button");
     ui.set_size(reset_button, 150, 32)
         .expect("size reset button");
+    ui.set_icon(reset_button, Some(IconRole::Refresh))
+        .expect("reset icon");
 
     let revert_button = ui
         .create(WidgetKind::Button, Some("Revert"))
@@ -349,6 +351,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("attach revert button");
     ui.set_size(revert_button, 120, 32)
         .expect("size revert button");
+    ui.set_icon(revert_button, Some(IconRole::Undo))
+        .expect("revert icon");
 
     let status = ui
         .create(WidgetKind::Label, Some(""))

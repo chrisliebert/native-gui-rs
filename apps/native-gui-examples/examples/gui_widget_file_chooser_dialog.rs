@@ -24,7 +24,7 @@ use std::time::Duration;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{Ui, UiEvent, WidgetKind};
+use native_gui::{IconRole, Ui, UiEvent, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -47,6 +47,8 @@ fn main() {
     let file_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Choose a file..."))
         .expect("file chooser should be created");
+    ui.set_icon(file_chooser, Some(IconRole::Open))
+        .expect("file chooser icon");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, file_chooser)

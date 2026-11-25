@@ -55,7 +55,7 @@ mod showcase_forms;
 use controls_lab::{Category, LabState, CATALOG};
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, LabelWrap, MenuItemId, Ui, UiEvent, WidgetId,
+    Backend, ContainerDirection, GuiResult, IconRole, LabelWrap, MenuItemId, Ui, UiEvent, WidgetId,
     WidgetKind,
 };
 
@@ -307,6 +307,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("min size reset button");
     ui.set_tooltip(reset_button, "Restore default preview values")
         .expect("tooltip reset button");
+    ui.set_icon(reset_button, Some(IconRole::Refresh))
+        .expect("reset icon");
 
     // Status + event log.
     let status = ui

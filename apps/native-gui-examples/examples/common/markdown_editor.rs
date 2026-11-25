@@ -243,16 +243,59 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
         ThemeMode::Light => Theme::light().colors,
         ThemeMode::Dark => Theme::dark().colors,
     };
+    let (table_head_bg, table_even_bg, table_odd_bg, table_pipe_fg) = match mode {
+        ThemeMode::Light => (
+            Color::rgb(220, 230, 245),
+            Color::rgb(245, 247, 251),
+            Color::rgb(234, 240, 249),
+            Color::rgb(122, 136, 156),
+        ),
+        ThemeMode::Dark => (
+            Color::rgb(46, 56, 72),
+            Color::rgb(33, 38, 46),
+            Color::rgb(41, 47, 58),
+            Color::rgb(112, 126, 148),
+        ),
+    };
     let table_ranges: Vec<std::ops::Range<usize>> = spans
         .iter()
-        .filter_map(|s| {
-            if matches!(s.role, Role::Table) {
-                Some(s.range.clone())
-            } else {
-                None
-            }
-        })
+        .filter(|s| matches!(s.role, Role::Table))
+        .map(|s| s.range.clone())
         .collect();
+    let table_head_ranges: Vec<std::ops::Range<usize>> = spans
+        .iter()
+        .filter(|s| matches!(s.role, Role::TableHead))
+        .map(|s| s.range.clone())
+        .collect();
+    let mut table_row_bands: Vec<(std::ops::Range<usize>, Color)> = Vec::new();
+    let mut row_index_in_table = 0usize;
+    let mut prev_table_end = 0usize;
+    for s in spans {
+        if matches!(s.role, Role::TableRow) {
+            if s.range.start >= prev_table_end {
+                let table_end = table_ranges
+                    .iter()
+                    .find(|r| r.start <= s.range.start && s.range.end <= r.end)
+                    .map_or(s.range.end, |r| r.end);
+                prev_table_end = table_end;
+                row_index_in_table = 0;
+            }
+            let bg = if row_index_in_table.is_multiple_of(2) {
+                table_even_bg
+            } else {
+                table_odd_bg
+            };
+            row_index_in_table += 1;
+            table_row_bands.push((s.range.clone(), bg));
+        }
+    }
+
+    let row_bg_for = |range: &std::ops::Range<usize>| -> Color {
+        table_row_bands
+            .iter()
+            .find(|(r, _)| r.start <= range.start && range.end <= r.end)
+            .map_or(table_even_bg, |(_, bg)| *bg)
+    };
 
     spans
         .iter()
@@ -293,21 +336,42 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
                     .fg_color(colors.accent)
                     .link(url),
                 Role::Rule => TextStyle::new().dimmed(true),
-                Role::Table => TextStyle::new().monospace(true),
-                Role::TableHead => TextStyle::new().bold(true).monospace(true),
+                Role::Table => TextStyle::new()
+                    .monospace(true)
+                    .fg_color(colors.text)
+                    .bg_color(table_even_bg),
+                Role::TableHead => TextStyle::new()
+                    .bold(true)
+                    .monospace(true)
+                    .fg_color(colors.text)
+                    .bg_color(table_head_bg),
+                Role::TableRow => TextStyle::new()
+                    .monospace(true)
+                    .fg_color(colors.text)
+                    .bg_color(row_bg_for(&span.range)),
                 Role::Html => TextStyle::new().monospace(true).fg_color(colors.text_muted),
                 Role::Marker | Role::ListMarker | Role::TaskMarker { .. } => {
                     let is_in_table = table_ranges
                         .iter()
                         .any(|r| r.start <= span.range.start && span.range.end <= r.end);
                     if is_in_table {
-                        TextStyle::new()
+                        let in_head = table_head_ranges
+                            .iter()
+                            .any(|r| r.start <= span.range.start && span.range.end <= r.end);
+                        let row_bg = if in_head {
+                            table_head_bg
+                        } else {
+                            row_bg_for(&span.range)
+                        };
+                        let mut marker = TextStyle::new()
                             .monospace(true)
                             .dimmed(true)
-                            .fg_color(match mode {
-                                ThemeMode::Light => Color::rgb(110, 120, 130),
-                                ThemeMode::Dark => Color::rgb(140, 150, 160),
-                            })
+                            .fg_color(table_pipe_fg)
+                            .bg_color(row_bg);
+                        if in_head {
+                            marker = marker.bold(true);
+                        }
+                        marker
                     } else {
                         TextStyle::new()
                             .dimmed(true)
@@ -1873,6 +1937,9 @@ impl<B: Backend> App<B> for MarkPad {
         let replace_one = ui.create(WidgetKind::Button, Some("Replace"))?;
         let replace_all = ui.create(WidgetKind::Button, Some("Replace All"))?;
         let find_close = ui.create(WidgetKind::Button, Some("Close"))?;
+        let _ = ui.set_icon(find_prev, Some(IconRole::NavigateBack));
+        let _ = ui.set_icon(find_next, Some(IconRole::NavigateForward));
+        let _ = ui.set_icon(find_close, Some(IconRole::Close));
         for child in [
             find_input,
             replace_input,
@@ -1898,6 +1965,8 @@ impl<B: Backend> App<B> for MarkPad {
         let _ = ui.set_placeholder_text(goto_input, "Line number");
         let goto_button = ui.create(WidgetKind::Button, Some("Go"))?;
         let goto_close = ui.create(WidgetKind::Button, Some("Close"))?;
+        let _ = ui.set_icon(goto_button, Some(IconRole::NavigateForward));
+        let _ = ui.set_icon(goto_close, Some(IconRole::Close));
         for child in [goto_label, goto_input, goto_button, goto_close] {
             ui.attach(goto_bar, child)?;
         }
@@ -2649,6 +2718,67 @@ mod tests {
             assert_eq!(
                 run.style.scale, None,
                 "table markers must not be scaled down"
+            );
+        }
+    }
+
+    #[test]
+    fn table_runs_have_header_and_alternating_row_backgrounds() {
+        let mut doc = Document::from_text("");
+        doc.insert_table(2, 2);
+        let inserted = doc.text();
+        assert!(
+            inserted.contains("| Column 1 | Column 2 |"),
+            "unexpected table header: {inserted:?}"
+        );
+        assert!(
+            inserted.contains("| -------- | -------- |"),
+            "delimiter row must pad to header width: {inserted:?}"
+        );
+
+        let text = "| Name | Role |\n| ---- | ---- |\n| Ada | Eng |\n| Bob | Ops |\n";
+        let styled_doc = Document::from_text(text);
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            let runs = spans_to_text_runs(&styled_doc.spans(), mode);
+            let top_style_for = |needle: &str| -> TextStyle {
+                let start = text.find(needle).expect("needle present");
+                let mut merged = TextStyle::new();
+                for run in runs.iter().filter(|r| r.range.contains(&start)) {
+                    if let Some(bg) = run.style.bg_color {
+                        merged.bg_color = Some(bg);
+                    }
+                    if let Some(fg) = run.style.fg_color {
+                        merged.fg_color = Some(fg);
+                    }
+                    if run.style.bold {
+                        merged.bold = true;
+                    }
+                    if run.style.monospace {
+                        merged.monospace = true;
+                    }
+                }
+                merged
+            };
+            let head_style = top_style_for("Name");
+            let head_bg = head_style.bg_color.expect("header bg_color");
+            assert!(head_style.bold && head_style.monospace);
+            let row1_bg = top_style_for("Ada").bg_color.expect("row1 bg_color");
+            let row2_bg = top_style_for("Bob").bg_color.expect("row2 bg_color");
+            assert_ne!(head_bg, row1_bg, "header and first body row must differ");
+            assert_ne!(
+                row1_bg, row2_bg,
+                "consecutive body rows must alternate backgrounds"
+            );
+
+            let pipe_start = text.find("| Ada").expect("row pipe");
+            let pipe_run = runs
+                .iter()
+                .rfind(|r| r.range.contains(&pipe_start))
+                .expect("row pipe run");
+            assert_eq!(
+                pipe_run.style.bg_color,
+                Some(row1_bg),
+                "table pipes must share their row background color"
             );
         }
     }

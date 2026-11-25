@@ -15,17 +15,21 @@
 use std::sync::OnceLock;
 
 use windows::core::{w, PCSTR, PCWSTR};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HANDLE, HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateSolidBrush, DeleteObject, DrawTextW, FillRect, GetWindowDC, OffsetRect, ReleaseDC,
-    SetBkMode, SetTextColor, DT_CENTER, DT_HIDEPREFIX, DT_SINGLELINE, DT_VCENTER, HDC, HGDIOBJ,
-    TRANSPARENT,
+    CreatePen, CreateSolidBrush, DeleteObject, DrawTextW, FillRect, GetTextExtentPoint32W,
+    GetWindowDC, OffsetRect, ReleaseDC, RoundRect, SelectObject, SetBkMode, SetTextColor,
+    DRAW_TEXT_FORMAT, DT_CENTER, DT_HIDEPREFIX, DT_SINGLELINE, DT_VCENTER, HDC, HGDIOBJ, HBRUSH,
+    PS_SOLID, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
+use windows::Win32::UI::Controls::{
+    BCM_GETIMAGELIST, BUTTON_IMAGELIST, DRAWITEMSTRUCT, NMCUSTOMDRAW, NMHDR,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClientRect, GetMenuBarInfo, GetMenuItemInfoW, GetPropW, GetWindowRect, SendMessageW, HMENU,
-    MENUBARINFO, MENUITEMINFOW, MIIM_STRING, OBJID_MENU,
+    GetClientRect, GetMenuBarInfo, GetMenuItemInfoW, GetPropW, GetWindowLongW, GetWindowRect,
+    GetWindowTextLengthW, GetWindowTextW, RemovePropW, SendMessageW, SetPropW, BS_DEFPUSHBUTTON,
+    BS_TYPEMASK, GWL_STYLE, HMENU, MENUBARINFO, MENUITEMINFOW, MIIM_STRING, OBJID_MENU,
 };
 
 /// `WM_UAHDRAWMENU`: the window paints the menu bar background.
@@ -215,6 +219,21 @@ unsafe fn allow_dark(hwnd: HWND, dark: bool) {
     }
 }
 
+/// Enables or disables system dark-mode window styling (for scrollbars and
+/// common controls) on `hwnd`.
+///
+/// # Safety
+/// `hwnd` must be a live window or child control on the UI thread.
+pub(crate) unsafe fn allow_window_dark(hwnd: HWND, dark: bool) {
+    if !supported() {
+        return;
+    }
+    // SAFETY: forwarded to `AllowDarkModeForWindow` on a live HWND.
+    unsafe {
+        allow_dark(hwnd, dark);
+    }
+}
+
 /// Window-level switch: popup menus follow `dark` (forced, so a dark app
 /// theme on a light system still gets dark menus), and the window paints
 /// its own menu bar through [`handle_uah_message`].
@@ -239,7 +258,9 @@ pub(crate) unsafe fn apply_window(hwnd: HWND, dark: bool) {
     }
 }
 
-/// Dark or light face for a themed push button.
+/// Dark or light face for a themed push button. On dark themes, push buttons
+/// are marked for custom rounded drawing (`NM_CUSTOMDRAW`) instead of leaving
+/// ComCtl6 `DarkMode_Explorer`'s stark bright-white rectangular border.
 ///
 /// # Safety
 /// `hwnd` must be a live BUTTON control.
@@ -247,8 +268,19 @@ pub(crate) unsafe fn apply_button(hwnd: HWND, dark: bool) {
     if !supported() {
         return;
     }
-    // SAFETY: live control HWND; static theme class strings.
+    // SAFETY: live control HWND; style bits and static theme class strings.
     unsafe {
+        let button_type = (GetWindowLongW(hwnd, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
+        let is_push = button_type == 0 || button_type == BS_DEFPUSHBUTTON as u32;
+        if is_push && dark {
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_DARK_BTN"),
+                Some(HANDLE(std::ptr::dangling_mut::<core::ffi::c_void>())),
+            );
+        } else {
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_BTN"));
+        }
         allow_dark(hwnd, dark);
         set_window_theme(
             hwnd,
@@ -258,6 +290,213 @@ pub(crate) unsafe fn apply_button(hwnd: HWND, dark: bool) {
                 w!("Explorer")
             },
         );
+    }
+}
+
+/// Paints a push button with 4 px rounded corners, blending outer corners into
+/// `parent_bg_brush`, centering optional `BCM_GETIMAGELIST` art + UTF-16 label
+/// without including any trailing NUL terminator in text measurements.
+///
+/// # Safety
+/// `hwnd` must be a live button HWND and `hdc` / `parent_bg_brush` valid for
+/// the current paint cycle.
+#[allow(clippy::too_many_arguments)]
+pub(crate) unsafe fn paint_rounded_push_button(
+    hwnd: HWND,
+    hdc: HDC,
+    rect: RECT,
+    parent_bg_brush: HBRUSH,
+    face: COLORREF,
+    border: COLORREF,
+    text_color: COLORREF,
+) {
+    const WM_GETFONT: u32 = 0x0031;
+    const ILD_TRANSPARENT: u32 = 0x0001;
+    // SAFETY: `hwnd` is a live control owned on the UI thread; GDI objects are restored and deleted before return.
+    unsafe {
+        let _ = FillRect(hdc, &rect, parent_bg_brush);
+
+        let pen = CreatePen(PS_SOLID, 1, border);
+        let fill_brush = CreateSolidBrush(face);
+        let old_pen = (!pen.0.is_null()).then(|| SelectObject(hdc, HGDIOBJ(pen.0)));
+        let old_brush = (!fill_brush.0.is_null()).then(|| SelectObject(hdc, HGDIOBJ(fill_brush.0)));
+        let _ = RoundRect(hdc, rect.left, rect.top, rect.right, rect.bottom, 8, 8);
+        if let Some(prev) = old_brush {
+            let _ = SelectObject(hdc, prev);
+        }
+        if let Some(prev) = old_pen {
+            let _ = SelectObject(hdc, prev);
+        }
+        if !fill_brush.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(fill_brush.0));
+        }
+        if !pen.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(pen.0));
+        }
+
+        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+        let previous_font = if font.0 != 0 {
+            SelectObject(hdc, HGDIOBJ(font.0 as *mut core::ffi::c_void))
+        } else {
+            HGDIOBJ(std::ptr::null_mut())
+        };
+
+        let _ = SetBkMode(hdc, TRANSPARENT);
+        let _ = SetTextColor(hdc, text_color);
+
+        let char_len = GetWindowTextLengthW(hwnd).max(0) as usize;
+        let mut text_w = vec![0u16; char_len + 1];
+        let copied = if char_len > 0 {
+            GetWindowTextW(hwnd, &mut text_w).max(0) as usize
+        } else {
+            0
+        };
+        let label_len = copied.min(char_len);
+
+        let mut image_list = BUTTON_IMAGELIST::default();
+        let has_img_msg = SendMessageW(
+            hwnd,
+            BCM_GETIMAGELIST,
+            Some(WPARAM(0)),
+            Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+        );
+        let mut icon_w = 0i32;
+        let mut icon_h = 0i32;
+        let has_icon = has_img_msg.0 != 0
+            && image_list.himl.0 != 0
+            && crate::comctl::image_list_icon_size(image_list.himl, &mut icon_w, &mut icon_h)
+            && icon_w > 0
+            && icon_h > 0;
+
+        let box_w = rect.right - rect.left;
+        let box_h = rect.bottom - rect.top;
+
+        if has_icon && label_len == 0 {
+            let icon_x = rect.left + (box_w - icon_w) / 2;
+            let icon_y = rect.top + (box_h - icon_h) / 2;
+            let _ = crate::comctl::image_list_draw(
+                image_list.himl,
+                0,
+                hdc,
+                icon_x,
+                icon_y,
+                ILD_TRANSPARENT,
+            );
+        } else if has_icon {
+            let mut extent = SIZE::default();
+            let _ = GetTextExtentPoint32W(hdc, &text_w[..label_len], &mut extent);
+            let gap = 6i32;
+            let total_w = icon_w + gap + extent.cx;
+            let start_x = rect.left + ((box_w - total_w) / 2).max(6);
+            let icon_y = rect.top + (box_h - icon_h) / 2;
+            let _ = crate::comctl::image_list_draw(
+                image_list.himl,
+                0,
+                hdc,
+                start_x,
+                icon_y,
+                ILD_TRANSPARENT,
+            );
+            let mut text_rect = RECT {
+                left: start_x + icon_w + gap,
+                top: rect.top,
+                right: rect.right - 4,
+                bottom: rect.bottom,
+            };
+            let _ = DrawTextW(
+                hdc,
+                &mut text_w[..label_len],
+                &mut text_rect,
+                DRAW_TEXT_FORMAT(
+                    windows::Win32::Graphics::Gdi::DT_LEFT.0
+                        | DT_VCENTER.0
+                        | DT_SINGLELINE.0
+                        | DT_HIDEPREFIX.0,
+                ),
+            );
+        } else if label_len > 0 {
+            let mut text_rect = rect;
+            let _ = DrawTextW(
+                hdc,
+                &mut text_w[..label_len],
+                &mut text_rect,
+                DRAW_TEXT_FORMAT(DT_CENTER.0 | DT_VCENTER.0 | DT_SINGLELINE.0 | DT_HIDEPREFIX.0),
+            );
+        }
+
+        if !previous_font.0.is_null() {
+            let _ = SelectObject(hdc, previous_font);
+        }
+    }
+}
+
+/// Custom-draws dark-mode push buttons marked with `NATIVE_GUI_DARK_BTN` on
+/// `NM_CUSTOMDRAW` (`CDDS_PREPAINT`), keeping native `BS_PUSHBUTTON` styles
+/// while replacing ComCtl6 `DarkMode_Explorer`'s stark white square border with
+/// Windows 11 rounded dark chrome.
+///
+/// # Safety
+/// `header` and `lparam` must point to valid `WM_NOTIFY` / `NMCUSTOMDRAW` data.
+pub(crate) unsafe fn handle_button_custom_draw(
+    header: &NMHDR,
+    lparam: LPARAM,
+    parent_bg_brush: HBRUSH,
+) -> Option<LRESULT> {
+    const NM_CUSTOMDRAW: u32 = (-12i32) as u32;
+    const CDDS_PREPAINT: u32 = 0x0000_0001;
+    const CDRF_SKIPDEFAULT: isize = 0x04;
+    const CDIS_SELECTED: u32 = 0x0001;
+    const CDIS_DISABLED: u32 = 0x0004;
+    const CDIS_FOCUS: u32 = 0x0010;
+    const CDIS_HOT: u32 = 0x0040;
+    const WS_DISABLED_BIT: u32 = 0x0800_0000;
+
+    if header.code != NM_CUSTOMDRAW || lparam.0 == 0 {
+        return None;
+    }
+    // SAFETY: `header.hwndFrom` is a live child window; `lparam` is an `NMCUSTOMDRAW` for `NM_CUSTOMDRAW`.
+    unsafe {
+        if GetPropW(header.hwndFrom, w!("NATIVE_GUI_DARK_BTN"))
+            .0
+            .is_null()
+        {
+            return None;
+        }
+        let draw = &*(lparam.0 as *const NMCUSTOMDRAW);
+        if draw.dwDrawStage.0 != CDDS_PREPAINT {
+            return None;
+        }
+        let hwnd = header.hwndFrom;
+        let state = draw.uItemState.0;
+        let disabled = (state & CDIS_DISABLED) != 0
+            || (GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_DISABLED_BIT) != 0;
+        let pressed = !disabled && (state & CDIS_SELECTED) != 0;
+        let hot = !disabled && !pressed && (state & CDIS_HOT) != 0;
+        let focused = !disabled && (state & CDIS_FOCUS) != 0;
+
+        let face = if disabled {
+            COLORREF(0x0024_2424)
+        } else if pressed {
+            COLORREF(0x0027_2727)
+        } else if hot {
+            COLORREF(0x003D_3D3D)
+        } else {
+            COLORREF(0x0033_3333)
+        };
+        let border = if disabled {
+            COLORREF(0x0034_3434)
+        } else if focused {
+            COLORREF(0x00E6_9B4D)
+        } else {
+            COLORREF(0x004B_4B4B)
+        };
+        let fg = if disabled {
+            COLORREF(0x0080_8080)
+        } else {
+            COLORREF(0x00F0_F0F0)
+        };
+        paint_rounded_push_button(hwnd, draw.hdc, draw.rc, parent_bg_brush, face, border, fg);
+        Some(LRESULT(CDRF_SKIPDEFAULT))
     }
 }
 

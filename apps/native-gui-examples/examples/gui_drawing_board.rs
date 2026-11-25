@@ -225,6 +225,8 @@ fn build_save_as_prompt<B: Backend>(
     let buttons = ui.create(WidgetKind::Container, None)?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
+    let _ = ui.set_icon(save, Some(IconRole::Save));
+    let _ = ui.set_icon(cancel, Some(IconRole::Close));
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.set_container_direction(buttons, ContainerDirection::Horizontal)?;
     ui.attach(window, container)?;
@@ -747,6 +749,8 @@ fn native_main() {
     let opacity_label = ui
         .create(WidgetKind::Label, Some("Alpha:"))
         .expect("alpha label");
+    let _ = ui.set_size(opacity_label, 48, 30);
+    let _ = ui.set_min_size(opacity_label, 48, 30);
     let opacity_spin = ui.create(WidgetKind::SpinBox, None).expect("alpha spin");
     let _ = ui.set_range(opacity_spin, 0, 255);
     let _ = ui.set_value(opacity_spin, 255);
@@ -812,6 +816,8 @@ fn native_main() {
         .expect("file chooser");
     ui.set_size(open_chooser, 140, 30).expect("chooser size");
     ui.set_min_size(open_chooser, 140, 30).expect("chooser min");
+    ui.set_icon(open_chooser, Some(IconRole::Open))
+        .expect("open image icon");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
 
     // Scrollable document area with the canvas.
@@ -847,6 +853,7 @@ fn native_main() {
     // Portable typed fallback for dimensions and image paths; native pickers where supported.
     let extra_prompt = build_save_as_prompt(&mut ui, toolbar).expect("image operation prompt");
     let _ = ui.set_text(extra_prompt.save, "Apply");
+    let _ = ui.set_icon(extra_prompt.save, Some(IconRole::Play));
     let import_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Import image"))
         .expect("import chooser");

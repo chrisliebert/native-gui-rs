@@ -321,6 +321,7 @@ fn shell_uses_stock_icons_and_color_codes_log_rows() {
 
     for (widget, role) in [
         (controls.file_chooser, IconRole::Open),
+        (controls.reveal_btn, IconRole::Folder),
         (controls.pause_btn, IconRole::Stop),
         (controls.sev_all, IconRole::ListBulleted),
         (controls.sev_info, IconRole::Information),

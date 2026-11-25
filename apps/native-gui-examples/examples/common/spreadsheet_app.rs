@@ -108,11 +108,13 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         ui.attach(toolbar, open)?;
         ui.set_size(open, 120, 30)?;
         ui.set_min_size(open, 120, 30)?;
+        ui.set_icon(open, Some(IconRole::Open))?;
         let save = ui.create(WidgetKind::FileChooserDialog, Some("Save CSV"))?;
         ui.set_file_chooser_mode(save, native_gui::FileChooserMode::SaveFile)?;
         ui.attach(toolbar, save)?;
         ui.set_size(save, 120, 30)?;
         ui.set_min_size(save, 120, 30)?;
+        ui.set_icon(save, Some(IconRole::Save))?;
         let copy = ui.create(WidgetKind::Button, Some("Copy cells"))?;
         ui.attach(toolbar, copy)?;
         ui.set_size(copy, 120, 30)?;
@@ -712,6 +714,30 @@ mod tests {
 mod polish_tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn csv_picker_and_copy_buttons_carry_stock_icons() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SpreadsheetApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+
+        assert_eq!(
+            ui.widget(ids.open).and_then(|spec| spec.icon),
+            Some(IconRole::Open),
+            "Open CSV FileChooserDialog must attach IconRole::Open"
+        );
+        assert_eq!(
+            ui.widget(ids.save).and_then(|spec| spec.icon),
+            Some(IconRole::Save),
+            "Save CSV FileChooserDialog must attach IconRole::Save"
+        );
+        assert_eq!(
+            ui.widget(ids.copy).and_then(|spec| spec.icon),
+            Some(IconRole::Copy),
+            "Copy cells button must attach IconRole::Copy"
+        );
+    }
+
     #[test]
     fn csv_picker_events_roundtrip_and_keep_unsaved_cells() {
         let dir = std::env::temp_dir().join(format!("suite-sheet-{}", std::process::id()));
