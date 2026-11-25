@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-25T07:53:07.714330+00:00",
+  "last_updated": "2026-11-25T08:51:19.994143+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -819,7 +819,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_markdown_editor.png",
-          "size_bytes": 41647
+          "size_bytes": 42848
         },
         "macos": {
           "status": "captured",

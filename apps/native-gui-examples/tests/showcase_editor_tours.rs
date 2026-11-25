@@ -13,7 +13,8 @@ mod showcase_editors;
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
@@ -27,6 +28,32 @@ use showcase_editors::{
 };
 
 type MockUi = Ui<MockBackend>;
+
+static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
+
+struct IsolatedDataDir(PathBuf);
+
+impl IsolatedDataDir {
+    fn new(tag: &str) -> Self {
+        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "native_gui_{tag}_{}_{id}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).expect("create isolated test data dir");
+        Self(dir)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for IsolatedDataDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
 
 fn text_of(ui: &MockUi, id: WidgetId) -> String {
     ui.widget(id)
@@ -57,7 +84,8 @@ where
             step.id
         );
 
-        let mut ui = Ui::new(MockBackend::default());
+        let _data_dir = IsolatedDataDir::new("editor_tour");
+        let mut ui = Ui::new(MockBackend::default().with_data_dir(_data_dir.path()));
         let mut app = fresh(&mut ui).expect("fresh app build");
         let events = showcase::replay(&mut app, &mut ui, step, &mut dispatch)
             .unwrap_or_else(|err| panic!("{}/{}: replay failed: {err}", tour.app, step.id));
@@ -109,7 +137,8 @@ fn markpad_tour_replays_with_expected_results() {
 
 #[test]
 fn markpad_open_actions_activate_chooser_and_load_selected_file() {
-    let mut ui = Ui::new(MockBackend::default());
+    let data_dir = IsolatedDataDir::new("markpad_open_actions");
+    let mut ui = Ui::new(MockBackend::default().with_data_dir(data_dir.path()));
     let mut app = MarkPad::new();
     App::<MockBackend>::build(&mut app, &mut ui).expect("build MarkPad");
     let widgets = app.widgets.expect("MarkPad widgets");
@@ -174,11 +203,7 @@ fn markpad_open_actions_activate_chooser_and_load_selected_file() {
     assert!(app.path().is_none());
     assert!(app.text().is_empty());
 
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock should be after the epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("native_gui_markpad_open_{nanos}.md"));
+    let path = data_dir.path().join("native_gui_markpad_open.md");
     let contents = "# Opened from picker\n\nDocument contents.";
     fs::write(&path, contents).expect("write test document");
 
@@ -195,7 +220,6 @@ fn markpad_open_actions_activate_chooser_and_load_selected_file() {
 
     assert_eq!(app.text(), contents);
     assert_eq!(app.path(), Some(path.as_path()));
-    fs::remove_file(path).expect("remove test document");
 }
 
 #[test]
@@ -372,11 +396,12 @@ fn sample_editor_fixtures_are_rich() {
 // MarkPad word-processor commands on the Mock backend
 // ---------------------------------------------------------------------------
 
-fn markpad_ui(text: &str) -> (MockUi, MarkPad) {
-    let mut ui = Ui::new(MockBackend::default());
+fn markpad_ui(text: &str) -> (MockUi, MarkPad, IsolatedDataDir) {
+    let data_dir = IsolatedDataDir::new("markpad_ui");
+    let mut ui = Ui::new(MockBackend::default().with_data_dir(data_dir.path()));
     let mut app = MarkPad::from_text(text);
     App::<MockBackend>::build(&mut app, &mut ui).expect("build MarkPad");
-    (ui, app)
+    (ui, app, data_dir)
 }
 
 fn send(ui: &mut MockUi, app: &mut MarkPad, event: UiEvent) {
@@ -411,11 +436,11 @@ fn editor_selection(ui: &MockUi, app: &MarkPad) -> Option<(usize, usize)> {
 }
 
 fn temp_markdown(name: &str, contents: &str) -> std::path::PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos();
-    let dir = std::env::temp_dir().join(format!("markpad_{name}_{nanos}"));
+    let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "markpad_{name}_{}_{id}",
+        std::process::id()
+    ));
     fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join(format!("{name}.md"));
     fs::write(&path, contents).expect("write document");
@@ -424,7 +449,7 @@ fn temp_markdown(name: &str, contents: &str) -> std::path::PathBuf {
 
 #[test]
 fn markpad_find_replace_and_go_to_line_drive_native_bars() {
-    let (mut ui, mut app) = markpad_ui("# Café\n\nnative one\nNATIVE two\nnative three\n");
+    let (mut ui, mut app, _data_dir) = markpad_ui("# Café\n\nnative one\nNATIVE two\nnative three\n");
     let w = app.widgets.expect("widgets");
     assert!(!ui.is_visible(w.find_bar) && !ui.is_visible(w.goto_bar));
     menu(&mut ui, &mut app, |m| m.item_find);
@@ -530,7 +555,7 @@ fn markpad_find_replace_and_go_to_line_drive_native_bars() {
 
 #[test]
 fn markpad_outline_lists_headings_and_jumps() {
-    let (mut ui, mut app) = markpad_ui("# One\n\ntext\n\n## Two\n\nmore\n\n### Three\n");
+    let (mut ui, mut app, _data_dir) = markpad_ui("# One\n\ntext\n\n## Two\n\nmore\n\n### Three\n");
     let w = app.widgets.expect("widgets");
     assert!(!ui.is_visible(w.outline));
     menu(&mut ui, &mut app, |m| m.item_outline);
@@ -568,7 +593,7 @@ fn markpad_outline_lists_headings_and_jumps() {
 
 #[test]
 fn markpad_enter_and_tab_edit_lists_through_the_widget() {
-    let (mut ui, mut app) = markpad_ui("- one");
+    let (mut ui, mut app, _data_dir) = markpad_ui("- one");
     let w = app.widgets.expect("widgets");
     send(
         &mut ui,
@@ -617,7 +642,7 @@ fn markpad_enter_and_tab_edit_lists_through_the_widget() {
 
 #[test]
 fn markpad_table_helpers_zoom_and_spell_check() {
-    let (mut ui, mut app) = markpad_ui("intro\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+    let (mut ui, mut app, _data_dir) = markpad_ui("intro\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
     let w = app.widgets.expect("widgets");
     menu(&mut ui, &mut app, |m| m.item_row_below);
     assert!(
@@ -660,7 +685,7 @@ fn markpad_table_helpers_zoom_and_spell_check() {
 
 #[test]
 fn markpad_status_bar_shows_reading_time_and_selected_words() {
-    let (mut ui, mut app) = markpad_ui(&"word ".repeat(401));
+    let (mut ui, mut app, _data_dir) = markpad_ui(&"word ".repeat(401));
     let w = app.widgets.expect("widgets");
     app.doc.set_selection(0..14);
     menu(&mut ui, &mut app, |m| m.item_bold);
@@ -683,8 +708,9 @@ static PRINTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 
 #[test]
 fn markpad_html_export_copy_print_and_pasted_images() {
+    let data_dir = IsolatedDataDir::new("markpad_export");
     let path = temp_markdown("export", "# Heading\n\nSome **bold** text.\n");
-    let mut ui = Ui::new(MockBackend::default());
+    let mut ui = Ui::new(MockBackend::default().with_data_dir(data_dir.path()));
     let mut app = MarkPad::from_file(&path).expect("open");
     App::<MockBackend>::build(&mut app, &mut ui).expect("build");
     app.external_opener = record_print;
@@ -750,7 +776,7 @@ fn markpad_html_export_copy_print_and_pasted_images() {
 #[test]
 fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
     let path = temp_markdown("watch", "# Watch\n\nbody text\n");
-    let (mut ui, mut app) = markpad_ui("");
+    let (mut ui, mut app, data_dir) = markpad_ui("");
     let w = app.widgets.expect("widgets");
     let timer = app.watch_timer.expect("watch timer");
     let tick = |ui: &mut MockUi, app: &mut MarkPad| {
@@ -885,7 +911,7 @@ fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
     assert_eq!(app.doc.selection(), 7..7);
     assert_eq!(editor_selection(&ui, &app), Some((7, 7)));
     let mut reopened = MarkPad::from_file(&path).expect("open at startup");
-    let mut reopened_ui = Ui::new(MockBackend::default());
+    let mut reopened_ui = Ui::new(MockBackend::default().with_data_dir(data_dir.path()));
     App::<MockBackend>::build(&mut reopened, &mut reopened_ui).expect("restore at startup");
     assert_eq!(reopened.doc.selection(), 7..7);
     assert_eq!(editor_selection(&reopened_ui, &reopened), Some((7, 7)));
@@ -894,7 +920,7 @@ fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
 
 #[test]
 fn markpad_native_selection_drives_commands_and_selected_word_status() {
-    let (mut ui, mut app) = markpad_ui("🦀 alpha beta gamma");
+    let (mut ui, mut app, _data_dir) = markpad_ui("🦀 alpha beta gamma");
     let w = app.widgets.unwrap();
     // Emulate a mouse selection: native positions count Unicode scalars,
     // whereas Markdown edits and undo ranges are UTF-8 bytes.
@@ -915,7 +941,7 @@ fn markpad_native_selection_drives_commands_and_selected_word_status() {
 #[test]
 fn markpad_backtab_aliases_outdent_without_leaving_a_literal_tab() {
     for key in ["Tab", "ISO_Left_Tab", "U+0009", "\t"] {
-        let (mut ui, mut app) = markpad_ui("- one\n  - two");
+        let (mut ui, mut app, _data_dir) = markpad_ui("- one\n  - two");
         let w = app.widgets.unwrap();
         send(
             &mut ui,

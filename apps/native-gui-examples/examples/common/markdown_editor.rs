@@ -2790,7 +2790,18 @@ mod tests {
         let cwd_untitled = PathBuf::from("Untitled.md");
         let _ = fs::remove_file(&cwd_untitled);
 
-        let mut ui = Ui::new(MockBackend::default());
+        let temp_dir = std::env::temp_dir().join(format!(
+            "md_editor_test_{}_{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let data_dir = temp_dir.join("app_data");
+        let _ = fs::create_dir_all(&data_dir);
+
+        let mut ui = Ui::new(MockBackend::default().with_data_dir(&data_dir));
         let mut app = MarkPad::new();
         app.build(&mut ui).expect("build");
 
@@ -2830,14 +2841,6 @@ mod tests {
         assert!(app.doc.title().starts_with("• "));
 
         // Provide a real path from the chooser
-        let temp_dir = std::env::temp_dir().join(format!(
-            "md_editor_test_{}",
-            SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let _ = fs::create_dir_all(&temp_dir);
         let save_target = temp_dir.join("saved_document.md");
 
         app.process_event(
@@ -2873,17 +2876,19 @@ mod tests {
         use native_gui::backend::mock::MockBackend;
 
         let temp_dir = std::env::temp_dir().join(format!(
-            "md_editor_test_{}",
+            "md_editor_saved_test_{}_{}",
+            std::process::id(),
             SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_nanos()
         ));
-        let _ = fs::create_dir_all(&temp_dir);
+        let data_dir = temp_dir.join("app_data");
+        let _ = fs::create_dir_all(&data_dir);
         let doc_path = temp_dir.join("existing.md");
         fs::write(&doc_path, "Initial").expect("seed");
 
-        let mut ui = Ui::new(MockBackend::default());
+        let mut ui = Ui::new(MockBackend::default().with_data_dir(&data_dir));
         let mut app = MarkPad::from_file(&doc_path).expect("open");
         app.build(&mut ui).expect("build");
 
@@ -2916,7 +2921,16 @@ mod tests {
     fn test_b1457_markdown_editor_new_and_open_guard_unsaved_changes() {
         use native_gui::backend::mock::MockBackend;
 
-        let mut ui = Ui::new(MockBackend::default());
+        let data_dir = std::env::temp_dir().join(format!(
+            "md_editor_b1457_test_{}_{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::create_dir_all(&data_dir);
+        let mut ui = Ui::new(MockBackend::default().with_data_dir(&data_dir));
         let mut app = MarkPad::default();
         app.build(&mut ui).expect("build");
 
@@ -2964,5 +2978,6 @@ mod tests {
         .expect("handle dialog confirm");
         assert_eq!(app.text(), "");
         assert!(!app.is_dirty());
+        let _ = fs::remove_dir_all(&data_dir);
     }
 }
