@@ -75,6 +75,25 @@ use native_gui::{
 };
 use std::path::PathBuf;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+fn open_in_os_unsupported(_target: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "Opening or revealing local files is not supported in the browser",
+    ))
+}
+
+fn open_in_os(target: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        open::that(target)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        open_in_os_unsupported(target)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Ids {
     url_input: WidgetId,
@@ -121,6 +140,33 @@ impl DownloadManagerApp {
         } else {
             path.clone()
         })
+    }
+
+    fn open_completed_with<B: Backend>(
+        &self,
+        ui: &mut Ui<B>,
+        reveal: bool,
+        opener: fn(&std::path::Path) -> std::io::Result<()>,
+    ) -> GuiResult<()> {
+        let Some(ids) = self.ids else {
+            return Ok(());
+        };
+        if let Some(target) = self.completed_target(reveal) {
+            if let Err(e) = opener(&target) {
+                let err_str = e.to_string();
+                let short_err = if err_str.chars().count() > 80 {
+                    let truncated: String = err_str.chars().take(79).collect();
+                    format!("{truncated}…")
+                } else {
+                    err_str.clone()
+                };
+                ui.set_text(ids.status, &format!("Open failed: {short_err}"))?;
+                let _ = ui.set_tooltip(ids.status, &err_str);
+            }
+        } else {
+            ui.set_text(ids.status, "Select an existing completed download first")?;
+        }
+        Ok(())
     }
 
     /// Starts one run for `url` and flips the buttons into the busy state.
@@ -340,22 +386,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
                 });
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.open || widget_id == ids.reveal => {
-                if let Some(target) = self.completed_target(widget_id == ids.reveal) {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if let Err(e) = open::that(target) {
-                        let err_str = e.to_string();
-                        let short_err = if err_str.chars().count() > 80 {
-                            let truncated: String = err_str.chars().take(79).collect();
-                            format!("{truncated}…")
-                        } else {
-                            err_str.clone()
-                        };
-                        ui.set_text(ids.status, &format!("Open failed: {short_err}"))?;
-                        let _ = ui.set_tooltip(ids.status, &err_str);
-                    }
-                } else {
-                    ui.set_text(ids.status, "Select an existing completed download first")?;
-                }
+                self.open_completed_with(ui, widget_id == ids.reveal, open_in_os)?;
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.start => {
                 let url = ui
@@ -584,5 +615,55 @@ mod polish_tests {
 
         App::<MockBackend>::finish(&mut app);
         std::env::remove_var("NATIVE_GUI_SCREENSHOT_MODE");
+    }
+
+    #[test]
+    fn open_completed_reports_missing_selection_and_unsupported_error() {
+        let err = open_in_os_unsupported(std::path::Path::new("payload.bin"))
+            .expect_err("browser open must return Unsupported");
+        assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
+
+        let root = std::env::temp_dir().join(format!("dm-open-b1717-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("payload.bin");
+        std::fs::write(&file, b"ok").unwrap();
+
+        let mut ui = Ui::new(MockBackend::default());
+        let status = ui.create(WidgetKind::Label, Some("idle")).unwrap();
+        let mut app = DownloadManagerApp::new();
+        app.ids = Some(Ids {
+            url_input: status,
+            start: status,
+            cancel: status,
+            retry: status,
+            paste: status,
+            open: status,
+            reveal: status,
+            progress: status,
+            status,
+            completed: status,
+        });
+
+        app.open_completed_with(&mut ui, false, open_in_os_unsupported)
+            .unwrap();
+        assert_eq!(
+            ui.widget(status).unwrap().text.as_deref(),
+            Some("Select an existing completed download first")
+        );
+
+        app.selected_file = Some(file);
+        app.open_completed_with(&mut ui, false, open_in_os_unsupported)
+            .unwrap();
+        let text = ui.widget(status).unwrap().text.as_deref().unwrap();
+        assert!(
+            text.starts_with("Open failed:") && text.contains("not supported in the browser"),
+            "unexpected download open error status: {text}"
+        );
+        assert_eq!(
+            ui.widget(status).unwrap().tooltip.as_deref(),
+            Some("Opening or revealing local files is not supported in the browser")
+        );
+
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

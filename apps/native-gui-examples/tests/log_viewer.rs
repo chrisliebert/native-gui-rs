@@ -664,14 +664,15 @@ fn short_pages_and_navigation_boundaries_do_not_overlap_or_disappear() {
 #[test]
 fn sparse_four_gib_file_reads_only_its_tail_window() {
     let fixture = Fixture::new();
-    let mut file = fs::File::create(fixture.log()).unwrap();
     let tail = 4 * 1024 * 1024 * 1024u64;
-    file.seek(SeekFrom::Start(tail)).unwrap();
-    file.write_all(b"\n").unwrap();
-    for index in 0..RING_ENTRIES {
-        writeln!(file, "INFO sparse {index:06}").unwrap();
+    {
+        let mut file = fs::File::create(fixture.log()).unwrap();
+        file.seek(SeekFrom::Start(tail)).unwrap();
+        file.write_all(b"\n").unwrap();
+        for index in 0..RING_ENTRIES {
+            writeln!(file, "INFO sparse {index:06}").unwrap();
+        }
     }
-    drop(file);
     let mut source = TailSource::open(fixture.log()).unwrap();
     let mut model = Model::new(1);
     let mut sequence = 0;
@@ -906,15 +907,16 @@ fn log_with_embedded_nul_and_c0_controls_sanitized_without_exit() {
 #[test]
 fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
     let fixture = Fixture::new();
-    let mut file = fs::File::create(fixture.log()).unwrap();
-    let sparse_offset = 4 * 1024 * 1024 * 1024u64; // 4 GiB
-    file.seek(SeekFrom::Start(sparse_offset)).unwrap();
-    file.write_all(b"\n").unwrap();
-    for index in 0..1000 {
-        writeln!(file, "INFO sparse gigabyte log entry {index:06}").unwrap();
+    {
+        let mut file = fs::File::create(fixture.log()).unwrap();
+        let sparse_offset = 4 * 1024 * 1024 * 1024u64; // 4 GiB
+        file.seek(SeekFrom::Start(sparse_offset)).unwrap();
+        file.write_all(b"\n").unwrap();
+        for index in 0..1000 {
+            writeln!(file, "INFO sparse gigabyte log entry {index:06}").unwrap();
+        }
+        file.sync_all().unwrap();
     }
-    file.sync_all().unwrap();
-    drop(file);
 
     let mut ui = Ui::new(MockBackend::default());
     let mut app = log_viewer::shell::LogViewerApp::with_file(Some(fixture.log()));
@@ -991,10 +993,11 @@ fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
     });
 
     // 5. Asynchronous live-tail follow mode: append new lines to the 4 GiB file
-    let mut append_file = OpenOptions::new().append(true).open(fixture.log()).unwrap();
-    writeln!(append_file, "WARN live appended entry 001000").unwrap();
-    append_file.sync_all().unwrap();
-    drop(append_file);
+    {
+        let mut append_file = OpenOptions::new().append(true).open(fixture.log()).unwrap();
+        writeln!(append_file, "WARN live appended entry 001000").unwrap();
+        append_file.sync_all().unwrap();
+    }
 
     wait_until(|| {
         app.poll_incoming(&mut ui).unwrap();

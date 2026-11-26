@@ -392,15 +392,16 @@ fn observable_external_changes_require_rescan_and_apply_always_fails_closed() {
     .unwrap();
     plan.recheck_advisory().unwrap();
     fs::remove_file(&source).unwrap();
-    let mut replacement = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&source)
-        .unwrap();
-    replacement
-        .write_all(b"replacement has different length")
-        .unwrap();
-    drop(replacement);
+    {
+        let mut replacement = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&source)
+            .unwrap();
+        replacement
+            .write_all(b"replacement has different length")
+            .unwrap();
+    }
     assert!(plan
         .recheck_advisory()
         .unwrap_err()
@@ -495,18 +496,23 @@ fn equal_metadata_replacement_is_not_identity_evidence_and_still_cannot_apply() 
     )
     .unwrap();
     let modified = plan.snapshot.entries[0].modified;
-    let original_handle = fs::File::open(&path).unwrap(); // prevent immediate inode reuse
+    // Keep the handle open across remove + replacement to prevent immediate
+    // inode reuse, then drop it before reading back on desktop OSes
+    // (`std::fs::File` does not implement `Drop` on wasm32).
+    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
+    let original_handle = fs::File::open(&path).unwrap();
     fs::remove_file(&path).unwrap();
-    let mut replacement = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&path)
-        .unwrap();
-    replacement.write_all(b"replaced").unwrap();
-    replacement
-        .set_times(std::fs::FileTimes::new().set_modified(modified))
-        .unwrap();
-    drop(replacement);
+    {
+        let mut replacement = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        replacement.write_all(b"replaced").unwrap();
+        replacement
+            .set_times(std::fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+    }
     // Same length and mtime are insufficient proof of the original object.
     plan.recheck_advisory().unwrap();
     assert!(plan
@@ -514,6 +520,7 @@ fn equal_metadata_replacement_is_not_identity_evidence_and_still_cannot_apply() 
         .unwrap_err()
         .to_string()
         .contains("identity changed"));
+    #[cfg(not(target_arch = "wasm32"))]
     drop(original_handle);
     assert_eq!(fs::read(path).unwrap(), b"replaced");
 }

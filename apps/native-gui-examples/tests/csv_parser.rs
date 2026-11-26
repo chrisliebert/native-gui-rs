@@ -796,9 +796,10 @@ fn source_change_mid_index_never_mixes_generations() {
     let cancel = CancellationToken::new();
     let mut doc = source.into_document(comma(), &scratch).unwrap();
     doc.index_step(1, &cancel).unwrap();
-    let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
-    file.write_all(b"i,j\n").unwrap();
-    drop(file);
+    {
+        let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+        file.write_all(b"i,j\n").unwrap();
+    }
     assert!(matches!(
         doc.index_step(1, &cancel),
         Err(ParseError::Storage(StorageError::SourceChanged))

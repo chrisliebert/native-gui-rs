@@ -1062,9 +1062,13 @@ pub fn run_download(
         }
     };
 
+    // Close the `.part` handle before renaming or removing it on desktop OSes;
+    // `std::fs::File` does not implement `Drop` on wasm32.
+    #[cfg(not(target_arch = "wasm32"))]
+    drop(file);
+
     match end {
         LoopEnd::Completed => {
-            drop(file);
             if let Err(error) = fs::rename(&part, &destination) {
                 let message = format!("could not finalize {}: {error}", destination.display());
                 let _ = fs::remove_file(&part);
@@ -1105,7 +1109,6 @@ pub fn run_download(
             }
         }
         LoopEnd::Cancelled => {
-            drop(file);
             let _ = fs::remove_file(&part);
             post_outcome(
                 proxy,
@@ -1122,7 +1125,6 @@ pub fn run_download(
             }
         }
         LoopEnd::Transport(error) => {
-            drop(file);
             let _ = fs::remove_file(&part);
             let message = error.to_string();
             post_outcome(
@@ -1141,7 +1143,6 @@ pub fn run_download(
             }
         }
         LoopEnd::Io(error) => {
-            drop(file);
             let _ = fs::remove_file(&part);
             let message = format!("write failed: {error}");
             post_outcome(

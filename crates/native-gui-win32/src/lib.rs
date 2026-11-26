@@ -14540,7 +14540,7 @@ unsafe fn load_shell_stock_icon(
                     if let Ok((w, h, pixels)) = raster {
                         // An extraction that draws nothing is all transparent;
                         // written to a BMP it showed as a black square.
-                        let visible = pixels.chunks_exact(4).any(|px| px[3] > 0);
+                        let visible = pixels.as_chunks::<4>().0.iter().any(|px| px[3] > 0);
                         if visible && !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
                             from_file = Some(resample_rgba(w, h, &pixels, extent));
                             break;
@@ -14567,7 +14567,7 @@ unsafe fn load_shell_stock_icon(
                 let raster = icon_to_rgba_drawn(gear, extent);
                 let _ = DestroyIcon(gear);
                 if let Ok((w, h, pixels)) = raster {
-                    let visible = pixels.chunks_exact(4).any(|px| px[3] > 0);
+                    let visible = pixels.as_chunks::<4>().0.iter().any(|px| px[3] > 0);
                     if visible && !is_flat_raster(&pixels) && !is_mostly_black(&pixels) {
                         from_file = Some(resample_rgba(w, h, &pixels, extent));
                     }
@@ -14689,12 +14689,13 @@ fn resample_rgba(width: u32, height: u32, pixels: &[u8], extent: u32) -> (u32, u
 /// Whether most of an RGBA raster is opaque near-black: the broken settings
 /// icon rendition, which is not a single flat color at every size.
 fn is_mostly_black(pixels: &[u8]) -> bool {
-    let total = pixels.len() / 4;
+    let (quads, _) = pixels.as_chunks::<4>();
+    let total = quads.len();
     if total == 0 {
         return true;
     }
-    let dark = pixels
-        .chunks_exact(4)
+    let dark = quads
+        .iter()
         .filter(|px| px[3] > 200 && px[0] < 24 && px[1] < 24 && px[2] < 24)
         .count();
     dark * 10 >= total * 7
@@ -14703,11 +14704,10 @@ fn is_mostly_black(pixels: &[u8]) -> bool {
 /// Whether an RGBA raster is one opaque color everywhere (a broken icon
 /// rendition rather than artwork).
 fn is_flat_raster(pixels: &[u8]) -> bool {
-    let mut quads = pixels.chunks_exact(4);
-    let Some(first) = quads.next() else {
+    let Some((first, rest)) = pixels.as_chunks::<4>().0.split_first() else {
         return true;
     };
-    first[3] == 255 && quads.all(|quad| quad == first)
+    first[3] == 255 && rest.iter().all(|quad| quad == first)
 }
 
 /// Converts a system `HICON` into straight-alpha RGBA by letting the system
@@ -14792,7 +14792,7 @@ unsafe fn icon_to_rgba_drawn(hicon: HICON, requested: u32) -> GuiResult<(u32, u3
             }
             rgba[at + 3] = alpha as u8;
         }
-        if rgba.chunks_exact(4).all(|px| px[3] == 0) {
+        if rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 0) {
             return icon_to_rgba(hicon, requested);
         }
         Ok((edge as u32, edge as u32, rgba))
@@ -21726,6 +21726,33 @@ mod tests {
             decode_image("malicious.png\0ignored"),
             Err(GuiError::Backend(ref msg)) if msg.contains("NUL")
         ));
+    }
+
+    #[test]
+    fn raster_heuristics_preserve_empty_remainder_and_threshold_semantics_b1715() {
+        // Empty and sub-pixel trailing byte slices follow chunks_exact(4) empty semantics.
+        assert!(is_mostly_black(&[]));
+        assert!(is_mostly_black(&[0, 0, 0]));
+        assert!(is_flat_raster(&[]));
+        assert!(is_flat_raster(&[255, 255, 255]));
+
+        // Trailing < 4 remainder bytes do not count toward total or equality checks.
+        let flat_with_tail = [10, 20, 30, 255, 10, 20, 30, 255, 99, 99, 99];
+        assert!(is_flat_raster(&flat_with_tail));
+        assert!(!is_flat_raster(&[10, 20, 30, 254, 10, 20, 30, 254]));
+        assert!(!is_flat_raster(&[10, 20, 30, 255, 10, 20, 31, 255]));
+
+        // 7 of 10 opaque near-black pixels triggers is_mostly_black; 6 of 10 + remainder does not.
+        let black = [23u8, 23, 23, 201];
+        let bright = [250u8, 250, 250, 255];
+        let mut six_dark = black.repeat(6);
+        six_dark.extend_from_slice(&bright.repeat(4));
+        six_dark.extend_from_slice(&[0, 0, 0]);
+        assert!(!is_mostly_black(&six_dark));
+
+        let mut seven_dark = black.repeat(7);
+        seven_dark.extend_from_slice(&bright.repeat(3));
+        assert!(is_mostly_black(&seven_dark));
     }
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
@@ -32495,7 +32522,9 @@ mod tests {
             .expect("capture client rgba");
         assert!(width >= 300 && height >= 100);
         let non_white_pixels = rgba
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|px| px[0] < 245 || px[1] < 245 || px[2] < 245)
             .count();
         assert!(
@@ -32556,7 +32585,7 @@ mod tests {
             .chunks_exact(width as usize * 4)
             .skip(8)
             .take(45)
-            .flat_map(|row| row.chunks_exact(4))
+            .flat_map(|row| row.as_chunks::<4>().0.iter())
             .filter(|px| px[0] < 245 || px[1] < 245 || px[2] < 245)
             .count();
         assert!(

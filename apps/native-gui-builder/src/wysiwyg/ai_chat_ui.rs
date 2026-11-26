@@ -345,18 +345,33 @@ mod tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
 
+    fn event_batch(
+        ui: &mut Ui<MockBackend>,
+        assistant: &mut AssistantUi,
+        shell: &EditorShell,
+        batch: impl IntoIterator<Item = UiEvent>,
+    ) -> bool {
+        for event in batch {
+            ui.backend_mut().push_event(event);
+        }
+        let mut events = Vec::new();
+        ui.dispatch_events(|event| events.push(event)).unwrap();
+        let mut changed = false;
+        for event in &events {
+            if assistant.handle_event(ui, event, shell).unwrap() {
+                changed = true;
+            }
+        }
+        changed
+    }
+
     fn event(
         ui: &mut Ui<MockBackend>,
         assistant: &mut AssistantUi,
         shell: &EditorShell,
         event: UiEvent,
     ) -> bool {
-        ui.backend_mut().push_event(event);
-        let mut events = Vec::new();
-        ui.dispatch_events(|event| events.push(event)).unwrap();
-        events.iter().fold(false, |changed, event| {
-            assistant.handle_event(ui, event, shell).unwrap() || changed
-        })
+        event_batch(ui, assistant, shell, [event])
     }
 
     #[test]
@@ -699,5 +714,72 @@ mod tests {
         assert!(!ui.text(status).unwrap().is_empty());
         assert!(!a.session.settings.enabled);
         std::fs::remove_file(home).unwrap();
+    }
+
+    #[test]
+    fn dispatch_batch_processes_all_events_after_earlier_event_returns_true() {
+        use std::time::{Duration, Instant};
+
+        let home =
+            std::env::temp_dir().join(format!("ai-batch-events-test-{}", std::process::id()));
+        let path = ChatSettings::store_path(&home);
+        let _ = std::fs::remove_dir_all(&home);
+        let transport = Arc::new(ScriptedTransport::new(vec![Ok(
+            ScriptedTransport::text_reply(&["done"]),
+        )]));
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Editor")).unwrap();
+        let mut a = AssistantUi::with_transport(&mut ui, window, path, transport.clone()).unwrap();
+        let mut shell = EditorShell::new("Test");
+        a.open_preferences(&mut ui).unwrap();
+        let p = a.preferences.as_ref().unwrap();
+        let (enable, ok) = (p.enable, p.ok);
+        let prompt = a.prompt;
+        let send = a.send;
+
+        // Saving Preferences (ok) returns true early in the batch; subsequent
+        // prompt editing and Send events in the same Ui dispatch must still run.
+        let changed = event_batch(
+            &mut ui,
+            &mut a,
+            &shell,
+            [
+                UiEvent::Toggled {
+                    widget_id: enable,
+                    checked: true,
+                },
+                UiEvent::Clicked { widget_id: ok },
+                UiEvent::TextChanged {
+                    widget_id: prompt,
+                    text: "batch follow-up".into(),
+                },
+                UiEvent::Clicked { widget_id: send },
+            ],
+        );
+        assert!(changed);
+        assert!(a.preferences.is_none());
+        assert!(a.session.settings.enabled);
+        assert!(ui.is_visible(a.panel));
+        assert!(a.session.busy());
+        assert!(a
+            .session
+            .transcript_rows()
+            .iter()
+            .any(|row| row.contains("batch follow-up")));
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while a.session.busy() {
+            ui.dispatch_events(|_| {}).unwrap();
+            a.pump(&mut ui, &mut shell).unwrap();
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+        assert!(a
+            .session
+            .transcript_rows()
+            .iter()
+            .any(|row| row.contains("done")));
+        std::fs::remove_dir_all(home).unwrap();
     }
 }

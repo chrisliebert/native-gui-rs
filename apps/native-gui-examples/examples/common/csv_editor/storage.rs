@@ -460,7 +460,7 @@ impl ScratchFile {
         if !self.registered {
             return Ok(());
         }
-        drop(self.file.take());
+        self.file.take();
         let remove_result = match fs::remove_file(&self.path) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),

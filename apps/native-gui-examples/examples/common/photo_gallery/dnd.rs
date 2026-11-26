@@ -230,6 +230,7 @@ fn copy_one(dest: &Path, src: &Path) -> io::Result<(PathBuf, bool)> {
         {
             Ok(mut output) => {
                 if let Err(err) = io::copy(&mut input, &mut output) {
+                    #[cfg(not(target_arch = "wasm32"))]
                     drop(output);
                     let _ = fs::remove_file(&candidate);
                     return Err(err);

@@ -534,7 +534,7 @@ pub fn wait_event_bounded(
         if autoclose.expired() {
             return Ok(None);
         }
-        return ui.poll_event();
+        ui.poll_event()
     }
 
     #[cfg(not(any(
@@ -657,7 +657,7 @@ where
     {
         let _ = autoclose;
         ui.dispatch_events_with(|ui, event| handler(ui, event))?;
-        return Ok(());
+        Ok(())
     }
 
     #[cfg(not(any(
@@ -758,7 +758,7 @@ pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
     // two empty frames have run (contract section 5.1).
     #[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
     {
-        return run_web_event_loop(ui, autoclose);
+        run_web_event_loop(ui, autoclose)
     }
 
     #[cfg(not(any(
@@ -813,7 +813,9 @@ fn run_web_event_loop(mut ui: Ui<WebBackend>, autoclose: Autoclose) -> GuiResult
     use std::rc::Rc;
     use wasm_bindgen::prelude::*;
 
-    let callback: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    type RafCallback = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
+
+    let callback: RafCallback = Rc::new(RefCell::new(None));
     let schedule = Rc::clone(&callback);
     let mut empty_frames: u32 = 0;
 

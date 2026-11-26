@@ -535,9 +535,10 @@ mod tests {
             "native-gui-test-doc-{}-{id}.csv",
             std::process::id()
         ));
-        let mut file = File::create(&path).expect("create test file");
-        file.write_all(content.as_bytes()).expect("write content");
-        drop(file);
+        {
+            let mut file = File::create(&path).expect("create test file");
+            file.write_all(content.as_bytes()).expect("write content");
+        }
 
         let config = StorageConfig::new(4096, 64 * 1024, 256 * 1024, 64 * 1024 * 1024).unwrap();
         let limits = ParserLimits {

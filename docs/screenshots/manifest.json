@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-26T03:16:25.938728+00:00",
+  "last_updated": "2026-11-26T05:17:37.379615+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -115,7 +115,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_artprov.png",
-          "size_bytes": 87685
+          "size_bytes": 86950
         },
         "web": {
           "status": "captured",
@@ -183,7 +183,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_batch_renamer.png",
-          "size_bytes": 49152
+          "size_bytes": 48406
         },
         "web": {
           "status": "captured",
@@ -387,7 +387,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_dialog_confirm.png",
-          "size_bytes": 7440
+          "size_bytes": 8437
         },
         "web": {
           "status": "captured",
@@ -455,7 +455,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_drawing_board.png",
-          "size_bytes": 26365
+          "size_bytes": 26410
         },
         "web": {
           "status": "captured",
@@ -523,7 +523,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_example_browser.png",
-          "size_bytes": 150200
+          "size_bytes": 150308
         },
         "web": {
           "status": "captured",
@@ -727,7 +727,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_job_runner.png",
-          "size_bytes": 83292
+          "size_bytes": 84319
         },
         "web": {
           "status": "captured",
@@ -999,7 +999,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_photo_gallery.png",
-          "size_bytes": 112889
+          "size_bytes": 108088
         },
         "web": {
           "status": "captured",
@@ -1033,7 +1033,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_preferences.png",
-          "size_bytes": 21051
+          "size_bytes": 21734
         },
         "web": {
           "status": "captured",
@@ -1237,7 +1237,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_taborder.png",
-          "size_bytes": 37291
+          "size_bytes": 38557
         },
         "web": {
           "status": "captured",
@@ -1815,7 +1815,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 1589
+          "size_bytes": 1849
         },
         "web": {
           "status": "captured",
@@ -2427,7 +2427,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_theme.png",
-          "size_bytes": 24290
+          "size_bytes": 24727
         },
         "web": {
           "status": "captured",

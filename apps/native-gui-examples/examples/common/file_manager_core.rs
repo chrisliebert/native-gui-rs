@@ -588,6 +588,7 @@ impl Fs for RealFs {
                 if cancel() {
                     // Leave no half-copied file behind: the caller reports the
                     // cancellation, and a retry starts from a clean target.
+                    #[cfg(not(target_arch = "wasm32"))]
                     drop(target);
                     let _ = fs::remove_file(to);
                     return Ok(false);

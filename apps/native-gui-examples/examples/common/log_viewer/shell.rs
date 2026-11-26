@@ -93,6 +93,25 @@ fn severity_color(severity: Severity) -> Color {
     }
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
+fn reveal_in_os_unsupported(_path: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "Revealing files in a host file manager is not supported in the browser",
+    ))
+}
+
+fn reveal_in_os(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        open::that(path)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        reveal_in_os_unsupported(path)
+    }
+}
+
 fn severity_label(severity: Severity) -> &'static str {
     match severity {
         Severity::Info => "[INFO]",
@@ -120,6 +139,24 @@ impl LogViewerApp {
         self.path
             .as_ref()
             .map(|p| p.parent().unwrap_or(p).to_path_buf())
+    }
+
+    fn reveal_with<B: Backend>(
+        &self,
+        ui: &mut Ui<B>,
+        opener: fn(&std::path::Path) -> std::io::Result<()>,
+    ) -> GuiResult<()> {
+        let Some(c) = self.controls else {
+            return Ok(());
+        };
+        if let Some(path) = self.reveal_path() {
+            if let Err(e) = opener(&path) {
+                ui.set_text(c.status, &e.to_string())?;
+            }
+        } else {
+            ui.set_text(c.status, "Open a log file before revealing it")?;
+        }
+        Ok(())
     }
 
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {
@@ -480,14 +517,7 @@ impl<B: Backend> App<B> for LogViewerApp {
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.reveal_btn => {
-                if let Some(path) = self.reveal_path() {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if let Err(e) = open::that(path) {
-                        ui.set_text(c.status, &e.to_string())?;
-                    }
-                } else {
-                    ui.set_text(c.status, "Open a log file before revealing it")?;
-                }
+                self.reveal_with(ui, reveal_in_os)?;
                 Ok(AppFlow::Continue)
             }
 
@@ -701,6 +731,36 @@ mod polish_tests {
 
         let status = ui.widget(c.status).unwrap().text.as_deref().unwrap();
         assert!(status.contains("3 entries"));
+
+        if let Some(worker) = app.worker.take() {
+            worker.cancel();
+        }
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn reveal_reports_unsupported_error_in_status() {
+        let err = reveal_in_os_unsupported(std::path::Path::new("demo.log"))
+            .expect_err("browser reveal must return Unsupported");
+        assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
+
+        let root = std::env::temp_dir().join(format!("suite-log-reveal-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("sample.log");
+        std::fs::write(&path, "INFO ready\n").unwrap();
+
+        let mut app = LogViewerApp::with_file(Some(path.clone()));
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let c = app.controls.unwrap();
+
+        app.reveal_with(&mut ui, reveal_in_os_unsupported).unwrap();
+        let status = ui.widget(c.status).unwrap().text.as_deref().unwrap();
+        assert!(
+            status.contains("not supported in the browser"),
+            "unexpected reveal status: {status}"
+        );
 
         if let Some(worker) = app.worker.take() {
             worker.cancel();

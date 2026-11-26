@@ -2411,47 +2411,6 @@ fn data_grid_col_at_x(
     None
 }
 
-#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
-#[allow(dead_code)]
-fn grid_cell_at(
-    area: &gtk::Widget,
-    x: f64,
-    y: f64,
-    frozen_rows: usize,
-    frozen_cols: usize,
-    model: &dyn native_gui_core::widgets::DataGridModel,
-) -> Option<(usize, usize)> {
-    if x < 0.0 || y < 0.0 {
-        return None;
-    }
-    let scroller = area
-        .ancestor(gtk::ScrolledWindow::static_type())
-        .and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok());
-    let (scroll_x, scroll_y) = scroller.map_or((0.0, 0.0), |scroller| {
-        (
-            scroller.hadjustment().value(),
-            scroller.vadjustment().value(),
-        )
-    });
-    let axis = |position: f64, scroll: f64, frozen: usize, size: f64| {
-        let position = if position < scroll + frozen as f64 * size {
-            position - scroll
-        } else {
-            position
-        };
-        (position.max(0.0) / size) as usize
-    };
-    let row = axis(y, scroll_y, frozen_rows, 24.0);
-    let col = axis(
-        x,
-        scroll_x,
-        frozen_cols,
-        f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
-    );
-    (row < model.row_count() && col < model.col_count()).then_some((row, col))
-}
-
-// The uniform-width helper above is kept for the pre-existing render tests.
 // Hit-testing a live grid uses the stored per-column widths when present.
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn grid_cell_at_with_widths(
@@ -3754,6 +3713,21 @@ impl GtkBackend {
             Some(record) => (record.columns.clone(), record.groups.clone()),
             None => (Vec::new(), Vec::new()),
         }
+    }
+
+    /// Checks `self.widgets` before reporting an unsupported widget operation so
+    /// feature-disabled `Backend` stubs keep `WidgetNotFound`-before-`UnsupportedWidget`
+    /// precedence (B-1718).
+    #[cfg(any(not(feature = "widgets-data"), not(feature = "widgets-choice")))]
+    fn unsupported_widget_for(
+        &self,
+        widget_id: WidgetId,
+        operation: &'static str,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget(operation))
     }
 
     /// Registers the `SimpleAction` behind one menu row (MENU-002b/B-542):
@@ -8557,10 +8531,7 @@ impl Backend for GtkBackend {
         }
         #[cfg(not(feature = "widgets-choice"))]
         {
-            if !self.widgets.contains_key(&widget_id) {
-                return Err(GuiError::WidgetNotFound(widget_id.0));
-            }
-            Err(GuiError::UnsupportedWidget("set_combo_box_items"))
+            self.unsupported_widget_for(widget_id, "set_combo_box_items")
         }
     }
 
@@ -9318,20 +9289,11 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::TabItems)?;
 
         #[cfg(feature = "widgets-containers")]
-        let Some(notebook) = (match widget {
-            NativeWidget::Tabs(notebook) => Some(notebook.clone()),
-            _ => None,
-        }) else {
-            return Err(GuiError::UnsupportedWidget("set_tab_items"));
-        };
-        #[cfg(not(feature = "widgets-containers"))]
         {
-            let _ = (widget, items);
-            return Err(GuiError::UnsupportedWidget("set_tab_items"));
-        }
-
-        #[cfg(feature = "widgets-containers")]
-        {
+            let NativeWidget::Tabs(notebook) = widget else {
+                return Err(GuiError::UnsupportedWidget("set_tab_items"));
+            };
+            let notebook = notebook.clone();
             self.tab_items.insert(widget_id, items.to_vec());
             for index in 0..notebook.n_pages() {
                 if let Some(label) = items.get(index as usize) {
@@ -9341,6 +9303,11 @@ impl Backend for GtkBackend {
                 }
             }
             Ok(())
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = (widget, items);
+            Err(GuiError::UnsupportedWidget("set_tab_items"))
         }
     }
 
@@ -9406,8 +9373,8 @@ impl Backend for GtkBackend {
     }
 
     #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
-    fn set_selected_indices(&mut self, _widget_id: WidgetId, _indices: &[usize]) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_selected_indices"))
+    fn set_selected_indices(&mut self, widget_id: WidgetId, _indices: &[usize]) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_selected_indices")
     }
 
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
@@ -10375,8 +10342,8 @@ impl Backend for GtkBackend {
     }
 
     #[cfg(not(any(feature = "widgets-data", feature = "widgets-choice")))]
-    fn set_data_list_items(&mut self, _widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_list_items"))
+    fn set_data_list_items(&mut self, widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_list_items")
     }
 
     #[cfg(feature = "widgets-data")]
@@ -10436,8 +10403,8 @@ impl Backend for GtkBackend {
     }
 
     #[cfg(not(feature = "widgets-data"))]
-    fn set_list_columns(&mut self, _widget_id: WidgetId, _columns: &[ColumnSpec]) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_list_columns"))
+    fn set_list_columns(&mut self, widget_id: WidgetId, _columns: &[ColumnSpec]) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_list_columns")
     }
 
     #[cfg(feature = "widgets-data")]
@@ -10474,8 +10441,8 @@ impl Backend for GtkBackend {
     }
 
     #[cfg(not(feature = "widgets-data"))]
-    fn set_list_rows(&mut self, _widget_id: WidgetId, _rows: &[Vec<String>]) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_list_rows"))
+    fn set_list_rows(&mut self, widget_id: WidgetId, _rows: &[Vec<String>]) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_list_rows")
     }
 
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -10682,10 +10649,10 @@ impl Backend for GtkBackend {
     #[cfg(not(feature = "widgets-data"))]
     fn apply_row_delta(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _ops: &[native_gui_core::widgets::RowOp],
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("apply_row_delta"))
+        self.unsupported_widget_for(widget_id, "apply_row_delta")
     }
 
     #[cfg(feature = "widgets-data")]
@@ -10884,67 +10851,67 @@ impl Backend for GtkBackend {
     #[cfg(not(feature = "widgets-data"))]
     fn set_data_grid_rows(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _rows: std::sync::Arc<Vec<Vec<String>>>,
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+        self.unsupported_widget_for(widget_id, "set_data_grid_rows")
     }
 
     #[cfg(not(feature = "widgets-data"))]
     fn set_data_grid_model(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _model: Box<dyn native_gui_core::widgets::DataGridModel>,
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+        self.unsupported_widget_for(widget_id, "set_data_grid_model")
     }
 
     #[cfg(not(feature = "widgets-data"))]
     fn set_data_grid_row_height(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _row: usize,
         _height: i32,
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+        self.unsupported_widget_for(widget_id, "set_data_grid_row_height")
     }
 
     #[cfg(not(feature = "widgets-data"))]
     fn set_data_grid_col_width(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _col: usize,
         _width: i32,
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+        self.unsupported_widget_for(widget_id, "set_data_grid_col_width")
     }
 
     #[cfg(not(feature = "widgets-data"))]
     fn set_data_grid_frozen_panes(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _rows: usize,
         _cols: usize,
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+        self.unsupported_widget_for(widget_id, "set_data_grid_frozen_panes")
     }
 
     #[cfg(not(feature = "widgets-data"))]
     fn set_data_grid_selection(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _selection: &[(usize, usize)],
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+        self.unsupported_widget_for(widget_id, "set_data_grid_selection")
     }
 
     #[cfg(not(feature = "widgets-data"))]
     fn set_tree_items(
         &mut self,
-        _widget_id: WidgetId,
+        widget_id: WidgetId,
         _items: &[native_gui_core::TreeItem],
     ) -> GuiResult<()> {
-        Err(GuiError::UnsupportedWidget("set_tree_items"))
+        self.unsupported_widget_for(widget_id, "set_tree_items")
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
@@ -19028,6 +18995,236 @@ mod tests {
             verify_apply_row_delta_list_view_columned_incremental_updates();
         }
         verify_apply_row_delta_unsupported_widget_and_not_found();
+    }
+
+    /// B-1718: verify all feature-gated `Backend` stubs honor `WidgetNotFound` before
+    /// `UnsupportedWidget` under `--no-default-features`, single-feature slices, and `full`.
+    #[test]
+    fn gtk_backend_feature_stubs_check_widget_not_found_before_unsupported_b1718() {
+        let mut backend = backend();
+        let missing = WidgetId(9999);
+        let button_id = create(&mut backend, 914, WidgetKind::Button, Some("Button"));
+
+        let grid_model = || {
+            Box::new(native_gui_core::widgets::SimpleDataGridModel { rows: Vec::new() })
+                as Box<dyn native_gui_core::widgets::DataGridModel>
+        };
+        let empty_rows = std::sync::Arc::new(Vec::new());
+        let color_data = ColorDialogData::default();
+        let font_data = FontDialogData::new(native_gui_core::FontDescriptor::new("Sans", 12.0));
+        let scene = CanvasScene::new(100.0, 100.0);
+        let surface = CanvasSurface::from_rgba(1, 1, vec![0; 4]).expect("surface");
+
+        // Missing widget must always yield WidgetNotFound(9999), never UnsupportedWidget.
+        assert!(matches!(
+            backend.set_combo_box_items(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_tab_items(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_selected_indices(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_list_items(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_list_columns(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_list_rows(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.apply_row_delta(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_rows(missing, std::sync::Arc::clone(&empty_rows)),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_model(missing, grid_model()),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_row_height(missing, 0, 24),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_col_width(missing, 0, 120),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_frozen_panes(missing, 0, 0),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_selection(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_tree_items(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_text_completion_items(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_rich_text_runs(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_rich_text_images(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_placeholder_text(missing, "hint"),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_file_chooser_mode(missing, FileChooserMode::OpenFile),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_color_dialog_data(missing, &color_data),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_font_dialog_data(missing, &font_data),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_calendar_selected_dates(missing, &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.draw_demo_cube(missing),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_canvas_scene(missing, &scene),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+        assert!(matches!(
+            backend.set_canvas_surface(missing, &surface),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+
+        // Existing incompatible widget yields UnsupportedWidget (or UnsupportedCapability for
+        // data_grid_metrics when `widgets-data` is enabled).
+        assert!(matches!(
+            backend.set_combo_box_items(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_combo_box_items"))
+        ));
+        assert!(matches!(
+            backend.set_tab_items(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_tab_items"))
+        ));
+        assert!(matches!(
+            backend.set_selected_indices(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_selected_indices"))
+        ));
+        assert!(matches!(
+            backend.set_data_list_items(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_data_list_items"))
+        ));
+        assert!(matches!(
+            backend.set_list_columns(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_list_columns"))
+        ));
+        assert!(matches!(
+            backend.set_list_rows(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_list_rows"))
+        ));
+        assert!(matches!(
+            backend.apply_row_delta(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("apply_row_delta"))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_rows(button_id, empty_rows),
+            Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_model(button_id, grid_model()),
+            Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+        ));
+        #[cfg(feature = "widgets-data")]
+        assert!(matches!(
+            backend.set_data_grid_row_height(button_id, 0, 24),
+            Err(GuiError::UnsupportedCapability(ref cap)) if cap == "data_grid_metrics"
+        ));
+        #[cfg(not(feature = "widgets-data"))]
+        assert!(matches!(
+            backend.set_data_grid_row_height(button_id, 0, 24),
+            Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_col_width(button_id, 0, 120),
+            Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_frozen_panes(button_id, 0, 0),
+            Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+        ));
+        assert!(matches!(
+            backend.set_data_grid_selection(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+        ));
+        assert!(matches!(
+            backend.set_tree_items(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_tree_items"))
+        ));
+        assert!(matches!(
+            backend.set_text_completion_items(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_text_completion_items"))
+        ));
+        assert!(matches!(
+            backend.set_rich_text_runs(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_rich_text_runs"))
+        ));
+        assert!(matches!(
+            backend.set_rich_text_images(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_rich_text_images"))
+        ));
+        assert!(matches!(
+            backend.set_placeholder_text(button_id, "hint"),
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
+        ));
+        assert!(matches!(
+            backend.set_file_chooser_mode(button_id, FileChooserMode::OpenFile),
+            Err(GuiError::UnsupportedWidget("set_file_chooser_mode"))
+        ));
+        assert!(matches!(
+            backend.set_color_dialog_data(button_id, &color_data),
+            Err(GuiError::UnsupportedWidget("set_color_dialog_data"))
+        ));
+        assert!(matches!(
+            backend.set_font_dialog_data(button_id, &font_data),
+            Err(GuiError::UnsupportedWidget("set_font_dialog_data"))
+        ));
+        assert!(matches!(
+            backend.set_calendar_selected_dates(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("set_calendar_selected_dates"))
+        ));
+        assert!(matches!(
+            backend.draw_demo_cube(button_id),
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+        ));
+        assert!(matches!(
+            backend.set_canvas_scene(button_id, &scene),
+            Err(GuiError::UnsupportedWidget("set_canvas_scene"))
+        ));
+        assert!(matches!(
+            backend.set_canvas_surface(button_id, &surface),
+            Err(GuiError::UnsupportedWidget("set_canvas_surface"))
+        ));
     }
 
     /// B-1316: verify GTK4 `ColorDialog` widget creation and data setter contract.

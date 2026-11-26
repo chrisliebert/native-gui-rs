@@ -450,8 +450,23 @@ impl DiskStamp {
 /// Opens a file with the OS default handler (the print path's browser).
 pub type ExternalOpener = fn(&Path) -> io::Result<()>;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+fn open_with_os_unsupported(_path: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "opening files with a host application is not supported in the browser",
+    ))
+}
+
 fn open_with_os(path: &Path) -> io::Result<()> {
-    open::that_detached(path)
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        open::that_detached(path)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        open_with_os_unsupported(path)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2978,6 +2993,48 @@ mod tests {
         .expect("handle dialog confirm");
         assert_eq!(app.text(), "");
         assert!(!app.is_dirty());
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn print_reports_unsupported_external_opener_error_in_status() {
+        use native_gui::backend::mock::MockBackend;
+
+        fn fail_unsupported(path: &Path) -> io::Result<()> {
+            assert!(
+                path.is_file(),
+                "print view HTML should exist before opener runs"
+            );
+            let _ = fs::remove_file(path);
+            open_with_os_unsupported(path)
+        }
+
+        let err = open_with_os_unsupported(Path::new("print.html"))
+            .expect_err("browser opener must refuse with Unsupported");
+        assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+
+        let data_dir = std::env::temp_dir().join(format!(
+            "md_editor_b1717_test_{}_{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::create_dir_all(&data_dir);
+        let mut ui = Ui::new(MockBackend::default().with_data_dir(&data_dir));
+        let mut app = MarkPad::default();
+        app.build(&mut ui).expect("build");
+        app.external_opener = fail_unsupported;
+
+        app.print(&mut ui).expect("print handles opener failure");
+        let widgets = app.widgets.expect("widgets");
+        let status = ui.text(widgets.status_msg).expect("status text");
+        assert!(
+            status.starts_with("Print failed:") && status.contains("not supported in the browser"),
+            "unexpected print error status: {status}"
+        );
+
         let _ = fs::remove_dir_all(&data_dir);
     }
 }
