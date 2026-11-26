@@ -111,6 +111,11 @@ public struct RECT {
     public int Bottom;
 }
 
+public struct WIN32_POINT {
+    public int X;
+    public int Y;
+}
+
 public class Win32Capture {
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -118,10 +123,22 @@ public class Win32Capture {
     public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
 
     [DllImport("user32.dll")]
+    public static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool ClientToScreen(IntPtr hWnd, ref WIN32_POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetParent(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(IntPtr hWnd);
@@ -342,7 +359,10 @@ public class Win32Capture {
         if (foreThread != 0 && foreThread != appThread) {
             AttachThreadInput(foreThread, appThread, false);
         }
-        RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero, 0x0585 /* RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME */);
+        // Flush only pending dirty regions across children (RDW_ALLCHILDREN | RDW_UPDATENOW);
+        // avoid RDW_INVALIDATE | RDW_ERASE (0x0585) cross-process, which erases ListBox,
+        // DataGrid, GroupBox, and Tabs mid-render (B-1709).
+        RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero, 0x0180);
         UpdateWindow(hWnd);
     }
 
@@ -584,6 +604,135 @@ function Test-UniformBitmap {
     return $true
 }
 
+# Captures one window via PrintWindow by combining PW_RENDERFULLCONTENT (flags=2)
+# for the Windows 11 DWM frame and text `Static` labels with synchronous WM_PRINT
+# (flags=0) for the client area. On locked/unattended Windows 11 desktops DWM
+# composition can stall on ListBox rows, owner-drawn buttons (ODT_BUTTON), and
+# RichEdit lines under flags=2 alone, while full-client flags=0 can drop the
+# bottom-most text `Static` child in Z-order; restoring only non-empty text
+# `Static` rects from flags=2 yields both complete child controls and labels.
+function Capture-PrintWindowBitmap {
+    param(
+        [IntPtr]$hWnd,
+        [int]$Inset = 0,
+        [double]$Scale = 1.0
+    )
+    $nativeRect = New-Object RECT
+    if (-not [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect)) { return $null }
+    $winRect = New-Object RECT
+    if (-not [Win32Capture]::GetWindowRect($hWnd, [ref]$winRect)) { return $null }
+    $clientRect = New-Object RECT
+    $hasClient = [Win32Capture]::GetClientRect($hWnd, [ref]$clientRect)
+    $clientPt = New-Object WIN32_POINT
+    if ($hasClient) {
+        $hasClient = [Win32Capture]::ClientToScreen($hWnd, [ref]$clientPt)
+    }
+
+    $staticRects = New-Object System.Collections.Generic.List[RECT]
+    $childProc = [Win32Capture+EnumWindowsProc]{
+        param([IntPtr]$child, [IntPtr]$lParam)
+        if (-not [Win32Capture]::IsWindowVisible($child)) { return $true }
+        $cls = [Win32Capture]::GetWindowClassName($child)
+        if ($cls -eq 'Static' -and [Win32Capture]::GetWindowTextLength($child) -gt 0) {
+            $staticType = [Win32Capture]::GetWindowLong($child, -16) -band 0x1F
+            # Text alignment types: SS_LEFT(0), SS_CENTER(1), SS_RIGHT(2), SS_SIMPLE(0xB), SS_LEFTNOWORDWRAP(0xC)
+            if ($staticType -in @(0, 1, 2, 0xB, 0xC)) {
+                $cr = New-Object RECT
+                if ([Win32Capture]::GetWindowRect($child, [ref]$cr)) {
+                    $parent = [Win32Capture]::GetParent($child)
+                    if ($parent -ne [IntPtr]::Zero -and $parent -ne $hWnd) {
+                        $pr = New-Object RECT
+                        if ([Win32Capture]::GetWindowRect($parent, [ref]$pr)) {
+                            $cr.Left = [Math]::Max($cr.Left, $pr.Left)
+                            $cr.Top = [Math]::Max($cr.Top, $pr.Top)
+                            $cr.Right = [Math]::Min($cr.Right, $pr.Right)
+                            $cr.Bottom = [Math]::Min($cr.Bottom, $pr.Bottom)
+                        }
+                    }
+                    if ($Scale -ne 1.0) { $cr = [Win32Capture]::ToPhysical($cr, $Scale) }
+                    if (($cr.Right - $cr.Left) -gt 1 -and ($cr.Bottom - $cr.Top) -gt 1) {
+                        $staticRects.Add($cr)
+                    }
+                }
+            }
+        }
+        return $true
+    }
+    [Win32Capture]::EnumChildWindows($hWnd, $childProc, [IntPtr]::Zero) | Out-Null
+
+    if ($Scale -ne 1.0) {
+        $winRect = [Win32Capture]::ToPhysical($winRect, $Scale)
+        $nativeRect = [Win32Capture]::ToPhysical($nativeRect, $Scale)
+        if ($hasClient) {
+            $clientPt.X = [int][Math]::Round($clientPt.X * $Scale)
+            $clientPt.Y = [int][Math]::Round($clientPt.Y * $Scale)
+            $clientRect = [Win32Capture]::ToPhysical($clientRect, $Scale)
+        }
+    }
+    if ($Inset -gt 0 -and ($nativeRect.Right - $nativeRect.Left) -gt ($Inset * 2) -and ($nativeRect.Bottom - $nativeRect.Top) -gt ($Inset * 2)) {
+        $nativeRect.Left += $Inset
+        $nativeRect.Top += $Inset
+        $nativeRect.Right -= $Inset
+        $nativeRect.Bottom -= $Inset
+    }
+    $fullWidth = $winRect.Right - $winRect.Left
+    $fullHeight = $winRect.Bottom - $winRect.Top
+    if ($fullWidth -le 50 -or $fullHeight -le 50) { return $null }
+    $cropX = [Math]::Max(0, $nativeRect.Left - $winRect.Left)
+    $cropY = [Math]::Max(0, $nativeRect.Top - $winRect.Top)
+    $cropW = [Math]::Max(1, [Math]::Min($fullWidth - $cropX, $nativeRect.Right - $nativeRect.Left))
+    $cropH = [Math]::Max(1, [Math]::Min($fullHeight - $cropY, $nativeRect.Bottom - $nativeRect.Top))
+    if ($cropW -le 50 -or $cropH -le 50) { return $null }
+
+    $pw2Bmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
+    $pw2G = [System.Drawing.Graphics]::FromImage($pw2Bmp)
+    $hdc2 = $pw2G.GetHdc()
+    [Win32Capture]::PrintWindow($hWnd, $hdc2, 2) | Out-Null   # PW_RENDERFULLCONTENT
+    $pw2G.ReleaseHdc($hdc2)
+    $pw2G.Dispose()
+
+    $outBmp = New-Object System.Drawing.Bitmap $pw2Bmp
+    $graphics = [System.Drawing.Graphics]::FromImage($outBmp)
+
+    if ($hasClient) {
+        $cx = $clientPt.X - $winRect.Left
+        $cy = $clientPt.Y - $winRect.Top
+        $clLeft = [Math]::Max(0, $cx)
+        $clTop = [Math]::Max(0, $cy)
+        $clRight = [Math]::Min($fullWidth, $cx + ($clientRect.Right - $clientRect.Left))
+        $clBottom = [Math]::Min($fullHeight, $cy + ($clientRect.Bottom - $clientRect.Top))
+        if ($clRight -gt $clLeft -and $clBottom -gt $clTop) {
+            $clientBmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
+            $cg = [System.Drawing.Graphics]::FromImage($clientBmp)
+            $chdc = $cg.GetHdc()
+            [Win32Capture]::PrintWindow($hWnd, $chdc, 0) | Out-Null   # synchronous WM_PRINT
+            $cg.ReleaseHdc($chdc)
+            $cg.Dispose()
+            $rect = New-Object System.Drawing.Rectangle $clLeft, $clTop, ($clRight - $clLeft), ($clBottom - $clTop)
+            $graphics.DrawImage($clientBmp, $rect, $rect, [System.Drawing.GraphicsUnit]::Pixel)
+            $clientBmp.Dispose()
+
+            foreach ($sr in $staticRects) {
+                $rl = [Math]::Max($clLeft, $sr.Left - $winRect.Left)
+                $rt = [Math]::Max($clTop, $sr.Top - $winRect.Top)
+                $rr = [Math]::Min($clRight, $sr.Right - $winRect.Left)
+                $rb = [Math]::Min($clBottom, $sr.Bottom - $winRect.Top)
+                if ($rr -gt $rl -and $rb -gt $rt) {
+                    $sRect = New-Object System.Drawing.Rectangle $rl, $rt, ($rr - $rl), ($rb - $rt)
+                    $graphics.DrawImage($pw2Bmp, $sRect, $sRect, [System.Drawing.GraphicsUnit]::Pixel)
+                }
+            }
+        }
+    }
+    $graphics.Dispose()
+    $pw2Bmp.Dispose()
+
+    $cropRect = New-Object System.Drawing.Rectangle $cropX, $cropY, $cropW, $cropH
+    $bmp = $outBmp.Clone($cropRect, $outBmp.PixelFormat)
+    $outBmp.Dispose()
+    return $bmp
+}
+
 # Renders one window into its own bitmap via PrintWindow
 # (PW_RENDERFULLCONTENT) and saves it as PNG (B-577). Used for the builder
 # preview window, which may sit behind the editor window - a screen copy could
@@ -594,31 +743,10 @@ function Save-PrintWindowCapture {
         [IntPtr]$hWnd,
         [string]$Path
     )
-    # PrintWindow paints at the window's native size; measure full window rect
-    # and extended frame bounds to crop out the invisible drop shadow/resize border seam.
-    $nativeRect = New-Object RECT
-    if (-not [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect)) { return $false }
-    $winRect = New-Object RECT
-    if (-not [Win32Capture]::GetWindowRect($hWnd, [ref]$winRect)) { return $false }
-    $fullWidth = $winRect.Right - $winRect.Left
-    $fullHeight = $winRect.Bottom - $winRect.Top
-    if ($fullWidth -le 50 -or $fullHeight -le 50) { return $false }
-    $cropX = [Math]::Max(0, $nativeRect.Left - $winRect.Left)
-    $cropY = [Math]::Max(0, $nativeRect.Top - $winRect.Top)
-    $cropW = [Math]::Min($fullWidth - $cropX, $nativeRect.Right - $nativeRect.Left)
-    $cropH = [Math]::Min($fullHeight - $cropY, $nativeRect.Bottom - $nativeRect.Top)
-    if ($cropW -le 50 -or $cropH -le 50) { return $false }
-
-    $fullBmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
-    $graphics = [System.Drawing.Graphics]::FromImage($fullBmp)
-    $hdc = $graphics.GetHdc()
-    [Win32Capture]::PrintWindow($hWnd, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
-    $graphics.ReleaseHdc($hdc)
-    $graphics.Dispose()
-
-    $cropRect = New-Object System.Drawing.Rectangle $cropX, $cropY, $cropW, $cropH
-    $bmp = $fullBmp.Clone($cropRect, $fullBmp.PixelFormat)
-    $fullBmp.Dispose()
+    $prevCtx = [Win32Capture]::EnablePhysicalPixels()
+    $scale = if ($prevCtx -eq [IntPtr]::Zero) { [Win32Capture]::GetCoordinateScale($hWnd) } else { 1.0 }
+    $bmp = Capture-PrintWindowBitmap -hWnd $hWnd -Inset 0 -Scale $scale
+    if ($null -eq $bmp) { return $false }
 
     if (Test-UniformBitmap $bmp) {
         $bmp.Dispose()
@@ -920,9 +1048,12 @@ foreach ($ex in $TargetExamples) {
             $height = $extRect.Bottom - $extRect.Top
 
             if ($width -gt 50 -and $height -gt 50) {
-                # Ensure the example is top-most and all child controls are fully painted
+                # Bring the window forward and flush only genuinely pending invalid
+                # regions (RDW_ALLCHILDREN | RDW_UPDATENOW = 0x0180) without
+                # RDW_INVALIDATE | RDW_ERASE (0x0585) which wipes already-painted
+                # child surfaces right before capture (B-1709).
                 [Win32Capture]::BringToFront($hWnd)
-                [Win32Capture]::RedrawWindow($hWnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x0585) | Out-Null
+                [Win32Capture]::RedrawWindow($hWnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x0180) | Out-Null
                 [Win32Capture]::UpdateWindow($hWnd) | Out-Null
                 Start-Sleep -Milliseconds 150
                 [Win32Capture]::DwmFlush() | Out-Null
@@ -941,43 +1072,15 @@ foreach ($ex in $TargetExamples) {
 
                 if (-not $screenCopyOk) {
                     # Copying failed (locked or fully occluded screen); render
-                    # the window itself via PrintWindow (PW_RENDERFULLCONTENT).
-                    # Measure both rects in physical pixels so crop offsets
-                    # match extended frame bounds without DPI mismatch.
+                    # via shared DPI-scaled PrintWindow helper (PW_RENDERFULLCONTENT).
                     $bmp.Dispose()
-                    $nativeRect = New-Object RECT
-                    [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect) | Out-Null
-                    $winRect = New-Object RECT
-                    [Win32Capture]::GetWindowRect($hWnd, [ref]$winRect) | Out-Null
-                    if (($nativeRect.Right - $nativeRect.Left) -gt 2 -and ($nativeRect.Bottom - $nativeRect.Top) -gt 2) {
-                        $nativeRect.Left += 1
-                        $nativeRect.Top += 1
-                        $nativeRect.Right -= 1
-                        $nativeRect.Bottom -= 1
-                    }
-                    $fullWidth = [Math]::Max(1, $winRect.Right - $winRect.Left)
-                    $fullHeight = [Math]::Max(1, $winRect.Bottom - $winRect.Top)
-                    $cropX = [Math]::Max(0, $nativeRect.Left - $winRect.Left)
-                    $cropY = [Math]::Max(0, $nativeRect.Top - $winRect.Top)
-                    $cropW = [Math]::Max(1, [Math]::Min($fullWidth - $cropX, $nativeRect.Right - $nativeRect.Left))
-                    $cropH = [Math]::Max(1, [Math]::Min($fullHeight - $cropY, $nativeRect.Bottom - $nativeRect.Top))
-
-                    $fullBmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
-                    $graphics = [System.Drawing.Graphics]::FromImage($fullBmp)
-                    $hdc = $graphics.GetHdc()
-                    [Win32Capture]::PrintWindow($hWnd, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
-                    $graphics.ReleaseHdc($hdc)
-                    $graphics.Dispose()
-
-                    $cropRect = New-Object System.Drawing.Rectangle $cropX, $cropY, $cropW, $cropH
-                    $bmp = $fullBmp.Clone($cropRect, $fullBmp.PixelFormat)
-                    $fullBmp.Dispose()
+                    $bmp = Capture-PrintWindowBitmap -hWnd $hWnd -Inset 1 -Scale $scale
                 }
 
                 [Win32Capture]::ReleaseTopMost($hWnd)
 
-                if (Test-UniformBitmap $bmp) {
-                    $bmp.Dispose()
+                if ($null -eq $bmp -or (Test-UniformBitmap $bmp)) {
+                    if ($null -ne $bmp) { $bmp.Dispose() }
                     Write-Host "  [FAIL] Capture of $ex produced a blank image" -ForegroundColor Red
                     $FailCount++
                     continue

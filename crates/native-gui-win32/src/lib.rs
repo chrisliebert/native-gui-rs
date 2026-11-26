@@ -10410,6 +10410,7 @@ impl Backend for Win32Backend {
                     Some(WPARAM(index)),
                     Some(LPARAM(0)),
                 );
+                let _ = InvalidateRect(Some(tabs_hwnd), None, true);
             }
             // Keep page visibility and geometry in sync with the strip.
             self.apply_tab_selection(widget_id, index);
@@ -10465,6 +10466,7 @@ impl Backend for Win32Backend {
                     Some(LPARAM(&mut item as *mut _ as isize)),
                 );
             }
+            let _ = InvalidateRect(Some(tabs_hwnd), None, true);
         }
         #[cfg(not(feature = "widgets-containers"))]
         let _ = tabs_hwnd;
@@ -10781,6 +10783,13 @@ impl Backend for Win32Backend {
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
+            #[cfg(feature = "widgets-containers")]
+            if widget.kind == WidgetKind::GroupBox {
+                // `BS_GROUPBOX` only invalidates newly exposed strips across
+                // `SetWindowPos`, leaving stale borders or unpainted interiors
+                // without a full frame invalidation (B-1709).
+                let _ = InvalidateRect(Some(widget.hwnd), None, true);
+            }
         }
 
         if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
@@ -10990,6 +10999,13 @@ impl Backend for Win32Backend {
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
+            #[cfg(feature = "widgets-containers")]
+            if widget.kind == WidgetKind::GroupBox {
+                // `BS_GROUPBOX` only invalidates newly exposed strips across
+                // `SetWindowPos`, leaving stale borders or unpainted interiors
+                // without a full frame invalidation (B-1709).
+                let _ = InvalidateRect(Some(widget.hwnd), None, true);
+            }
         }
         // After this widget's final size, queue a start-of-text resync.
         // It runs when poll_event resumes, after the whole layout returns
@@ -11748,7 +11764,7 @@ impl Backend for Win32Backend {
 
                 refresh_data_grid_scrollbars(hwnd, &*thin_ptr);
 
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, false);
             }
 
             Ok(())
@@ -11786,7 +11802,7 @@ impl Backend for Win32Backend {
                 // before the scroll ranges and paint read it back.
                 (*state).invalidate_grid_metrics();
                 refresh_data_grid_scrollbars(hwnd, &*state);
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, false);
             }
             Ok(())
         }
@@ -11823,7 +11839,7 @@ impl Backend for Win32Backend {
                 // before the scroll ranges and paint read it back.
                 (*state).invalidate_grid_metrics();
                 refresh_data_grid_scrollbars(hwnd, &*state);
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, false);
             }
             Ok(())
         }
@@ -15390,6 +15406,7 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
             Some(WPARAM(max_extent as usize)),
             Some(LPARAM(0)),
         );
+        let _ = InvalidateRect(Some(hwnd), None, false);
     }
 }
 
@@ -15516,6 +15533,7 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
             Some(WPARAM(max_extent as usize)),
             Some(LPARAM(0)),
         );
+        let _ = InvalidateRect(Some(hwnd), None, false);
     }
 }
 
@@ -17496,6 +17514,18 @@ impl Win32Backend {
                             SW_HIDE
                         },
                     );
+                    if page_index == index {
+                        // Mark the newly revealed tab page and its children dirty
+                        // without RDW_ERASE so already-initialized child controls
+                        // repaint cleanly in the next update pass (B-1709).
+                        let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                            Some(widget.hwnd),
+                            None,
+                            None,
+                            windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                                | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN,
+                        );
+                    }
                 }
             }
         }
@@ -33239,6 +33269,148 @@ mod tests {
             assert!(
                 light_bg.0 > 220 && light_bg.1 > 220 && light_bg.2 > 220,
                 "light theme RichText surface must restore bright background, got {light_bg:?}"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// B-1709: post-show `Tabs` switch, `DataList` refill, `GroupBox` resize,
+    /// and `DataGrid` model update must invalidate cleanly and paint in full
+    /// when flushed with `RDW_ALLCHILDREN | RDW_UPDATENOW` (`0x0180`, no `RDW_ERASE`).
+    #[test]
+    #[cfg(all(
+        feature = "widgets-containers",
+        feature = "widgets-data",
+        feature = "widgets-text"
+    ))]
+    fn post_show_tabs_datalist_groupbox_and_grid_repaint_cleanly_b1709() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{
+            GetUpdateRect, RedrawWindow, UpdateWindow, REDRAW_WINDOW_FLAGS,
+        };
+
+        let backend = Win32Backend::new("NativeGuiPostShowPaintB1709").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Paint Flush Test"))
+            .expect("window");
+        ui.set_size(window, 760, 560).expect("window size");
+
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .expect("dir");
+        ui.set_container_padding(root, 8).expect("pad");
+        ui.set_container_gap(root, 8).expect("gap");
+        ui.attach(window, root).expect("attach root");
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        ui.set_size(tabs, 720, 260).expect("tabs size");
+        ui.set_tab_items(tabs, &["First".to_owned(), "Second".to_owned()])
+            .expect("tab items");
+        ui.attach(root, tabs).expect("attach tabs");
+
+        let page0 = ui.create(WidgetKind::Container, None).expect("page0");
+        ui.attach(tabs, page0).expect("attach page0");
+
+        let page1 = ui.create(WidgetKind::Container, None).expect("page1");
+        ui.set_container_direction(page1, ContainerDirection::Horizontal)
+            .expect("page1 dir");
+        ui.set_container_gap(page1, 8).expect("page1 gap");
+        ui.attach(tabs, page1).expect("attach page1");
+
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.set_size(list, 300, 210).expect("list size");
+        let initial_items: Vec<String> = (1..=3).map(|i| format!("Row {i}")).collect();
+        ui.set_data_list_items(list, &initial_items)
+            .expect("initial list items");
+        ui.attach(page1, list).expect("attach list");
+
+        let text_area = ui
+            .create(WidgetKind::TextArea, Some("Initial line 1\nInitial line 2"))
+            .expect("textarea");
+        ui.set_size(text_area, 380, 210).expect("textarea size");
+        ui.attach(page1, text_area).expect("attach textarea");
+
+        let group = ui
+            .create(WidgetKind::GroupBox, Some("Group"))
+            .expect("group");
+        ui.set_size(group, 720, 70).expect("group size");
+        ui.attach(root, group).expect("attach group");
+
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.set_size(grid, 720, 170).expect("grid size");
+        ui.attach(root, grid).expect("attach grid");
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+
+        // Perform post-show updates mimicking showcase/app transitions.
+        ui.set_selected_index(tabs, 1)
+            .expect("switch to second tab");
+        let full_items: Vec<String> = (1..=11).map(|i| format!("Widget Row {i}")).collect();
+        ui.set_data_list_items(list, &full_items)
+            .expect("expand list items");
+        ui.set_text(
+            text_area,
+            "{\n  \"service\": \"acme\",\n  \"status\": \"healthy\",\n  \"replicas\": 8\n}",
+        )
+        .expect("update textarea");
+        ui.set_size(group, 700, 80).expect("resize groupbox");
+        let grid_rows: Vec<Vec<String>> = (0..6)
+            .map(|r| vec![format!("id-{r}"), format!("Item {r}"), "ok".to_owned()])
+            .collect();
+        ui.set_data_grid_rows(grid, &grid_rows).expect("grid rows");
+
+        let win_hwnd = ui.backend().widgets.get(&window).expect("win hwnd").hwnd;
+        let tabs_hwnd = ui.backend().widgets.get(&tabs).expect("tabs hwnd").hwnd;
+        let list_hwnd = ui.backend().widgets.get(&list).expect("list hwnd").hwnd;
+        let text_hwnd = ui
+            .backend()
+            .widgets
+            .get(&text_area)
+            .expect("text hwnd")
+            .hwnd;
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid hwnd").hwnd;
+
+        // SAFETY: HWNDs are live controls owned by `ui` on the UI thread.
+        unsafe {
+            assert!(
+                GetUpdateRect(tabs_hwnd, None, false).as_bool(),
+                "set_selected_index on Tabs must invalidate tab strip without external RDW_ERASE"
+            );
+            // Flush using the exact non-erasing capture flags (`RDW_ALLCHILDREN | RDW_UPDATENOW`).
+            let _ = RedrawWindow(Some(win_hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0180));
+            let _ = UpdateWindow(win_hwnd);
+
+            let has_dark_ink = |w: u32, h: u32, rgba: &[u8], y0: u32, y1: u32| -> bool {
+                (y0..y1.min(h)).any(|y| {
+                    (4..w.saturating_sub(24)).any(|x| {
+                        let i = ((y * w + x) * 4) as usize;
+                        rgba[i] < 150 && rgba[i + 1] < 150 && rgba[i + 2] < 150
+                    })
+                })
+            };
+
+            let (lw, lh, l_rgba) = capture_hwnd_rgba(list_hwnd, false).expect("capture list");
+            assert!(
+                has_dark_ink(lw, lh, &l_rgba, 0, lh / 2)
+                    && has_dark_ink(lw, lh, &l_rgba, lh / 2, lh),
+                "expanded DataList must render both top and bottom visible rows"
+            );
+
+            let (tw, th, t_rgba) = capture_hwnd_rgba(text_hwnd, false).expect("capture textarea");
+            assert!(
+                has_dark_ink(tw, th, &t_rgba, 0, th / 2),
+                "revealed tab TextArea must render painted text ink"
+            );
+
+            let (gw, gh, g_rgba) = capture_hwnd_rgba(grid_hwnd, false).expect("capture grid");
+            assert!(
+                has_dark_ink(gw, gh, &g_rgba, 0, gh / 2)
+                    && has_dark_ink(gw, gh, &g_rgba, gh / 2, gh),
+                "updated DataGrid must render both top and lower visible rows"
             );
         }
 

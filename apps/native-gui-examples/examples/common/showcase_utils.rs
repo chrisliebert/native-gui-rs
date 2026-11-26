@@ -937,11 +937,18 @@ pub fn photo_gallery_tour() -> Tour<ShowcasePhotoGalleryApp> {
 #[derive(Clone, Debug)]
 pub struct FolderWatcherIds {
     pub window: WidgetId,
+    pub folder_label: WidgetId,
     pub log: WidgetId,
     pub status: WidgetId,
     pub btn_pause: WidgetId,
     pub btn_clear: WidgetId,
     pub btn_sample: WidgetId,
+}
+
+/// Deterministic display path for showcase fixture folders so captures do not
+/// embed per-process temporary IDs or local user profile directories (B-1712).
+pub fn showcase_fixture_display_path(subfolder: &str) -> String {
+    format!("utility_fixtures/{subfolder}")
 }
 
 pub struct ShowcaseFolderWatcherApp {
@@ -987,7 +994,10 @@ impl<B: Backend> App<B> for ShowcaseFolderWatcherApp {
 
         let folder_label = ui.create(
             WidgetKind::Label,
-            Some(&format!("Watching: {}", self.folder.display())),
+            Some(&format!(
+                "Watching: {}",
+                showcase_fixture_display_path("folder_watcher")
+            )),
         )?;
         ui.attach(root, folder_label)?;
 
@@ -1024,6 +1034,7 @@ impl<B: Backend> App<B> for ShowcaseFolderWatcherApp {
 
         let ids = FolderWatcherIds {
             window,
+            folder_label,
             log,
             status,
             btn_pause,

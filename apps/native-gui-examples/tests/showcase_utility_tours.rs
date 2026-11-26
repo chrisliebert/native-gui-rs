@@ -314,3 +314,34 @@ fn download_manager_tour_replays_with_expected_results() {
         |app, ui, event| app.update(ui, event).map(|_| ()),
     );
 }
+
+#[test]
+fn folder_watcher_showcase_label_excludes_dynamic_temp_pid() {
+    let mut ui_a = Ui::new(MockBackend::default());
+    let mut app_a = ShowcaseFolderWatcherApp::new();
+    app_a
+        .build(&mut ui_a)
+        .expect("build first showcase watcher");
+    let label_a = ui_a
+        .text(app_a.ids().folder_label)
+        .expect("read first label")
+        .to_owned();
+
+    let (folder_b, label_b) = std::thread::spawn(|| {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = ShowcaseFolderWatcherApp::new();
+        app.build(&mut ui).expect("build threaded showcase watcher");
+        let label = ui
+            .text(app.ids().folder_label)
+            .expect("read threaded label")
+            .to_owned();
+        (app.folder.clone(), label)
+    })
+    .join()
+    .expect("spawned watcher thread should finish");
+
+    assert_eq!(label_a, "Watching: utility_fixtures/folder_watcher");
+    assert_eq!(label_a, label_b);
+    assert!(app_a.folder.is_dir() && folder_b.is_dir());
+    assert_ne!(app_a.folder, folder_b);
+}

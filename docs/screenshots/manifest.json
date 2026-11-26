@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-25T18:36:06.064850+00:00",
+  "last_updated": "2026-11-26T03:16:25.938728+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -105,7 +105,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_artprov.png",
-          "size_bytes": 77471
+          "size_bytes": 76391
         },
         "macos": {
           "status": "captured",
@@ -207,7 +207,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_calculator.png",
-          "size_bytes": 11491
+          "size_bytes": 12039
         },
         "macos": {
           "status": "captured",
@@ -445,7 +445,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_drawing_board.png",
-          "size_bytes": 23991
+          "size_bytes": 24649
         },
         "macos": {
           "status": "captured",
@@ -513,7 +513,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_example_browser.png",
-          "size_bytes": 94042
+          "size_bytes": 94133
         },
         "macos": {
           "status": "captured",
@@ -547,7 +547,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_file_manager.png",
-          "size_bytes": 20747
+          "size_bytes": 21809
         },
         "macos": {
           "status": "captured",
@@ -921,7 +921,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_multi_state_tabs.png",
-          "size_bytes": 10125
+          "size_bytes": 10123
         },
         "macos": {
           "status": "captured",
@@ -1193,7 +1193,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
-          "size_bytes": 53141
+          "size_bytes": 54444
         },
         "macos": {
           "status": "captured",
