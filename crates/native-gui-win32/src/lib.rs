@@ -2463,6 +2463,26 @@ impl Win32Backend {
         matches!(kind, WidgetKind::Container)
     }
 
+    fn is_split_pane(&self, widget_id: WidgetId) -> bool {
+        #[cfg(feature = "widgets-containers")]
+        {
+            self.widgets
+                .get(&widget_id)
+                .is_some_and(|widget| widget.kind == WidgetKind::SplitPane)
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = widget_id;
+            false
+        }
+    }
+
+    fn is_split_pane_child(&self, widget_id: WidgetId) -> bool {
+        self.widget_parents
+            .get(&widget_id)
+            .is_some_and(|&parent| self.is_split_pane(parent))
+    }
+
     /// Whether any ancestor of `widget_id` asked to scroll.
     fn has_scrolling_ancestor(&self, widget_id: WidgetId) -> bool {
         let mut current = self.widget_parents.get(&widget_id).copied();
@@ -10833,8 +10853,10 @@ impl Backend for Win32Backend {
             .widget_parents
             .get(&widget_id)
             .is_some_and(|parent| self.container_scrolls.contains_key(parent))
+            || self.is_split_pane_child(widget_id)
         {
-            // The native flow places children of a scrolling container, but
+            // The native flow places children of a scrolling container or
+            // SplitPane (which owns its divider ratio and 8 px sash gap), but
             // it still needs to know which ones grow (a task list filling
             // its column); `layout_plan` reads these sizes.
             let flex = (expand_width || expand_height).then_some((
@@ -10990,13 +11012,16 @@ impl Backend for Win32Backend {
             let _ = self.layout_tab_pages(widget_id);
         }
 
-        // The shared layout leaves a scrolling container's children to the
-        // native flow, so place them whenever the viewport changes size.
-        // Other containers re-plan their children too when the core gives
-        // them a new size: a child whose own size did not change is not
+        // The shared layout leaves a scrolling container's or SplitPane's
+        // children to the native flow, so place them whenever its box
+        // updates. Other containers re-plan their children too when the core
+        // gives them a new size: a child whose own size did not change is not
         // resent, so it kept the clamp from the container's earlier, smaller
         // box (the example browser's status label at 7 px, B-1567).
-        if self.container_scrolls.contains_key(&widget_id) || resized_container {
+        if self.container_scrolls.contains_key(&widget_id)
+            || self.is_split_pane(widget_id)
+            || resized_container
+        {
             self.reflow_children(widget_id)?;
         }
 
@@ -11968,13 +11993,15 @@ impl Backend for Win32Backend {
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
-        // Children of a scrolling container are placed by the native flow
-        // at the current scroll offset; the shared layout squeezes them
-        // into the viewport instead.
+        // Children of a scrolling container or SplitPane are placed by the
+        // native flow (at the current scroll offset or split ratio plus 8 px
+        // sash gap); the shared layout has no scroll offset or native sash and
+        // would overwrite them (B-1710).
         if self
             .widget_parents
             .get(&widget_id)
             .is_some_and(|parent| self.container_scrolls.contains_key(parent))
+            || self.is_split_pane_child(widget_id)
         {
             return Ok(());
         }
@@ -22213,6 +22240,104 @@ mod tests {
             last_split_event.expect("SplitPaneMoved must be emitted for split view");
         assert_eq!(extent, 400);
         assert_eq!(position, split_position(75, 400));
+    }
+
+    /// B-1710: post-show `Ui::compute_layout` passes (both from bridged startup
+    /// `WindowResized` events and from explicit `compute_layout` calls at the
+    /// same window size) must not overwrite `SplitPane`'s native 8 px sash gap
+    /// with flush 240+240 zero-gap placements.
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn split_pane_preserves_sash_gap_across_post_show_compute_layout() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSplitSashPostShow").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("SplitPane widget example"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("container vertical");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let left = ui
+            .create(WidgetKind::Label, Some("Left pane"))
+            .expect("left");
+        let right = ui
+            .create(WidgetKind::Label, Some("Right pane"))
+            .expect("right");
+
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, split).expect("attach split");
+        ui.set_flex_grow(container, 1.0).expect("grow container");
+        ui.set_min_size(split, 480, 240).expect("min split");
+        ui.set_flex_grow(split, 1.0).expect("grow split");
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .expect("split horizontal");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, right).expect("attach right");
+        ui.set_flex_grow(left, 1.0).expect("grow left");
+        ui.set_flex_grow(right, 1.0).expect("grow right");
+        ui.set_layout_root(window).expect("layout root");
+        ui.set_size(window, 480, 280).expect("window size");
+        ui.show(window).expect("show");
+
+        let assert_sash_gap = |ui: &Ui<Win32Backend>, phase: &str| {
+            let rect_of = |id: WidgetId| {
+                let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
+                let mut rect = RECT::default();
+                // SAFETY: live HWND owned by this backend on the UI thread.
+                unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+                rect
+            };
+            let split_rect = rect_of(split);
+            let left_rect = rect_of(left);
+            let right_rect = rect_of(right);
+            let split_gap = logical_to_device(
+                AUTO_LAYOUT_GAP,
+                hwnd_layout_scale(ui.backend().widgets.get(&split).expect("split").hwnd),
+            );
+            let split_width = split_rect.right - split_rect.left;
+            let left_width = left_rect.right - left_rect.left;
+            let right_width = right_rect.right - right_rect.left;
+            assert_eq!(
+                left_rect.top, right_rect.top,
+                "{phase}: panes must share top edge"
+            );
+            assert_eq!(
+                right_rect.left - left_rect.right,
+                split_gap,
+                "{phase}: panes must keep {split_gap} px sash gap (left={left_rect:?}, right={right_rect:?})"
+            );
+            assert_eq!(
+                left_width + right_width + split_gap,
+                split_width,
+                "{phase}: panes plus sash gap must partition split width"
+            );
+        };
+
+        assert_sash_gap(&ui, "after Ui::show");
+
+        // Drain startup bridged resize events (CreateWindowExW 624x441 -> set_size 480x280)
+        // which invoke Ui::pre_dispatch -> Ui::compute_layout just like live execution.
+        while let Ok(Some(_)) = ui.poll_event() {}
+        assert_sash_gap(&ui, "after bridged startup resize events");
+
+        // Post-show Ui::compute_layout at the same window size after a child invalidation.
+        ui.set_text(left, "Left pane updated").expect("set_text");
+        ui.compute_layout(window, 480.0, 280.0)
+            .expect("post-show compute_layout at 480x280");
+        assert_sash_gap(&ui, "after same-size post-show compute_layout");
+
+        // Resize to a larger size and back to 480x280.
+        ui.compute_layout(window, 640.0, 360.0)
+            .expect("compute_layout at 640x360");
+        assert_sash_gap(&ui, "after compute_layout at 640x360");
+        ui.compute_layout(window, 480.0, 280.0)
+            .expect("compute_layout back at 480x280");
+        assert_sash_gap(&ui, "after compute_layout back at 480x280");
+
+        ui.remove(window).ok();
     }
 
     /// B-1308: Multiline label measurement and static style bits omit `SS_ENDELLIPSIS`.

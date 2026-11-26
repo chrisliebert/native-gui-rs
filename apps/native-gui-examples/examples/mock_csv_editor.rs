@@ -240,12 +240,19 @@ fn main() -> GuiResult<()> {
     )?;
     assert_eq!(
         ui.widget(ids.grid).map(|spec| spec.data_grid_rows.len()),
-        Some(4),
-        "crossing the indexed page boundary should index and reveal the next page"
+        Some(5),
+        "crossing the indexed page boundary should retain the header row and reveal the next page"
     );
     assert_eq!(
         ui.widget(ids.grid)
             .and_then(|spec| spec.data_grid_rows.first())
+            .and_then(|row| row.first())
+            .map(String::as_str),
+        Some("name")
+    );
+    assert_eq!(
+        ui.widget(ids.grid)
+            .and_then(|spec| spec.data_grid_rows.get(1))
             .and_then(|row| row.first())
             .map(String::as_str),
         Some("item-17")

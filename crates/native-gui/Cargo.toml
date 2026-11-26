@@ -206,51 +206,104 @@ bench = ["dep:criterion"]
 [[bench]]
 name = "widget_creation"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "mock", "widgets-text", "widgets-choice", "widgets-range", "widgets-data"]
 
 [[bench]]
 name = "event_dispatch"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "mock"]
 
 [[bench]]
 name = "layout_computation"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "mock", "widgets-text", "widgets-choice", "widgets-range", "widgets-data"]
 
 [[bench]]
 name = "memory_footprint"
 harness = false
+required-features = ["mock", "widgets-text", "widgets-choice", "widgets-range", "widgets-data"]
 
 [[bench]]
 name = "keyed_rows"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "mock", "widgets-data"]
 
+
+[[test]]
+name = "benchmark_contracts"
+required-features = ["mock", "widgets-data"]
+
+[[test]]
+name = "choices_and_grid"
+required-features = ["mock", "widgets-choice", "widgets-data"]
 
 [[test]]
 name = "cocoa_contracts"
 harness = false
-required-features = ["cocoa-backend"]
+required-features = ["cocoa-backend", "widgets-text", "widgets-choice", "widgets-range", "widgets-data", "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers"]
+
+[[test]]
+name = "e2e_gallery_scenarios"
+required-features = ["e2e", "widgets-text", "widgets-choice", "widgets-range", "widgets-data", "widgets-containers", "widgets-pickers"]
+
+[[test]]
+name = "file_dialog"
+required-features = ["mock", "widgets-pickers"]
+
+[[test]]
+name = "functional_flow"
+required-features = ["mock", "widgets-text", "widgets-choice", "widgets-range", "widgets-data", "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers"]
+
+[[test]]
+name = "gtk_contracts"
+required-features = ["gtk-backend", "declarative", "widgets-text", "widgets-choice", "widgets-range", "widgets-data", "widgets-containers", "widgets-pickers"]
+
+[[test]]
+name = "gtk_focus"
+required-features = ["gtk-backend"]
+
+[[test]]
+name = "gtk_keyed_rows"
+required-features = ["gtk-backend", "widgets-containers", "widgets-data"]
+
+[[test]]
+name = "gtk_list_columns"
+required-features = ["gtk-backend", "widgets-containers", "widgets-data"]
+
+[[test]]
+name = "gtk_selection"
+required-features = ["gtk-backend", "widgets-data"]
+
+[[test]]
+name = "gtk_window_handle"
+required-features = ["gtk-backend", "raw-window-handle"]
+
+[[test]]
+name = "keyed_rows"
+required-features = ["mock", "widgets-data"]
+
+[[test]]
+name = "layout_containers"
+required-features = ["mock", "declarative", "widgets-containers", "widgets-text"]
+
+[[test]]
+name = "live_values"
+required-features = ["mock", "widgets-choice", "widgets-range", "widgets-text"]
+
+[[test]]
+name = "routes_actions"
+required-features = ["mock", "routes"]
 
 # B-900: without `windows-backend` this target compiles to an empty crate and
 # reports `running 0 tests; ok`. required-features turns that into a hard
 # cargo error so the suite cannot be mistaken for executed coverage.
 [[test]]
 name = "win32_contracts"
-required-features = ["windows-backend"]
-
-# B-910: third instance of the B-899/B-900 silent-vacuity class. The file-level
-# `#![cfg(feature = "e2e")]` in e2e_gallery_scenarios.rs deletes all 3 gallery
-# scenario tests when the feature is absent, and an explicit run reported
-# `running 0 tests; ok` (exit 0). required-features makes that a hard error.
-[[test]]
-name = "e2e_gallery_scenarios"
-required-features = ["e2e"]
+required-features = ["windows-backend", "declarative", "widgets-text", "widgets-range", "widgets-containers", "widgets-pickers"]
 
 # B-1202: the TUI contract suite needs the deterministic e2e adapter and the
 # backend crate. required-features makes a bare `cargo test` fail loudly
 # instead of reporting `running 0 tests; ok` for a file-level cfg.
 [[test]]
 name = "tui_contracts"
-required-features = ["tui-backend"]
+required-features = ["tui-backend", "e2e", "widgets-choice", "widgets-containers", "widgets-media", "widgets-text"]

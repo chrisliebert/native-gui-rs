@@ -37,7 +37,6 @@ use native_gui::{ContainerDirection, Ui, WidgetKind};
     any(
         all(target_os = "linux", feature = "gtk-backend"),
         all(target_os = "windows", feature = "windows-backend"),
-        all(target_os = "macos", feature = "cocoa-backend"),
     ),
     feature = "vulkan-demo",
 ))]
@@ -198,13 +197,12 @@ mod vulkan_cube {
             let present_queue = graphics_queue;
 
             let swapchain_loader = ash::khr::swapchain::Device::new(&instance, &device);
-            let (
+            let SwapchainResources {
                 swapchain,
-                _swapchain_images,
-                swapchain_image_views,
-                swapchain_format,
-                swapchain_extent,
-            ) = create_swapchain_resources(
+                image_views: swapchain_image_views,
+                format: swapchain_format,
+                extent: swapchain_extent,
+            } = create_swapchain_resources(
                 &device,
                 physical_device,
                 &surface_loader,
@@ -376,19 +374,7 @@ mod vulkan_cube {
                 }
             };
 
-            record_command_buffer(
-                &self.device,
-                self.command_buffers[image_index as usize],
-                self.render_pass,
-                self.framebuffers[image_index as usize],
-                self.swapchain_extent,
-                self.graphics_pipeline,
-                self.pipeline_layout,
-                self.vertex_buffer,
-                self.index_buffer,
-                BASE_CUBE_INDICES.len() as u32,
-                push_constants,
-            )?;
+            self.record_command_buffer(image_index as usize, push_constants)?;
 
             let wait_semaphores = [self.image_available_semaphore];
             let wait_stages = [vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT];
@@ -452,13 +438,12 @@ mod vulkan_cube {
 
             self.destroy_swapchain_dependent_resources();
 
-            let (
+            let SwapchainResources {
                 swapchain,
-                _swapchain_images,
-                swapchain_image_views,
-                swapchain_format,
-                swapchain_extent,
-            ) = create_swapchain_resources(
+                image_views: swapchain_image_views,
+                format: swapchain_format,
+                extent: swapchain_extent,
+            } = create_swapchain_resources(
                 &self.device,
                 self.physical_device,
                 &self.surface_loader,
@@ -597,6 +582,87 @@ mod vulkan_cube {
 
             Ok(())
         }
+
+        fn record_command_buffer(
+            &self,
+            image_index: usize,
+            push_constants: [f32; 4],
+        ) -> GuiResult<()> {
+            let command_buffer = self.command_buffers[image_index];
+            let framebuffer = self.framebuffers[image_index];
+            let index_count = BASE_CUBE_INDICES.len() as u32;
+            unsafe {
+                self.device
+                    .reset_command_buffer(command_buffer, vk::CommandBufferResetFlags::empty())
+                    .map_err(|e| GuiError::Backend(format!("reset_command_buffer failed: {e}")))?;
+
+                let begin_info = vk::CommandBufferBeginInfo::default();
+                self.device
+                    .begin_command_buffer(command_buffer, &begin_info)
+                    .map_err(|e| GuiError::Backend(format!("begin_command_buffer failed: {e}")))?;
+
+                let clear_values = [
+                    vk::ClearValue {
+                        color: vk::ClearColorValue {
+                            float32: [0.08, 0.10, 0.14, 1.0],
+                        },
+                    },
+                    vk::ClearValue {
+                        depth_stencil: vk::ClearDepthStencilValue {
+                            depth: 1.0,
+                            stencil: 0,
+                        },
+                    },
+                ];
+
+                let render_pass_info = vk::RenderPassBeginInfo::default()
+                    .render_pass(self.render_pass)
+                    .framebuffer(framebuffer)
+                    .render_area(vk::Rect2D {
+                        offset: vk::Offset2D { x: 0, y: 0 },
+                        extent: self.swapchain_extent,
+                    })
+                    .clear_values(&clear_values);
+
+                self.device.cmd_begin_render_pass(
+                    command_buffer,
+                    &render_pass_info,
+                    vk::SubpassContents::INLINE,
+                );
+                self.device.cmd_bind_pipeline(
+                    command_buffer,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    self.graphics_pipeline,
+                );
+                let push_bytes = std::slice::from_raw_parts(
+                    push_constants.as_ptr() as *const u8,
+                    std::mem::size_of_val(&push_constants),
+                );
+                self.device.cmd_push_constants(
+                    command_buffer,
+                    self.pipeline_layout,
+                    vk::ShaderStageFlags::VERTEX,
+                    0,
+                    push_bytes,
+                );
+                self.device
+                    .cmd_bind_vertex_buffers(command_buffer, 0, &[self.vertex_buffer], &[0]);
+                self.device.cmd_bind_index_buffer(
+                    command_buffer,
+                    self.index_buffer,
+                    0,
+                    vk::IndexType::UINT32,
+                );
+                self.device
+                    .cmd_draw_indexed(command_buffer, index_count, 1, 0, 0, 0);
+                self.device.cmd_end_render_pass(command_buffer);
+                self.device
+                    .end_command_buffer(command_buffer)
+                    .map_err(|e| GuiError::Backend(format!("end_command_buffer failed: {e}")))?;
+            }
+
+            Ok(())
+        }
     }
 
     impl Drop for VulkanCubeRenderer {
@@ -707,6 +773,13 @@ mod vulkan_cube {
         ))
     }
 
+    struct SwapchainResources {
+        swapchain: vk::SwapchainKHR,
+        image_views: Vec<vk::ImageView>,
+        format: vk::Format,
+        extent: vk::Extent2D,
+    }
+
     fn create_swapchain_resources(
         device: &ash::Device,
         physical_device: vk::PhysicalDevice,
@@ -714,13 +787,7 @@ mod vulkan_cube {
         swapchain_loader: &ash::khr::swapchain::Device,
         surface: vk::SurfaceKHR,
         queue_family_index: u32,
-    ) -> GuiResult<(
-        vk::SwapchainKHR,
-        Vec<vk::Image>,
-        Vec<vk::ImageView>,
-        vk::Format,
-        vk::Extent2D,
-    )> {
+    ) -> GuiResult<SwapchainResources> {
         let surface_capabilities = unsafe {
             surface_loader
                 .get_physical_device_surface_capabilities(physical_device, surface)
@@ -792,13 +859,12 @@ mod vulkan_cube {
             image_views.push(view);
         }
 
-        Ok((
+        Ok(SwapchainResources {
             swapchain,
-            images,
             image_views,
-            surface_format.format,
+            format: surface_format.format,
             extent,
-        ))
+        })
     }
 
     fn choose_surface_format(formats: &[vk::SurfaceFormatKHR]) -> GuiResult<vk::SurfaceFormatKHR> {
@@ -817,10 +883,7 @@ mod vulkan_cube {
     }
 
     fn choose_present_mode(present_modes: &[vk::PresentModeKHR]) -> vk::PresentModeKHR {
-        if present_modes
-            .iter()
-            .any(|mode| *mode == vk::PresentModeKHR::MAILBOX)
-        {
+        if present_modes.contains(&vk::PresentModeKHR::MAILBOX) {
             return vk::PresentModeKHR::MAILBOX;
         }
         vk::PresentModeKHR::FIFO
@@ -1095,85 +1158,6 @@ mod vulkan_cube {
             .map_err(|e| GuiError::Backend(format!("allocate_command_buffers failed: {e}")))
     }
 
-    fn record_command_buffer(
-        device: &ash::Device,
-        command_buffer: vk::CommandBuffer,
-        render_pass: vk::RenderPass,
-        framebuffer: vk::Framebuffer,
-        extent: vk::Extent2D,
-        graphics_pipeline: vk::Pipeline,
-        pipeline_layout: vk::PipelineLayout,
-        vertex_buffer: vk::Buffer,
-        index_buffer: vk::Buffer,
-        index_count: u32,
-        push_constants: [f32; 4],
-    ) -> GuiResult<()> {
-        unsafe {
-            device
-                .reset_command_buffer(command_buffer, vk::CommandBufferResetFlags::empty())
-                .map_err(|e| GuiError::Backend(format!("reset_command_buffer failed: {e}")))?;
-
-            let begin_info = vk::CommandBufferBeginInfo::default();
-            device
-                .begin_command_buffer(command_buffer, &begin_info)
-                .map_err(|e| GuiError::Backend(format!("begin_command_buffer failed: {e}")))?;
-
-            let clear_values = [
-                vk::ClearValue {
-                    color: vk::ClearColorValue {
-                        float32: [0.08, 0.10, 0.14, 1.0],
-                    },
-                },
-                vk::ClearValue {
-                    depth_stencil: vk::ClearDepthStencilValue {
-                        depth: 1.0,
-                        stencil: 0,
-                    },
-                },
-            ];
-
-            let render_pass_info = vk::RenderPassBeginInfo::default()
-                .render_pass(render_pass)
-                .framebuffer(framebuffer)
-                .render_area(vk::Rect2D {
-                    offset: vk::Offset2D { x: 0, y: 0 },
-                    extent,
-                })
-                .clear_values(&clear_values);
-
-            device.cmd_begin_render_pass(
-                command_buffer,
-                &render_pass_info,
-                vk::SubpassContents::INLINE,
-            );
-            device.cmd_bind_pipeline(
-                command_buffer,
-                vk::PipelineBindPoint::GRAPHICS,
-                graphics_pipeline,
-            );
-            let push_bytes = std::slice::from_raw_parts(
-                push_constants.as_ptr() as *const u8,
-                std::mem::size_of_val(&push_constants),
-            );
-            device.cmd_push_constants(
-                command_buffer,
-                pipeline_layout,
-                vk::ShaderStageFlags::VERTEX,
-                0,
-                push_bytes,
-            );
-            device.cmd_bind_vertex_buffers(command_buffer, 0, &[vertex_buffer], &[0]);
-            device.cmd_bind_index_buffer(command_buffer, index_buffer, 0, vk::IndexType::UINT32);
-            device.cmd_draw_indexed(command_buffer, index_count, 1, 0, 0, 0);
-            device.cmd_end_render_pass(command_buffer);
-            device
-                .end_command_buffer(command_buffer)
-                .map_err(|e| GuiError::Backend(format!("end_command_buffer failed: {e}")))?;
-        }
-
-        Ok(())
-    }
-
     fn create_buffer(
         instance: &ash::Instance,
         device: &ash::Device,
@@ -1353,13 +1337,56 @@ mod vulkan_cube {
     }
 }
 
-#[cfg(all(
-    any(
-        all(target_os = "linux", feature = "gtk-backend"),
-        all(target_os = "windows", feature = "windows-backend"),
-        all(target_os = "macos", feature = "cocoa-backend"),
+#[cfg(any(
+    test,
+    all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
     ),
-    feature = "vulkan-demo",
+))]
+trait IntoVulkanCanvasHandle {
+    fn into_vulkan_canvas_handle(self) -> native_gui::VulkanCanvasHandle;
+}
+
+#[cfg(any(
+    test,
+    all(target_os = "linux", feature = "gtk-backend", feature = "vulkan-demo",),
+))]
+impl IntoVulkanCanvasHandle for native_gui::VulkanCanvasHandle {
+    fn into_vulkan_canvas_handle(self) -> native_gui::VulkanCanvasHandle {
+        self
+    }
+}
+
+#[cfg(any(
+    test,
+    all(
+        target_os = "windows",
+        feature = "windows-backend",
+        feature = "vulkan-demo",
+    ),
+))]
+impl IntoVulkanCanvasHandle for (usize, usize) {
+    fn into_vulkan_canvas_handle(self) -> native_gui::VulkanCanvasHandle {
+        native_gui::VulkanCanvasHandle::Win32 {
+            hwnd: self.0,
+            hinstance: self.1,
+        }
+    }
+}
+
+#[cfg(any(
+    test,
+    all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ),
 ))]
 fn parse_spin_speed(selection: &str) -> Option<f32> {
     let normalized = selection.trim().trim_end_matches('x').trim();
@@ -1492,9 +1519,19 @@ fn main() {
         ),
         feature = "vulkan-demo",
     ))]
-    let handle = ui
-        .native_handle(canvas)
-        .expect("canvas handle should be available after show");
+    let handle = match ui.vulkan_canvas_handle(canvas) {
+        Ok(raw_handle) => raw_handle.into_vulkan_canvas_handle(),
+        Err(err) => {
+            eprintln!(
+                "Vulkan canvas handle unavailable ({err}); falling back to built-in demo cube."
+            );
+            if let Err(fallback_err) = ui.draw_demo_cube(canvas) {
+                eprintln!("Fallback demo cube draw failed: {fallback_err}");
+            }
+            platform_backend::run_event_loop(ui).expect("event loop should run");
+            return;
+        }
+    };
     #[cfg(all(
         any(
             all(target_os = "linux", feature = "gtk-backend"),
@@ -1627,4 +1664,96 @@ fn main() {
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_spin_speed, IntoVulkanCanvasHandle};
+    use native_gui::{Ui, VulkanCanvasHandle, WidgetKind};
+
+    #[test]
+    fn win32_tuple_handle_converts_to_vulkan_canvas_handle() {
+        assert_eq!(
+            (0x1234_usize, 0x5678_usize).into_vulkan_canvas_handle(),
+            VulkanCanvasHandle::Win32 {
+                hwnd: 0x1234,
+                hinstance: 0x5678,
+            }
+        );
+    }
+
+    #[test]
+    fn vulkan_canvas_handle_passes_through_unchanged() {
+        let x11 = VulkanCanvasHandle::X11 {
+            window: 42,
+            display: 99,
+        };
+        assert_eq!(x11.into_vulkan_canvas_handle(), x11);
+
+        let wayland = VulkanCanvasHandle::Wayland {
+            surface: 7,
+            display: 11,
+        };
+        assert_eq!(wayland.into_vulkan_canvas_handle(), wayland);
+    }
+
+    #[test]
+    fn parse_spin_speed_accepts_combo_items_and_rejects_invalid_values() {
+        assert_eq!(parse_spin_speed("1.0x"), Some(1.0));
+        assert_eq!(parse_spin_speed("0.25x"), Some(0.25));
+        assert_eq!(parse_spin_speed(" 2.0x "), Some(2.0));
+        assert_eq!(parse_spin_speed("0.0x"), Some(0.0));
+        assert_eq!(parse_spin_speed("-1.0x"), None);
+        assert_eq!(parse_spin_speed("fast"), None);
+        assert_eq!(parse_spin_speed(""), None);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn mock_vulkan_canvas_exposes_handle_and_demo_cube() {
+        let backend = native_gui::backend::mock::MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("VulkanCanvas test"))
+            .expect("window");
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("vulkan canvas");
+        ui.attach(window, canvas).expect("attach");
+        ui.show(window).expect("show");
+
+        let handle = ui
+            .vulkan_canvas_handle(canvas)
+            .expect("mock vulkan canvas handle");
+        assert_eq!(handle, canvas.0 as usize);
+        ui.draw_demo_cube(canvas).expect("mock demo cube");
+    }
+
+    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+    #[test]
+    fn win32_vulkan_canvas_handle_converts_to_non_zero_win32_variant() {
+        let backend = super::platform_backend::make_backend("NativeGuiRsVulkanCanvasWidgetTest")
+            .expect("win32 backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("VulkanCanvas Win32 test"))
+            .expect("window");
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("vulkan canvas");
+        ui.attach(window, canvas).expect("attach");
+        ui.show(window).expect("show");
+
+        let handle = ui
+            .vulkan_canvas_handle(canvas)
+            .expect("win32 vulkan canvas handle")
+            .into_vulkan_canvas_handle();
+        match handle {
+            VulkanCanvasHandle::Win32 { hwnd, hinstance } => {
+                assert_ne!(hwnd, 0);
+                assert_ne!(hinstance, 0);
+            }
+            other => panic!("expected Win32 VulkanCanvasHandle, got {other:?}"),
+        }
+    }
 }

@@ -497,6 +497,38 @@ impl CsvEditorApp {
         Ok(())
     }
 
+    fn viewport_data_stride(viewport: &GridViewport, has_header: bool) -> u64 {
+        let page_size = viewport.page_size as u64;
+        if has_header {
+            page_size.saturating_sub(1).max(1)
+        } else {
+            page_size
+        }
+    }
+
+    fn viewport_data_range(
+        viewport: &GridViewport,
+        has_header: bool,
+        total_view_records: u64,
+    ) -> (u64, u64) {
+        if has_header {
+            let data_start = viewport.page_start.max(1).min(total_view_records);
+            let stride = Self::viewport_data_stride(viewport, true);
+            let data_end = total_view_records.min(data_start.saturating_add(stride));
+            (data_start, data_end)
+        } else {
+            viewport.window_range(total_view_records)
+        }
+    }
+
+    fn page_data_stride(&self, has_header: bool) -> u64 {
+        Self::viewport_data_stride(&self.viewport, has_header)
+    }
+
+    fn page_data_range(&self, has_header: bool, total_view_records: u64) -> (u64, u64) {
+        Self::viewport_data_range(&self.viewport, has_header, total_view_records)
+    }
+
     fn refresh_page(&mut self) -> Result<(), String> {
         let Some(document) = self.document.as_mut() else {
             return Ok(());
@@ -508,11 +540,12 @@ impl CsvEditorApp {
         } else {
             document.indexed_records()
         };
-        let (start, end) = self.viewport.window_range(total_view_records);
+        let (start, end) =
+            Self::viewport_data_range(&self.viewport, has_header, total_view_records);
         let page_len = usize::try_from(end.saturating_sub(start)).unwrap_or(0);
         let mut visible = Vec::new();
         visible
-            .try_reserve_exact(page_len.max(1))
+            .try_reserve_exact(page_len.saturating_add(usize::from(has_header)).max(1))
             .map_err(|_| "Could not reserve the visible grid page".to_owned())?;
 
         if has_header {
@@ -521,10 +554,7 @@ impl CsvEditorApp {
                     .record(RecordId::new(0), &cancellation)
                     .map_err(|error| error.to_string())?,
             );
-            let data_start = if start == 0 { 1 } else { start };
-            let max_data = (self.viewport.page_size as u64).saturating_sub(1);
-            let data_end = end.min(data_start.saturating_add(max_data));
-            for view_idx in data_start..data_end {
+            for view_idx in start..end {
                 let id = if let Some(ref mut proj) = self.active_projection {
                     let data_idx = view_idx.saturating_sub(1);
                     proj.get(data_idx, &cancellation)
@@ -657,11 +687,21 @@ impl CsvEditorApp {
         };
         let has_header = document.header_mode() == super::parser::HeaderMode::Present;
         if next {
-            let target = self
-                .viewport
-                .page_start
-                .saturating_add(self.viewport.page_size as u64);
-            if self.active_projection.is_none() && target >= document.indexed_records() {
+            let stride = self.page_data_stride(has_header);
+            let target = if has_header {
+                if self.viewport.page_start == 0 {
+                    1 + stride
+                } else {
+                    self.viewport.page_start.saturating_add(stride)
+                }
+            } else {
+                self.viewport.page_start.saturating_add(stride)
+            };
+            if self.active_projection.is_none()
+                && (target >= document.indexed_records()
+                    || (!document.is_complete()
+                        && target.saturating_add(stride) > document.indexed_records()))
+            {
                 self.advance_index()?;
             }
             let total = if let Some(ref proj) = self.active_projection {
@@ -671,7 +711,17 @@ impl CsvEditorApp {
                     .as_ref()
                     .map_or(0, CsvEditorDocument::indexed_records)
             };
-            if !self.viewport.next_page(total)
+            let moved = if has_header {
+                if target < total {
+                    self.viewport.page_start = target;
+                    true
+                } else {
+                    false
+                }
+            } else {
+                self.viewport.next_page(total)
+            };
+            if !moved
                 && (self
                     .document
                     .as_ref()
@@ -679,6 +729,13 @@ impl CsvEditorApp {
                     || self.active_projection.is_some())
             {
                 self.status = "End of view".to_owned();
+            }
+        } else if has_header {
+            let stride = self.page_data_stride(true);
+            if self.viewport.page_start <= 1 + stride {
+                self.viewport.page_start = 0;
+            } else {
+                self.viewport.page_start = self.viewport.page_start.saturating_sub(stride);
             }
         } else {
             self.viewport.prev_page();
@@ -1592,6 +1649,8 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     };
                     if let Some(navigation) = navigation {
                         let old_row = selection.focus.record_id.get();
+                        let has_header =
+                            document.header_mode() == super::parser::HeaderMode::Present;
                         let mut row_count = document.indexed_records();
                         let column_count = document.width_stats().max;
                         let complete = document.is_complete();
@@ -1614,8 +1673,34 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         }
                         self.selection = Some(selection);
                         let focus_row = selection.focus.record_id.get();
-                        let (start, end) = self.viewport.window_range(row_count);
-                        if focus_row < start || focus_row >= end {
+                        let (start, end) = self.page_data_range(has_header, row_count);
+                        if has_header {
+                            if focus_row == 0 {
+                                if self.viewport.page_start != 0 {
+                                    self.viewport.reset();
+                                    self.refresh_page().map_err(GuiError::Backend)?;
+                                }
+                            } else if focus_row < start || focus_row >= end {
+                                let stride = self.page_data_stride(true);
+                                let data_page = (focus_row - 1) / stride;
+                                let target_start = if data_page == 0 {
+                                    0
+                                } else {
+                                    1 + data_page * stride
+                                };
+                                if self.active_projection.is_none()
+                                    && !self
+                                        .document
+                                        .as_ref()
+                                        .is_some_and(CsvEditorDocument::is_complete)
+                                    && target_start.saturating_add(stride) > row_count
+                                {
+                                    self.advance_index().map_err(GuiError::Backend)?;
+                                }
+                                self.viewport.page_start = target_start;
+                                self.refresh_page().map_err(GuiError::Backend)?;
+                            }
+                        } else if focus_row < start || focus_row >= end {
                             self.viewport.jump_to(focus_row);
                             self.refresh_page().map_err(GuiError::Backend)?;
                         }
@@ -2201,5 +2286,82 @@ mod tests {
         let grid_widget = ui.widget(ids.grid).unwrap();
         assert_eq!(grid_widget.data_grid_rows[0][0], "deal_id");
         assert_eq!(grid_widget.data_grid_rows[1][0], "D-2416");
+    }
+
+    #[test]
+    fn paging_across_32_plus_records_does_not_skip_boundary_rows_b_1706() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+        let path = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/assets/showcase/sales_pipeline.csv"
+        ));
+        app.open_source(path).unwrap();
+        app.confirm_import().unwrap();
+        app.advance_index().unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+
+        assert_eq!(app.visible.len(), 16);
+        assert_eq!(app.visible[1].cell(0), Some("D-2401"));
+        assert_eq!(app.visible[15].cell(0), Some("D-2415"));
+
+        // Page 2: header + D-2416..=D-2430
+        app.navigate_page(true).unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+        assert_eq!(app.visible.len(), 16);
+        assert_eq!(app.visible[0].cell(0), Some("deal_id"));
+        assert_eq!(app.visible[1].cell(0), Some("D-2416"));
+        assert_eq!(app.visible[15].cell(0), Some("D-2430"));
+
+        // Page 3: header + D-2431..=D-2445 (must not skip D-2431)
+        app.navigate_page(true).unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+        assert_eq!(app.visible.len(), 16);
+        assert_eq!(app.visible[0].cell(0), Some("deal_id"));
+        assert_eq!(app.visible[1].cell(0), Some("D-2431"));
+        assert_eq!(app.visible[15].cell(0), Some("D-2445"));
+
+        // Previous page steps cleanly back to Page 2, then Page 1
+        app.navigate_page(false).unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+        assert_eq!(app.visible[1].cell(0), Some("D-2416"));
+        assert_eq!(app.visible[15].cell(0), Some("D-2430"));
+
+        // Crossing Page 2 -> Page 3 with KeyDown("Down") from D-2430 reveals D-2431
+        app.update(
+            &mut ui,
+            UiEvent::GridCellClicked {
+                widget_id: ids.grid,
+                row: 15,
+                col: 0,
+            },
+        )
+        .unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::KeyDown {
+                widget_id: ids.grid,
+                key: "Down".to_owned(),
+                ctrl: false,
+                shift: false,
+                alt: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.visible.len(), 16);
+        assert_eq!(app.visible[0].cell(0), Some("deal_id"));
+        assert_eq!(app.visible[1].cell(0), Some("D-2431"));
+        assert_eq!(app.selected_cells(), vec![(1, 0)]);
+        assert_eq!(
+            ui.widget(ids.inspector).and_then(|s| s.text.as_deref()),
+            Some("D-2431")
+        );
+
+        app.navigate_page(false).unwrap();
+        app.navigate_page(false).unwrap();
+        assert_eq!(app.page_start(), 0);
+        assert_eq!(app.visible[1].cell(0), Some("D-2401"));
     }
 }

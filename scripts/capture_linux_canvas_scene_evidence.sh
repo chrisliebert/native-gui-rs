@@ -67,8 +67,10 @@ has_color() {
   local image="$1"
   local color="$2"
   local mean
-  # Black out non-matching pixels first so the mean is the matching fraction.
-  mean="$(convert "${image}" -alpha off -fuzz 12% -fill black +opaque "${color}" -fill white -opaque "${color}" -format '%[fx:mean]' info:)"
+  # Measure only inside the right-hand canvas pane (+290+90) with a tight 5%
+  # fuzz so Adwaita's selected tree-row highlight (#3584e4) on the left never
+  # false-matches the canvas scene blue (#1e5adc).
+  mean="$(convert "${image}" -crop +290+90 +repage -alpha off -fuzz 5% -fill black +opaque "${color}" -fill white -opaque "${color}" -format '%[fx:mean]' info:)"
   awk -v value="${mean}" 'BEGIN { if (value <= 0.01) exit 1 }'
 }
 
@@ -99,10 +101,10 @@ wait_for_color 02-replace-blue '#1e5adc' || {
   exit 1
 }
 
-# The fixture re-sets the same blue scene (queued redraw) before the resize
-# stage; capture after a settle window so the assertion covers a repaint
-# rather than the original scene replacement.
-sleep 0.6
+# The fixture switches to stage 2 (re-set blue scene / forced redraw) at 6s
+# and exits at 10s, so wait until after 6s to capture the redraw stage and
+# still leave headroom before exit for the resize capture.
+sleep 2.2
 capture 03-invalidate-blue
 has_color "${OUTPUT_DIR}/03-invalidate-blue.png" '#1e5adc' || {
   echo "forced-redraw GTK CanvasScene capture has no blue scene pixels" >&2

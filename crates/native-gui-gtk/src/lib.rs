@@ -12990,7 +12990,9 @@ fn capture_gtk_widget_rgba(widget: &gtk::Widget) -> GuiResult<(u32, u32, Vec<u8>
 mod tests {
     use super::*;
     use native_gui_core::toolbar::ToolSpec;
-    use native_gui_core::{Backend, TextRun, TextStyle};
+    use native_gui_core::Backend;
+    #[cfg(feature = "widgets-text")]
+    use native_gui_core::{TextRun, TextStyle};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static NEXT_APP_ID: AtomicUsize = AtomicUsize::new(1);
@@ -13068,6 +13070,7 @@ mod tests {
     /// a clamped, non-negative content size instead of a wrapped negative one
     /// (pre-guard, the `usize` multiply panicked in debug builds).
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn oversized_data_grid_model_extents_clamp_instead_of_wrapping() {
         struct HugeGridModel;
         impl native_gui_core::widgets::DataGridModel for HugeGridModel {
@@ -13098,6 +13101,7 @@ mod tests {
     /// the trait object the backend holds and releases it after the last cell
     /// read; reads stay non-blocking while the window has nothing resident.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn data_grid_draw_pass_pins_visible_band_and_stays_non_blocking() {
         use native_gui_core::widgets::{
             DataGridModel, WindowedDataGridConfig, WindowedDataGridModel,
@@ -13257,6 +13261,7 @@ mod tests {
         assert_eq!(label.xalign(), 0.5);
     }
 
+    #[cfg(any(feature = "widgets-data", feature = "widgets-text"))]
     fn controllers_of<T: IsA<gtk::EventController>>(widget: &impl IsA<gtk::Widget>) -> usize {
         let model = widget.as_ref().observe_controllers();
         (0..model.n_items())
@@ -13270,6 +13275,7 @@ mod tests {
     /// and on an empty list), row-level targets on existing rows, and every
     /// controller removed again when drag is disabled.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn row_drag_wiring_replaces_controllers_and_covers_existing_rows() {
         let mut backend = backend();
         let id = create(&mut backend, 1, WidgetKind::DataList, None);
@@ -13306,6 +13312,7 @@ mod tests {
     /// B-1516: GTK4 native drag session suite verifying capabilities, controller attachment
     /// lifecycle, session events (started -> entered -> moved -> dropped), and cancellation on removal.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn test_gtk_native_drag_sessions_suite() {
         let mut backend = backend();
 
@@ -13603,6 +13610,7 @@ mod tests {
     /// and swallowed their pointer picks (`gui_keyboard` rendered only the
     /// top 57 px of an 800x600 window).
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn layout_placed_flow_child_leaves_the_flow_overlay() {
         let mut backend = backend();
         let window = create(&mut backend, 1, WidgetKind::Window, Some("layout pinned"));
@@ -14305,7 +14313,7 @@ mod tests {
     /// both cases the context is discoverable through the widget's key
     /// controller, and a commit on it reaches the backend event queue.
     #[test]
-    #[cfg(feature = "widgets-canvas")]
+    #[cfg(all(feature = "widgets-canvas", feature = "widgets-text"))]
     fn canvas_and_text_input_bridge_discovered_im_contexts() {
         use gtk::prelude::*;
 
@@ -14350,6 +14358,7 @@ mod tests {
     /// cross-talk between sibling controls, while `TextChanged` stays the
     /// separate value-level signal for programmatic text.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_control_ime_commits_report_one_char_per_commit() {
         use gtk::prelude::*;
 
@@ -14419,6 +14428,7 @@ mod tests {
     /// match set report exactly one `SuggestionDismissed` per session), and
     /// the B-225 IME popup guard.
     #[test]
+    #[cfg(feature = "widgets-text")]
     #[allow(deprecated)] // The mapping intentionally uses `GtkEntryCompletion` (see `text_completion`).
     fn text_completion_maps_the_shared_contract() {
         use gtk::prelude::*;
@@ -14577,6 +14587,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_input_text_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 3, WidgetKind::TextInput, Some("Before"));
@@ -14588,6 +14599,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_input_placeholder_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 301, WidgetKind::TextInput, None);
@@ -14616,6 +14628,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_area_text_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 4, WidgetKind::TextArea, None);
@@ -14632,6 +14645,7 @@ mod tests {
     /// FS-312: `set_text_selection` applies the shared character offsets to
     /// the native GTK selection of entries and text views.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_selection_positions_the_native_controls() {
         let mut backend = backend();
         let input = create(&mut backend, 61, WidgetKind::TextInput, Some("report.txt"));
@@ -15796,6 +15810,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_input_signal_emits_text_changed() {
         let mut backend = backend();
         let id = create(&mut backend, 14, WidgetKind::TextInput, None);
@@ -15878,6 +15893,7 @@ mod tests {
     /// text controls emits no `TextChanged`, while a native (user) edit
     /// still does.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn programmatic_set_text_is_silent_but_native_edits_report() {
         use gtk::prelude::*;
 
@@ -16110,43 +16126,47 @@ mod tests {
     /// `MultiSelectionChanged`/`Toggled`. The native paths the bridges were
     /// built for still report (`checkbox_signal_emits_toggled`, the combo
     /// test above).
+    #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
     #[test]
     fn programmatic_writes_stay_silent() {
-        use gtk::prelude::*;
-
         let mut backend = backend();
-        let window = create(&mut backend, 70, WidgetKind::Window, None);
-        let list = create(&mut backend, 71, WidgetKind::DataList, None);
-        backend
-            .set_data_list_items(
-                list,
-                &["Alpha".to_owned(), "Beta".to_owned(), "Gamma".to_owned()],
-            )
-            .unwrap();
-
-        // Multi-selection: the mode switch plus the native selects stay
-        // silent (the B-545 gate covers the row events).
-        backend.set_selected_indices(list, &[0, 2]).unwrap();
-        assert!(
-            events(&mut backend).is_empty(),
-            "set_selected_indices must not echo MultiSelectionChanged"
-        );
+        #[cfg(feature = "widgets-data")]
         {
-            let NativeWidget::DataList(native) = backend.widgets.get(&list).unwrap() else {
-                panic!()
-            };
-            assert_eq!(native.list.selection_mode(), gtk::SelectionMode::Multiple);
-            let selected: Vec<i32> = native
-                .list
-                .selected_rows()
-                .iter()
-                .map(|row| row.index())
-                .collect();
-            assert_eq!(selected, vec![0, 2], "the programmatic write lands");
+            let list = create(&mut backend, 71, WidgetKind::DataList, None);
+            backend
+                .set_data_list_items(
+                    list,
+                    &["Alpha".to_owned(), "Beta".to_owned(), "Gamma".to_owned()],
+                )
+                .unwrap();
+
+            // Multi-selection: the mode switch plus the native selects stay
+            // silent (the B-545 gate covers the row events).
+            backend.set_selected_indices(list, &[0, 2]).unwrap();
+            assert!(
+                events(&mut backend).is_empty(),
+                "set_selected_indices must not echo MultiSelectionChanged"
+            );
+            {
+                let NativeWidget::DataList(native) = backend.widgets.get(&list).unwrap() else {
+                    panic!()
+                };
+                assert_eq!(native.list.selection_mode(), gtk::SelectionMode::Multiple);
+                let selected: Vec<i32> = native
+                    .list
+                    .selected_rows()
+                    .iter()
+                    .map(|row| row.index())
+                    .collect();
+                assert_eq!(selected, vec![0, 2], "the programmatic write lands");
+            }
         }
 
         #[cfg(feature = "widgets-choice")]
         {
+            use gtk::prelude::*;
+
+            let window = create(&mut backend, 70, WidgetKind::Window, None);
             // Checkbox: the programmatic write is silent.
             let check = create(&mut backend, 72, WidgetKind::Checkbox, Some("Check"));
             backend.set_checked(check, true).unwrap();
@@ -16473,6 +16493,7 @@ mod tests {
     /// X11/XTest entry points for the real-keyboard smoke below (B-497).
     /// Declared inside the test module so the library keeps no link-time X11
     /// dependency; the GTK CI cell installs `libxtst-dev` for this test.
+    #[cfg(feature = "widgets-text")]
     mod xtest {
         #![allow(non_camel_case_types, non_snake_case)]
         use std::ffi::c_void;
@@ -16508,10 +16529,12 @@ mod tests {
 
     /// Keysym of the left Control key (`keysymdef.h`). ASCII keysyms are the
     /// character codes, so a stroke's key is just `ch as u64`.
+    #[cfg(feature = "widgets-text")]
     const XK_CONTROL_L: u64 = 0xffe3;
 
     /// The X11 window behind a mapped GTK window, or `None` when GDK runs on
     /// another backend (Wayland has no XTest): the smoke skips there.
+    #[cfg(feature = "widgets-text")]
     fn x11_window(window: &gtk::ApplicationWindow) -> Option<u64> {
         let surface = window.surface()?;
         let x11 = surface.downcast::<gdk4_x11::X11Surface>().ok()?;
@@ -16521,6 +16544,7 @@ mod tests {
     /// Hands the X input focus to the window through XTest's sibling Xlib
     /// call: a bare X server has no window manager to activate the window,
     /// and GTK only moves the focus widget inside an active toplevel.
+    #[cfg(feature = "widgets-text")]
     fn claim_x_focus(xwindow: u64) {
         /// `RevertToParent`: focus reverts to the parent when the window
         /// goes away.
@@ -16546,6 +16570,7 @@ mod tests {
     /// because the test's own window is not active on a bare X server
     /// (Xvfb runs no window manager) and because a sibling test process may
     /// have taken it. Returns false when the X display cannot be opened.
+    #[cfg(feature = "widgets-text")]
     fn inject_x_stroke(xwindow: u64, modifiers: &[u64], key: char) -> bool {
         /// `RevertToParent`: focus reverts to the parent when the window
         /// goes away.
@@ -16581,6 +16606,7 @@ mod tests {
     /// its own window can steal the X focus between the focus request and
     /// the delivery, and each retry re-claims it. The events of the last
     /// attempt are returned for the assertion messages.
+    #[cfg(feature = "widgets-text")]
     fn pump_x_stroke(
         backend: &mut GtkBackend,
         xwindow: u64,
@@ -16614,6 +16640,7 @@ mod tests {
     /// Win32 lane asserts the same contract from synthetic messages; this
     /// smoke drives the X server itself.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn real_x_keyboard_strokes_follow_ordering_and_accelerator_precedence() {
         let mut backend = backend();
         let window = create(&mut backend, 52, WidgetKind::Window, Some("Keys"));
@@ -16856,6 +16883,7 @@ mod tests {
     /// are cleared. The splice path is covered too: a cells update reuses
     /// the row widgets instead of rebuilding them.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn columned_list_view_composes_headers_and_cells() {
         use gtk::prelude::*;
 
@@ -17391,6 +17419,7 @@ mod tests {
     /// and starve siblings; a list hidden before the wrap stays hidden, and
     /// re-attaching a box child moves it instead of a GTK-critical append.
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn computed_row_lists_scroll_keep_hidden_state_and_reattach_moves() {
         let mut backend = backend();
         let column = create(&mut backend, 300, WidgetKind::Container, None);
@@ -17597,6 +17626,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-data")]
     fn auto_layout_palette_does_not_enlarge_its_window_to_all_rows() {
         let mut backend = backend();
         let window = create(
@@ -17644,6 +17674,7 @@ mod tests {
     /// Xvfb + metacity run; this test pins the layout contract for the same
     /// widget shape.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn text_area_control_row_stays_inside_the_window() {
         use native_gui_core::declarative::{Button, Container, DeclarativeUi, TextArea, Window};
 
@@ -17723,6 +17754,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn computed_notepad_layout_expands_editor_without_flow_offset() {
         use native_gui_core::declarative::{
             Button, Container, DeclarativeUi, Label, TextArea, Window,
@@ -17986,6 +18018,7 @@ mod tests {
     /// default expansion and the spare height was split into equal bands;
     /// declarative padding never reached the native flow boxes either.
     #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-data"))]
     fn declarative_auto_rows_match_computed_layout() {
         use native_gui_core::declarative::{DeclarativeUi, Node};
         use native_gui_core::layout::FlexDirection;
@@ -18131,6 +18164,7 @@ mod tests {
     /// change-only bindings pattern) must not move the cursor, or typed text
     /// lands at position 0 and reads backwards ("fish" -> "hsif").
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn set_text_with_unchanged_text_keeps_the_cursor() {
         let mut backend = backend();
         let id = create(&mut backend, 1, WidgetKind::TextInput, None);
@@ -18226,6 +18260,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn rich_text_creation_and_attributes() {
         let mut backend = backend();
         let id = create(&mut backend, 701, WidgetKind::RichText, Some("Hello World"));
@@ -18240,6 +18275,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn rich_text_style_tags_and_restyle_stability() {
         let mut backend = backend();
         let id = create(
@@ -18342,6 +18378,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn rich_text_text_changed_event_and_selection() {
         let mut backend = backend();
         let id = create(
@@ -18370,6 +18407,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn image_clipboard_texture_and_live_selection_round_trip() {
         let mut backend = backend();
         let id = create(&mut backend, 99124, WidgetKind::RichText, Some("🦀 alpha"));
@@ -18472,6 +18510,7 @@ mod tests {
 
     /// Tests monospace font and placeholder text support on GTK backend.
     #[test]
+    #[cfg(feature = "widgets-text")]
     fn gtk_set_monospace_and_placeholder_text() {
         let mut backend = backend();
         let text_input = create(&mut backend, 91054, WidgetKind::TextInput, Some("Input"));
@@ -18621,6 +18660,7 @@ mod tests {
 
     /// B-1277: verify `Backend::apply_row_delta` native implementation for `DataGrid`:
     /// Insert, Update, Remove, Move, and Reorder operations.
+    #[cfg(feature = "widgets-data")]
     fn verify_apply_row_delta_data_grid_crud_and_reorder() {
         use native_gui_core::widgets::{RowKey, RowOp, RowSet};
 
@@ -18731,6 +18771,7 @@ mod tests {
     }
 
     /// B-1277: verify `Backend::apply_row_delta` incremental updates on `DataList`.
+    #[cfg(feature = "widgets-data")]
     fn verify_apply_row_delta_data_list_incremental_updates() {
         use native_gui_core::widgets::{RowKey, RowOp, RowSet};
 
@@ -18837,6 +18878,7 @@ mod tests {
     }
 
     /// B-1277: verify `Backend::apply_row_delta` incremental updates on columned `ListView`.
+    #[cfg(feature = "widgets-data")]
     fn verify_apply_row_delta_list_view_columned_incremental_updates() {
         use native_gui_core::widgets::{RowKey, RowOp, RowSet};
 
@@ -18979,9 +19021,12 @@ mod tests {
     /// B-1277: verify `Backend::apply_row_delta` native implementation across DataGrid, DataList, and ListView.
     #[test]
     fn gtk_backend_apply_row_delta_contract() {
-        verify_apply_row_delta_data_grid_crud_and_reorder();
-        verify_apply_row_delta_data_list_incremental_updates();
-        verify_apply_row_delta_list_view_columned_incremental_updates();
+        #[cfg(feature = "widgets-data")]
+        {
+            verify_apply_row_delta_data_grid_crud_and_reorder();
+            verify_apply_row_delta_data_list_incremental_updates();
+            verify_apply_row_delta_list_view_columned_incremental_updates();
+        }
         verify_apply_row_delta_unsupported_widget_and_not_found();
     }
 

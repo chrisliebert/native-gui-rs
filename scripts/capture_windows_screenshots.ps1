@@ -546,7 +546,9 @@ if ($Example.Count -gt 0) {
     if ($Category -eq 'All' -or $Category -eq 'Demos') { $TargetExamples += $DemoExamples }
 }
 
-$BaseOutDir = Join-Path $RootDir $OutputDir
+$DefaultOutDir = Join-Path $RootDir 'docs\screenshots\windows'
+$BaseOutDir = if ([System.IO.Path]::IsPathRooted($OutputDir)) { $OutputDir } else { Join-Path $RootDir $OutputDir }
+$IsCanonicalOutput = [System.IO.Path]::GetFullPath($BaseOutDir).TrimEnd('\', '/') -ieq [System.IO.Path]::GetFullPath($DefaultOutDir).TrimEnd('\', '/')
 $WidgetsOutDir = Join-Path $BaseOutDir "widgets"
 $AppsOutDir = Join-Path $BaseOutDir "apps"
 $DemosOutDir = Join-Path $BaseOutDir "demos"
@@ -1082,5 +1084,9 @@ Write-Host "`n========================================================" -Foregro
 Write-Host " Capture Complete! Success: $SuccessCount | Failed: $FailCount" -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
 
-Write-Host "`nUpdating cross-platform gallery and manifest..." -ForegroundColor Cyan
-python scripts/update_screenshot_gallery.py
+if ($IsCanonicalOutput) {
+    Write-Host "`nUpdating cross-platform gallery and manifest..." -ForegroundColor Cyan
+    python scripts/update_screenshot_gallery.py
+} else {
+    Write-Host "`nSkipping gallery/manifest update for custom -OutputDir ($BaseOutDir)." -ForegroundColor DarkGray
+}

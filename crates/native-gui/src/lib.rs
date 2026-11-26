@@ -114,7 +114,7 @@ pub use native_gui_mock::e2e;
 /// doctests, so the documentation cannot drift from the API (dogfood report
 /// item 2). Only active under `cargo test --doc`; the guides live outside the
 /// package, so this never affects normal or published builds.
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "full"))]
 mod guide_doctests {
     #[doc = include_str!("../../../README.md")]
     struct Readme;
