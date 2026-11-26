@@ -285,4 +285,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-11-26T11:13:50.924158+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-11-26T19:40:29.189227+00:00 UTC.*

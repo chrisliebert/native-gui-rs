@@ -17,8 +17,13 @@ pub fn abbreviate_user_path(path: &Path) -> String {
 
 /// Testable form of [`abbreviate_user_path`]: `env` supplies the same
 /// variables the process environment would (`HOME`, `USERPROFILE`,
-/// `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `XDG_DATA_HOME`,
+/// `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `TMPDIR`, `XDG_DATA_HOME`,
 /// `XDG_CONFIG_HOME`).
+///
+/// Unix `TMPDIR` is abbreviated to `$TMPDIR` only when the configured root is
+/// longer than `"$TMPDIR"` itself (so short `/tmp` stays `/tmp/...`, while
+/// long macOS per-user `/var/folders/.../T` paths shorten cleanly without
+/// using Windows `%TEMP%` syntax; B-1727).
 pub fn abbreviate_user_path_with<F>(path: &Path, mut env: F) -> String
 where
     F: FnMut(&str) -> Option<OsString>,
@@ -29,6 +34,7 @@ where
     const MAP: &[(&str, &str, char)] = &[
         ("TEMP", "%TEMP%", '\\'),
         ("TMP", "%TEMP%", '\\'),
+        ("TMPDIR", "$TMPDIR", '/'),
         ("APPDATA", "%APPDATA%", '\\'),
         ("LOCALAPPDATA", "%LOCALAPPDATA%", '\\'),
         ("USERPROFILE", "%USERPROFILE%", '\\'),
@@ -41,6 +47,9 @@ where
             continue;
         };
         if root.is_empty() {
+            continue;
+        }
+        if *var == "TMPDIR" && normalize_path_text(&root.to_string_lossy()).len() <= prefix.len() {
             continue;
         }
         let root = PathBuf::from(root);
@@ -201,6 +210,27 @@ mod tests {
                 &[("HOME", "/home/demo")]
             ),
             "/local-storage/native-gui/preferences.json"
+        );
+    }
+
+    #[test]
+    fn macos_long_tmpdir_abbreviates_to_dollar_tmpdir_while_short_tmp_stays_literal() {
+        assert_eq!(
+            abbreviate(
+                "/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/native-gui-sqlite-explorer-89621-1.csv",
+                &[
+                    ("HOME", "/Users/chris"),
+                    ("TMPDIR", "/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/"),
+                ],
+            ),
+            "$TMPDIR/native-gui-sqlite-explorer-89621-1.csv"
+        );
+        assert_eq!(
+            abbreviate(
+                "/tmp/native-gui-sqlite-explorer-89621-1.csv",
+                &[("HOME", "/Users/chris"), ("TMPDIR", "/tmp")],
+            ),
+            "/tmp/native-gui-sqlite-explorer-89621-1.csv"
         );
     }
 

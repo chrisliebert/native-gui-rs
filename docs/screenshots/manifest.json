@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-26T11:13:50.924158+00:00",
+  "last_updated": "2026-11-26T19:40:29.189227+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -212,7 +212,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_calculator.png",
-          "size_bytes": 72245
+          "size_bytes": 72879
         },
         "linux": {
           "status": "captured",
@@ -416,7 +416,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_download_manager.png",
-          "size_bytes": 170234
+          "size_bytes": 169018
         },
         "linux": {
           "status": "captured",
@@ -552,7 +552,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_file_manager.png",
-          "size_bytes": 165379
+          "size_bytes": 169803
         },
         "linux": {
           "status": "captured",
@@ -722,7 +722,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_job_runner.png",
-          "size_bytes": 381054
+          "size_bytes": 384679
         },
         "linux": {
           "status": "captured",
@@ -824,7 +824,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_markdown_editor.png",
-          "size_bytes": 661594
+          "size_bytes": 662081
         },
         "linux": {
           "status": "captured",
@@ -1096,7 +1096,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_socket_chat.png",
-          "size_bytes": 175311
+          "size_bytes": 174889
         },
         "linux": {
           "status": "captured",
@@ -1198,7 +1198,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_sqlite_explorer.png",
-          "size_bytes": 453060
+          "size_bytes": 526985
         },
         "linux": {
           "status": "captured",
@@ -1266,7 +1266,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_text_editor.png",
-          "size_bytes": 361290
+          "size_bytes": 265958
         },
         "linux": {
           "status": "captured",
@@ -1708,7 +1708,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_data_grid.png",
-          "size_bytes": 144628
+          "size_bytes": 188618
         },
         "linux": {
           "status": "captured",

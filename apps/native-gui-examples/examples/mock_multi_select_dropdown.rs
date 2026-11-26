@@ -40,11 +40,22 @@ fn main() {
         "search input placeholder is configured"
     );
 
-    // Initial state: dropdown starts collapsed, popup is hidden
+    // Initial state: dropdown starts collapsed, popup is hidden with desktop spacing
     assert!(!multi_select.is_open, "dropdown starts closed");
     assert!(
         !ui.is_visible(multi_select.popup),
         "popup container is hidden initially"
+    );
+    let popup_spec = ui.widget(multi_select.popup).expect("popup spec");
+    assert_eq!(
+        popup_spec.container_padding,
+        Some(6),
+        "MockBackend keeps desktop popup padding even with tui-backend compiled"
+    );
+    assert_eq!(
+        popup_spec.container_gap,
+        Some(4),
+        "MockBackend keeps desktop popup gap even with tui-backend compiled"
     );
 
     // Click button to open dropdown
@@ -405,5 +416,87 @@ mod tests {
     #[test]
     fn test_multi_select_dropdown_lifecycle() {
         main();
+    }
+
+    #[test]
+    fn test_mock_backend_collapsed_desktop_defaults_and_env_override() {
+        // Default open-state resolution only opens automatically on "tui".
+        for desktop_or_mock in ["mock", "win32", "gtk", "cocoa", "web"] {
+            assert!(
+                !MultiSelectDropdown::default_open_state(desktop_or_mock, None),
+                "{desktop_or_mock} should default to collapsed"
+            );
+            assert!(
+                MultiSelectDropdown::default_open_state(desktop_or_mock, Some("1")),
+                "{desktop_or_mock} should honor NATIVE_GUI_DROPDOWN_OPEN=1"
+            );
+        }
+        assert!(MultiSelectDropdown::default_open_state("tui", None));
+        assert!(!MultiSelectDropdown::default_open_state("tui", Some("0")));
+
+        // Verify NATIVE_GUI_DROPDOWN_OPEN=1 opens MockBackend while keeping desktop spacing.
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Override")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(window, container).unwrap();
+
+        let dropdown = MultiSelectDropdown::new_with_open_override(
+            &mut ui,
+            container,
+            &["Rust", "Go", "Zig"],
+            Some("1"),
+        )
+        .expect("dropdown with override=1");
+        assert!(dropdown.is_open, "override=1 opens popup on MockBackend");
+        assert!(ui.is_visible(dropdown.popup));
+        let popup_spec = ui.widget(dropdown.popup).expect("popup spec");
+        assert_eq!(popup_spec.container_padding, Some(6));
+        assert_eq!(popup_spec.container_gap, Some(4));
+        let btn_text = ui
+            .widget(dropdown.button)
+            .and_then(|w| w.text.as_deref())
+            .unwrap_or_default();
+        assert!(btn_text.contains('▲'));
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui-backend"))]
+    #[test]
+    fn test_tui_backend_starts_expanded_with_zero_popup_spacing() {
+        let mut ui = Ui::new(native_gui_tui::TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("TUI")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(window, container).unwrap();
+
+        let dropdown = MultiSelectDropdown::new_with_open_override(
+            &mut ui,
+            container,
+            &["Rust", "TypeScript", "Python", "Go", "C++", "Zig"],
+            None,
+        )
+        .expect("dropdown on TuiBackend");
+        assert!(dropdown.is_open, "TuiBackend defaults to expanded");
+        assert!(ui.is_visible(dropdown.popup));
+        let popup_spec = ui.widget(dropdown.popup).expect("popup spec");
+        assert_eq!(popup_spec.container_padding, Some(0));
+        assert_eq!(popup_spec.container_gap, Some(0));
+        let btn_text = ui
+            .widget(dropdown.button)
+            .and_then(|w| w.text.as_deref())
+            .unwrap_or_default();
+        assert!(btn_text.contains('▲'));
+
+        // Explicit NATIVE_GUI_DROPDOWN_OPEN=0 closes popup even on TUI while preserving 0 spacing.
+        let closed = MultiSelectDropdown::new_with_open_override(
+            &mut ui,
+            container,
+            &["Rust", "Go"],
+            Some("0"),
+        )
+        .expect("dropdown on TuiBackend with override=0");
+        assert!(!closed.is_open);
+        assert!(!ui.is_visible(closed.popup));
+        let closed_popup = ui.widget(closed.popup).expect("closed popup spec");
+        assert_eq!(closed_popup.container_padding, Some(0));
+        assert_eq!(closed_popup.container_gap, Some(0));
     }
 }

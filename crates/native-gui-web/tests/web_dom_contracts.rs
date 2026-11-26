@@ -986,14 +986,21 @@ fn test_host_backend_dom_guards_and_contract() {
         res
     );
 
-    // FontDialog is recognized as a labeled capability placeholder. The host
-    // recognizes the kind and fails only because no browser document is
-    // available; it never falls back to a fake native dialog.
+    // FontDialog is recognized as a labeled capability placeholder when
+    // `widgets-pickers` is enabled (failing only because no browser document
+    // is available on host), and rejects creation as unsupported otherwise.
     let font_spec = WidgetSpec::new(WidgetId(2), WidgetKind::FontDialog);
     let font_res = backend.create_widget(&font_spec);
+    #[cfg(feature = "widgets-pickers")]
     assert!(
         matches!(font_res, Err(GuiError::Backend(_))),
         "FontDialog placeholder must be recognized (Backend error on host), got {:?}",
+        font_res
+    );
+    #[cfg(not(feature = "widgets-pickers"))]
+    assert!(
+        matches!(font_res, Err(GuiError::UnsupportedWidget(_))),
+        "FontDialog must reject creation without widgets-pickers, got {:?}",
         font_res
     );
 }
@@ -1168,18 +1175,21 @@ fn test_host_calendar_date_and_font_dialog_setters_cover_the_showcase_build() {
         .expect("date value");
     assert_eq!(backend.date_value(picker), Some("2026-03-06"));
 
-    let font = WidgetId(912);
-    backend.register_test_widget(font, WidgetKind::FontDialog);
-    let data = FontDialogData::new(FontDescriptor::new("Helvetica", 16.0));
-    backend
-        .set_font_dialog_data(font, &data)
-        .expect("font dialog data");
-    assert_eq!(
+    #[cfg(feature = "widgets-pickers")]
+    {
+        let font = WidgetId(912);
+        backend.register_test_widget(font, WidgetKind::FontDialog);
+        let data = FontDialogData::new(FontDescriptor::new("Helvetica", 16.0));
         backend
-            .font_dialog_data(font)
-            .map(|data| data.initial.family.as_str()),
-        Some("Helvetica")
-    );
+            .set_font_dialog_data(font, &data)
+            .expect("font dialog data");
+        assert_eq!(
+            backend
+                .font_dialog_data(font)
+                .map(|data| data.initial.family.as_str()),
+            Some("Helvetica")
+        );
+    }
 
     let button = WidgetId(913);
     backend.register_test_widget(button, WidgetKind::Button);
@@ -1190,6 +1200,73 @@ fn test_host_calendar_date_and_font_dialog_setters_cover_the_showcase_build() {
         error,
         GuiError::UnsupportedWidget("set_calendar_selected_dates")
     ));
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "widgets-pickers"))]
+#[test]
+fn test_host_font_dialog_setter_and_unsupported_rejection() {
+    use native_gui_core::pickers::{FontEffects, FontWeight};
+
+    let mut backend = WebBackend::new();
+    let font = WidgetId(914);
+    backend.register_test_widget(font, WidgetKind::FontDialog);
+
+    let mut data = FontDialogData::new(
+        FontDescriptor::new("JetBrains Mono", 15.0)
+            .with_weight(FontWeight::Bold)
+            .with_italic(true),
+    );
+    data.effects = FontEffects {
+        underline: true,
+        strikeout: false,
+        color: None,
+    };
+    backend
+        .set_font_dialog_data(font, &data)
+        .expect("font dialog data");
+    assert_eq!(backend.font_dialog_data(font), Some(&data));
+
+    let button = WidgetId(915);
+    backend.register_test_widget(button, WidgetKind::Button);
+    let error = backend
+        .set_font_dialog_data(button, &data)
+        .expect_err("buttons have no font dialog data");
+    assert!(matches!(
+        error,
+        GuiError::UnsupportedWidget("set_font_dialog_data")
+    ));
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "widgets-pickers")))]
+#[test]
+fn test_host_non_picker_feature_slice_gates_picker_creation_and_keeps_host_setters() {
+    let mut backend = WebBackend::new();
+
+    for (offset, kind) in [
+        WidgetKind::FileChooserDialog,
+        WidgetKind::ColorDialog,
+        WidgetKind::Calendar,
+        WidgetKind::DatePicker,
+        WidgetKind::FontDialog,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let err = backend
+            .create_widget(&WidgetSpec::new(WidgetId(930 + offset as u64), kind))
+            .expect_err("picker creation must be gated behind widgets-pickers");
+        assert!(
+            matches!(err, GuiError::UnsupportedWidget(_)),
+            "expected UnsupportedWidget for {kind:?} without widgets-pickers, got {err:?}"
+        );
+    }
+
+    let date_id = WidgetId(935);
+    backend.register_test_widget(date_id, WidgetKind::DatePicker);
+    backend
+        .set_date_value(date_id, "2026-11-26")
+        .expect("host date setter remains available");
+    assert_eq!(backend.date_value(date_id), Some("2026-11-26"));
 }
 
 #[cfg(not(target_arch = "wasm32"))]

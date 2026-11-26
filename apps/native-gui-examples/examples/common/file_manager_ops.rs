@@ -931,32 +931,142 @@ mod tests {
         }
     }
 
+    fn sanitize_module(module: &str) -> String {
+        module
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect()
+    }
+
+    struct IsolatedTempDir(std::path::PathBuf);
+
+    impl IsolatedTempDir {
+        fn new(tag: &str, module: &str) -> Self {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            use std::time::{SystemTime, UNIX_EPOCH};
+
+            static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+            let sanitized_module = sanitize_module(module);
+            let base = std::env::temp_dir();
+            let _ = std::fs::create_dir_all(&base);
+            let pid = std::process::id();
+            loop {
+                let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let nanos = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let path = base.join(format!(
+                    "native_gui_places_{tag}_{sanitized_module}_{pid}_{seq}_{nanos}"
+                ));
+                match std::fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                }
+            }
+        }
+
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    impl Drop for IsolatedTempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn place_drops_resolve_to_the_dropped_on_folder() {
-        let dir = std::env::temp_dir().join(format!("native-gui-places-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("Documents")).unwrap();
-        std::fs::write(dir.join("file.txt"), b"x").unwrap();
-        let paths = vec![dir.clone(), dir.join("Documents")];
+        let dir = IsolatedTempDir::new("places", module_path!());
+        std::fs::create_dir_all(dir.path().join("Documents")).unwrap();
+        std::fs::write(dir.path().join("file.txt"), b"x").unwrap();
+        let paths = vec![dir.path().to_path_buf(), dir.path().join("Documents")];
 
         assert_eq!(
             place_drop_target(&paths, 1),
-            Some(dir.join("Documents")),
+            Some(dir.path().join("Documents")),
             "the row dropped on, not always Home"
         );
-        assert_eq!(place_drop_target(&paths, 0), Some(dir.clone()));
+        assert_eq!(place_drop_target(&paths, 0), Some(dir.path().to_path_buf()));
         assert_eq!(
             place_drop_target(&paths, 7),
             None,
             "out-of-range rows are ignored"
         );
         assert_eq!(
-            place_drop_target(&[dir.join("file.txt")], 0),
+            place_drop_target(&[dir.path().join("file.txt")], 0),
             None,
             "non-folder rows are ignored"
         );
+    }
 
-        let _ = std::fs::remove_dir_all(&dir);
+    /// B-1726 regression: consecutive/concurrent callers and twin `#[path]`
+    /// module mounts must get distinct temp directories and clean them up on drop.
+    #[test]
+    fn isolated_temp_dir_isolates_concurrent_and_twin_module_dirs_b1726() {
+        use std::collections::HashSet;
+
+        let module_tag = sanitize_module(module_path!());
+        let paths: Vec<std::path::PathBuf> = {
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    std::thread::spawn(|| {
+                        (0..4)
+                            .map(|_| {
+                                let dir = IsolatedTempDir::new("b1726", module_path!());
+                                assert!(dir.path().is_dir(), "temp dir must exist on disk");
+                                dir
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+
+            let mut guards = Vec::new();
+            let mut seen = HashSet::new();
+            for handle in handles {
+                for dir in handle.join().expect("thread join") {
+                    let name = dir
+                        .path()
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .expect("utf-8 temp dir name");
+                    assert!(
+                        name.contains(&module_tag),
+                        "temp dir name {name} must carry module tag {module_tag}"
+                    );
+                    assert!(
+                        seen.insert(dir.path().to_path_buf()),
+                        "duplicate temp dir allocated: {}",
+                        dir.path().display()
+                    );
+                    guards.push(dir);
+                }
+            }
+
+            let twin_a = IsolatedTempDir::new("b1726", "gui_file_manager::file_manager_ops::tests");
+            let twin_b = IsolatedTempDir::new(
+                "b1726",
+                "gui_file_manager::showcase_utils::file_manager_ops::tests",
+            );
+            assert_ne!(twin_a.path(), twin_b.path());
+            assert!(seen.insert(twin_a.path().to_path_buf()));
+            assert!(seen.insert(twin_b.path().to_path_buf()));
+            guards.push(twin_a);
+            guards.push(twin_b);
+            seen.into_iter().collect()
+        };
+
+        for path in paths {
+            assert!(
+                !path.exists(),
+                "RAII drop must remove isolated temp dir {}",
+                path.display()
+            );
+        }
     }
 
     #[test]

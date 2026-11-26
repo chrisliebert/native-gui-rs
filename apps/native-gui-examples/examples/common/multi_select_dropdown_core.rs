@@ -71,11 +71,37 @@ fn apply_a11y<B: native_gui::Backend>(
 }
 
 impl MultiSelectDropdown {
+    /// Resolves whether the dropdown popover starts open for `backend_name`.
+    ///
+    /// `NATIVE_GUI_DROPDOWN_OPEN=1` forces it open (used by desktop/Web
+    /// screenshot captures); any other set value forces it closed. When unset,
+    /// only the 80x24 `"tui"` backend starts expanded (B-1414).
+    pub fn default_open_state(backend_name: &str, open_override: Option<&str>) -> bool {
+        open_override
+            .map(|v| v == "1")
+            .unwrap_or(backend_name == "tui")
+    }
+
     pub fn new<B: native_gui::Backend>(
         ui: &mut Ui<B>,
         parent: WidgetId,
         options: &[&str],
     ) -> Result<Self, GuiError> {
+        let open_override = std::env::var("NATIVE_GUI_DROPDOWN_OPEN").ok();
+        Self::new_with_open_override(ui, parent, options, open_override.as_deref())
+    }
+
+    /// Creates a composite multi-select dropdown using an explicit override
+    /// in place of reading `NATIVE_GUI_DROPDOWN_OPEN`.
+    pub fn new_with_open_override<B: native_gui::Backend>(
+        ui: &mut Ui<B>,
+        parent: WidgetId,
+        options: &[&str],
+        open_override: Option<&str>,
+    ) -> Result<Self, GuiError> {
+        let backend_name = ui.backend().backend_name();
+        let is_tui = backend_name == "tui";
+
         let wrapper = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(wrapper, ContainerDirection::Vertical)?;
         ui.set_container_gap(wrapper, 6)?;
@@ -114,16 +140,9 @@ impl MultiSelectDropdown {
         // 2. Search and Select options popover panel
         let popup = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(popup, ContainerDirection::Vertical)?;
-        #[cfg(feature = "tui-backend")]
-        {
-            ui.set_container_padding(popup, 0)?;
-            ui.set_container_gap(popup, 0)?;
-        }
-        #[cfg(not(feature = "tui-backend"))]
-        {
-            ui.set_container_padding(popup, 6)?;
-            ui.set_container_gap(popup, 4)?;
-        }
+        let (popup_padding, popup_gap) = if is_tui { (0, 0) } else { (6, 4) };
+        ui.set_container_padding(popup, popup_padding)?;
+        ui.set_container_gap(popup, popup_gap)?;
         ui.attach(wrapper, popup)?;
 
         // 2a. Options Title Header
@@ -228,9 +247,7 @@ impl MultiSelectDropdown {
         );
         ui.attach(footer_row, cancel_btn)?;
 
-        let is_open = std::env::var("NATIVE_GUI_DROPDOWN_OPEN")
-            .map(|v| v == "1")
-            .unwrap_or(cfg!(feature = "tui-backend"));
+        let is_open = Self::default_open_state(backend_name, open_override);
 
         if !is_open {
             ui.hide(popup)?;

@@ -449,27 +449,35 @@ fn gtk_app_id(title: &str) -> String {
     format!("com.example.{segment}")
 }
 
-#[cfg(all(test, feature = "mock"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     // The backend-specific imports above are cfg-gated to the selected
-    // native backend; the test apps always drive the Mock backend, so the
-    // import is repeated here to keep every feature lane compiling.
+    // native backend; the test apps drive MockBackend / TuiBackend explicitly
+    // so every feature lane compiles and stays verified.
+    #[cfg(feature = "mock")]
     use crate::backend::mock::MockBackend;
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
+    use crate::backend::tui::TuiBackend;
+    #[cfg(any(feature = "mock", all(not(target_arch = "wasm32"), feature = "tui")))]
     use std::cell::RefCell;
+    #[cfg(any(feature = "mock", all(not(target_arch = "wasm32"), feature = "tui")))]
     use std::rc::Rc;
 
     /// Shared observations recorded by the test apps.
+    #[cfg(any(feature = "mock", all(not(target_arch = "wasm32"), feature = "tui")))]
     #[derive(Clone, Default)]
     struct Log(Rc<RefCell<Vec<String>>>);
 
-    /// The tests always drive the Mock backend; `run` resolves to the
-    /// compiled-in native backend under a feature lane, so the shared
-    /// `run_with` core is used directly and the module compiles everywhere.
+    /// The mock tests always drive the Mock backend; `run` resolves to the
+    /// compiled-in backend under a feature lane, so the shared `run_with` core
+    /// is used directly and the module compiles everywhere.
+    #[cfg(feature = "mock")]
     fn run_mock<A: App<MockBackend>>(title: &str, app: A) -> GuiResult<()> {
         run_with(title, MockBackend::default(), app)
     }
 
+    #[cfg(any(feature = "mock", all(not(target_arch = "wasm32"), feature = "tui")))]
     impl Log {
         fn push(&self, entry: impl Into<String>) {
             self.0.borrow_mut().push(entry.into());
@@ -480,11 +488,13 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "mock")]
     struct CloseAfterBuild {
         log: Log,
         window: Rc<RefCell<Option<WidgetId>>>,
     }
 
+    #[cfg(feature = "mock")]
     impl App<MockBackend> for CloseAfterBuild {
         fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             let window = ui.create(WidgetKind::Window, Some("build title"))?;
@@ -511,6 +521,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn run_builds_shows_and_stops_on_window_closed() {
         let log = Log::default();
@@ -542,10 +553,12 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "mock")]
     struct ExitOnFirstEvent {
         log: Log,
     }
 
+    #[cfg(feature = "mock")]
     impl App<MockBackend> for ExitOnFirstEvent {
         fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             let window = ui.create(WidgetKind::Window, Some("exit test"))?;
@@ -564,6 +577,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn exit_flow_stops_the_loop_without_window_closed() {
         let log = Log::default();
@@ -577,8 +591,10 @@ mod tests {
         assert_eq!(entries[1], "finish");
     }
 
+    #[cfg(feature = "mock")]
     struct BadBuild;
 
+    #[cfg(feature = "mock")]
     impl App<MockBackend> for BadBuild {
         fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             let label = ui.create(WidgetKind::Label, Some("not a window"))?;
@@ -586,6 +602,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn non_window_root_is_rejected_with_a_typed_error() {
         let err = run_mock("bad root", BadBuild).expect_err("label roots must be rejected");
@@ -595,14 +612,17 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "mock")]
     struct FailingBuild;
 
+    #[cfg(feature = "mock")]
     impl App<MockBackend> for FailingBuild {
         fn build(&mut self, _ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             Err(GuiError::UnsupportedWidget("test build failure"))
         }
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn build_errors_propagate_before_the_loop_starts() {
         let err = run_mock("failing", FailingBuild).expect_err("build errors must surface");
@@ -611,13 +631,83 @@ mod tests {
 
     #[test]
     fn backend_name_agrees_with_has_native_backend() {
-        assert_eq!(has_native_backend(), backend_name() != "mock");
+        let name = backend_name();
+        let is_native = matches!(name, "win32" | "gtk" | "cocoa" | "web");
+        let is_non_native = matches!(name, "tui" | "mock" | "none");
+        assert!(
+            is_native ^ is_non_native,
+            "backend_name() must return a documented backend identifier, got {name:?}"
+        );
+        assert_eq!(
+            has_native_backend(),
+            is_native,
+            "has_native_backend() must be true only for native backends, got backend_name={name:?}"
+        );
     }
 
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        feature = "tui",
+        not(any(
+            all(target_os = "linux", feature = "gtk"),
+            all(target_os = "windows", feature = "win32"),
+            all(target_os = "macos", feature = "cocoa"),
+        ))
+    ))]
+    #[test]
+    fn tui_backend_reports_headless_and_not_native() {
+        assert_eq!(backend_name(), "tui");
+        assert!(!has_native_backend());
+    }
+
+    #[cfg(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
+    ))]
+    #[test]
+    fn native_backend_takes_precedence_and_reports_native() {
+        assert!(has_native_backend());
+        assert!(matches!(backend_name(), "win32" | "gtk" | "cocoa" | "web"));
+    }
+
+    #[cfg(all(
+        feature = "mock",
+        not(any(
+            all(target_os = "linux", feature = "gtk"),
+            all(target_os = "windows", feature = "win32"),
+            all(target_os = "macos", feature = "cocoa"),
+            all(target_arch = "wasm32", feature = "web"),
+            all(not(target_arch = "wasm32"), feature = "tui"),
+        ))
+    ))]
+    #[test]
+    fn mock_fallback_reports_mock_and_not_native() {
+        assert_eq!(backend_name(), "mock");
+        assert!(!has_native_backend());
+    }
+
+    #[cfg(not(any(
+        feature = "mock",
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
+        all(not(target_arch = "wasm32"), feature = "tui"),
+    )))]
+    #[test]
+    fn no_backend_reports_none_and_not_native() {
+        assert_eq!(backend_name(), "none");
+        assert!(!has_native_backend());
+    }
+
+    #[cfg(feature = "mock")]
     struct ForwardsEvents {
         seen_window_resized: Rc<RefCell<Option<(i32, i32)>>>,
     }
 
+    #[cfg(feature = "mock")]
     impl App<MockBackend> for ForwardsEvents {
         fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             let window = ui.create(WidgetKind::Window, Some("resize test"))?;
@@ -639,6 +729,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn resize_events_reach_the_app_without_a_layout_root() {
         let seen = Rc::new(RefCell::new(None));
@@ -651,10 +742,12 @@ mod tests {
     }
 
     /// An app that never closes its own window, so only the budget can end it.
+    #[cfg(feature = "mock")]
     struct NeverCloses {
         log: Log,
     }
 
+    #[cfg(feature = "mock")]
     impl App<MockBackend> for NeverCloses {
         fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             let window = ui.create(WidgetKind::Window, Some("autoclose"))?;
@@ -672,6 +765,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn autoclose_budget_ends_a_run_that_never_closes_and_still_finishes() {
         let log = Log::default();
@@ -703,6 +797,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "mock")]
     #[test]
     fn no_budget_keeps_the_blocking_loop_and_stops_on_close() {
         let log = Log::default();
@@ -720,5 +815,80 @@ mod tests {
             "the queued close still ends the run: {entries:?}"
         );
         assert_eq!(entries.last().map(String::as_str), Some("finish"));
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
+    struct TuiRunnerApp {
+        log: Log,
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
+    impl App<TuiBackend> for TuiRunnerApp {
+        fn build(&mut self, ui: &mut Ui<TuiBackend>) -> GuiResult<WidgetId> {
+            let window = ui.create(WidgetKind::Window, Some("tui build"))?;
+            self.log.push("build");
+            Ok(window)
+        }
+
+        fn update(&mut self, ui: &mut Ui<TuiBackend>, event: UiEvent) -> GuiResult<AppFlow> {
+            let title = ui
+                .backend()
+                .widget(match event {
+                    UiEvent::WindowClosed { widget_id } => widget_id,
+                    _ => WidgetId(0),
+                })
+                .and_then(|spec| spec.text.clone());
+            self.log.push(format!("update:{event:?}:title={title:?}"));
+            Ok(AppFlow::Continue)
+        }
+
+        fn finish(&mut self) {
+            self.log.push("finish");
+        }
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
+    #[test]
+    fn tui_autoclose_budget_ends_run_and_finishes() {
+        let log = Log::default();
+        let app = TuiRunnerApp { log: log.clone() };
+
+        run_with_budget(
+            "tui autoclose",
+            TuiBackend::default(),
+            app,
+            Some(Duration::from_millis(20)),
+        )
+        .expect("bounded TUI run exits cleanly on budget");
+
+        assert_eq!(log.entries(), vec!["build", "finish"]);
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
+    #[test]
+    fn tui_interactive_run_without_budget_stops_on_window_closed() {
+        let log = Log::default();
+        let app = TuiRunnerApp { log: log.clone() };
+
+        run_with_budget(
+            "tui interactive",
+            TuiBackend::new_interactive(24, 80),
+            app,
+            None,
+        )
+        .expect("interactive TUI run stops on synthesized WindowClosed");
+
+        let entries = log.entries();
+        assert_eq!(entries.first().map(String::as_str), Some("build"));
+        assert_eq!(entries.last().map(String::as_str), Some("finish"));
+        let update = entries
+            .iter()
+            .find(|entry| entry.starts_with("update:"))
+            .expect("WindowClosed event reaches update");
+        assert!(update.contains("WindowClosed"), "{update}");
+        assert!(
+            update.contains(r#"title=Some("tui interactive")"#),
+            "{update}"
+        );
     }
 }

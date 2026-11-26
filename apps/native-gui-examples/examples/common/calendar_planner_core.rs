@@ -509,8 +509,63 @@ fn unescape(value: &str) -> String {
 }
 
 #[cfg(test)]
+mod test_temp {
+    use std::fs;
+    use std::io::ErrorKind;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+    pub(super) fn sanitize_module(module: &str) -> String {
+        module
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect()
+    }
+
+    pub(super) struct IsolatedTempDir(PathBuf);
+
+    impl IsolatedTempDir {
+        pub(super) fn new(tag: &str, module: &str) -> Self {
+            let sanitized_module = sanitize_module(module);
+            let base = std::env::temp_dir();
+            let _ = fs::create_dir_all(&base);
+            let pid = std::process::id();
+            loop {
+                let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let nanos = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let path = base.join(format!(
+                    "native_gui_planner_{tag}_{sanitized_module}_{pid}_{seq}_{nanos}"
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(err) if err.kind() == ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                }
+            }
+        }
+
+        pub(super) fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for IsolatedTempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
     #[test]
     fn date_filter_and_duplicate_titles_keep_distinct_ids() {
         let mut planner = CalendarPlanner::default();
@@ -541,10 +596,8 @@ mod tests {
     /// successful save.
     #[test]
     fn save_is_atomic_and_a_failed_save_keeps_the_previous_file() {
-        let dir = std::env::temp_dir().join(format!("native_gui_planner_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("calendar.tsv");
+        let dir = test_temp::IsolatedTempDir::new("atomic", module_path!());
+        let path = dir.path().join("calendar.tsv");
 
         let mut planner = CalendarPlanner::default();
         planner.add("Standup", "team").unwrap();
@@ -568,7 +621,73 @@ mod tests {
             !temporary.exists(),
             "no temp file survives a successful save"
         );
-        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// B-1726 regression: consecutive/concurrent callers and twin `#[path]`
+    /// module mounts must get distinct temp directories and clean them up on drop.
+    #[test]
+    fn isolated_temp_dir_isolates_concurrent_and_twin_module_dirs_b1726() {
+        let module_tag = test_temp::sanitize_module(module_path!());
+        let paths: Vec<PathBuf> = {
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    std::thread::spawn(|| {
+                        (0..4)
+                            .map(|_| {
+                                let dir = test_temp::IsolatedTempDir::new("b1726", module_path!());
+                                assert!(dir.path().is_dir(), "temp dir must exist on disk");
+                                dir
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+
+            let mut guards = Vec::new();
+            let mut seen = HashSet::new();
+            for handle in handles {
+                for dir in handle.join().expect("thread join") {
+                    let name = dir
+                        .path()
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .expect("utf-8 temp dir name");
+                    assert!(
+                        name.contains(&module_tag),
+                        "temp dir name {name} must carry module tag {module_tag}"
+                    );
+                    assert!(
+                        seen.insert(dir.path().to_path_buf()),
+                        "duplicate temp dir allocated: {}",
+                        dir.path().display()
+                    );
+                    guards.push(dir);
+                }
+            }
+
+            let twin_a = test_temp::IsolatedTempDir::new(
+                "b1726",
+                "gui_calendar_planner::calendar_planner_core::tests",
+            );
+            let twin_b = test_temp::IsolatedTempDir::new(
+                "b1726",
+                "gui_calendar_planner::showcase_forms::calendar_planner_core::tests",
+            );
+            assert_ne!(twin_a.path(), twin_b.path());
+            assert!(seen.insert(twin_a.path().to_path_buf()));
+            assert!(seen.insert(twin_b.path().to_path_buf()));
+            guards.push(twin_a);
+            guards.push(twin_b);
+            seen.into_iter().collect()
+        };
+
+        for path in paths {
+            assert!(
+                !path.exists(),
+                "RAII drop must remove isolated temp dir {}",
+                path.display()
+            );
+        }
     }
 }
 
@@ -603,10 +722,8 @@ mod polish_tests {
     }
     #[test]
     fn migrate_v1_to_all_day_without_losing_escapes() {
-        let root =
-            std::env::temp_dir().join(format!("suite-calendar-migration-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        let path = root.join("appointments.tsv");
+        let root = super::test_temp::IsolatedTempDir::new("migration", module_path!());
+        let path = root.path().join("appointments.tsv");
         fs::write(
             &path,
             "version\t1\n42\t2026-09-15\tReview\tfirst\\nsecond\\\\n\n",
@@ -621,7 +738,6 @@ mod polish_tests {
         let saved = planner.appointments().to_vec();
         planner.load_from(&path).unwrap();
         assert_eq!(planner.appointments(), saved);
-        fs::remove_dir_all(root).unwrap();
     }
 }
 

@@ -2556,8 +2556,29 @@ pub fn plan_grid_column_widths(
 #[allow(clippy::duplicate_mod)]
 mod user_path;
 
+/// Maximum displayed path characters in `status_label` so single-line export
+/// confirmations stay inside `right_pane` (~683 px at `WINDOW_WIDTH = 1100`)
+/// without right-edge clipping (B-1727).
+const MAX_EXPORT_STATUS_PATH_CHARS: usize = 72;
+
 fn display_user_path(path: &std::path::Path) -> String {
-    user_path::abbreviate_user_path(path)
+    compact_status_path(
+        &user_path::abbreviate_user_path(path),
+        MAX_EXPORT_STATUS_PATH_CHARS,
+    )
+}
+
+fn compact_status_path(displayed: &str, max_chars: usize) -> String {
+    let total = displayed.chars().count();
+    if total <= max_chars || max_chars < 10 {
+        return displayed.to_string();
+    }
+    let keep = max_chars.saturating_sub(1);
+    let head = keep / 3;
+    let tail = keep.saturating_sub(head);
+    let start: String = displayed.chars().take(head).collect();
+    let end: String = displayed.chars().skip(total.saturating_sub(tail)).collect();
+    format!("{start}…{end}")
 }
 
 impl SqliteExplorerApp {
@@ -4635,14 +4656,70 @@ mod tests {
 mod polish_tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
+    use std::collections::HashSet;
+    use std::io::ErrorKind;
+    use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn sanitize_module(module: &str) -> String {
+        module
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect()
+    }
+
+    struct IsolatedTempDir(PathBuf);
+
+    impl IsolatedTempDir {
+        fn new(tag: &str, module: &str) -> Self {
+            static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+            let sanitized_module = sanitize_module(module);
+            let base = std::env::temp_dir();
+            let _ = fs::create_dir_all(&base);
+            let pid = std::process::id();
+            loop {
+                let seq = TEMP_SEQ.fetch_add(1, AtomicOrdering::Relaxed);
+                let nanos = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let path = base.join(format!(
+                    "suite_sqlite_{tag}_{sanitized_module}_{pid}_{seq}_{nanos}"
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(err) if err.kind() == ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("create isolated temp dir {}: {err}", path.display()),
+                }
+            }
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for IsolatedTempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    struct RemoveFileOnDrop(PathBuf);
+
+    impl Drop for RemoveFileOnDrop {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+
     #[test]
     fn invalid_database_drop_keeps_current_er_canvas_and_result() {
-        let dir = std::env::temp_dir().join(format!("suite-sqlite-invalid-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let bad = dir.join("broken.db");
+        let dir = IsolatedTempDir::new("invalid", module_path!());
+        let bad = dir.path().join("broken.db");
         fs::write(&bad, "not a database").unwrap();
         let mut app = SqliteExplorerApp::new();
-        app.recent_store = Some(dir.join("recent.json"));
+        app.recent_store = Some(dir.path().join("recent.json"));
         let mut ui = Ui::new(MockBackend::default());
         app.build(&mut ui).unwrap();
         let ids = app.ids.unwrap();
@@ -4669,18 +4746,15 @@ mod polish_tests {
             .unwrap()
             .contains("current database retained"));
         assert!(app.recent_paths.is_empty());
-        fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn layout_keeps_default_size_all_tables_visible_and_no_empty_recent_bar() {
         // B-1399: the menu re-size must keep the 1100x760 default, the table
         // list must be tall enough for all six sample tables, and an empty
         // recent-databases combo must not render as a stray bar.
+        let dir = IsolatedTempDir::new("no_recent", module_path!());
         let mut app = SqliteExplorerApp::new();
-        app.recent_store = Some(std::env::temp_dir().join(format!(
-            "suite-sqlite-no-recent-{}/recent.json",
-            std::process::id()
-        )));
+        app.recent_store = Some(dir.path().join("recent.json"));
         let mut ui = Ui::new(MockBackend::default());
         let window = app.build(&mut ui).unwrap();
         assert_eq!(
@@ -4698,7 +4772,7 @@ mod polish_tests {
         let recent = app.recent_list.unwrap();
         assert!(app.recent_paths.is_empty());
         assert!(!ui.is_visible(recent), "an empty recent list stays hidden");
-        app.remember_database(std::env::temp_dir().join("example.db"));
+        app.remember_database(dir.path().join("example.db"));
         app.sync_recent_list(&mut ui).unwrap();
         assert!(
             ui.is_visible(recent),
@@ -4708,17 +4782,16 @@ mod polish_tests {
 
     #[test]
     fn recent_databases_are_bounded_deduplicated_persisted_and_activated() {
-        let dir = std::env::temp_dir().join(format!("suite-sqlite-recent-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let store = dir.join("recent.json");
+        let dir = IsolatedTempDir::new("recent", module_path!());
+        let store = dir.path().join("recent.json");
         let mut app = SqliteExplorerApp::new();
         app.recent_store = Some(store.clone());
         for i in 0..12 {
-            app.remember_database(dir.join(format!("{i}.db")));
+            app.remember_database(dir.path().join(format!("{i}.db")));
         }
-        app.remember_database(dir.join("5.db"));
+        app.remember_database(dir.path().join("5.db"));
         assert_eq!(app.recent_paths.len(), 10);
-        assert_eq!(app.recent_paths[0], dir.join("5.db"));
+        assert_eq!(app.recent_paths[0], dir.path().join("5.db"));
         app.save_recents().unwrap();
         let mut reloaded = SqliteExplorerApp::new();
         reloaded.recent_store = Some(store);
@@ -4741,21 +4814,19 @@ mod polish_tests {
             .as_ref()
             .unwrap()
             .contains("Open failed"));
-        fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     #[ignore = "requires the optional sqlite3 executable on PATH"]
     fn real_sqlite_drop_preserves_bytes_foreign_keys_and_csv_export() {
-        let dir = std::env::temp_dir().join(format!("suite-sqlite-real-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("fixture é.db");
+        let dir = IsolatedTempDir::new("real", module_path!());
+        let path = dir.path().join("fixture é.db");
         let output = std::process::Command::new("sqlite3").arg(&path).arg(
             "CREATE TABLE parent(id INTEGER PRIMARY KEY, name TEXT); CREATE TABLE child(id INTEGER, parent_id INTEGER REFERENCES parent(id)); INSERT INTO parent VALUES (1, 'a,b'); INSERT INTO child VALUES (2,1);"
         ).output().unwrap();
         assert!(output.status.success());
         let before = fs::read(&path).unwrap();
         let mut app = SqliteExplorerApp::new();
-        app.recent_store = Some(dir.join("recent.json"));
+        app.recent_store = Some(dir.path().join("recent.json"));
         let mut ui = Ui::new(MockBackend::default());
         app.build(&mut ui).unwrap();
         app.handle_event(
@@ -4771,10 +4842,75 @@ mod polish_tests {
         assert_eq!(app.recent_paths, vec![fs::canonicalize(&path).unwrap()]);
         assert_eq!(fs::read(&path).unwrap(), before);
         let (csv, rows) = app.export_results_csv().unwrap();
+        let _csv_guard = RemoveFileOnDrop(csv.clone());
         assert_eq!(rows, 1);
         assert!(!fs::read(&csv).unwrap().is_empty());
-        fs::remove_file(csv).unwrap();
-        fs::remove_dir_all(dir).unwrap();
+        fs::remove_file(&csv).unwrap();
+    }
+
+    /// B-1726 regression: consecutive/concurrent callers and twin `#[path]`
+    /// module mounts must get distinct temp directories and clean them up on drop.
+    #[test]
+    fn isolated_temp_dir_isolates_concurrent_and_twin_module_dirs_b1726() {
+        let module_tag = sanitize_module(module_path!());
+        let paths: Vec<PathBuf> = {
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    std::thread::spawn(|| {
+                        (0..4)
+                            .map(|_| {
+                                let dir = IsolatedTempDir::new("b1726", module_path!());
+                                assert!(dir.path().is_dir(), "temp dir must exist on disk");
+                                dir
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+
+            let mut guards = Vec::new();
+            let mut seen = HashSet::new();
+            for handle in handles {
+                for dir in handle.join().expect("thread join") {
+                    let name = dir
+                        .path()
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .expect("utf-8 temp dir name");
+                    assert!(
+                        name.contains(&module_tag),
+                        "temp dir name {name} must carry module tag {module_tag}"
+                    );
+                    assert!(
+                        seen.insert(dir.path().to_path_buf()),
+                        "duplicate temp dir allocated: {}",
+                        dir.path().display()
+                    );
+                    guards.push(dir);
+                }
+            }
+
+            let twin_a = IsolatedTempDir::new(
+                "b1726",
+                "gui_sqlite_explorer::sqlite_explorer::polish_tests",
+            );
+            let twin_b =
+                IsolatedTempDir::new("b1726", "showcase_tours::sqlite_explorer::polish_tests");
+            assert_ne!(twin_a.path(), twin_b.path());
+            assert!(seen.insert(twin_a.path().to_path_buf()));
+            assert!(seen.insert(twin_b.path().to_path_buf()));
+            guards.push(twin_a);
+            guards.push(twin_b);
+            seen.into_iter().collect()
+        };
+
+        for path in paths {
+            assert!(
+                !path.exists(),
+                "RAII drop must remove isolated temp dir {}",
+                path.display()
+            );
+        }
     }
 
     #[test]
@@ -4830,5 +4966,69 @@ mod polish_tests {
             created_at_width >= 175,
             "created_at column width {created_at_width} must be >= 175px to prevent timestamp ellipsis"
         );
+    }
+
+    #[test]
+    fn export_status_message_fits_right_pane_budget_without_clipping_b1727() {
+        let long_unix_tmp = "/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/native-gui-sqlite-explorer-89621-1.csv";
+        let abbreviated =
+            user_path::abbreviate_user_path_with(Path::new(long_unix_tmp), |key| match key {
+                "TMPDIR" => Some("/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/".into()),
+                "HOME" => Some("/Users/chris".into()),
+                _ => None,
+            });
+        assert_eq!(
+            abbreviated,
+            "$TMPDIR/native-gui-sqlite-explorer-89621-1.csv"
+        );
+        let compacted = compact_status_path(&abbreviated, MAX_EXPORT_STATUS_PATH_CHARS);
+        assert_eq!(compacted, abbreviated);
+        assert!(
+            compacted.chars().count() <= MAX_EXPORT_STATUS_PATH_CHARS,
+            "abbreviated export path must fit {MAX_EXPORT_STATUS_PATH_CHARS} chars, got {compacted}"
+        );
+
+        let extra_long = "/opt/deep/nested/sandbox/cache/output/workspaces/team-alpha/exports/native-gui-sqlite-explorer-89621-1.csv";
+        let middle_elided = compact_status_path(extra_long, MAX_EXPORT_STATUS_PATH_CHARS);
+        assert!(middle_elided.chars().count() <= MAX_EXPORT_STATUS_PATH_CHARS);
+        assert!(middle_elided.ends_with(".csv"), "{middle_elided}");
+        assert!(middle_elided.contains('…'), "{middle_elided}");
+
+        let mut app = SqliteExplorerApp::new();
+        let mut ui = Ui::new(MockBackend::default());
+        let window = app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        let menu = app.menu_ids().unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.compute_layout(window, WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
+            .unwrap();
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::MenuItemSelected {
+                menu_id: menu.bar,
+                item_id: menu.item_export,
+            },
+        )
+        .unwrap();
+        let status = ui
+            .widget(ids.status_label)
+            .and_then(|w| w.text.clone())
+            .unwrap_or_default();
+        assert!(status.starts_with("Exported "));
+        assert!(status.ends_with(".csv"), "status lost extension: {status}");
+        let suffix_len = status.split(" to ").nth(1).map_or(0, |s| s.chars().count());
+        assert!(
+            suffix_len <= MAX_EXPORT_STATUS_PATH_CHARS,
+            "export path '{status}' exceeds {MAX_EXPORT_STATUS_PATH_CHARS}-char budget"
+        );
+        let status_rect = ui.layout_rect(ids.status_label).unwrap();
+        assert!(
+            status_rect.width >= 580.0,
+            "right_pane status bar too narrow: {status_rect:?}"
+        );
+        if let Some(exported) = app.last_export_path.take() {
+            let _ = fs::remove_file(exported);
+        }
     }
 }

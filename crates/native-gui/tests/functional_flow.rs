@@ -1551,60 +1551,53 @@ fn functional_urls_and_text_dropped_round_trips_on_mock() {
     );
 }
 
-// `app::run` resolves to the compiled-in backend, so this Mock-app test only
-// compiles when no native backend feature is active (mirrors the `app` module
-// cfg); the native lanes exercise the same loop through their own coverage.
-#[cfg(not(any(
-    all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
-    all(
-        target_os = "windows",
-        any(feature = "win32", feature = "windows-backend")
-    ),
-    all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
-)))]
-#[test]
-fn functional_app_runner_drives_to_window_closed() {
-    use native_gui::app::{self, App, AppFlow};
-    use native_gui::GuiResult;
+struct RunnerApp {
+    status: WidgetId,
+    seen: std::rc::Rc<std::cell::RefCell<Vec<UiEvent>>>,
+    finished: std::rc::Rc<std::cell::RefCell<bool>>,
+}
+
+impl native_gui::app::App<MockBackend> for RunnerApp {
+    fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
+        let window = ui.create(WidgetKind::Window, Some("Runner app"))?;
+        self.status = ui.create(WidgetKind::Label, Some("count: 0"))?;
+        ui.attach(window, self.status)?;
+        ui.backend_mut().push_event(UiEvent::Clicked {
+            widget_id: self.status,
+        });
+        ui.backend_mut()
+            .push_event(UiEvent::WindowClosed { widget_id: window });
+        Ok(window)
+    }
+
+    fn update(
+        &mut self,
+        ui: &mut Ui<MockBackend>,
+        event: UiEvent,
+    ) -> GuiResult<native_gui::app::AppFlow> {
+        self.seen.borrow_mut().push(event.clone());
+        if matches!(event, UiEvent::Clicked { .. }) {
+            ui.set_text(self.status, "count: 1")?;
+            assert_eq!(
+                ui.widget(self.status).and_then(|spec| spec.text.as_deref()),
+                Some("count: 1"),
+                "update has live ui access"
+            );
+        }
+        Ok(native_gui::app::AppFlow::Continue)
+    }
+
+    fn finish(&mut self) {
+        *self.finished.borrow_mut() = true;
+    }
+}
+
+fn assert_runner_app_drives_to_window_closed<F>(run: F)
+where
+    F: FnOnce(&str, RunnerApp) -> GuiResult<()>,
+{
     use std::cell::RefCell;
     use std::rc::Rc;
-
-    struct RunnerApp {
-        status: WidgetId,
-        seen: Rc<RefCell<Vec<UiEvent>>>,
-        finished: Rc<RefCell<bool>>,
-    }
-
-    impl App<MockBackend> for RunnerApp {
-        fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
-            let window = ui.create(WidgetKind::Window, Some("Runner app"))?;
-            self.status = ui.create(WidgetKind::Label, Some("count: 0"))?;
-            ui.attach(window, self.status)?;
-            ui.backend_mut().push_event(UiEvent::Clicked {
-                widget_id: self.status,
-            });
-            ui.backend_mut()
-                .push_event(UiEvent::WindowClosed { widget_id: window });
-            Ok(window)
-        }
-
-        fn update(&mut self, ui: &mut Ui<MockBackend>, event: UiEvent) -> GuiResult<AppFlow> {
-            self.seen.borrow_mut().push(event.clone());
-            if matches!(event, UiEvent::Clicked { .. }) {
-                ui.set_text(self.status, "count: 1")?;
-                assert_eq!(
-                    ui.widget(self.status).and_then(|spec| spec.text.as_deref()),
-                    Some("count: 1"),
-                    "update has live ui access"
-                );
-            }
-            Ok(AppFlow::Continue)
-        }
-
-        fn finish(&mut self) {
-            *self.finished.borrow_mut() = true;
-        }
-    }
 
     let seen = Rc::new(RefCell::new(Vec::new()));
     let finished = Rc::new(RefCell::new(false));
@@ -1614,7 +1607,7 @@ fn functional_app_runner_drives_to_window_closed() {
         finished: Rc::clone(&finished),
     };
 
-    app::run("Runner functional", app).expect("runner should exit at WindowClosed");
+    run("Runner functional", app).expect("runner should exit at WindowClosed");
 
     let events = seen.borrow();
     assert!(
@@ -1629,78 +1622,100 @@ fn functional_app_runner_drives_to_window_closed() {
 }
 
 // `app::run` resolves to the compiled-in backend, so this Mock-app test only
-// compiles when no native backend feature is active (same gating as the
-// runner test above); the Win32 close-guard runtime test lives in the
-// backend module.
-#[cfg(not(any(
-    all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
-    all(
-        target_os = "windows",
-        any(feature = "win32", feature = "windows-backend")
-    ),
-    all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
-)))]
+// compiles when `MockBackend` is selected for `app::run` (no desktop, web, or
+// active TUI backend feature, mirroring `src/app.rs`); the `run_with` sibling
+// below verifies the same lifecycle flow on every backend lane.
+#[cfg(all(
+    feature = "mock",
+    not(any(
+        all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
+        all(
+            target_os = "windows",
+            any(feature = "win32", feature = "windows-backend")
+        ),
+        all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
+        all(target_arch = "wasm32", any(feature = "web", feature = "web-backend")),
+        all(
+            not(target_arch = "wasm32"),
+            any(feature = "tui", feature = "tui-backend")
+        ),
+    ))
+))]
 #[test]
-fn functional_close_guard_confirms_before_closing_on_mock() {
-    use native_gui::app::{self, App, AppFlow};
-    use native_gui::GuiResult;
-    use std::cell::RefCell;
-    use std::collections::VecDeque;
-    use std::rc::Rc;
+fn functional_app_runner_drives_to_window_closed() {
+    assert_runner_app_drives_to_window_closed(native_gui::app::run);
+}
 
-    struct GuardApp {
-        window: WidgetId,
-        pending: Option<u64>,
-        /// Answers fed to successive confirm dialogs: No aborts, Yes closes.
-        answers: VecDeque<bool>,
-        seen: Rc<RefCell<Vec<UiEvent>>>,
-        aborted_with_window_open: Rc<RefCell<bool>>,
+#[test]
+fn functional_app_run_with_drives_to_window_closed_on_mock() {
+    assert_runner_app_drives_to_window_closed(|title, app| {
+        native_gui::app::run_with(title, MockBackend::default(), app)
+    });
+}
+
+struct GuardApp {
+    window: WidgetId,
+    pending: Option<u64>,
+    /// Answers fed to successive confirm dialogs: No aborts, Yes closes.
+    answers: std::collections::VecDeque<bool>,
+    seen: std::rc::Rc<std::cell::RefCell<Vec<UiEvent>>>,
+    aborted_with_window_open: std::rc::Rc<std::cell::RefCell<bool>>,
+}
+
+impl native_gui::app::App<MockBackend> for GuardApp {
+    fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
+        self.window = ui.create(WidgetKind::Window, Some("Guard app"))?;
+        ui.set_close_guard(self.window, true)?;
+        ui.backend_mut().inject_close_request(self.window);
+        Ok(self.window)
     }
 
-    impl App<MockBackend> for GuardApp {
-        fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
-            self.window = ui.create(WidgetKind::Window, Some("Guard app"))?;
-            ui.set_close_guard(self.window, true)?;
-            ui.backend_mut().inject_close_request(self.window);
-            Ok(self.window)
-        }
-
-        fn update(&mut self, ui: &mut Ui<MockBackend>, event: UiEvent) -> GuiResult<AppFlow> {
-            self.seen.borrow_mut().push(event.clone());
-            match event {
-                UiEvent::CloseRequested { widget_id } if widget_id == self.window => {
-                    let token = ui.show_confirm_dialog("Unsaved changes", "Discard?")?;
-                    self.pending = Some(token);
-                    // Feed the scripted answer; a real user answers the dialog.
-                    let confirmed = self.answers.pop_front().expect("scripted answer");
-                    ui.backend_mut()
-                        .push_event(UiEvent::DialogResponse { token, confirmed });
-                }
-                UiEvent::DialogResponse { token, confirmed } if self.pending == Some(token) => {
-                    self.pending = None;
-                    if confirmed {
-                        assert!(
-                            ui.widget(self.window).is_some(),
-                            "the window is still open when the close is approved"
-                        );
-                        ui.set_close_guard(self.window, false)?;
-                        ui.remove(self.window)?;
-                        assert!(ui.widget(self.window).is_none());
-                        ui.backend_mut().push_event(UiEvent::WindowClosed {
-                            widget_id: self.window,
-                        });
-                    } else {
-                        *self.aborted_with_window_open.borrow_mut() =
-                            ui.widget(self.window).is_some();
-                        // Aborted: ask again to exercise the approve path.
-                        ui.backend_mut().inject_close_request(self.window);
-                    }
-                }
-                _ => {}
+    fn update(
+        &mut self,
+        ui: &mut Ui<MockBackend>,
+        event: UiEvent,
+    ) -> GuiResult<native_gui::app::AppFlow> {
+        self.seen.borrow_mut().push(event.clone());
+        match event {
+            UiEvent::CloseRequested { widget_id } if widget_id == self.window => {
+                let token = ui.show_confirm_dialog("Unsaved changes", "Discard?")?;
+                self.pending = Some(token);
+                // Feed the scripted answer; a real user answers the dialog.
+                let confirmed = self.answers.pop_front().expect("scripted answer");
+                ui.backend_mut()
+                    .push_event(UiEvent::DialogResponse { token, confirmed });
             }
-            Ok(AppFlow::Continue)
+            UiEvent::DialogResponse { token, confirmed } if self.pending == Some(token) => {
+                self.pending = None;
+                if confirmed {
+                    assert!(
+                        ui.widget(self.window).is_some(),
+                        "the window is still open when the close is approved"
+                    );
+                    ui.set_close_guard(self.window, false)?;
+                    ui.remove(self.window)?;
+                    assert!(ui.widget(self.window).is_none());
+                    ui.backend_mut().push_event(UiEvent::WindowClosed {
+                        widget_id: self.window,
+                    });
+                } else {
+                    *self.aborted_with_window_open.borrow_mut() = ui.widget(self.window).is_some();
+                    // Aborted: ask again to exercise the approve path.
+                    ui.backend_mut().inject_close_request(self.window);
+                }
+            }
+            _ => {}
         }
+        Ok(native_gui::app::AppFlow::Continue)
     }
+}
+
+fn assert_close_guard_confirms_before_closing<F>(run: F)
+where
+    F: FnOnce(&str, GuardApp) -> GuiResult<()>,
+{
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
     let seen = Rc::new(RefCell::new(Vec::new()));
     let aborted_ok = Rc::new(RefCell::new(false));
@@ -1711,7 +1726,7 @@ fn functional_close_guard_confirms_before_closing_on_mock() {
         seen: Rc::clone(&seen),
         aborted_with_window_open: Rc::clone(&aborted_ok),
     };
-    app::run("Close guard functional", app).expect("runner exits once the close is approved");
+    run("Close guard functional", app).expect("runner exits once the close is approved");
 
     let events = seen.borrow();
     let kinds: Vec<&str> = events
@@ -1729,6 +1744,38 @@ fn functional_close_guard_confirms_before_closing_on_mock() {
         "the No answer retried, the Yes answer closed: {events:?}"
     );
     assert!(*aborted_ok.borrow(), "the No answer left the window open");
+}
+
+// `app::run` resolves to the compiled-in backend, so this Mock-app test only
+// compiles when `MockBackend` is selected for `app::run` (same gating as the
+// runner test above); the Win32 close-guard runtime test lives in the backend
+// module, and the `run_with` sibling verifies this flow on every backend lane.
+#[cfg(all(
+    feature = "mock",
+    not(any(
+        all(target_os = "linux", any(feature = "gtk", feature = "gtk-backend")),
+        all(
+            target_os = "windows",
+            any(feature = "win32", feature = "windows-backend")
+        ),
+        all(target_os = "macos", any(feature = "cocoa", feature = "cocoa-backend")),
+        all(target_arch = "wasm32", any(feature = "web", feature = "web-backend")),
+        all(
+            not(target_arch = "wasm32"),
+            any(feature = "tui", feature = "tui-backend")
+        ),
+    ))
+))]
+#[test]
+fn functional_close_guard_confirms_before_closing_on_mock() {
+    assert_close_guard_confirms_before_closing(native_gui::app::run);
+}
+
+#[test]
+fn functional_close_guard_run_with_confirms_before_closing_on_mock() {
+    assert_close_guard_confirms_before_closing(|title, app| {
+        native_gui::app::run_with(title, MockBackend::default(), app)
+    });
 }
 
 /// One canonical setter per [`WidgetProperty`] row (THEOREM-001, B-505).
