@@ -1345,6 +1345,10 @@ pub struct JobRunnerMenuIds {
 /// Minimum status-bar width that fits every job summary line (B-1403, B-1454).
 const STATUS_MIN_WIDTH: i32 = 620;
 
+/// Button and toolbar row height that satisfies GTK4 Adwaita `GtkButton` natural
+/// height (~34 px) without clipping bottom borders or overflowing 1040x680 (B-1721).
+const TOOLBAR_BUTTON_HEIGHT: i32 = 34;
+
 /// Widget IDs for the job runner view.
 #[derive(Debug, Clone, Copy)]
 pub struct JobRunnerWidgetIds {
@@ -1412,16 +1416,16 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(log_actions, 8)?;
     ui.attach(root, log_actions)?;
     let copy_log_btn = ui.create(WidgetKind::Button, Some("Copy selected log"))?;
-    ui.set_size(copy_log_btn, 155, 28)?;
+    ui.set_size(copy_log_btn, 155, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(copy_log_btn, Some(IconRole::Copy))?;
     ui.attach(log_actions, copy_log_btn)?;
     let save_log_btn = ui.create(WidgetKind::FileChooserDialog, Some("Save selected log"))?;
-    ui.set_size(save_log_btn, 155, 28)?;
+    ui.set_size(save_log_btn, 155, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_file_chooser_mode(save_log_btn, native_gui::FileChooserMode::SaveFile)?;
     ui.set_icon(save_log_btn, Some(IconRole::Save))?;
     ui.attach(log_actions, save_log_btn)?;
     let rerun_btn = ui.create(WidgetKind::Button, Some("Rerun last job"))?;
-    ui.set_size(rerun_btn, 135, 28)?;
+    ui.set_size(rerun_btn, 135, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(rerun_btn, Some(IconRole::Refresh))?;
     ui.attach(log_actions, rerun_btn)?;
 
@@ -1433,31 +1437,31 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
 
     let run_btn = ui.create(WidgetKind::Button, Some("Run All"))?;
     ui.attach(toolbar_row, run_btn)?;
-    ui.set_size(run_btn, 100, 28)?;
+    ui.set_size(run_btn, 100, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(run_btn, Some(IconRole::Play))?;
 
     let stop_btn = ui.create(WidgetKind::Button, Some("Stop All"))?;
     ui.attach(toolbar_row, stop_btn)?;
-    ui.set_size(stop_btn, 100, 28)?;
+    ui.set_size(stop_btn, 100, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(stop_btn, Some(IconRole::Stop))?;
 
     let clear_btn = ui.create(WidgetKind::Button, Some("Clear / Reset"))?;
     ui.attach(toolbar_row, clear_btn)?;
-    ui.set_size(clear_btn, 145, 28)?;
+    ui.set_size(clear_btn, 145, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(clear_btn, Some(IconRole::Delete))?;
 
     let conc_text = format!("Concurrency: {}", runner.concurrency_limit);
     let concurrency_label = ui.create(WidgetKind::Label, Some(&conc_text))?;
     ui.attach(toolbar_row, concurrency_label)?;
-    ui.set_size(concurrency_label, 130, 28)?;
+    ui.set_size(concurrency_label, 130, TOOLBAR_BUTTON_HEIGHT)?;
 
     let dec_concurrency_btn = ui.create(WidgetKind::Button, Some("[-]"))?;
     ui.attach(toolbar_row, dec_concurrency_btn)?;
-    ui.set_size(dec_concurrency_btn, 36, 28)?;
+    ui.set_size(dec_concurrency_btn, 36, TOOLBAR_BUTTON_HEIGHT)?;
 
     let inc_concurrency_btn = ui.create(WidgetKind::Button, Some("[+]"))?;
     ui.attach(toolbar_row, inc_concurrency_btn)?;
-    ui.set_size(inc_concurrency_btn, 36, 28)?;
+    ui.set_size(inc_concurrency_btn, 36, TOOLBAR_BUTTON_HEIGHT)?;
 
     // Split layout (Left: Jobs List, Right: Log Output)
     let split_row = ui.create(WidgetKind::Container, None)?;
@@ -1525,12 +1529,15 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(editor_buttons, 6)?;
     ui.attach(left_col, editor_buttons)?;
     let new_job_btn = ui.create(WidgetKind::Button, Some("New"))?;
+    ui.set_min_size(new_job_btn, 0, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(new_job_btn, Some(IconRole::New))?;
     ui.attach(editor_buttons, new_job_btn)?;
     let add_job_btn = ui.create(WidgetKind::Button, Some("Add Job"))?;
+    ui.set_min_size(add_job_btn, 0, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(add_job_btn, Some(IconRole::New))?;
     ui.attach(editor_buttons, add_job_btn)?;
     let save_job_btn = ui.create(WidgetKind::Button, Some("Save Changes"))?;
+    ui.set_min_size(save_job_btn, 0, TOOLBAR_BUTTON_HEIGHT)?;
     ui.set_icon(save_job_btn, Some(IconRole::Save))?;
     ui.attach(editor_buttons, save_job_btn)?;
 
@@ -1836,5 +1843,449 @@ mod polish_tests {
             Some(8),
             "log actions container must have a gap of 8px"
         );
+    }
+
+    /// B-1721: Row 1 (`log_actions`) and Row 2 (`toolbar_row`) buttons must keep enough height
+    /// for GTK4 Adwaita rendering without clipping or overlapping adjacent rows inside 1040x680.
+    #[test]
+    fn test_log_actions_and_toolbar_row_height_and_clearance() {
+        use native_gui::backend::mock::MockBackend;
+        let mut ui = Ui::new(MockBackend::with_natural_sizes());
+        let runner = JobRunner::new(default_demo_jobs(), 2);
+        let ids = build_job_runner_ui(&mut ui, &runner).expect("build ui");
+        ui.show(ids.window).expect("show window");
+        ui.compute_layout(ids.window, 1040.0, 680.0)
+            .expect("compute layout");
+
+        let log_actions_id = ui
+            .widget(ids.copy_log_btn)
+            .and_then(|s| s.parent)
+            .expect("log_actions parent");
+        let toolbar_row_id = ui
+            .widget(ids.run_btn)
+            .and_then(|s| s.parent)
+            .expect("toolbar_row parent");
+        let header_row_id = ui
+            .widget(ids.title_label)
+            .and_then(|s| s.parent)
+            .expect("header_row parent");
+        let left_col_id = ui
+            .widget(ids.jobs_list)
+            .and_then(|s| s.parent)
+            .expect("left_col parent");
+        let split_row_id = ui
+            .widget(left_col_id)
+            .and_then(|s| s.parent)
+            .expect("split_row parent");
+
+        let editor_buttons_id = ui
+            .widget(ids.new_job_btn)
+            .and_then(|s| s.parent)
+            .expect("editor_buttons parent");
+
+        let header_rect = ui.layout_rect(header_row_id).expect("header rect");
+        let log_actions_rect = ui.layout_rect(log_actions_id).expect("log_actions rect");
+        let toolbar_rect = ui.layout_rect(toolbar_row_id).expect("toolbar_row rect");
+        let editor_buttons_rect = ui
+            .layout_rect(editor_buttons_id)
+            .expect("editor_buttons rect");
+        let split_rect = ui.layout_rect(split_row_id).expect("split_row rect");
+        let status_rect = ui.layout_rect(ids.status_label).expect("status rect");
+        let jobs_list_rect = ui.layout_rect(ids.jobs_list).expect("jobs_list rect");
+        let log_text_rect = ui.layout_rect(ids.log_text_area).expect("log_text rect");
+
+        let min_button_h = TOOLBAR_BUTTON_HEIGHT as f32;
+        for (name, id, min_w) in [
+            ("copy_log_btn", ids.copy_log_btn, 155.0),
+            ("save_log_btn", ids.save_log_btn, 155.0),
+            ("rerun_btn", ids.rerun_btn, 135.0),
+        ] {
+            let r = ui.layout_rect(id).expect(name);
+            assert!(
+                r.width >= min_w,
+                "{name} width {} shrunk below {min_w}",
+                r.width
+            );
+            assert!(
+                r.height >= min_button_h,
+                "B-1721: {name} height {} < {min_button_h} would clip GTK4 Adwaita GtkButton bottom border",
+                r.height
+            );
+            assert!(
+                log_actions_rect.height >= r.height,
+                "log_actions height {} < {name} height {}",
+                log_actions_rect.height,
+                r.height
+            );
+        }
+
+        for (name, id, min_w) in [
+            ("run_btn", ids.run_btn, 100.0),
+            ("stop_btn", ids.stop_btn, 100.0),
+            ("clear_btn", ids.clear_btn, 145.0),
+            ("dec_concurrency_btn", ids.dec_concurrency_btn, 36.0),
+            ("inc_concurrency_btn", ids.inc_concurrency_btn, 36.0),
+        ] {
+            let r = ui.layout_rect(id).expect(name);
+            assert!(
+                r.width >= min_w,
+                "{name} width {} shrunk below {min_w}",
+                r.width
+            );
+            assert!(
+                r.height >= min_button_h,
+                "B-1721: {name} height {} < {min_button_h} would clip GTK4 Adwaita GtkButton bottom border",
+                r.height
+            );
+            assert!(
+                toolbar_rect.height >= r.height,
+                "toolbar_row height {} < {name} height {}",
+                toolbar_rect.height,
+                r.height
+            );
+        }
+
+        for (name, id) in [
+            ("new_job_btn", ids.new_job_btn),
+            ("add_job_btn", ids.add_job_btn),
+            ("save_job_btn", ids.save_job_btn),
+        ] {
+            let r = ui.layout_rect(id).expect(name);
+            assert!(
+                r.height >= min_button_h,
+                "{name} height {} < {min_button_h}",
+                r.height
+            );
+            assert!(
+                editor_buttons_rect.height >= r.height,
+                "editor_buttons height {} < {name} height {}",
+                editor_buttons_rect.height,
+                r.height
+            );
+        }
+
+        // Verify horizontal clearance within log_actions and toolbar_row.
+        let copy_rect = ui.layout_rect(ids.copy_log_btn).expect("copy rect");
+        let save_rect = ui.layout_rect(ids.save_log_btn).expect("save rect");
+        let rerun_rect = ui.layout_rect(ids.rerun_btn).expect("rerun rect");
+        assert!(copy_rect.x + copy_rect.width <= save_rect.x);
+        assert!(save_rect.x + save_rect.width <= rerun_rect.x);
+        assert!(rerun_rect.x + rerun_rect.width <= log_actions_rect.width);
+
+        let run_rect = ui.layout_rect(ids.run_btn).expect("run rect");
+        let stop_rect = ui.layout_rect(ids.stop_btn).expect("stop rect");
+        let clear_rect = ui.layout_rect(ids.clear_btn).expect("clear rect");
+        let conc_rect = ui
+            .layout_rect(ids.concurrency_label)
+            .expect("concurrency rect");
+        let dec_rect = ui.layout_rect(ids.dec_concurrency_btn).expect("dec rect");
+        let inc_rect = ui.layout_rect(ids.inc_concurrency_btn).expect("inc rect");
+        assert!(run_rect.x + run_rect.width <= stop_rect.x);
+        assert!(stop_rect.x + stop_rect.width <= clear_rect.x);
+        assert!(clear_rect.x + clear_rect.width <= conc_rect.x);
+        assert!(conc_rect.x + conc_rect.width <= dec_rect.x);
+        assert!(dec_rect.x + dec_rect.width <= inc_rect.x);
+        assert!(inc_rect.x + inc_rect.width <= toolbar_rect.width);
+        assert!(conc_rect.height >= min_button_h);
+
+        assert!(
+            header_rect.y + header_rect.height <= log_actions_rect.y,
+            "header_row ({header_rect:?}) overlaps log_actions ({log_actions_rect:?})"
+        );
+        assert!(
+            log_actions_rect.y + log_actions_rect.height <= toolbar_rect.y,
+            "log_actions ({log_actions_rect:?}) overlaps toolbar_row ({toolbar_rect:?})"
+        );
+        assert!(
+            toolbar_rect.y + toolbar_rect.height <= split_rect.y,
+            "toolbar_row ({toolbar_rect:?}) overlaps split_row ({split_rect:?})"
+        );
+        assert!(
+            split_rect.y + split_rect.height <= status_rect.y,
+            "split_row ({split_rect:?}) overlaps status_label ({status_rect:?})"
+        );
+        assert!(
+            status_rect.y + status_rect.height <= 680.0,
+            "status_label ({status_rect:?}) overflows 680px window height"
+        );
+        assert!(
+            jobs_list_rect.height >= 300.0,
+            "jobs_list height {} fell below 300px minimum",
+            jobs_list_rect.height
+        );
+        assert!(
+            log_text_rect.height >= 370.0,
+            "log_text_area height {} fell below 370px minimum",
+            log_text_rect.height
+        );
+    }
+
+    /// B-1721: Live GTK4 verification that Row 1 (`log_actions`), Row 2 (`toolbar_row`),
+    /// and Row 3 (`editor_buttons`) buttons render unclipped inside their container viewports
+    /// with zero vertical overlap against sibling rows inside the 1040x680 window.
+    #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+    #[test]
+    fn test_gtk_log_actions_and_toolbar_buttons_render_unclipped_without_overlap() {
+        use gtk4::prelude::*;
+        use native_gui::backend::linux_gtk::GtkBackend;
+
+        fn find_buttons_in(widget: &gtk4::Widget, out: &mut Vec<(String, gtk4::Button)>) {
+            if let Ok(btn) = widget.clone().downcast::<gtk4::Button>() {
+                let text = btn
+                    .label()
+                    .map(|s| s.to_string())
+                    .or_else(|| find_first_label_text(widget))
+                    .unwrap_or_default();
+                out.push((text, btn));
+                return;
+            }
+            let mut child = widget.first_child();
+            while let Some(c) = child {
+                find_buttons_in(&c, out);
+                child = c.next_sibling();
+            }
+        }
+
+        fn find_first_label_text(widget: &gtk4::Widget) -> Option<String> {
+            if let Ok(label) = widget.clone().downcast::<gtk4::Label>() {
+                return Some(label.text().to_string());
+            }
+            let mut child = widget.first_child();
+            while let Some(c) = child {
+                if let Some(t) = find_first_label_text(&c) {
+                    return Some(t);
+                }
+                child = c.next_sibling();
+            }
+            None
+        }
+
+        fn find_widget<W: IsA<gtk4::Widget>>(
+            widget: &gtk4::Widget,
+            pred: &impl Fn(&W) -> bool,
+        ) -> Option<W> {
+            if let Ok(typed) = widget.clone().downcast::<W>() {
+                if pred(&typed) {
+                    return Some(typed);
+                }
+            }
+            let mut child = widget.first_child();
+            while let Some(c) = child {
+                if let Some(found) = find_widget(&c, pred) {
+                    return Some(found);
+                }
+                child = c.next_sibling();
+            }
+            None
+        }
+
+        fn ancestor_scrolled_window(widget: &gtk4::Widget) -> Option<gtk4::ScrolledWindow> {
+            let mut cur = widget.parent();
+            while let Some(p) = cur {
+                if let Ok(sw) = p.clone().downcast::<gtk4::ScrolledWindow>() {
+                    return Some(sw);
+                }
+                cur = p.parent();
+            }
+            None
+        }
+
+        gtk4::init().expect("init gtk4");
+        let mut ui = Ui::new(GtkBackend::new("org.native_gui.job_runner.b1721.test"));
+        let runner = JobRunner::new(default_demo_jobs(), 2);
+        let ids = build_job_runner_ui(&mut ui, &runner).expect("build ui");
+        ui.show(ids.window).expect("show window");
+        for _ in 0..40 {
+            ui.dispatch_events(|_| {}).expect("dispatch gtk events");
+            thread::sleep(Duration::from_millis(10));
+        }
+
+        let gtk_window = gtk4::Window::list_toplevels()
+            .into_iter()
+            .filter_map(|w| w.downcast::<gtk4::Window>().ok())
+            .find(|w| {
+                w.is_visible() && w.title().as_deref() == Some("Job Runner & Build Dashboard")
+            })
+            .expect("live GTK4 Job Runner window");
+
+        let mut buttons = Vec::new();
+        find_buttons_in(gtk_window.upcast_ref(), &mut buttons);
+
+        let expected_labels = [
+            "Copy selected log",
+            "Save selected log",
+            "Rerun last job",
+            "Run All",
+            "Stop All",
+            "Clear / Reset",
+            "[-]",
+            "[+]",
+            "New",
+            "Add Job",
+            "Save Changes",
+        ];
+
+        let mut row1_scrollers = Vec::new();
+        let mut row2_scrollers = Vec::new();
+        let mut row3_scrollers = Vec::new();
+        let mut failures = Vec::new();
+
+        for label in expected_labels {
+            let (_, btn) = buttons
+                .iter()
+                .find(|(text, _)| text == label)
+                .unwrap_or_else(|| panic!("missing GTK button {label:?} in {buttons:?}"));
+            let (min_h, _, _, _) = btn.measure(gtk4::Orientation::Vertical, btn.width().max(-1));
+            let (min_w, _, _, _) = btn.measure(gtk4::Orientation::Horizontal, -1);
+            let scroller = ancestor_scrolled_window(btn.upcast_ref())
+                .unwrap_or_else(|| panic!("button {label:?} missing parent ScrolledWindow"));
+            let bounds = btn
+                .compute_bounds(&scroller)
+                .expect("compute button bounds in parent scroller");
+            let scroller_h = scroller.height();
+            let scroller_w = scroller.width();
+            let win_bounds = scroller
+                .compute_bounds(&gtk_window)
+                .expect("compute scroller bounds in window");
+
+            if bounds.height() + 0.5 < min_h as f32 {
+                failures.push(format!(
+                    "GTK button {label:?} bounds height {} < min_h {min_h}",
+                    bounds.height()
+                ));
+            }
+            if bounds.width() + 0.5 < min_w as f32 {
+                failures.push(format!(
+                    "GTK button {label:?} bounds width {} < min_w {min_w}",
+                    bounds.width()
+                ));
+            }
+            if bounds.y() < -0.5 || bounds.y() + bounds.height() > scroller_h as f32 + 0.5 {
+                failures.push(format!(
+                    "B-1721: GTK button {label:?} vertical bounds {}..{} clipped by parent ScrolledWindow height {scroller_h}",
+                    bounds.y(),
+                    bounds.y() + bounds.height()
+                ));
+            }
+            if bounds.x() < -0.5 || bounds.x() + bounds.width() > scroller_w as f32 + 0.5 {
+                failures.push(format!(
+                    "GTK button {label:?} horizontal bounds {}..{} clipped by parent ScrolledWindow width {scroller_w}",
+                    bounds.x(),
+                    bounds.x() + bounds.width()
+                ));
+            }
+
+            if matches!(
+                label,
+                "Copy selected log" | "Save selected log" | "Rerun last job"
+            ) {
+                row1_scrollers.push(win_bounds);
+            } else if matches!(
+                label,
+                "Run All" | "Stop All" | "Clear / Reset" | "[-]" | "[+]"
+            ) {
+                row2_scrollers.push(win_bounds);
+            } else {
+                row3_scrollers.push(win_bounds);
+            }
+        }
+
+        let row1_bottom = row1_scrollers
+            .iter()
+            .map(|r| r.y() + r.height())
+            .fold(0.0f32, f32::max);
+        let row2_top = row2_scrollers
+            .iter()
+            .map(|r| r.y())
+            .fold(f32::INFINITY, f32::min);
+        let row2_bottom = row2_scrollers
+            .iter()
+            .map(|r| r.y() + r.height())
+            .fold(0.0f32, f32::max);
+        let row3_top = row3_scrollers
+            .iter()
+            .map(|r| r.y())
+            .fold(f32::INFINITY, f32::min);
+
+        let jobs_list_box: gtk4::ListBox =
+            find_widget(gtk_window.upcast_ref(), &|_: &gtk4::ListBox| true)
+                .expect("live GTK4 jobs_list ListBox");
+        let jobs_list_scroller =
+            ancestor_scrolled_window(jobs_list_box.upcast_ref()).expect("jobs_list ScrolledWindow");
+        let jobs_list_bounds = jobs_list_scroller
+            .compute_bounds(&gtk_window)
+            .expect("jobs_list bounds");
+        let left_col_scroller = ancestor_scrolled_window(jobs_list_scroller.upcast_ref())
+            .expect("left_col ScrolledWindow");
+        let split_row_scroller = ancestor_scrolled_window(left_col_scroller.upcast_ref())
+            .expect("split_row ScrolledWindow");
+        let split_row_bounds = split_row_scroller
+            .compute_bounds(&gtk_window)
+            .expect("split_row bounds");
+
+        let log_text_view: gtk4::TextView =
+            find_widget(gtk_window.upcast_ref(), &|_: &gtk4::TextView| true)
+                .expect("live GTK4 log_text_area TextView");
+        let log_text_scroller = ancestor_scrolled_window(log_text_view.upcast_ref())
+            .expect("log_text_area ScrolledWindow");
+        let log_text_bounds = log_text_scroller
+            .compute_bounds(&gtk_window)
+            .expect("log_text_area bounds");
+
+        let status_lbl: gtk4::Label = find_widget(gtk_window.upcast_ref(), &|l: &gtk4::Label| {
+            l.text().starts_with("Ready.")
+        })
+        .expect("live GTK4 footer status_label");
+        let status_bounds = status_lbl
+            .compute_bounds(&gtk_window)
+            .expect("status_label bounds");
+
+        assert!(
+            failures.is_empty(),
+            "GTK button clipping failures:\n{}",
+            failures.join("\n")
+        );
+        assert!(
+            row1_bottom <= row2_top + 0.5,
+            "log_actions bottom {row1_bottom} overlaps toolbar_row top {row2_top}"
+        );
+        assert!(
+            row2_bottom <= split_row_bounds.y() + 0.5 && row2_bottom <= row3_top + 0.5,
+            "toolbar_row bottom {row2_bottom} overlaps split_row top {} / editor_buttons top {row3_top}",
+            split_row_bounds.y()
+        );
+        assert!(
+            jobs_list_bounds.height() >= 300.0 - 0.5,
+            "jobs_list height {} fell below 300px minimum",
+            jobs_list_bounds.height()
+        );
+        assert!(
+            log_text_bounds.height() >= 370.0 - 0.5,
+            "log_text_area height {} fell below 370px minimum",
+            log_text_bounds.height()
+        );
+        assert!(
+            split_row_bounds.y() + split_row_bounds.height() <= status_bounds.y() + 0.5,
+            "split_row bottom {} overlaps status_label top {}",
+            split_row_bounds.y() + split_row_bounds.height(),
+            status_bounds.y()
+        );
+        assert!(
+            status_bounds.y() + status_bounds.height() <= gtk_window.height() as f32 + 0.5,
+            "status_label bottom {} clipped outside GTK window height {}",
+            status_bounds.y() + status_bounds.height(),
+            gtk_window.height()
+        );
+        assert!(
+            gtk_window.width() <= 1040 && gtk_window.height() <= 680,
+            "GTK window size {}x{} exceeded 1040x680 budget",
+            gtk_window.width(),
+            gtk_window.height()
+        );
+
+        gtk_window.close();
+        for _ in 0..10 {
+            let _ = ui.dispatch_events(|_| {});
+        }
     }
 }

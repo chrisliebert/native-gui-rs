@@ -158,8 +158,8 @@ use std::path::Path;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    Backend, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole, MenuItemId, Ui,
-    WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, ContainerWrap, FileChooserMode, GuiResult, IconRole,
+    MenuItemId, Ui, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -589,7 +589,11 @@ struct DrawingBoardShell {
     btn_redo: WidgetId,
     btn_clear: WidgetId,
     tool_buttons: Vec<(WidgetId, PaintTool)>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    size_label: WidgetId,
     size_spin: WidgetId,
+    #[cfg_attr(not(test), allow(dead_code))]
+    opacity_label: WidgetId,
     opacity_spin: WidgetId,
     palette_buttons: Vec<(WidgetId, Color)>,
     current_swatch: WidgetId,
@@ -711,11 +715,16 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
     };
 
     // Toolbar: tools, brush size, open chooser.
+    // B-1720: Enable wrapping so wider native controls (e.g. GTK4 Adwaita
+    // buttons and horizontal GtkSpinButtons) flow onto a second line instead
+    // of clipping "Open Image" past the right window edge at 1280 px.
     let toolbar = ui
         .create(WidgetKind::Container, None)
         .expect("toolbar should be created");
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
+    ui.set_container_wrap(toolbar, ContainerWrap::Wrap)
+        .expect("toolbar wrap");
     ui.set_container_gap(toolbar, 4).expect("toolbar gap");
     ui.set_min_size(toolbar, 0, 40).expect("toolbar size");
     ui.set_container_scroll(toolbar, false, false)
@@ -776,6 +785,8 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
         .expect("palette row should be created");
     ui.set_container_direction(palette_row, ContainerDirection::Horizontal)
         .expect("palette row direction");
+    ui.set_container_wrap(palette_row, ContainerWrap::Wrap)
+        .expect("palette row wrap");
     ui.set_min_size(palette_row, 0, 32)
         .expect("palette row size");
     ui.set_container_scroll(palette_row, false, false)
@@ -973,7 +984,9 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
         btn_redo,
         btn_clear,
         tool_buttons,
+        size_label,
         size_spin,
+        opacity_label,
         opacity_spin,
         palette_buttons,
         current_swatch,
@@ -1041,7 +1054,9 @@ fn native_main() {
         btn_redo,
         btn_clear,
         tool_buttons,
+        size_label: _,
         size_spin,
+        opacity_label: _,
         opacity_spin,
         palette_buttons,
         current_swatch,
@@ -2244,5 +2259,473 @@ mod layout_tests {
             status_win_y >= scroll_rect.y + scroll_rect.height,
             "status sits below the scroll viewport"
         );
+    }
+
+    fn rects_overlap(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
+        let (ax, ay, aw, ah) = a;
+        let (bx, by, bw, bh) = b;
+        ax < bx + bw - 0.5 && ax + aw > bx + 0.5 && ay < by + bh - 0.5 && ay + ah > by + 0.5
+    }
+
+    fn toolbar_widget_ids(shell: &DrawingBoardShell) -> Vec<(&'static str, WidgetId)> {
+        let mut items = vec![
+            ("btn_new", shell.btn_new),
+            ("btn_save", shell.btn_save),
+            ("btn_undo", shell.btn_undo),
+            ("btn_redo", shell.btn_redo),
+            ("btn_clear", shell.btn_clear),
+        ];
+        for (index, (id, _)) in shell.tool_buttons.iter().enumerate() {
+            let name = match index {
+                0 => "tool_0",
+                1 => "tool_1",
+                2 => "tool_2",
+                3 => "tool_3",
+                4 => "tool_4",
+                5 => "tool_5",
+                6 => "tool_6",
+                7 => "tool_7",
+                _ => "tool_8",
+            };
+            items.push((name, *id));
+        }
+        items.extend([
+            ("size_label", shell.size_label),
+            ("size_spin", shell.size_spin),
+            ("opacity_label", shell.opacity_label),
+            ("opacity_spin", shell.opacity_spin),
+            ("open_chooser", shell.open_chooser),
+        ]);
+        items
+    }
+
+    #[test]
+    fn toolbar_and_palette_fit_without_clipping_and_preserve_b1335_floors() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut doc = PaintDocument::new(800, 600).expect("document");
+        doc.set_brush_size(3);
+        let shell = build_drawing_board_shell(&mut ui, &doc);
+        ui.show(shell.window).expect("show shell window");
+        ui.compute_layout(shell.window, 1280.0, 780.0)
+            .expect("compute layout 1280");
+
+        let toolbar_spec = ui.widget(shell.toolbar).expect("toolbar spec");
+        assert_eq!(
+            toolbar_spec.container_wrap,
+            Some(ContainerWrap::Wrap),
+            "B-1720: toolbar must enable wrapping so wide native controls never clip Open Image"
+        );
+        let palette_spec = ui.widget(shell.palette_row).expect("palette spec");
+        assert_eq!(
+            palette_spec.container_wrap,
+            Some(ContainerWrap::Wrap),
+            "palette_row should also wrap cleanly on narrower viewports"
+        );
+        assert!(
+            !has_scrolling_ancestor(&ui, shell.toolbar)
+                && !has_scrolling_ancestor(&ui, shell.palette_row),
+            "B-1462: chrome containers remain outside any scrolling container"
+        );
+
+        let root_rect = ui.layout_rect(shell.root).expect("root rect");
+        let toolbar_rect = ui.layout_rect(shell.toolbar).expect("toolbar rect");
+        let palette_rect = ui.layout_rect(shell.palette_row).expect("palette rect");
+        let scroll_rect = ui.layout_rect(shell.scroll).expect("scroll rect");
+
+        // B-1335 minimum width floors remain intact.
+        for (name, id, min_w) in [
+            ("btn_new", shell.btn_new, 72.0),
+            ("btn_save", shell.btn_save, 80.0),
+            ("btn_undo", shell.btn_undo, 88.0),
+            ("btn_redo", shell.btn_redo, 88.0),
+            ("btn_clear", shell.btn_clear, 88.0),
+            ("size_label", shell.size_label, 56.0),
+            ("size_spin", shell.size_spin, 72.0),
+            ("open_chooser", shell.open_chooser, 140.0),
+        ] {
+            let rect = ui.layout_rect(id).expect(name);
+            assert!(
+                rect.width >= min_w,
+                "B-1335: {name} width {} must preserve >= {min_w}",
+                rect.width
+            );
+        }
+        for (idx, (id, _)) in shell.tool_buttons.iter().enumerate() {
+            let rect = ui.layout_rect(*id).expect("tool rect");
+            assert!(
+                rect.width >= 40.0,
+                "B-1335: tool[{idx}] width {} must preserve >= 40.0",
+                rect.width
+            );
+        }
+
+        // At 1280x780, every toolbar and palette control fits inside root without overlap.
+        let mut toolbar_boxes = Vec::new();
+        for (name, id) in toolbar_widget_ids(&shell) {
+            let r = ui.layout_rect(id).expect(name);
+            let (wx, wy) = window_local_origin(&ui, id, shell.window);
+            assert!(r.width > 0.0 && r.height >= 30.0, "{name} collapsed: {r:?}");
+            assert!(
+                wx >= 0.0 && wx + r.width <= root_rect.width + 0.5,
+                "{name} overflows 1280px window: x={wx}, w={}, root_w={}",
+                r.width,
+                root_rect.width
+            );
+            assert!(
+                wy >= toolbar_rect.y - 0.5
+                    && wy + r.height <= toolbar_rect.y + toolbar_rect.height + 0.5,
+                "{name} escapes toolbar height: wy={wy}, h={}, toolbar={toolbar_rect:?}",
+                r.height
+            );
+            for (prev_name, prev_box) in &toolbar_boxes {
+                assert!(
+                    !rects_overlap(*prev_box, (wx, wy, r.width, r.height)),
+                    "{prev_name} overlaps {name}"
+                );
+            }
+            toolbar_boxes.push((name, (wx, wy, r.width, r.height)));
+        }
+        assert!(
+            toolbar_rect.y + toolbar_rect.height <= palette_rect.y + 0.5,
+            "toolbar overlaps palette_row: toolbar={toolbar_rect:?}, palette={palette_rect:?}"
+        );
+        assert!(
+            scroll_rect.height >= 600.0,
+            "canvas viewport keeps full 600px height at 1280x780, got {}",
+            scroll_rect.height
+        );
+
+        // When available width is narrower than the single-line toolbar width (simulating
+        // wider native Adwaita buttons/SpinButtons on GTK4), toolbar wraps open_chooser
+        // onto a second line inside the viewport instead of clipping off the right edge.
+        ui.set_size(shell.root, 1080, 780).expect("narrow root");
+        ui.compute_layout(shell.window, 1080.0, 780.0)
+            .expect("compute layout 1080");
+        let narrow_root = ui.layout_rect(shell.root).expect("narrow root rect");
+        let narrow_toolbar = ui.layout_rect(shell.toolbar).expect("narrow toolbar rect");
+        let narrow_palette = ui
+            .layout_rect(shell.palette_row)
+            .expect("narrow palette rect");
+        let narrow_scroll = ui.layout_rect(shell.scroll).expect("narrow scroll rect");
+        let narrow_status_bar = ui
+            .layout_rect(shell.status_bar)
+            .expect("narrow status bar rect");
+        let new_rect = ui.layout_rect(shell.btn_new).expect("btn_new narrow");
+        let open_rect = ui
+            .layout_rect(shell.open_chooser)
+            .expect("open_chooser narrow");
+
+        assert!(
+            narrow_toolbar.height > 40.0,
+            "wrapped toolbar must expand vertically past single row, got {}",
+            narrow_toolbar.height
+        );
+        assert!(
+            open_rect.y > new_rect.y,
+            "B-1720: open_chooser must wrap below row 1 when row width is constrained (new={new_rect:?}, open={open_rect:?})"
+        );
+        assert!(
+            open_rect.x >= 0.0 && open_rect.x + open_rect.width <= narrow_root.width + 0.5,
+            "B-1720: wrapped open_chooser must fit within narrow root ({}), got {open_rect:?}",
+            narrow_root.width
+        );
+        let mut narrow_boxes = Vec::new();
+        for (name, id) in toolbar_widget_ids(&shell) {
+            let r = ui.layout_rect(id).expect(name);
+            let (wx, wy) = window_local_origin(&ui, id, shell.window);
+            assert!(
+                wx >= 0.0 && wx + r.width <= narrow_root.width + 0.5,
+                "narrow {name} overflows width {}: wx={wx}, w={}",
+                narrow_root.width,
+                r.width
+            );
+            assert!(
+                wy >= narrow_toolbar.y - 0.5
+                    && wy + r.height <= narrow_toolbar.y + narrow_toolbar.height + 0.5,
+                "narrow {name} escapes wrapped toolbar bounds: wy={wy}, h={}, toolbar={narrow_toolbar:?}",
+                r.height
+            );
+            for (prev_name, prev_box) in &narrow_boxes {
+                assert!(
+                    !rects_overlap(*prev_box, (wx, wy, r.width, r.height)),
+                    "narrow {prev_name} overlaps {name}"
+                );
+            }
+            narrow_boxes.push((name, (wx, wy, r.width, r.height)));
+        }
+        assert!(
+            narrow_toolbar.y + narrow_toolbar.height <= narrow_palette.y + 0.5,
+            "wrapped toolbar overlaps palette_row"
+        );
+        assert!(
+            narrow_palette.y + narrow_palette.height <= narrow_scroll.y + 0.5,
+            "palette_row overlaps scroll viewport"
+        );
+        assert!(
+            narrow_scroll.y + narrow_scroll.height <= narrow_status_bar.y + 0.5,
+            "scroll viewport overlaps status_bar"
+        );
+    }
+
+    #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+    #[test]
+    fn gtk_toolbar_and_open_chooser_fit_inside_window_without_clipping() {
+        use gtk4::prelude::*;
+
+        let backend = platform_backend::make_backend(&format!(
+            "NativeGuiRsDrawingBoardGtkLayout{}",
+            std::process::id()
+        ))
+        .expect("gtk backend");
+        let mut ui = Ui::new(backend);
+        let mut doc = PaintDocument::new(800, 600).expect("document");
+        doc.set_brush_size(3);
+        let shell = build_drawing_board_shell(&mut ui, &doc);
+        let (_, status_text) = paint_shell_core::shell_texts(&doc);
+        ui.set_text(shell.status, &status_text)
+            .expect("status text");
+        ui.show(shell.window).expect("show shell window");
+
+        fn find_button_with_text(root: &gtk4::Widget, needle: &str) -> Option<gtk4::Widget> {
+            if let Some(btn) = root.downcast_ref::<gtk4::Button>() {
+                let mut text_match = btn.label().as_deref() == Some(needle);
+                if !text_match {
+                    let mut stack = vec![btn.clone().upcast::<gtk4::Widget>()];
+                    while let Some(node) = stack.pop() {
+                        if let Some(lbl) = node.downcast_ref::<gtk4::Label>() {
+                            if lbl.text().as_str() == needle {
+                                text_match = true;
+                                break;
+                            }
+                        }
+                        let mut c = node.first_child();
+                        while let Some(child) = c {
+                            stack.push(child.clone());
+                            c = child.next_sibling();
+                        }
+                    }
+                }
+                if text_match {
+                    return Some(root.clone());
+                }
+            }
+            let mut c = root.first_child();
+            while let Some(child) = c {
+                if let Some(found) = find_button_with_text(&child, needle) {
+                    return Some(found);
+                }
+                c = child.next_sibling();
+            }
+            None
+        }
+
+        fn find_label_containing(root: &gtk4::Widget, needle: &str) -> Option<gtk4::Widget> {
+            if let Some(lbl) = root.downcast_ref::<gtk4::Label>() {
+                if lbl.text().as_str().contains(needle) {
+                    return Some(root.clone());
+                }
+            }
+            let mut c = root.first_child();
+            while let Some(child) = c {
+                if let Some(found) = find_label_containing(&child, needle) {
+                    return Some(found);
+                }
+                c = child.next_sibling();
+            }
+            None
+        }
+
+        let start = std::time::Instant::now();
+        let mut win_opt: Option<gtk4::Window> = None;
+        while start.elapsed() < std::time::Duration::from_secs(3) {
+            let _ = ui.dispatch_events(|_| {});
+            while gtk4::glib::MainContext::default().iteration(false) {}
+            let toplevels = gtk4::Window::toplevels();
+            for i in 0..toplevels.n_items() {
+                if let Some(w) = toplevels.item(i).and_downcast::<gtk4::Window>() {
+                    if w.title().as_deref() == Some("Drawing Board") && w.width() > 0 {
+                        win_opt = Some(w);
+                    }
+                }
+            }
+            if let Some(ref w) = win_opt {
+                if w.width() >= 1280 {
+                    if let Some(root_child) = w.child() {
+                        if let Some(btn) = find_button_with_text(&root_child, "Open Image") {
+                            if btn
+                                .compute_bounds(&root_child)
+                                .is_some_and(|b| b.width() > 0.0 && b.height() > 0.0)
+                            {
+                                for _ in 0..6 {
+                                    let _ = ui.dispatch_events(|_| {});
+                                    while gtk4::glib::MainContext::default().iteration(false) {}
+                                    std::thread::sleep(std::time::Duration::from_millis(10));
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+
+        let gtk_win = win_opt.expect("Drawing Board GTK window must realize");
+        let content_root = gtk_win.child().expect("gtk window child");
+        let content_w = content_root.width() as f32;
+        let content_h = content_root.height() as f32;
+        assert!(
+            content_w >= 1280.0 && content_h >= 780.0,
+            "unexpected GTK window content size: {content_w}x{content_h}"
+        );
+
+        fn parent_gtk_box(widget: &gtk4::Widget) -> Option<gtk4::Box> {
+            let mut cur = widget.parent();
+            while let Some(p) = cur {
+                if let Ok(b) = p.clone().downcast::<gtk4::Box>() {
+                    return Some(b);
+                }
+                cur = p.parent();
+            }
+            None
+        }
+
+        fn find_drawing_area(root: &gtk4::Widget) -> Option<gtk4::Widget> {
+            if root.is::<gtk4::DrawingArea>() {
+                return Some(root.clone());
+            }
+            let mut c = root.first_child();
+            while let Some(child) = c {
+                if let Some(found) = find_drawing_area(&child) {
+                    return Some(found);
+                }
+                c = child.next_sibling();
+            }
+            None
+        }
+
+        fn visible_child_bounds(
+            container: &gtk4::Box,
+            relative_to: &gtk4::Widget,
+        ) -> Vec<(f32, f32, f32, f32)> {
+            let mut out = Vec::new();
+            let mut c = container.first_child();
+            while let Some(child) = c {
+                if child.should_layout() && child.is_visible() {
+                    let b = child
+                        .compute_bounds(relative_to)
+                        .expect("child compute_bounds");
+                    out.push((b.x(), b.y(), b.width(), b.height()));
+                }
+                c = child.next_sibling();
+            }
+            out
+        }
+
+        let open_widget =
+            find_button_with_text(&content_root, "Open Image").expect("Open Image button");
+        let open_bounds = open_widget
+            .compute_bounds(&content_root)
+            .expect("open_chooser compute_bounds");
+        assert!(
+            open_bounds.width() >= 135.0 && open_bounds.height() >= 30.0,
+            "B-1720: open_chooser collapsed on GTK4: {open_bounds:?}"
+        );
+        assert!(
+            open_bounds.x() >= 0.0 && open_bounds.x() + open_bounds.width() <= content_w + 0.5,
+            "B-1720: open_chooser ({open_bounds:?}) overflows GTK4 window width ({content_w})"
+        );
+
+        let toolbar_box = parent_gtk_box(&open_widget).expect("toolbar GtkBox");
+        let toolbar_bounds = toolbar_box
+            .compute_bounds(&content_root)
+            .expect("toolbar compute_bounds");
+        let toolbar_children = visible_child_bounds(&toolbar_box, &content_root);
+        assert_eq!(
+            toolbar_children.len(),
+            19,
+            "expected all 19 visible toolbar controls in toolbar GtkBox"
+        );
+        for (i, &(x, y, w, h)) in toolbar_children.iter().enumerate() {
+            assert!(
+                w >= 30.0 && h >= 20.0,
+                "GTK4 toolbar child {i} has degenerate size {w}x{h}"
+            );
+            assert!(
+                x >= 0.0 && x + w <= content_w + 0.5,
+                "B-1720: GTK4 toolbar child {i} overflows window width ({content_w}): x={x}, w={w}"
+            );
+            assert!(
+                y >= toolbar_bounds.y() - 0.5
+                    && y + h <= toolbar_bounds.y() + toolbar_bounds.height() + 0.5,
+                "GTK4 toolbar child {i} escapes toolbar vertical bounds: y={y}, h={h}, toolbar={toolbar_bounds:?}"
+            );
+            for (j, &other) in toolbar_children.iter().enumerate().take(i) {
+                assert!(
+                    !rects_overlap(other, (x, y, w, h)),
+                    "GTK4 toolbar children {j} ({other:?}) and {i} ({x},{y},{w},{h}) overlap"
+                );
+            }
+        }
+
+        let more_colors = find_button_with_text(&content_root, paint_shell_core::MORE_COLORS_LABEL)
+            .expect("More colors button");
+        let palette_box = parent_gtk_box(&more_colors).expect("palette_row GtkBox");
+        let palette_bounds = palette_box
+            .compute_bounds(&content_root)
+            .expect("palette compute_bounds");
+        assert!(
+            palette_bounds.y() >= toolbar_bounds.y() + toolbar_bounds.height() - 0.5,
+            "palette_row overlaps wrapped toolbar: toolbar={toolbar_bounds:?}, palette={palette_bounds:?}"
+        );
+        let palette_children = visible_child_bounds(&palette_box, &content_root);
+        assert_eq!(
+            palette_children.len(),
+            18,
+            "expected 16 swatches + active swatch + More colors in palette_row"
+        );
+        for (i, &(x, y, w, h)) in palette_children.iter().enumerate() {
+            assert!(w > 0.0 && h > 0.0, "palette child {i} collapsed");
+            assert!(
+                x >= 0.0 && x + w <= content_w + 0.5,
+                "palette child {i} overflows window width {content_w}: x={x}, w={w}"
+            );
+            for (j, &other) in palette_children.iter().enumerate().take(i) {
+                assert!(
+                    !rects_overlap(other, (x, y, w, h)),
+                    "palette children {j} and {i} overlap: {other:?} vs ({x},{y},{w},{h})"
+                );
+            }
+        }
+
+        let canvas_widget = find_drawing_area(&content_root).expect("canvas DrawingArea");
+        let canvas_bounds = canvas_widget
+            .compute_bounds(&content_root)
+            .expect("canvas compute_bounds");
+        assert!(
+            canvas_bounds.y() >= palette_bounds.y() + palette_bounds.height() - 0.5,
+            "canvas overlaps palette_row: palette={palette_bounds:?}, canvas={canvas_bounds:?}"
+        );
+        assert!(
+            canvas_bounds.width() >= 800.0 && canvas_bounds.height() >= 600.0,
+            "canvas lost 800x600 size: {canvas_bounds:?}"
+        );
+
+        let status_widget = find_label_containing(&content_root, "800×600").expect("status label");
+        let status_bounds = status_widget
+            .compute_bounds(&content_root)
+            .expect("status compute_bounds");
+        assert!(
+            status_bounds.x() >= 8.0,
+            "B-1696: GTK4 status label must keep x >= 8 inset, got {:?}",
+            status_bounds
+        );
+        assert!(
+            status_bounds.y() >= canvas_bounds.y() + canvas_bounds.height() - 0.5
+                && status_bounds.y() + status_bounds.height() <= content_h + 0.5,
+            "status bar must sit below canvas inside window height {content_h}: status={status_bounds:?}, canvas={canvas_bounds:?}"
+        );
+
+        let _ = ui.remove(shell.window);
     }
 }
