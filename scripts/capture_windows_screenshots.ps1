@@ -605,12 +605,13 @@ function Test-UniformBitmap {
 }
 
 # Captures one window via PrintWindow by combining PW_RENDERFULLCONTENT (flags=2)
-# for the Windows 11 DWM frame and text `Static` labels with synchronous WM_PRINT
-# (flags=0) for the client area. On locked/unattended Windows 11 desktops DWM
-# composition can stall on ListBox rows, owner-drawn buttons (ODT_BUTTON), and
-# RichEdit lines under flags=2 alone, while full-client flags=0 can drop the
-# bottom-most text `Static` child in Z-order; restoring only non-empty text
-# `Static` rects from flags=2 yields both complete child controls and labels.
+# for the Windows 11 DWM frame, text `Static` labels, and `SysMonthCal32`
+# calendars with synchronous WM_PRINT (flags=0) for the client area. On
+# locked/unattended Windows 11 desktops DWM composition can stall on ListBox rows,
+# owner-drawn buttons (ODT_BUTTON), and RichEdit lines under flags=2 alone, while
+# full-client flags=0 blanks `SysMonthCal32` and can drop the bottom-most text
+# `Static` child in Z-order; restoring non-empty text `Static` and `SysMonthCal32`
+# rects from flags=2 yields both complete child controls and labels.
 function Capture-PrintWindowBitmap {
     param(
         [IntPtr]$hWnd,
@@ -628,31 +629,33 @@ function Capture-PrintWindowBitmap {
         $hasClient = [Win32Capture]::ClientToScreen($hWnd, [ref]$clientPt)
     }
 
-    $staticRects = New-Object System.Collections.Generic.List[RECT]
+    $pw2RestoreRects = New-Object System.Collections.Generic.List[RECT]
     $childProc = [Win32Capture+EnumWindowsProc]{
         param([IntPtr]$child, [IntPtr]$lParam)
         if (-not [Win32Capture]::IsWindowVisible($child)) { return $true }
         $cls = [Win32Capture]::GetWindowClassName($child)
-        if ($cls -eq 'Static' -and [Win32Capture]::GetWindowTextLength($child) -gt 0) {
+        $restoreFromPw2 = ($cls -eq 'SysMonthCal32')
+        if (-not $restoreFromPw2 -and $cls -eq 'Static' -and [Win32Capture]::GetWindowTextLength($child) -gt 0) {
             $staticType = [Win32Capture]::GetWindowLong($child, -16) -band 0x1F
             # Text alignment types: SS_LEFT(0), SS_CENTER(1), SS_RIGHT(2), SS_SIMPLE(0xB), SS_LEFTNOWORDWRAP(0xC)
-            if ($staticType -in @(0, 1, 2, 0xB, 0xC)) {
-                $cr = New-Object RECT
-                if ([Win32Capture]::GetWindowRect($child, [ref]$cr)) {
-                    $parent = [Win32Capture]::GetParent($child)
-                    if ($parent -ne [IntPtr]::Zero -and $parent -ne $hWnd) {
-                        $pr = New-Object RECT
-                        if ([Win32Capture]::GetWindowRect($parent, [ref]$pr)) {
-                            $cr.Left = [Math]::Max($cr.Left, $pr.Left)
-                            $cr.Top = [Math]::Max($cr.Top, $pr.Top)
-                            $cr.Right = [Math]::Min($cr.Right, $pr.Right)
-                            $cr.Bottom = [Math]::Min($cr.Bottom, $pr.Bottom)
-                        }
+            $restoreFromPw2 = ($staticType -in @(0, 1, 2, 0xB, 0xC))
+        }
+        if ($restoreFromPw2) {
+            $cr = New-Object RECT
+            if ([Win32Capture]::GetWindowRect($child, [ref]$cr)) {
+                $parent = [Win32Capture]::GetParent($child)
+                if ($parent -ne [IntPtr]::Zero -and $parent -ne $hWnd) {
+                    $pr = New-Object RECT
+                    if ([Win32Capture]::GetWindowRect($parent, [ref]$pr)) {
+                        $cr.Left = [Math]::Max($cr.Left, $pr.Left)
+                        $cr.Top = [Math]::Max($cr.Top, $pr.Top)
+                        $cr.Right = [Math]::Min($cr.Right, $pr.Right)
+                        $cr.Bottom = [Math]::Min($cr.Bottom, $pr.Bottom)
                     }
-                    if ($Scale -ne 1.0) { $cr = [Win32Capture]::ToPhysical($cr, $Scale) }
-                    if (($cr.Right - $cr.Left) -gt 1 -and ($cr.Bottom - $cr.Top) -gt 1) {
-                        $staticRects.Add($cr)
-                    }
+                }
+                if ($Scale -ne 1.0) { $cr = [Win32Capture]::ToPhysical($cr, $Scale) }
+                if (($cr.Right - $cr.Left) -gt 1 -and ($cr.Bottom - $cr.Top) -gt 1) {
+                    $pw2RestoreRects.Add($cr)
                 }
             }
         }
@@ -712,7 +715,7 @@ function Capture-PrintWindowBitmap {
             $graphics.DrawImage($clientBmp, $rect, $rect, [System.Drawing.GraphicsUnit]::Pixel)
             $clientBmp.Dispose()
 
-            foreach ($sr in $staticRects) {
+            foreach ($sr in $pw2RestoreRects) {
                 $rl = [Math]::Max($clLeft, $sr.Left - $winRect.Left)
                 $rt = [Math]::Max($clTop, $sr.Top - $winRect.Top)
                 $rr = [Math]::Min($clRight, $sr.Right - $winRect.Left)

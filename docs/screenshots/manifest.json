@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-26T19:40:29.189227+00:00",
+  "last_updated": "2026-11-27T04:10:59.098654+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -445,7 +445,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_drawing_board.png",
-          "size_bytes": 24649
+          "size_bytes": 24819
         },
         "macos": {
           "status": "captured",
@@ -717,7 +717,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_job_runner.png",
-          "size_bytes": 42613
+          "size_bytes": 42650
         },
         "macos": {
           "status": "captured",
