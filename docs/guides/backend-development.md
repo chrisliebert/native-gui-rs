@@ -8,8 +8,8 @@ bite in practice, and the verification lanes you can run from any host.
 Related reading: [contribution workflow](../../CONTRIBUTING.md),
 [test plan](../quality/test-plan.md), [platform matrix](../quality/testing-matrix.md),
 [widget-porting workflow](../../.github/skills/add-widget/SKILL.md),
-[Cocoa implementation workflow](../../.github/skills/cocoa-backend/SKILL.md),
-[macOS verification](../../.github/skills/macos-verify/SKILL.md), and
+[Cocoa platform guide](../platforms/macos.md),
+[platform matrix and visual checks](../../.github/skills/screenshot-review/SKILL.md), and
 [drawing model](../design/canvas-api-rfc.md).
 
 ## 1. The shared seam

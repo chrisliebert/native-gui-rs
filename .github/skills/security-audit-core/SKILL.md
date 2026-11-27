@@ -100,7 +100,7 @@ python scripts/check_content_shrink.py
 
 cargo test
 cargo check --examples
-cargo check --features win32 --lib
+cargo check --features windows-backend --lib
 ```
 
 On macOS/Linux substitute the appropriate `--backend` / feature flag.
@@ -109,7 +109,7 @@ On macOS/Linux substitute the appropriate `--backend` / feature flag.
 
 - Keep `AGENTS.md` "Gotchas" and "Conventions" sections in sync with any new SAFETY or hygiene rule.
 - After a large unsafe/FFI change, consider a follow-up `technical-review` scoped to the affected subsystem.
-- The `test-matrix` skill decides which native evidence lanes are runnable on the current host.
+- The `screenshot-review` skill (Part A) decides which native evidence lanes are runnable on the current host.
 - After every run, record the results in the backlog row and the PR description, not in a separate notes file.
 
 ## Example Prompts That Invoke This Skill

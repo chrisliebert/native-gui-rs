@@ -293,7 +293,7 @@ impl Server {
             },
             {
                 "name": "verification_plan",
-                "description": "Maps changed paths to the test-matrix lanes that apply, with each lane's exact command, exit criteria, and whether this host can run it. Pure: no side effects.",
+                "description": "Maps changed paths to the screenshot-review matrix lanes that apply, with each lane's exact command, exit criteria, and whether this host can run it. Pure: no side effects.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {

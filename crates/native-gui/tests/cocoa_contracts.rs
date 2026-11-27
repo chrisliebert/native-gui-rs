@@ -140,6 +140,7 @@ fn run_contract_suite() {
     cocoa_run_loop_wake_contract(&mut ui);
     cocoa_owned_layout_engine_contract(&mut ui);
     cocoa_metal_canvas_contract(&mut ui);
+    cocoa_metal_canvas_spin_controls_contract(&mut ui);
     cocoa_combo_box_dynamic_items_contract(&mut ui);
     cocoa_multi_select_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
@@ -2119,6 +2120,489 @@ fn cocoa_metal_canvas_contract(ui: &mut Ui<MacosBackend>) {
     // 6. Cleanup
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa Metal canvas contract (discovery, creation, handle vending, demo cube draw, removal)");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_metal_canvas_spin_controls_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{class, Encode, Encoding};
+
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
+    // SAFETY: Matches Apple's 64-bit CGPoint ObjC encoding `{CGPoint=dd}`.
+    unsafe impl Encode for CGPoint {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGPoint", &[Encoding::Double, Encoding::Double]);
+    }
+    // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding `{CGSize=dd}`.
+    unsafe impl Encode for CGSize {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
+    }
+    // SAFETY: Matches Apple's 64-bit CGRect ObjC encoding `{CGRect={CGPoint=dd}{CGSize=dd}}`.
+    unsafe impl Encode for CGRect {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGRect", &[CGPoint::ENCODING, CGSize::ENCODING]);
+    }
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let window = ui
+        .create(WidgetKind::Window, Some("MetalCanvas Spin Controls"))
+        .expect("window");
+    ui.set_size(window, 960, 640).expect("window size");
+
+    let container = ui.create(WidgetKind::Container, None).expect("container");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container dir");
+
+    let title = ui
+        .create(
+            WidgetKind::Label,
+            Some("Apple Metal canvas with controls (macOS native CAMetalLayer)"),
+        )
+        .expect("title");
+
+    let controls = ui.create(WidgetKind::Container, None).expect("controls");
+    ui.set_container_direction(controls, ContainerDirection::Horizontal)
+        .expect("controls dir");
+    ui.set_container_gap(controls, 16).expect("controls gap");
+
+    let spin_checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Spin cube"))
+        .expect("checkbox");
+    ui.set_checked(spin_checkbox, true).expect("set checked");
+
+    let speed_label = ui.create(WidgetKind::Label, Some("Speed:")).expect("label");
+
+    let spin_speed = ui.create(WidgetKind::SpinBox, None).expect("spin_speed");
+    ui.set_range(spin_speed, 1, 10).expect("range");
+    ui.set_step(spin_speed, 1).expect("step");
+    ui.set_value(spin_speed, 1).expect("value");
+    ui.set_size(spin_speed, 70, 24).expect("size");
+
+    let canvas = ui.create(WidgetKind::MetalCanvas, None).expect("canvas");
+    ui.set_min_size(canvas, 900, 500).expect("min size");
+    ui.set_flex_grow(canvas, 1.0).expect("canvas grow");
+
+    ui.attach(window, container).expect("attach container");
+    ui.set_flex_grow(container, 1.0).expect("container grow");
+    ui.attach(container, title).expect("attach title");
+    ui.attach(container, controls).expect("attach controls");
+    ui.attach(controls, spin_checkbox).expect("attach cb");
+    ui.attach(controls, speed_label).expect("attach speed lbl");
+    ui.attach(controls, spin_speed).expect("attach spin");
+    ui.attach(container, canvas).expect("attach canvas");
+
+    ui.set_layout_root(window).expect("layout root");
+    ui.show(window).expect("show");
+    ui.compute_layout(window, 960.0, 640.0)
+        .expect("compute layout");
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let controls_f = ui.backend().native_frame(controls).expect("controls frame");
+    let cb_f = ui.backend().native_frame(spin_checkbox).expect("cb frame");
+    let lbl_f = ui.backend().native_frame(speed_label).expect("lbl frame");
+    let spin_f = ui.backend().native_frame(spin_speed).expect("spin frame");
+    let canvas_f = ui.backend().native_frame(canvas).expect("canvas frame");
+    assert!(cb_f.2 > 0 && cb_f.3 > 0, "checkbox collapsed: {cb_f:?}");
+    assert!(
+        lbl_f.2 > 0 && lbl_f.3 > 0,
+        "speed label collapsed: {lbl_f:?}"
+    );
+    assert!(
+        spin_f.2 >= 60 && spin_f.3 >= 20,
+        "spin collapsed: {spin_f:?}"
+    );
+    assert!(
+        controls_f.1 + controls_f.3 <= canvas_f.1,
+        "controls overlap canvas: controls={controls_f:?} canvas={canvas_f:?}"
+    );
+
+    // SAFETY: Inspect and exercise AppKit window & SpinBox controls on the main test thread.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let windows: *mut AnyObject = msg_send![app, windows];
+        let count: usize = msg_send![windows, count];
+        let mut target_win: *mut AnyObject = std::ptr::null_mut();
+        for i in 0..count {
+            let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            let title_ns: *mut AnyObject = msg_send![w, title];
+            if nsstring_to_string(title_ns) == "MetalCanvas Spin Controls" {
+                target_win = w;
+                break;
+            }
+        }
+        assert!(
+            !target_win.is_null(),
+            "MetalCanvas Spin Controls window not found"
+        );
+
+        let content_view: *mut AnyObject = msg_send![target_win, contentView];
+        let win_num: isize = msg_send![target_win, windowNumber];
+
+        // Recursively find NSButton("Spin cube"), NSTextField(SpinBox companion), NSStepper.
+        unsafe fn find_views(
+            view: *mut AnyObject,
+            cb: &mut *mut AnyObject,
+            field: &mut *mut AnyObject,
+            stepper: &mut *mut AnyObject,
+        ) {
+            let subviews: *mut AnyObject = msg_send![view, subviews];
+            let count: usize = msg_send![subviews, count];
+            for i in 0..count {
+                let sub: *mut AnyObject = msg_send![subviews, objectAtIndex: i];
+                let is_btn: Bool = msg_send![sub, isKindOfClass: class!(NSButton)];
+                if is_btn.as_bool() {
+                    let t: *mut AnyObject = msg_send![sub, title];
+                    if nsstring_to_string(t) == "Spin cube" {
+                        *cb = sub;
+                    }
+                }
+                let is_stepper: Bool = msg_send![sub, isKindOfClass: class!(NSStepper)];
+                if is_stepper.as_bool() {
+                    *stepper = sub;
+                }
+                let is_tf: Bool = msg_send![sub, isKindOfClass: class!(NSTextField)];
+                if is_tf.as_bool() {
+                    let editable: Bool = msg_send![sub, isEditable];
+                    if editable.as_bool() {
+                        *field = sub;
+                    }
+                }
+                find_views(sub, cb, field, stepper);
+            }
+        }
+
+        let mut cb_view: *mut AnyObject = std::ptr::null_mut();
+        let mut field_view: *mut AnyObject = std::ptr::null_mut();
+        let mut stepper_view: *mut AnyObject = std::ptr::null_mut();
+        find_views(
+            content_view,
+            &mut cb_view,
+            &mut field_view,
+            &mut stepper_view,
+        );
+        assert!(!cb_view.is_null(), "checkbox view missing");
+        assert!(!field_view.is_null(), "spin field view missing");
+        assert!(!stepper_view.is_null(), "spin stepper view missing");
+
+        let s_min: f64 = msg_send![stepper_view, minValue];
+        let s_max: f64 = msg_send![stepper_view, maxValue];
+        let s_inc: f64 = msg_send![stepper_view, increment];
+        let s_val: i64 = msg_send![stepper_view, integerValue];
+        let f_str: *mut AnyObject = msg_send![field_view, stringValue];
+        assert_eq!(s_min, 1.0);
+        assert_eq!(s_max, 10.0);
+        assert_eq!(s_inc, 1.0);
+        assert_eq!(s_val, 1);
+        assert_eq!(nsstring_to_string(f_str), "1");
+
+        let click_view_at = |view: *mut AnyObject, rel_x: f64, rel_y: f64| {
+            let bounds: CGRect = msg_send![view, bounds];
+            let local_pt = CGPoint {
+                x: bounds.origin.x + bounds.size.width * rel_x,
+                y: bounds.origin.y + bounds.size.height * rel_y,
+            };
+            let pt_in_content: CGPoint =
+                msg_send![view, convertPoint: local_pt, toView: content_view];
+            let hit: *mut AnyObject = msg_send![content_view, hitTest: pt_in_content];
+            assert!(
+                !hit.is_null(),
+                "hitTest should resolve a subview inside window contentView"
+            );
+            let win_pt: CGPoint = msg_send![
+                view,
+                convertPoint: local_pt,
+                toView: std::ptr::null_mut::<AnyObject>()
+            ];
+            let nil_ctx: *mut AnyObject = std::ptr::null_mut();
+            let down: *mut AnyObject = msg_send![
+                class!(NSEvent),
+                mouseEventWithType: 1u64, // NSEventTypeLeftMouseDown
+                location: win_pt,
+                modifierFlags: 0u64,
+                timestamp: 1.0f64,
+                windowNumber: win_num,
+                context: nil_ctx,
+                eventNumber: 1i64,
+                clickCount: 1i64,
+                pressure: 1.0f32
+            ];
+            let up: *mut AnyObject = msg_send![
+                class!(NSEvent),
+                mouseEventWithType: 2u64, // NSEventTypeLeftMouseUp
+                location: win_pt,
+                modifierFlags: 0u64,
+                timestamp: 1.05f64,
+                windowNumber: win_num,
+                context: nil_ctx,
+                eventNumber: 1i64,
+                clickCount: 1i64,
+                pressure: 0.0f32
+            ];
+            let _: () = msg_send![target_win, sendEvent: down];
+            let _: () = msg_send![target_win, sendEvent: up];
+            hit
+        };
+
+        let drain = |ui: &mut Ui<MacosBackend>| -> Vec<UiEvent> {
+            let mut evs = Vec::new();
+            while let Ok(Some(ev)) = ui.poll_event() {
+                evs.push(ev);
+            }
+            evs
+        };
+
+        // 1. Real mouse clicks toggle the Spin cube checkbox.
+        let hit_cb = click_view_at(cb_view, 0.5, 0.5);
+        assert_eq!(hit_cb, cb_view);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::Toggled {
+                widget_id: spin_checkbox,
+                checked: false,
+            }]
+        );
+        click_view_at(cb_view, 0.5, 0.5);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::Toggled {
+                widget_id: spin_checkbox,
+                checked: true,
+            }]
+        );
+
+        // 2. Real mouse clicks on the stepper arrows update both value and text field.
+        let stepper_flipped: Bool = msg_send![stepper_view, isFlipped];
+        let upper_y = if stepper_flipped.as_bool() {
+            0.25
+        } else {
+            0.75
+        };
+        let lower_y = if stepper_flipped.as_bool() {
+            0.75
+        } else {
+            0.25
+        };
+        click_view_at(stepper_view, 0.5, upper_y);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 2,
+            }]
+        );
+        let s_val_1: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_1, 2);
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "2");
+
+        click_view_at(stepper_view, 0.5, lower_y);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 1,
+            }]
+        );
+        let s_val_2: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_2, 1);
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "1");
+
+        // 3. Typing into the SpinBox field emits ValueChanged immediately and syncs stepper.
+        let made: Bool = msg_send![target_win, makeFirstResponder: field_view];
+        assert!(made.as_bool(), "SpinBox field must accept focus");
+        let editor: *mut AnyObject = msg_send![field_view, currentEditor];
+        assert!(!editor.is_null(), "field should have active field editor");
+        let ns_4: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: c"4".as_ptr()];
+        let _: () = msg_send![editor, selectAll: std::ptr::null_mut::<AnyObject>()];
+        let _: () = msg_send![editor, insertText: ns_4];
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 4,
+            }]
+        );
+        let s_val_type: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_type, 4, "typing must sync NSStepper");
+
+        // Clicking stepper up while field editor is active must step 4 -> 5 (never 1 -> 2).
+        click_view_at(stepper_view, 0.5, upper_y);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 5,
+            }]
+        );
+        let s_val_ed: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_ed, 5);
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "5");
+        let ce: *mut AnyObject = msg_send![field_view, currentEditor];
+        if !ce.is_null() {
+            assert_eq!(nsstring_to_string(msg_send![ce, string]), "5");
+        }
+
+        // 4. Up/Down arrow keys step inside the focused SpinBox field.
+        let _: Bool = msg_send![target_win, makeFirstResponder: field_view];
+        let editor_arrow: *mut AnyObject = msg_send![field_view, currentEditor];
+        let send_arrow_key = |chars_utf8: &[u8], key_code: u16| {
+            let ns_ch: *mut AnyObject =
+                msg_send![class!(NSString), stringWithUTF8String: chars_utf8.as_ptr()];
+            let key_ev: *mut AnyObject = msg_send![
+                class!(NSEvent),
+                keyEventWithType: 10u64, // NSEventTypeKeyDown
+                location: CGPoint { x: 0.0, y: 0.0 },
+                modifierFlags: 0u64,
+                timestamp: 1.1f64,
+                windowNumber: win_num,
+                context: std::ptr::null_mut::<AnyObject>(),
+                characters: ns_ch,
+                charactersIgnoringModifiers: ns_ch,
+                isARepeat: Bool::NO,
+                keyCode: key_code
+            ];
+            let _: () = msg_send![target_win, sendEvent: key_ev];
+        };
+        send_arrow_key("\u{F700}\0".as_bytes(), 126u16);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 6,
+            }]
+        );
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "6");
+        send_arrow_key("\u{F701}\0".as_bytes(), 125u16);
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 5,
+            }]
+        );
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "5");
+
+        // 5. Out-of-range typing ("50") clamps to 10 and Return snaps field to "10" without duplicate event.
+        let ns_50: *mut AnyObject =
+            msg_send![class!(NSString), stringWithUTF8String: c"50".as_ptr()];
+        let _: () = msg_send![editor_arrow, selectAll: std::ptr::null_mut::<AnyObject>()];
+        let _: () = msg_send![editor_arrow, insertText: ns_50];
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 10,
+            }]
+        );
+        let _: () = msg_send![editor_arrow, insertNewline: std::ptr::null_mut::<AnyObject>()];
+        assert!(
+            drain(ui).is_empty(),
+            "Return must not duplicate clamped ValueChanged"
+        );
+        let s_val_50: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_50, 10);
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "10");
+
+        // 6. Typing "6" and losing focus keeps stepper & value synced cleanly without duplicate event.
+        let _: Bool = msg_send![target_win, makeFirstResponder: field_view];
+        let editor3: *mut AnyObject = msg_send![field_view, currentEditor];
+        let ns_6: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: c"6".as_ptr()];
+        let _: () = msg_send![editor3, selectAll: std::ptr::null_mut::<AnyObject>()];
+        let _: () = msg_send![editor3, insertText: ns_6];
+        assert_eq!(
+            drain(ui),
+            vec![UiEvent::ValueChanged {
+                widget_id: spin_speed,
+                value: 6,
+            }]
+        );
+        let _: Bool = msg_send![target_win, makeFirstResponder: cb_view];
+        assert!(drain(ui).is_empty());
+        let s_val_6: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_6, 6);
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "6");
+
+        // 7. Invalid non-numeric input ("2wor") never emits bogus prefix 2 and Return restores "6".
+        let _: Bool = msg_send![target_win, makeFirstResponder: field_view];
+        let editor4: *mut AnyObject = msg_send![field_view, currentEditor];
+        let ns_bad: *mut AnyObject =
+            msg_send![class!(NSString), stringWithUTF8String: c"2wor".as_ptr()];
+        let _: () = msg_send![editor4, selectAll: std::ptr::null_mut::<AnyObject>()];
+        let _: () = msg_send![editor4, insertText: ns_bad];
+        assert!(drain(ui).is_empty());
+        let _: () = msg_send![editor4, insertNewline: std::ptr::null_mut::<AnyObject>()];
+        assert!(drain(ui).is_empty());
+        let s_val_bad: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(s_val_bad, 6);
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "6");
+
+        // 8. Ui::focus focuses SpinBox companion field cleanly without duplicate FocusChanged.
+        let _: Bool = msg_send![target_win, makeFirstResponder: cb_view];
+        let _ = drain(ui);
+        ui.focus(spin_speed).expect("focus SpinBox");
+        assert_eq!(
+            drain(ui),
+            vec![
+                UiEvent::FocusChanged {
+                    widget_id: spin_checkbox,
+                    focused: false,
+                },
+                UiEvent::FocusChanged {
+                    widget_id: spin_speed,
+                    focused: true,
+                },
+            ]
+        );
+        ui.focus(spin_speed).expect("idempotent focus on SpinBox");
+        assert!(
+            drain(ui).is_empty(),
+            "repeated focus must not re-emit FocusChanged"
+        );
+    }
+
+    // 9. Relayout preserves non-overlapping control strip above MetalCanvas.
+    ui.compute_layout(window, 1100.0, 720.0)
+        .expect("relayout larger window");
+    let controls_r = ui
+        .backend()
+        .native_frame(controls)
+        .expect("controls relayout");
+    let spin_r = ui
+        .backend()
+        .native_frame(spin_speed)
+        .expect("spin relayout");
+    let canvas_r = ui.backend().native_frame(canvas).expect("canvas relayout");
+    assert!(
+        spin_r.2 >= 60 && spin_r.3 >= 20,
+        "relayout crushed spin: {spin_r:?}"
+    );
+    assert!(
+        controls_r.1 + controls_r.3 <= canvas_r.1,
+        "relayout overlapped controls and canvas"
+    );
+
+    ui.remove(window).expect("remove spin controls window");
+    eprintln!("PASS Cocoa Metal canvas spin controls contract (checkbox, stepper, live typing, clamping, blur, arrows, focus, relayout)");
 }
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]

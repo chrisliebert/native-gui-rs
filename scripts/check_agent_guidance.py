@@ -52,8 +52,7 @@ ENTRY_POINTS: tuple[str, ...] = (
     ".agents/skills/dev-cycle/SKILL.md",
     ".agents/skills/dispatch-wave/SKILL.md",
     ".agents/skills/dispatch-wave/assets/lane-brief-template.txt",
-    ".agents/skills/gallery-review/SKILL.md",
-    ".agents/skills/test-matrix/SKILL.md",
+    ".agents/skills/screenshot-review/SKILL.md",
     "CONTRIBUTING.md",
     "docs/guides/dev-cycle.md",
 )
@@ -165,14 +164,14 @@ def self_test() -> int:
 
         # Drop a section, unlink an entry point, dangle a strict and a soft reference.
         _write(root, CONTRACT, GOOD_CONTRACT.replace("## 6. The flaky rules", "## 6. Misc"))
-        _write(root, ".agents/skills/gallery-review/SKILL.md", "No link here.\n")
+        _write(root, ".agents/skills/screenshot-review/SKILL.md", "No link here.\n")
         _write(root, "AGENTS.md", link + "Run `python scripts/gone.py --x`.\n")
         _write(root, "CONTRIBUTING.md", link + "Run `bash scripts/old.sh`.\n")
         errors, warnings = collect_issues(root)
         joined = " | ".join(errors)
         for expected in (
             "'## 6.' about 'flaky'",
-            "gallery-review/SKILL.md: does not link",
+            "screenshot-review/SKILL.md: does not link",
             "AGENTS.md: references missing scripts/gone.py",
         ):
             if expected not in joined:

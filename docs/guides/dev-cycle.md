@@ -13,17 +13,17 @@ maintainer should expect from a cycle and how to steer it.
 
 | Phase | What happens | Owning skill | Output |
 |---|---|---|---|
-| 0. Preflight | Green baseline: `cargo test`, `cargo check --examples` with native features for this host, clippy, and backlog/doc checkers | `test-matrix` | `## Development cycle (date)` section in [`backlog.md`](../backlog.md) |
+| 0. Preflight | Green baseline: `cargo test`, `cargo check --examples` with native features for this host, clippy, and core/backlog/safety/doc checkers | `screenshot-review`, `security-audit-core` | `## Development cycle (date)` section in [`backlog.md`](../backlog.md) |
 | 1. Review | Adversarial technical review of work landed since the last record | `technical-review` | Record in [`defense/`](../defense/README.md) plus remediation rows |
-| 2. Capture | Fresh, **serialized** screenshot run for every lane this host can capture | capture scripts | Refreshed PNGs and manifest |
-| 3. Gallery review | Visual sweep of the changed captures | `gallery-review` | Visual-defect rows |
+| 2. Capture | Fresh, **serialized** screenshot run + `inspect_screenshots.py` delta scan for every lane this host can capture | `screenshot-review` | Refreshed PNGs and manifest |
+| 3. Visual triage | Cross-platform 5-lane visual sweep of changed and peer captures | `screenshot-review` | Visual-defect rows |
 | 4. Triage | Classify open rows as dispatchable or gated (needs another OS, CI, or a human) | — | Lane map and gated list |
-| 5. Waves | Run concurrent agent lanes with disjoint file scopes; each lane claims its rows first | `dispatch-wave` | Closed rows |
-| 6. Gate | Re-verify between waves; a regression becomes a P0 row at the head of the next wave | `test-matrix` | Green tree |
-| 7. Bug hunt | Independently inspect cycle changes after the wave loop; claim and fix actionable regressions, add tests, and verify | Backlog + `test-matrix` | Fixed findings or explicitly gated/open rows |
-| 8. Closeout | Re-capture changed examples; update `CHANGELOG.md`, claims and README | — | Docs in sync |
+| 5. Waves | Run concurrent agent lanes with disjoint file scopes; route widget/security work and claim rows first | `dispatch-wave` (`add-widget`, `screenshot-review`, `security-audit-core`) | Closed rows |
+| 6. Gate | Re-verify between waves; a regression becomes a P0 row at the head of the next wave | `screenshot-review`, `security-audit-core` | Green tree |
+| 7. Bug hunt & security | Independently inspect cycle changes; run core unsafe/hygiene audit and adversarial penetration testing | `screenshot-review`, `security-audit-core`, `pen-test` | Fixed findings or explicitly gated/open rows |
+| 8. Closeout | Re-capture changed examples; update `CHANGELOG.md`, claims and README; run offline go-live readiness checks | `screenshot-review`, `go-live` | Docs & release checks in sync |
 | 9. Re-examination | Optional short re-examination of the P0/P1 findings this cycle closed | `technical-review` | Confirmed fixes, or re-opened rows |
-| 10. Fix blockers | Classify every recorded blocker as resolvable, stale, host/CI-gated or external; fix the fixable ones one at a time under the claim protocol and report the residue | backlog + `test-matrix` | Dated blocker-audit notes; each remaining blocker with its closing host/CI lane |
+| 10. Fix blockers | Classify every recorded blocker as resolvable, stale, host/CI-gated or external; fix the fixable ones one at a time under the claim protocol and report the residue | `screenshot-review` | Dated blocker-audit notes; each remaining blocker with its closing host/CI lane |
 | Report | The final report, including what the blocker pass fixed and what remains | — | Summary to the user |
 
 Phases 5 and 6 repeat until one of these holds:
@@ -91,9 +91,12 @@ between-wave gates, wave cap, and stall limit remain effective.
 
 ## Related
 
-- [`technical-review`](../../.agents/skills/technical-review/SKILL.md),
-  [`gallery-review`](../../.github/skills/gallery-review/SKILL.md),
+- [`screenshot-review`](../../.github/skills/screenshot-review/SKILL.md),
+  [`technical-review`](../../.agents/skills/technical-review/SKILL.md),
   [`dispatch-wave`](../../.github/skills/dispatch-wave/SKILL.md),
-  [`test-matrix`](../../.github/skills/test-matrix/SKILL.md)
+  [`add-widget`](../../.github/skills/add-widget/SKILL.md),
+  [`security-audit-core`](../../.github/skills/security-audit-core/SKILL.md),
+  [`pen-test`](../../.github/skills/pen-test/SKILL.md),
+  [`go-live`](../../.github/skills/go-live/SKILL.md)
 - [Testing matrix](../quality/testing-matrix.md) and the
   [screenshot gallery](../screenshot-gallery.md)

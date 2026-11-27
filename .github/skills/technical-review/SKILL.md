@@ -68,7 +68,7 @@ Never conduct an audit purely from assumptions or code reading alone. Gather emp
 1. **L0/L1:** `cargo check --all-targets`, `cargo test --lib` (verify unit test counts and pass rates).
 2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `apps/native-gui-examples/tests/dialog_layout_regression.rs`).
 3. **L3:** Native platform test passes (`cargo test --features <backend> --lib`).
-4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/`. Conduct side-by-side cross-platform visual comparisons (Win32 vs GTK4 vs Cocoa vs Web vs TUI). Apply the discriminator from `gallery-review`:
+4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/`. Conduct side-by-side cross-platform visual comparisons (Win32 vs GTK4 vs Cocoa vs Web vs TUI). Apply the discriminator from `screenshot-review`:
    - Distinguish **True Platform Differences** (native HIG button styling, system font metrics, window decorations, native control affordances) from **Layout Glitches / Parity Bugs** (clipped text descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets).
 
 ### Step 3: Synthesize the Defect Taxonomy

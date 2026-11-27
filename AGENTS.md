@@ -83,7 +83,7 @@ Full rules, commands and rationale: [`docs/guides/agent-verification-contract.md
 ## Scripts / commands (detected)
 - Hygiene, all checkers: `python scripts/check_all.py` (`--list` for ids; `--only <id>`).
 - Mock tests: `cargo test` runs the default members' lib and integration tests. It compiles examples but does not run their tests. Example walkthroughs: `cargo test -p native-gui-examples --examples`.
-- Backend cells per host: the `test-matrix` skill (`.agents/skills/test-matrix/SKILL.md`). Cocoa from any host: `macos-verify` (compile only).
+- Backend cells per host & visual verification: the `screenshot-review` skill (`.agents/skills/screenshot-review/SKILL.md`, including macOS cross-target `cocoa-backend` compile checks).
 - Backlog: `python scripts/check_backlog.py`.
 
 ## Quality

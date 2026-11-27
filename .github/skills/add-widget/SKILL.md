@@ -29,24 +29,24 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
     - Capture the native widget example screenshot on the active host (`scripts/capture_windows_screenshots.ps1 -Example gui_widget_<name>`, or Linux/macOS equivalent).
     - Visually inspect the capture for layout glitches: clipped labels or descenders ('g', 'y', 'p', 'q'), crushed widget height/width (0px bounds), missing border/focus affordances, or unpainted gutters.
     - Compare with existing captures of the widget (or sibling controls) across other platforms in `docs/screenshots/<platform>/widgets/`.
-    - Apply the **True Platform Difference vs. Layout Glitch** discriminator (`gallery-review` skill):
+    - Apply the **True Platform Difference vs. Layout Glitch** discriminator (`screenshot-review` skill):
       - *True Platform Difference*: Ensure the widget reflects authentic native OS affordances (e.g. AppKit pill styling on macOS, Fluent/classic rectangular borders on Win32, Adwaita styling on GTK). Preserve native platform fidelity.
       - *Layout Glitch / Parity Bug*: If default sizing, intrinsic dimensions, or container constraints produce truncation or collapsed geometry on any platform, log an evidence-backed row in `docs/backlog.md` and implement the layout fix immediately if on the active host.
     - Regenerate and verify the gallery: `python scripts/update_screenshot_gallery.py --verify`.
 
 ## Cocoa (macOS)
 
-Cocoa is an active first-class backend alongside Mock, GTK4, and Win32. For macOS behavior use the `cocoa-backend` skill (AppKit mapping table, `MacosBackend` architecture, objc2 vs deprecated cocoa decision) and the `macos-verify` skill (cross-target checks that run from Windows/Linux).
+Cocoa is an active first-class `objc2` backend alongside Mock, GTK4, and Win32 (`crates/native-gui-cocoa/src/lib.rs`, AppKit mapping and contributor runbook in `docs/platforms/macos.md`, shared FFI rules in `docs/guides/backend-development.md`, and live/cross-target checks in `screenshot-review`).
 
 ## Validate
 
 - `cargo test`
 - `cargo check --examples`
-- `cargo check --features gtk --lib`
+- `cargo check --features gtk-backend --lib`
 - `cargo nextest run --profile ci` (headless Mock tests)
-- `cargo run --features gtk --example gui_widget_<name>` (native; needs GTK4 + display)
-- On Windows: `cargo check --examples --features win32` and `cargo test --no-default-features --features win32`
-- macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa` (works from any host; details in the `macos-verify` skill)
+- `cargo run --features gtk-backend --example gui_widget_<name>` (native; needs GTK4 + display)
+- On Windows: `cargo check --examples --features windows-backend` and `cargo test --no-default-features --features windows-backend`
+- macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` (works off-Mac) and `cargo test -p native-gui --features cocoa-backend,e2e --test cocoa_contracts` (live macOS; details in `screenshot-review`)
 - Screenshot & gallery verification: `python scripts/update_screenshot_gallery.py --verify`
 
 ## Verified GTK4 mappings (from `crates/native-gui-gtk/src/lib.rs`)

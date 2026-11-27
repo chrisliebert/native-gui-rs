@@ -98,7 +98,7 @@ scratch runs; CI never passes it.
    `scripts/capture_tui_screenshots.sh`); there is no other way to
    produce new pixels.
 2. **Inspect the new capture.** Open the changed PNG and sweep it for the
-   gallery-review defect classes (blank, clipped, contaminated, wrong window).
+   screenshot-review defect classes (blank, clipped, contaminated, wrong window).
    Re-blessing without a human actually looking at the image defeats the gate.
 3. **Regenerate the gallery/manifests** (`python
    scripts/update_screenshot_gallery.py`) and verify

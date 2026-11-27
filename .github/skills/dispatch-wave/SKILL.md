@@ -124,7 +124,7 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - Capture lanes: freshness sweep (every file dated today, zero stale) + image-level comparison of changed cells against the example source.
 - Repo-wide: `python scripts/check_backlog.py` (0 issues), `git diff --check`, and the wave section updated with confirmed claims, retries, and any session-handoff notes.
 - **Clean working tree**: `git status` must be clean. Every accepted change must be cleanly finalized or committed; any scratch files or clash debris must be cleaned up (`git restore`). The coordinator must NEVER declare the drain done while leaving uncommitted local changes that cause open editor tabs to prompt the user to save.
-- Run the applicable repo-wide verification lanes for the accumulated changed paths (`verification_plan` / `test-matrix`) once writers have quiesced. A failing gate returns the scheduler to repair work or an explicit blocked partial result; it never produces a success report.
+- Run the applicable repo-wide verification lanes for the accumulated changed paths (`verification_plan` / `screenshot-review`) once writers have quiesced. A failing gate returns the scheduler to repair work or an explicit blocked partial result; it never produces a success report.
 - After gates pass, perform Step 4's final full rescan. Report batches completed, rows verified closed/released/added, final concurrency state, and each remaining row's reason. State clearly whether this was a complete host-dispatchable drain or an early stop.
 
 ## Quality gates
@@ -140,5 +140,4 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 ## Related skills and assets
 
 - [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) — the lane brief skeleton used by wave 1.
-- `test-matrix` — per-platform verification cells the briefs reference.
-- `gallery-review` — capture-defect triage conventions for capture-heavy lanes.
+- `screenshot-review` — per-platform verification cells (`L0`–`L4`), capture delta scan, and visual-defect triage conventions for wave lanes and gates.

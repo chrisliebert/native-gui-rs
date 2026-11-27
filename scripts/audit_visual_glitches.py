@@ -174,7 +174,7 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
                     )
                 )
 
-    # Rule 4: Uncropped Full-Desktop Viewport on Widget Screen (B-1388 / gallery-review)
+    # Rule 4: Uncropped Full-Desktop Viewport on Widget Screen (B-1388 / screenshot-review)
     normalized_path = rel_path.replace("\\", "/")
     if "/widgets/" in normalized_path and w == 1280 and h == 800:
         findings.append(

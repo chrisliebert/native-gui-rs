@@ -158,7 +158,7 @@ to the checkout that contains this crate). The first three are read-only; the
 
 ### Verification lanes (MCP-003)
 
-The lane table in `src/verify.rs` encodes the `test-matrix` skill's rules as
+The lane table in `src/verify.rs` encodes the `screenshot-review` skill's matrix rules as
 data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
 `check_examples_win32`, `check_tests_win32`, `e2e_lib_tests`,
 `e2e_reference_suites`, `e2e_examples_check`, `gtk_lib_check`,

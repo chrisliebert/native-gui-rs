@@ -1776,14 +1776,10 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
             }
             ACTION_KIND_SPIN_BOX_FIELD => {
                 let stepper = second as usize as id;
-                if stepper != nil {
-                    let _: () = msg_send![stepper, takeIntegerValueFrom: sender];
-                }
-                let value: i64 = msg_send![sender, integerValue];
-                UiEvent::ValueChanged {
-                    widget_id: WidgetId(first),
-                    value: value as i32,
-                }
+                let Some(event) = commit_spin_box_field(first, sender, stepper) else {
+                    return;
+                };
+                event
             }
             ACTION_KIND_SLIDER => {
                 let value: i64 = msg_send![sender, integerValue];
@@ -4346,6 +4342,242 @@ unsafe extern "C-unwind" fn handle_completion_command(
             }
         }
         NO
+    }
+}
+
+/// Strictly parses a `SpinBox` text entry without accepting trailing garbage.
+fn parse_spin_box_text(text: &str) -> Option<i64> {
+    text.trim().parse::<i64>().ok()
+}
+
+/// Clamps a `SpinBox` integer value to `[min, max]` within `i32` bounds.
+fn clamp_spin_box_value(value: i64, min: f64, max: f64) -> i32 {
+    let min_i = min.round();
+    let max_i = max.round().max(min_i);
+    let lo = min_i.clamp(i32::MIN as f64, i32::MAX as f64) as i64;
+    let hi = max_i.clamp(i32::MIN as f64, i32::MAX as f64) as i64;
+    value.clamp(lo, hi) as i32
+}
+
+/// Advances a `SpinBox` value by `delta_steps * step`, clamped to `[min, max]`.
+#[cfg(feature = "widgets-range")]
+fn step_spin_box_value(current: i64, step: f64, delta_steps: i64, min: f64, max: f64) -> i32 {
+    let inc = step.round().max(1.0).clamp(1.0, i32::MAX as f64) as i64;
+    let next = current.saturating_add(inc.saturating_mul(delta_steps));
+    clamp_spin_box_value(next, min, max)
+}
+
+/// Commits the editable `NSTextField` of a `SpinBox` on Return or focus loss,
+/// clamping numeric entries to `[minValue, maxValue]`, reverting non-numeric
+/// text back to the stepper's value, and emitting `UiEvent::ValueChanged` only
+/// when the effective integer value actually changed.
+///
+/// # Safety
+///
+/// Caller must run on AppKit's main thread with valid `field`/`stepper` pointers.
+unsafe fn commit_spin_box_field(widget_id: u64, field: id, stepper: id) -> Option<UiEvent> {
+    if stepper == nil {
+        return None;
+    }
+    // SAFETY: AppKit stays on the main thread; stepper and field are live controls for this SpinBox.
+    unsafe {
+        let min: f64 = msg_send![stepper, minValue];
+        let max: f64 = msg_send![stepper, maxValue];
+        let prev = clamp_spin_box_value(msg_send![stepper, integerValue], min, max);
+        let committed = if field != nil {
+            let text_obj: id = msg_send![field, stringValue];
+            let text = nsstring_to_string(text_obj);
+            let target = match parse_spin_box_text(&text) {
+                Some(parsed) => clamp_spin_box_value(parsed, min, max),
+                None => prev,
+            };
+            let _: () = msg_send![stepper, setDoubleValue: f64::from(target)];
+            if text.trim() != target.to_string() {
+                let _: () = msg_send![field, takeIntegerValueFrom: stepper];
+            }
+            target
+        } else {
+            prev
+        };
+        if committed != prev {
+            Some(UiEvent::ValueChanged {
+                widget_id: WidgetId(widget_id),
+                value: committed,
+            })
+        } else {
+            None
+        }
+    }
+}
+
+/// Returns the process-wide `SpinBox` field delegate class, registering it on
+/// first use. Mirrors Win32 `EN_CHANGE` / `UDS_ARROWKEYS` and GTK `SpinButton`
+/// by syncing the companion `NSStepper` while typing, committing/clamping on
+/// focus loss, and stepping on Up/Down arrows.
+#[cfg(feature = "widgets-range")]
+fn spin_box_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NativeGuiSpinBoxDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NativeGuiSpinBoxDelegate", class!(NSObject))
+        .expect("NativeGuiSpinBoxDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    decl.add_ivar::<u64>("nativeGuiStepper");
+    // SAFETY: AppKit stays on the main thread; selectors and ABI types match NSControlTextEditingDelegate.
+    unsafe {
+        decl.add_method(
+            sel!(controlTextDidChange:),
+            handle_spin_box_text_changed as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(controlTextDidEndEditing:),
+            handle_spin_box_editing_ended as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(control:textView:doCommandBySelector:),
+            handle_spin_box_command as unsafe extern "C-unwind" fn(id, Sel, id, id, Sel) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a retained `NativeGuiSpinBoxDelegate` bound to `widget_id` and `stepper`.
+///
+/// # Safety
+///
+/// Caller must run on AppKit's main thread and pass a live `NSStepper` (`stepper`).
+#[cfg(feature = "widgets-range")]
+unsafe fn make_spin_box_delegate(widget_id: WidgetId, stepper: id) -> id {
+    // SAFETY: AppKit stays on the main thread; NativeGuiSpinBoxDelegate is registered and +1 retained.
+    unsafe {
+        let delegate: id = msg_send![spin_box_delegate_class(), new];
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
+        (*delegate).set_ivar("nativeGuiStepper", stepper as usize as u64);
+        delegate
+    }
+}
+
+/// Syncs `stepper` and emits `UiEvent::ValueChanged` while editing `field`
+/// whenever `field` contains a valid integer whose clamped value changed.
+#[cfg(feature = "widgets-range")]
+unsafe fn sync_spin_box_on_text_change(widget_id: u64, field: id, stepper: id) {
+    if field == nil || stepper == nil {
+        return;
+    }
+    // SAFETY: AppKit stays on the main thread; field and stepper are live SpinBox controls.
+    unsafe {
+        let text_obj: id = msg_send![field, stringValue];
+        let text = nsstring_to_string(text_obj);
+        let Some(parsed) = parse_spin_box_text(&text) else {
+            return;
+        };
+        let min: f64 = msg_send![stepper, minValue];
+        let max: f64 = msg_send![stepper, maxValue];
+        let prev: i64 = msg_send![stepper, integerValue];
+        let clamped = clamp_spin_box_value(parsed, min, max);
+        if i64::from(clamped) != prev {
+            let _: () = msg_send![stepper, setDoubleValue: f64::from(clamped)];
+            push_bridged_event(UiEvent::ValueChanged {
+                widget_id: WidgetId(widget_id),
+                value: clamped,
+            });
+        }
+    }
+}
+
+/// `controlTextDidChange:` for `SpinBox` value fields: keeps `NSStepper` synced
+/// and emits `ValueChanged` immediately so steppers and apps stay in sync.
+#[cfg(feature = "widgets-range")]
+unsafe extern "C-unwind" fn handle_spin_box_text_changed(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit invokes delegate callbacks on its main thread with valid delegate/notification objects.
+    unsafe {
+        let control: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if control == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let stepper_ptr: u64 = *this.get_ivar("nativeGuiStepper");
+        sync_spin_box_on_text_change(widget_id, control, stepper_ptr as usize as id);
+    }
+}
+
+/// `controlTextDidEndEditing:` for `SpinBox` value fields: clamps/normalizes
+/// pending edits when focus leaves the field.
+#[cfg(feature = "widgets-range")]
+unsafe extern "C-unwind" fn handle_spin_box_editing_ended(this: id, _cmd: Sel, notification: id) {
+    // SAFETY: AppKit invokes delegate callbacks on its main thread with valid delegate/notification objects.
+    unsafe {
+        let control: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if control == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let stepper_ptr: u64 = *this.get_ivar("nativeGuiStepper");
+        if let Some(event) = commit_spin_box_field(widget_id, control, stepper_ptr as usize as id) {
+            push_bridged_event(event);
+        }
+    }
+}
+
+/// `control:textView:doCommandBySelector:` for `SpinBox`: Up/Down arrow keys
+/// step the value within `[minValue, maxValue]` and update both controls.
+#[cfg(feature = "widgets-range")]
+unsafe extern "C-unwind" fn handle_spin_box_command(
+    this: id,
+    _cmd: Sel,
+    control: id,
+    _text_view: id,
+    command: Sel,
+) -> BOOL {
+    // SAFETY: AppKit invokes delegate callbacks on its main thread with valid delegate/control objects.
+    unsafe {
+        let delta_steps = if command == sel!(moveUp:) {
+            1i64
+        } else if command == sel!(moveDown:) {
+            -1i64
+        } else {
+            return NO;
+        };
+        if control == nil {
+            return NO;
+        }
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let stepper_ptr: u64 = *this.get_ivar("nativeGuiStepper");
+        let stepper = stepper_ptr as usize as id;
+        if stepper == nil {
+            return NO;
+        }
+        let min: f64 = msg_send![stepper, minValue];
+        let max: f64 = msg_send![stepper, maxValue];
+        let step: f64 = msg_send![stepper, increment];
+        let prev = clamp_spin_box_value(msg_send![stepper, integerValue], min, max);
+        let text_obj: id = msg_send![control, stringValue];
+        let text = nsstring_to_string(text_obj);
+        let base = parse_spin_box_text(&text)
+            .map(|value| i64::from(clamp_spin_box_value(value, min, max)))
+            .unwrap_or_else(|| i64::from(prev));
+        let next = step_spin_box_value(base, step, delta_steps, min, max);
+        let _: () = msg_send![stepper, setDoubleValue: f64::from(next)];
+        let _: () = msg_send![control, takeIntegerValueFrom: stepper];
+        let editor: id = msg_send![control, currentEditor];
+        if editor != nil {
+            let _: () = msg_send![editor, selectAll: nil];
+        }
+        if next != prev {
+            push_bridged_event(UiEvent::ValueChanged {
+                widget_id: WidgetId(widget_id),
+                value: next,
+            });
+        }
+        YES
     }
 }
 
@@ -7487,6 +7719,10 @@ struct NativeWidget {
     wrapper: Option<id>,
     /// Companion control inside `wrapper` (the SpinBox's `NSTextField`).
     companion: Option<id>,
+    /// Retained action target wired to `companion` (`SpinBox` Return commit).
+    companion_target: Option<id>,
+    /// Retained delegate wired to `companion` (`SpinBox` live edit/blur/arrows).
+    companion_delegate: Option<id>,
 }
 
 impl NativeWidget {
@@ -7496,14 +7732,32 @@ impl NativeWidget {
         self.scroll_view.or(self.wrapper).unwrap_or(self.view)
     }
 
+    /// Clears non-retaining AppKit target/delegate links on composite controls
+    /// before tearing down superviews or releasing handlers.
+    unsafe fn detach_handlers(&self) {
+        // SAFETY: AppKit stays on the main thread; companion and view remain live until release.
+        unsafe {
+            if let Some(companion) = self.companion {
+                let _: () = msg_send![companion, setDelegate: nil];
+                let _: () = msg_send![companion, setTarget: nil];
+            }
+            if self.companion.is_some() && self.view != nil {
+                let _: () = msg_send![self.view, setTarget: nil];
+            }
+        }
+    }
+
     unsafe fn release_views(&self) {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
+            self.detach_handlers();
+            if let Some(delegate) = self.companion_delegate {
+                release_object(delegate);
+            }
+            if let Some(target) = self.companion_target {
+                release_object(target);
+            }
             if let Some(companion) = self.companion {
-                let target: id = msg_send![companion, target];
-                if target != nil {
-                    release_object(target);
-                }
                 release_object(companion);
             }
             if let Some(wrapper) = self.wrapper {
@@ -9887,6 +10141,9 @@ impl Drop for MacosBackend {
             for (_, observer) in self.screen_observers.drain() {
                 uninstall_display_observer(observer);
             }
+            for entry in self.widgets.values() {
+                entry.detach_handlers();
+            }
             for (_, entry) in self.widgets.drain() {
                 if let Some(event_object) = entry.event_object {
                     release_object(event_object);
@@ -12188,11 +12445,13 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let event_object = unsafe { wire_events(spec, view)? };
         #[cfg(feature = "widgets-range")]
-        let (wrapper, companion, event_object) = if spec.kind == WidgetKind::SpinBox {
+        let (wrapper, companion, companion_target, companion_delegate, event_object) = if spec.kind
+            == WidgetKind::SpinBox
+        {
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             let (wrapper, field) = unsafe { compose_spin_box(view, frame) };
-            // SAFETY: Wire stepper and text field to action targets so user clicks and edits emit ValueChanged.
-            let spin_target = unsafe {
+            // SAFETY: Wire stepper action target plus field action target and delegate so clicks, Return, live edits, focus loss, and arrow keys stay synced.
+            let (stepper_target, field_target, spin_delegate) = unsafe {
                 let stepper_target =
                     make_action_target(ACTION_KIND_SPIN_BOX, spec.id.0, field as usize as u64);
                 let _: () = msg_send![view, setTarget: stepper_target];
@@ -12201,15 +12460,23 @@ impl Backend for MacosBackend {
                     make_action_target(ACTION_KIND_SPIN_BOX_FIELD, spec.id.0, view as usize as u64);
                 let _: () = msg_send![field, setTarget: field_target];
                 let _: () = msg_send![field, setAction: sel!(nativeGuiHandleAction:)];
-                let _: id = msg_send![field_target, retain];
-                stepper_target
+                let spin_delegate = make_spin_box_delegate(spec.id, view);
+                let _: () = msg_send![field, setDelegate: spin_delegate];
+                (stepper_target, field_target, spin_delegate)
             };
-            (Some(wrapper), Some(field), Some(spin_target))
+            (
+                Some(wrapper),
+                Some(field),
+                Some(field_target),
+                Some(spin_delegate),
+                Some(stepper_target),
+            )
         } else {
-            (None, None, event_object)
+            (None, None, None, None, event_object)
         };
         #[cfg(not(feature = "widgets-range"))]
-        let (wrapper, companion, event_object) = (None, None, event_object);
+        let (wrapper, companion, companion_target, companion_delegate, event_object) =
+            (None, None, None, None, event_object);
         self.widgets.insert(
             spec.id,
             NativeWidget {
@@ -12223,6 +12490,8 @@ impl Backend for MacosBackend {
                 event_object,
                 wrapper,
                 companion,
+                companion_target,
+                companion_delegate,
             },
         );
         #[cfg(feature = "widgets-text")]
@@ -14905,6 +15174,7 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![entry.view, close];
                 }
             } else {
+                entry.detach_handlers();
                 let outer_view = entry.outer_view();
                 let _: () = msg_send![outer_view, removeFromSuperview];
                 entry.release_views();
@@ -14946,25 +15216,41 @@ impl Backend for MacosBackend {
     fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
         let view = entry.view;
+        unsafe fn matches_responder(entry: &NativeWidget, responder: id) -> bool {
+            if responder == nil {
+                return false;
+            }
+            if entry.view == responder {
+                return true;
+            }
+            if let Some(field) = entry.companion {
+                if field == responder {
+                    return true;
+                }
+                let editor: id = msg_send![field, currentEditor];
+                if editor == responder {
+                    return true;
+                }
+            }
+            #[cfg(feature = "widgets-text")]
+            if entry.kind == WidgetKind::TextArea {
+                let doc: id = msg_send![entry.view, documentView];
+                if doc == responder {
+                    return true;
+                }
+            }
+            false
+        }
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if entry.kind == WidgetKind::Window {
                 let previous: id = msg_send![view, firstResponder];
                 let _: BOOL = msg_send![view, makeFirstResponder: nil];
                 if previous != nil && previous != view {
-                    let previous_widget = self.widgets.iter().find_map(|(id, e)| {
-                        if e.view == previous {
-                            return Some(*id);
-                        }
-                        #[cfg(feature = "widgets-text")]
-                        if e.kind == WidgetKind::TextArea {
-                            let doc: id = msg_send![e.view, documentView];
-                            if doc == previous {
-                                return Some(*id);
-                            }
-                        }
-                        None
-                    });
+                    let previous_widget = self
+                        .widgets
+                        .iter()
+                        .find_map(|(id, e)| matches_responder(e, previous).then_some(*id));
                     if let Some(previous_id) = previous_widget {
                         self.events.push_back(UiEvent::FocusChanged {
                             widget_id: previous_id,
@@ -14993,10 +15279,10 @@ impl Backend for MacosBackend {
                     view
                 }
             } else {
-                view
+                entry.companion.unwrap_or(view)
             };
             #[cfg(not(feature = "widgets-text"))]
-            let target_view: id = view;
+            let target_view: id = entry.companion.unwrap_or(view);
             let accepted: BOOL = msg_send![target_view, acceptsFirstResponder];
             if accepted == NO {
                 return Err(GuiError::Backend(
@@ -15004,26 +15290,18 @@ impl Backend for MacosBackend {
                 ));
             }
             let previous: id = msg_send![window, firstResponder];
+            let was_already_focused = matches_responder(entry, previous);
             let changed: BOOL = msg_send![window, makeFirstResponder: target_view];
             if changed == NO {
                 return Err(GuiError::Backend(
                     "macOS backend: makeFirstResponder failed".to_owned(),
                 ));
             }
-            if previous != target_view {
-                let previous_widget = self.widgets.iter().find_map(|(id, e)| {
-                    if e.view == previous {
-                        return Some(*id);
-                    }
-                    #[cfg(feature = "widgets-text")]
-                    if e.kind == WidgetKind::TextArea {
-                        let doc: id = msg_send![e.view, documentView];
-                        if doc == previous {
-                            return Some(*id);
-                        }
-                    }
-                    None
-                });
+            if !was_already_focused {
+                let previous_widget = self
+                    .widgets
+                    .iter()
+                    .find_map(|(id, e)| matches_responder(e, previous).then_some(*id));
                 if let Some(previous_id) = previous_widget {
                     self.events.push_back(UiEvent::FocusChanged {
                         widget_id: previous_id,
@@ -15042,6 +15320,7 @@ impl Backend for MacosBackend {
     fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
         let view = entry.view;
+        let companion = entry.companion;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // `NSControl` opts out of keyboard focus through
@@ -15052,6 +15331,12 @@ impl Backend for MacosBackend {
             let responds: bool = msg_send![view, respondsToSelector: sel];
             if responds {
                 let _: () = msg_send![view, setRefusesFirstResponder: refuses];
+            }
+            if let Some(field) = companion {
+                let field_responds: bool = msg_send![field, respondsToSelector: sel];
+                if field_responds {
+                    let _: () = msg_send![field, setRefusesFirstResponder: refuses];
+                }
             }
             let doc_sel = sel!(documentView);
             let has_doc: bool = msg_send![view, respondsToSelector: doc_sel];
@@ -18424,6 +18709,8 @@ mod tests {
                 event_object: None,
                 wrapper: None,
                 companion: None,
+                companion_target: None,
+                companion_delegate: None,
             },
         );
         backend.widgets.insert(
@@ -18444,6 +18731,8 @@ mod tests {
                 event_object: None,
                 wrapper: None,
                 companion: None,
+                companion_target: None,
+                companion_delegate: None,
             },
         );
 
@@ -19514,5 +19803,184 @@ mod tests {
                 (12, 8, 56, 30)
             );
         }
+    }
+
+    #[test]
+    fn spin_box_text_parsing_clamping_and_stepping_match_bounds() {
+        assert_eq!(parse_spin_box_text("4"), Some(4));
+        assert_eq!(parse_spin_box_text("  -7 "), Some(-7));
+        assert_eq!(parse_spin_box_text(""), None);
+        assert_eq!(parse_spin_box_text("-"), None);
+        assert_eq!(parse_spin_box_text("2wor"), None);
+
+        assert_eq!(clamp_spin_box_value(0, 1.0, 10.0), 1);
+        assert_eq!(clamp_spin_box_value(50, 1.0, 10.0), 10);
+        assert_eq!(clamp_spin_box_value(6, 1.0, 10.0), 6);
+
+        #[cfg(feature = "widgets-range")]
+        {
+            assert_eq!(step_spin_box_value(4, 1.0, 1, 1.0, 10.0), 5);
+            assert_eq!(step_spin_box_value(4, 1.0, -1, 1.0, 10.0), 3);
+            assert_eq!(step_spin_box_value(1, 2.0, -1, 1.0, 10.0), 1);
+            assert_eq!(step_spin_box_value(9, 5.0, 1, 1.0, 10.0), 10);
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn spin_box_delegate_syncs_typing_clamps_commits_and_steps_arrow_keys() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let widget_id = WidgetId(88);
+        let mut spec = WidgetSpec::new(widget_id, WidgetKind::SpinBox);
+        spec.range = Some((1, 10));
+        spec.step = Some(1);
+        spec.value = Some(1);
+
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        backend
+            .create_widget(&spec)
+            .expect("SpinBox should be created");
+
+        let (stepper, field, field_target, delegate, stepper_target) = {
+            let entry = backend.native(widget_id).expect("SpinBox entry");
+            (
+                entry.view,
+                entry.companion.expect("SpinBox field"),
+                entry.companion_target.expect("SpinBox field target"),
+                entry.companion_delegate.expect("SpinBox delegate"),
+                entry.event_object.expect("SpinBox stepper target"),
+            )
+        };
+
+        // SAFETY: Controls and delegate are live on the backend until `remove()` below; selectors/ABIs match AppKit contracts.
+        unsafe {
+            let send_change = |text: &str| {
+                let s = make_nsstring(text);
+                let _: () = msg_send![field, setStringValue: s];
+                release_object(s);
+                let name = make_nsstring("NativeGuiSpinBoxTextDidChange");
+                let notif: id =
+                    msg_send![class!(NSNotification), notificationWithName: name, object: field];
+                release_object(name);
+                handle_spin_box_text_changed(delegate, sel!(controlTextDidChange:), notif);
+            };
+            let send_end_edit = || {
+                let name = make_nsstring("NativeGuiSpinBoxTextDidEndEditing");
+                let notif: id =
+                    msg_send![class!(NSNotification), notificationWithName: name, object: field];
+                release_object(name);
+                handle_spin_box_editing_ended(delegate, sel!(controlTextDidEndEditing:), notif);
+            };
+
+            // Live edit syncs stepper and emits ValueChanged immediately.
+            send_change("4");
+            let stepper_val: i64 = msg_send![stepper, integerValue];
+            assert_eq!(stepper_val, 4);
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::ValueChanged {
+                    widget_id,
+                    value: 4,
+                }]
+            );
+
+            // End-editing on the same value emits no duplicate event.
+            send_end_edit();
+            assert!(drain_bridged_events().is_empty());
+
+            // Non-numeric input neither corrupts stepper nor emits prefix value; blur restores valid text.
+            send_change("2wor");
+            let stepper_val: i64 = msg_send![stepper, integerValue];
+            assert_eq!(stepper_val, 4);
+            assert!(drain_bridged_events().is_empty());
+            send_end_edit();
+            assert!(drain_bridged_events().is_empty());
+            let restored = nsstring_to_string(msg_send![field, stringValue]);
+            assert_eq!(restored, "4");
+
+            // Out-of-range typing clamps stepper/event cleanly, and Return normalizes field display.
+            send_change("50");
+            let stepper_val: i64 = msg_send![stepper, integerValue];
+            assert_eq!(stepper_val, 10);
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::ValueChanged {
+                    widget_id,
+                    value: 10,
+                }]
+            );
+            let _: () = msg_send![field_target, nativeGuiHandleAction: field];
+            assert!(drain_bridged_events().is_empty());
+            let clamped_text = nsstring_to_string(msg_send![field, stringValue]);
+            assert_eq!(clamped_text, "10");
+
+            // Programmatic field override committed directly via Return still clamps & emits once.
+            let raw = make_nsstring("25");
+            let _: () = msg_send![field, setStringValue: raw];
+            release_object(raw);
+            let _: () = msg_send![stepper, setDoubleValue: 2.0f64];
+            let _: () = msg_send![field_target, nativeGuiHandleAction: field];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::ValueChanged {
+                    widget_id,
+                    value: 10,
+                }]
+            );
+            assert_eq!(nsstring_to_string(msg_send![field, stringValue]), "10");
+
+            // Stepper click action syncs field back from stepper.
+            let _: () = msg_send![stepper, setDoubleValue: 9.0f64];
+            let _: () = msg_send![stepper_target, nativeGuiHandleAction: stepper];
+            assert_eq!(nsstring_to_string(msg_send![field, stringValue]), "9");
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::ValueChanged {
+                    widget_id,
+                    value: 9,
+                }]
+            );
+
+            // Up/Down arrow commands step cleanly within [1, 10].
+            let handled_up: BOOL = handle_spin_box_command(
+                delegate,
+                sel!(control:textView:doCommandBySelector:),
+                field,
+                nil,
+                sel!(moveUp:),
+            );
+            assert_eq!(handled_up, YES);
+            assert_eq!(nsstring_to_string(msg_send![field, stringValue]), "10");
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::ValueChanged {
+                    widget_id,
+                    value: 10,
+                }]
+            );
+
+            let handled_down: BOOL = handle_spin_box_command(
+                delegate,
+                sel!(control:textView:doCommandBySelector:),
+                field,
+                nil,
+                sel!(moveDown:),
+            );
+            assert_eq!(handled_down, YES);
+            assert_eq!(nsstring_to_string(msg_send![field, stringValue]), "9");
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::ValueChanged {
+                    widget_id,
+                    value: 9,
+                }]
+            );
+        }
+
+        backend
+            .remove(widget_id)
+            .expect("SpinBox should be removed");
+        assert!(drain_bridged_events().is_empty());
     }
 }

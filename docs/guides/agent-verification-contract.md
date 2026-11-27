@@ -1,6 +1,6 @@
 # Agent verification contract
 
-This is the contract for any agent (or human) who changes code, examples, captions, the book, or backlog status in this repository. It sits on top of `AGENTS.md`, the `backlog-dev` agent, and the `.agents/skills/` workflows (`dev-cycle`, `dispatch-wave`, `gallery-review`, `test-matrix`, `macos-verify`), and it does not replace them. Each section starts with a trigger. Apply a section only when its trigger fires. Small changes do not need every build on every platform.
+This is the contract for any agent (or human) who changes code, examples, captions, the book, or backlog status in this repository. It sits on top of `AGENTS.md`, the `backlog-dev` agent, and the `.agents/skills/` workflows (`dev-cycle`, `dispatch-wave`, `screenshot-review`), and it does not replace them. Each section starts with a trigger. Apply a section only when its trigger fires. Small changes do not need every build on every platform.
 
 It exists because rounds r6b–r9 of the book screenshot review kept finding the same procedural failures:
 - rows marked `done` against the wrong test target;
@@ -35,7 +35,7 @@ Plain `cargo test` and `cargo test -p <crate> <filter>` do **not** run tests tha
 |---|---|
 | `apps/native-gui-examples/examples/common/<app>*.rs` or `examples/{gui,mock}_<app>.rs` | `cargo test -p native-gui-examples --example mock_<app>`, plus every `tests/*.rs` that imports the module (`git grep -l <module> apps/native-gui-examples/tests`) |
 | Several examples, or a shared helper | `cargo test -p native-gui-examples --examples` (CI runs `cargo test --examples`) and `cargo test -p native-gui-examples --all-targets --no-fail-fast` |
-| A crate under `crates/` or `apps/` | `cargo test -p <crate> --all-targets`. Add the backend feature cells from the `test-matrix` skill on hosts that have the backend |
+| A crate under `crates/` or `apps/` | `cargo test -p <crate> --all-targets`. Add the backend feature cells from the `screenshot-review` skill (Part A) on hosts that have the backend |
 | Python under `scripts/` | that script's `--self-test` or `*_test.py`, then `python scripts/check_all.py` |
 
 Rules:
@@ -61,7 +61,7 @@ Rules:
   - `update_screenshot_gallery.py --verify`, `visual_regression.py` PASS, `audit_visual_glitches.py` zeros and manifest counts are **coverage metadata**. They prove that files exist and still match a blessed hash. They do not prove the picture is correct.
 - **Captures change only when asked.**
   - Write to the canonical `docs/screenshots/<lane>/` tree only when the user or the running workflow (for example `dev-cycle` Phase 2/8 without `skip captures`) asked for a recapture.
-  - Otherwise capture into `target/` scratch (`gallery-review` Step 4).
+  - Otherwise capture into `target/` scratch (`screenshot-review` Part C4).
   - Captures are always serialized.
 - **Freshness and provenance.** A capture only shows the code that existed when it was taken. Record its lane, file, capture date, and the commit it was taken from. A source change after the capture means the picture is stale for that row.
 - **Captions and counts are claims.**
@@ -77,7 +77,7 @@ Rules:
 
 **Trigger:** any statement that something works, renders, or is fixed on a platform.
 
-- Only a native runtime run or capture on that platform verifies it. Cross-target `cargo check` (`macos-verify`) proves compilation only. Code reading is a hypothesis.
+- Only a native runtime run or capture on that platform verifies it. Cross-target `cargo check` (`screenshot-review` Part A3) proves compilation only. Code reading is a hypothesis.
 - Mock behaviour is not native semantics. For capability claims, check the real native property on each backend.
   - Example: a MultiSelect that renders a single-select `NSCollectionView` or an HTML `<select>` without `multiple` is not multi-select (B-1437/B-1438).
 - An unavailable platform is reported as `not run (<reason>)` or `compile-only`, never as a pass. That is a valid result. It does not block a change whose acceptance does not need that platform. It does block any row whose acceptance names that platform's runtime or pixels.

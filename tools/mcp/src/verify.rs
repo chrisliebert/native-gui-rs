@@ -1,6 +1,6 @@
 //! Verification routing and execution tools (MCP-003, backlog B-283).
 //!
-//! This module turns the `test-matrix` skill's lane rules into data and adds a
+//! This module turns the `screenshot-review` skill's matrix lane rules into data and adds a
 //! bounded exec tier so agents can ask *what must run* and *run it* without
 //! re-deriving either from prose:
 //!
@@ -63,7 +63,7 @@ pub enum Platform {
     Windows,
     Linux,
     // No macOS-only lane exists yet: the Cocoa lane cross-checks from any
-    // host (the `macos-verify` skill), and macOS CI cells are CI wiring rather
+    // host (`screenshot-review` Part A3), and macOS CI cells are CI wiring rather
     // than a local command. The variant stays so a future lane can declare it.
     #[allow(dead_code)]
     MacOs,
@@ -543,7 +543,7 @@ struct PathRule {
 
 /// The rules, applied in order; every match contributes its lanes.
 ///
-/// Mirrors `.github/skills/test-matrix/SKILL.md` and `docs/quality/testing-matrix.md`:
+/// Mirrors `.github/skills/screenshot-review/SKILL.md` and `docs/quality/testing-matrix.md`:
 /// Mock first, then the native lanes the path actually touches, then the
 /// repository-hygiene checkers for docs, screenshots, and tooling.
 static PATH_RULES: &[PathRule] = &[
@@ -870,12 +870,12 @@ fn is_known_no_lane(path: &str) -> bool {
 
 fn plan_notes(unknown: &[String]) -> Vec<String> {
     let mut notes = vec![
-        "Lanes are the test-matrix skill's rules encoded as data; a lane's exact command and exit criteria travel with it.".to_owned(),
+        "Lanes are the screenshot-review skill's matrix rules encoded as data; a lane's exact command and exit criteria travel with it.".to_owned(),
         "Runnable lanes can be executed with run_lane (or example_run for mock walkthroughs) with a pinned repo-root cwd, a timeout, and capped output.".to_owned(),
     ];
     if !unknown.is_empty() {
         notes.push(format!(
-            "{} path(s) matched no rule; consult .github/skills/test-matrix/SKILL.md and run the default lanes (mock_tests, check_examples) when unsure.",
+            "{} path(s) matched no rule; consult .github/skills/screenshot-review/SKILL.md and run the default lanes (mock_tests, check_examples) when unsure.",
             unknown.len()
         ));
     }

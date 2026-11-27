@@ -1,26 +1,26 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `technical-review`, fresh serialized screenshot collection, `gallery-review` (including cross-platform visual comparison and glitch vs platform-difference triage), backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining technical-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for Native GUI end to end, incorporating every workspace skill: preflight matrix & core hygiene baseline (`screenshot-review`, `security-audit-core`), adversarial `technical-review`, serialized screenshot collection & 5-lane visual triage (`screenshot-review`), backlog triage, bounded concurrent `dispatch-wave` execution (routing widgets to `add-widget`, visuals to `screenshot-review`, and unsafe/FFI work to `security-audit-core`), between-wave gates, a post-wave regression hunt + `security-audit-core` + adversarial `pen-test` pass, re-capture & `go-live` offline launch-readiness closeout, optional `technical-review` re-examination, and final blocker resolution. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", or "drive the backlog to zero". Accepts an iteration count (for example "10") to run sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
 # Composite Development Cycle
 
-An orchestration skill. It owns **sequencing, gates, and termination**; each phase delegates its mechanics to the skill that already owns them. Do not re-implement a component skill here — load it and follow it.
+An orchestration skill combining **every active workspace skill** into one sequenced release loop. It owns **ordering, gates, and termination**; each phase delegates mechanics to the owning skill. Load and follow the linked component skills rather than reinventing their procedures.
 
 ```mermaid
 flowchart TD
-    P0["0. Preflight & baseline"] --> P1["1. /technical-review"]
-    P1 --> P2["2. Screenshot collection"]
-    P2 --> P3["3. /gallery-review"]
+    P0["0. Preflight (screenshot-review matrix + security-audit-core baseline)"] --> P1["1. /technical-review"]
+    P1 --> P2["2. Serialized capture & delta scan (screenshot-review)"]
+    P2 --> P3["3. 5-lane visual sweep (screenshot-review)"]
     P3 --> P4["4. Backlog triage & gating"]
     P4 --> P5{"Dispatchable open rows?"}
-    P5 -- yes --> W["5. /dispatch-wave N"]
-    W --> G["6. Between-wave gate"]
+    P5 -- yes --> W["5. /dispatch-wave (single-batch; add-widget, Cocoa docs, screenshot-review)"]
+    W --> G["6. Between-wave gate (screenshot-review + security-audit-core)"]
     G --> P5
-    P5 -- "no / stalled / cap" --> B["7. Post-wave bug hunt & fixes"]
-    B --> C["8. Re-capture & closeout"]
-    C --> R["9. Re-examination (optional)"]
+    P5 -- "no / stalled / cap" --> B["7. Bug hunt + security-audit-core + /pen-test"]
+    B --> C["8. Re-capture & go-live readiness closeout"]
+    C --> R["9. Re-examination (technical-review, optional)"]
     R --> FB["10. Fix blockers"]
     FB --> Q{"Iterations left?"}
     Q -- yes --> P0
@@ -70,10 +70,10 @@ The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle 
 
 ## Phase 0 — Preflight and baseline
 
-1. **Host + matrix.** Load `test-matrix`; detect the OS and run the runnable cells (Mock L0–L2 everywhere; native cells for this host). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise. On macOS also follow `macos-verify` for the cross-target check.
+1. **Host + matrix (`screenshot-review`).** Load `screenshot-review` Part A; detect the OS and run every locally runnable cell (Mock `L0`–`L2` everywhere; native cells for this host; macOS cross-target `--target aarch64-apple-darwin` check when Cocoa or shared traits are in scope). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise.
 2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, revert, restore, or clean it (see *Git discipline*).
 3. **Backlog health.** `python scripts/check_backlog.py` must report 0 issues. Record open/claimed counts and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
-4. **Repo checkers (baseline).** `python scripts/check_corruption.py`, `python scripts/check_content_shrink.py`, `python scripts/check_mojibake.py`, `python scripts/check_claims.py`, `python scripts/check_example_coverage.py`, `python scripts/update_screenshot_gallery.py --verify`. A corruption finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
+4. **Core security & hygiene baseline (`security-audit-core`).** Run `python scripts/check_all.py` (or individually `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py`, `check_claims.py`, `check_example_coverage.py`, `check_safety_comments.py`, `check_skill_parity.py`, `check_agent_guidance.py`, `update_screenshot_gallery.py --verify`). A corruption or shrink finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
 5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
 6. Write the cycle section with inputs and `Phase 0 done`.
 
@@ -109,7 +109,7 @@ Load `technical-review` and run its full seven-step workflow on the chosen scope
 
 Before filing, query `docs/backlog.md` **and** `docs/archive/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
 
-## Phase 2 — Screenshot collection
+## Phase 2 — Screenshot collection & regression filtering (`screenshot-review`)
 
 Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture. Fresh screenshots must be collected whenever UI components, widgets, layout calculus, or examples are modified or evaluated. Running this cycle without `skip captures` counts as the request for a canonical recapture. Outside the cycle, captures go to `target/` scratch unless the user asked for a recapture (`AGENTS.md`).
 
@@ -121,15 +121,16 @@ Capture fresh evidence for every lane this host can produce, **serially** — on
 
 Rules:
 - Check for an active capture first (process list + fresh writes under `docs/screenshots/**`). If one is live, wait it out.
-- Capture into the canonical `docs/screenshots/<platform>/` tree here — this phase intentionally refreshes the gallery so `gallery-review` judges current code. (Gallery review's own triage re-captures still go to a scratch directory.)
+- Capture into the canonical `docs/screenshots/<platform>/` tree here — this phase intentionally refreshes the gallery so Phase 3 judges current code. (Scratch triage during review still uses `target/screenshot-review`.)
+- Follow `screenshot-review` Part B: run `python scripts/inspect_screenshots.py --discard-unchanged` (recollect/normalize client areas, discard unchanged frames against `HEAD`, and flag blank containers, unrendered preview blocks, or frozen tour steps) and `python scripts/audit_visual_glitches.py --lane all`.
 - A capture failure for a single example is a finding, not a reason to abort; record it and continue.
 - Afterwards: `python scripts/update_screenshot_gallery.py` then `--verify` (and `bash scripts/verify_screenshot_manifest.sh` on Linux). Lanes for other OSes stay as-is and are reported as `lane-pending`.
 
-## Phase 3 — Visual triage (`gallery-review`)
+## Phase 3 — Visual triage (`screenshot-review`)
 
-Load `gallery-review` and run it end to end over the freshly captured lanes. Mandate cross-platform comparative review: for every example captured on this host, inspect it alongside stored captures from peer platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, `docs/screenshots/macos/`). Apply the discriminator from `gallery-review`:
+Load `screenshot-review` (Parts C–D) and run the 5-lane visual sweep over freshly captured and peer lanes. For every example captured on this host, inspect it at actual size alongside stored captures from peer platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, `docs/screenshots/macos/`, `docs/screenshots/web/`, `docs/screenshots/tui/`). Apply the discriminator from `screenshot-review`:
 - **True Platform Differences** (native HIG conventions, system font metrics, OS window decorations, native control affordances like macOS pill buttons or Win32 classic dropdowns) are verified and preserved for native fidelity.
-- **Layout Glitches / Parity Bugs** (container collapse, clipped text/descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets) are classified as bugs and filed as evidence-backed rows in `docs/backlog.md` with screenshot paths and root causes.
+- **Layout Glitches / Parity Bugs** (container collapse, clipped text/descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets, placeholder cop-outs) are classified as bugs and filed as evidence-backed rows in `docs/backlog.md` with screenshot paths and root causes.
 
 Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding). Dispatchable layout glitches on this host are routed directly into the Phase 4/5 wave loop so they are fixed and re-verified.
 
@@ -148,10 +149,12 @@ Prepare the backlog so `dispatch-wave` can partition it cleanly:
 
 While the dispatchable set is non-empty and no stop condition fires:
 
-1. Load `dispatch-wave` with explicit **`single-batch` mode** and run one bounded wave over the current dispatchable set. Standalone `dispatch-wave` defaults to a rolling drain; this caller deliberately retains its wave cap, stall accounting, and repo-wide gate between batches. Its preconditions, disjoint-scope lane design, per-lane briefs, and claim-verified dispatch still apply. Route rows to the specialist skill inside each lane brief:
+1. Load `dispatch-wave` with explicit **`single-batch` mode** and run one bounded wave over the current dispatchable set. Standalone `dispatch-wave` defaults to a rolling drain; this caller deliberately retains its wave cap, stall accounting, and repo-wide gate between batches. Its preconditions, disjoint-scope lane design, per-lane briefs, and claim-verified dispatch still apply. Route rows to the specialist skill and reference inside each lane brief:
    - new widget or widget parity → `add-widget`
-   - Cocoa/AppKit backend → `cocoa-backend` (+ `macos-verify` for checks)
-   - capture or visual re-verification → `gallery-review` conventions; captures stay serialized across lanes
+   - Cocoa/AppKit backend → `docs/platforms/macos.md`, `docs/guides/backend-development.md`, and `screenshot-review` Part A (`cocoa-backend` runtime on macOS or cross-target `cargo check` off-Mac)
+   - capture, matrix checks, or visual re-verification → `screenshot-review` conventions; captures stay serialized across lanes
+   - `unsafe`, FFI, core surface, dependencies, or claims changes → `security-audit-core` gates (`check_safety_comments.py`, `check_claims.py`)
+   - launch-readiness or crate packaging changes → `go-live` offline readiness checks (never triggering external visibility or publish actions)
 2. Wait for every lane to finish or release its rows. Do not start the next wave while any lane row is still `claimed` by a live session. **Wait productively, never blindly** (see *Time discipline* below).
 3. Run the **between-wave gate** (Phase 6) before computing the next dispatchable set.
 4. Append the wave's result to the cycle section: rows closed, rows released, new rows split off, gate result.
@@ -177,11 +180,11 @@ The coordinator's wall-clock time is the scarcest resource in a cycle. Idle bloc
 
 Every wave must leave the tree green before the next one starts.
 
-- `test-matrix` runnable cells for this host (at minimum `cargo test` and `cargo check --examples`; native `--features` checks for the backends touched by the wave). Use `verification_plan` with the wave's changed paths to pick lanes.
+- `screenshot-review` Part A runnable cells for this host (at minimum `cargo test` and `cargo check --examples`; native `--features` checks for the backends touched by the wave). Use `verification_plan` with the wave's changed paths to pick lanes.
 - `python scripts/check_backlog.py`, `python scripts/check_mojibake.py`, `python scripts/check_corruption.py`, `python scripts/check_content_shrink.py`, `git diff --check`.
 - **Corruption guards**: `check_corruption.py` and `check_content_shrink.py` must both be clean; a finding from either is a **P0** — restore from the pre-corruption revision (`python scripts/recover_worktree.py --auto` performs that restore mechanically), never patch the stub.
+- **Security hygiene (`security-audit-core`):** when the wave modified `unsafe`, FFI, dependencies, or docs/claims/examples, run `python scripts/check_safety_comments.py`, `check_claims.py`, `check_example_coverage.py`, `check_skill_parity.py`, and `check_dx_metrics.py --run` as relevant.
 - **Clean working tree**: `git status` must be clean; no stray uncommitted files or dirty modifications from finished or aborted lanes.
-- If the wave touched docs/claims/examples: `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
 - If the wave touched captures: `update_screenshot_gallery.py --verify`.
 - **Per-row acceptance** ([`docs/guides/agent-verification-contract.md`](../../../docs/guides/agent-verification-contract.md)):
   - every row closed in the wave ran its owning target (`cargo test -p native-gui-examples --examples` when examples changed);
@@ -219,11 +222,11 @@ actually touched, not another architecture review or screenshot review.
 2. Query open P0/P1 backlog rows and compare them with the changed surfaces.
    Check for concrete missed regressions, stale assumptions or incomplete
    fixes; avoid speculative cleanup and duplicate findings already filed by
-   `technical-review`, `gallery-review` or wave lanes.
+   `technical-review`, `screenshot-review` or wave lanes.
 3. For each actionable bug found (including visual/layout glitches spotted during
    triage), record or extend a backlog row, claim it before editing, add a regression
    test or scratch visual capture where practical, make the smallest complete fix,
-   and run the targeted test plus the applicable `test-matrix` lanes. Mark the row done
+   and run the targeted test plus the applicable `screenshot-review` Part A lanes. Mark the row done
    only with the actual verification result and the contract §11 report
    fields (commands with counts, per-platform state, visual evidence). Process fixes serially so each has a
    clear owner and green gate.
@@ -232,30 +235,26 @@ actually touched, not another architecture review or screenshot review.
    host/lane. Do not fabricate a fix or reopen a full dispatch wave at
    closeout. New work that cannot be completed in this bounded pass remains
    queued for the next cycle.
-5. **Security hardening.** Load `pen-test` and run its workflow scoped to the
-   surfaces this cycle changed (asset ingestion, IPC/message handling,
-   clipboard/DnD, resource exhaustion, MCP tooling): run the named adversarial
-   tests where they exist, audit the changed backend code for the skill's
-   invariants, and file every finding as a `docs/backlog.md` row using the
-   pentest reporting format (category, severity, repro, remediation). Fix
-   actionable P0/P1 findings in this pass with a regression test each; leave
-   host-gated findings open with their closing host/CI lane. If skipped,
-   record why.
+5. **Security audit & penetration testing.** Run both security skills scoped to
+   the surfaces this cycle changed:
+   - Load **`security-audit-core`**: verify `check_all.py`, all `check_safety_comments.py` backend lanes, `check_claims.py`, FFI/unsafe invariants, and absence of secrets or unintended network calls in core crates.
+   - Load **`pen-test`**: run adversarial checks (asset ingestion, IPC/message handling, clipboard/DnD, resource exhaustion, MCP tooling), run the named adversarial tests where present, audit changed backend code, and file findings as `docs/backlog.md` rows using the pentest format (category, severity, repro, remediation). Fix actionable P0/P1 findings in this pass with a regression test each; leave host-gated findings open with their closing host/CI lane. If skipped, record why.
 6. Finish with the relevant verification gate for all paths changed by this
    phase, `git diff --check`, and a clean backlog check. Record the inspected
    scope, findings filed/fixed or gated, commands and results in the cycle
    section. If explicitly skipped, record that and why.
 
-## Phase 8 — Re-capture and closeout
+## Phase 8 — Re-capture, closeout, and launch readiness (`screenshot-review` + `go-live`)
 
-1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity. View each frame at actual size. Re-read every documentation caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
+1. **Re-capture & visual verification (`screenshot-review`).** Recollect the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), run `python scripts/inspect_screenshots.py --discard-unchanged` and `python scripts/audit_visual_glitches.py --lane all`, then regenerate and `--verify` the gallery (`python scripts/update_screenshot_gallery.py --verify`). Spot-check changed captures visually at actual size against the defects they were meant to fix, cross-comparing peer platforms to confirm parity while preserving native platform fidelity. Re-read every documentation caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
 2. **External docs.** Ensure repository guides, README tables, and crate-level docs stay synchronized with any user-visible API or UI change.
 3. **Claims.** Add or update `docs/quality/claim-evidence-ledger.md` rows for any support/parity claim that changed; `python scripts/check_claims.py`.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
 5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
-6. **Backlog hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. `python scripts/check_backlog.py` clean.
-7. **No commits.** The cycle never commits or runs any destructive git command (see *Git discipline*). Leave the work as a reviewable diff and hand off to the operator, who commits.
-8. **Clean handoff.** `git status` shows only the cycle's intended changes — no broken fragments, scratch files, or dirty editor buffers. Do not commit, reset, or clean to tidy up; report anything that would need it.
+6. **Launch-readiness gate (`go-live` offline checks).** Load `go-live` and run its read-only readiness verification without executing external or git-mutating actions: `python scripts/go_live_status.py --offline --verbose`, `python scripts/check_package_allowlist.py`, `python scripts/check_doc_drift.py`, and confirm public-launch blockers are either fixed cleanly or recorded as open rows. (Interactive visibility flips and `cargo publish` always remain operator-confirmed inside `/go-live`.)
+7. **Backlog & skill hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. Ensure `.agents/skills/` and `.github/skills/` parity (`python scripts/check_skill_parity.py`) and `python scripts/check_backlog.py` clean.
+8. **No commits.** The cycle never commits or runs any destructive git command (see *Git discipline*). Leave the work as a reviewable diff and hand off to the operator, who commits.
+9. **Clean handoff.** `git status` shows only the cycle's intended changes — no broken fragments, scratch files, or dirty editor buffers. Do not commit, reset, or clean to tidy up; report anything that would need it.
 
 ## Phase 9 — Re-examination (optional)
 
@@ -277,33 +276,32 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
    - **Missing verification** — write the check and run it; a claim with no reproducible command is itself the blocker.
    - **Stale reference** — correct the row's `Plan` and add a dated blocker-audit note explaining the reclassification.
 4. **Leave other agents' rows alone.** A blocker held by a claimed row is reported, never edited — the same rule that governs Phase 5.
-5. **Verify each fix** with its own gate: a targeted test where one exists, the applicable `test-matrix` lane, `git diff --check`, and `python scripts/check_backlog.py` clean.
+5. **Verify each fix** with its own gate: a targeted test where one exists, the applicable `screenshot-review` Part A lane, `git diff --check`, and `python scripts/check_backlog.py` clean.
 6. **Report the residue** with its class, the evidence that it is not fixable here, and the host/CI lane that can close it. "Nothing is blocked" is a valid and useful result — state it explicitly rather than leaving the reader to infer it.
 
 ## Final report
 
 - **Inputs and stop reason** (with iteration count and total wave count)
 - **Iterations**: per iteration — stop reason and headline (waves, rows closed, findings filed)
-- **Phase results**: review document path + IDs filed; lanes captured; gallery IDs filed
+- **Phase results**: review document path + IDs filed; lanes captured; visual review IDs filed; go-live readiness status
 - **Waves**: per wave — lanes, rows closed/released/split, gate result
-- **Post-wave bug hunt**: inspected scope, bugs fixed/filed/gated, regression tests and verification
-- **Pen-test**: surfaces audited, tests run, findings by severity, fixes with regression tests, residue with closing lane
+- **Post-wave bug hunt, security audit & pen-test**: inspected scope, bugs/security findings fixed/filed/gated (`security-audit-core` + `pen-test`), regression tests and verification
 - **Blockers**: what Phase 10 classified, what it fixed (with the verification command), and the residue with its closing host/CI lane — or an explicit statement that nothing is blocked
 - **Remaining**: gated rows (with closing host/CI lane), open rows if stopped early
-- **Verification**: final matrix cells and checker results
+- **Verification**: final matrix cells and checker results (`check_all.py`)
 - **Suggested next cycle**: highest-value follow-ups and any library-level API gaps noticed along the way
 
 ## Quality gates
 
-- [ ] Baseline green (or failures filed) before the review began.
+- [ ] Baseline green (`screenshot-review` matrix + `security-audit-core` hygiene) or failures filed before review began.
 - [ ] Corruption guard ran at Phase 0 and after every wave; findings repaired from the pre-corruption revision and recorded.
 - [ ] Review document archived and indexed; every finding maps to a row.
-- [ ] Captures ran serially; gallery regenerated and `--verify` clean.
+- [ ] Captures ran serially; `inspect_screenshots.py` delta scan + gallery regenerated and `--verify` clean.
 - [ ] Every wave's lanes were claim-verified and finished before the next wave.
 - [ ] Between-wave gate green after every wave.
 - [ ] Every row closed this cycle met the verification contract (owning target, no weakened expectations, platform claims backed by a native run, visual claims backed by an actual-size frame); otherwise it stayed open or was split.
-- [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
-- [ ] `pen-test` pass ran over the cycle's changed surfaces (or was explicitly skipped with a reason); security findings filed with category/severity/repro, P0/P1 fixed with regression tests, host-gated findings named with their closing lane.
+- [ ] Post-wave bug hunt, `security-audit-core` audit, and `pen-test` pass ran over changed surfaces (or were explicitly skipped with a reason); findings fixed with regression coverage or left gated/open with evidence.
+- [ ] `go-live` offline launch-readiness checks (`go_live_status.py --offline`, `check_package_allowlist.py`, `check_doc_drift.py`) recorded in Phase 8.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Phase 10 ran: every recorded blocker was classified, the resolvable and stale ones were fixed with dated evidence, and each remaining blocker names its class and closing host/CI lane (or the report states explicitly that nothing is blocked).
 - [ ] No row claimed by another live session was edited while fixing blockers.
@@ -311,11 +309,12 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - [ ] Every requested iteration ran its own Phase 0 preflight (including the corruption guard), and the run advanced only after a normal single-iteration stop — or stopped early with a recorded blocker / "no further work".
 - [ ] The cycle committed nothing and ran no destructive git command; `git status` shows only the cycle's intended changes, with no dirty editor buffers or debris (see *Git discipline*).
 
-## Related skills
+## Incorporated skills (complete workspace skill roster)
 
-- `technical-review` — Phase 1 and the optional Phase 9 re-examination.
-- `gallery-review` — Phase 3 and capture conventions.
-- `dispatch-wave` — Phase 5 wave mechanics.
-- `test-matrix`, `macos-verify` — Phase 0 baseline, Phase 6 gates, and Phase 7 fix verification.
-- `pen-test` — Phase 7 security hardening pass over the changed surfaces.
-- `add-widget`, `cocoa-backend` — routed from lane briefs.
+- `screenshot-review` — Phase 0 baseline matrix, Phase 2 capture & delta scan, Phase 3 5-lane visual sweep, Phase 6 wave gates, Phase 7/10 fix verification, and Phase 8 re-capture.
+- `technical-review` — Phase 1 adversarial review and optional Phase 9 re-examination.
+- `dispatch-wave` — Phase 5 concurrent `single-batch` wave orchestration.
+- `add-widget` — routed from Phase 5 lane briefs for new widgets or parity fixes.
+- `security-audit-core` — Phase 0 hygiene baseline, Phase 6 unsafe/claims checks, and Phase 7 core/FFI/SAFETY audit.
+- `pen-test` — Phase 7 adversarial penetration testing pass over changed surfaces.
+- `go-live` — Phase 8 read-only release-readiness checks (`go_live_status.py --offline`, packaging allowlist, doc drift) prior to interactive publish.
