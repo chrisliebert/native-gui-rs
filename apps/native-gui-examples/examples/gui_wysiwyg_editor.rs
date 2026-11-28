@@ -155,6 +155,7 @@ fn showcase_wysiwyg_app() -> showcase_editors::WysiwygApp {
         inspector_apply: WidgetId(0),
         inspector_toggle: WidgetId(0),
         status: WidgetId(0),
+        editor_widgets: None,
         mi_undo: MenuItemId(0),
         mi_redo: MenuItemId(0),
         mi_new: MenuItemId(0),

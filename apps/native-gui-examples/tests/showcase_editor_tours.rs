@@ -1053,3 +1053,69 @@ fn wysiwyg_showcase_populates_tabs_and_fits_layout_within_window_b1737() {
         ay + ah
     );
 }
+
+/// On a screen shorter than the requested window (a laptop with the Dock
+/// shown, plus a native toolbar), AppKit clamps the window and the content
+/// view ends up shorter than the 820pt the showcase asked for. The showcase
+/// must re-run the editor layout for the size the backend reports so the
+/// inspector actions and the status bar stay inside the window.
+#[test]
+fn wysiwyg_showcase_relayouts_to_a_clamped_window_height() {
+    let data_dir = IsolatedDataDir::new("wysiwyg_layout_clamped");
+    let mut ui = Ui::new(MockBackend::with_natural_sizes().with_data_dir(data_dir.path()));
+    let mut app = WysiwygApp::build(&mut ui, Some(sample_wysiwyg_document()))
+        .expect("build wysiwyg showcase");
+
+    let (width, height) = (1180, 752);
+    ui.backend_mut().push_event(UiEvent::WindowResized {
+        widget_id: app.window,
+        width,
+        height,
+    });
+    let mut events = Vec::new();
+    ui.dispatch_events(|ev| events.push(ev))
+        .expect("dispatch resize");
+    for ev in events {
+        app.handle_event(&mut ui, ev).expect("handle resize");
+    }
+
+    let abs_rect_of = |id: WidgetId| -> (i32, i32, i32, i32) {
+        let leaf = ui.widget(id).expect("leaf spec");
+        let (w, h) = leaf.size.unwrap_or((0, 0));
+        let mut x = 0i32;
+        let mut y = 0i32;
+        let mut cur = Some(id);
+        while let Some(node) = cur {
+            if node == app.window {
+                break;
+            }
+            let spec = ui.widget(node).expect("ancestor spec");
+            let (px, py) = spec.position.unwrap_or((0, 0));
+            x += px;
+            y += py;
+            cur = spec.parent;
+        }
+        (x, y, w, h)
+    };
+
+    for (name, id) in [
+        ("inspector", app.inspector),
+        ("inspector_input", app.inspector_input),
+        ("inspector_apply", app.inspector_apply),
+        ("inspector_toggle", app.inspector_toggle),
+        ("status", app.status),
+    ] {
+        let (x, y, w, h) = abs_rect_of(id);
+        assert!(
+            w > 0 && h > 0,
+            "{name} must have positive size, got {w}x{h}"
+        );
+        assert!(
+            x >= 0 && y >= 0 && x + w <= width && y + h <= height,
+            "{name} overflows the clamped {width}x{height} window: ({x},{y},{w}x{h})"
+        );
+    }
+    let (_, ay, _, ah) = abs_rect_of(app.inspector_apply);
+    let (_, sy, _, _) = abs_rect_of(app.status);
+    assert!(ay + ah <= sy, "action row must stay above the status bar");
+}

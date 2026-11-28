@@ -951,6 +951,10 @@ pub struct WysiwygApp {
     pub inspector_apply: WidgetId,
     pub inspector_toggle: WidgetId,
     pub status: WidgetId,
+    /// Editor panes kept for re-running the layout when the window's real
+    /// content size differs from the requested one (a screen too short for
+    /// the window, a native toolbar, or a user resize).
+    pub editor_widgets: Option<native_gui_builder::wysiwyg::layout::EditorWidgets>,
     pub mi_undo: MenuItemId,
     pub mi_redo: MenuItemId,
     pub mi_new: MenuItemId,
@@ -1137,6 +1141,7 @@ impl WysiwygApp {
             inspector_apply,
             inspector_toggle,
             status,
+            editor_widgets: Some(editor_widgets),
             mi_undo,
             mi_redo,
             mi_new,
@@ -1208,6 +1213,17 @@ impl WysiwygApp {
 
     pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<()> {
         match event {
+            UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } if widget_id == self.window && width > 0 && height > 0 => {
+                if let Some(widgets) = self.editor_widgets {
+                    native_gui_builder::wysiwyg::layout::apply_editor_layout(
+                        ui, widgets, width, height,
+                    )?;
+                }
+            }
             UiEvent::SelectionChanged {
                 widget_id, index, ..
             } => {
@@ -1350,11 +1366,11 @@ pub fn wysiwyg_tour() -> Tour<WysiwygApp> {
                 description: "Arms the Button widget kind in the palette and clicks the canvas to place it at absolute coordinates.",
                 script: |app| vec![
                     Input::Select(app.palette, 1, None),
-                    Input::GridCell(app.canvas, 60, 360),
+                    Input::Pointer(app.canvas, 40.0, 300.0),
                 ],
                 expect: Some(Expect {
                     widget: |app| Some(app.status),
-                    contains: "Armed",
+                    contains: "Placed node",
                 }),
             },
             Step {
@@ -1364,11 +1380,12 @@ pub fn wysiwyg_tour() -> Tour<WysiwygApp> {
                 description: "Undoes the last action, restoring the document canvas and tree hierarchy.",
                 script: |app| vec![
                     Input::Select(app.palette, 1, None),
+                    Input::Pointer(app.canvas, 40.0, 300.0),
                     Input::Menu(MenuId(0), app.mi_undo),
                 ],
                 expect: Some(Expect {
                     widget: |app| Some(app.status),
-                    contains: "Armed",
+                    contains: "Undo",
                 }),
             },
             Step {

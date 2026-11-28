@@ -44,6 +44,9 @@ pub enum Input {
     Select(WidgetId, usize, Option<String>),
     /// A data-grid cell click (`GridCellClicked`).
     GridCell(WidgetId, usize, usize),
+    /// A primary-button press on a canvas at logical coordinates
+    /// (`PointerDown`).
+    Pointer(WidgetId, f32, f32),
 }
 
 /// What a step must leave on screen: `widget` contains `contains`.
@@ -153,6 +156,12 @@ fn to_event<B: Backend>(ui: &mut Ui<B>, input: Input) -> GuiResult<UiEvent> {
             widget_id,
             row,
             col,
+        },
+        Input::Pointer(widget_id, x, y) => UiEvent::PointerDown {
+            widget_id,
+            x,
+            y,
+            button: 0,
         },
     })
 }
