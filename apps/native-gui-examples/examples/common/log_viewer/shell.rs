@@ -266,11 +266,11 @@ impl LogViewerApp {
                 let row = child(ui, c.rows, WidgetKind::Container, &row_name)?;
                 ui.set_container_direction(row, ContainerDirection::Horizontal)?;
                 ui.set_container_gap(row, 8)?;
-                ui.set_size(row, 918, 30)?;
+                ui.set_size(row, 918, ENTRY_ROW_HEIGHT)?;
 
                 let severity_indicator =
                     child(ui, row, WidgetKind::Container, &format!("{label} severity"))?;
-                ui.set_size(severity_indicator, 10, 30)?;
+                ui.set_size(severity_indicator, 10, ENTRY_ROW_HEIGHT)?;
                 ui.set_background_color(severity_indicator, severity_color(entry.severity))?;
 
                 let name = format!("Log entry {}", entry.id);
@@ -282,7 +282,7 @@ impl LogViewerApp {
                         &format!("#{:04}  {:<7} [Display error]", entry.id, label),
                     );
                 }
-                ui.set_size(button, 900, 30)?;
+                ui.set_size(button, 900, ENTRY_ROW_HEIGHT)?;
                 ui.set_label_alignment(button, LabelAlignment::Left)?;
                 if ui.set_tooltip(button, &entry.text).is_err() {
                     let _ = ui.set_tooltip(button, "");
@@ -361,6 +361,17 @@ impl LogViewerApp {
         Ok(())
     }
 }
+
+/// Height of one log entry row. Native buttons need about 34 px on GTK, so a
+/// shorter row would clip the entry button's bottom border there.
+const ENTRY_ROW_HEIGHT: i32 = 34;
+/// Gap between log entry rows.
+const ENTRY_ROW_GAP: i32 = 2;
+/// Whole entry rows the list shows without scrolling.
+const VISIBLE_ENTRY_ROWS: i32 = 12;
+/// List viewport height: [`VISIBLE_ENTRY_ROWS`] rows and the gaps between them.
+const LIST_HEIGHT: i32 =
+    VISIBLE_ENTRY_ROWS * ENTRY_ROW_HEIGHT + (VISIBLE_ENTRY_ROWS - 1) * ENTRY_ROW_GAP;
 
 impl<B: Backend> App<B> for LogViewerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
@@ -446,16 +457,16 @@ impl<B: Backend> App<B> for LogViewerApp {
         child(ui, split, WidgetKind::Label, "LIVE LOG")?;
         let rows = child(ui, split, WidgetKind::Container, "Log entries")?;
         ui.set_container_direction(rows, ContainerDirection::Vertical)?;
-        ui.set_container_gap(rows, 2)?;
+        ui.set_container_gap(rows, ENTRY_ROW_GAP)?;
         ui.set_container_scroll(rows, true, false)?;
-        ui.set_size(rows, 936, 380)?;
+        ui.set_size(rows, 936, LIST_HEIGHT)?;
 
         let detail_header = child(ui, split, WidgetKind::Container, "DetailHeader")?;
         ui.set_container_direction(detail_header, ContainerDirection::Horizontal)?;
         ui.set_container_gap(detail_header, 8)?;
         child(ui, detail_header, WidgetKind::Label, "ENTRY DETAILS")?;
         let copy_btn = child(ui, detail_header, WidgetKind::Button, "Copy")?;
-        ui.set_size(copy_btn, 104, 30)?;
+        ui.set_size(copy_btn, 104, ENTRY_ROW_HEIGHT)?;
         ui.set_icon(copy_btn, Some(IconRole::Copy))?;
         ui.set_tooltip(copy_btn, "Copy the selected entry details")?;
 
