@@ -361,8 +361,15 @@ impl<B: Backend> App<B> for PlannerApp {
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.delete => {
-                if let Err(error) = self.planner.remove_selected() {
-                    self.planner.message = error.to_string();
+                // A deleted appointment must not stay in the editor, where
+                // "Add or update" would quietly re-create it.
+                match self.planner.remove_selected() {
+                    Ok(()) => {
+                        let _ = ui.set_text(ids.title, "");
+                        let _ = ui.set_text(ids.notes, "");
+                        let _ = ui.set_text(ids.time, "");
+                    }
+                    Err(error) => self.planner.message = error.to_string(),
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.save => {

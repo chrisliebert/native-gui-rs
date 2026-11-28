@@ -790,8 +790,14 @@ impl<B: Backend> App<B> for ShowcaseCalendarPlannerApp {
                 let _ = ui.set_text(ids.status, &self.planner.message);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.delete => {
-                if let Err(e) = self.planner.remove_selected() {
-                    self.planner.message = e.to_string();
+                // A deleted appointment must not stay in the editor, where
+                // "Add or update" would quietly re-create it.
+                match self.planner.remove_selected() {
+                    Ok(()) => {
+                        let _ = ui.set_text(ids.title, "");
+                        let _ = ui.set_text(ids.notes, "");
+                    }
+                    Err(e) => self.planner.message = e.to_string(),
                 }
                 let _ = ui.set_data_list_items(ids.rows, &self.planner.visible_rows());
                 let _ = ui.set_text(ids.status, &self.planner.message);

@@ -205,6 +205,36 @@ fn showcase_forms_sample_fixtures_are_rich() {
     );
 }
 
+/// Deleting the selected appointment clears the editor fields that the row
+/// selection filled in, so "Add or update" cannot re-create it by accident.
+#[test]
+fn calendar_planner_delete_clears_the_editor() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = create_showcase_calendar_planner();
+    App::<MockBackend>::build(&mut app, &mut ui).expect("build calendar showcase");
+    let ids = app.ids.expect("calendar showcase ids");
+    for event in [
+        UiEvent::SelectionChanged {
+            widget_id: ids.rows,
+            selected: None,
+            index: Some(0),
+        },
+        UiEvent::Clicked {
+            widget_id: ids.delete,
+        },
+    ] {
+        App::<MockBackend>::update(&mut app, &mut ui, event).expect("dispatch");
+    }
+    let text = |id: WidgetId| {
+        ui.widget(id)
+            .and_then(|s| s.text.clone())
+            .unwrap_or_default()
+    };
+    assert!(text(ids.status).contains("Deleted appointment"));
+    assert_eq!(text(ids.title), "", "deleted title must leave the editor");
+    assert_eq!(text(ids.notes), "", "deleted notes must leave the editor");
+}
+
 #[test]
 fn calendar_planner_showcase_widgets_fit_within_640x460_window_b1737() {
     let mut ui = Ui::new(MockBackend::with_natural_sizes());
