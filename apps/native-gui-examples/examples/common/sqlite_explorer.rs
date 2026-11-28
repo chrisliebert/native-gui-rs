@@ -1289,6 +1289,27 @@ pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
     Ok(())
 }
 
+/// The query time screenshot mode reports, so a captured status line reads
+/// the same on every run.
+pub const SCREENSHOT_EXECUTION_DURATION: Duration = Duration::from_micros(85);
+
+/// The duration a query reports: its measured time, or
+/// [`SCREENSHOT_EXECUTION_DURATION`] under `NATIVE_GUI_SCREENSHOT_MODE`.
+fn reported_execution_duration(start_time: Instant) -> Duration {
+    execution_duration_for(
+        std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some(),
+        start_time.elapsed(),
+    )
+}
+
+fn execution_duration_for(screenshot_mode: bool, measured: Duration) -> Duration {
+    if screenshot_mode {
+        SCREENSHOT_EXECUTION_DURATION
+    } else {
+        measured
+    }
+}
+
 /// Formats execution duration human-readably, avoiding misleading 0.00ns display (B-1472).
 pub fn format_execution_duration(d: Duration) -> String {
     let effective = d.max(Duration::from_micros(1));
@@ -1364,7 +1385,7 @@ fn execute_pragma(db: &Database, sql: &str, start_time: Instant) -> Result<Query
         return Ok(QueryResult {
             columns,
             rows,
-            execution_duration: start_time.elapsed(),
+            execution_duration: reported_execution_duration(start_time),
             total_matched_rows: 1,
             is_capped: false,
         });
@@ -1401,7 +1422,7 @@ fn execute_pragma(db: &Database, sql: &str, start_time: Instant) -> Result<Query
         return Ok(QueryResult {
             columns,
             rows,
-            execution_duration: start_time.elapsed(),
+            execution_duration: reported_execution_duration(start_time),
             total_matched_rows: total,
             is_capped: false,
         });
@@ -1439,7 +1460,7 @@ fn execute_pragma(db: &Database, sql: &str, start_time: Instant) -> Result<Query
         return Ok(QueryResult {
             columns,
             rows,
-            execution_duration: start_time.elapsed(),
+            execution_duration: reported_execution_duration(start_time),
             total_matched_rows: total,
             is_capped: false,
         });
@@ -1918,7 +1939,7 @@ fn execute_select(
     Ok(QueryResult {
         columns: output_cols,
         rows: output_rows,
-        execution_duration: start_time.elapsed(),
+        execution_duration: reported_execution_duration(start_time),
         total_matched_rows: total_matched,
         is_capped,
     })
@@ -3867,6 +3888,20 @@ pub fn create_sample_database() -> Database {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn screenshot_mode_reports_a_fixed_query_duration() {
+        let measured = Duration::from_micros(3);
+        assert_eq!(
+            execution_duration_for(true, measured),
+            SCREENSHOT_EXECUTION_DURATION
+        );
+        assert_eq!(
+            format_execution_duration(execution_duration_for(true, Duration::from_millis(9))),
+            "85.00µs"
+        );
+        assert_eq!(execution_duration_for(false, measured), measured);
+    }
+
     use super::*;
     use native_gui::backend::mock::MockBackend;
     use std::collections::HashSet;

@@ -602,6 +602,72 @@ mod polish_tests {
     }
 
     #[test]
+    fn screenshot_mode_download_stops_at_a_fixed_quarter() {
+        let mut ui = Ui::new(MockBackend::default());
+        let status = ui.create(WidgetKind::Label, Some("idle")).unwrap();
+        let progress = ui.create(WidgetKind::ProgressBar, None).unwrap();
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        let scratch = std::env::temp_dir().join(format!(
+            "native_gui_dl_hold_{}_{}",
+            std::process::id(),
+            download_manager_core::now_ms()
+        ));
+        let config = download_manager_core::RunConfig {
+            url: "http://demo.local/payload-1.bin".to_owned(),
+            dest_dir: scratch.join("downloads"),
+            log_path: download_manager_core::CompletedLog::default_path(&scratch),
+            targets: download_manager_core::RunTargets {
+                list,
+                status,
+                progress,
+            },
+        };
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+        let worker_token = token.clone();
+        let worker_proxy = proxy.clone();
+        // 22 chunks of 96 KiB: a quarter lands half-way through the sixth
+        // chunk, and the reported count must still be exactly a quarter.
+        let worker = std::thread::spawn(move || {
+            let mut transport = download_manager_core::ScriptedTransport::new(vec![
+                download_manager_core::ScriptPlan::patterned(96 * 1024, 22),
+            ]);
+            download_manager_core::run_download_with(
+                &mut transport,
+                config,
+                &worker_proxy,
+                &worker_token,
+                true,
+            )
+        });
+        let expected = "Downloading payload-1.bin — 25% (528.0 KiB of 2.0 MiB)";
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut reached = false;
+        while std::time::Instant::now() < deadline {
+            ui.drain_task_commands();
+            let text = ui.widget(status).and_then(|spec| spec.text.clone());
+            if text.as_deref() == Some(expected) {
+                reached = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(reached, "status never read: {expected}");
+        assert_eq!(ui.widget(progress).unwrap().value, Some(25));
+        // It holds there until cancelled.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        ui.drain_task_commands();
+        assert_eq!(ui.widget(progress).unwrap().value, Some(25));
+        token.cancel();
+        let outcome = worker.join().expect("worker joins");
+        assert!(matches!(
+            outcome,
+            download_manager_core::RunOutcome::Cancelled { .. }
+        ));
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
     fn screenshot_mode_starts_download_and_seeds_history() {
         std::env::set_var("NATIVE_GUI_SCREENSHOT_MODE", "1");
         let mut ui = Ui::new(MockBackend::default());

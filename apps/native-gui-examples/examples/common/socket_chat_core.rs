@@ -221,10 +221,26 @@ pub struct EchoServer {
     join: Option<JoinHandle<()>>,
 }
 
+/// The port screenshot mode asks for first, so the address in the window
+/// reads the same on every capture; a busy port falls back to an ephemeral one.
+pub const SCREENSHOT_ECHO_PORT: u16 = 47_812;
+
+/// Binds `preferred` when it is free, otherwise an ephemeral localhost port.
+fn bind_echo_listener(preferred: Option<u16>) -> io::Result<TcpListener> {
+    if let Some(port) = preferred {
+        if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
+            return Ok(listener);
+        }
+    }
+    TcpListener::bind(("127.0.0.1", 0))
+}
+
 impl EchoServer {
-    /// Starts the server on an ephemeral localhost port.
+    /// Starts the server on an ephemeral localhost port
+    /// ([`SCREENSHOT_ECHO_PORT`] first under `NATIVE_GUI_SCREENSHOT_MODE`).
     pub fn start() -> io::Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let screenshot_mode = std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some();
+        let listener = bind_echo_listener(screenshot_mode.then_some(SCREENSHOT_ECHO_PORT))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
@@ -678,6 +694,19 @@ fn post_final(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn preferred_port_is_used_when_free_and_replaced_when_busy() {
+        let probe = TcpListener::bind(("127.0.0.1", 0)).expect("probe bind");
+        let free = probe.local_addr().expect("probe addr").port();
+        drop(probe);
+        let first = bind_echo_listener(Some(free)).expect("free port binds");
+        assert_eq!(first.local_addr().expect("addr").port(), free);
+        let second = bind_echo_listener(Some(free)).expect("busy port falls back");
+        assert_ne!(second.local_addr().expect("addr").port(), free);
+        let ephemeral = bind_echo_listener(None).expect("ephemeral binds");
+        assert_ne!(ephemeral.local_addr().expect("addr").port(), 0);
+    }
+
     use super::*;
 
     #[test]

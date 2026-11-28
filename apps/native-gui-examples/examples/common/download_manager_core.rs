@@ -383,17 +383,21 @@ pub struct DemoServer {
 /// on every capture; a busy port falls back to an ephemeral one.
 pub const SCREENSHOT_DEMO_PORT: u16 = 47_811;
 
+/// Binds `preferred` when it is free, otherwise an ephemeral localhost port.
+fn bind_demo_listener(preferred: Option<u16>) -> io::Result<TcpListener> {
+    if let Some(port) = preferred {
+        if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
+            return Ok(listener);
+        }
+    }
+    TcpListener::bind(("127.0.0.1", 0))
+}
+
 impl DemoServer {
     /// Starts the server on an ephemeral localhost port.
     pub fn start() -> io::Result<Self> {
         let screenshot_mode = std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some();
-        let listener = match screenshot_mode
-            .then(|| TcpListener::bind(("127.0.0.1", SCREENSHOT_DEMO_PORT)).ok())
-            .flatten()
-        {
-            Some(listener) => listener,
-            None => TcpListener::bind(("127.0.0.1", 0))?,
-        };
+        let listener = bind_demo_listener(screenshot_mode.then_some(SCREENSHOT_DEMO_PORT))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
@@ -478,12 +482,11 @@ fn serve_connection(mut stream: TcpStream, pages: &[DemoPage]) -> io::Result<()>
             return Ok(());
         }
         let _ = stream.flush();
-        let delay_ms = if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some() {
-            45
-        } else {
-            DEMO_CHUNK_DELAY_MS
-        };
-        thread::sleep(Duration::from_millis(delay_ms));
+        // Screenshot mode holds the client at a fixed progress point (see
+        // `screenshot_hold_bytes`), so the body does not need pacing there.
+        if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
+            thread::sleep(Duration::from_millis(DEMO_CHUNK_DELAY_MS));
+        }
     }
     Ok(())
 }
@@ -581,6 +584,19 @@ fn completion_stamp_for(screenshot_mode: bool) -> u64 {
         SCREENSHOT_COMPLETED_AT_MS
     } else {
         now_ms()
+    }
+}
+
+/// The share of the download, in percent, screenshot mode holds at.
+pub const SCREENSHOT_HOLD_PERCENT: u64 = 25;
+
+/// Under screenshot mode the byte count a run with a known total stops at and
+/// reports, so the progress bar and status line read the same on every
+/// capture regardless of timing or backend.
+pub fn screenshot_hold_bytes(screenshot_mode: bool, total: Option<u64>) -> Option<u64> {
+    match (screenshot_mode, total) {
+        (true, Some(total)) if total > 0 => Some(total * SCREENSHOT_HOLD_PERCENT / 100),
+        _ => None,
     }
 }
 
@@ -985,6 +1001,20 @@ pub fn run_download(
     proxy: &UiProxy,
     token: &TaskToken,
 ) -> RunOutcome {
+    let screenshot_mode = std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some();
+    run_download_with(transport, config, proxy, token, screenshot_mode)
+}
+
+/// [`run_download`] with screenshot mode passed in. In screenshot mode a run
+/// with a known size stops at [`SCREENSHOT_HOLD_PERCENT`] of it, reports that
+/// exact count, and waits to be cancelled.
+pub fn run_download_with(
+    transport: &mut dyn Transport,
+    config: RunConfig,
+    proxy: &UiProxy,
+    token: &TaskToken,
+    screenshot_mode: bool,
+) -> RunOutcome {
     let RunConfig {
         url,
         dest_dir,
@@ -1058,6 +1088,7 @@ pub fn run_download(
     };
 
     let total = stream.total_bytes();
+    let hold_at = screenshot_hold_bytes(screenshot_mode, total);
     let mut received: u64 = 0;
     let mut last_sample_bytes: u64 = 0;
     let mut last_sample_percent = Some(0);
@@ -1080,6 +1111,19 @@ pub fn run_download(
             break LoopEnd::Io(error);
         }
         received += chunk.len() as u64;
+        if let Some(hold) = hold_at.filter(|&hold| received >= hold) {
+            received = hold;
+            let percent = percent(received, total);
+            let _ = proxy.set_text(targets.status, running_line(&file_name, received, total));
+            if let Some(percent) = percent {
+                let _ = proxy.set_value(targets.progress, percent);
+                let _ = proxy.progress(token, f64::from(percent));
+            }
+            while !token.is_cancelled() {
+                thread::sleep(Duration::from_millis(25));
+            }
+            break LoopEnd::Cancelled;
+        }
         let percent = percent(received, total);
         if should_sample(received, last_sample_bytes, percent, last_sample_percent) {
             last_sample_bytes = received;
@@ -1281,6 +1325,32 @@ mod tests {
         assert_eq!(format_utc_ms(951_782_400_000), "2000-02-29 00:00 UTC");
         assert_eq!(format_utc_ms(1_000_000_000_000), "2001-09-09 01:46 UTC");
         assert_eq!(format_utc_ms(1_700_000_000_000), "2023-11-14 22:13 UTC");
+    }
+
+    #[test]
+    fn screenshot_mode_holds_a_known_download_at_a_quarter() {
+        assert_eq!(
+            screenshot_hold_bytes(true, Some(20 * 1024 * 1024)),
+            Some(5 * 1024 * 1024)
+        );
+        assert_eq!(screenshot_hold_bytes(true, None), None);
+        assert_eq!(screenshot_hold_bytes(true, Some(0)), None);
+        assert_eq!(screenshot_hold_bytes(false, Some(1000)), None);
+        assert_eq!(
+            running_line("payload-1.bin", 5 * 1024 * 1024, Some(20 * 1024 * 1024)),
+            "Downloading payload-1.bin — 25% (5.0 MiB of 20.0 MiB)"
+        );
+    }
+
+    #[test]
+    fn demo_listener_prefers_a_free_port_and_falls_back_when_busy() {
+        let probe = TcpListener::bind(("127.0.0.1", 0)).expect("probe bind");
+        let free = probe.local_addr().expect("probe addr").port();
+        drop(probe);
+        let first = bind_demo_listener(Some(free)).expect("free port binds");
+        assert_eq!(first.local_addr().expect("addr").port(), free);
+        let second = bind_demo_listener(Some(free)).expect("busy port falls back");
+        assert_ne!(second.local_addr().expect("addr").port(), free);
     }
 
     #[test]
