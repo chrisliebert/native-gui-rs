@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-28T06:53:53.514785+00:00",
+  "last_updated": "2026-11-28T08:29:56.986138+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -416,7 +416,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_download_manager.png",
-          "size_bytes": 169863
+          "size_bytes": 168844
         },
         "linux": {
           "status": "captured",
@@ -790,7 +790,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_log_viewer.png",
-          "size_bytes": 477010
+          "size_bytes": 478448
         },
         "linux": {
           "status": "captured",
@@ -1096,7 +1096,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_socket_chat.png",
-          "size_bytes": 174672
+          "size_bytes": 174501
         },
         "linux": {
           "status": "captured",
@@ -1198,7 +1198,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_sqlite_explorer.png",
-          "size_bytes": 526985
+          "size_bytes": 527086
         },
         "linux": {
           "status": "captured",
