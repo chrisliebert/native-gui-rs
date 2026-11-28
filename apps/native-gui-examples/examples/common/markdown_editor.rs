@@ -398,9 +398,7 @@ pub fn apply_zoom(runs: &mut Vec<TextRun>, zoom: f32, text_len: usize) {
         return;
     }
     for run in runs.iter_mut() {
-        if let Some(scale) = run.style.scale {
-            run.style.scale = Some(scale * zoom);
-        }
+        run.style.scale = Some(run.style.scale.unwrap_or(1.0) * zoom);
     }
     runs.insert(0, TextRun::new(0..text_len, TextStyle::new().scale(zoom)));
 }
@@ -2733,6 +2731,59 @@ mod tests {
             assert_eq!(
                 run.style.scale, None,
                 "table markers must not be scaled down"
+            );
+        }
+    }
+
+    #[test]
+    fn sample_markdown_table_runs_align_without_scale_down() {
+        let doc = Document::from_text(SAMPLE_MARKDOWN);
+        let spans = doc.spans();
+        let runs = spans_to_text_runs(&spans, ThemeMode::Light);
+        let table_start = SAMPLE_MARKDOWN
+            .find("| Platform |")
+            .expect("sample table header");
+        let table_end = SAMPLE_MARKDOWN
+            .find("AT-SPI            |")
+            .map(|p| p + "AT-SPI            |".len())
+            .expect("sample table end");
+        let table_runs: Vec<&TextRun> = runs
+            .iter()
+            .filter(|r| r.range.end > table_start && r.range.start < table_end)
+            .collect();
+        assert!(!table_runs.is_empty());
+        for run in &table_runs {
+            let slice = &SAMPLE_MARKDOWN[run.range.clone()];
+            assert!(
+                run.style.monospace,
+                "expected monospace on sample table slice {slice:?}, got {:?}",
+                run.style
+            );
+            assert_eq!(
+                run.style.scale, None,
+                "expected scale None on sample table slice {slice:?}, got {:?}",
+                run.style
+            );
+        }
+        let mut zoomed_runs = runs;
+        apply_zoom(&mut zoomed_runs, 1.5, SAMPLE_MARKDOWN.len());
+        assert_eq!(zoomed_runs[0].range, 0..SAMPLE_MARKDOWN.len());
+        assert_eq!(zoomed_runs[0].style.scale, Some(1.5));
+        for run in zoomed_runs
+            .iter()
+            .skip(1)
+            .filter(|r| r.range.end > table_start && r.range.start < table_end)
+        {
+            assert!(
+                run.style.monospace,
+                "zoomed sample table slice {:?} lost monospace",
+                &SAMPLE_MARKDOWN[run.range.clone()]
+            );
+            assert_eq!(
+                run.style.scale,
+                Some(1.5),
+                "zoomed sample table slice {:?} must keep uniform 1.5x scale",
+                &SAMPLE_MARKDOWN[run.range.clone()]
             );
         }
     }

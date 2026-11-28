@@ -147,6 +147,10 @@ fn run_contract_suite() {
     cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(&mut ui);
     cocoa_photo_gallery_split_keeps_first_pane_width(&mut ui);
     cocoa_drag_and_drop_session_contracts_b1047(&mut ui);
+    cocoa_rich_text_parity_contract(&mut ui);
+    cocoa_rich_text_table_alignment_contract(&mut ui);
+    cocoa_spin_box_set_text_parity_contract(&mut ui);
+    cocoa_text_input_single_line_scroll_contract(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
 }
@@ -1354,6 +1358,7 @@ fn empty_surfaces_keep_boundaries(ui: &mut Ui<MacosBackend>) {
         WidgetKind::DataGrid,
         WidgetKind::TreeView,
         WidgetKind::TextArea,
+        WidgetKind::RichText,
         WidgetKind::Canvas,
     ];
     for kind in kinds {
@@ -1878,6 +1883,11 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         .expect("create text area");
     ui.attach(container, area).expect("attach text area");
 
+    let rich = ui
+        .create(WidgetKind::RichText, None)
+        .expect("create rich text");
+    ui.attach(container, rich).expect("attach rich text");
+
     let check = ui
         .create(WidgetKind::Checkbox, Some("Agree"))
         .expect("create checkbox");
@@ -1911,6 +1921,9 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     let area_elem = driver
         .expect_one(&Locator::id(area))
         .expect("locate text area");
+    let rich_elem = driver
+        .expect_one(&Locator::id(rich))
+        .expect("locate rich text");
     let check_elem = driver
         .expect_one(&Locator::id(check))
         .expect("locate checkbox");
@@ -1928,6 +1941,30 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         driver
             .capability(&entry_elem, Operation::TypeText)
             .expect("entry type text cap"),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
+    );
+    assert_eq!(
+        driver
+            .capability(&rich_elem, Operation::TypeText)
+            .expect("rich type text cap"),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
+    );
+    assert_eq!(
+        driver
+            .capability(&rich_elem, Operation::Text)
+            .expect("rich text cap"),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
+    );
+    assert_eq!(
+        driver
+            .capability(&rich_elem, Operation::Press)
+            .expect("rich press cap"),
         Capability::Supported {
             mode: InputMode::SemanticNative
         }
@@ -1976,6 +2013,30 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     assert_eq!(
         area_elem.text(&driver).expect("area text readback"),
         "Multiline Area"
+    );
+
+    rich_elem
+        .type_text(&mut driver, "RichText E2E")
+        .expect("type text into rich text");
+    assert_eq!(
+        rich_elem.text(&driver).expect("rich text readback"),
+        "RichText E2E"
+    );
+    assert!(
+        events.borrow().iter().any(
+            |event| matches!(event, UiEvent::TextChanged { widget_id, .. } if *widget_id == rich)
+        ),
+        "AppKit rich text typing delivered UiEvent::TextChanged"
+    );
+    driver
+        .ui_mut()
+        .set_text(rich, "Programmatic RichText")
+        .expect("programmatic set_text on rich text");
+    assert_eq!(
+        rich_elem
+            .text(&driver)
+            .expect("rich text set_text readback"),
+        "Programmatic RichText"
     );
 
     // Invalid argument refusal (NUL byte rejected by Cocoa)
@@ -3211,6 +3272,598 @@ fn cocoa_photo_gallery_split_keeps_first_pane_width(ui: &mut Ui<MacosBackend>) {
         "photo gallery inspector stays >=240pt right of divider: right={right_frame:?} inspector={insp_frame:?}"
     );
     eprintln!("PASS Cocoa photo gallery split keeps 3-column first pane >= 456pt");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+unsafe fn find_cocoa_window(window_title: &str) -> *mut objc2::runtime::AnyObject {
+    use objc2::class;
+    use objc2::runtime::AnyObject;
+
+    // SAFETY: Caller runs on AppKit's main thread and queries initialized NSApplication windows.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let windows: *mut AnyObject = msg_send![app, windows];
+        let count: usize = msg_send![windows, count];
+        for i in 0..count {
+            let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            let title_ns: *mut AnyObject = msg_send![w, title];
+            if nsstring_to_string(title_ns) == window_title {
+                return w;
+            }
+        }
+        std::ptr::null_mut()
+    }
+}
+
+/// Cocoa `RichText` parity with `TextArea` across border styling,
+/// `set_text`, `set_text_selection`, `set_background_color`, and `focus`.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_rich_text_parity_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::widgets::{TextRun, TextStyle};
+    use native_gui::Color;
+    use objc2::class;
+    use objc2::runtime::{AnyObject, Bool};
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let window_title = "RichText Parity Contract";
+    let window = ui
+        .create(WidgetKind::Window, Some(window_title))
+        .expect("create window");
+    let rich = ui
+        .create(WidgetKind::RichText, Some("Initial"))
+        .expect("create rich text");
+    let other_btn = ui
+        .create(WidgetKind::Button, Some("Other"))
+        .expect("create other button");
+    ui.attach(window, rich).expect("attach rich text");
+    ui.attach(window, other_btn).expect("attach other button");
+    ui.show(window).expect("show window");
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    assert_eq!(
+        ui.backend().native_has_boundary(rich),
+        Some(true),
+        "RichText must keep a native bezel boundary"
+    );
+
+    // 1. `set_text` updates NSTextView without emitting a feedback TextChanged event.
+    ui.set_text(rich, "🦀 alpha **beta**")
+        .expect("set_text on RichText");
+    let mut post_set_text_events = Vec::new();
+    while let Ok(Some(ev)) = ui.poll_event() {
+        post_set_text_events.push(ev);
+    }
+    assert!(
+        !post_set_text_events
+            .iter()
+            .any(|ev| matches!(ev, UiEvent::TextChanged { .. })),
+        "programmatic set_text on RichText must not emit TextChanged: {post_set_text_events:?}"
+    );
+    ui.set_rich_text_runs(rich, &[TextRun::new(11..15, TextStyle::new().bold(true))])
+        .expect("set_rich_text_runs after set_text");
+
+    // 2. `set_text_selection` & `text_selection` roundtrip over multibyte Unicode text.
+    ui.set_text_selection(rich, 2, 7)
+        .expect("set_text_selection on RichText");
+    assert_eq!(
+        ui.text_selection(rich).expect("read text_selection"),
+        (2, 7)
+    );
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    // 3. `set_background_color` paints both scroll view and NSTextView with contrasting text.
+    ui.set_background_color(rich, Color::rgb(28, 32, 42))
+        .expect("set_background_color on RichText");
+
+    // 4. `focus` promotes NSTextView documentView to firstResponder without duplicate FocusChanged.
+    ui.focus(other_btn).expect("focus other button first");
+    while ui.poll_event().ok().flatten().is_some() {}
+    ui.focus(rich).expect("focus RichText");
+    let mut focus_events = Vec::new();
+    while let Ok(Some(ev)) = ui.poll_event() {
+        focus_events.push(ev);
+    }
+    assert_eq!(
+        focus_events,
+        vec![
+            UiEvent::FocusChanged {
+                widget_id: other_btn,
+                focused: false,
+            },
+            UiEvent::FocusChanged {
+                widget_id: rich,
+                focused: true,
+            },
+        ],
+        "focusing RichText must emit FocusChanged(true)"
+    );
+    ui.focus(rich).expect("idempotent focus RichText");
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        None,
+        "repeated focus on RichText must not duplicate FocusChanged"
+    );
+
+    // Inspect live AppKit objects directly.
+    // SAFETY: AppKit stays on the main thread; NSApplication windows and subviews are live for this test.
+    unsafe {
+        let target_win = find_cocoa_window(window_title);
+        assert!(!target_win.is_null(), "RichText contract window missing");
+        let content_view: *mut AnyObject = msg_send![target_win, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let scroll: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+        let doc: *mut AnyObject = msg_send![scroll, documentView];
+        assert!(
+            !doc.is_null(),
+            "RichText scroll view must have documentView"
+        );
+
+        let live_str: *mut AnyObject = msg_send![doc, string];
+        assert_eq!(nsstring_to_string(live_str), "🦀 alpha **beta**");
+
+        let scroll_draws: Bool = msg_send![scroll, drawsBackground];
+        let doc_draws: Bool = msg_send![doc, drawsBackground];
+        assert!(scroll_draws.as_bool() && doc_draws.as_bool());
+        let doc_bg: *mut AnyObject = msg_send![doc, backgroundColor];
+        let doc_fg: *mut AnyObject = msg_send![doc, textColor];
+        assert!(!doc_bg.is_null());
+        let white: *mut AnyObject = msg_send![class!(NSColor), whiteColor];
+        let is_white: Bool = msg_send![doc_fg, isEqual: white];
+        assert!(
+            is_white.as_bool(),
+            "dark background fill on RichText must select contrasting white text"
+        );
+
+        let first_resp: *mut AnyObject = msg_send![target_win, firstResponder];
+        assert_eq!(
+            first_resp, doc,
+            "focus(RichText) must make NSTextView documentView the window firstResponder"
+        );
+    }
+
+    ui.remove(window).expect("remove RichText contract window");
+    eprintln!("PASS Cocoa RichText parity contract (boundary, set_text, selection, bg, focus)");
+}
+
+/// Regression check: Markdown table header (`bold + monospace`), delimiter row
+/// (`monospace + dimmed`), and body rows (`monospace`) in `RichText` must resolve
+/// fixed-pitch fonts at the same point size and line width in `NSLayoutManager`.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_rich_text_table_alignment_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::{Color, TextRun, TextStyle, ThemeMode};
+    use objc2::runtime::AnyObject;
+    use objc2::{class, Encode, Encoding};
+
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    // SAFETY: Matches Apple's 64-bit CGPoint ObjC encoding `{CGPoint=dd}`.
+    unsafe impl Encode for CGPoint {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGPoint", &[Encoding::Double, Encoding::Double]);
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+    // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding `{CGSize=dd}`.
+    unsafe impl Encode for CGSize {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
+    // SAFETY: Matches Apple's 64-bit CGRect ObjC encoding `{CGRect={CGPoint=dd}{CGSize=dd}}`.
+    unsafe impl Encode for CGRect {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGRect", &[CGPoint::ENCODING, CGSize::ENCODING]);
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct NSRange {
+        location: usize,
+        length: usize,
+    }
+    // SAFETY: Matches Apple's 64-bit `_NSRange` ObjC encoding `{_NSRange=QQ}`.
+    unsafe impl Encode for NSRange {
+        const ENCODING: Encoding =
+            Encoding::Struct("_NSRange", &[usize::ENCODING, usize::ENCODING]);
+    }
+    // SAFETY: Pointer encoding for `*mut NSRange` effectiveRange out-parameters.
+    unsafe impl objc2::RefEncode for NSRange {
+        const ENCODING_REF: Encoding = Encoding::Pointer(&Self::ENCODING);
+    }
+
+    let _ = ui.set_theme_mode(ThemeMode::Light);
+    let doc_text = concat!(
+        "# Heading\n",
+        "Welcome **Bold**\n",
+        "## Subheading\n",
+        "| Platform | Native Controls | Accessibility API |\n",
+        "|----------|-----------------|-------------------|\n",
+        "| macOS    | Cocoa / AppKit  | NSAccessibility   |\n",
+        "| Windows  | Win32 Controls  | UI Automation     |"
+    );
+    let h1_start = 0usize;
+    let h1_len = "# Heading".len();
+    let bold_start = doc_text.find("Bold").expect("Bold");
+    let bold_end = bold_start + "Bold".len();
+    let h2_start = doc_text.find("## Subheading").expect("H2");
+    let h2_end = h2_start + "## Subheading".len();
+    let t_start = doc_text.find("| Platform |").expect("table header");
+    let r1_len = "| Platform | Native Controls | Accessibility API |".len();
+    let r2_start = t_start + r1_len + 1;
+    let r2_len = "|----------|-----------------|-------------------|".len();
+    let r3_start = r2_start + r2_len + 1;
+    let r3_len = "| macOS    | Cocoa / AppKit  | NSAccessibility   |".len();
+
+    let runs = vec![
+        // Heading 1 at index 0 followed by Bold body text and Heading 2, then
+        // `#` marker (`0.85x`) at index 0 before the table delimiter marker.
+        // Historically AppKit read `[NSTextView font]` (character 0) inside the
+        // run loop, inflating Bold/Table to `21pt` and shrinking `|---|` to `17.85pt`.
+        TextRun::new(
+            h1_start..h1_start + h1_len,
+            TextStyle::new().bold(true).scale(1.75),
+        ),
+        TextRun::new(bold_start..bold_end, TextStyle::new().bold(true)),
+        TextRun::new(h2_start..h2_end, TextStyle::new().bold(true).scale(1.4)),
+        TextRun::new(
+            t_start..doc_text.len(),
+            TextStyle::new()
+                .monospace(true)
+                .fg_color(Color::rgb(30, 30, 30))
+                .bg_color(Color::rgb(245, 247, 251)),
+        ),
+        TextRun::new(
+            t_start..t_start + r1_len,
+            TextStyle::new()
+                .bold(true)
+                .monospace(true)
+                .fg_color(Color::rgb(30, 30, 30))
+                .bg_color(Color::rgb(220, 230, 245)),
+        ),
+        TextRun::new(
+            r3_start..r3_start + r3_len,
+            TextStyle::new()
+                .monospace(true)
+                .fg_color(Color::rgb(30, 30, 30))
+                .bg_color(Color::rgb(245, 247, 251)),
+        ),
+        // Syntax layer applied after content runs (mirrors markdown_core).
+        TextRun::new(0..1, TextStyle::new().dimmed(true).scale(0.85)),
+        TextRun::new(
+            r2_start..r2_start + r2_len,
+            TextStyle::new()
+                .monospace(true)
+                .dimmed(true)
+                .fg_color(Color::rgb(122, 136, 156))
+                .bg_color(Color::rgb(245, 247, 251)),
+        ),
+    ];
+
+    let window_title = "RichText Table Alignment Contract";
+    let window = ui
+        .create(WidgetKind::Window, Some(window_title))
+        .expect("create window");
+    ui.set_size(window, 960, 640).expect("set size");
+    let rich = ui
+        .create_with(WidgetKind::RichText, |spec| {
+            spec.text = Some(doc_text.to_owned());
+            spec.rich_text_runs = runs.clone();
+        })
+        .expect("create RichText");
+    ui.set_size(rich, 900, 400).expect("set rich size");
+    ui.attach(window, rich).expect("attach rich");
+    ui.show(window).expect("show");
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    // Also test a second `set_rich_text_runs` pass on the same view to prove
+    // index-0 marker runs never compound across restyles/typing/zoom resets.
+    for pass in 0..2 {
+        if pass == 1 {
+            ui.set_rich_text_runs(rich, &runs)
+                .expect("reapply rich text runs");
+            while ui.poll_event().ok().flatten().is_some() {}
+        }
+
+        // SAFETY: Live AppKit NSTextView / NSLayoutManager on main thread.
+        unsafe {
+            let target_win = find_cocoa_window(window_title);
+            let content_view: *mut AnyObject = msg_send![target_win, contentView];
+            let subviews: *mut AnyObject = msg_send![content_view, subviews];
+            let scroll: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+            let doc: *mut AnyObject = msg_send![scroll, documentView];
+            let ts: *mut AnyObject = msg_send![doc, textStorage];
+            let lm: *mut AnyObject = msg_send![doc, layoutManager];
+            let tc: *mut AnyObject = msg_send![doc, textContainer];
+            let _: () = msg_send![lm, ensureLayoutForTextContainer: tc];
+
+            let rect_at = |char_idx: usize| -> CGRect {
+                let glyph_idx: usize = msg_send![lm, glyphIndexForCharacterAtIndex: char_idx];
+                msg_send![
+                    lm,
+                    lineFragmentUsedRectForGlyphAtIndex: glyph_idx,
+                    effectiveRange: std::ptr::null_mut::<NSRange>()
+                ]
+            };
+            let font_at = |char_idx: usize| -> (String, f64) {
+                let ns_font_key: *mut AnyObject =
+                    msg_send![class!(NSString), stringWithUTF8String: c"NSFont".as_ptr()];
+                let f: *mut AnyObject = msg_send![
+                    ts,
+                    attribute: ns_font_key,
+                    atIndex: char_idx,
+                    effectiveRange: std::ptr::null_mut::<NSRange>()
+                ];
+                let name: *mut AnyObject = msg_send![f, fontName];
+                let pts: f64 = msg_send![f, pointSize];
+                (nsstring_to_string(name), pts)
+            };
+
+            let (_, marker_pts) = font_at(0);
+            let (_, h1_pts) = font_at(h1_start + 3);
+            let (_, bold_pts) = font_at(bold_start);
+            let (_, h2_pts) = font_at(h2_start + 3);
+            assert!(
+                (marker_pts - 10.2).abs() < 0.2,
+                "pass {pass}: expected 10.2pt `#` marker, got {marker_pts}"
+            );
+            assert!(
+                (h1_pts - 21.0).abs() < 0.2,
+                "pass {pass}: expected 21.0pt H1, got {h1_pts}"
+            );
+            assert!(
+                (bold_pts - 12.0).abs() < 0.2,
+                "pass {pass}: expected 12.0pt Bold body, got {bold_pts}"
+            );
+            assert!(
+                (h2_pts - 16.8).abs() < 0.2,
+                "pass {pass}: expected 16.8pt H2 (< H1), got {h2_pts}"
+            );
+
+            let (f1, s1) = font_at(t_start + 2);
+            let (f2, s2) = font_at(r2_start + 2);
+            let (f3, s3) = font_at(r3_start + 2);
+            assert!(
+                (s1 - 12.0).abs() < 0.2 && (s2 - 12.0).abs() < 0.2 && (s3 - 12.0).abs() < 0.2,
+                "pass {pass}: table rows must stay 12.0pt: ({f1} {s1}), ({f2} {s2}), ({f3} {s3})"
+            );
+            let rect1 = rect_at(t_start);
+            let rect2 = rect_at(r2_start);
+            let rect3 = rect_at(r3_start);
+            assert!(
+                (rect1.size.width - rect3.size.width).abs() < 1.0
+                    && (rect2.size.width - rect3.size.width).abs() < 1.0,
+                "pass {pass}: Markdown table rows must align: row1={} ({f1} {s1}pt), row2={} ({f2} {s2}pt), row3={} ({f3} {s3}pt)",
+                rect1.size.width,
+                rect2.size.width,
+                rect3.size.width
+            );
+        }
+    }
+
+    ui.remove(window).expect("remove table alignment window");
+    eprintln!("PASS Cocoa RichText table alignment contract");
+}
+
+/// Cocoa `SpinBox` `set_text` parity — updates companion `NSTextField`
+/// cleanly with zero echo events and syncs clamped `NSStepper` when numeric.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_spin_box_set_text_parity_contract(ui: &mut Ui<MacosBackend>) {
+    use objc2::class;
+    use objc2::runtime::{AnyObject, Bool};
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let window_title = "SpinBox set_text Contract";
+    let window = ui
+        .create(WidgetKind::Window, Some(window_title))
+        .expect("create window");
+    let spin = ui
+        .create(WidgetKind::SpinBox, None)
+        .expect("create spin box");
+    ui.set_range(spin, 8, 32).expect("set range");
+    ui.set_step(spin, 1).expect("set step");
+    ui.set_value(spin, 16).expect("set value");
+    ui.attach(window, spin).expect("attach spin box");
+    ui.show(window).expect("show window");
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    // SAFETY: AppKit stays on the main thread; NSApplication windows and SpinBox subviews are live.
+    let (field_view, stepper_view) = unsafe {
+        let target_win = find_cocoa_window(window_title);
+        assert!(!target_win.is_null(), "SpinBox contract window missing");
+        let content_view: *mut AnyObject = msg_send![target_win, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let wrapper: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+        let children: *mut AnyObject = msg_send![wrapper, subviews];
+        let child_count: usize = msg_send![children, count];
+        assert_eq!(child_count, 2, "SpinBox wrapper must hold field + stepper");
+        let mut field: *mut AnyObject = std::ptr::null_mut();
+        let mut stepper: *mut AnyObject = std::ptr::null_mut();
+        for i in 0..child_count {
+            let child: *mut AnyObject = msg_send![children, objectAtIndex: i];
+            let is_tf: Bool = msg_send![child, isKindOfClass: class!(NSTextField)];
+            if is_tf.as_bool() {
+                field = child;
+            }
+            let is_st: Bool = msg_send![child, isKindOfClass: class!(NSStepper)];
+            if is_st.as_bool() {
+                stepper = child;
+            }
+        }
+        assert!(!field.is_null() && !stepper.is_null());
+        (field, stepper)
+    };
+
+    let drain = |ui: &mut Ui<MacosBackend>| -> Vec<UiEvent> {
+        let mut evs = Vec::new();
+        while let Ok(Some(ev)) = ui.poll_event() {
+            evs.push(ev);
+        }
+        evs
+    };
+
+    // 1. Valid in-range string updates both field text and stepper without echoing events.
+    ui.set_text(spin, "24").expect("set_text 24");
+    assert!(drain(ui).is_empty(), "set_text must not echo events");
+    assert_eq!(ui.text(spin).unwrap(), "24");
+    // SAFETY: Live AppKit field and stepper on main thread.
+    unsafe {
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "24");
+        let val: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(val, 24);
+    }
+
+    // 2. Out-of-range string (e.g. gui_preferences validation-error "40") keeps "40"
+    // in the text field while clamping stepper to [8, 32] with zero echo events.
+    ui.set_text(spin, "40").expect("set_text 40");
+    assert!(drain(ui).is_empty(), "out-of-range set_text must not echo");
+    assert_eq!(ui.text(spin).unwrap(), "40");
+    // SAFETY: Live AppKit field and stepper on main thread.
+    unsafe {
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "40");
+        let val: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(val, 32);
+    }
+
+    // 3. Below-min string clamps stepper to 8 while preserving displayed text.
+    ui.set_text(spin, "2").expect("set_text 2");
+    assert!(drain(ui).is_empty());
+    assert_eq!(ui.text(spin).unwrap(), "2");
+    // SAFETY: Live AppKit field and stepper on main thread.
+    unsafe {
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "2");
+        let val: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(val, 8);
+    }
+
+    // 4. Non-numeric string updates displayed text without corrupting stepper.
+    ui.set_text(spin, "abc").expect("set_text abc");
+    assert!(drain(ui).is_empty());
+    assert_eq!(ui.text(spin).unwrap(), "abc");
+    // SAFETY: Live AppKit field and stepper on main thread.
+    unsafe {
+        assert_eq!(
+            nsstring_to_string(msg_send![field_view, stringValue]),
+            "abc"
+        );
+        let val: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(val, 8);
+    }
+
+    // 5. Focused SpinBox field updated programmatically via `set_text` also avoids echo.
+    ui.focus(spin).expect("focus spin");
+    let _ = drain(ui);
+    ui.set_text(spin, "18").expect("set_text 18 while focused");
+    assert!(
+        drain(ui).is_empty(),
+        "focused set_text must not echo ValueChanged/TextChanged"
+    );
+    assert_eq!(ui.text(spin).unwrap(), "18");
+    // SAFETY: Live AppKit field and stepper on main thread.
+    unsafe {
+        assert_eq!(nsstring_to_string(msg_send![field_view, stringValue]), "18");
+        let editor: *mut AnyObject = msg_send![field_view, currentEditor];
+        if !editor.is_null() {
+            assert_eq!(nsstring_to_string(msg_send![editor, string]), "18");
+        }
+        let val: i64 = msg_send![stepper_view, integerValue];
+        assert_eq!(val, 18);
+    }
+
+    ui.remove(window).expect("remove SpinBox contract window");
+    eprintln!("PASS Cocoa SpinBox set_text parity contract (valid, clamped out-of-range, non-numeric, focused, zero echo)");
+}
+
+/// Cocoa `TextInput` enables single-line mode and horizontal cell
+/// scrolling so long file paths stay on one line instead of wrapping vertically.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_text_input_single_line_scroll_contract(ui: &mut Ui<MacosBackend>) {
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{Encode, Encoding};
+
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+    // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding `{CGSize=dd}`.
+    unsafe impl Encode for CGSize {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
+    }
+
+    let window_title = "TextInput Single-Line Contract";
+    let long_path =
+        "/Users/developer/workspace/projects/native-gui/apps/native-gui-examples/examples/gui_file_manager.rs";
+    let window = ui
+        .create(WidgetKind::Window, Some(window_title))
+        .expect("create window");
+    let input = ui
+        .create(WidgetKind::TextInput, Some(long_path))
+        .expect("create text input");
+    ui.set_size(input, 240, 28).expect("set input size");
+    ui.attach(window, input).expect("attach text input");
+    ui.show(window).expect("show window");
+
+    // SAFETY: AppKit stays on the main thread; NSApplication windows and TextInput view are live.
+    unsafe {
+        let target_win = find_cocoa_window(window_title);
+        assert!(!target_win.is_null(), "TextInput contract window missing");
+        let content_view: *mut AnyObject = msg_send![target_win, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let field: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+
+        let single_line: Bool = msg_send![field, usesSingleLineMode];
+        assert!(
+            single_line.as_bool(),
+            "TextInput must enable usesSingleLineMode"
+        );
+        let cell: *mut AnyObject = msg_send![field, cell];
+        assert!(!cell.is_null(), "TextInput must have an NSTextFieldCell");
+        let scrollable: Bool = msg_send![cell, isScrollable];
+        let wraps: Bool = msg_send![cell, wraps];
+        assert!(scrollable.as_bool(), "TextInput cell must be scrollable");
+        assert!(!wraps.as_bool(), "TextInput cell must not wrap lines");
+
+        let fitting: CGSize = msg_send![field, fittingSize];
+        assert!(
+            fitting.height <= 26.0,
+            "single-line TextInput fittingSize.height ({}) must not wrap to 2+ lines",
+            fitting.height
+        );
+
+        ui.set_text(
+            input,
+            "/another/very/long/path/that/exceeds/240/points/width/in/file_manager",
+        )
+        .expect("set_text on TextInput");
+        let single_after: Bool = msg_send![field, usesSingleLineMode];
+        let scrollable_after: Bool = msg_send![cell, isScrollable];
+        let fitting_after: CGSize = msg_send![field, fittingSize];
+        assert!(single_after.as_bool() && scrollable_after.as_bool());
+        assert!(
+            fitting_after.height <= 26.0,
+            "fittingSize.height after set_text ({}) must stay single-line",
+            fitting_after.height
+        );
+    }
+
+    ui.remove(window).expect("remove TextInput contract window");
+    eprintln!("PASS Cocoa TextInput single-line horizontal scroll contract");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

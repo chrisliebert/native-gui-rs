@@ -4764,8 +4764,39 @@ unsafe fn font_with_traits(base_font: id, size: f64, bold: bool, italic: bool) -
     }
 }
 
+/// Unscaled base font remembered for each `RichText` widget so
+/// `apply_rich_text_runs` never samples a scaled run at index 0 via
+/// `-[NSTextView font]`.
+#[cfg_attr(not(feature = "widgets-text"), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum RichTextBaseFont {
+    System(f64),
+    Monospace(f64),
+}
+
+#[cfg(feature = "widgets-text")]
+unsafe fn resolve_rich_text_base_font(spec: Option<RichTextBaseFont>) -> id {
+    // SAFETY: AppKit stays on the main thread; NSFont class selectors return autoreleased NSFont objects.
+    unsafe {
+        let font: id = match spec {
+            None => msg_send![class!(NSFont), userFontOfSize: 0.0f64],
+            Some(RichTextBaseFont::System(size)) => {
+                msg_send![class!(NSFont), systemFontOfSize: size]
+            }
+            Some(RichTextBaseFont::Monospace(size)) => {
+                msg_send![class!(NSFont), userFixedPitchFontOfSize: size]
+            }
+        };
+        if font != nil {
+            font
+        } else {
+            msg_send![class!(NSFont), systemFontOfSize: 12.0f64]
+        }
+    }
+}
+
 /// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d, B-798).
-unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
+unsafe fn apply_rich_text_runs(text_view: id, base_font: id, runs: &[TextRun]) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let text_storage: id = msg_send![text_view, textStorage];
@@ -4777,11 +4808,32 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
             return;
         }
         let full_range = NSRange::new(0, total_utf16_len);
+        // Resolve the unscaled base font ONCE before editing textStorage
+        // attributes, never inside the run loop: in AppKit (`isRichText == YES`),
+        // `-[NSTextView font]` returns character 0's attribute font, so styling
+        // a heading (`1.75x`) or `#` marker (`0.85x`) at index 0 otherwise
+        // skewed every subsequent run (including Markdown tables) and compounded
+        // across edits.
+        let default_font: id = if base_font != nil {
+            base_font
+        } else {
+            let current: id = msg_send![text_view, font];
+            if current != nil {
+                current
+            } else {
+                msg_send![class!(NSFont), userFontOfSize: 0.0f64]
+            }
+        };
+        let base_size: f64 = if default_font != nil {
+            msg_send![default_font, pointSize]
+        } else {
+            msg_send![class!(NSFont), systemFontSize]
+        };
+
         let _: () = msg_send![text_storage, beginEditing];
 
         // Reset attributes across the entire text storage
         let default_attrs: id = msg_send![class!(NSMutableDictionary), dictionary];
-        let default_font: id = msg_send![text_view, font];
         if default_font != nil {
             let _: () =
                 msg_send![default_attrs, setObject: default_font, forKey: NSFontAttributeName];
@@ -4813,13 +4865,8 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
             // `NSFontManager convertFont:toHaveTrait:` can substitute a
             // display/heading face at a much larger size, so bold/italic
             // body text blew up to ~2.5x (gui_markdown_editor). Derive
-            // traits from the font descriptor and pin the point size.
-            let base_font: id = msg_send![text_view, font];
-            let base_size: f64 = if base_font != nil {
-                msg_send![base_font, pointSize]
-            } else {
-                msg_send![class!(NSFont), systemFontSize]
-            };
+            // traits from the font descriptor and pin the point size against
+            // the invariant `default_font`/`base_size`.
             let size: f64 = if let Some(scale) = run.style.scale {
                 (base_size * scale as f64).max(1.0)
             } else {
@@ -4828,7 +4875,7 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
             let mut font: id = if run.style.monospace {
                 msg_send![class!(NSFont), userFixedPitchFontOfSize: size]
             } else {
-                font_with_traits(base_font, size, run.style.bold, run.style.italic)
+                font_with_traits(default_font, size, run.style.bold, run.style.italic)
             };
             if font == nil {
                 font = msg_send![class!(NSFont), systemFontOfSize: size];
@@ -7812,6 +7859,8 @@ pub struct MacosBackend {
     context_menus: HashMap<WidgetId, MenuId>,
     /// Monospace font configuration per widget (B-1054).
     monospace_widgets: HashMap<WidgetId, bool>,
+    /// Unscaled base font remembered per `RichText` widget across styled runs.
+    rich_text_base_fonts: HashMap<WidgetId, RichTextBaseFont>,
     /// Window options applied per top-level window (CAP-008, B-1046).
     window_options: HashMap<WidgetId, WindowOptions>,
     /// Transient window ownership mappings: child window -> parent window (CAP-008, B-1046).
@@ -8293,7 +8342,7 @@ impl MacosBackend {
                     Some(border == NS_BEZEL_BORDER)
                 }
                 #[cfg(feature = "widgets-text")]
-                WidgetKind::TextArea => {
+                WidgetKind::TextArea | WidgetKind::RichText => {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
                 }
@@ -8595,6 +8644,7 @@ impl MacosBackend {
                 toolbars: HashMap::new(),
                 context_menus: HashMap::new(),
                 monospace_widgets: HashMap::new(),
+                rich_text_base_fonts: HashMap::new(),
                 window_options: HashMap::new(),
                 transient_parents: HashMap::new(),
                 timers: HashMap::new(),
@@ -8926,6 +8976,30 @@ impl MacosBackend {
 
     fn kind_of(&self, widget_id: WidgetId) -> GuiResult<WidgetKind> {
         Ok(self.native(widget_id)?.kind)
+    }
+
+    fn sync_rich_text_base_font_after_theme(&mut self, widget_id: WidgetId, kind: WidgetKind) {
+        #[cfg(not(feature = "widgets-text"))]
+        let _ = (widget_id, kind);
+        #[cfg(feature = "widgets-text")]
+        {
+            if kind != WidgetKind::RichText {
+                return;
+            }
+            let Some(theme) = &self.theme else {
+                return;
+            };
+            let mut size = f64::from(theme.typography.body_size);
+            if let Some(overrides) = self.theme_overrides.get(&widget_id) {
+                for theme_override in overrides {
+                    if let ThemeOverride::FontSize(override_size) = theme_override {
+                        size = f64::from(*override_size);
+                    }
+                }
+            }
+            self.rich_text_base_fonts
+                .insert(widget_id, RichTextBaseFont::System(size));
+        }
     }
 
     /// Applies the active theme's defaults to one widget: window background,
@@ -10884,6 +10958,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::TextInput => {
                 let uninit: id = msg_send![class!(NSTextField), alloc];
                 let input: id = msg_send![uninit, initWithFrame: rect];
+                let _: () = msg_send![input, setUsesSingleLineMode: YES];
+                let cell: id = msg_send![input, cell];
+                if cell != nil {
+                    let _: () = msg_send![cell, setWraps: NO];
+                    let _: () = msg_send![cell, setScrollable: YES];
+                }
                 if let Some(text) = &spec.text {
                     let value = make_nsstring(text);
                     let _: () = msg_send![input, setStringValue: value];
@@ -11746,6 +11826,17 @@ impl MacosBackend {
         };
         ensure_property(kind, WidgetProperty::Monospace)?;
         self.monospace_widgets.insert(widget_id, monospace);
+        #[cfg(feature = "widgets-text")]
+        if kind == WidgetKind::RichText {
+            self.rich_text_base_fonts.insert(
+                widget_id,
+                if monospace {
+                    RichTextBaseFont::Monospace(12.0)
+                } else {
+                    RichTextBaseFont::System(12.0)
+                },
+            );
+        }
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             apply_monospace_font(view, monospace);
@@ -12829,10 +12920,12 @@ impl Backend for MacosBackend {
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
-        let (view, kind) = {
+        let (view, kind, companion) = {
             let entry = self.native(widget_id)?;
-            (entry.view, entry.kind)
+            (entry.view, entry.kind, entry.companion)
         };
+        #[cfg(not(feature = "widgets-range"))]
+        let _ = companion;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
@@ -12886,6 +12979,20 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![view, setStringValue: value];
                     release_object(value);
                 }
+                #[cfg(feature = "widgets-range")]
+                WidgetKind::SpinBox => {
+                    if let Some(field) = companion {
+                        let value = make_nsstring(text);
+                        let _: () = msg_send![field, setStringValue: value];
+                        release_object(value);
+                    }
+                    if let Some(parsed) = parse_spin_box_text(text) {
+                        let min: f64 = msg_send![view, minValue];
+                        let max: f64 = msg_send![view, maxValue];
+                        let clamped = clamp_spin_box_value(parsed, min, max);
+                        let _: () = msg_send![view, setDoubleValue: f64::from(clamped)];
+                    }
+                }
                 #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => {
                     if text.contains('|') {
@@ -12903,7 +13010,7 @@ impl Backend for MacosBackend {
                     }
                 }
                 #[cfg(feature = "widgets-text")]
-                WidgetKind::TextArea => {
+                WidgetKind::TextArea | WidgetKind::RichText => {
                     let document: id = msg_send![view, documentView];
                     if document == nil {
                         return Err(GuiError::UnsupportedWidget("set_text"));
@@ -13000,7 +13107,7 @@ impl Backend for MacosBackend {
                     Ok(())
                 }
                 #[cfg(feature = "widgets-text")]
-                WidgetKind::TextArea => {
+                WidgetKind::TextArea | WidgetKind::RichText => {
                     let text_view: id = msg_send![view, documentView];
                     if text_view == nil {
                         return Err(GuiError::Backend(
@@ -13094,11 +13201,13 @@ impl Backend for MacosBackend {
         #[cfg(feature = "widgets-text")]
         {
             let view = entry.view;
+            let base_font_spec = self.rich_text_base_fonts.get(&widget_id).copied();
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 let doc_view: id = msg_send![view, documentView];
                 let text_view = if doc_view != nil { doc_view } else { view };
-                apply_rich_text_runs(text_view, runs);
+                let base_font = resolve_rich_text_base_font(base_font_spec);
+                apply_rich_text_runs(text_view, base_font, runs);
             }
             Ok(())
         }
@@ -13631,10 +13740,10 @@ impl Backend for MacosBackend {
 
     /// Records a layout size floor for a widget (B-971).
     ///
-    /// [`Self::preferred_size`] sizes an auto-sized flow child from its
+    /// `Self::preferred_size` sizes an auto-sized flow child from its
     /// natural/extent size, so a widget the app sized *only* with a minimum
     /// fell back to that natural size on this lane. The floor stored here is
-    /// applied by [`plan_flow`] as `max(preferred, minimum)` per axis and is
+    /// applied by `plan_flow` as `max(preferred, minimum)` per axis and is
     /// never undercut by the cross-axis cap or the main-axis shrink,
     /// mirroring the Win32 plan (B-883). `(0, 0)` clears the floor.
     fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
@@ -14253,7 +14362,7 @@ impl Backend for MacosBackend {
                 return Ok(());
             }
             #[cfg(feature = "widgets-text")]
-            if kind == WidgetKind::TextArea {
+            if matches!(kind, WidgetKind::TextArea | WidgetKind::RichText) {
                 // `NSTextView` paints its own opaque background over any
                 // layer color, so color the text view itself (B-650).
                 let ns_color = make_ns_color(color);
@@ -14302,6 +14411,7 @@ impl Backend for MacosBackend {
             .collect();
         for (widget_id, kind, view) in widgets {
             self.apply_widget_theme(widget_id, kind, view);
+            self.sync_rich_text_base_font_after_theme(widget_id, kind);
         }
         Ok(())
     }
@@ -14331,6 +14441,11 @@ impl Backend for MacosBackend {
                         return Err(GuiError::UnsupportedWidget("set_theme_override"));
                     }
                     apply_control_font(view, size);
+                    #[cfg(feature = "widgets-text")]
+                    if kind == WidgetKind::RichText {
+                        self.rich_text_base_fonts
+                            .insert(widget_id, RichTextBaseFont::System(f64::from(size)));
+                    }
                 }
                 // AppKit control padding is not a portable per-view knob.
                 ThemeOverride::Padding(_) => {
@@ -14362,6 +14477,12 @@ impl Backend for MacosBackend {
             }
             if theme_text_kind(kind) || is_control(kind) {
                 reset_control_font(view);
+                #[cfg(feature = "widgets-text")]
+                if kind == WidgetKind::RichText {
+                    let size: f64 = msg_send![class!(NSFont), systemFontSize];
+                    self.rich_text_base_fonts
+                        .insert(widget_id, RichTextBaseFont::System(size));
+                }
             }
             if kind == WidgetKind::Window {
                 let background: id = msg_send![class!(NSColor), windowBackgroundColor];
@@ -14371,6 +14492,7 @@ impl Backend for MacosBackend {
         // Fall back to the active theme so clearing an override never leaves
         // the widget unstyled.
         self.apply_widget_theme(widget_id, kind, view);
+        self.sync_rich_text_base_font_after_theme(widget_id, kind);
         Ok(())
     }
 
@@ -15100,6 +15222,7 @@ impl Backend for MacosBackend {
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
         self.context_menus.remove(&widget_id);
         self.monospace_widgets.remove(&widget_id);
+        self.rich_text_base_fonts.remove(&widget_id);
         self.window_options.remove(&widget_id);
         self.timers
             .retain(|_, timer| timer.widget_scope.map(|(id, _)| id) != Some(widget_id));
@@ -15233,7 +15356,7 @@ impl Backend for MacosBackend {
                 }
             }
             #[cfg(feature = "widgets-text")]
-            if entry.kind == WidgetKind::TextArea {
+            if matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
                 let doc: id = msg_send![entry.view, documentView];
                 if doc == responder {
                     return true;
@@ -15271,16 +15394,17 @@ impl Backend for MacosBackend {
                 ));
             }
             #[cfg(feature = "widgets-text")]
-            let target_view: id = if entry.kind == WidgetKind::TextArea {
-                let doc: id = msg_send![view, documentView];
-                if doc != nil {
-                    doc
+            let target_view: id =
+                if matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
+                    let doc: id = msg_send![view, documentView];
+                    if doc != nil {
+                        doc
+                    } else {
+                        view
+                    }
                 } else {
-                    view
-                }
-            } else {
-                entry.companion.unwrap_or(view)
-            };
+                    entry.companion.unwrap_or(view)
+                };
             #[cfg(not(feature = "widgets-text"))]
             let target_view: id = entry.companion.unwrap_or(view);
             let accepted: BOOL = msg_send![target_view, acceptsFirstResponder];
@@ -15869,7 +15993,10 @@ impl Backend for MacosBackend {
             }
             #[cfg(feature = "widgets-text")]
             Operation::TypeText => {
-                matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                matches!(
+                    entry.kind,
+                    WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                )
             }
             #[cfg(not(feature = "widgets-text"))]
             Operation::TypeText => false,
@@ -15884,7 +16011,10 @@ impl Backend for MacosBackend {
                 #[cfg(not(feature = "widgets-choice"))]
                 let is_choice = false;
                 #[cfg(feature = "widgets-text")]
-                let is_text = matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                let is_text = matches!(
+                    entry.kind,
+                    WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                );
                 #[cfg(not(feature = "widgets-text"))]
                 let is_text = false;
                 is_choice
@@ -15904,7 +16034,10 @@ impl Backend for MacosBackend {
                 #[cfg(not(feature = "widgets-canvas"))]
                 let is_canvas = false;
                 #[cfg(feature = "widgets-text")]
-                let is_text = matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea);
+                let is_text = matches!(
+                    entry.kind,
+                    WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                );
                 #[cfg(not(feature = "widgets-text"))]
                 let is_text = false;
                 is_media || is_canvas || is_text
@@ -15996,7 +16129,7 @@ impl Backend for MacosBackend {
                     Ok(nsstring_to_string(str_obj))
                 }
                 #[cfg(feature = "widgets-text")]
-                WidgetKind::TextArea => {
+                WidgetKind::TextArea | WidgetKind::RichText => {
                     let doc: id = msg_send![entry.view, documentView];
                     if doc == nil {
                         return Err(GuiError::UnsupportedWidget("e2e.text"));
@@ -16224,6 +16357,8 @@ mod tests {
             WidgetKind::TextInput,
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea,
+            #[cfg(feature = "widgets-text")]
+            WidgetKind::RichText,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::ComboBox,
             #[cfg(feature = "widgets-containers")]
