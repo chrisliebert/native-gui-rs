@@ -30,7 +30,8 @@ if [[ -d "${ROOT_DIR}/apps/native-gui-examples/examples" ]]; then
 else
   EXAMPLES_DIR="${ROOT_DIR}/examples"
 fi
-OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/macos"
+DEFAULT_OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/macos"
+OUTPUT_DIR="${DEFAULT_OUTPUT_DIR}"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.5"
 FEATURE="cocoa-backend"
@@ -368,15 +369,69 @@ window_info_for_pid() {
   return 1
 }
 
+# Verify that a candidate AX region is not covered by another process's layer-0
+# on-screen window before taking a desktop-scoped `screencapture -R` fallback
+# (occluded AX grabs otherwise capture IDE/browser pixels).
+window_rect_is_occluded() {
+  local pid="$1" rx="$2" ry="$3" rw="$4" rh="$5"
+  if command -v swift >/dev/null 2>&1; then
+    swift - "${pid}" "${rx}" "${ry}" "${rw}" "${rh}" 2>/dev/null <<'EOF'
+import CoreGraphics
+import Foundation
+
+guard CommandLine.arguments.count >= 6,
+      let pid = Int(CommandLine.arguments[1]),
+      let rx = Double(CommandLine.arguments[2]),
+      let ry = Double(CommandLine.arguments[3]),
+      let rw = Double(CommandLine.arguments[4]),
+      let rh = Double(CommandLine.arguments[5]) else {
+    exit(0)
+}
+let target = CGRect(x: rx, y: ry, width: rw, height: rh)
+let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+for w in list {
+    guard let ownerPid = w[kCGWindowOwnerPID as String] as? Int else { continue }
+    if ownerPid == pid {
+        // Reached target process's frontmost window in z-order: nothing above it
+        exit(0)
+    }
+    guard let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
+          let bounds = w[kCGWindowBounds as String] as? [String: Any],
+          let width = bounds["Width"] as? Double, width >= 50,
+          let height = bounds["Height"] as? Double, height >= 50,
+          let x = bounds["X"] as? Double,
+          let y = bounds["Y"] as? Double else { continue }
+    let other = CGRect(x: x, y: y, width: width, height: height)
+    let inter = target.intersection(other)
+    if !inter.isNull && (inter.width * inter.height) > (target.width * target.height * 0.05) {
+        // Occluded by another layer-0 window above the target
+        exit(2)
+    }
+}
+exit(0)
+EOF
+    local rc=$?
+    if [[ "${rc}" -eq 2 ]]; then
+      return 0
+    fi
+    return 1
+  fi
+  return 1
+}
+
 # Wait for the example's window and print its info line. Fails fast when the
 # process dies (a crashed example cannot produce a window).
 wait_for_window() {
-  local pid="$1" info=""
+  local pid="$1" info="" poll=0
   local deadline=$((SECONDS + WINDOW_TIMEOUT))
-  # Phase 1: prefer CoreGraphics window discovery so captures get a true window ID (immune to overlapping windows)
+  # Phase 1: nudge activation and prefer CoreGraphics window discovery so captures
+  # get a true window ID (immune to overlapping windows) instead of dropping to -R.
   while ((SECONDS < deadline - 2)); do
     if ! kill -0 "${pid}" >/dev/null 2>&1; then
       return 1
+    fi
+    if (( poll % 4 == 0 )); then
+      activate_app "${pid}" >/dev/null 2>&1 || true
     fi
     info="$(window_info_swift "${pid}")" || true
     if [[ -z "${info}" ]]; then
@@ -386,6 +441,7 @@ wait_for_window() {
       printf 'cg %s' "${info}"
       return 0
     fi
+    poll=$((poll + 1))
     sleep 0.25
   done
   # Phase 2: fallback to Accessibility bounds if CG window was not found
@@ -611,6 +667,16 @@ capture_window_once() {
   else
     KEY_WINDOW_CONFIRMED=1
   fi
+  # Re-query CG window list after key-window activation & settle delay if
+  # Phase 1 fell back to AX before the window became on-screen.
+  if [[ "${kind}" != "cg" ]]; then
+    local refreshed_info
+    refreshed_info="$(window_info_for_pid "${pid}")" || true
+    if [[ "${refreshed_info}" == cg\ * ]]; then
+      info="${refreshed_info}"
+      read -r kind win_id bx by bw bh <<<"${info}" || return 1
+    fi
+  fi
   rx=$(printf '%.0f' "${bx}")
   ry=$(printf '%.0f' "${by}")
   rw=$(printf '%.0f' "${bw}")
@@ -623,10 +689,14 @@ capture_window_once() {
     rm -f "${dest}"
   fi
   # A region grab records whatever is on screen there, so it is only
-  # trustworthy while the example is confirmed frontmost (B-1038: a covered
-  # window otherwise saved another app's pixels at the right size).
+  # trustworthy while the example is confirmed frontmost and unoccluded
+  # (B-1038: a covered window otherwise saved another app's pixels).
   if (( KEY_WINDOW_CONFIRMED == 0 )); then
     echo "[warn] ${dest##*/}: window-id capture unavailable and window not frontmost; refusing a region grab"
+    return 1
+  fi
+  if window_rect_is_occluded "${pid}" "${rx}" "${ry}" "${rw}" "${rh}"; then
+    echo "[warn] ${dest##*/}: window-id unavailable and AX region ${rx},${ry},${rw}x${rh} is occluded by another window; refusing region grab"
     return 1
   fi
   if screencapture -x -o -R"${rx},${ry},${rw},${rh}" "${dest}" 2>/dev/null && capture_matches_window "${dest}" "${bw}" "${bh}"; then
@@ -876,10 +946,14 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   done
 done
 
-# Update cross-platform matrix gallery and manifest
-if command -v python3 >/dev/null 2>&1; then
-  echo "Updating cross-platform screenshot gallery..."
-  python3 "${ROOT_DIR}/scripts/update_screenshot_gallery.py"
+# Update cross-platform matrix gallery and manifest only for canonical captures.
+if [[ "${OUTPUT_DIR}" == "${DEFAULT_OUTPUT_DIR}" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    echo "Updating cross-platform screenshot gallery..."
+    python3 "${ROOT_DIR}/scripts/update_screenshot_gallery.py"
+  fi
+else
+  echo "Scratch output dir (${OUTPUT_DIR}); skipping canonical gallery update."
 fi
 
 echo "macOS capture completed with ${failures} failures."
