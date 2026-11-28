@@ -151,6 +151,36 @@ fn file_manager_up_returns_to_root_and_highlights_root_place() {
         .is_some_and(|text| text.starts_with("5 entries")));
 }
 
+/// The status line names the grid row the user picked, as listed, not
+/// whatever text the selection event carried.
+#[test]
+fn file_manager_selection_status_matches_the_listed_row() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = ShowcaseFileManagerApp::new();
+    app.build(&mut ui).expect("build file manager");
+    let ids = app.ids().clone();
+    for event in [
+        UiEvent::SelectionChanged {
+            widget_id: ids.places_list,
+            selected: Some("Documents".into()),
+            index: Some(1),
+        },
+        UiEvent::SelectionChanged {
+            widget_id: ids.file_grid,
+            selected: Some("stale label".into()),
+            index: Some(0),
+        },
+    ] {
+        app.update(&mut ui, event).expect("dispatch");
+    }
+    let listed = ui.widget(ids.file_grid).expect("grid").data_list_items[0].clone();
+    let status = ui
+        .widget(ids.status)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default();
+    assert_eq!(status, format!("Selected: {listed}"));
+}
+
 #[test]
 fn batch_renamer_tour_replays_with_expected_results() {
     check_expectations(

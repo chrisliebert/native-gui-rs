@@ -140,13 +140,7 @@ impl ShowcaseFileManagerApp {
         let entries = self.model.visible_entries();
         let rows: Vec<String> = entries
             .iter()
-            .map(|(_, entry)| {
-                if entry.is_dir {
-                    format!("[DIR] {}", entry.name)
-                } else {
-                    format!("{} ({} bytes)", entry.name, entry.size)
-                }
-            })
+            .map(|(_, entry)| file_row_label(entry.is_dir, &entry.name, entry.size))
             .collect();
         ui.set_data_list_items(ids.file_grid, &rows)?;
         let path_str = self.model.current_dir().display().to_string();
@@ -171,6 +165,15 @@ impl ShowcaseFileManagerApp {
             .iter()
             .position(|name| current == self.root_dir.join(name).as_path())
             .map(|index| index + 1)
+    }
+}
+
+/// The file-grid row text for one entry.
+fn file_row_label(is_dir: bool, name: &str, size: u64) -> String {
+    if is_dir {
+        format!("[DIR] {name}")
+    } else {
+        format!("{name} ({size} bytes)")
     }
 }
 
@@ -297,7 +300,15 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
                 if let Some(idx) = index {
                     self.model.select(vec![idx]);
                 }
-                if let Some(sel) = selected {
+                // Report the row actually shown; the event text can lag the
+                // listing (an earlier fixture size, for example).
+                let shown = index.and_then(|idx| {
+                    self.model
+                        .visible_entries()
+                        .get(idx)
+                        .map(|(_, entry)| file_row_label(entry.is_dir, &entry.name, entry.size))
+                });
+                if let Some(sel) = shown.or(selected) {
                     let text = format!("Selected: {sel}");
                     ui.set_text(ids.status, &text)?;
                 }
@@ -360,7 +371,7 @@ pub fn file_manager_tour() -> Tour<ShowcaseFileManagerApp> {
                 script: |app| {
                     vec![
                         Input::Select(app.ids().places_list, 1, Some("Documents".into())),
-                        Input::Select(app.ids().file_grid, 0, Some("Budget_Q4.csv (246 bytes)".into())),
+                        Input::Select(app.ids().file_grid, 0, None),
                     ]
                 },
                 expect: Some(Expect {
