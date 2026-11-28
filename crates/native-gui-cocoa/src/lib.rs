@@ -2556,8 +2556,7 @@ unsafe fn collect_key_equivalents(menu: id, used: &mut HashSet<(String, u64)>) {
 /// unsaved-changes prompts still apply) instead of terminating the process.
 /// Returns a +1 retained item.
 unsafe fn application_menu_item(menu_bar: id) -> id {
-    // SAFETY: Callers keep AppKit on the main thread; every object created here
-    // is either released below or handed to the caller with a +1 retain.
+    // SAFETY: Callers keep AppKit on the main thread; every object created here is either released below or handed to the caller with a +1 retain.
     unsafe {
         let mut used = HashSet::new();
         collect_key_equivalents(menu_bar, &mut used);
@@ -12963,9 +12962,9 @@ impl Backend for MacosBackend {
         };
         // SAFETY: AppKit stays on the main thread; the new item's menu and action target remain owned by this backend.
         let (item, target) = unsafe { new_native_menu_item(menu_id, item_id, text, shortcut)? };
-        // SAFETY: AppKit stays on the main thread; the menu/item are live and `insertItem:atIndex:` retains the item.
         // The application menu occupies slot 0 of an attached menu bar.
         let index = index + usize::from(self.app_menu_bars.contains(&menu_id));
+        // SAFETY: AppKit stays on the main thread; the menu/item are live and `insertItem:atIndex:` retains the item.
         unsafe {
             let count: usize = msg_send![menu, numberOfItems];
             let index = index.min(count);
