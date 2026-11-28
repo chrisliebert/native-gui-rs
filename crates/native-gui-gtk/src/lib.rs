@@ -8951,8 +8951,18 @@ impl Backend for GtkBackend {
             | NativeWidget::DataGrid(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
+            // Cocoa parity: typing into a SpinBox writes its entry, and a plain
+            // integer also moves the value (the adjustment clamps it to the
+            // range). Programmatic writes are silent like the other inputs.
             #[cfg(feature = "widgets-range")]
-            NativeWidget::ProgressBar(_) | NativeWidget::Slider(_) | NativeWidget::SpinBox(_) => {
+            NativeWidget::SpinBox(spin) => {
+                self.without_echo(|| match text.trim().parse::<i32>() {
+                    Ok(parsed) => spin.set_value(f64::from(parsed)),
+                    Err(_) => spin.set_text(text),
+                });
+            }
+            #[cfg(feature = "widgets-range")]
+            NativeWidget::ProgressBar(_) | NativeWidget::Slider(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-canvas")]
@@ -15117,6 +15127,31 @@ mod tests {
             panic!()
         };
         assert_eq!(spin.value(), 42.0);
+    }
+
+    /// The showcase tours type a font size into a SpinBox; GTK must accept it
+    /// (it returned `UnsupportedWidget("set_text")` and the example exited).
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn spin_box_set_text_moves_the_value_within_its_range() {
+        let mut backend = backend();
+        let id = create(&mut backend, 8, WidgetKind::SpinBox, None);
+        backend.set_range(id, 8, 32).unwrap();
+        backend.set_text(id, "18").unwrap();
+        let NativeWidget::SpinBox(spin) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(spin.value(), 18.0);
+        backend.set_text(id, "40").unwrap();
+        let NativeWidget::SpinBox(spin) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(spin.value(), 32.0, "values above the range clamp to it");
+        backend.set_text(id, "abc").unwrap();
+        let NativeWidget::SpinBox(spin) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(spin.value(), 32.0, "non-numeric text leaves the value");
     }
 
     #[test]
