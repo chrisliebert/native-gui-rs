@@ -153,9 +153,29 @@ impl ShowcaseFileManagerApp {
         ui.set_text(ids.path_bar, &path_str)?;
         let summary = format!("{} entries | Ready", rows.len());
         ui.set_text(ids.status, &summary)?;
+        // Keep the Places highlight on the folder actually shown (Up and
+        // other navigation leave the sidebar otherwise pointing elsewhere).
+        if let Some(place) = self.place_index() {
+            ui.set_selected_index(ids.places_list, place)?;
+        }
         Ok(())
     }
+
+    /// The Places row for the current folder, if it is one of them.
+    fn place_index(&self) -> Option<usize> {
+        let current = self.model.current_dir();
+        if current == self.root_dir.as_path() {
+            return Some(0);
+        }
+        FILE_MANAGER_PLACES
+            .iter()
+            .position(|name| current == self.root_dir.join(name).as_path())
+            .map(|index| index + 1)
+    }
 }
+
+/// Sub-folders listed under Root in the Places sidebar, in row order.
+const FILE_MANAGER_PLACES: [&str; 4] = ["Documents", "Photos", "Source", "Archive"];
 
 impl<B: Backend> App<B> for ShowcaseFileManagerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
@@ -262,13 +282,10 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
                 selected: _,
                 index: Some(idx),
             } if widget_id == ids.places_list => {
-                let target = match idx {
-                    1 => self.root_dir.join("Documents"),
-                    2 => self.root_dir.join("Photos"),
-                    3 => self.root_dir.join("Source"),
-                    4 => self.root_dir.join("Archive"),
-                    _ => self.root_dir.clone(),
-                };
+                let target = idx
+                    .checked_sub(1)
+                    .and_then(|place| FILE_MANAGER_PLACES.get(place))
+                    .map_or_else(|| self.root_dir.clone(), |name| self.root_dir.join(name));
                 let _ = self.model.navigate_to(target);
                 self.refresh_grid(ui, &ids)?;
             }
@@ -386,7 +403,7 @@ pub fn file_manager_tour() -> Tour<ShowcaseFileManagerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.ids().status),
-                    contains: "entries | Ready",
+                    contains: "5 entries | Ready",
                 }),
             },
             Step {

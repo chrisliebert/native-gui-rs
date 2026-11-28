@@ -119,6 +119,38 @@ fn file_manager_tour_replays_with_expected_results() {
     );
 }
 
+/// Up from Documents lists the root and moves the Places highlight to Root,
+/// instead of leaving Documents highlighted over the root listing.
+#[test]
+fn file_manager_up_returns_to_root_and_highlights_root_place() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = ShowcaseFileManagerApp::new();
+    app.build(&mut ui).expect("build file manager");
+    let ids = app.ids().clone();
+    for event in [
+        UiEvent::SelectionChanged {
+            widget_id: ids.places_list,
+            selected: Some("Documents".into()),
+            index: Some(1),
+        },
+        UiEvent::Clicked {
+            widget_id: ids.btn_up,
+        },
+    ] {
+        app.update(&mut ui, event).expect("dispatch");
+    }
+    assert_eq!(app.model.current_dir(), app.root_dir.as_path());
+    assert_eq!(
+        ui.widget(ids.places_list).expect("places").selected_index,
+        Some(0),
+        "Places must highlight Root after Up"
+    );
+    assert!(ui
+        .widget(ids.status)
+        .and_then(|spec| spec.text.as_deref())
+        .is_some_and(|text| text.starts_with("5 entries")));
+}
+
 #[test]
 fn batch_renamer_tour_replays_with_expected_results() {
     check_expectations(
