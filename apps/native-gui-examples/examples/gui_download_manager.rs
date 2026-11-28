@@ -602,7 +602,7 @@ mod polish_tests {
     }
 
     #[test]
-    fn screenshot_mode_download_stops_at_a_fixed_quarter() {
+    fn screenshot_mode_download_reports_a_fixed_quarter() {
         let mut ui = Ui::new(MockBackend::default());
         let status = ui.create(WidgetKind::Label, Some("idle")).unwrap();
         let progress = ui.create(WidgetKind::ProgressBar, None).unwrap();
@@ -626,8 +626,8 @@ mod polish_tests {
         let token = proxy.start_task();
         let worker_token = token.clone();
         let worker_proxy = proxy.clone();
-        // 22 chunks of 96 KiB: a quarter lands half-way through the sixth
-        // chunk, and the reported count must still be exactly a quarter.
+        // 22 chunks of 96 KiB: a quarter falls half-way through the sixth
+        // chunk, and the reported count is exactly a quarter regardless.
         let worker = std::thread::spawn(move || {
             let mut transport = download_manager_core::ScriptedTransport::new(vec![
                 download_manager_core::ScriptPlan::patterned(96 * 1024, 22),

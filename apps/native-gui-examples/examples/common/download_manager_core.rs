@@ -482,8 +482,8 @@ fn serve_connection(mut stream: TcpStream, pages: &[DemoPage]) -> io::Result<()>
             return Ok(());
         }
         let _ = stream.flush();
-        // Screenshot mode holds the client at a fixed progress point (see
-        // `screenshot_hold_bytes`), so the body does not need pacing there.
+        // Screenshot mode reports a fixed progress point without reading the
+        // body (see `screenshot_hold_bytes`), so it does not need pacing.
         if std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_none() {
             thread::sleep(Duration::from_millis(DEMO_CHUNK_DELAY_MS));
         }
@@ -587,12 +587,12 @@ fn completion_stamp_for(screenshot_mode: bool) -> u64 {
     }
 }
 
-/// The share of the download, in percent, screenshot mode holds at.
+/// The share of the download, in percent, screenshot mode reports.
 pub const SCREENSHOT_HOLD_PERCENT: u64 = 25;
 
-/// Under screenshot mode the byte count a run with a known total stops at and
-/// reports, so the progress bar and status line read the same on every
-/// capture regardless of timing or backend.
+/// Under screenshot mode the byte count a run with a known total reports
+/// (without transferring it), so the progress bar and status line read the same
+/// on every capture regardless of timing or backend.
 pub fn screenshot_hold_bytes(screenshot_mode: bool, total: Option<u64>) -> Option<u64> {
     match (screenshot_mode, total) {
         (true, Some(total)) if total > 0 => Some(total * SCREENSHOT_HOLD_PERCENT / 100),
@@ -1006,8 +1006,8 @@ pub fn run_download(
 }
 
 /// [`run_download`] with screenshot mode passed in. In screenshot mode a run
-/// with a known size stops at [`SCREENSHOT_HOLD_PERCENT`] of it, reports that
-/// exact count, and waits to be cancelled.
+/// with a known size reports [`SCREENSHOT_HOLD_PERCENT`] of it as soon as the
+/// response arrives, without reading the body, and waits to be cancelled.
 pub fn run_download_with(
     transport: &mut dyn Transport,
     config: RunConfig,
@@ -1097,6 +1097,22 @@ pub fn run_download_with(
         if token.is_cancelled() {
             break LoopEnd::Cancelled;
         }
+        if let Some(hold) = hold_at {
+            // Screenshot mode: report the fixed quarter right away instead of
+            // racing the transfer, then wait to be cancelled. Nothing here
+            // depends on how fast the body arrives.
+            received = hold;
+            let percent = percent(received, total);
+            let _ = proxy.set_text(targets.status, running_line(&file_name, received, total));
+            if let Some(percent) = percent {
+                let _ = proxy.set_value(targets.progress, percent);
+                let _ = proxy.progress(token, f64::from(percent));
+            }
+            while !token.is_cancelled() {
+                thread::sleep(Duration::from_millis(25));
+            }
+            break LoopEnd::Cancelled;
+        }
         let chunk = match stream.read_chunk() {
             Ok(Some(chunk)) => chunk,
             Ok(None) => break LoopEnd::Completed,
@@ -1111,19 +1127,6 @@ pub fn run_download_with(
             break LoopEnd::Io(error);
         }
         received += chunk.len() as u64;
-        if let Some(hold) = hold_at.filter(|&hold| received >= hold) {
-            received = hold;
-            let percent = percent(received, total);
-            let _ = proxy.set_text(targets.status, running_line(&file_name, received, total));
-            if let Some(percent) = percent {
-                let _ = proxy.set_value(targets.progress, percent);
-                let _ = proxy.progress(token, f64::from(percent));
-            }
-            while !token.is_cancelled() {
-                thread::sleep(Duration::from_millis(25));
-            }
-            break LoopEnd::Cancelled;
-        }
         let percent = percent(received, total);
         if should_sample(received, last_sample_bytes, percent, last_sample_percent) {
             last_sample_bytes = received;
