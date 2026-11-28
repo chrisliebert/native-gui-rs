@@ -253,12 +253,21 @@ else
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "demos" ]]; then
-    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_gpu_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon gui_multi_select_dropdown; do
+    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_gpu_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon gui_multi_select_dropdown gui_calendar_planner gui_spreadsheet gui_folder_watcher gui_process_monitor gui_download_manager; do
       if [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]]; then
         examples+=("${demo}")
       fi
     done
   fi
+fi
+
+# Showcase frames the default run keeps in docs/screenshots/linux/showcase
+# alongside the main shots, as "<example>:<step>". A plain run (no --showcase,
+# no --example) refreshes them too, so they never go stale.
+declare -a DEFAULT_SHOWCASE_FRAMES=()
+if [[ "${SHOWCASE}" -eq 0 && "${#EXAMPLE_FILTERS[@]}" -eq 0 ]] \
+  && [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
+  DEFAULT_SHOWCASE_FRAMES=("gui_sqlite_explorer:er-diagram")
 fi
 
 if [[ "${SHOWCASE}" -eq 1 && "${#EXAMPLE_FILTERS[@]}" -eq 0 ]]; then
@@ -631,8 +640,15 @@ for example in "${examples[@]}"; do
   fi
 
   # In showcase mode every tour step is its own launch, started in
-  # that action's result state; otherwise one launch with no step.
+  # that action's result state; otherwise one launch with no step, plus any
+  # default showcase frame this example keeps.
   steps=("")
+  for frame in "${DEFAULT_SHOWCASE_FRAMES[@]}"; do
+    if [[ "${frame%%:*}" == "${example}" ]]; then
+      steps+=("${frame#*:}")
+      mkdir -p "${OUTPUT_DIR}/showcase/${example}"
+    fi
+  done
   if [[ "${SHOWCASE}" == "1" ]]; then
     steps=()
     while IFS= read -r step_id; do

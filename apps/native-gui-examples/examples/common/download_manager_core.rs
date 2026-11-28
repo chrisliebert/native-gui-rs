@@ -369,19 +369,31 @@ pub fn demo_pages() -> Vec<DemoPage> {
 
 /// A std-only HTTP server for the native demo (no server dependency).
 ///
-/// Binds `127.0.0.1:0`, serves [`demo_pages`] with `Content-Length` and paced
-/// body writes, answers everything else with a 404, and shuts down promptly
-/// on [`DemoServer::shutdown`].
+/// Binds an ephemeral `127.0.0.1` port ([`SCREENSHOT_DEMO_PORT`] first under
+/// `NATIVE_GUI_SCREENSHOT_MODE`), serves [`demo_pages`] with `Content-Length`
+/// and paced body writes, answers everything else with a 404, and shuts down
+/// promptly on [`DemoServer::shutdown`].
 pub struct DemoServer {
     port: u16,
     stop: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
 }
 
+/// The port screenshot mode asks for first, so the URL field reads the same
+/// on every capture; a busy port falls back to an ephemeral one.
+pub const SCREENSHOT_DEMO_PORT: u16 = 47_811;
+
 impl DemoServer {
     /// Starts the server on an ephemeral localhost port.
     pub fn start() -> io::Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let screenshot_mode = std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some();
+        let listener = match screenshot_mode
+            .then(|| TcpListener::bind(("127.0.0.1", SCREENSHOT_DEMO_PORT)).ok())
+            .flatten()
+        {
+            Some(listener) => listener,
+            None => TcpListener::bind(("127.0.0.1", 0))?,
+        };
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
@@ -552,6 +564,24 @@ pub fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or_default()
+}
+
+/// The fixed completion time screenshot mode records (2026-01-15 09:30 UTC),
+/// so captured history rows read the same on every run.
+pub const SCREENSHOT_COMPLETED_AT_MS: u64 = 1_768_469_400_000;
+
+/// The time a finished download is stamped with: the wall clock normally,
+/// [`SCREENSHOT_COMPLETED_AT_MS`] under `NATIVE_GUI_SCREENSHOT_MODE`.
+pub fn completion_stamp_ms() -> u64 {
+    completion_stamp_for(std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some())
+}
+
+fn completion_stamp_for(screenshot_mode: bool) -> u64 {
+    if screenshot_mode {
+        SCREENSHOT_COMPLETED_AT_MS
+    } else {
+        now_ms()
+    }
 }
 
 /// Status line while the worker connects.
@@ -1092,7 +1122,7 @@ pub fn run_download(
                 url,
                 file_name: file_name.clone(),
                 bytes: received,
-                completed_at_ms: now_ms(),
+                completed_at_ms: completion_stamp_ms(),
             });
             let status = match log.save(&log_path) {
                 Ok(()) => completed_line(&file_name, received),
@@ -1251,6 +1281,16 @@ mod tests {
         assert_eq!(format_utc_ms(951_782_400_000), "2000-02-29 00:00 UTC");
         assert_eq!(format_utc_ms(1_000_000_000_000), "2001-09-09 01:46 UTC");
         assert_eq!(format_utc_ms(1_700_000_000_000), "2023-11-14 22:13 UTC");
+    }
+
+    #[test]
+    fn screenshot_mode_stamps_a_fixed_completion_time() {
+        assert_eq!(completion_stamp_for(true), SCREENSHOT_COMPLETED_AT_MS);
+        assert_eq!(
+            format_utc_ms(SCREENSHOT_COMPLETED_AT_MS),
+            "2026-01-15 09:30 UTC"
+        );
+        assert!(completion_stamp_for(false) > SCREENSHOT_COMPLETED_AT_MS);
     }
 
     #[test]

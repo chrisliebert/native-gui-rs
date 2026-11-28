@@ -331,7 +331,8 @@ impl<B: Backend> App<B> for DownloadManagerApp {
                     url: "http://127.0.0.1/payload-2.bin".to_string(),
                     file_name: "payload-2.bin".to_string(),
                     bytes: 1024 * 1024,
-                    completed_at_ms: download_manager_core::now_ms().saturating_sub(120_000),
+                    completed_at_ms: download_manager_core::SCREENSHOT_COMPLETED_AT_MS
+                        .saturating_sub(120_000),
                 });
                 let _ = log.save(&self.log_path);
                 let seeded_rows = log.rows();
