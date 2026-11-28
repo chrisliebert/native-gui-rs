@@ -2045,6 +2045,135 @@ fn apply_toolbar_box_layout(root: &gtk::Box, orientation: ToolbarOrientation) {
     }
 }
 
+/// Minimum height the flow content of a container `scroller` bounded with
+/// the `External` vertical policy needs at `width_request` (`-1` =
+/// unconstrained), plus any group-box frame around it. Children pinned into
+/// the positioned layer stay clipped to the computed bounds, so only the flow
+/// box counts. 0 for a scroller that scrolls or grows with its content.
+fn bounded_scroller_content_min_height(scroller: &gtk::ScrolledWindow, width_request: i32) -> i32 {
+    if scroller.vscrollbar_policy() != gtk::PolicyType::External {
+        return 0;
+    }
+    let mut child = scroller.child();
+    if let Some(viewport) = child
+        .as_ref()
+        .and_then(|c| c.downcast_ref::<gtk::Viewport>())
+    {
+        child = viewport.child();
+    }
+    let Some(mut child) = child else {
+        return 0;
+    };
+    let min_width = child.measure(gtk::Orientation::Horizontal, -1).0;
+    let for_width = if width_request > 0 {
+        width_request.max(min_width)
+    } else {
+        -1
+    };
+    let mut decoration = 0;
+    if let Some(frame) = child.downcast_ref::<gtk::Frame>() {
+        let Some(inner) = frame.child() else {
+            return 0;
+        };
+        decoration = (frame.measure(gtk::Orientation::Vertical, for_width).0
+            - inner.measure(gtk::Orientation::Vertical, for_width).0)
+            .max(0);
+        child = inner;
+    }
+    if child.is::<gtk::Overlay>() {
+        let mut layer = child.first_child();
+        let mut flow = None;
+        while let Some(widget) = layer {
+            if widget.is::<gtk::Box>() {
+                flow = Some(widget.clone());
+                break;
+            }
+            layer = widget.next_sibling();
+        }
+        let Some(flow) = flow else {
+            return 0;
+        };
+        child = flow;
+    }
+    if !child.is::<gtk::Box>() {
+        return 0;
+    }
+    child.measure(gtk::Orientation::Vertical, for_width).0 + decoration
+}
+
+thread_local! {
+    /// Bounded container viewports sized in the current layout pass, with the
+    /// computed `(width, height)` request each one was given.
+    static PENDING_CONTENT_FLOORS: RefCell<Vec<(gtk::ScrolledWindow, i32, i32)>> =
+        const { RefCell::new(Vec::new()) };
+}
+
+/// Queues a bounded container viewport for [`apply_content_floors`], which
+/// runs once the current layout pass has sized every child.
+fn queue_content_floor(scroller: &gtk::ScrolledWindow, width: i32, height: i32) {
+    let schedule = PENDING_CONTENT_FLOORS.with(|pending| {
+        let mut pending = pending.borrow_mut();
+        let schedule = pending.is_empty();
+        pending.retain(|(queued, _, _)| queued != scroller);
+        pending.push((scroller.clone(), width, height));
+        schedule
+    });
+    if schedule {
+        gtk::glib::idle_add_local_once(apply_content_floors);
+    }
+}
+
+/// Raises each queued viewport, deepest first, to its content's minimum
+/// height, so a row never clips a control the theme draws taller than the
+/// computed layout allowed.
+fn apply_content_floors() {
+    let mut pending =
+        PENDING_CONTENT_FLOORS.with(|pending| std::mem::take(&mut *pending.borrow_mut()));
+    pending.sort_by_cached_key(|(scroller, _, _)| {
+        let mut depth = 0usize;
+        let mut cursor = scroller.parent();
+        while let Some(ancestor) = cursor {
+            depth += 1;
+            cursor = ancestor.parent();
+        }
+        std::cmp::Reverse(depth)
+    });
+    for (scroller, width, height) in pending {
+        if scroller.height_request() != height || scroller.width_request() != width {
+            // A later request replaced this one; it is queued on its own.
+            continue;
+        }
+        let floor = bounded_scroller_content_min_height(&scroller, width);
+        if floor > height {
+            scroller.set_size_request(width, floor);
+            raise_bounded_ancestor_scrollers(scroller.upcast_ref());
+        }
+    }
+}
+
+/// Layout sizes parents before children, so a container that had to grow
+/// to fit its content can outgrow the height its bounded ancestors were
+/// already given. Re-floor each bounded ancestor up to the window.
+fn raise_bounded_ancestor_scrollers(widget: &gtk::Widget) {
+    let mut cursor = widget.parent();
+    while let Some(ancestor) = cursor {
+        if ancestor.is::<gtk::Window>() {
+            break;
+        }
+        if let Some(scroller) = ancestor.downcast_ref::<gtk::ScrolledWindow>() {
+            let height = scroller.height_request();
+            if height > 0 {
+                let width = scroller.width_request();
+                let floor = bounded_scroller_content_min_height(scroller, width);
+                if floor > height {
+                    scroller.set_size_request(width, floor);
+                }
+            }
+        }
+        cursor = ancestor.parent();
+    }
+}
+
 fn wrap_layout_of(content: &gtk::Box) -> Option<WrapLayout> {
     content
         .layout_manager()
@@ -10237,6 +10366,19 @@ impl Backend for GtkBackend {
             height
         };
         native.set_size_request(width_request, height_request);
+        // A non-scrolling container bounds its viewport with the `External`
+        // policy, which ignores the content's minimum. Native controls never
+        // shrink below their theme minimum (Adwaita buttons, dropdowns and
+        // file-chooser buttons need about 34 px), so a row the shared layout
+        // sized shorter than that would cut their bottom edges off. Once the
+        // pass has sized every child, the viewport is raised to what its
+        // content needs.
+        if let Some(container) = widget
+            .as_container()
+            .filter(|_| !wraps && height_request > 0)
+        {
+            queue_content_floor(&container.scroller, width_request, height_request);
+        }
         let fit_button = matches!(widget, NativeWidget::Button(_)) && width > 0 && !in_vertical_box;
         let native = native.clone();
         if fit_button {
@@ -17590,6 +17732,63 @@ mod tests {
             container.scroller.vscrollbar_policy(),
             gtk::PolicyType::External
         );
+    }
+
+    #[test]
+    fn bounded_rows_never_clip_controls_below_their_native_minimum() {
+        let mut backend = backend();
+        let window = create(&mut backend, 230, WidgetKind::Window, Some("Row floor"));
+        let root = create(&mut backend, 231, WidgetKind::Container, None);
+        let outer = create(&mut backend, 232, WidgetKind::Container, None);
+        let row = create(&mut backend, 233, WidgetKind::Container, None);
+        let button = create(&mut backend, 234, WidgetKind::Button, Some("Cancel"));
+        backend.add_child(window, root).unwrap();
+        backend.add_child(root, outer).unwrap();
+        backend.add_child(outer, row).unwrap();
+        backend.add_child(row, button).unwrap();
+        backend.set_size(window, 320, 240).unwrap();
+        backend.set_size(button, 100, 20).unwrap();
+        // Parent first, the way the shared layout applies a pass: every
+        // level gets the 20 px the app asked for, below the theme minimum.
+        backend.set_layout_size(root, 320, 240, true, true).unwrap();
+        backend
+            .set_layout_size(outer, 320, 20, false, false)
+            .unwrap();
+        backend.set_layout_size(row, 320, 20, false, false).unwrap();
+        backend
+            .set_layout_size(button, 100, 20, false, false)
+            .unwrap();
+        backend.show(window).unwrap();
+        assert!(pump_until(&mut backend, |backend| {
+            let native = backend.widgets[&button].widget();
+            native.is_mapped() && native.height() > 0
+        }));
+        let button_native = backend.widgets[&button].widget();
+        let button_min = button_native.measure(gtk::Orientation::Vertical, -1).0;
+        assert!(button_min > 20, "the theme keeps buttons above 20 px");
+        for bounded in [outer, row] {
+            let NativeWidget::Container(container) = &backend.widgets[&bounded] else {
+                panic!("container");
+            };
+            assert_eq!(
+                container.scroller.vscrollbar_policy(),
+                gtk::PolicyType::External
+            );
+            let scroller = container.scroller.clone();
+            // The button's border box must sit inside every bounded row
+            // that holds it, or the row cuts its bottom edge off.
+            assert!(
+                pump_until(&mut backend, |backend| {
+                    let button = backend.widgets[&button].widget();
+                    button.compute_bounds(&scroller).is_some_and(|bounds| {
+                        bounds.height().round() as i32 >= button_min
+                            && bounds.y() >= 0.0
+                            && bounds.y() + bounds.height() <= scroller.height() as f32
+                    })
+                }),
+                "the button fits its bounded row at its native height"
+            );
+        }
     }
 
     #[test]
