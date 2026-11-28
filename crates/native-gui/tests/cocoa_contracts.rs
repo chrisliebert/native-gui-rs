@@ -142,6 +142,8 @@ fn run_contract_suite() {
     cocoa_metal_canvas_contract(&mut ui);
     cocoa_metal_canvas_spin_controls_contract(&mut ui);
     cocoa_combo_box_dynamic_items_contract(&mut ui);
+    #[cfg(all(feature = "widgets-data", feature = "widgets-choice"))]
+    cocoa_programmatic_list_selection_is_silent_contract(&mut ui);
     cocoa_multi_select_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
     cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(&mut ui);
@@ -2709,6 +2711,61 @@ fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa ComboBox dynamic items synchronization and selection contract");
+}
+
+/// `set_selected_index` / `set_selected_indices` on a table-backed list are
+/// programmatic: AppKit's synchronous `tableViewSelectionDidChange:` must not
+/// come back as a `SelectionChanged` / `MultiSelectionChanged` user event
+/// (GTK and Win32 parity). An echo re-ran app handlers after a scripted
+/// state change, e.g. re-arming a palette entry over a fresh status line.
+#[cfg(all(
+    target_os = "macos",
+    feature = "cocoa-backend",
+    feature = "widgets-data",
+    feature = "widgets-choice"
+))]
+fn cocoa_programmatic_list_selection_is_silent_contract(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("Selection Echo Contract"))
+        .expect("create window");
+    let column = ui.create(WidgetKind::Container, None).expect("column");
+    let list = ui.create(WidgetKind::DataList, None).expect("data list");
+    let multi = ui
+        .create(WidgetKind::MultiSelect, None)
+        .expect("multi select");
+    ui.attach(window, column).expect("attach column");
+    ui.attach(column, list).expect("attach list");
+    ui.attach(column, multi).expect("attach multi");
+    let rows = ["Alpha".to_owned(), "Beta".to_owned(), "Gamma".to_owned()];
+    ui.set_data_list_items(list, &rows).expect("list rows");
+    ui.set_data_list_items(multi, &rows).expect("multi rows");
+    ui.show(window).expect("show window");
+    while let Ok(Some(_)) = ui.poll_event() {}
+
+    ui.set_selected_index(list, 1).expect("select list row");
+    ui.set_selected_indices(multi, &[0, 2])
+        .expect("select multi rows");
+    assert_eq!(ui.selected_index(list).unwrap(), Some(1));
+
+    let mut echoes = Vec::new();
+    while let Ok(Some(event)) = ui.poll_event() {
+        match &event {
+            UiEvent::SelectionChanged { widget_id, .. }
+            | UiEvent::MultiSelectionChanged { widget_id, .. }
+                if *widget_id == list || *widget_id == multi =>
+            {
+                echoes.push(event);
+            }
+            _ => {}
+        }
+    }
+    assert!(
+        echoes.is_empty(),
+        "programmatic list selection must stay silent, got {echoes:?}"
+    );
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa programmatic list selection emits no user event");
 }
 
 /// B-1437: MultiSelect NSTableView must have allowsMultipleSelection: true from inception.

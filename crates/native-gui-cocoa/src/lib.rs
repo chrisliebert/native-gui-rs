@@ -101,7 +101,7 @@
 // Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
 #![warn(unsafe_op_in_unsafe_fn)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1064,6 +1064,29 @@ thread_local! {
     static WINDOW_LAST_SIZES: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
     /// Last reported divider position and total extent per split pane widget id (B-1318).
     static SPLIT_LAST_POSITIONS: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Depth of programmatic table selection changes in progress; see
+    /// [`without_selection_echo`].
+    static SELECTION_ECHO_SUPPRESSED: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Runs `apply` with the table selection echo suppressed. A programmatic
+/// `selectRowIndexes:` makes AppKit post `tableViewSelectionDidChange:`
+/// synchronously, but it is not a user action: like the GTK and Win32
+/// lanes, `set_selected_index` / `set_selected_indices` stay silent, so an
+/// app that mirrors its state into a list never hears its own change back.
+fn without_selection_echo<R>(apply: impl FnOnce() -> R) -> R {
+    SELECTION_ECHO_SUPPRESSED.with(|depth| depth.set(depth.get() + 1));
+    let result = apply();
+    SELECTION_ECHO_SUPPRESSED.with(|depth| depth.set(depth.get().saturating_sub(1)));
+    result
+}
+
+/// Whether a programmatic table selection change is in progress.
+fn selection_echo_suppressed() -> bool {
+    SELECTION_ECHO_SUPPRESSED.with(|depth| depth.get() > 0)
 }
 
 thread_local! {
@@ -6124,7 +6147,7 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
                     let ordered = grid_selection::ordered_cells(&entry.selection);
                     (Some(text), ordered, true)
                 });
-                if changed {
+                if changed && !selection_echo_suppressed() {
                     push_bridged_event(UiEvent::SelectionChanged {
                         widget_id: WidgetId(widget_id),
                         selected: text,
@@ -6145,6 +6168,9 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
             return;
         }
 
+        if selection_echo_suppressed() {
+            return;
+        }
         let selected_row: i64 = msg_send![table, selectedRow];
         let index = (selected_row >= 0).then_some(selected_row as usize);
         let selected = index.and_then(|row| {
@@ -7232,13 +7258,18 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         if matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList) {
             if let Some(index) = spec.selected_index {
                 let index_set = make_index_set(&[index]);
-                let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                without_selection_echo(|| {
+                    let _: () =
+                        msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                });
             }
         }
         if !spec.selected_indices.is_empty() {
             let _: () = msg_send![table, setAllowsMultipleSelection: YES];
             let index_set = make_index_set(&spec.selected_indices);
-            let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+            without_selection_echo(|| {
+                let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+            });
         }
         if spec.row_drag_source || spec.row_drop_target {
             register_row_drag_type(table);
@@ -13409,8 +13440,10 @@ impl Backend for MacosBackend {
                     let table =
                         collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
                     let index_set = make_index_set(&[index]);
-                    let _: () =
-                        msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                    without_selection_echo(|| {
+                        let _: () =
+                            msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                    });
                     let _: () = msg_send![table, scrollRowToVisible: index as i64];
                 }
                 #[cfg(feature = "widgets-choice")]
@@ -13418,8 +13451,10 @@ impl Backend for MacosBackend {
                     let table =
                         collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
                     let index_set = make_index_set(&[index]);
-                    let _: () =
-                        msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                    without_selection_echo(|| {
+                        let _: () =
+                            msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+                    });
                     let _: () = msg_send![table, scrollRowToVisible: index as i64];
                 }
                 // The applicability row contains only the arms above.
@@ -13475,7 +13510,9 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![table, setAllowsMultipleSelection: YES];
             }
             let index_set = make_index_set(indices);
-            let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+            without_selection_echo(|| {
+                let _: () = msg_send![table, selectRowIndexes: index_set, byExtendingSelection: NO];
+            });
             if let Some(first) = indices.first() {
                 let _: () = msg_send![table, scrollRowToVisible: *first as i64];
             }
