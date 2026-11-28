@@ -79,7 +79,7 @@ Depending on whether your custom control relies on standard native UI primitives
 | **Primary Building Blocks** | `Container`, `Button`, `TextInput`, `Label`, `Slider`, `Checkbox` | `Canvas` + Retained `CanvasScene` + native controls (`Button`, `Label`) |
 | **Visual Rendering** | Rendered directly by the host OS native theme engine | Retained vector primitives (`Rect`, `Line`, `Text`) rendered by OS compositor |
 | **Typical Use Cases** | Numeric steppers, search boxes, breadcrumb bars, pagination bars, labeled inputs | Rotary dials, audio knobs, sparkline charts, color wheels, custom gauges |
-| **Layout Responsibility** | Taffy flexbox layout via `ContainerDirection`, gap, and padding | Fixed logical viewport (DIPs) inside a container; internal geometry math |
+| **Layout Responsibility** | Owned pure-Rust layout engine (`native-gui-core/src/layout`) via `ContainerDirection`, gap, and padding | Fixed logical viewport (DIPs) inside a container; internal geometry math |
 | **Input Processing** | Native click (`UiEvent::Clicked`), text change (`UiEvent::TextChanged`) | Pointer math (`UiEvent::PointerDown`, `PointerMove`, `PointerUp`) |
 | **Native Theming** | Fully automatic via OS style sheets and control styles | Explicit palette resolution using [`Theme`](../../crates/native-gui-core/src/theme.rs) tokens or defaults |
 
@@ -1052,7 +1052,7 @@ pub fn theme_adjusted_colors(mode: ThemeMode) -> (Color, Color) {
 ### Anti-Pattern 4: Hardcoding Physical Device Pixels
 * **The Pitfall**: Assuming 96 DPI and hardcoding pixel widths on High-DPI / Retina displays.
 * **The Consequence**: Controls render illegibly small on 4K monitors or clip on standard screens.
-* **The Remedy**: Use Device-Independent Pixels (DIPs) everywhere. Let `native-gui`'s backends and Taffy layout scale primitives automatically according to the active DPI scale factor.
+* **The Remedy**: Use Device-Independent Pixels (DIPs) everywhere. Let `native-gui`'s backends and owned pure-Rust layout engine (`native-gui-core/src/layout`) handle layout and DPI scaling automatically according to the active scale factor.
 
 ---
 

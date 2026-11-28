@@ -90,7 +90,7 @@ The coordinate origin `(0.0, 0.0)` resides at the **top-left corner** of the can
 ### Content Size vs. Viewport Size
 
 - **Content Size (`logical_width`, `logical_height`):** Declares the logical design boundary of the scene passed to [`CanvasScene::new`](../../crates/native-gui-core/src/widgets.rs).
-- **Viewport Size:** The actual on-screen dimension allocated to the `WidgetKind::Canvas` control by Taffy layout or [`Ui::set_size`](../../crates/native-gui-core/src/ui.rs).
+- **Viewport Size:** The actual on-screen dimension allocated to the `WidgetKind::Canvas` control by Native GUI's owned pure-Rust layout engine ([`native-gui-core/src/layout`](../../crates/native-gui-core/src/layout/mod.rs)) or [`Ui::set_size`](../../crates/native-gui-core/src/ui.rs).
 - **Clipping Behavior:** The native backends automatically clip primitive rendering to the widget's viewport bounds. Content outside the viewport is culled. Automatic scaling/zooming is not performed implicitly; applications apply zoom or pan transformations explicitly.
 
 ### Input Coordinate Mapping

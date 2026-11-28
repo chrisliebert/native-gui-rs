@@ -148,10 +148,21 @@ generally feature-complete; unsupported capabilities remain explicit.
 - **B-632 (DONE)**: Modernized `crates/native-gui-cocoa/src/lib.rs` to modern `objc2` (0.6.4),
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
-- **Screenshot lane**: Eliminated the unisolated whole-desktop captures. The current
-  gallery has 71 of 73 Cocoa screenshot examples captured after B-976; the two Vulkan examples are
-  explicitly unsupported. CoreGraphics window
+- **Screenshot lane**: Eliminated the unisolated whole-desktop captures. `docs/screenshots/manifest.json`
+  currently records **75 of 76** Cocoa screenshot examples captured (the 74 examples in
+  `scripts/capture_macos_screenshots.sh --category all` plus `gui_multi_select_dropdown` via
+  `--example gui_multi_select_dropdown`); `gui_widget_vulkan_canvas` is the sole explicitly
+  unsupported entry on macOS (`UnsupportedCapability("vulkan_surface")`). CoreGraphics window
   discovery and bounds validation provide window-scoped Retina captures.
+- **System tray (`NSStatusItem`/`NSMenu`) & `tray_live_smoke` (CAP-006)**: Implemented with `NSStatusItem` /
+  `NSStatusBar` menu reuse (`MenuId` attached as `NSMenu` dispatches `UiEvent::MenuItemSelected`; an item
+  with a menu pops that menu per AppKit semantics, while an item without a menu triggers its button action
+  to dispatch `UiEvent::Clicked` with `WidgetId(tray_id.get())`), tooltip/visibility mapping,
+  `removeStatusItem:` teardown, and transactional icon creation/replacement/restore (`create_tray_icon_with_icon`
+  and `set_tray_icon_icon` decoding encoded image containers or square straight-alpha RGBA rasters, with
+  `None` restoring the platform default image). Live AppKit behavior is verified by `cocoa_system_tray_contract`
+  (`crates/native-gui/tests/cocoa_contracts.rs`), bitmap pixel-readback unit tests (`crates/native-gui-cocoa/src/lib.rs`),
+  and the main-thread `tray_live_smoke` example (`crates/native-gui-cocoa/examples/tray_live_smoke.rs`).
 - **Native runtime verification (B-645 DONE)**: Full test suite passing on macOS Apple
   Silicon; live AppKit window execution, event loops, and control interactions were
   verified across core and collection widgets. Consult MATRIX-007 for the current
@@ -423,8 +434,8 @@ For grid formatting/editing without optional modules, run
 The grid cell contract reads AppKit's single-line, wrapping and tail-ellipsis
 properties after each column rebuild (B-1052); payload text is not rewritten.
 
-`shared_layout_smoke` compares every native frame with its shared Taffy frame
-across resize cycles. Computed geometry owns those nodes; Cocoa's native flow
+`shared_layout_smoke` compares every native frame with its shared owned-layout frame
+(`crates/native-gui-core/src/layout`) across resize cycles. Computed geometry owns those nodes; Cocoa's native flow
 and split-divider positioning must not overwrite it. Imperative trees that
 never opt into a shared layout pass retain their native flow behavior (B-1035).
 

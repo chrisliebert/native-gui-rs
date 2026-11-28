@@ -26,7 +26,7 @@ Adding an official WebAssembly backend (`native-gui-web`) provides three transfo
 
 ### 2.1 In Scope
 - Compilation to standard `wasm32-unknown-unknown` via `wasm-bindgen` and `web-sys`.
-- Mapping of all 33 `WidgetKind` variants to semantic HTML5 elements or standard Web Component composites.
+- Mapping of all 34 `WidgetKind` variants to semantic HTML5 elements or standard Web Component composites.
 - Integration with Native GUI’s owned zero-dependency layout engine (`TextMeasure` via DOM/Canvas text measurement and pixel/flex application).
 - Non-blocking browser event loop pump driven by `requestAnimationFrame` and DOM `EventTarget` listeners.
 - Event-driven modal dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`) conforming to `UiEvent::SelectionChanged` and `UiEvent::ColorSelected`.
@@ -124,6 +124,7 @@ Every widget in Native GUI maps to a standard HTML element maintaining full acce
 | `TextArea` | `<textarea>` | Multiline text editor | Word wrap, scrolling, `TextChanged` |
 | `ProgressBar` | `<progress value="..." max="...">` | Browser native progress indicator | Indeterminate / determinate progress |
 | `ComboBox` | `<select>` + `<option>` | Native dropdown menu picker | `SelectionChanged` |
+| `MultiSelect` | `<select class="ng-multi-select" size="8" multiple>` | Scrollable multi-option list | Multi-item selection, `MultiSelectionChanged` |
 | `DataGrid` | `<table>` with virtualized tbody | Column headers, row click, selection cells | Tabular data display and cell editing |
 | `Canvas` | `<canvas>` | Hardware-accelerated 2D context | 2D path rendering, line/rect/arc/text |
 | `VulkanCanvas` / `MetalCanvas` | `<canvas>` (WebGPU / WebGL2) | Canvas context export or typed refusal | High-performance 3D/shader surface |

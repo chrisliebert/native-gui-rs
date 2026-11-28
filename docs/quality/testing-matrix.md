@@ -65,16 +65,18 @@ B-757 through B-767 and B-822; this is not complete native E2E parity.
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
-| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `crates/native-gui/tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 71/73 window-scoped screenshot examples captured as of 2026-10-07, B-976; two Vulkan cells explicitly unsupported; main-thread grid/menu/tray/toolbar smoke examples under `crates/native-gui-cocoa/examples/`) |
+| MATRIX-007 | macos-latest | Cocoa (`objc2 0.6.4+`) | `cocoa-backend` | L0–L2 (CI); L0–L3 (macOS host) | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend`; host: `cargo test -p native-gui-cocoa --all-features --lib`, `cargo test -p native-gui --features cocoa-backend,e2e --test cocoa_contracts`, `cargo run -p native-gui-cocoa --example <smoke>`, `bash scripts/capture_macos_screenshots.sh` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (CI runs L0–L2; Apple Silicon macOS host runtime-verified across `native-gui-cocoa` unit/feature slices, `cocoa_contracts`, and 5 main-thread smoke binaries under `crates/native-gui-cocoa/examples/`; window-scoped Retina captures at 75/76 gallery examples — 98.7%, `gui_widget_vulkan_canvas` explicitly unsupported, `gui_widget_metal_canvas` captured — plus action showcase captures; parity & showcase recapture open under `B-1735`–`B-1738`) |
 
 ![Configured CI levels: Linux GTK4 X11 L0–L4, Win32 L0–L3, and the three Mock cells plus Cocoa L0–L2.](../visualizations/ci-test-levels.svg)
-*Figure 1: Test-level configuration from the matrix table, snapshot 2026-10-07. A plus means configured in that cell; a dash means not configured there, not unsupported or failed.*
+*Figure 1: Configured CI job levels from the matrix table (CI snapshot; host-run Cocoa L3 smoke/contracts and window-scoped captures are recorded in the MATRIX-007 Status column). A plus means configured in that CI cell; a dash means not configured in CI, not unsupported or failed.*
 
-The heatmap summarizes the **Test Level** column, not all evidence in the
-**Status** column. Manual Cocoa runtime checks and captured screenshots remain
-valid separate evidence, but do not add an automated L3/L4 stage to MATRIX-007.
+The heatmap summarizes the configured **CI job levels**, not all host-run evidence in the
+**Status** column. Host-run Cocoa runtime contracts, standalone smoke executables,
+and window-scoped Retina captures (`75/76` gallery examples) are valid Apple Silicon
+native evidence tracked in MATRIX-007, while the GitHub Actions `cocoa-macos` cell
+stays L0–L2 headless (and `.github/workflows/ci.yml:4-8` `push`/`pull_request` triggers remain gated under `B-1734`).
 MATRIX-003 (Wayland) is omitted because it is out of scope. Keep the table as
-the source of truth; update this static snapshot when configured levels change.
+the source of truth; update this snapshot when configured CI levels change.
 
 ### Label alignment and wrapping
 
@@ -157,9 +159,7 @@ GTK tests require **process isolation**, not merely `cargo test
 thread per test process. Nextest provides that isolation; `-j 1` also keeps
 display-sensitive native interactions serialized.
 
-Windows/macOS runtime cells require their native hosts. Installed Rust
-cross-targets can check libraries, examples and tests on Linux; compilation
-does not establish native event, rendering or screenshot evidence.
+Windows, Linux GTK4, and macOS Cocoa runtime/capture cells require their respective native hosts (`windows-latest` / Windows for Win32, `ubuntu-latest` / Linux Xvfb for GTK4, Apple Silicon macOS for Cocoa), and live Web browser captures require headless Firefox + WebDriver BiDi (`scripts/capture_web_screenshots.sh`). Installed Rust cross-targets can check libraries, examples, and tests off-host (`compile-only`), which never establishes native event, rendering, or screenshot evidence on an off-host machine.
 
 ### Stale example processes (LNK1104 class)
 
@@ -222,11 +222,13 @@ standard lane cells and refresh like any other app:
 ```bash
 # Windows (native; the script builds with the backend feature itself)
 powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor
+# macOS (native Apple Silicon / Cocoa; window-scoped CGID capture)
+bash scripts/capture_macos_screenshots.sh --example gui_wysiwyg_editor
 # Linux (Xvfb; on the project's WSL lane export CARGO_TARGET_DIR=/root/native-gui-target first)
 bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor
 ```
 
-macOS stays Mac-gated until the capture lane lands (B-441/B-448 family).
+macOS requires a real macOS host (`scripts/capture_macos_screenshots.sh`); the window-scoped capture lane is live (`75/76` gallery examples captured, including `docs/screenshots/macos/apps/gui_wysiwyg_editor.png`), while off-Mac hosts remain compile-only.
 
 The preview window (`View > Run Preview` opens a second native window rendered
 from the same design) has no capture hook yet. A scripted run can open and
@@ -246,9 +248,7 @@ Viewer checks before signing a release (apply to both captures):
 - the frame matches the current example (workspace shell, tab count, status line `n node(s)`) rather than a pre-release state (stale-screenshot item B-254);
 - finish with `bash scripts/verify_screenshot_manifest.sh` and `python scripts/update_screenshot_gallery.py --verify`.
 
-Current evidence: editor cells re-captured 2026-09-25 (L6, B-302) on the
-Windows and Linux lanes; the preview half is captured per release until
-B-577 lands.
+Current evidence: editor cells are captured across Windows, macOS (`docs/screenshots/macos/apps/gui_wysiwyg_editor.png`), and Linux; the separate `gui_wysiwyg_editor_preview.png` evidence pairs exist on Windows and Linux until B-577 extends preview hooks.
 
 The controls-lab pair covers catalog filtering (search + category), row selection,
 preview state changes (text/value/enabled/visible), event-log formatting, and

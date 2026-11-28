@@ -195,14 +195,15 @@ The following table reflects measured Linux x86-64 binary sizes for a probe appl
 
 ### Code Size Distribution (`.text` section)
 
-In a typical `release-small` build (~644 KiB `.text`):
+Because `native-gui` links host GUI frameworks (`libgtk-4.so`, `user32.dll`/`gdi32.dll`, `AppKit.framework`) dynamically and runs layout via its zero-dependency pure-Rust layout engine inside `crates/native-gui-core/src/layout`, a stripped `release-small` binary contains only:
 
-| Component | Share | Description |
-|---|---|---|
-| **Rust Standard Library (`std`)** | ~43% | Core allocations, collections, I/O, formatting |
-| **Taffy Layout Engine** | ~30% | Flexbox calculation and layout tree |
-| **`native-gui` Crate & Backend FFI** | ~19% | Widget model, `Ui` management, OS signal bridges |
-| **Other / Runtime** | ~8% | C runtime glue and entrypoints |
+| Component | Role |
+|---|---|
+| **Rust Standard Library (`std`)** | Core allocations, collections, I/O, formatting |
+| **Owned Layout Engine (`native-gui-core/src/layout`) & `native-gui` Core / FFI** | Flexbox/grid layout solver, widget model, `Ui` management, and OS signal bridges |
+| **Other / Runtime** | C runtime glue and entrypoints |
+
+Exact section percentages vary by enabled backend, `widgets-*` feature slice, and optimization profile. See [Lean Integration Release Plan](../roadmaps/lean-integration-release-plan.md) for historical pre-cutover `cargo bloat` probes (prior to removing the legacy layout dependency in `B-1100`/`B-1119`) and isolated `B-1022` module-slicing measurements.
 
 ### Why Native Controls are Smaller
 
