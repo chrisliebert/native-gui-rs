@@ -142,6 +142,7 @@ fn run_contract_suite() {
     cocoa_metal_canvas_contract(&mut ui);
     cocoa_metal_canvas_spin_controls_contract(&mut ui);
     cocoa_combo_box_dynamic_items_contract(&mut ui);
+    cocoa_application_menu_contract(&mut ui);
     #[cfg(all(feature = "widgets-data", feature = "widgets-choice"))]
     cocoa_programmatic_list_selection_is_silent_contract(&mut ui);
     cocoa_multi_select_contract(&mut ui);
@@ -2766,6 +2767,56 @@ fn cocoa_programmatic_list_selection_is_silent_contract(ui: &mut Ui<MacosBackend
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa programmatic list selection emits no user event");
+}
+
+/// The attached menu bar gets the standard macOS application menu first, so
+/// the app's own first menu keeps its title (File) instead of becoming the
+/// app-name menu. Shortcuts the app already uses stay with the app.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_application_menu_contract(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("Application Menu Contract"))
+        .expect("create window");
+    let menu = ui.create_menu().expect("menu bar");
+    let file = ui.add_submenu(menu, "File").expect("file");
+    ui.add_menu_item(file, "New").expect("new");
+    ui.add_menu_item_with_shortcut(file, "Exit", Some("Ctrl+Q"))
+        .expect("exit");
+    let edit = ui.add_submenu(menu, "Edit").expect("edit");
+    ui.add_menu_item_with_shortcut(edit, "Replace", Some("Ctrl+H"))
+        .expect("replace");
+    ui.attach_menu_to_window(window, menu).expect("attach menu");
+    // Attaching twice must not add a second application menu.
+    ui.attach_menu_to_window(window, menu)
+        .expect("re-attach menu");
+
+    let bar = ui.backend().native_main_menu();
+    let titles: Vec<&str> = bar.iter().map(|(title, _)| title.as_str()).collect();
+    assert_eq!(
+        titles.len(),
+        3,
+        "application menu + File + Edit, got {titles:?}"
+    );
+    assert_eq!(&titles[1..], &["File", "Edit"]);
+    let app_entries = &bar[0].1;
+    let entry = |prefix: &str| {
+        app_entries
+            .iter()
+            .find(|(title, _)| title.starts_with(prefix))
+            .unwrap_or_else(|| panic!("{prefix} entry missing from {app_entries:?}"))
+    };
+    assert_eq!(entry("About").1, "");
+    assert_eq!(entry("Hide Others").1, "h", "Option-Command-H stays free");
+    assert_eq!(
+        entry("Hide ").1,
+        "",
+        "Command-H belongs to the app's Replace"
+    );
+    assert_eq!(entry("Quit").1, "", "Command-Q belongs to the app's Exit");
+    assert_eq!(bar[1].1[0], ("New".to_owned(), String::new()));
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa application menu leads the menu bar");
 }
 
 /// B-1437: MultiSelect NSTableView must have allowsMultipleSelection: true from inception.

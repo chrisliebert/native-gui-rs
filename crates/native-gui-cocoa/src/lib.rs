@@ -2523,6 +2523,107 @@ unsafe fn new_native_menu_item(
     }
 }
 
+/// Collects every `(key, modifiers)` key equivalent in `menu` and its
+/// submenus.
+unsafe fn collect_key_equivalents(menu: id, used: &mut HashSet<(String, u64)>) {
+    // SAFETY: Callers keep AppKit on the main thread; `menu` and its items are live.
+    unsafe {
+        let count: i64 = msg_send![menu, numberOfItems];
+        for index in 0..count {
+            let item: id = msg_send![menu, itemAtIndex: index];
+            if item == nil {
+                continue;
+            }
+            let key: id = msg_send![item, keyEquivalent];
+            let key = nsstring_to_string(key).to_lowercase();
+            if !key.is_empty() {
+                let mask: NSEventModifierFlags = msg_send![item, keyEquivalentModifierMask];
+                used.insert((key, mask.bits() as u64));
+            }
+            let submenu: id = msg_send![item, submenu];
+            if submenu != nil {
+                collect_key_equivalents(submenu, used);
+            }
+        }
+    }
+}
+
+/// Builds the standard macOS application menu (About, Hide, Hide Others,
+/// Show All, Quit) as a menu-bar item. A shortcut the app's own menus already
+/// use (for example Ctrl+H for Replace or Ctrl+Q for its Exit item) is left
+/// to the app. Quit sends `performClose:` down the responder chain, so the
+/// front window closes through the app's own close path (close guards and
+/// unsaved-changes prompts still apply) instead of terminating the process.
+/// Returns a +1 retained item.
+unsafe fn application_menu_item(menu_bar: id) -> id {
+    // SAFETY: Callers keep AppKit on the main thread; every object created here
+    // is either released below or handed to the caller with a +1 retain.
+    unsafe {
+        let mut used = HashSet::new();
+        collect_key_equivalents(menu_bar, &mut used);
+        let process: id = msg_send![class!(NSProcessInfo), processInfo];
+        let name: id = msg_send![process, processName];
+        let app_name = nsstring_to_string(name);
+
+        let bar_item: id = msg_send![class!(NSMenuItem), new];
+        let app_title = make_nsstring(&app_name);
+        let app_menu: id = msg_send![class!(NSMenu), alloc];
+        let app_menu: id = msg_send![app_menu, initWithTitle: app_title];
+        release_object(app_title);
+
+        let command = NSEventModifierFlags::Command;
+        let command_option = NSEventModifierFlags::Command | NSEventModifierFlags::Option;
+        let entries: [(String, Sel, &str, NSEventModifierFlags); 5] = [
+            (
+                format!("About {app_name}"),
+                sel!(orderFrontStandardAboutPanel:),
+                "",
+                NSEventModifierFlags::empty(),
+            ),
+            (format!("Hide {app_name}"), sel!(hide:), "h", command),
+            (
+                "Hide Others".to_owned(),
+                sel!(hideOtherApplications:),
+                "h",
+                command_option,
+            ),
+            (
+                "Show All".to_owned(),
+                sel!(unhideAllApplications:),
+                "",
+                NSEventModifierFlags::empty(),
+            ),
+            (
+                format!("Quit {app_name}"),
+                sel!(performClose:),
+                "q",
+                command,
+            ),
+        ];
+        for (index, (title, action, key, modifiers)) in entries.into_iter().enumerate() {
+            if index == 1 || index == 4 {
+                let separator: id = msg_send![class!(NSMenuItem), separatorItem];
+                let _: () = msg_send![app_menu, addItem: separator];
+            }
+            let taken =
+                !key.is_empty() && used.contains(&(key.to_owned(), modifiers.bits() as u64));
+            let title = make_nsstring(&title);
+            let key = make_nsstring(if taken { "" } else { key });
+            let item: id = msg_send![class!(NSMenuItem), alloc];
+            let item: id =
+                msg_send![item, initWithTitle: title, action: action, keyEquivalent: key];
+            release_object(title);
+            release_object(key);
+            let _: () = msg_send![item, setKeyEquivalentModifierMask: modifiers];
+            let _: () = msg_send![app_menu, addItem: item];
+            release_object(item);
+        }
+        let _: () = msg_send![bar_item, setSubmenu: app_menu];
+        release_object(app_menu);
+        bar_item
+    }
+}
+
 fn remove_submenu_tree(backend: &mut MacosBackend, menu_id: MenuId) {
     let children: Vec<(MenuId, id)> = backend
         .submenu_parents
@@ -7868,6 +7969,10 @@ pub struct MacosBackend {
     menu_item_targets: HashMap<(MenuId, MenuItemId), id>,
     /// Parent menu, slot id, and native slot item for each submenu.
     submenu_parents: HashMap<MenuId, (MenuId, MenuItemId, id)>,
+    /// Menu bars that received the standard macOS application menu as their
+    /// first item (see `attach_menu_to_window`); their item indices are
+    /// offset by one for `insert_menu_item`.
+    app_menu_bars: HashSet<MenuId>,
     /// Resolved theme applied by `set_theme` (CAP-004b).
     theme: Option<Theme>,
     /// Per-widget overrides re-applied after theme application so switching
@@ -8129,6 +8234,45 @@ impl MacosBackend {
             let rows: i64 = msg_send![table, numberOfRows];
             Some(rows.max(0) as usize)
         }
+    }
+
+    /// Readback of the application's main menu bar: per top-level item, its
+    /// title and each entry's `(title, key equivalent)`.
+    #[doc(hidden)]
+    pub fn native_main_menu(&self) -> Vec<(String, Vec<(String, String)>)> {
+        let mut bar = Vec::new();
+        // SAFETY: AppKit stays on the main thread; the main menu and its items are live for the readback.
+        unsafe {
+            let main: id = msg_send![self.app, mainMenu];
+            if main == nil {
+                return bar;
+            }
+            let count: i64 = msg_send![main, numberOfItems];
+            for index in 0..count {
+                let item: id = msg_send![main, itemAtIndex: index];
+                let submenu: id = msg_send![item, submenu];
+                if submenu == nil {
+                    continue;
+                }
+                // The bar item carries the menu's title; AppKit shows the
+                // application menu under the app name whatever its title.
+                let title: id = msg_send![item, title];
+                let mut entries = Vec::new();
+                let entry_count: i64 = msg_send![submenu, numberOfItems];
+                for entry_index in 0..entry_count {
+                    let entry: id = msg_send![submenu, itemAtIndex: entry_index];
+                    let separator: BOOL = msg_send![entry, isSeparatorItem];
+                    if separator == YES {
+                        continue;
+                    }
+                    let entry_title: id = msg_send![entry, title];
+                    let key: id = msg_send![entry, keyEquivalent];
+                    entries.push((nsstring_to_string(entry_title), nsstring_to_string(key)));
+                }
+                bar.push((nsstring_to_string(title), entries));
+            }
+        }
+        bar
     }
 
     /// Readback of whether a collection widget's NSTableView allows multiple selection (B-1437).
@@ -8667,6 +8811,7 @@ impl MacosBackend {
                 menu_items: HashMap::new(),
                 menu_item_targets: HashMap::new(),
                 submenu_parents: HashMap::new(),
+                app_menu_bars: HashSet::new(),
                 theme: None,
                 theme_overrides: HashMap::new(),
                 appearance_observer: Some(observer),
@@ -12819,6 +12964,8 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; the new item's menu and action target remain owned by this backend.
         let (item, target) = unsafe { new_native_menu_item(menu_id, item_id, text, shortcut)? };
         // SAFETY: AppKit stays on the main thread; the menu/item are live and `insertItem:atIndex:` retains the item.
+        // The application menu occupies slot 0 of an attached menu bar.
+        let index = index + usize::from(self.app_menu_bars.contains(&menu_id));
         unsafe {
             let count: usize = msg_send![menu, numberOfItems];
             let index = index.min(count);
@@ -12907,7 +13054,16 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             // macOS has a single application menu bar; the attached menu
-            // becomes it (per-window menu bars do not exist).
+            // becomes it (per-window menu bars do not exist). AppKit turns
+            // the bar's first item into the application menu, titled with
+            // the app name, so without a dedicated first item the app's own
+            // first menu (usually File) lost its title and the standard
+            // About / Hide / Quit commands were missing.
+            if self.app_menu_bars.insert(menu_id) {
+                let app_item = application_menu_item(menu);
+                let _: () = msg_send![menu, insertItem: app_item, atIndex: 0_i64];
+                release_object(app_item);
+            }
             let _: () = msg_send![self.app, setMainMenu: menu];
         }
         Ok(())
