@@ -26,7 +26,7 @@ Initial grid view of scanned photo library with thumbnail previews and ratings.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/browse-gallery.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/browse-gallery.png" width="480" alt="Photo Gallery Action Tour: Browse Photo Gallery (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/browse-gallery.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/browse-gallery.png" width="480" alt="Photo Gallery Action Tour: Browse Photo Gallery (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/browse-gallery.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/browse-gallery.png" width="480" alt="Photo Gallery Action Tour: Browse Photo Gallery (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="search-photos"></a>
 
@@ -38,7 +38,7 @@ Type search query 'alps' to filter the collection to matching alpine shots.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/search-photos.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/search-photos.png" width="480" alt="Photo Gallery Action Tour: Search by Name (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/search-photos.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/search-photos.png" width="480" alt="Photo Gallery Action Tour: Search by Name (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/search-photos.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/search-photos.png" width="480" alt="Photo Gallery Action Tour: Search by Name (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-favorites"></a>
 
@@ -50,7 +50,7 @@ Filter photo grid to show only favorited items.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/filter-favorites.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/filter-favorites.png" width="480" alt="Photo Gallery Action Tour: Filter Favorites (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/filter-favorites.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/filter-favorites.png" width="480" alt="Photo Gallery Action Tour: Filter Favorites (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/filter-favorites.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/filter-favorites.png" width="480" alt="Photo Gallery Action Tour: Filter Favorites (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="sort-by-rating"></a>
 
@@ -62,7 +62,7 @@ Sort photos in descending order of 5-star user rating.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/sort-by-rating.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/sort-by-rating.png" width="480" alt="Photo Gallery Action Tour: Sort by Rating (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/sort-by-rating.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/sort-by-rating.png" width="480" alt="Photo Gallery Action Tour: Sort by Rating (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/sort-by-rating.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/sort-by-rating.png" width="480" alt="Photo Gallery Action Tour: Sort by Rating (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="select-photo"></a>
 
@@ -74,7 +74,7 @@ Select the first photo tile to display image metadata in the inspector pane.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/select-photo.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/select-photo.png" width="480" alt="Photo Gallery Action Tour: Select Photo for Inspection (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/select-photo.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/select-photo.png" width="480" alt="Photo Gallery Action Tour: Select Photo for Inspection (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/select-photo.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/select-photo.png" width="480" alt="Photo Gallery Action Tour: Select Photo for Inspection (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="slideshow-mode"></a>
 
@@ -86,7 +86,7 @@ Enter full-window presentation slideshow mode with timed interval transitions.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/slideshow-mode.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/slideshow-mode.png" width="480" alt="Photo Gallery Action Tour: Start Slideshow (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/slideshow-mode.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/slideshow-mode.png" width="480" alt="Photo Gallery Action Tour: Start Slideshow (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/slideshow-mode.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/slideshow-mode.png" width="480" alt="Photo Gallery Action Tour: Start Slideshow (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="toggle-favorite"></a>
 
@@ -98,4 +98,4 @@ Marks the selected photo as a favorite in the gallery.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_photo_gallery/toggle-favorite.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/toggle-favorite.png" width="480" alt="Photo Gallery Action Tour: Toggle photo favorite (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_photo_gallery/toggle-favorite.png"><img src="../screenshots/windows/showcase/gui_photo_gallery/toggle-favorite.png" width="480" alt="Photo Gallery Action Tour: Toggle photo favorite (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_photo_gallery/toggle-favorite.png"><img src="../screenshots/macos/showcase/gui_photo_gallery/toggle-favorite.png" width="480" alt="Photo Gallery Action Tour: Toggle photo favorite (macOS)"></a> | *Pending capture (GTK4)* |

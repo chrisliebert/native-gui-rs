@@ -25,7 +25,7 @@ Markdown Editor opened with rich formatted markdown text, showing word count and
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_markdown_editor/overview.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/overview.png" width="480" alt="Markdown Editor: Markdown document overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_markdown_editor/overview.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/overview.png" width="480" alt="Markdown Editor: Markdown document overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_markdown_editor/overview.png"><img src="../screenshots/macos/showcase/gui_markdown_editor/overview.png" width="480" alt="Markdown Editor: Markdown document overview (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="toggle-theme"></a>
 
@@ -37,7 +37,7 @@ Toggles between Light and Dark themes, updating rich text runs with theme stylin
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_markdown_editor/toggle-theme.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/toggle-theme.png" width="480" alt="Markdown Editor: Toggle theme (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_markdown_editor/toggle-theme.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/toggle-theme.png" width="480" alt="Markdown Editor: Toggle theme (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_markdown_editor/toggle-theme.png"><img src="../screenshots/macos/showcase/gui_markdown_editor/toggle-theme.png" width="480" alt="Markdown Editor: Toggle theme (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="insert-table"></a>
 
@@ -49,7 +49,7 @@ Inserts a 3x3 markdown table template, recomputing text spans and word count.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_markdown_editor/insert-table.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/insert-table.png" width="480" alt="Markdown Editor: Insert table (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_markdown_editor/insert-table.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/insert-table.png" width="480" alt="Markdown Editor: Insert table (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_markdown_editor/insert-table.png"><img src="../screenshots/macos/showcase/gui_markdown_editor/insert-table.png" width="480" alt="Markdown Editor: Insert table (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="insert-rule"></a>
 
@@ -61,7 +61,7 @@ Appends a horizontal divider rule to the document.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_markdown_editor/insert-rule.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/insert-rule.png" width="480" alt="Markdown Editor: Insert horizontal rule (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_markdown_editor/insert-rule.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/insert-rule.png" width="480" alt="Markdown Editor: Insert horizontal rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_markdown_editor/insert-rule.png"><img src="../screenshots/macos/showcase/gui_markdown_editor/insert-rule.png" width="480" alt="Markdown Editor: Insert horizontal rule (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="word-wrap"></a>
 
@@ -73,7 +73,7 @@ Toggles word wrapping in the editor view.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_markdown_editor/word-wrap.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/word-wrap.png" width="480" alt="Markdown Editor: Toggle word wrap (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_markdown_editor/word-wrap.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/word-wrap.png" width="480" alt="Markdown Editor: Toggle word wrap (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_markdown_editor/word-wrap.png"><img src="../screenshots/macos/showcase/gui_markdown_editor/word-wrap.png" width="480" alt="Markdown Editor: Toggle word wrap (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="about"></a>
 
@@ -85,4 +85,4 @@ Shows product version and summary in the status bar.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_markdown_editor/about.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/about.png" width="480" alt="Markdown Editor: About dialog (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_markdown_editor/about.png"><img src="../screenshots/windows/showcase/gui_markdown_editor/about.png" width="480" alt="Markdown Editor: About dialog (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_markdown_editor/about.png"><img src="../screenshots/macos/showcase/gui_markdown_editor/about.png" width="480" alt="Markdown Editor: About dialog (macOS)"></a> | *Pending capture (GTK4)* |

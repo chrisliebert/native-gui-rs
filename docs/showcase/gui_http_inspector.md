@@ -37,7 +37,7 @@ Configured API request bar, status 200 OK, latency breakdown, and formatted resp
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/overview.png"><img src="../screenshots/windows/showcase/gui_http_inspector/overview.png" width="480" alt="HTTP Inspector: Inspector overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/overview.png"><img src="../screenshots/windows/showcase/gui_http_inspector/overview.png" width="480" alt="HTTP Inspector: Inspector overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/overview.png"><img src="../screenshots/macos/showcase/gui_http_inspector/overview.png" width="480" alt="HTTP Inspector: Inspector overview (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="tab-headers"></a>
 
@@ -49,7 +49,7 @@ Shows configured HTTP request headers with name/value inputs.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-headers.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-headers.png" width="480" alt="HTTP Inspector: Request headers editor (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-headers.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-headers.png" width="480" alt="HTTP Inspector: Request headers editor (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/tab-headers.png"><img src="../screenshots/macos/showcase/gui_http_inspector/tab-headers.png" width="480" alt="HTTP Inspector: Request headers editor (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="tab-body"></a>
 
@@ -61,7 +61,7 @@ Editor for raw request payload and JSON bodies.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-body.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-body.png" width="480" alt="HTTP Inspector: Request body payload (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-body.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-body.png" width="480" alt="HTTP Inspector: Request body payload (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/tab-body.png"><img src="../screenshots/macos/showcase/gui_http_inspector/tab-body.png" width="480" alt="HTTP Inspector: Request body payload (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="tab-collections"></a>
 
@@ -73,7 +73,7 @@ Lists stored endpoint templates in the Acme Cloud collection.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-collections.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-collections.png" width="480" alt="HTTP Inspector: Saved request collections (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-collections.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-collections.png" width="480" alt="HTTP Inspector: Saved request collections (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/tab-collections.png"><img src="../screenshots/macos/showcase/gui_http_inspector/tab-collections.png" width="480" alt="HTTP Inspector: Saved request collections (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="select-collection"></a>
 
@@ -85,7 +85,7 @@ Highlights the POST /deployments request in the saved list.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/select-collection.png"><img src="../screenshots/windows/showcase/gui_http_inspector/select-collection.png" width="480" alt="HTTP Inspector: Select saved endpoint (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/select-collection.png"><img src="../screenshots/windows/showcase/gui_http_inspector/select-collection.png" width="480" alt="HTTP Inspector: Select saved endpoint (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/select-collection.png"><img src="../screenshots/macos/showcase/gui_http_inspector/select-collection.png" width="480" alt="HTTP Inspector: Select saved endpoint (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="load-request"></a>
 
@@ -97,7 +97,7 @@ Applies the saved endpoint to the active URL and method inputs.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/load-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/load-request.png" width="480" alt="HTTP Inspector: Load selected request (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/load-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/load-request.png" width="480" alt="HTTP Inspector: Load selected request (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/load-request.png"><img src="../screenshots/macos/showcase/gui_http_inspector/load-request.png" width="480" alt="HTTP Inspector: Load selected request (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="tab-resp-raw"></a>
 
@@ -109,7 +109,7 @@ Unformatted raw response body payload view.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-resp-raw.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-resp-raw.png" width="480" alt="HTTP Inspector: Raw response body (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-resp-raw.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-resp-raw.png" width="480" alt="HTTP Inspector: Raw response body (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/tab-resp-raw.png"><img src="../screenshots/macos/showcase/gui_http_inspector/tab-resp-raw.png" width="480" alt="HTTP Inspector: Raw response body (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="tab-resp-headers"></a>
 
@@ -121,7 +121,7 @@ Server response headers table with content types and cache directives.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-resp-headers.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-resp-headers.png" width="480" alt="HTTP Inspector: Response headers view (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-resp-headers.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-resp-headers.png" width="480" alt="HTTP Inspector: Response headers view (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/tab-resp-headers.png"><img src="../screenshots/macos/showcase/gui_http_inspector/tab-resp-headers.png" width="480" alt="HTTP Inspector: Response headers view (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="tab-resp-timeline"></a>
 
@@ -133,7 +133,7 @@ DNS, TCP, TLS handshake, and content transfer latency metrics.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-resp-timeline.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-resp-timeline.png" width="480" alt="HTTP Inspector: Network timeline metrics (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/tab-resp-timeline.png"><img src="../screenshots/windows/showcase/gui_http_inspector/tab-resp-timeline.png" width="480" alt="HTTP Inspector: Network timeline metrics (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/tab-resp-timeline.png"><img src="../screenshots/macos/showcase/gui_http_inspector/tab-resp-timeline.png" width="480" alt="HTTP Inspector: Network timeline metrics (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="add-header"></a>
 
@@ -145,7 +145,7 @@ Adds a custom X-Trace-Id header to the request.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/add-header.png"><img src="../screenshots/windows/showcase/gui_http_inspector/add-header.png" width="480" alt="HTTP Inspector: Add custom request header (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/add-header.png"><img src="../screenshots/windows/showcase/gui_http_inspector/add-header.png" width="480" alt="HTTP Inspector: Add custom request header (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/add-header.png"><img src="../screenshots/macos/showcase/gui_http_inspector/add-header.png" width="480" alt="HTTP Inspector: Add custom request header (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="clear-headers"></a>
 
@@ -157,7 +157,7 @@ Empties the current request's header list.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/clear-headers.png"><img src="../screenshots/windows/showcase/gui_http_inspector/clear-headers.png" width="480" alt="HTTP Inspector: Clear all request headers (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/clear-headers.png"><img src="../screenshots/windows/showcase/gui_http_inspector/clear-headers.png" width="480" alt="HTTP Inspector: Clear all request headers (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/clear-headers.png"><img src="../screenshots/macos/showcase/gui_http_inspector/clear-headers.png" width="480" alt="HTTP Inspector: Clear all request headers (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="save-request"></a>
 
@@ -169,7 +169,7 @@ Appends the active request into the collection.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/save-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/save-request.png" width="480" alt="HTTP Inspector: Save request to collection (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/save-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/save-request.png" width="480" alt="HTTP Inspector: Save request to collection (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/save-request.png"><img src="../screenshots/macos/showcase/gui_http_inspector/save-request.png" width="480" alt="HTTP Inspector: Save request to collection (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="export-collection"></a>
 
@@ -181,7 +181,7 @@ Exports the request collection schema to disk.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/export-collection.png"><img src="../screenshots/windows/showcase/gui_http_inspector/export-collection.png" width="480" alt="HTTP Inspector: Export collection as JSON (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/export-collection.png"><img src="../screenshots/windows/showcase/gui_http_inspector/export-collection.png" width="480" alt="HTTP Inspector: Export collection as JSON (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/export-collection.png"><img src="../screenshots/macos/showcase/gui_http_inspector/export-collection.png" width="480" alt="HTTP Inspector: Export collection as JSON (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="duplicate-request"></a>
 
@@ -193,7 +193,7 @@ Makes an independent copy of the selected saved request.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/duplicate-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/duplicate-request.png" width="480" alt="HTTP Inspector: Duplicate a saved request (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/duplicate-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/duplicate-request.png" width="480" alt="HTTP Inspector: Duplicate a saved request (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/duplicate-request.png"><img src="../screenshots/macos/showcase/gui_http_inspector/duplicate-request.png" width="480" alt="HTTP Inspector: Duplicate a saved request (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="copy-response"></a>
 
@@ -205,7 +205,7 @@ Copies the raw response payload to the clipboard.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/copy-response.png"><img src="../screenshots/windows/showcase/gui_http_inspector/copy-response.png" width="480" alt="HTTP Inspector: Copy response body (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/copy-response.png"><img src="../screenshots/windows/showcase/gui_http_inspector/copy-response.png" width="480" alt="HTTP Inspector: Copy response body (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/copy-response.png"><img src="../screenshots/macos/showcase/gui_http_inspector/copy-response.png" width="480" alt="HTTP Inspector: Copy response body (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="delete-request"></a>
 
@@ -217,7 +217,7 @@ Removes the selected template from the collection.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/delete-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/delete-request.png" width="480" alt="HTTP Inspector: Delete request from collection (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/delete-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/delete-request.png" width="480" alt="HTTP Inspector: Delete request from collection (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/delete-request.png"><img src="../screenshots/macos/showcase/gui_http_inspector/delete-request.png" width="480" alt="HTTP Inspector: Delete request from collection (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="change-method"></a>
 
@@ -229,7 +229,7 @@ Switches method from GET to POST.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/change-method.png"><img src="../screenshots/windows/showcase/gui_http_inspector/change-method.png" width="480" alt="HTTP Inspector: Change HTTP method (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/change-method.png"><img src="../screenshots/windows/showcase/gui_http_inspector/change-method.png" width="480" alt="HTTP Inspector: Change HTTP method (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/change-method.png"><img src="../screenshots/macos/showcase/gui_http_inspector/change-method.png" width="480" alt="HTTP Inspector: Change HTTP method (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="send-request"></a>
 
@@ -241,4 +241,4 @@ Dispatches the request across the transport layer.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_http_inspector/send-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/send-request.png" width="480" alt="HTTP Inspector: Send request (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_http_inspector/send-request.png"><img src="../screenshots/windows/showcase/gui_http_inspector/send-request.png" width="480" alt="HTTP Inspector: Send request (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_http_inspector/send-request.png"><img src="../screenshots/macos/showcase/gui_http_inspector/send-request.png" width="480" alt="HTTP Inspector: Send request (macOS)"></a> | *Pending capture (GTK4)* |

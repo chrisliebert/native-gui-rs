@@ -32,7 +32,7 @@ Multi-level log entries loaded into the live-tail buffer with status bar summary
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/overview.png"><img src="../screenshots/windows/showcase/gui_log_viewer/overview.png" width="480" alt="Log Viewer: Live tail overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/overview.png"><img src="../screenshots/windows/showcase/gui_log_viewer/overview.png" width="480" alt="Log Viewer: Live tail overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/overview.png"><img src="../screenshots/macos/showcase/gui_log_viewer/overview.png" width="480" alt="Log Viewer: Live tail overview (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="select-entry"></a>
 
@@ -44,7 +44,7 @@ Selecting a database timeout error displays the full multiline stack trace in th
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/select-entry.png"><img src="../screenshots/windows/showcase/gui_log_viewer/select-entry.png" width="480" alt="Log Viewer: Inspect multiline error detail (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/select-entry.png"><img src="../screenshots/windows/showcase/gui_log_viewer/select-entry.png" width="480" alt="Log Viewer: Inspect multiline error detail (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/select-entry.png"><img src="../screenshots/macos/showcase/gui_log_viewer/select-entry.png" width="480" alt="Log Viewer: Inspect multiline error detail (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="copy-details"></a>
 
@@ -56,7 +56,7 @@ Copies the selected entry's multiline content to the system clipboard.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/copy-details.png"><img src="../screenshots/windows/showcase/gui_log_viewer/copy-details.png" width="480" alt="Log Viewer: Copy entry details to clipboard (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/copy-details.png"><img src="../screenshots/windows/showcase/gui_log_viewer/copy-details.png" width="480" alt="Log Viewer: Copy entry details to clipboard (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/copy-details.png"><img src="../screenshots/macos/showcase/gui_log_viewer/copy-details.png" width="480" alt="Log Viewer: Copy entry details to clipboard (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-error"></a>
 
@@ -68,7 +68,7 @@ Limits displayed log entries strictly to Error severity.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-error.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-error.png" width="480" alt="Log Viewer: Filter by Error severity (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-error.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-error.png" width="480" alt="Log Viewer: Filter by Error severity (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/filter-error.png"><img src="../screenshots/macos/showcase/gui_log_viewer/filter-error.png" width="480" alt="Log Viewer: Filter by Error severity (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-warn"></a>
 
@@ -80,7 +80,7 @@ Limits displayed log entries strictly to Warning severity.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-warn.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-warn.png" width="480" alt="Log Viewer: Filter by Warn severity (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-warn.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-warn.png" width="480" alt="Log Viewer: Filter by Warn severity (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/filter-warn.png"><img src="../screenshots/macos/showcase/gui_log_viewer/filter-warn.png" width="480" alt="Log Viewer: Filter by Warn severity (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-info"></a>
 
@@ -92,7 +92,7 @@ Limits displayed log entries strictly to Informational severity.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-info.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-info.png" width="480" alt="Log Viewer: Filter by Info severity (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-info.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-info.png" width="480" alt="Log Viewer: Filter by Info severity (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/filter-info.png"><img src="../screenshots/macos/showcase/gui_log_viewer/filter-info.png" width="480" alt="Log Viewer: Filter by Info severity (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-all"></a>
 
@@ -104,7 +104,7 @@ Clears severity filtering to show all log lines.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-all.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-all.png" width="480" alt="Log Viewer: Reset severity filter (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-all.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-all.png" width="480" alt="Log Viewer: Reset severity filter (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/filter-all.png"><img src="../screenshots/macos/showcase/gui_log_viewer/filter-all.png" width="480" alt="Log Viewer: Reset severity filter (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-text"></a>
 
@@ -116,7 +116,7 @@ Filters logs matching the query substring 'timed out'.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-text.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-text.png" width="480" alt="Log Viewer: Search logs by text (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/filter-text.png"><img src="../screenshots/windows/showcase/gui_log_viewer/filter-text.png" width="480" alt="Log Viewer: Search logs by text (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/filter-text.png"><img src="../screenshots/macos/showcase/gui_log_viewer/filter-text.png" width="480" alt="Log Viewer: Search logs by text (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="pause-stream"></a>
 
@@ -128,7 +128,7 @@ Pauses live stream consumption; toolbar button reflects Resume state.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/pause-stream.png"><img src="../screenshots/windows/showcase/gui_log_viewer/pause-stream.png" width="480" alt="Log Viewer: Pause live tail (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/pause-stream.png"><img src="../screenshots/windows/showcase/gui_log_viewer/pause-stream.png" width="480" alt="Log Viewer: Pause live tail (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/pause-stream.png"><img src="../screenshots/macos/showcase/gui_log_viewer/pause-stream.png" width="480" alt="Log Viewer: Pause live tail (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="nav-start"></a>
 
@@ -140,7 +140,7 @@ Re-windows to the first lines of the open log without loading the whole file.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-start.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-start.png" width="480" alt="Log Viewer: Seek to start of file (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-start.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-start.png" width="480" alt="Log Viewer: Seek to start of file (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/nav-start.png"><img src="../screenshots/macos/showcase/gui_log_viewer/nav-start.png" width="480" alt="Log Viewer: Seek to start of file (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="nav-older"></a>
 
@@ -152,7 +152,7 @@ Moves the loaded window one page toward earlier lines in the file.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-older.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-older.png" width="480" alt="Log Viewer: Page to older lines (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-older.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-older.png" width="480" alt="Log Viewer: Page to older lines (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/nav-older.png"><img src="../screenshots/macos/showcase/gui_log_viewer/nav-older.png" width="480" alt="Log Viewer: Page to older lines (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="nav-newer"></a>
 
@@ -164,7 +164,7 @@ Moves the loaded window one page toward later lines in the file.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-newer.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-newer.png" width="480" alt="Log Viewer: Page to newer lines (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-newer.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-newer.png" width="480" alt="Log Viewer: Page to newer lines (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/nav-newer.png"><img src="../screenshots/macos/showcase/gui_log_viewer/nav-newer.png" width="480" alt="Log Viewer: Page to newer lines (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="nav-tail"></a>
 
@@ -176,4 +176,4 @@ Jumps to the end of the file and resumes following newly appended lines.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-tail.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-tail.png" width="480" alt="Log Viewer: Jump to live tail (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_log_viewer/nav-tail.png"><img src="../screenshots/windows/showcase/gui_log_viewer/nav-tail.png" width="480" alt="Log Viewer: Jump to live tail (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_log_viewer/nav-tail.png"><img src="../screenshots/macos/showcase/gui_log_viewer/nav-tail.png" width="480" alt="Log Viewer: Jump to live tail (macOS)"></a> | *Pending capture (GTK4)* |

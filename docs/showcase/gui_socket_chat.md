@@ -24,7 +24,7 @@ Connected chat session with in-process echo server and populated transcript.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_socket_chat/overview.png"><img src="../screenshots/windows/showcase/gui_socket_chat/overview.png" width="480" alt="Socket Chat: Active socket chat session (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_socket_chat/overview.png"><img src="../screenshots/windows/showcase/gui_socket_chat/overview.png" width="480" alt="Socket Chat: Active socket chat session (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_socket_chat/overview.png"><img src="../screenshots/macos/showcase/gui_socket_chat/overview.png" width="480" alt="Socket Chat: Active socket chat session (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="type-message"></a>
 
@@ -36,7 +36,7 @@ Composing a message in the input text field.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_socket_chat/type-message.png"><img src="../screenshots/windows/showcase/gui_socket_chat/type-message.png" width="480" alt="Socket Chat: Compose chat message (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_socket_chat/type-message.png"><img src="../screenshots/windows/showcase/gui_socket_chat/type-message.png" width="480" alt="Socket Chat: Compose chat message (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_socket_chat/type-message.png"><img src="../screenshots/macos/showcase/gui_socket_chat/type-message.png" width="480" alt="Socket Chat: Compose chat message (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="send-message"></a>
 
@@ -48,7 +48,7 @@ Sends chat message, updates transcript history, and clears input.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_socket_chat/send-message.png"><img src="../screenshots/windows/showcase/gui_socket_chat/send-message.png" width="480" alt="Socket Chat: Send chat message (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_socket_chat/send-message.png"><img src="../screenshots/windows/showcase/gui_socket_chat/send-message.png" width="480" alt="Socket Chat: Send chat message (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_socket_chat/send-message.png"><img src="../screenshots/macos/showcase/gui_socket_chat/send-message.png" width="480" alt="Socket Chat: Send chat message (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="disconnect-session"></a>
 
@@ -60,7 +60,7 @@ Terminates TCP session while preserving conversation transcript.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_socket_chat/disconnect-session.png"><img src="../screenshots/windows/showcase/gui_socket_chat/disconnect-session.png" width="480" alt="Socket Chat: Disconnect chat session (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_socket_chat/disconnect-session.png"><img src="../screenshots/windows/showcase/gui_socket_chat/disconnect-session.png" width="480" alt="Socket Chat: Disconnect chat session (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_socket_chat/disconnect-session.png"><img src="../screenshots/macos/showcase/gui_socket_chat/disconnect-session.png" width="480" alt="Socket Chat: Disconnect chat session (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="reconnect-session"></a>
 
@@ -72,4 +72,4 @@ Restores socket session against the existing shared transcript.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_socket_chat/reconnect-session.png"><img src="../screenshots/windows/showcase/gui_socket_chat/reconnect-session.png" width="480" alt="Socket Chat: Reconnect chat session (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_socket_chat/reconnect-session.png"><img src="../screenshots/windows/showcase/gui_socket_chat/reconnect-session.png" width="480" alt="Socket Chat: Reconnect chat session (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_socket_chat/reconnect-session.png"><img src="../screenshots/macos/showcase/gui_socket_chat/reconnect-session.png" width="480" alt="Socket Chat: Reconnect chat session (macOS)"></a> | *Pending capture (GTK4)* |

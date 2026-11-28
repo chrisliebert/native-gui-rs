@@ -26,7 +26,7 @@ Initial catalog listing all native apps and demos with category chips.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/overview.png"><img src="../screenshots/windows/showcase/gui_example_browser/overview.png" width="480" alt="Example Browser: Example catalog overview (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/overview.png"><img src="../screenshots/windows/showcase/gui_example_browser/overview.png" width="480" alt="Example Browser: Example catalog overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/overview.png"><img src="../screenshots/macos/showcase/gui_example_browser/overview.png" width="480" alt="Example Browser: Example catalog overview (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-apps"></a>
 
@@ -38,7 +38,7 @@ Filters catalog display strictly to end-to-end applications.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/filter-apps.png"><img src="../screenshots/windows/showcase/gui_example_browser/filter-apps.png" width="480" alt="Example Browser: Filter to App examples (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/filter-apps.png"><img src="../screenshots/windows/showcase/gui_example_browser/filter-apps.png" width="480" alt="Example Browser: Filter to App examples (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/filter-apps.png"><img src="../screenshots/macos/showcase/gui_example_browser/filter-apps.png" width="480" alt="Example Browser: Filter to App examples (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="search-example"></a>
 
@@ -50,7 +50,7 @@ Filters example catalog locating the Calculator application.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/search-example.png"><img src="../screenshots/windows/showcase/gui_example_browser/search-example.png" width="480" alt="Example Browser: Search for calculator example (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/search-example.png"><img src="../screenshots/windows/showcase/gui_example_browser/search-example.png" width="480" alt="Example Browser: Search for calculator example (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/search-example.png"><img src="../screenshots/macos/showcase/gui_example_browser/search-example.png" width="480" alt="Example Browser: Search for calculator example (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="select-detail"></a>
 
@@ -62,7 +62,7 @@ Loads the Calculator detail card with screenshot preview and description.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/select-detail.png"><img src="../screenshots/windows/showcase/gui_example_browser/select-detail.png" width="480" alt="Example Browser: Inspect example details (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/select-detail.png"><img src="../screenshots/windows/showcase/gui_example_browser/select-detail.png" width="480" alt="Example Browser: Inspect example details (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/select-detail.png"><img src="../screenshots/macos/showcase/gui_example_browser/select-detail.png" width="480" alt="Example Browser: Inspect example details (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="copy-command"></a>
 
@@ -74,7 +74,7 @@ Copies cargo run command to clipboard in dry run mode.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/copy-command.png"><img src="../screenshots/windows/showcase/gui_example_browser/copy-command.png" width="480" alt="Example Browser: Copy launch command to clipboard (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/copy-command.png"><img src="../screenshots/windows/showcase/gui_example_browser/copy-command.png" width="480" alt="Example Browser: Copy launch command to clipboard (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/copy-command.png"><img src="../screenshots/macos/showcase/gui_example_browser/copy-command.png" width="480" alt="Example Browser: Copy launch command to clipboard (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter-widgets"></a>
 
@@ -86,7 +86,7 @@ Filters catalog to individual widget reference examples.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/filter-widgets.png"><img src="../screenshots/windows/showcase/gui_example_browser/filter-widgets.png" width="480" alt="Example Browser: Filter to Widget demos (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/filter-widgets.png"><img src="../screenshots/windows/showcase/gui_example_browser/filter-widgets.png" width="480" alt="Example Browser: Filter to Widget demos (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/filter-widgets.png"><img src="../screenshots/macos/showcase/gui_example_browser/filter-widgets.png" width="480" alt="Example Browser: Filter to Widget demos (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="reset-filter"></a>
 
@@ -98,4 +98,4 @@ Restores catalog view displaying all examples.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_example_browser/reset-filter.png"><img src="../screenshots/windows/showcase/gui_example_browser/reset-filter.png" width="480" alt="Example Browser: Reset filter to All examples (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_example_browser/reset-filter.png"><img src="../screenshots/windows/showcase/gui_example_browser/reset-filter.png" width="480" alt="Example Browser: Reset filter to All examples (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_example_browser/reset-filter.png"><img src="../screenshots/macos/showcase/gui_example_browser/reset-filter.png" width="480" alt="Example Browser: Reset filter to All examples (macOS)"></a> | *Pending capture (GTK4)* |
