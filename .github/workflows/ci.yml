@@ -245,11 +245,60 @@ jobs:
         # `bench` keeps the Criterion bench targets in the lint graph (B-452).
         run: cargo clippy --all-targets --features bench,${{ matrix.features }} -- -D warnings
 
+      # `cargo doc --no-deps` alone covers only workspace
+      # `default-members`, masking doc errors in `native-gui-core`, leaf crates,
+      # `native-gui-builder`, and `native-gui-mcp`. Check every host-portable
+      # crate explicitly under default features, plus `--all-features` and
+      # native backend crates on their matching OS cells below.
       - name: Rustdoc (warnings are errors)
         if: matrix.backend == 'mock'
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps
+        run: cargo doc --no-deps -p native-gui-core -p native-gui -p native-gui-host -p native-gui-mock -p native-gui-tui -p native-gui-showcase -p native-gui-web -p native-gui-builder -p native-gui-mcp -p native-gui-examples
+
+      - name: Rustdoc (all-features and GTK on Ubuntu, warnings are errors)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --no-deps --all-features \
+            -p native-gui-core \
+            -p native-gui-host \
+            -p native-gui-mock \
+            -p native-gui-tui \
+            -p native-gui-showcase \
+            -p native-gui-web \
+            -p native-gui-builder \
+            -p native-gui-mcp
+          cargo doc --no-deps -p native-gui-gtk
+
+      - name: Rustdoc (GTK backend, warnings are errors)
+        if: matrix.backend == 'gtk'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --no-deps -p native-gui-gtk
+          cargo doc --no-deps -p native-gui --features ${{ matrix.features }}
+
+      - name: Rustdoc (Win32 backend, warnings are errors)
+        if: matrix.backend == 'win32'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps -p native-gui-win32
+
+      - name: Rustdoc (Win32 facade, warnings are errors)
+        if: matrix.backend == 'win32'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps -p native-gui --features ${{ matrix.features }}
+
+      - name: Rustdoc (Cocoa backend, warnings are errors)
+        if: matrix.backend == 'cocoa'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --no-deps -p native-gui-cocoa
+          cargo doc --no-deps -p native-gui --features ${{ matrix.features }}
 
       - name: Run doctests
         if: matrix.backend == 'mock' && runner.os == 'Linux'
@@ -480,6 +529,14 @@ jobs:
           node --version
           firefox --version
           flock --version
+
+      - name: Rustdoc (Web WASM target, warnings are errors)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --no-deps --target wasm32-unknown-unknown -p native-gui-web
+          cargo doc --no-deps --target wasm32-unknown-unknown -p native-gui-web --all-features
+          cargo doc --no-deps --target wasm32-unknown-unknown -p native-gui --features web-backend
 
       # Contract §6: never run two captures at once. These steps are strictly
       # sequential, and both scripts take target/screenshot-capture.lock.

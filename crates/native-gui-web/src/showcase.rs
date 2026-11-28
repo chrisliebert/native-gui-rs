@@ -28,9 +28,9 @@
 //!
 //! ## Settle contract
 //!
-//! [`docs/design/tui-and-wasm-screenshot-contract.md`] §5.1 fixes one page
+//! `docs/design/tui-and-wasm-screenshot-contract.md` §5.1 fixes one page
 //! global: `window.__NATIVE_GUI_CAPTURE_READY__ === true`. The shell resets it
-//! to `false` before mounting; [`start`] additionally publishes
+//! to `false` before mounting; `start` additionally publishes
 //! `window.__NATIVE_GUI_CAPTURE_INFO__` (example id plus the fixed
 //! 1280 x 800 CSS px / DPR 1 viewport) before the mount, and
 //! `window.__NATIVE_GUI_CAPTURE_READY_INFO__` at the moment the boolean turns

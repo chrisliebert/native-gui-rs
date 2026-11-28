@@ -10158,7 +10158,7 @@ impl Backend for Win32Backend {
 
     /// INPUT-001b: binds the shared completion list to the edit through the
     /// shell autocomplete object (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`
-    /// over a [`CompletionEnumerator`]). An empty list turns completion off
+    /// over a `CompletionEnumerator`). An empty list turns completion off
     /// and releases the binding; other kinds report the shared table's typed
     /// refusal.
     fn set_text_completion_items(
@@ -11050,7 +11050,7 @@ impl Backend for Win32Backend {
 
     /// Records a layout size floor for a widget (B-883).
     ///
-    /// The automatic [`Self::layout_plan`] honours an explicit `set_size` box
+    /// The automatic `Self::layout_plan` honours an explicit `set_size` box
     /// and a non-zero `set_position` anchor, but a widget sized *only* with a
     /// minimum used to fall back to its natural size - on a window that is
     /// not a layout root (so the layout pass never runs, B-877) that let a

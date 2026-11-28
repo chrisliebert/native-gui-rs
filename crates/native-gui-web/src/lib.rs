@@ -4907,7 +4907,7 @@ impl Backend for WebBackend {
 ///
 /// This entry point has no application-service dependency. Applications that
 /// want a local JS host, a BFF, or an MCP-backed service layer enable the
-/// opt-in `host` feature and use [`run_web_with_host`](crate::host::run_web_with_host).
+/// opt-in `host` feature and use `run_web_with_host`.
 pub fn run_web<F>(mut ui: Ui<WebBackend>, mut update_fn: F)
 where
     F: FnMut(&mut Ui<WebBackend>, UiEvent) -> LoopFlow + 'static,

@@ -2231,7 +2231,7 @@ impl<B: Backend> Ui<B> {
     /// The window must exist and be realized (shown at least once). Backends
     /// without support (Mock, TUI, Web, and currently Win32/Cocoa unless they
     /// implement it) return [`GuiError::UnsupportedCapability`]. See also
-    /// [`Ui::window_handle`] behind the `raw-window-handle` feature.
+    /// `Ui::window_handle` behind the `raw-window-handle` feature.
     pub fn native_window_handle(
         &self,
         window_id: WidgetId,

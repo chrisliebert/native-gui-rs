@@ -16,7 +16,7 @@
 //! event and rendered the same cell grid twice. [`TuiBackend::render`]
 //! advances [`TuiBackend::frame_seq`] and clears the settled marker;
 //! [`TuiBackend::mark_settled`] sets it once the deterministic pass is done.
-//! The shared [`e2e::settle`] helper implements that loop for both the
+//! The shared `e2e::settle` helper implements that loop for both the
 //! contract suite and the gallery runner, so neither grows a private
 //! readiness loop. The `e2e` feature adds the capability/action/readback
 //! hooks; the crate stays dependency-free in both modes.
@@ -1440,7 +1440,7 @@ impl TuiBackend {
     ///
     /// This is the explicit snapshot hook the headless runner (B-1188) uses
     /// inside the spawned example process, and it is also available to tests:
-    /// call [`Self::render`] (or [`e2e::settle`]) first, then save.
+    /// call [`Self::render`] (or `e2e::settle`) first, then save.
     pub fn save_png(&self, path: impl AsRef<Path>) -> GuiResult<()> {
         let bytes = self.snapshot_png()?;
         std::fs::write(path.as_ref(), bytes).map_err(|error| {
@@ -1484,7 +1484,7 @@ impl TuiBackend {
     /// Unlike the pre-B-1202 implementation this does **not** re-render: the
     /// capture always reports the frame the harness settled, so a caller
     /// cannot accidentally photograph a newer, unsettled pass. Call
-    /// [`Self::render`] (or [`e2e::settle`]) first.
+    /// [`Self::render`] (or `e2e::settle`) first.
     pub fn snapshot_rgba(&self) -> (u32, u32, Vec<u8>) {
         self.frame.to_rgba()
     }
@@ -1515,7 +1515,7 @@ impl TuiBackend {
 
     /// Builds the stdout settle line the capture contract specifies.
     ///
-    /// The runner (B-1188) prints this exactly once after [`e2e::settle`]
+    /// The runner (B-1188) prints this exactly once after `e2e::settle`
     /// succeeds:
     ///
     /// ```text

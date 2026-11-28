@@ -16,16 +16,16 @@
 //!   (cell count, id shape, duplicate ids, vocabulary, claimants).
 //! - `backlog_claim` / `backlog_update` / `backlog_append` — serialized
 //!   mutations (advisory lock, atomic write, re-read and verify) that keep
-//!   markdown the source of truth; see [`backlog`].
+//!   markdown the source of truth; see `backlog`.
 //! - `verification_plan` / `run_lane` / `gallery_verify` / `example_run` —
-//!   lane routing and allowlisted execution; see [`verify`].
+//!   lane routing and allowlisted execution; see `verify`.
 //! - `widget_props` / `ui_snippet` / `new_example_pair` — authoring and
-//!   scaffolding generators (MCP-004); see [`authoring`].
+//!   scaffolding generators (MCP-004); see `authoring`.
 //! - `e2e_run` / `e2e_screenshot` / `e2e_tree` / `e2e_artifacts` /
 //!   `e2e_scenarios` — run the opt-in E2E suites, inspect failure artifact
-//!   bundles, and discover registered scenario names; see [`verify`].
+//!   bundles, and discover registered scenario names; see `verify`.
 //! - `design_validate` / `design_to_rust` — the `.native-gui-design.json` schema
-//!   mirror and its Rust code generator; see [`design`].
+//!   mirror and its Rust code generator; see `design`.
 //!
 //! Every tool answers from an explicit repository root ([`Server::new`]);
 //! the binary defaults to the checkout that contains this crate and accepts

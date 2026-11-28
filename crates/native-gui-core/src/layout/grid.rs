@@ -21,7 +21,7 @@
 //! The solver is a pure function of the container style, container content box,
 //! available space, and the in-flow children (id, style, hypothetical border-box
 //! size), returning one [`LayoutRect`] per child. It is invoked from
-//! [`super::tree::LayoutTree::solve_node_depth`] when a node's
+//! `super::tree::LayoutTree::solve_node_depth` when a node's
 //! `Style::display` is [`super::Display::Grid`].
 
 use crate::error::{GuiError, GuiResult};

@@ -7,13 +7,16 @@
 //! base URL is refused with an explicit "use a local http:// endpoint" error.
 //!
 //! The model edits the open design through a small JSON tool set that maps
-//! onto [`EditorCommand`]s applied via [`EditorShell::apply_command`], so
+//! onto [`EditorCommand`](crate::EditorCommand)s applied via
+//! [`EditorShell::apply_command`](crate::EditorShell::apply_command), so
 //! every AI edit previews and undoes exactly like a mouse edit. The tools can
 //! only touch the in-memory design: there is no shell, file, or network tool.
 //!
-//! Threading: [`ChatSession`] lives on the UI thread. Each model turn runs on
-//! a worker thread that only parses the HTTP stream and sends
-//! [`WorkerEvent`]s over a channel; it never touches `Ui` or the document.
+//! Threading: [`ChatSession`](crate::wysiwyg::ai_chat::ChatSession) lives on
+//! the UI thread. Each model turn runs on a worker thread that only parses the
+//! HTTP stream and sends
+//! [`WorkerEvent`](crate::wysiwyg::ai_chat::WorkerEvent)s over a channel; it
+//! never touches `Ui` or the document.
 //! The native shell passes a wake hook (a `UiProxy` post) so the event loop
 //! drains the channel promptly.
 

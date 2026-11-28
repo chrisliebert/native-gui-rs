@@ -1,6 +1,6 @@
 //! Browser host bridge and cooperative host runner.
 //!
-//! The application's rendering backend stays [`WebBackend`](crate::WebBackend):
+//! The application's rendering backend stays [`WebBackend`]:
 //! it owns the DOM, the `Ui`, and event dispatch. An [`AppHost`] supplies
 //! application services. The page installs a host object on
 //! `window.nativeGuiHost`; this module adapts it to [`AppHost`] and drives a
@@ -21,7 +21,7 @@
 //! be a local implementation, a BFF client, or an MCP Streamable-HTTP client;
 //! the Rust application does not change. When no host is installed,
 //! [`js_host`] returns `None` and the application can fall back to
-//! [`LocalHost`](native_gui_host::LocalHost).
+//! [`LocalHost`].
 
 #[cfg(target_arch = "wasm32")]
 use std::cell::RefCell;

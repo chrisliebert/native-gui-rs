@@ -2,8 +2,8 @@
 //!
 //! [`NativeWindowHandle`] is a plain, always-available descriptor of a
 //! window's platform handles, returned by [`crate::Ui::native_window_handle`].
-//! With the `raw-window-handle` feature, [`crate::Ui::window_handle`] wraps
-//! it in [`UiWindowHandle`], which implements `raw_window_handle` 0.6's
+//! With the `raw-window-handle` feature, `crate::Ui::window_handle` wraps
+//! it in `UiWindowHandle`, which implements `raw_window_handle` 0.6's
 //! `HasWindowHandle` and `HasDisplayHandle`, so a window can be handed to
 //! renderers such as `wgpu`, `glutin`, or `softbuffer`.
 

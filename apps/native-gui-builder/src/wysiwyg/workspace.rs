@@ -62,7 +62,7 @@ impl RecentDesigns {
 
     /// Loads the store at `path` (missing, corrupt, or newer files load
     /// empty; a newer file is never rewritten by [`Self::touch`] — see
-    /// [`Self::persist`]).
+    /// `Self::persist`).
     pub fn load(path: PathBuf) -> Self {
         let entries = std::fs::read_to_string(&path)
             .ok()
