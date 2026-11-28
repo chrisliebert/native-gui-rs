@@ -31,7 +31,7 @@ Dashboard layout with summary stats, job queue pills, and streaming log tail for
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/overview.png"><img src="../screenshots/windows/showcase/gui_job_runner/overview.png" width="480" alt="Job Runner Dashboard: Build dashboard overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/overview.png"><img src="../screenshots/macos/showcase/gui_job_runner/overview.png" width="480" alt="Job Runner Dashboard: Build dashboard overview (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/overview.png"><img src="../screenshots/windows/showcase/gui_job_runner/overview.png" width="480" alt="Job Runner Dashboard: Build dashboard overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/overview.png"><img src="../screenshots/macos/showcase/gui_job_runner/overview.png" width="480" alt="Job Runner Dashboard: Build dashboard overview (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/overview.png"><img src="../screenshots/linux/showcase/gui_job_runner/overview.png" width="480" alt="Job Runner Dashboard: Build dashboard overview (Linux)"></a> |
 
 <a id="select-succeeded"></a>
 
@@ -43,7 +43,7 @@ Inspects output lines and timings from the completed compilation job.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/select-succeeded.png"><img src="../screenshots/windows/showcase/gui_job_runner/select-succeeded.png" width="480" alt="Job Runner Dashboard: Inspect succeeded build logs (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/select-succeeded.png"><img src="../screenshots/macos/showcase/gui_job_runner/select-succeeded.png" width="480" alt="Job Runner Dashboard: Inspect succeeded build logs (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/select-succeeded.png"><img src="../screenshots/windows/showcase/gui_job_runner/select-succeeded.png" width="480" alt="Job Runner Dashboard: Inspect succeeded build logs (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/select-succeeded.png"><img src="../screenshots/macos/showcase/gui_job_runner/select-succeeded.png" width="480" alt="Job Runner Dashboard: Inspect succeeded build logs (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/select-succeeded.png"><img src="../screenshots/linux/showcase/gui_job_runner/select-succeeded.png" width="480" alt="Job Runner Dashboard: Inspect succeeded build logs (Linux)"></a> |
 
 <a id="select-failed"></a>
 
@@ -55,7 +55,7 @@ Views compiler error diagnostics and status pill for the failed job.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/select-failed.png"><img src="../screenshots/windows/showcase/gui_job_runner/select-failed.png" width="480" alt="Job Runner Dashboard: Inspect lint failure stderr (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/select-failed.png"><img src="../screenshots/macos/showcase/gui_job_runner/select-failed.png" width="480" alt="Job Runner Dashboard: Inspect lint failure stderr (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/select-failed.png"><img src="../screenshots/windows/showcase/gui_job_runner/select-failed.png" width="480" alt="Job Runner Dashboard: Inspect lint failure stderr (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/select-failed.png"><img src="../screenshots/macos/showcase/gui_job_runner/select-failed.png" width="480" alt="Job Runner Dashboard: Inspect lint failure stderr (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/select-failed.png"><img src="../screenshots/linux/showcase/gui_job_runner/select-failed.png" width="480" alt="Job Runner Dashboard: Inspect lint failure stderr (Linux)"></a> |
 
 <a id="add-job"></a>
 
@@ -67,7 +67,7 @@ Adds a configured command with space-separated arguments to the in-memory queue.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/add-job.png"><img src="../screenshots/windows/showcase/gui_job_runner/add-job.png" width="480" alt="Job Runner Dashboard: Define a new build job (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/add-job.png"><img src="../screenshots/macos/showcase/gui_job_runner/add-job.png" width="480" alt="Job Runner Dashboard: Define a new build job (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/add-job.png"><img src="../screenshots/windows/showcase/gui_job_runner/add-job.png" width="480" alt="Job Runner Dashboard: Define a new build job (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/add-job.png"><img src="../screenshots/macos/showcase/gui_job_runner/add-job.png" width="480" alt="Job Runner Dashboard: Define a new build job (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/add-job.png"><img src="../screenshots/linux/showcase/gui_job_runner/add-job.png" width="480" alt="Job Runner Dashboard: Define a new build job (Linux)"></a> |
 
 <a id="edit-job"></a>
 
@@ -79,7 +79,7 @@ Updates a stopped job's name, executable, and arguments, resetting its old statu
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/edit-job.png"><img src="../screenshots/windows/showcase/gui_job_runner/edit-job.png" width="480" alt="Job Runner Dashboard: Edit a configured job (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/edit-job.png"><img src="../screenshots/macos/showcase/gui_job_runner/edit-job.png" width="480" alt="Job Runner Dashboard: Edit a configured job (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/edit-job.png"><img src="../screenshots/windows/showcase/gui_job_runner/edit-job.png" width="480" alt="Job Runner Dashboard: Edit a configured job (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/edit-job.png"><img src="../screenshots/macos/showcase/gui_job_runner/edit-job.png" width="480" alt="Job Runner Dashboard: Edit a configured job (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/edit-job.png"><img src="../screenshots/linux/showcase/gui_job_runner/edit-job.png" width="480" alt="Job Runner Dashboard: Edit a configured job (Linux)"></a> |
 
 <a id="inc-concurrency"></a>
 
@@ -91,7 +91,7 @@ Increments the parallel execution limit from 2 to 3 workers.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/inc-concurrency.png"><img src="../screenshots/windows/showcase/gui_job_runner/inc-concurrency.png" width="480" alt="Job Runner Dashboard: Increase concurrency limit (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/inc-concurrency.png"><img src="../screenshots/macos/showcase/gui_job_runner/inc-concurrency.png" width="480" alt="Job Runner Dashboard: Increase concurrency limit (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/inc-concurrency.png"><img src="../screenshots/windows/showcase/gui_job_runner/inc-concurrency.png" width="480" alt="Job Runner Dashboard: Increase concurrency limit (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/inc-concurrency.png"><img src="../screenshots/macos/showcase/gui_job_runner/inc-concurrency.png" width="480" alt="Job Runner Dashboard: Increase concurrency limit (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/inc-concurrency.png"><img src="../screenshots/linux/showcase/gui_job_runner/inc-concurrency.png" width="480" alt="Job Runner Dashboard: Increase concurrency limit (Linux)"></a> |
 
 <a id="dec-concurrency"></a>
 
@@ -103,7 +103,7 @@ Decrements the parallel execution limit to 1 worker.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/dec-concurrency.png"><img src="../screenshots/windows/showcase/gui_job_runner/dec-concurrency.png" width="480" alt="Job Runner Dashboard: Decrease concurrency limit (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/dec-concurrency.png"><img src="../screenshots/macos/showcase/gui_job_runner/dec-concurrency.png" width="480" alt="Job Runner Dashboard: Decrease concurrency limit (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/dec-concurrency.png"><img src="../screenshots/windows/showcase/gui_job_runner/dec-concurrency.png" width="480" alt="Job Runner Dashboard: Decrease concurrency limit (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/dec-concurrency.png"><img src="../screenshots/macos/showcase/gui_job_runner/dec-concurrency.png" width="480" alt="Job Runner Dashboard: Decrease concurrency limit (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/dec-concurrency.png"><img src="../screenshots/linux/showcase/gui_job_runner/dec-concurrency.png" width="480" alt="Job Runner Dashboard: Decrease concurrency limit (Linux)"></a> |
 
 <a id="copy-job-log"></a>
 
@@ -115,7 +115,7 @@ Copies stdout and stderr for the selected job.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/copy-job-log.png"><img src="../screenshots/windows/showcase/gui_job_runner/copy-job-log.png" width="480" alt="Job Runner Dashboard: Copy the selected job log (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/copy-job-log.png"><img src="../screenshots/macos/showcase/gui_job_runner/copy-job-log.png" width="480" alt="Job Runner Dashboard: Copy the selected job log (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/copy-job-log.png"><img src="../screenshots/windows/showcase/gui_job_runner/copy-job-log.png" width="480" alt="Job Runner Dashboard: Copy the selected job log (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/copy-job-log.png"><img src="../screenshots/macos/showcase/gui_job_runner/copy-job-log.png" width="480" alt="Job Runner Dashboard: Copy the selected job log (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/copy-job-log.png"><img src="../screenshots/linux/showcase/gui_job_runner/copy-job-log.png" width="480" alt="Job Runner Dashboard: Copy the selected job log (Linux)"></a> |
 
 <a id="rerun-job-guard"></a>
 
@@ -127,7 +127,7 @@ Refuses a rerun until active and queued jobs have finished.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/rerun-job-guard.png"><img src="../screenshots/windows/showcase/gui_job_runner/rerun-job-guard.png" width="480" alt="Job Runner Dashboard: Guard rerun while busy (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/rerun-job-guard.png"><img src="../screenshots/macos/showcase/gui_job_runner/rerun-job-guard.png" width="480" alt="Job Runner Dashboard: Guard rerun while busy (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/rerun-job-guard.png"><img src="../screenshots/windows/showcase/gui_job_runner/rerun-job-guard.png" width="480" alt="Job Runner Dashboard: Guard rerun while busy (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/rerun-job-guard.png"><img src="../screenshots/macos/showcase/gui_job_runner/rerun-job-guard.png" width="480" alt="Job Runner Dashboard: Guard rerun while busy (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/rerun-job-guard.png"><img src="../screenshots/linux/showcase/gui_job_runner/rerun-job-guard.png" width="480" alt="Job Runner Dashboard: Guard rerun while busy (Linux)"></a> |
 
 <a id="clear-jobs"></a>
 
@@ -139,7 +139,7 @@ Resets all jobs to Pending state and clears log buffers.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/clear-jobs.png"><img src="../screenshots/windows/showcase/gui_job_runner/clear-jobs.png" width="480" alt="Job Runner Dashboard: Clear all job states (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/clear-jobs.png"><img src="../screenshots/macos/showcase/gui_job_runner/clear-jobs.png" width="480" alt="Job Runner Dashboard: Clear all job states (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/clear-jobs.png"><img src="../screenshots/windows/showcase/gui_job_runner/clear-jobs.png" width="480" alt="Job Runner Dashboard: Clear all job states (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/clear-jobs.png"><img src="../screenshots/macos/showcase/gui_job_runner/clear-jobs.png" width="480" alt="Job Runner Dashboard: Clear all job states (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/clear-jobs.png"><img src="../screenshots/linux/showcase/gui_job_runner/clear-jobs.png" width="480" alt="Job Runner Dashboard: Clear all job states (Linux)"></a> |
 
 <a id="stop-jobs"></a>
 
@@ -151,7 +151,7 @@ Signals all in-flight workers to abort immediately.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/stop-jobs.png"><img src="../screenshots/windows/showcase/gui_job_runner/stop-jobs.png" width="480" alt="Job Runner Dashboard: Stop running jobs (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/stop-jobs.png"><img src="../screenshots/macos/showcase/gui_job_runner/stop-jobs.png" width="480" alt="Job Runner Dashboard: Stop running jobs (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/stop-jobs.png"><img src="../screenshots/windows/showcase/gui_job_runner/stop-jobs.png" width="480" alt="Job Runner Dashboard: Stop running jobs (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/stop-jobs.png"><img src="../screenshots/macos/showcase/gui_job_runner/stop-jobs.png" width="480" alt="Job Runner Dashboard: Stop running jobs (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/stop-jobs.png"><img src="../screenshots/linux/showcase/gui_job_runner/stop-jobs.png" width="480" alt="Job Runner Dashboard: Stop running jobs (Linux)"></a> |
 
 <a id="run-jobs"></a>
 
@@ -163,4 +163,4 @@ Schedules pending tasks up to the concurrency ceiling.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_job_runner/run-jobs.png"><img src="../screenshots/windows/showcase/gui_job_runner/run-jobs.png" width="480" alt="Job Runner Dashboard: Run all pending jobs (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/run-jobs.png"><img src="../screenshots/macos/showcase/gui_job_runner/run-jobs.png" width="480" alt="Job Runner Dashboard: Run all pending jobs (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_job_runner/run-jobs.png"><img src="../screenshots/windows/showcase/gui_job_runner/run-jobs.png" width="480" alt="Job Runner Dashboard: Run all pending jobs (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_job_runner/run-jobs.png"><img src="../screenshots/macos/showcase/gui_job_runner/run-jobs.png" width="480" alt="Job Runner Dashboard: Run all pending jobs (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_job_runner/run-jobs.png"><img src="../screenshots/linux/showcase/gui_job_runner/run-jobs.png" width="480" alt="Job Runner Dashboard: Run all pending jobs (Linux)"></a> |

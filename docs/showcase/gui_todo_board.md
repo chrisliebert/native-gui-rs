@@ -25,7 +25,7 @@ The Kanban board opens with 8 populated tasks across columns and progress indica
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_todo_board/overview.png"><img src="../screenshots/windows/showcase/gui_todo_board/overview.png" width="480" alt="Task Board: Board overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/overview.png"><img src="../screenshots/macos/showcase/gui_todo_board/overview.png" width="480" alt="Task Board: Board overview (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_todo_board/overview.png"><img src="../screenshots/windows/showcase/gui_todo_board/overview.png" width="480" alt="Task Board: Board overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/overview.png"><img src="../screenshots/macos/showcase/gui_todo_board/overview.png" width="480" alt="Task Board: Board overview (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_todo_board/overview.png"><img src="../screenshots/linux/showcase/gui_todo_board/overview.png" width="480" alt="Task Board: Board overview (Linux)"></a> |
 
 <a id="add-task"></a>
 
@@ -37,7 +37,7 @@ Adds a new task to the To Do column.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_todo_board/add-task.png"><img src="../screenshots/windows/showcase/gui_todo_board/add-task.png" width="480" alt="Task Board: Add task (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/add-task.png"><img src="../screenshots/macos/showcase/gui_todo_board/add-task.png" width="480" alt="Task Board: Add task (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_todo_board/add-task.png"><img src="../screenshots/windows/showcase/gui_todo_board/add-task.png" width="480" alt="Task Board: Add task (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/add-task.png"><img src="../screenshots/macos/showcase/gui_todo_board/add-task.png" width="480" alt="Task Board: Add task (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_todo_board/add-task.png"><img src="../screenshots/linux/showcase/gui_todo_board/add-task.png" width="480" alt="Task Board: Add task (Linux)"></a> |
 
 <a id="move-task-forward"></a>
 
@@ -49,7 +49,7 @@ Moves a selected task from To Do to In Progress.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_todo_board/move-task-forward.png"><img src="../screenshots/windows/showcase/gui_todo_board/move-task-forward.png" width="480" alt="Task Board: Move task to In Progress (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/move-task-forward.png"><img src="../screenshots/macos/showcase/gui_todo_board/move-task-forward.png" width="480" alt="Task Board: Move task to In Progress (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_todo_board/move-task-forward.png"><img src="../screenshots/windows/showcase/gui_todo_board/move-task-forward.png" width="480" alt="Task Board: Move task to In Progress (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/move-task-forward.png"><img src="../screenshots/macos/showcase/gui_todo_board/move-task-forward.png" width="480" alt="Task Board: Move task to In Progress (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_todo_board/move-task-forward.png"><img src="../screenshots/linux/showcase/gui_todo_board/move-task-forward.png" width="480" alt="Task Board: Move task to In Progress (Linux)"></a> |
 
 <a id="move-task-to-done"></a>
 
@@ -61,7 +61,7 @@ Moves a task from In Progress to Done.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_todo_board/move-task-to-done.png"><img src="../screenshots/windows/showcase/gui_todo_board/move-task-to-done.png" width="480" alt="Task Board: Move task to Done (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/move-task-to-done.png"><img src="../screenshots/macos/showcase/gui_todo_board/move-task-to-done.png" width="480" alt="Task Board: Move task to Done (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_todo_board/move-task-to-done.png"><img src="../screenshots/windows/showcase/gui_todo_board/move-task-to-done.png" width="480" alt="Task Board: Move task to Done (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/move-task-to-done.png"><img src="../screenshots/macos/showcase/gui_todo_board/move-task-to-done.png" width="480" alt="Task Board: Move task to Done (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_todo_board/move-task-to-done.png"><img src="../screenshots/linux/showcase/gui_todo_board/move-task-to-done.png" width="480" alt="Task Board: Move task to Done (Linux)"></a> |
 
 <a id="delete-task"></a>
 
@@ -73,7 +73,7 @@ Deletes a task from the board.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_todo_board/delete-task.png"><img src="../screenshots/windows/showcase/gui_todo_board/delete-task.png" width="480" alt="Task Board: Delete task (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/delete-task.png"><img src="../screenshots/macos/showcase/gui_todo_board/delete-task.png" width="480" alt="Task Board: Delete task (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_todo_board/delete-task.png"><img src="../screenshots/windows/showcase/gui_todo_board/delete-task.png" width="480" alt="Task Board: Delete task (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/delete-task.png"><img src="../screenshots/macos/showcase/gui_todo_board/delete-task.png" width="480" alt="Task Board: Delete task (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_todo_board/delete-task.png"><img src="../screenshots/linux/showcase/gui_todo_board/delete-task.png" width="480" alt="Task Board: Delete task (Linux)"></a> |
 
 <a id="clear-done"></a>
 
@@ -85,4 +85,4 @@ Removes all completed cards from the Done column.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_todo_board/clear-done.png"><img src="../screenshots/windows/showcase/gui_todo_board/clear-done.png" width="480" alt="Task Board: Clear completed tasks (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/clear-done.png"><img src="../screenshots/macos/showcase/gui_todo_board/clear-done.png" width="480" alt="Task Board: Clear completed tasks (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_todo_board/clear-done.png"><img src="../screenshots/windows/showcase/gui_todo_board/clear-done.png" width="480" alt="Task Board: Clear completed tasks (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_todo_board/clear-done.png"><img src="../screenshots/macos/showcase/gui_todo_board/clear-done.png" width="480" alt="Task Board: Clear completed tasks (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_todo_board/clear-done.png"><img src="../screenshots/linux/showcase/gui_todo_board/clear-done.png" width="480" alt="Task Board: Clear completed tasks (Linux)"></a> |

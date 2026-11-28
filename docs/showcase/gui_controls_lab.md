@@ -26,7 +26,7 @@ Initial catalog listing all 31 portable widgets with category filters.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/overview.png"><img src="../screenshots/windows/showcase/gui_controls_lab/overview.png" width="480" alt="Controls Lab: Controls catalog overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/overview.png"><img src="../screenshots/macos/showcase/gui_controls_lab/overview.png" width="480" alt="Controls Lab: Controls catalog overview (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/overview.png"><img src="../screenshots/windows/showcase/gui_controls_lab/overview.png" width="480" alt="Controls Lab: Controls catalog overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/overview.png"><img src="../screenshots/macos/showcase/gui_controls_lab/overview.png" width="480" alt="Controls Lab: Controls catalog overview (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/overview.png"><img src="../screenshots/linux/showcase/gui_controls_lab/overview.png" width="480" alt="Controls Lab: Controls catalog overview (Linux)"></a> |
 
 <a id="filter-category"></a>
 
@@ -38,7 +38,7 @@ Filters catalog to show Input controls (TextInput, Slider, DatePicker...).
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/filter-category.png"><img src="../screenshots/windows/showcase/gui_controls_lab/filter-category.png" width="480" alt="Controls Lab: Filter by Input category (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/filter-category.png"><img src="../screenshots/macos/showcase/gui_controls_lab/filter-category.png" width="480" alt="Controls Lab: Filter by Input category (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/filter-category.png"><img src="../screenshots/windows/showcase/gui_controls_lab/filter-category.png" width="480" alt="Controls Lab: Filter by Input category (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/filter-category.png"><img src="../screenshots/macos/showcase/gui_controls_lab/filter-category.png" width="480" alt="Controls Lab: Filter by Input category (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/filter-category.png"><img src="../screenshots/linux/showcase/gui_controls_lab/filter-category.png" width="480" alt="Controls Lab: Filter by Input category (Linux)"></a> |
 
 <a id="select-control"></a>
 
@@ -50,7 +50,7 @@ Selects Slider displaying its description and inspector properties.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/select-control.png"><img src="../screenshots/windows/showcase/gui_controls_lab/select-control.png" width="480" alt="Controls Lab: Select control for live inspection (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/select-control.png"><img src="../screenshots/macos/showcase/gui_controls_lab/select-control.png" width="480" alt="Controls Lab: Select control for live inspection (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/select-control.png"><img src="../screenshots/windows/showcase/gui_controls_lab/select-control.png" width="480" alt="Controls Lab: Select control for live inspection (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/select-control.png"><img src="../screenshots/macos/showcase/gui_controls_lab/select-control.png" width="480" alt="Controls Lab: Select control for live inspection (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/select-control.png"><img src="../screenshots/linux/showcase/gui_controls_lab/select-control.png" width="480" alt="Controls Lab: Select control for live inspection (Linux)"></a> |
 
 <a id="search-catalog"></a>
 
@@ -62,7 +62,7 @@ Filters catalog to controls matching the query 'Button'.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/search-catalog.png"><img src="../screenshots/windows/showcase/gui_controls_lab/search-catalog.png" width="480" alt="Controls Lab: Search catalog by keyword (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/search-catalog.png"><img src="../screenshots/macos/showcase/gui_controls_lab/search-catalog.png" width="480" alt="Controls Lab: Search catalog by keyword (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/search-catalog.png"><img src="../screenshots/windows/showcase/gui_controls_lab/search-catalog.png" width="480" alt="Controls Lab: Search catalog by keyword (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/search-catalog.png"><img src="../screenshots/macos/showcase/gui_controls_lab/search-catalog.png" width="480" alt="Controls Lab: Search catalog by keyword (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/search-catalog.png"><img src="../screenshots/linux/showcase/gui_controls_lab/search-catalog.png" width="480" alt="Controls Lab: Search catalog by keyword (Linux)"></a> |
 
 <a id="inspect-text"></a>
 
@@ -74,7 +74,7 @@ Updates preview control text and logs the property change.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/inspect-text.png"><img src="../screenshots/windows/showcase/gui_controls_lab/inspect-text.png" width="480" alt="Controls Lab: Inspect and update control text (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/inspect-text.png"><img src="../screenshots/macos/showcase/gui_controls_lab/inspect-text.png" width="480" alt="Controls Lab: Inspect and update control text (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/inspect-text.png"><img src="../screenshots/windows/showcase/gui_controls_lab/inspect-text.png" width="480" alt="Controls Lab: Inspect and update control text (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/inspect-text.png"><img src="../screenshots/macos/showcase/gui_controls_lab/inspect-text.png" width="480" alt="Controls Lab: Inspect and update control text (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/inspect-text.png"><img src="../screenshots/linux/showcase/gui_controls_lab/inspect-text.png" width="480" alt="Controls Lab: Inspect and update control text (Linux)"></a> |
 
 <a id="toggle-disabled"></a>
 
@@ -86,7 +86,7 @@ Toggles enabled state verifying disabled visual appearance.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/toggle-disabled.png"><img src="../screenshots/windows/showcase/gui_controls_lab/toggle-disabled.png" width="480" alt="Controls Lab: Disable preview control (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/toggle-disabled.png"><img src="../screenshots/macos/showcase/gui_controls_lab/toggle-disabled.png" width="480" alt="Controls Lab: Disable preview control (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/toggle-disabled.png"><img src="../screenshots/windows/showcase/gui_controls_lab/toggle-disabled.png" width="480" alt="Controls Lab: Disable preview control (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/toggle-disabled.png"><img src="../screenshots/macos/showcase/gui_controls_lab/toggle-disabled.png" width="480" alt="Controls Lab: Disable preview control (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/toggle-disabled.png"><img src="../screenshots/linux/showcase/gui_controls_lab/toggle-disabled.png" width="480" alt="Controls Lab: Disable preview control (Linux)"></a> |
 
 <a id="reset-preview"></a>
 
@@ -98,4 +98,4 @@ Resets control preview state back to defaults.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_controls_lab/reset-preview.png"><img src="../screenshots/windows/showcase/gui_controls_lab/reset-preview.png" width="480" alt="Controls Lab: Reset inspector properties (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/reset-preview.png"><img src="../screenshots/macos/showcase/gui_controls_lab/reset-preview.png" width="480" alt="Controls Lab: Reset inspector properties (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_controls_lab/reset-preview.png"><img src="../screenshots/windows/showcase/gui_controls_lab/reset-preview.png" width="480" alt="Controls Lab: Reset inspector properties (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_controls_lab/reset-preview.png"><img src="../screenshots/macos/showcase/gui_controls_lab/reset-preview.png" width="480" alt="Controls Lab: Reset inspector properties (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_controls_lab/reset-preview.png"><img src="../screenshots/linux/showcase/gui_controls_lab/reset-preview.png" width="480" alt="Controls Lab: Reset inspector properties (Linux)"></a> |

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-28T08:29:56.986138+00:00",
+  "last_updated": "2026-11-28T16:52:19.954361+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -421,7 +421,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_download_manager.png",
-          "size_bytes": 31100
+          "size_bytes": 31002
         },
         "web": {
           "status": "captured",
@@ -455,7 +455,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_drawing_board.png",
-          "size_bytes": 30884
+          "size_bytes": 29685
         },
         "web": {
           "status": "captured",
@@ -795,7 +795,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_log_viewer.png",
-          "size_bytes": 85745
+          "size_bytes": 92157
         },
         "web": {
           "status": "captured",
@@ -1101,7 +1101,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_socket_chat.png",
-          "size_bytes": 40869
+          "size_bytes": 40922
         },
         "web": {
           "status": "captured",
@@ -1203,7 +1203,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_sqlite_explorer.png",
-          "size_bytes": 100630
+          "size_bytes": 100910
         },
         "web": {
           "status": "captured",

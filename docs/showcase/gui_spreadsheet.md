@@ -25,7 +25,7 @@ Populated spreadsheet grid with line items, formatted prices, and live totals.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_spreadsheet/overview.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/overview.png" width="480" alt="Spreadsheet: Procurement budget sheet (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/overview.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/overview.png" width="480" alt="Spreadsheet: Procurement budget sheet (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/overview.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/overview.png" width="480" alt="Spreadsheet: Procurement budget sheet (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/overview.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/overview.png" width="480" alt="Spreadsheet: Procurement budget sheet (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_spreadsheet/overview.png"><img src="../screenshots/linux/showcase/gui_spreadsheet/overview.png" width="480" alt="Spreadsheet: Procurement budget sheet (Linux)"></a> |
 
 <a id="select-cell"></a>
 
@@ -37,7 +37,7 @@ Selects the 'Standing desk' line item description cell.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-cell.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-cell.png" width="480" alt="Spreadsheet: Select table cell (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-cell.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-cell.png" width="480" alt="Spreadsheet: Select table cell (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-cell.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-cell.png" width="480" alt="Spreadsheet: Select table cell (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-cell.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-cell.png" width="480" alt="Spreadsheet: Select table cell (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_spreadsheet/select-cell.png"><img src="../screenshots/linux/showcase/gui_spreadsheet/select-cell.png" width="480" alt="Spreadsheet: Select table cell (Linux)"></a> |
 
 <a id="select-qty"></a>
 
@@ -49,7 +49,7 @@ Selects the editable quantity cell for Standing desk.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-qty.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-qty.png" width="480" alt="Spreadsheet: Select quantity cell (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-qty.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-qty.png" width="480" alt="Spreadsheet: Select quantity cell (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-qty.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-qty.png" width="480" alt="Spreadsheet: Select quantity cell (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-qty.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-qty.png" width="480" alt="Spreadsheet: Select quantity cell (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_spreadsheet/select-qty.png"><img src="../screenshots/linux/showcase/gui_spreadsheet/select-qty.png" width="480" alt="Spreadsheet: Select quantity cell (Linux)"></a> |
 
 <a id="select-price"></a>
 
@@ -61,7 +61,7 @@ Selects the unit price cell ($449.00).
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-price.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-price.png" width="480" alt="Spreadsheet: Select price cell (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-price.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-price.png" width="480" alt="Spreadsheet: Select price cell (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-price.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-price.png" width="480" alt="Spreadsheet: Select price cell (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-price.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-price.png" width="480" alt="Spreadsheet: Select price cell (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_spreadsheet/select-price.png"><img src="../screenshots/linux/showcase/gui_spreadsheet/select-price.png" width="480" alt="Spreadsheet: Select price cell (Linux)"></a> |
 
 <a id="select-total"></a>
 
@@ -73,7 +73,7 @@ Inspects computed grand total cell in the bottom row.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-total.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-total.png" width="480" alt="Spreadsheet: Select grand total (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-total.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-total.png" width="480" alt="Spreadsheet: Select grand total (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/select-total.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/select-total.png" width="480" alt="Spreadsheet: Select grand total (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/select-total.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/select-total.png" width="480" alt="Spreadsheet: Select grand total (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_spreadsheet/select-total.png"><img src="../screenshots/linux/showcase/gui_spreadsheet/select-total.png" width="480" alt="Spreadsheet: Select grand total (Linux)"></a> |
 
 <a id="copy-cells"></a>
 
@@ -85,4 +85,4 @@ Copies the selected cell range formatted as tab-separated values to the clipboar
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_spreadsheet/copy-cells.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/copy-cells.png" width="480" alt="Spreadsheet: Copy selected cells as TSV (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/copy-cells.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/copy-cells.png" width="480" alt="Spreadsheet: Copy selected cells as TSV (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_spreadsheet/copy-cells.png"><img src="../screenshots/windows/showcase/gui_spreadsheet/copy-cells.png" width="480" alt="Spreadsheet: Copy selected cells as TSV (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_spreadsheet/copy-cells.png"><img src="../screenshots/macos/showcase/gui_spreadsheet/copy-cells.png" width="480" alt="Spreadsheet: Copy selected cells as TSV (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_spreadsheet/copy-cells.png"><img src="../screenshots/linux/showcase/gui_spreadsheet/copy-cells.png" width="480" alt="Spreadsheet: Copy selected cells as TSV (Linux)"></a> |

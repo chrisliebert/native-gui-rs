@@ -14,27 +14,27 @@ has no step. Native lanes replay one step per launch (`NATIVE_GUI_SHOWCASE_STEP=
 
 | App | Actions | Captured (macOS / Linux / Windows) |
 |---|---|---|
-| [SQLite Explorer](gui_sqlite_explorer.md) | 21 | 21 / 1 / 21 |
-| [CSV Workbench](gui_csv_editor.md) | 15 | 15 / 0 / 15 |
-| [Log Viewer](gui_log_viewer.md) | 13 | 13 / 0 / 13 |
-| [HTTP Inspector](gui_http_inspector.md) | 18 | 18 / 0 / 18 |
-| [Job Runner Dashboard](gui_job_runner.md) | 12 | 12 / 0 / 12 |
-| [Spreadsheet](gui_spreadsheet.md) | 6 | 6 / 0 / 6 |
-| [Process Monitor](gui_process_monitor.md) | 7 | 7 / 0 / 7 |
-| [File Manager Action Tour](gui_file_manager.md) | 8 | 8 / 0 / 8 |
-| [Batch Renamer Action Tour](gui_batch_renamer.md) | 5 | 5 / 0 / 5 |
-| [Photo Gallery Action Tour](gui_photo_gallery.md) | 7 | 7 / 0 / 7 |
-| [Folder Watcher Action Tour](gui_folder_watcher.md) | 5 | 5 / 0 / 5 |
-| [Download Manager Action Tour](gui_download_manager.md) | 5 | 5 / 0 / 5 |
-| [Calculator](gui_calculator.md) | 9 | 9 / 0 / 9 |
-| [Calendar Planner](gui_calendar_planner.md) | 7 | 7 / 0 / 7 |
-| [Preferences](gui_preferences.md) | 8 | 8 / 0 / 8 |
-| [Setup Wizard](gui_wizard.md) | 8 | 8 / 0 / 8 |
-| [Controls Lab](gui_controls_lab.md) | 7 | 7 / 0 / 7 |
-| [Example Browser](gui_example_browser.md) | 7 | 7 / 0 / 7 |
-| [Socket Chat](gui_socket_chat.md) | 5 | 5 / 0 / 5 |
-| [Text Editor](gui_text_editor.md) | 6 | 6 / 0 / 6 |
-| [Markdown Editor](gui_markdown_editor.md) | 6 | 6 / 0 / 6 |
-| [WYSIWYG Visual Designer](gui_wysiwyg_editor.md) | 6 | 6 / 0 / 6 |
-| [Drawing Board](gui_drawing_board.md) | 7 | 7 / 0 / 7 |
-| [Task Board](gui_todo_board.md) | 6 | 6 / 0 / 6 |
+| [SQLite Explorer](gui_sqlite_explorer.md) | 21 | 21 / 21 / 21 |
+| [CSV Workbench](gui_csv_editor.md) | 15 | 15 / 15 / 15 |
+| [Log Viewer](gui_log_viewer.md) | 13 | 13 / 13 / 13 |
+| [HTTP Inspector](gui_http_inspector.md) | 18 | 18 / 18 / 18 |
+| [Job Runner Dashboard](gui_job_runner.md) | 12 | 12 / 12 / 12 |
+| [Spreadsheet](gui_spreadsheet.md) | 6 | 6 / 6 / 6 |
+| [Process Monitor](gui_process_monitor.md) | 7 | 7 / 7 / 7 |
+| [File Manager Action Tour](gui_file_manager.md) | 8 | 8 / 8 / 8 |
+| [Batch Renamer Action Tour](gui_batch_renamer.md) | 5 | 5 / 5 / 5 |
+| [Photo Gallery Action Tour](gui_photo_gallery.md) | 7 | 7 / 7 / 7 |
+| [Folder Watcher Action Tour](gui_folder_watcher.md) | 5 | 5 / 5 / 5 |
+| [Download Manager Action Tour](gui_download_manager.md) | 5 | 5 / 5 / 5 |
+| [Calculator](gui_calculator.md) | 9 | 9 / 9 / 9 |
+| [Calendar Planner](gui_calendar_planner.md) | 7 | 7 / 7 / 7 |
+| [Preferences](gui_preferences.md) | 8 | 8 / 8 / 8 |
+| [Setup Wizard](gui_wizard.md) | 8 | 8 / 8 / 8 |
+| [Controls Lab](gui_controls_lab.md) | 7 | 7 / 7 / 7 |
+| [Example Browser](gui_example_browser.md) | 7 | 7 / 7 / 7 |
+| [Socket Chat](gui_socket_chat.md) | 5 | 5 / 5 / 5 |
+| [Text Editor](gui_text_editor.md) | 6 | 6 / 6 / 6 |
+| [Markdown Editor](gui_markdown_editor.md) | 6 | 6 / 6 / 6 |
+| [WYSIWYG Visual Designer](gui_wysiwyg_editor.md) | 6 | 6 / 6 / 6 |
+| [Drawing Board](gui_drawing_board.md) | 7 | 7 / 7 / 7 |
+| [Task Board](gui_todo_board.md) | 6 | 6 / 6 / 6 |

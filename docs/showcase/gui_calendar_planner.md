@@ -26,7 +26,7 @@ Initial planner view on 2026-09-15 showing 4 scheduled appointments.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/overview.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/overview.png" width="480" alt="Calendar Planner: Booked sample appointments (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/overview.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/overview.png" width="480" alt="Calendar Planner: Booked sample appointments (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/overview.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/overview.png" width="480" alt="Calendar Planner: Booked sample appointments (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/overview.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/overview.png" width="480" alt="Calendar Planner: Booked sample appointments (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/overview.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/overview.png" width="480" alt="Calendar Planner: Booked sample appointments (Linux)"></a> |
 
 <a id="select-appointment"></a>
 
@@ -38,7 +38,7 @@ Selecting Design Review loads its title and notes into the edit inputs.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/select-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/select-appointment.png" width="480" alt="Calendar Planner: Inspect appointment details (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/select-appointment.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/select-appointment.png" width="480" alt="Calendar Planner: Inspect appointment details (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/select-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/select-appointment.png" width="480" alt="Calendar Planner: Inspect appointment details (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/select-appointment.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/select-appointment.png" width="480" alt="Calendar Planner: Inspect appointment details (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/select-appointment.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/select-appointment.png" width="480" alt="Calendar Planner: Inspect appointment details (Linux)"></a> |
 
 <a id="add-appointment"></a>
 
@@ -50,7 +50,7 @@ Adds a team dinner appointment to the current date schedule.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/add-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/add-appointment.png" width="480" alt="Calendar Planner: Book new appointment (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/add-appointment.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/add-appointment.png" width="480" alt="Calendar Planner: Book new appointment (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/add-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/add-appointment.png" width="480" alt="Calendar Planner: Book new appointment (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/add-appointment.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/add-appointment.png" width="480" alt="Calendar Planner: Book new appointment (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/add-appointment.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/add-appointment.png" width="480" alt="Calendar Planner: Book new appointment (Linux)"></a> |
 
 <a id="validation-error"></a>
 
@@ -62,7 +62,7 @@ Attempting to add an appointment without a title triggers validation feedback.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/validation-error.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/validation-error.png" width="480" alt="Calendar Planner: Appointment title validation error (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/validation-error.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/validation-error.png" width="480" alt="Calendar Planner: Appointment title validation error (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/validation-error.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/validation-error.png" width="480" alt="Calendar Planner: Appointment title validation error (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/validation-error.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/validation-error.png" width="480" alt="Calendar Planner: Appointment title validation error (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/validation-error.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/validation-error.png" width="480" alt="Calendar Planner: Appointment title validation error (Linux)"></a> |
 
 <a id="switch-date"></a>
 
@@ -74,7 +74,7 @@ Switches calendar date to 2026-09-16 displaying 2 booked appointments.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/switch-date.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/switch-date.png" width="480" alt="Calendar Planner: Switch calendar date (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/switch-date.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/switch-date.png" width="480" alt="Calendar Planner: Switch calendar date (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/switch-date.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/switch-date.png" width="480" alt="Calendar Planner: Switch calendar date (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/switch-date.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/switch-date.png" width="480" alt="Calendar Planner: Switch calendar date (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/switch-date.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/switch-date.png" width="480" alt="Calendar Planner: Switch calendar date (Linux)"></a> |
 
 <a id="delete-appointment"></a>
 
@@ -86,7 +86,7 @@ Deletes the selected appointment from the schedule.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/delete-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/delete-appointment.png" width="480" alt="Calendar Planner: Delete selected appointment (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/delete-appointment.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/delete-appointment.png" width="480" alt="Calendar Planner: Delete selected appointment (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/delete-appointment.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/delete-appointment.png" width="480" alt="Calendar Planner: Delete selected appointment (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/delete-appointment.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/delete-appointment.png" width="480" alt="Calendar Planner: Delete selected appointment (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/delete-appointment.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/delete-appointment.png" width="480" alt="Calendar Planner: Delete selected appointment (Linux)"></a> |
 
 <a id="save-planner"></a>
 
@@ -98,4 +98,4 @@ Persists schedule appointments to file storage.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_calendar_planner/save-planner.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/save-planner.png" width="480" alt="Calendar Planner: Save appointments to store (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/save-planner.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/save-planner.png" width="480" alt="Calendar Planner: Save appointments to store (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_calendar_planner/save-planner.png"><img src="../screenshots/windows/showcase/gui_calendar_planner/save-planner.png" width="480" alt="Calendar Planner: Save appointments to store (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_calendar_planner/save-planner.png"><img src="../screenshots/macos/showcase/gui_calendar_planner/save-planner.png" width="480" alt="Calendar Planner: Save appointments to store (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_calendar_planner/save-planner.png"><img src="../screenshots/linux/showcase/gui_calendar_planner/save-planner.png" width="480" alt="Calendar Planner: Save appointments to store (Linux)"></a> |

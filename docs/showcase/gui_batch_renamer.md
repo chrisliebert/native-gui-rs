@@ -24,7 +24,7 @@ Initial scan of the target folder populated in the file list.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_batch_renamer/initial-scan.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/initial-scan.png" width="480" alt="Batch Renamer Action Tour: Initial Folder Scan (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/initial-scan.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/initial-scan.png" width="480" alt="Batch Renamer Action Tour: Initial Folder Scan (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_batch_renamer/initial-scan.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/initial-scan.png" width="480" alt="Batch Renamer Action Tour: Initial Folder Scan (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/initial-scan.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/initial-scan.png" width="480" alt="Batch Renamer Action Tour: Initial Folder Scan (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_batch_renamer/initial-scan.png"><img src="../screenshots/linux/showcase/gui_batch_renamer/initial-scan.png" width="480" alt="Batch Renamer Action Tour: Initial Folder Scan (Linux)"></a> |
 
 <a id="prefix-rule"></a>
 
@@ -36,7 +36,7 @@ Specify a custom prefix and preview the computed renamed filename table.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_batch_renamer/prefix-rule.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/prefix-rule.png" width="480" alt="Batch Renamer Action Tour: Add Prefix Rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/prefix-rule.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/prefix-rule.png" width="480" alt="Batch Renamer Action Tour: Add Prefix Rule (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_batch_renamer/prefix-rule.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/prefix-rule.png" width="480" alt="Batch Renamer Action Tour: Add Prefix Rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/prefix-rule.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/prefix-rule.png" width="480" alt="Batch Renamer Action Tour: Add Prefix Rule (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_batch_renamer/prefix-rule.png"><img src="../screenshots/linux/showcase/gui_batch_renamer/prefix-rule.png" width="480" alt="Batch Renamer Action Tour: Add Prefix Rule (Linux)"></a> |
 
 <a id="find-replace-rule"></a>
 
@@ -48,7 +48,7 @@ Replace 'IMG_' with 'photo_' across all matching files in the preview plan.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_batch_renamer/find-replace-rule.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/find-replace-rule.png" width="480" alt="Batch Renamer Action Tour: Find and Replace Rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/find-replace-rule.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/find-replace-rule.png" width="480" alt="Batch Renamer Action Tour: Find and Replace Rule (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_batch_renamer/find-replace-rule.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/find-replace-rule.png" width="480" alt="Batch Renamer Action Tour: Find and Replace Rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/find-replace-rule.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/find-replace-rule.png" width="480" alt="Batch Renamer Action Tour: Find and Replace Rule (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_batch_renamer/find-replace-rule.png"><img src="../screenshots/linux/showcase/gui_batch_renamer/find-replace-rule.png" width="480" alt="Batch Renamer Action Tour: Find and Replace Rule (Linux)"></a> |
 
 <a id="numbering-rule"></a>
 
@@ -60,7 +60,7 @@ Append 3-digit zero-padded sequential numbers starting from 100.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_batch_renamer/numbering-rule.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/numbering-rule.png" width="480" alt="Batch Renamer Action Tour: Sequential Numbering Rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/numbering-rule.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/numbering-rule.png" width="480" alt="Batch Renamer Action Tour: Sequential Numbering Rule (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_batch_renamer/numbering-rule.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/numbering-rule.png" width="480" alt="Batch Renamer Action Tour: Sequential Numbering Rule (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/numbering-rule.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/numbering-rule.png" width="480" alt="Batch Renamer Action Tour: Sequential Numbering Rule (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_batch_renamer/numbering-rule.png"><img src="../screenshots/linux/showcase/gui_batch_renamer/numbering-rule.png" width="480" alt="Batch Renamer Action Tour: Sequential Numbering Rule (Linux)"></a> |
 
 <a id="clear-rules"></a>
 
@@ -72,4 +72,4 @@ Reset all rule inputs and invalidate the current preview plan.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_batch_renamer/clear-rules.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/clear-rules.png" width="480" alt="Batch Renamer Action Tour: Clear All Rules (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/clear-rules.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/clear-rules.png" width="480" alt="Batch Renamer Action Tour: Clear All Rules (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_batch_renamer/clear-rules.png"><img src="../screenshots/windows/showcase/gui_batch_renamer/clear-rules.png" width="480" alt="Batch Renamer Action Tour: Clear All Rules (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_batch_renamer/clear-rules.png"><img src="../screenshots/macos/showcase/gui_batch_renamer/clear-rules.png" width="480" alt="Batch Renamer Action Tour: Clear All Rules (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_batch_renamer/clear-rules.png"><img src="../screenshots/linux/showcase/gui_batch_renamer/clear-rules.png" width="480" alt="Batch Renamer Action Tour: Clear All Rules (Linux)"></a> |

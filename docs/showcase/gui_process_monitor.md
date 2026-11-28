@@ -26,7 +26,7 @@ Populated output console showing captured lines and exited 0 status.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/overview.png"><img src="../screenshots/windows/showcase/gui_process_monitor/overview.png" width="480" alt="Process Monitor: Process monitor overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/overview.png"><img src="../screenshots/macos/showcase/gui_process_monitor/overview.png" width="480" alt="Process Monitor: Process monitor overview (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/overview.png"><img src="../screenshots/windows/showcase/gui_process_monitor/overview.png" width="480" alt="Process Monitor: Process monitor overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/overview.png"><img src="../screenshots/macos/showcase/gui_process_monitor/overview.png" width="480" alt="Process Monitor: Process monitor overview (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/overview.png"><img src="../screenshots/linux/showcase/gui_process_monitor/overview.png" width="480" alt="Process Monitor: Process monitor overview (Linux)"></a> |
 
 <a id="type-command"></a>
 
@@ -38,7 +38,7 @@ Updates the subprocess command to execute.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/type-command.png"><img src="../screenshots/windows/showcase/gui_process_monitor/type-command.png" width="480" alt="Process Monitor: Edit command line (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/type-command.png"><img src="../screenshots/macos/showcase/gui_process_monitor/type-command.png" width="480" alt="Process Monitor: Edit command line (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/type-command.png"><img src="../screenshots/windows/showcase/gui_process_monitor/type-command.png" width="480" alt="Process Monitor: Edit command line (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/type-command.png"><img src="../screenshots/macos/showcase/gui_process_monitor/type-command.png" width="480" alt="Process Monitor: Edit command line (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/type-command.png"><img src="../screenshots/linux/showcase/gui_process_monitor/type-command.png" width="480" alt="Process Monitor: Edit command line (Linux)"></a> |
 
 <a id="start-process"></a>
 
@@ -50,7 +50,7 @@ Spawns worker thread to stream subprocess output.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/start-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/start-process.png" width="480" alt="Process Monitor: Start background process (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/start-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/start-process.png" width="480" alt="Process Monitor: Start background process (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/start-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/start-process.png" width="480" alt="Process Monitor: Start background process (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/start-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/start-process.png" width="480" alt="Process Monitor: Start background process (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/start-process.png"><img src="../screenshots/linux/showcase/gui_process_monitor/start-process.png" width="480" alt="Process Monitor: Start background process (Linux)"></a> |
 
 <a id="cancel-process"></a>
 
@@ -62,7 +62,7 @@ Kills the launched job's whole process tree and reaps the child.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/cancel-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/cancel-process.png" width="480" alt="Process Monitor: Cancel running process (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/cancel-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/cancel-process.png" width="480" alt="Process Monitor: Cancel running process (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/cancel-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/cancel-process.png" width="480" alt="Process Monitor: Cancel running process (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/cancel-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/cancel-process.png" width="480" alt="Process Monitor: Cancel running process (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/cancel-process.png"><img src="../screenshots/linux/showcase/gui_process_monitor/cancel-process.png" width="480" alt="Process Monitor: Cancel running process (Linux)"></a> |
 
 <a id="select-process"></a>
 
@@ -74,7 +74,7 @@ Picks the process that Kill / Kill tree target (default: the job root).
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/select-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/select-process.png" width="480" alt="Process Monitor: Select a process in the job tree (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/select-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/select-process.png" width="480" alt="Process Monitor: Select a process in the job tree (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/select-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/select-process.png" width="480" alt="Process Monitor: Select a process in the job tree (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/select-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/select-process.png" width="480" alt="Process Monitor: Select a process in the job tree (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/select-process.png"><img src="../screenshots/linux/showcase/gui_process_monitor/select-process.png" width="480" alt="Process Monitor: Select a process in the job tree (Linux)"></a> |
 
 <a id="kill-process"></a>
 
@@ -86,7 +86,7 @@ Confirms, then terminates the selected job process immediately (SIGKILL / Termin
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/kill-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/kill-process.png" width="480" alt="Process Monitor: Kill the selected process (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/kill-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/kill-process.png" width="480" alt="Process Monitor: Kill the selected process (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/kill-process.png"><img src="../screenshots/windows/showcase/gui_process_monitor/kill-process.png" width="480" alt="Process Monitor: Kill the selected process (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/kill-process.png"><img src="../screenshots/macos/showcase/gui_process_monitor/kill-process.png" width="480" alt="Process Monitor: Kill the selected process (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/kill-process.png"><img src="../screenshots/linux/showcase/gui_process_monitor/kill-process.png" width="480" alt="Process Monitor: Kill the selected process (Linux)"></a> |
 
 <a id="kill-tree"></a>
 
@@ -98,4 +98,4 @@ Confirms, then kills the selected process and all descendants (process group / j
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_process_monitor/kill-tree.png"><img src="../screenshots/windows/showcase/gui_process_monitor/kill-tree.png" width="480" alt="Process Monitor: Kill the selected process tree (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/kill-tree.png"><img src="../screenshots/macos/showcase/gui_process_monitor/kill-tree.png" width="480" alt="Process Monitor: Kill the selected process tree (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_process_monitor/kill-tree.png"><img src="../screenshots/windows/showcase/gui_process_monitor/kill-tree.png" width="480" alt="Process Monitor: Kill the selected process tree (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_process_monitor/kill-tree.png"><img src="../screenshots/macos/showcase/gui_process_monitor/kill-tree.png" width="480" alt="Process Monitor: Kill the selected process tree (macOS)"></a> | <a href="../screenshots/linux/showcase/gui_process_monitor/kill-tree.png"><img src="../screenshots/linux/showcase/gui_process_monitor/kill-tree.png" width="480" alt="Process Monitor: Kill the selected process tree (Linux)"></a> |
