@@ -632,56 +632,72 @@ impl<B: Backend> App<B> for ShowcaseCalendarPlannerApp {
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.set_container_padding(root, 20)?;
+        ui.set_container_gap(root, 12)?;
         ui.set_flex_grow(root, 1.0)?;
         ui.attach(window, root)?;
 
+        let top_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(top_row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(top_row, 16)?;
+        ui.set_size(top_row, 600, 28)?;
+        ui.attach(root, top_row)?;
+
         let date = ui.create(WidgetKind::DatePicker, None)?;
-        ui.attach(root, date)?;
-        ui.set_position(date, 20, 20)?;
+        ui.attach(top_row, date)?;
+        ui.set_size(date, 160, 28)?;
         ui.set_min_size(date, 160, 28)?;
         ui.set_date_value(date, self.planner.selected_date())?;
 
         let title = ui.create(WidgetKind::TextInput, Some("Appointment title"))?;
-        ui.attach(root, title)?;
-        ui.set_position(title, 200, 20)?;
-        ui.set_min_size(title, 400, 28)?;
+        ui.attach(top_row, title)?;
+        ui.set_size(title, 424, 28)?;
+        ui.set_min_size(title, 200, 28)?;
+        ui.set_flex_grow(title, 1.0)?;
 
         let notes = ui.create(WidgetKind::TextInput, Some("Notes"))?;
         ui.attach(root, notes)?;
-        ui.set_position(notes, 20, 60)?;
-        ui.set_min_size(notes, 580, 28)?;
+        ui.set_size(notes, 600, 28)?;
+        ui.set_min_size(notes, 400, 28)?;
 
         let rows = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, rows)?;
-        ui.set_position(rows, 20, 105)?;
-        ui.set_min_size(rows, 580, 220)?;
+        ui.set_size(rows, 600, 220)?;
+        ui.set_min_size(rows, 400, 180)?;
         ui.set_flex_grow(rows, 1.0)?;
 
+        let btn_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(btn_row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(btn_row, 10)?;
+        ui.set_size(btn_row, 600, 32)?;
+        ui.attach(root, btn_row)?;
+
         let add = ui.create(WidgetKind::Button, Some("Add or update"))?;
-        ui.attach(root, add)?;
-        ui.set_position(add, 20, 345)?;
+        ui.attach(btn_row, add)?;
+        ui.set_size(add, 140, 32)?;
         ui.set_min_size(add, 140, 32)?;
         let _ = ui.set_icon(add, Some(IconRole::New));
 
         let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
-        ui.attach(root, delete)?;
-        ui.set_position(delete, 170, 345)?;
+        ui.attach(btn_row, delete)?;
+        ui.set_size(delete, 140, 32)?;
         ui.set_min_size(delete, 140, 32)?;
         let _ = ui.set_icon(delete, Some(IconRole::Delete));
 
         let save = ui.create(WidgetKind::Button, Some("Save"))?;
-        ui.attach(root, save)?;
-        ui.set_position(save, 320, 345)?;
+        ui.attach(btn_row, save)?;
+        ui.set_size(save, 100, 32)?;
         ui.set_min_size(save, 100, 32)?;
         let _ = ui.set_icon(save, Some(IconRole::Save));
 
         let status = ui.create(WidgetKind::Label, Some(&self.planner.message))?;
         ui.attach(root, status)?;
-        ui.set_position(status, 20, 395)?;
-        ui.set_min_size(status, 580, 32)?;
+        ui.set_size(status, 600, 32)?;
+        ui.set_min_size(status, 400, 24)?;
 
         let _ = ui.set_data_list_items(rows, &self.planner.visible_rows());
         let _ = ui.set_layout_root(window);
+        let _ = ui.compute_layout(window, 640.0, 460.0);
 
         let ids = CalendarPlannerIds {
             window,

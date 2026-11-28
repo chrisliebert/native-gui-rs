@@ -961,3 +961,95 @@ fn markpad_backtab_aliases_outdent_without_leaving_a_literal_tab() {
         assert_eq!(app.text(), "- one\n- two", "{key}");
     }
 }
+
+#[test]
+fn wysiwyg_showcase_populates_tabs_and_fits_layout_within_window_b1737() {
+    let data_dir = IsolatedDataDir::new("wysiwyg_layout_b1737");
+    let mut ui = Ui::new(MockBackend::with_natural_sizes().with_data_dir(data_dir.path()));
+    let mut app = WysiwygApp::build(&mut ui, Some(sample_wysiwyg_document()))
+        .expect("build wysiwyg showcase");
+
+    // Verify `set_layout_root(window)` is active by dispatching a no-op resize.
+    let win_spec = ui.widget(app.window).expect("window spec").clone();
+    assert_eq!(win_spec.size, Some((1180, 820)));
+    ui.backend_mut().push_event(UiEvent::WindowResized {
+        widget_id: app.window,
+        width: 1180,
+        height: 820,
+    });
+    let mut events = Vec::new();
+    ui.dispatch_events(|ev| events.push(ev))
+        .expect("dispatch resize");
+    for ev in events {
+        let _ = app.handle_event(&mut ui, ev);
+    }
+
+    let tab_spec = ui.widget(app.tab_strip).expect("tab strip spec");
+    assert!(
+        !tab_spec.tab_items.is_empty(),
+        "tab_strip must seed an initial tab title instead of rendering empty"
+    );
+    assert_eq!(
+        app.tab_pages.len(),
+        tab_spec.tab_items.len(),
+        "every tab item must own a collapsed page"
+    );
+    let (_, tab_h) = tab_spec.size.expect("tab strip laid out");
+    assert!(tab_h >= 24, "tab strip collapsed to {tab_h}px");
+
+    let abs_rect_of = |id: WidgetId| -> (i32, i32, i32, i32) {
+        let leaf = ui.widget(id).expect("leaf spec");
+        let (w, h) = leaf.size.unwrap_or((0, 0));
+        let mut x = 0i32;
+        let mut y = 0i32;
+        let mut cur = Some(id);
+        while let Some(node) = cur {
+            if node == app.window {
+                break;
+            }
+            let spec = ui.widget(node).expect("ancestor spec");
+            let (px, py) = spec.position.unwrap_or((0, 0));
+            x += px;
+            y += py;
+            cur = spec.parent;
+        }
+        (x, y, w, h)
+    };
+
+    for (name, id) in [
+        ("toolbar", app.toolbar),
+        ("tab_strip", app.tab_strip),
+        ("palette", app.palette),
+        ("tree_list", app.tree_list),
+        ("recents_list", app.recents_list),
+        ("inspector", app.inspector),
+        ("inspector_input", app.inspector_input),
+        ("inspector_apply", app.inspector_apply),
+        ("inspector_toggle", app.inspector_toggle),
+        ("status", app.status),
+    ] {
+        let (x, y, w, h) = abs_rect_of(id);
+        assert!(
+            w > 0 && h > 0,
+            "{name} must have positive size, got {w}x{h}"
+        );
+        assert!(
+            x >= 0 && y >= 0 && x + w <= 1180 && y + h <= 820,
+            "{name} overflows 1180x820 window: ({x},{y},{w}x{h})"
+        );
+    }
+
+    let (_, _, aw, _) = abs_rect_of(app.inspector_apply);
+    let (_, _, tw, _) = abs_rect_of(app.inspector_toggle);
+    assert!(
+        aw >= 120 && tw >= 180,
+        "action buttons must keep label room"
+    );
+    let (_, ay, _, ah) = abs_rect_of(app.inspector_apply);
+    let (_, sy, _, sh) = abs_rect_of(app.status);
+    assert!(
+        ay + ah <= sy,
+        "action row bottom ({}) must stay above status bar ({sy}, h={sh})",
+        ay + ah
+    );
+}

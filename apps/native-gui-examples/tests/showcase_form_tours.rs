@@ -204,3 +204,56 @@ fn showcase_forms_sample_fixtures_are_rich() {
         count
     );
 }
+
+#[test]
+fn calendar_planner_showcase_widgets_fit_within_640x460_window_b1737() {
+    let mut ui = Ui::new(MockBackend::with_natural_sizes());
+    let mut app = create_showcase_calendar_planner();
+    let window = App::<MockBackend>::build(&mut app, &mut ui).expect("build calendar showcase");
+    let ids = app.ids.expect("calendar showcase ids");
+
+    let abs_rect_of = |id: WidgetId| -> (i32, i32, i32, i32) {
+        let s = ui.widget(id).expect("widget spec");
+        let (w, h) = s.size.unwrap_or((0, 0));
+        let mut x = 0i32;
+        let mut y = 0i32;
+        let mut cur = Some(id);
+        while let Some(node) = cur {
+            if node == window {
+                break;
+            }
+            let spec = ui.widget(node).expect("ancestor spec");
+            let (px, py) = spec.position.unwrap_or((0, 0));
+            x += px;
+            y += py;
+            cur = spec.parent;
+        }
+        (x, y, w, h)
+    };
+
+    for (name, id) in [
+        ("date", ids.date),
+        ("title", ids.title),
+        ("notes", ids.notes),
+        ("rows", ids.rows),
+        ("add", ids.add),
+        ("delete", ids.delete),
+        ("save", ids.save),
+        ("status", ids.status),
+    ] {
+        let (x, y, w, h) = abs_rect_of(id);
+        assert!(w > 0 && h > 0, "{name} empty bounds ({x},{y},{w}x{h})");
+        assert!(
+            x >= 20 && y >= 0 && x + w <= 620 && y + h <= 460,
+            "{name} clips or overflows 640x460 client bounds: ({x},{y},{w}x{h})"
+        );
+    }
+
+    let (dx, _, dw, _) = abs_rect_of(ids.date);
+    let (tx, _, _, _) = abs_rect_of(ids.title);
+    assert!(
+        dx + dw + 16 <= tx,
+        "date picker right edge ({}) must clear title ({tx}) with gap",
+        dx + dw
+    );
+}

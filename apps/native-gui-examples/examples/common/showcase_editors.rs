@@ -1010,6 +1010,13 @@ impl WysiwygApp {
         let inspector_input = ui.create(WidgetKind::TextInput, None)?;
         let inspector_apply = ui.create(WidgetKind::Button, Some("Apply Text"))?;
         let inspector_toggle = ui.create(WidgetKind::Button, Some("Toggle Checked"))?;
+        let inspector_actions = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(inspector_actions, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(inspector_actions, 6)?;
+        ui.set_size(inspector_apply, 130, 28)?;
+        ui.set_size(inspector_toggle, 210, 28)?;
+        ui.attach(inspector_actions, inspector_apply)?;
+        ui.attach(inspector_actions, inspector_toggle)?;
         let status = ui.create(WidgetKind::Label, Some("Ready"))?;
 
         ui.attach(window, column)?;
@@ -1025,9 +1032,33 @@ impl WysiwygApp {
         ui.attach(canvas_viewport, canvas)?;
         ui.attach(center, inspector)?;
         ui.attach(center, inspector_input)?;
-        ui.attach(center, inspector_apply)?;
-        ui.attach(center, inspector_toggle)?;
+        ui.attach(center, inspector_actions)?;
         ui.attach(column, status)?;
+
+        let recents = native_gui_builder::wysiwyg::workspace::RecentDesigns::load(
+            native_gui_builder::wysiwyg::workspace::RecentDesigns::store_path(&app_data_root),
+        );
+        let mut workspace = native_gui_builder::wysiwyg::workspace::Workspace::new(recents);
+        if let Some(doc) = initial_doc {
+            workspace.new_tab_from_document("Dialog form", doc);
+        }
+
+        let mut tab_pages = Vec::new();
+        Self::sync_workspace_tabs_internal(
+            ui,
+            &workspace,
+            tab_strip,
+            &mut tab_pages,
+            recents_list,
+        )?;
+
+        // Register layout root & window dimensions BEFORE apply_editor_layout so
+        // compute_layout owns the geometry and AppKit auto-flow never stretches
+        // panels or pushes status below the bottom edge.
+        let editor_width = 1180;
+        let editor_height = 820;
+        ui.set_layout_root(window)?;
+        ui.set_size(window, editor_width, editor_height)?;
 
         let editor_widgets = native_gui_builder::wysiwyg::layout::EditorWidgets {
             window,
@@ -1045,13 +1076,10 @@ impl WysiwygApp {
             inspector,
             input: inspector_input,
             apply: inspector_apply,
-            toggle: inspector_toggle,
-            toggle_row: [None, None, None],
+            toggle: inspector_actions,
+            toggle_row: [Some(inspector_apply), Some(inspector_toggle), None],
             status,
         };
-
-        let editor_width = 1180;
-        let editor_height = 820;
         native_gui_builder::wysiwyg::layout::apply_editor_layout(
             ui,
             editor_widgets,
@@ -1081,17 +1109,8 @@ impl WysiwygApp {
         let mi_tutorial = ui.add_menu_item(view, "Tutorial Tip")?;
 
         ui.attach_menu_to_window(window, menu)?;
-        ui.set_size(window, editor_width, editor_height)?;
+        ui.compute_layout(window, editor_width as f32, editor_height as f32)?;
         ui.show(window)?;
-
-        let recents = native_gui_builder::wysiwyg::workspace::RecentDesigns::load(
-            native_gui_builder::wysiwyg::workspace::RecentDesigns::store_path(&app_data_root),
-        );
-        let mut workspace = native_gui_builder::wysiwyg::workspace::Workspace::new(recents);
-
-        if let Some(doc) = initial_doc {
-            workspace.new_tab_from_document("Dialog form", doc);
-        }
 
         // Palette
         let palette_kinds = native_gui_builder::wysiwyg::coverage::palette_kinds();
@@ -1127,12 +1146,46 @@ impl WysiwygApp {
             mi_preview,
             mi_tutorial,
             template_items,
-            tab_pages: Vec::new(),
+            tab_pages,
             armed_kind: None,
             tutorial_step: 0,
             localizer,
             should_exit: false,
         })
+    }
+
+    fn sync_workspace_tabs_internal<B: Backend>(
+        ui: &mut Ui<B>,
+        workspace: &native_gui_builder::wysiwyg::workspace::Workspace,
+        tab_strip: WidgetId,
+        tab_pages: &mut Vec<WidgetId>,
+        recents_list: WidgetId,
+    ) -> GuiResult<()> {
+        while tab_pages.len() < workspace.len() {
+            let page = ui.create(WidgetKind::Container, None)?;
+            ui.set_container_scroll(page, false, false)?;
+            ui.set_size(page, 1, 1)?;
+            ui.attach(tab_strip, page)?;
+            tab_pages.push(page);
+        }
+        while tab_pages.len() > workspace.len() {
+            if let Some(page) = tab_pages.pop() {
+                let _ = ui.remove(page);
+            }
+        }
+        let _ = ui.set_tab_items(tab_strip, &workspace.tab_titles());
+        let _ = ui.set_selected_index(tab_strip, workspace.active_index());
+        let mut rows: Vec<String> = workspace
+            .recents()
+            .entries()
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        if rows.is_empty() {
+            rows.push("(no recent designs)".to_owned());
+        }
+        let _ = ui.set_data_list_items(recents_list, &rows);
+        Ok(())
     }
 
     fn rebuild_tree_internal<B: Backend>(
@@ -1238,6 +1291,13 @@ impl WysiwygApp {
                             .map(|t| t.name)
                             .unwrap_or("Template");
                         self.workspace.new_tab_from_document(name, doc);
+                        let _ = Self::sync_workspace_tabs_internal(
+                            ui,
+                            &self.workspace,
+                            self.tab_strip,
+                            &mut self.tab_pages,
+                            self.recents_list,
+                        );
                         Self::rebuild_tree_internal(
                             ui,
                             self.tree_list,
