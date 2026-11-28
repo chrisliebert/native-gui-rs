@@ -320,121 +320,125 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 self.spin_phase_seconds += dt * self.spin_speed;
             }
 
-            // SAFETY: Metal commands are submitted to the valid CAMetalLayer and command queue on the main thread.
-            unsafe {
-                let drawable: Id = msg_send![self.layer, nextDrawable];
-                if drawable.is_null() {
-                    return Ok(());
-                }
-                let texture: Id = msg_send![drawable, texture];
-                if texture.is_null() {
-                    return Ok(());
-                }
-
-                let width: usize = msg_send![texture, width];
-                let height: usize = msg_send![texture, height];
-
-                if self.depth_texture.is_null()
-                    || self.depth_width != width
-                    || self.depth_height != height
-                {
-                    if !self.depth_texture.is_null() {
-                        let _: () = msg_send![self.depth_texture, release];
+            objc2::rc::autoreleasepool(|_| {
+                // SAFETY: Metal commands are submitted to the valid CAMetalLayer and command queue on the main thread.
+                unsafe {
+                    let drawable: Id = msg_send![self.layer, nextDrawable];
+                    if drawable.is_null() {
+                        return Ok(());
                     }
-                    let tex_desc_class =
-                        AnyClass::get(c"MTLTextureDescriptor").ok_or_else(|| {
-                            GuiError::Backend("missing MTLTextureDescriptor class".to_owned())
+                    let texture: Id = msg_send![drawable, texture];
+                    if texture.is_null() {
+                        return Ok(());
+                    }
+
+                    let width: usize = msg_send![texture, width];
+                    let height: usize = msg_send![texture, height];
+
+                    if self.depth_texture.is_null()
+                        || self.depth_width != width
+                        || self.depth_height != height
+                    {
+                        if !self.depth_texture.is_null() {
+                            let _: () = msg_send![self.depth_texture, release];
+                        }
+                        let tex_desc_class =
+                            AnyClass::get(c"MTLTextureDescriptor").ok_or_else(|| {
+                                GuiError::Backend("missing MTLTextureDescriptor class".to_owned())
+                            })?;
+                        let depth_desc: Id = msg_send![
+                            tex_desc_class,
+                            texture2DDescriptorWithPixelFormat: 252u64,
+                            width: width,
+                            height: height,
+                            mipmapped: false
+                        ];
+                        let _: () = msg_send![depth_desc, setUsage: 4u64];
+                        let _: () = msg_send![depth_desc, setStorageMode: 2u64];
+                        self.depth_texture =
+                            msg_send![self.device, newTextureWithDescriptor: depth_desc];
+                        self.depth_width = width;
+                        self.depth_height = height;
+                    }
+
+                    let pass_desc_class =
+                        AnyClass::get(c"MTLRenderPassDescriptor").ok_or_else(|| {
+                            GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned())
                         })?;
-                    let depth_desc: Id = msg_send![
-                        tex_desc_class,
-                        texture2DDescriptorWithPixelFormat: 252u64,
-                        width: width,
-                        height: height,
-                        mipmapped: false
+                    let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
+                    let color_attachments: Id = msg_send![pass_desc, colorAttachments];
+                    let color_att: Id =
+                        msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
+                    let _: () = msg_send![color_att, setTexture: texture];
+                    let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
+                    let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
+                    let clear_color = MTLClearColor {
+                        red: 0.08,
+                        green: 0.10,
+                        blue: 0.14,
+                        alpha: 1.0,
+                    };
+                    let _: () = msg_send![color_att, setClearColor: clear_color];
+
+                    let depth_att: Id = msg_send![pass_desc, depthAttachment];
+                    let _: () = msg_send![depth_att, setTexture: self.depth_texture];
+                    let _: () = msg_send![depth_att, setLoadAction: 2u64]; // MTLLoadActionClear
+                    let _: () = msg_send![depth_att, setStoreAction: 0u64]; // MTLStoreActionDontCare
+                    let _: () = msg_send![depth_att, setClearDepth: 1.0f64];
+
+                    let aspect = (width as f32) / (height as f32).max(1.0);
+                    let is_screenshot = std::env::var("NATIVE_GUI_SCREENSHOT_MODE").is_ok();
+                    let (yaw, pitch) = if is_screenshot {
+                        (0.65, -0.45)
+                    } else {
+                        (
+                            self.spin_phase_seconds * 0.9,
+                            -0.45 + (self.spin_phase_seconds * 0.6).sin() * 0.5,
+                        )
+                    };
+                    let uniforms = Uniforms {
+                        time: self.spin_phase_seconds,
+                        aspect,
+                        yaw,
+                        pitch,
+                    };
+
+                    let cmd_buf: Id = msg_send![self.command_queue, commandBuffer];
+                    let encoder: Id =
+                        msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
+                    let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
+                    let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
+                    // CLOCKWISE + back-face cull: CCW showed the interior/floor
+                    // of the cube on this camera. CLOCKWISE matches the Vulkan
+                    // convention that shows a convex box with the top face visible.
+                    let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
+                    let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
+                    let _: () = msg_send![
+                        encoder,
+                        setVertexBuffer: self.vertex_buffer,
+                        offset: 0usize,
+                        atIndex: 0usize
                     ];
-                    let _: () = msg_send![depth_desc, setUsage: 4u64];
-                    let _: () = msg_send![depth_desc, setStorageMode: 2u64];
-                    self.depth_texture =
-                        msg_send![self.device, newTextureWithDescriptor: depth_desc];
-                    self.depth_width = width;
-                    self.depth_height = height;
+                    let _: () = msg_send![
+                        encoder,
+                        setVertexBytes: &uniforms as *const Uniforms as *const c_void,
+                        length: std::mem::size_of::<Uniforms>(),
+                        atIndex: 1usize
+                    ];
+                    let _: () = msg_send![
+                        encoder,
+                        drawIndexedPrimitives: 3u64,
+                        indexCount: 36usize,
+                        indexType: 0u64,
+                        indexBuffer: self.index_buffer,
+                        indexBufferOffset: 0usize
+                    ];
+                    let _: () = msg_send![encoder, endEncoding];
+                    let _: () = msg_send![cmd_buf, presentDrawable: drawable];
+                    let _: () = msg_send![cmd_buf, commit];
+                    Ok(())
                 }
-
-                let pass_desc_class =
-                    AnyClass::get(c"MTLRenderPassDescriptor").ok_or_else(|| {
-                        GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned())
-                    })?;
-                let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
-                let color_attachments: Id = msg_send![pass_desc, colorAttachments];
-                let color_att: Id = msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
-                let _: () = msg_send![color_att, setTexture: texture];
-                let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
-                let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
-                let clear_color = MTLClearColor {
-                    red: 0.08,
-                    green: 0.10,
-                    blue: 0.14,
-                    alpha: 1.0,
-                };
-                let _: () = msg_send![color_att, setClearColor: clear_color];
-
-                let depth_att: Id = msg_send![pass_desc, depthAttachment];
-                let _: () = msg_send![depth_att, setTexture: self.depth_texture];
-                let _: () = msg_send![depth_att, setLoadAction: 2u64]; // MTLLoadActionClear
-                let _: () = msg_send![depth_att, setStoreAction: 0u64]; // MTLStoreActionDontCare
-                let _: () = msg_send![depth_att, setClearDepth: 1.0f64];
-
-                let aspect = (width as f32) / (height as f32).max(1.0);
-                let is_screenshot = std::env::var("NATIVE_GUI_SCREENSHOT_MODE").is_ok();
-                let (yaw, pitch) = if is_screenshot {
-                    (0.65, -0.45)
-                } else {
-                    (
-                        self.spin_phase_seconds * 0.9,
-                        -0.45 + (self.spin_phase_seconds * 0.6).sin() * 0.5,
-                    )
-                };
-                let uniforms = Uniforms {
-                    time: self.spin_phase_seconds,
-                    aspect,
-                    yaw,
-                    pitch,
-                };
-
-                let cmd_buf: Id = msg_send![self.command_queue, commandBuffer];
-                let encoder: Id = msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
-                let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
-                let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
-                // CLOCKWISE + back-face cull: CCW showed the interior/floor
-                // of the cube on this camera. CLOCKWISE matches the Vulkan
-                // convention that shows a convex box with the top face visible.
-                let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
-                let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
-                let _: () = msg_send![
-                    encoder,
-                    setVertexBuffer: self.vertex_buffer,
-                    offset: 0usize,
-                    atIndex: 0usize
-                ];
-                let _: () = msg_send![
-                    encoder,
-                    setVertexBytes: &uniforms as *const Uniforms as *const c_void,
-                    length: std::mem::size_of::<Uniforms>(),
-                    atIndex: 1usize
-                ];
-                let _: () = msg_send![
-                    encoder,
-                    drawIndexedPrimitives: 3u64,
-                    indexCount: 36usize,
-                    indexType: 0u64,
-                    indexBuffer: self.index_buffer,
-                    indexBufferOffset: 0usize
-                ];
-                let _: () = msg_send![encoder, endEncoding];
-                let _: () = msg_send![cmd_buf, presentDrawable: drawable];
-                let _: () = msg_send![cmd_buf, commit];
-            }
-            Ok(())
+            })
         }
     }
 
