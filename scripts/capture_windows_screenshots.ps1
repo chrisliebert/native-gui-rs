@@ -894,7 +894,7 @@ foreach ($ex in $TargetExamples) {
         $envRestore['NATIVE_GUI_BATCH_RENAMER_FOLDER'] = $env:NATIVE_GUI_BATCH_RENAMER_FOLDER
         $env:NATIVE_GUI_BATCH_RENAMER_FOLDER = $fixture
     }
-    elseif ($ex -eq 'gui_gpu_paint' -or $ex -eq 'gui_download_manager' -or $ex -eq 'gui_socket_chat') {
+    elseif ($ex -eq 'gui_gpu_paint' -or $ex -eq 'gui_download_manager' -or $ex -eq 'gui_socket_chat' -or $ex -eq 'gui_sqlite_explorer') {
         # B-1334: freeze the cube pose for comparable atlas cells; start transfers / chat sessions.
         $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
         $env:NATIVE_GUI_SCREENSHOT_MODE = '1'

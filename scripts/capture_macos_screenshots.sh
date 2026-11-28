@@ -803,7 +803,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     "${autoclose_var}=${AUTOCLOSE_MS}"
     "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS}"
   )
-  if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat|gui_widget_metal_canvas)$ ]]; then
+  if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat|gui_sqlite_explorer|gui_widget_metal_canvas)$ ]]; then
     autoclose_env+=("NATIVE_GUI_SCREENSHOT_MODE=1")
   elif [[ "${example}" == "gui_multi_select_dropdown" ]]; then
     # B-1398: capture the open option list on every lane.

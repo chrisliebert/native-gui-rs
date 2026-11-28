@@ -153,6 +153,46 @@ if [[ -z "${DISPLAY:-}" ]]; then
   exit 1
 fi
 
+# Park the pointer in the corner of the virtual screen, outside every example
+# window, so no capture shows a hover highlight or a pointer-position readout
+# that depends on where the pointer happened to rest. XWarpPointer needs no
+# XTEST support, which a bare Xvfb may not offer, and Xvfb puts the pointer back
+# in the middle of the screen when the warping client disconnects, so the helper
+# stays connected until this script exits.
+POINTER_PARKER_PID=""
+if command -v python3 >/dev/null 2>&1; then
+  python3 - <<'PY' &
+import ctypes
+import ctypes.util
+import time
+
+x11 = ctypes.CDLL(ctypes.util.find_library("X11"))
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XDefaultRootWindow.restype = ctypes.c_ulong
+x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x11.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+x11.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
+x11.XWarpPointer.argtypes = [
+    ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+    ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int,
+]
+x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+display = x11.XOpenDisplay(None)
+if not display:
+    raise SystemExit("cannot open the display")
+x11.XWarpPointer(
+    display, 0, x11.XDefaultRootWindow(display), 0, 0, 0, 0,
+    x11.XDisplayWidth(display, 0) - 1, x11.XDisplayHeight(display, 0) - 1,
+)
+x11.XSync(display, 0)
+while True:
+    time.sleep(3600)
+PY
+  POINTER_PARKER_PID=$!
+  sleep 0.5
+fi
+
 OUTPUT_DIR="$(realpath -m "${OUTPUT_DIR}")"
 CANONICAL_OUTPUT_DIR="$(realpath -m "${ROOT_DIR}/docs/screenshots/linux")"
 if [[ "${OUTPUT_DIR}" != "${CANONICAL_OUTPUT_DIR}" ]]; then
@@ -552,7 +592,13 @@ cleanup_run() {
     file_manager_home=""
   fi
 }
-trap cleanup_run EXIT
+stop_pointer_parker() {
+  if [[ -n "${POINTER_PARKER_PID}" ]]; then
+    kill "${POINTER_PARKER_PID}" 2>/dev/null || true
+    POINTER_PARKER_PID=""
+  fi
+}
+trap 'cleanup_run; stop_pointer_parker' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -704,7 +750,7 @@ for example in "${examples[@]}"; do
     (
       cd "${ROOT_DIR}"
       export NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
-      if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat)$ ]]; then
+      if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat|gui_sqlite_explorer)$ ]]; then
         export NATIVE_GUI_SCREENSHOT_MODE=1
       else
         unset NATIVE_GUI_SCREENSHOT_MODE || true
