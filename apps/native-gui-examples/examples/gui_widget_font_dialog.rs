@@ -50,11 +50,13 @@ fn main() {
         .create(WidgetKind::Label, Some("Selected font: Helvetica 16 pt"))
         .expect("status label should be created");
 
-    ui.set_font_dialog_data(
-        font_dialog,
-        FontDialogData::new(FontDescriptor::new("Helvetica", 16.0)),
-    )
-    .expect("font dialog preferences should be set");
+    let initial_font = FontDescriptor::new("Helvetica", 16.0);
+    ui.set_font_dialog_data(font_dialog, FontDialogData::new(initial_font.clone()))
+        .expect("font dialog preferences should be set");
+    ui.set_font(status, Some(&initial_font))
+        .expect("status label font should be set");
+    let mut committed_font = initial_font;
+    let mut committed_text = "Selected font: Helvetica 16 pt".to_owned();
     ui.attach(window, container).expect("attach container");
     ui.attach(container, font_dialog)
         .expect("attach font dialog button");
@@ -71,19 +73,38 @@ fn main() {
         &mut ui,
         &autoclose,
         |ui, event| -> GuiResult<LoopFlow> {
-            if let UiEvent::FontSelected {
-                widget_id,
-                selection: Some((descriptor, _effects)),
-            } = event
-            {
-                if widget_id == font_dialog {
+            match event {
+                UiEvent::FontChanged {
+                    widget_id,
+                    descriptor,
+                } if widget_id == font_dialog => {
                     let text = format!(
                         "Selected font: {} {:.0} pt",
                         descriptor.family, descriptor.size_pt
                     );
+                    ui.set_font(status, Some(&descriptor))?;
                     ui.set_text(status, &text)?;
-                    println!("{text}");
                 }
+                UiEvent::FontSelected {
+                    widget_id,
+                    selection,
+                } if widget_id == font_dialog => {
+                    if let Some((descriptor, _effects)) = selection {
+                        let text = format!(
+                            "Selected font: {} {:.0} pt",
+                            descriptor.family, descriptor.size_pt
+                        );
+                        committed_font = descriptor;
+                        committed_text = text.clone();
+                        ui.set_font(status, Some(&committed_font))?;
+                        ui.set_text(status, &text)?;
+                        println!("{text}");
+                    } else {
+                        ui.set_font(status, Some(&committed_font))?;
+                        ui.set_text(status, &committed_text)?;
+                    }
+                }
+                _ => {}
             }
             Ok(LoopFlow::Continue)
         },

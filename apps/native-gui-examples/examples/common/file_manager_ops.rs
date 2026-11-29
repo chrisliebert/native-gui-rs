@@ -282,7 +282,7 @@ pub fn paths_from_clipboard_text(text: &str, fs: &dyn Fs) -> Vec<PathBuf> {
 /// back to an entry unambiguously.
 pub fn format_row(entry: &Entry) -> String {
     let kind = if entry.is_dir {
-        "[DIR]".to_string()
+        "Folder".to_string()
     } else {
         human_size(entry.size)
     };

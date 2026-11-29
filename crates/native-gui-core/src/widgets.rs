@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::access::AccessibilitySpec;
 use crate::artprov::IconRole;
 use crate::error::{GuiError, GuiResult};
-use crate::pickers::{ColorDialogData, FontDialogData};
+use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::toolbar::{ToolbarItem, ToolbarOrientation};
 
 /// Opaque identifier for a widget instance managed by [`crate::Ui`].
@@ -390,6 +390,10 @@ pub enum WidgetProperty {
     Monospace,
     /// Backend-native Metal handle (`MetalCanvas`).
     MetalHandle,
+    /// Explicit widget font family, point size, weight, and slant (`Label`, `Button`, `TextInput`, `TextArea`).
+    Font,
+    /// Per-row stock-art icon roles for list controls (`DataList`, `ListView`).
+    RowIcons,
 }
 
 impl WidgetProperty {
@@ -454,6 +458,8 @@ impl WidgetProperty {
         WidgetProperty::RichTextImages,
         WidgetProperty::Monospace,
         WidgetProperty::MetalHandle,
+        WidgetProperty::Font,
+        WidgetProperty::RowIcons,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -710,6 +716,21 @@ impl WidgetProperty {
             WidgetProperty::MetalHandle => &[WidgetKind::MetalCanvas],
             #[cfg(not(feature = "widgets-canvas"))]
             WidgetProperty::MetalHandle => &[],
+            WidgetProperty::Font => {
+                const KINDS: &[WidgetKind] = &[
+                    WidgetKind::Label,
+                    WidgetKind::Button,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextInput,
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextArea,
+                ];
+                KINDS
+            }
+            #[cfg(feature = "widgets-data")]
+            WidgetProperty::RowIcons => &[WidgetKind::DataList, WidgetKind::ListView],
+            #[cfg(not(feature = "widgets-data"))]
+            WidgetProperty::RowIcons => &[],
         }
     }
 
@@ -776,6 +797,8 @@ impl WidgetProperty {
             WidgetProperty::RichTextImages => "set_rich_text_images",
             WidgetProperty::Monospace => "set_monospace",
             WidgetProperty::MetalHandle => "metal_canvas_handle",
+            WidgetProperty::Font => "set_font",
+            WidgetProperty::RowIcons => "set_row_icons",
         }
     }
 
@@ -2685,6 +2708,10 @@ pub struct WidgetSpec {
     pub rich_text_images: Vec<RichTextImage>,
     /// Monospace font rendering for text-bearing widgets (B-1054).
     pub monospace: bool,
+    /// Explicit widget font descriptor (`None` follows theme/platform defaults).
+    pub font: Option<FontDescriptor>,
+    /// Per-row stock-art icon roles for `DataList` and `ListView` controls.
+    pub row_icons: Vec<Option<IconRole>>,
 }
 
 impl WidgetSpec {
@@ -2777,6 +2804,8 @@ impl WidgetSpec {
             rich_text_images: Vec::new(),
             placeholder_text: None,
             monospace: false,
+            font: None,
+            row_icons: Vec::new(),
         }
     }
 
@@ -3837,6 +3866,8 @@ mod tests {
             WidgetProperty::Monospace => 56,
             WidgetProperty::MetalHandle => 57,
             WidgetProperty::ContainerWrap => 58,
+            WidgetProperty::Font => 59,
+            WidgetProperty::RowIcons => 60,
         }
     }
 
@@ -3877,10 +3908,12 @@ mod tests {
                 WidgetProperty::Value | WidgetProperty::Range | WidgetProperty::Step
             );
             let choice_property = matches!(property, WidgetProperty::Checked);
+            let data_property = matches!(property, WidgetProperty::RowIcons);
             if (cfg!(feature = "widgets-media") || !image_property)
                 && (cfg!(feature = "widgets-canvas") || !canvas_property)
                 && (cfg!(feature = "widgets-range") || !range_property)
                 && (cfg!(feature = "widgets-choice") || !choice_property)
+                && (cfg!(feature = "widgets-data") || !data_property)
             {
                 assert!(
                     !row.is_empty(),
@@ -3954,6 +3987,12 @@ mod tests {
             assert!(ALL_KINDS
                 .iter()
                 .all(|kind| { !WidgetProperty::Checked.supports(*kind) }));
+        }
+
+        if !cfg!(feature = "widgets-data") {
+            assert!(ALL_KINDS
+                .iter()
+                .all(|kind| { !WidgetProperty::RowIcons.supports(*kind) }));
         }
     }
 

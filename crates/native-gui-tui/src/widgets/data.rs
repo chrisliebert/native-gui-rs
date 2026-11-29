@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 #[cfg(feature = "widgets-choice")]
 use native_gui_core::WidgetKind;
-use native_gui_core::{LabelAlignment, WidgetSpec};
+use native_gui_core::{IconRole, LabelAlignment, WidgetSpec};
 
 use crate::render::{fit, px_to_cols, Painter, Rect, MUTED_FG};
 
@@ -52,7 +52,14 @@ pub(crate) fn draw_list_view(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
     }
     for (offset, row) in rows.iter().take(rect.height.saturating_sub(2)).enumerate() {
         let index = offset;
-        let line = join_cells(row, rect.width.saturating_sub(2));
+        let icon_prefix = spec
+            .row_icons
+            .get(index)
+            .and_then(|role| *role)
+            .map(|role| format!("{} ", row_icon_char(role)))
+            .unwrap_or_default();
+        let budget = rect.width.saturating_sub(2 + icon_prefix.chars().count());
+        let line = format!("{icon_prefix}{}", join_cells(row, budget));
         let row_style = if selected.contains(&index) {
             painter.accent_style(spec)
         } else {
@@ -239,13 +246,33 @@ fn draw_rows(
         } else {
             " "
         };
+        let icon_prefix = spec
+            .row_icons
+            .get(index)
+            .and_then(|role| *role)
+            .map(|role| format!("{} ", row_icon_char(role)))
+            .unwrap_or_default();
         painter.put_line(
             rect,
             index,
-            &fit(&format!("{marker} {row}"), rect.width),
+            &fit(&format!("{marker} {icon_prefix}{row}"), rect.width),
             row_style,
             LabelAlignment::Left,
         );
+    }
+}
+
+/// Maps a row `IconRole` to the glyph codepoint rasterized by `crate::font`.
+fn row_icon_char(role: IconRole) -> char {
+    match role {
+        IconRole::Folder => '\u{1F4C1}',
+        IconRole::Open => '\u{1F4C2}',
+        IconRole::File => '\u{1F4C4}',
+        _ => IconRole::ALL
+            .iter()
+            .position(|candidate| *candidate == role)
+            .and_then(|idx| char::from_u32(0xE000 + idx as u32))
+            .unwrap_or(' '),
     }
 }
 

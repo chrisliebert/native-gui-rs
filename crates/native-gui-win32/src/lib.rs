@@ -23,16 +23,17 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC,
     CreateDIBSection, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush, DeleteDC,
-    DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetCurrentObject, GetDC, GetDIBits,
-    GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, GetWindowDC,
-    InvalidateRect, LineTo, MapWindowPoints, MonitorFromWindow, MoveToEx, Polygon, Rectangle,
-    ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode,
-    SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
-    BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
-    DEFAULT_PITCH, DIB_RGB_COLORS, FF_MODERN, FIXED_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH,
-    HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
-    NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
-    WHITE_BRUSH,
+    DeleteObject, DrawFocusRect, DrawTextW, EndPaint, EnumDisplayMonitors, FillRect,
+    GetCurrentObject, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, GetStockObject, GetSysColor,
+    GetTextExtentPoint32W, GetWindowDC, InvalidateRect, LineTo, MapWindowPoints, MonitorFromWindow,
+    MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode,
+    SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, COLOR_HIGHLIGHT,
+    COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
+    DEFAULT_PITCH, DIB_RGB_COLORS, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_SINGLELINE,
+    DT_VCENTER, FF_MODERN, FIXED_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
+    HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
+    OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -125,16 +126,17 @@ use windows::Win32::UI::Controls::{
 #[cfg(feature = "widgets-data")]
 use windows::Win32::UI::Controls::{
     HTREEITEM, ICC_TREEVIEW_CLASSES, LVIR_BOUNDS, LVIS_FOCUSED, LVM_GETITEMRECT, LVM_GETTOPINDEX,
-    LVM_SCROLL, LVM_SETITEMSTATE, NMTREEVIEWW, TVE_EXPAND, TVGN_CARET, TVHITTESTINFO, TVIF_HANDLE,
-    TVIF_PARAM, TVIF_TEXT, TVINSERTSTRUCTW, TVINSERTSTRUCTW_0, TVIS_EXPANDED, TVITEMW, TVI_LAST,
-    TVI_ROOT, TVM_DELETEITEM, TVM_EXPAND, TVM_GETCOUNT, TVM_GETITEMW, TVM_GETNEXTITEM, TVM_HITTEST,
-    TVM_INSERTITEMW, TVM_SELECTITEM, TVM_SETBKCOLOR, TVM_SETEXTENDEDSTYLE, TVM_SETLINECOLOR,
-    TVM_SETTEXTCOLOR, TVN_ITEMEXPANDEDW, TVN_SELCHANGEDW, TVS_EX_DOUBLEBUFFER, TVS_HASBUTTONS,
-    TVS_HASLINES, TVS_LINESATROOT, TVS_SHOWSELALWAYS, WC_TREEVIEW,
+    LVM_SCROLL, LVM_SETITEMSTATE, MEASUREITEMSTRUCT, NMTREEVIEWW, ODT_LISTBOX, TVE_EXPAND,
+    TVGN_CARET, TVHITTESTINFO, TVIF_HANDLE, TVIF_PARAM, TVIF_TEXT, TVINSERTSTRUCTW,
+    TVINSERTSTRUCTW_0, TVIS_EXPANDED, TVITEMW, TVI_LAST, TVI_ROOT, TVM_DELETEITEM, TVM_EXPAND,
+    TVM_GETCOUNT, TVM_GETITEMW, TVM_GETNEXTITEM, TVM_HITTEST, TVM_INSERTITEMW, TVM_SELECTITEM,
+    TVM_SETBKCOLOR, TVM_SETEXTENDEDSTYLE, TVM_SETLINECOLOR, TVM_SETTEXTCOLOR, TVN_ITEMEXPANDEDW,
+    TVN_SELCHANGEDW, TVS_EX_DOUBLEBUFFER, TVS_HASBUTTONS, TVS_HASLINES, TVS_LINESATROOT,
+    TVS_SHOWSELALWAYS, WC_TREEVIEW,
 };
 use windows::Win32::UI::Controls::{
-    LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
-    LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT, LVM_GETITEMTEXTW,
+    LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_IMAGE, LVIF_STATE,
+    LVIF_TEXT, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT, LVM_GETITEMTEXTW,
     LVM_GETNEXTITEM, LVM_HITTEST, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETEXTENDEDLISTVIEWSTYLE,
     LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT, LVS_REPORT,
     LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
@@ -216,13 +218,13 @@ use native_gui_core::CanvasPrimitive;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData, ColumnSpec,
-    ContainerDirection, ContainerWrap, FileChooserMode, FontDialogData, ImageFit, LabelAlignment,
-    LabelWrap, MenuId, MenuItemId, PopupDismissReason, RichTextImage, TextRun, TimerCapabilities,
-    TimerId, TimerSpec, TimerStopPolicy, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    ContainerDirection, ContainerWrap, FileChooserMode, FontDescriptor, FontDialogData, FontWeight,
+    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason, RichTextImage,
+    TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId, TrayIconSpec,
+    UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 #[cfg(feature = "widgets-pickers")]
-use native_gui_core::{FontDescriptor, FontEffects, FontWeight, Rgba};
+use native_gui_core::{FontEffects, Rgba};
 
 mod comctl;
 mod dark;
@@ -465,6 +467,283 @@ fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
 }
 
 /// Releases a toolbar icon image list created by `apply_toolbar_items`.
+const LBS_OWNERDRAWFIXED_FLAG: u32 = 0x0010;
+const LBS_HASSTRINGS_FLAG: u32 = 0x0040;
+const LB_SETITEMHEIGHT_MSG: u32 = 0x01A0;
+const LVM_SETIMAGELIST_MSG: u32 = 0x1003;
+const LVSIL_SMALL_LIST: usize = 1;
+const ILD_TRANSPARENT_FLAG: u32 = 0x0001;
+const I_IMAGENONE_LV: i32 = -2;
+
+struct ListRowIconsProp {
+    image_list: HIMAGELIST,
+    icon_edge: i32,
+    indices: Vec<Option<i32>>,
+}
+
+#[cfg(feature = "widgets-data")]
+unsafe fn clear_list_row_icons_prop(hwnd: HWND) {
+    // SAFETY: NATIVE_GUI_LIST_ROW_ICONS, when non-null, holds a heap-allocated Box<ListRowIconsProp> owned by this backend.
+    unsafe {
+        let prop = RemovePropW(hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS")).unwrap_or_default();
+        if !prop.0.is_null() {
+            let boxed = Box::from_raw(prop.0 as *mut ListRowIconsProp);
+            destroy_image_list(Some(boxed.image_list));
+        }
+    }
+}
+
+#[cfg(not(feature = "widgets-data"))]
+unsafe fn clear_list_row_icons_prop(hwnd: HWND) {
+    let _ = hwnd;
+}
+
+#[cfg(feature = "widgets-data")]
+fn build_row_icon_image_list(
+    hwnd: HWND,
+    icons: &[Option<IconRole>],
+    mode: ThemeMode,
+) -> GuiResult<Option<ListRowIconsProp>> {
+    if !icons.iter().any(Option::is_some) {
+        return Ok(None);
+    }
+    let scale = f64::from(data_grid_window_dpi(hwnd)) / 96.0;
+    let edge =
+        native_gui_core::artprov::stock_icon_edge_for_scale(IconSize::Small, scale).max(1) as i32;
+    let list =
+    // SAFETY: Positive icon dimensions; list handle is checked before use and destroyed on failure or prop replacement.
+    unsafe {
+        seed_creation_sentinel();
+        comctl::image_list_create(edge, edge, ILC_COLOR32 | ILC_MASK, 4, 2)
+    };
+    if list.0 == 0 {
+        return Err(creation_failure(
+            "ImageList_Create",
+            // SAFETY: GetLastError reads the calling thread error slot immediately after ImageList_Create failure.
+            unsafe { GetLastError().0 },
+        ));
+    }
+    let mut role_slots: HashMap<IconRole, i32> = HashMap::new();
+    let mut indices = Vec::with_capacity(icons.len());
+    for role_opt in icons {
+        let Some(role) = role_opt else {
+            indices.push(None);
+            continue;
+        };
+        if let Some(&slot) = role_slots.get(role) {
+            indices.push(Some(slot));
+            continue;
+        }
+        // Prefer Win32 shell stock icons (SIID_FOLDER, SIID_DOCNOASSOC, etc.) and fall
+        // back to the portable ArtProvider renderer for desktop/UI roles like Home.
+        let native_attempt = match win32_stock_icon(*role) {
+            Some(Win32StockIcon::Shell(stock_id)) => {
+                // SAFETY: shell icon load extracts owned HICON/pixels and frees GDI handles before returning.
+                unsafe { load_shell_stock_icon(stock_id, *role, IconSize::Small, mode) }.ok()
+            }
+            Some(Win32StockIcon::Resource(res_id)) => {
+                // SAFETY: LoadImageW loads a shared system icon resource on the UI thread.
+                unsafe { load_native_stock_icon(res_id, *role, IconSize::Small, mode) }.ok()
+            }
+            None => None,
+        };
+        let raster = match native_attempt {
+            Some(mut stock) => {
+                if stock.width != edge as u32 || stock.height != edge as u32 {
+                    let (rw, rh, rp) =
+                        resample_rgba(stock.width, stock.height, &stock.pixels, edge as u32);
+                    stock.width = rw;
+                    stock.height = rh;
+                    stock.pixels = rp;
+                }
+                stock
+            }
+            None => native_gui_core::artprov::render_stock_icon_for_scale(
+                *role,
+                IconSize::Small,
+                mode,
+                scale,
+            ),
+        };
+        let hbitmap = match toolbar_icon_bitmap(&raster) {
+            Ok(bmp) => bmp,
+            Err(error) => {
+                destroy_image_list(Some(list));
+                return Err(error);
+            }
+        };
+        let added =
+        // SAFETY: list and hbitmap are live; ImageList_Add copies the DIB before DeleteObject.
+        unsafe {
+            seed_creation_sentinel();
+            comctl::image_list_add(list, hbitmap, None)
+        };
+        // SAFETY: hbitmap was created by toolbar_icon_bitmap and has been copied into the image list.
+        unsafe {
+            let _ = DeleteObject(HGDIOBJ(hbitmap.0));
+        }
+        if added < 0 {
+            destroy_image_list(Some(list));
+            return Err(creation_failure(
+                "ImageList_Add",
+                // SAFETY: GetLastError reads the calling thread error slot immediately after ImageList_Add failure.
+                unsafe { GetLastError().0 },
+            ));
+        }
+        role_slots.insert(*role, added);
+        indices.push(Some(added));
+    }
+    Ok(Some(ListRowIconsProp {
+        image_list: list,
+        icon_edge: edge,
+        indices,
+    }))
+}
+
+#[cfg(feature = "widgets-data")]
+unsafe fn list_row_icon_gutter(hwnd: HWND) -> i32 {
+    // SAFETY: NATIVE_GUI_LIST_ROW_ICONS, if present, is a valid Box<ListRowIconsProp> owned by the backend.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS"));
+        if prop.0.is_null() {
+            0
+        } else {
+            let state = &*(prop.0 as *const ListRowIconsProp);
+            state.icon_edge + 12
+        }
+    }
+}
+
+#[cfg(not(feature = "widgets-data"))]
+unsafe fn list_row_icon_gutter(hwnd: HWND) -> i32 {
+    let _ = hwnd;
+    0
+}
+
+#[cfg(feature = "widgets-data")]
+unsafe fn listbox_desired_row_height(hwnd: HWND, icon_edge: i32) -> i32 {
+    let text_h =
+    // SAFETY: hwnd is a live LISTBOX on the UI thread.
+    unsafe { measure_text(hwnd, "Ag") }
+        .map(|(_, h)| h)
+        .unwrap_or(16);
+    let dpi = data_grid_window_dpi(hwnd) as f32;
+    let pad = (6.0 * dpi / 96.0).round() as i32;
+    (text_h + pad).max(icon_edge + pad).max(20)
+}
+
+#[cfg(feature = "widgets-data")]
+unsafe fn paint_list_row_with_icon(item: &DRAWITEMSTRUCT) {
+    // SAFETY: Caller dispatches WM_DRAWITEM from the parent of a live LBS_OWNERDRAWFIXED | LBS_HASSTRINGS LISTBOX.
+    unsafe {
+        const LB_GETTEXT: u32 = 0x0189;
+        const LB_GETTEXTLEN: u32 = 0x018A;
+        let hwnd = item.hwndItem;
+        let hdc = item.hDC;
+        let rect = item.rcItem;
+        let is_selected = (item.itemState.0 & ODS_SELECTED.0) != 0;
+        let is_disabled = (item.itemState.0 & ODS_DISABLED.0) != 0;
+        let has_focus = (item.itemState.0 & ODS_FOCUS.0) != 0;
+
+        let (bg, fg) = if is_selected {
+            (
+                COLORREF(GetSysColor(COLOR_HIGHLIGHT)),
+                COLORREF(GetSysColor(COLOR_HIGHLIGHTTEXT)),
+            )
+        } else {
+            let surface = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"))
+                .unwrap_or_else(|| COLORREF(GetSysColor(COLOR_WINDOW)));
+            let text_color = if is_disabled {
+                COLORREF(0x0080_8080)
+            } else {
+                read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"))
+                    .unwrap_or_else(|| COLORREF(GetSysColor(COLOR_WINDOWTEXT)))
+            };
+            (surface, text_color)
+        };
+
+        let fill_brush = CreateSolidBrush(bg);
+        if !fill_brush.0.is_null() {
+            let _ = FillRect(hdc, &rect, fill_brush);
+            let _ = DeleteObject(HGDIOBJ(fill_brush.0));
+        }
+
+        if item.itemID == u32::MAX {
+            return;
+        }
+
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS"));
+        let pad_x = 6;
+        let mut text_left = rect.left + pad_x;
+        if !prop.0.is_null() {
+            let state = &*(prop.0 as *const ListRowIconsProp);
+            text_left += state.icon_edge + 6;
+            if let Some(Some(image_idx)) = state.indices.get(item.itemID as usize) {
+                let icon_y = rect.top + ((rect.bottom - rect.top) - state.icon_edge).max(0) / 2;
+                let _ = comctl::image_list_draw(
+                    state.image_list,
+                    *image_idx,
+                    hdc,
+                    rect.left + pad_x,
+                    icon_y,
+                    ILD_TRANSPARENT_FLAG,
+                );
+            }
+        }
+
+        let text_len = SendMessageW(
+            hwnd,
+            LB_GETTEXTLEN,
+            Some(WPARAM(item.itemID as usize)),
+            Some(LPARAM(0)),
+        )
+        .0;
+        if text_len > 0 {
+            let mut buffer = vec![0u16; text_len as usize + 1];
+            let copied = SendMessageW(
+                hwnd,
+                LB_GETTEXT,
+                Some(WPARAM(item.itemID as usize)),
+                Some(LPARAM(buffer.as_mut_ptr() as isize)),
+            )
+            .0;
+            if copied > 0 {
+                let font_raw = SendMessageW(hwnd, 0x0031, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                let prev_font = if font_raw != 0 {
+                    SelectObject(hdc, HGDIOBJ(font_raw as *mut _))
+                } else {
+                    HGDIOBJ::default()
+                };
+                let prev_bk = SetBkMode(hdc, TRANSPARENT);
+                let prev_fg = SetTextColor(hdc, fg);
+                let mut text_rect = RECT {
+                    left: text_left,
+                    top: rect.top,
+                    right: (rect.right - 4).max(text_left),
+                    bottom: rect.bottom,
+                };
+                let _ = DrawTextW(
+                    hdc,
+                    &mut buffer[..copied as usize],
+                    &mut text_rect,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+                );
+                let _ = SetTextColor(hdc, prev_fg);
+                if prev_bk != 0 {
+                    let _ = SetBkMode(hdc, BACKGROUND_MODE(prev_bk as u32));
+                }
+                if !prev_font.0.is_null() {
+                    let _ = SelectObject(hdc, prev_font);
+                }
+            }
+        }
+
+        if has_focus {
+            let _ = DrawFocusRect(hdc, &rect);
+        }
+    }
+}
+
 fn destroy_image_list(list: Option<HIMAGELIST>) {
     if let Some(list) = list {
         // SAFETY: The image list was created by this backend and is destroyed only after removal from any live control.
@@ -1576,6 +1855,11 @@ pub struct Win32Backend {
     /// system message font. Read when a window changes DPI so every font is
     /// rebuilt at the new scale (B-1630).
     theme_font_points: HashMap<WidgetId, f32>,
+    /// Explicit widget font descriptors set through `set_font`.
+    custom_fonts: HashMap<WidgetId, FontDescriptor>,
+    /// Per-row ArtProvider icon roles recorded through `set_row_icons`.
+    #[allow(dead_code)]
+    row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
     /// DPI each top-level window was last laid out at (B-1630). Geometry the
     /// backend keeps in device pixels is rescaled from this value when the
     /// window moves to a monitor with another scale.
@@ -1879,6 +2163,8 @@ impl Win32Backend {
                 theme: None,
                 theme_fonts: HashMap::new(),
                 theme_font_points: HashMap::new(),
+                custom_fonts: HashMap::new(),
+                row_icons: HashMap::new(),
                 window_dpis: HashMap::new(),
                 theme_overrides: HashMap::new(),
                 last_system_theme: read_apps_use_light_theme().map(|m| (m, false)),
@@ -2956,7 +3242,10 @@ impl Win32Backend {
                         {
                             height = core_height;
                         }
-                    } else if widget.kind == WidgetKind::Label {
+                    } else if widget.kind == WidgetKind::Label
+                        && !self.custom_fonts.contains_key(&child_id)
+                        && !self.theme_font_points.contains_key(&child_id)
+                    {
                         height = core_height;
                     }
                 }
@@ -4823,6 +5112,16 @@ unsafe extern "system" fn window_proc(
             return LRESULT(0);
         }
 
+        const WM_MEASUREITEM: u32 = 0x002C;
+        #[cfg(feature = "widgets-data")]
+        if msg == WM_MEASUREITEM {
+            let measure = &mut *(lparam.0 as *mut MEASUREITEMSTRUCT);
+            if measure.CtlType == ODT_LISTBOX {
+                measure.itemHeight = measure.itemHeight.max(22);
+                return LRESULT(1);
+            }
+        }
+
         if msg == WM_DRAWITEM {
             // Owner-drawn image statics paint here so the decoded bitmap fits
             // the control instead of being clipped at its natural size, and
@@ -4835,6 +5134,11 @@ unsafe extern "system" fn window_proc(
             }
             if item.CtlType == ODT_BUTTON {
                 paint_background_button(item);
+                return LRESULT(1);
+            }
+            #[cfg(feature = "widgets-data")]
+            if item.CtlType == ODT_LISTBOX {
+                paint_list_row_with_icon(item);
                 return LRESULT(1);
             }
         }
@@ -4930,6 +5234,7 @@ unsafe extern "system" fn window_proc(
                 // The demo-cube flag carries no allocation of its own.
                 let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             }
+            clear_list_row_icons_prop(hwnd);
             // Release the toolbar tooltip table attached by `apply_toolbar_items`.
             let tips_prop = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
             if !tips_prop.0.is_null() {
@@ -5292,6 +5597,12 @@ unsafe extern "system" fn control_subclass_proc(
                 let parent = GetParent(hwnd).unwrap_or_default();
                 let header = lparam.0 as *const NMHDR;
                 if !parent.0.is_null() && !header.is_null() && (*header).hwndFrom != hwnd {
+                    return SendMessageW(parent, msg, Some(wparam), Some(lparam));
+                }
+            }
+            if matches!(msg, WM_DRAWITEM | 0x002C) {
+                let parent = GetParent(hwnd).unwrap_or_default();
+                if !parent.0.is_null() {
                     return SendMessageW(parent, msg, Some(wparam), Some(lparam));
                 }
             }
@@ -9117,6 +9428,20 @@ impl Backend for Win32Backend {
             // an explicit spec background below still wins for backgrounds.
             self.apply_widget_theme(spec.id, spec.kind, hwnd)?;
 
+            if let Some(font) = &spec.font {
+                if WidgetProperty::Font.supports(spec.kind) {
+                    font.validate()
+                        .map_err(|error| GuiError::Backend(error.to_string()))?;
+                    self.custom_fonts.insert(spec.id, font.clone());
+                    self.apply_custom_font(spec.id, hwnd, font)?;
+                }
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if !spec.row_icons.is_empty() && WidgetProperty::RowIcons.supports(spec.kind) {
+                self.set_row_icons(spec.id, &spec.row_icons)?;
+            }
+
             if let Some(color) = spec.background_color {
                 self.set_background_color(spec.id, color)?;
             }
@@ -9858,6 +10183,9 @@ impl Backend for Win32Backend {
                 .get_mut(&widget_id)
                 .expect("label state checked before native update")
                 .text = text.clone();
+            if self.custom_fonts.contains_key(&widget_id) {
+                let _ = self.reflow_from(widget_id);
+            }
         }
         if is_button_class_control(kind)
             && self.button_icons.contains_key(&widget_id)
@@ -10456,6 +10784,48 @@ impl Backend for Win32Backend {
         } else {
             self.apply_default_font(widget_id, hwnd)?;
         }
+        Ok(())
+    }
+
+    fn set_font(&mut self, widget_id: WidgetId, font: Option<&FontDescriptor>) -> GuiResult<()> {
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::Font)?;
+        let (kind, hwnd) = (widget.kind, widget.hwnd);
+
+        match font {
+            Some(descriptor) => {
+                self.custom_fonts.insert(widget_id, descriptor.clone());
+                self.apply_custom_font(widget_id, hwnd, descriptor)?;
+            }
+            None => {
+                self.custom_fonts.remove(&widget_id);
+                if let Some(points) = self.theme_font_points.get(&widget_id).copied() {
+                    self.apply_widget_font(widget_id, hwnd, points)?;
+                } else {
+                    self.apply_default_font(widget_id, hwnd)?;
+                }
+                self.apply_widget_theme(widget_id, kind, hwnd)?;
+            }
+        }
+        if kind == WidgetKind::Label {
+            if let Some(state) = self.label_states.get(&widget_id) {
+                let rendered = render_label_text(hwnd, &state.text, state.width, state.wrap)?;
+                let rendered_w = to_wide(&rendered);
+                // SAFETY: hwnd is a live Label on the UI thread; rendered_w stays live across SetWindowTextW.
+                unsafe {
+                    let _ = SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr()));
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+            }
+        }
+        let _ = self.reflow_from(widget_id);
         Ok(())
     }
 
@@ -11446,7 +11816,13 @@ impl Backend for Win32Backend {
             if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
                 // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
                 unsafe {
-                    apply_list_view_rows(hwnd, &rows);
+                    let prop = GetPropW(hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS"));
+                    let indices = if prop.0.is_null() {
+                        None
+                    } else {
+                        Some((*(prop.0 as *const ListRowIconsProp)).indices.clone())
+                    };
+                    apply_list_view_rows(hwnd, &rows, indices.as_deref());
                 }
             }
             Ok(())
@@ -11466,10 +11842,55 @@ impl Backend for Win32Backend {
         if self.columned_list_views.contains(&widget_id) {
             // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
             unsafe {
-                apply_list_view_rows(hwnd, rows);
+                let prop = GetPropW(hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS"));
+                let indices = if prop.0.is_null() {
+                    None
+                } else {
+                    Some((*(prop.0 as *const ListRowIconsProp)).indices.clone())
+                };
+                apply_list_view_rows(hwnd, rows, indices.as_deref());
             }
         }
         Ok(())
+    }
+
+    fn set_row_icons(&mut self, widget_id: WidgetId, icons: &[Option<IconRole>]) -> GuiResult<()> {
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, icons);
+            Err(GuiError::UnsupportedWidget("set_row_icons"))
+        }
+        #[cfg(feature = "widgets-data")]
+        {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::RowIcons)?;
+            let hwnd = widget.hwnd;
+            let columned = self.columned_list_views.contains(&widget_id);
+            self.row_icons.insert(widget_id, icons.to_vec());
+            let want_owner_draw = !columned && icons.iter().any(Option::is_some);
+            if !columned {
+                // SAFETY: hwnd is a live LISTBOX on the UI thread.
+                let has_owner_draw = unsafe {
+                    (GetWindowLongW(hwnd, GWL_STYLE) as u32 & LBS_OWNERDRAWFIXED_FLAG) != 0
+                };
+                if want_owner_draw != has_owner_draw {
+                    return self.recreate_list_view_control(widget_id, false);
+                }
+            }
+            let row_icon_indices =
+                self.refresh_list_row_icons_on_hwnd(widget_id, hwnd, columned)?;
+            if columned {
+                if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
+                    // SAFETY: hwnd is a live SysListView32 on the UI thread.
+                    unsafe {
+                        apply_list_view_rows(hwnd, &rows, row_icon_indices.as_deref());
+                    }
+                }
+            }
+            Ok(())
+        }
     }
 
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -11919,7 +12340,13 @@ impl Backend for Win32Backend {
                             let current = rows.clone();
                             // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
                             unsafe {
-                                apply_list_view_rows(hwnd, &current);
+                                let prop = GetPropW(hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS"));
+                                let indices = if prop.0.is_null() {
+                                    None
+                                } else {
+                                    Some((*(prop.0 as *const ListRowIconsProp)).indices.clone())
+                                };
+                                apply_list_view_rows(hwnd, &current, indices.as_deref());
                             }
                         }
                     } else if let Some(items) = self.data_list_items.get_mut(&widget_id) {
@@ -12525,6 +12952,9 @@ impl Backend for Win32Backend {
         // Fall back to the active theme (or to the system message font) so
         // clearing an override never leaves the widget unstyled.
         self.apply_widget_theme(widget_id, kind, hwnd)?;
+        if let Some(descriptor) = self.custom_fonts.get(&widget_id).cloned() {
+            self.apply_custom_font(widget_id, hwnd, &descriptor)?;
+        }
         Ok(())
     }
 
@@ -13526,6 +13956,8 @@ impl Backend for Win32Backend {
         self.ime_preedits.remove(&widget_id);
         self.pending_high_surrogates.remove(&widget_id);
         self.label_states.remove(&widget_id);
+        self.custom_fonts.remove(&widget_id);
+        self.row_icons.remove(&widget_id);
         #[cfg(feature = "widgets-data")]
         {
             self.tree_view_items.remove(&widget_id);
@@ -13583,6 +14015,7 @@ impl Backend for Win32Backend {
 
         // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
+            clear_list_row_icons_prop(hwnd);
             // The grid paint reads its UI font back through this prop
             // (B-500); drop it with the window so a stale handle can never
             // be selected.
@@ -16029,6 +16462,7 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
         const LB_ADDSTRING: u32 = 0x0180;
         const LB_SETHORIZONTALEXTENT: u32 = 0x0194;
 
+        let gutter = list_row_icon_gutter(hwnd);
         SendMessageW(hwnd, LB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
         let mut max_extent = 0;
         for item in items {
@@ -16040,7 +16474,7 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
                 Some(LPARAM(value.as_ptr() as isize)),
             );
             if let Some((w, _)) = measure_text(hwnd, item) {
-                max_extent = max_extent.max(w + 16);
+                max_extent = max_extent.max(w + 16 + gutter);
             }
         }
         SendMessageW(
@@ -16084,6 +16518,7 @@ unsafe fn remeasure_list_horizontal_extent(hwnd: HWND) {
         let count = SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0)))
             .0
             .max(0);
+        let gutter = list_row_icon_gutter(hwnd);
         let mut max_extent = 0;
         for index in 0..count as usize {
             let text_len =
@@ -16104,7 +16539,7 @@ unsafe fn remeasure_list_horizontal_extent(hwnd: HWND) {
             }
             let row = String::from_utf16_lossy(&buffer[..copied as usize]);
             if let Some((w, _)) = measure_text(hwnd, &row) {
-                max_extent = max_extent.max(w + 16);
+                max_extent = max_extent.max(w + 16 + gutter);
             }
         }
         SendMessageW(
@@ -16164,10 +16599,11 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
                 Some(LPARAM(0)),
             );
         }
+        let gutter = list_row_icon_gutter(hwnd);
         let mut max_extent = 0;
         for item in items {
             if let Some((w, _)) = measure_text(hwnd, item) {
-                max_extent = max_extent.max(w + 16);
+                max_extent = max_extent.max(w + 16 + gutter);
             }
         }
         SendMessageW(
@@ -16914,6 +17350,46 @@ unsafe fn make_default_ui_font(hwnd: HWND) -> GuiResult<HFONT> {
 
 /// Creates a UI font at `point_size` logical points for `hwnd`'s DPI,
 /// matching the stock control font family so themed text stays native.
+unsafe fn make_descriptor_font(hwnd: HWND, descriptor: &FontDescriptor) -> GuiResult<HFONT> {
+    // SAFETY: The HWND is live and the UTF-16 family buffer remains live through CreateFontW; the returned HFONT is owned by the backend.
+    unsafe {
+        let dpi = widget_dpi(hwnd);
+        let height = -((descriptor.size_pt * dpi / 72.0).round() as i32).max(1);
+        let face = to_wide(&descriptor.family);
+        let weight = match descriptor.weight {
+            FontWeight::Thin => 100,
+            FontWeight::Light => 300,
+            FontWeight::Regular => 400,
+            FontWeight::Medium => 500,
+            FontWeight::Semibold => 600,
+            FontWeight::Bold => 700,
+            FontWeight::Black => 900,
+        };
+        let italic = u32::from(descriptor.italic);
+        seed_creation_sentinel();
+        let font = CreateFontW(
+            height,
+            0,
+            0,
+            0,
+            weight,
+            italic,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            u32::from(DEFAULT_PITCH.0),
+            PCWSTR(face.as_ptr()),
+        );
+        if font.0.is_null() {
+            return Err(creation_failure("CreateFontW", GetLastError().0));
+        }
+        Ok(font)
+    }
+}
+
 unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> GuiResult<HFONT> {
     // SAFETY: The HWND is live and the local LOGFONTW/face-name buffers remain allocated through CreateFontIndirectW; the resulting HFONT is returned as owned.
     unsafe {
@@ -17377,8 +17853,13 @@ impl Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let kind = widget.kind;
         let old_hwnd = widget.hwnd;
         let hidden = self.hidden_widgets.contains(&widget_id);
+        let has_row_icons = self
+            .row_icons
+            .get(&widget_id)
+            .is_some_and(|icons| icons.iter().any(Option::is_some));
 
         let (parent, x, y, width, height, visible, font, snapshot, brush) =
         // SAFETY: Process DPI awareness is selected before backend windows are created and the API receives only a scalar awareness context.
@@ -17410,6 +17891,24 @@ impl Win32Backend {
             )
         };
 
+        let selected_before: Option<usize> =
+        // SAFETY: `old_hwnd` is a live SysListView32 or LISTBOX HWND owned by this backend on the UI thread.
+        unsafe {
+            if is_list_view_control(old_hwnd) {
+                let idx = SendMessageW(
+                    old_hwnd,
+                    LVM_GETNEXTITEM,
+                    Some(WPARAM(usize::MAX)),
+                    Some(LPARAM(LVNI_SELECTED as isize)),
+                )
+                .0;
+                (idx >= 0).then_some(idx as usize)
+            } else {
+                const LB_GETCURSEL: u32 = 0x0188;
+                let idx = SendMessageW(old_hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0;
+                (idx >= 0).then_some(idx as usize)
+            }
+        };
         let (class, style) = if columned {
             (
                 w!("SysListView32"),
@@ -17419,9 +17918,21 @@ impl Win32Backend {
                     | WINDOW_STYLE(LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS),
             )
         } else {
+            let mut lb_bits = LBS_NOTIFY as u32;
+            if has_row_icons {
+                lb_bits |= LBS_OWNERDRAWFIXED_FLAG | LBS_HASSTRINGS_FLAG;
+            }
+            #[cfg(feature = "widgets-data")]
+            let hscroll = if kind == WidgetKind::DataList {
+                WS_HSCROLL
+            } else {
+                WINDOW_STYLE(0)
+            };
+            #[cfg(not(feature = "widgets-data"))]
+            let hscroll = WINDOW_STYLE(0);
             (
                 w!("LISTBOX"),
-                WS_CHILD | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
+                WS_CHILD | WS_BORDER | WS_VSCROLL | hscroll | WINDOW_STYLE(lb_bits),
             )
         };
         let style = if visible { style | WS_VISIBLE } else { style };
@@ -17458,6 +17969,7 @@ impl Win32Backend {
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
+            clear_list_row_icons_prop(old_hwnd);
             let _ = DestroyWindow(old_hwnd);
             new_hwnd
         };
@@ -17536,6 +18048,12 @@ impl Win32Backend {
             self.set_tooltip(widget_id, &text)?;
         }
 
+        #[cfg(feature = "widgets-data")]
+        let row_icon_indices =
+            self.refresh_list_row_icons_on_hwnd(widget_id, new_hwnd, columned)?;
+        #[cfg(not(feature = "widgets-data"))]
+        let row_icon_indices: Option<Vec<Option<i32>>> = None;
+
         if columned {
             self.columned_list_views.insert(widget_id);
             let columns = self
@@ -17551,7 +18069,7 @@ impl Win32Backend {
             if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
                 // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
                 unsafe {
-                    apply_list_view_rows(new_hwnd, &rows);
+                    apply_list_view_rows(new_hwnd, &rows, row_icon_indices.as_deref());
                 }
             }
         } else {
@@ -17564,7 +18082,10 @@ impl Win32Backend {
             }
         }
         #[cfg(feature = "widgets-data")]
-        self.apply_widget_theme(widget_id, WidgetKind::ListView, new_hwnd)?;
+        self.apply_widget_theme(widget_id, kind, new_hwnd)?;
+        if let Some(idx) = selected_before {
+            let _ = self.set_selected_index(widget_id, idx);
+        }
         Ok(())
     }
 
@@ -17576,7 +18097,9 @@ impl Win32Backend {
         kind: WidgetKind,
         hwnd: HWND,
     ) -> GuiResult<()> {
-        if default_font_kind(kind) {
+        if let Some(descriptor) = self.custom_fonts.get(&widget_id).cloned() {
+            self.apply_custom_font(widget_id, hwnd, &descriptor)?;
+        } else if default_font_kind(kind) {
             self.apply_default_font(widget_id, hwnd)?;
         }
 
@@ -17807,6 +18330,10 @@ impl Win32Backend {
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
                     let _ = InvalidateRect(Some(hwnd), None, true);
+                    if self.row_icons.contains_key(&widget_id) {
+                        let col = self.columned_list_views.contains(&widget_id);
+                        let _ = self.refresh_list_row_icons_on_hwnd(widget_id, hwnd, col);
+                    }
                 }
                 #[cfg(feature = "widgets-data")]
                 WidgetKind::TreeView => {
@@ -17923,6 +18450,101 @@ impl Win32Backend {
                 }
             }
         }
+        if let Some(descriptor) = self.custom_fonts.get(&widget_id).cloned() {
+            self.apply_custom_font(widget_id, hwnd, &descriptor)?;
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "widgets-data")]
+    fn refresh_list_row_icons_on_hwnd(
+        &self,
+        widget_id: WidgetId,
+        hwnd: HWND,
+        columned: bool,
+    ) -> GuiResult<Option<Vec<Option<i32>>>> {
+        let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|theme| theme.mode)
+            .unwrap_or(ThemeMode::Light);
+        let built = build_row_icon_image_list(hwnd, &icons, mode)?;
+        // SAFETY: hwnd is a live LISTBOX or SysListView32 on the UI thread; previous image list is freed after detaching.
+        unsafe {
+            clear_list_row_icons_prop(hwnd);
+            if columned {
+                if let Some(prop) = built {
+                    let indices = prop.indices.clone();
+                    let himl = prop.image_list;
+                    let boxed = Box::into_raw(Box::new(prop));
+                    let _ = SetPropW(
+                        hwnd,
+                        w!("NATIVE_GUI_LIST_ROW_ICONS"),
+                        Some(HANDLE(boxed as *mut _)),
+                    );
+                    SendMessageW(
+                        hwnd,
+                        LVM_SETIMAGELIST_MSG,
+                        Some(WPARAM(LVSIL_SMALL_LIST)),
+                        Some(LPARAM(himl.0)),
+                    );
+                    Ok(Some(indices))
+                } else {
+                    SendMessageW(
+                        hwnd,
+                        LVM_SETIMAGELIST_MSG,
+                        Some(WPARAM(LVSIL_SMALL_LIST)),
+                        Some(LPARAM(0)),
+                    );
+                    Ok(None)
+                }
+            } else if let Some(prop) = built {
+                let row_h = listbox_desired_row_height(hwnd, prop.icon_edge);
+                let indices = prop.indices.clone();
+                let boxed = Box::into_raw(Box::new(prop));
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_LIST_ROW_ICONS"),
+                    Some(HANDLE(boxed as *mut _)),
+                );
+                SendMessageW(
+                    hwnd,
+                    LB_SETITEMHEIGHT_MSG,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(row_h as isize)),
+                );
+                remeasure_list_horizontal_extent(hwnd);
+                let _ = InvalidateRect(Some(hwnd), None, true);
+                Ok(Some(indices))
+            } else {
+                remeasure_list_horizontal_extent(hwnd);
+                let _ = InvalidateRect(Some(hwnd), None, true);
+                Ok(None)
+            }
+        }
+    }
+
+    fn apply_custom_font(
+        &mut self,
+        widget_id: WidgetId,
+        hwnd: HWND,
+        descriptor: &FontDescriptor,
+    ) -> GuiResult<()> {
+        let font =
+        // SAFETY: The HWND is live on the UI thread; the resulting HFONT is owned by `self.theme_fonts`.
+        unsafe { make_descriptor_font(hwnd, descriptor)? };
+        // SAFETY: hwnd and font are live on the UI thread; bind the new handle before releasing the previous one.
+        unsafe {
+            apply_control_font(hwnd, font);
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
+        }
+        if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
+            // SAFETY: The GDI object was created by this backend and was deselected above before deletion.
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(previous.0));
+            }
+        }
         Ok(())
     }
 
@@ -18026,6 +18648,10 @@ impl Win32Backend {
             }
         }
         for (id, hwnd) in &members {
+            if let Some(descriptor) = self.custom_fonts.get(id).cloned() {
+                let _ = self.apply_custom_font(*id, *hwnd, &descriptor);
+                continue;
+            }
             if !self.theme_fonts.contains_key(id) {
                 continue;
             }
@@ -18033,6 +18659,20 @@ impl Win32Backend {
                 Some(points) => self.apply_widget_font(*id, *hwnd, points),
                 None => self.apply_default_font(*id, *hwnd),
             };
+        }
+        #[cfg(feature = "widgets-data")]
+        for (id, hwnd) in &members {
+            if self.row_icons.contains_key(id) {
+                let columned = self.columned_list_views.contains(id);
+                if let Ok(indices) = self.refresh_list_row_icons_on_hwnd(*id, *hwnd, columned) {
+                    if columned {
+                        if let Some(rows) = self.list_view_rows.get(id) {
+                            // SAFETY: hwnd is a live SysListView32 on the UI thread.
+                            unsafe { apply_list_view_rows(*hwnd, rows, indices.as_deref()) };
+                        }
+                    }
+                }
+            }
         }
         // A list's scroll width was measured in the old font; without a
         // re-measure, moving to a lower scale left a needless horizontal
@@ -20391,7 +21031,11 @@ unsafe fn apply_list_view_columns(hwnd: HWND, columns: &[ColumnSpec]) {
 /// item is rebuilt (`LVM_DELETEALLITEMS` + `LVM_INSERTITEMW` +
 /// `LVM_SETITEMTEXTW` per cell). Missing trailing cells render empty and a
 /// cell beyond the column count is ignored by the control itself.
-unsafe fn apply_list_view_rows(hwnd: HWND, rows: &[Vec<String>]) {
+unsafe fn apply_list_view_rows(
+    hwnd: HWND,
+    rows: &[Vec<String>],
+    icon_indices: Option<&[Option<i32>]>,
+) {
     // SAFETY: The list HWND is live and LVITEMW text pointers refer to UTF-16 buffers retained through synchronous row insertion.
     unsafe {
         mark_list_view_silent(hwnd, || {
@@ -20399,9 +21043,22 @@ unsafe fn apply_list_view_rows(hwnd: HWND, rows: &[Vec<String>]) {
             for (index, row) in rows.iter().enumerate() {
                 let first = row.first().cloned().unwrap_or_default();
                 let text = to_wide(&first);
+                let (mask, i_image) = if let Some(indices) = icon_indices {
+                    (
+                        LVIF_TEXT | LVIF_IMAGE,
+                        indices
+                            .get(index)
+                            .copied()
+                            .flatten()
+                            .unwrap_or(I_IMAGENONE_LV),
+                    )
+                } else {
+                    (LVIF_TEXT, 0)
+                };
                 let mut item = LVITEMW {
-                    mask: LVIF_TEXT,
+                    mask,
                     iItem: index as i32,
+                    iImage: i_image,
                     pszText: PWSTR(text.as_ptr() as *mut u16),
                     ..Default::default()
                 };
@@ -34944,6 +35601,243 @@ mod tests {
             right_margin.0 < 50 && right_margin.1 < 80 && right_margin.2 > 70,
             "right letterbox margin should match dark container brush {container_bg:?}, got {right_margin:?}"
         );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_set_font_updates_label_font_height_and_survives_theme_switch() {
+        use std::ffi::c_void;
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::Graphics::Gdi::{GetObjectW, HGDIOBJ, LOGFONTW};
+        use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+        let _guard = native_test_guard();
+        const WM_GETFONT: u32 = 0x0031;
+
+        let mut ui = Ui::new(Win32Backend::new("TestWin32SetFont").expect("backend"));
+        let window = ui
+            .create(WidgetKind::Window, Some("Font Preview Test"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("vertical");
+        let label = ui
+            .create(WidgetKind::Label, Some("Selected font: Helvetica 24 pt"))
+            .expect("label");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, label).expect("attach label");
+        ui.set_layout_root(window).expect("layout root");
+
+        let (_bw, base_h) = ui.backend().preferred_size(label).expect("base preferred");
+        let descriptor = FontDescriptor::new("Helvetica", 24.0);
+        ui.set_font(label, Some(&descriptor)).expect("set_font");
+        ui.compute_layout(window, 480.0, 240.0)
+            .expect("compute layout");
+        ui.show(window).expect("show");
+
+        let label_hwnd = ui.backend().widgets.get(&label).expect("label hwnd").hwnd;
+        let (_fw, font_pref_h) = ui
+            .backend()
+            .preferred_size(label)
+            .expect("font preferred size");
+        assert!(
+            font_pref_h > base_h + 6,
+            "24pt custom font preferred height ({font_pref_h}) should exceed default ({base_h})"
+        );
+
+        let mut rect = RECT::default();
+        // SAFETY: `label_hwnd` is a live child HWND created on the UI thread; `GetWindowRect` writes to an initialized stack RECT.
+        unsafe { GetWindowRect(label_hwnd, &mut rect) }.expect("label rect");
+        let layout_h = rect.bottom - rect.top;
+        assert!(
+            layout_h >= font_pref_h,
+            "label layout height ({layout_h}) must not be clamped below preferred height ({font_pref_h})"
+        );
+
+        let applied_hfont =
+        // SAFETY: `label_hwnd` is live; `WM_GETFONT` returns the active HFONT owned by Win32Backend.
+        unsafe { SendMessageW(label_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
+        assert_ne!(
+            applied_hfont, 0,
+            "custom font should install non-zero HFONT"
+        );
+        let mut lf = LOGFONTW::default();
+        // SAFETY: `applied_hfont` is a live GDI HFONT and `lf` is stack-allocated for `GetObjectW`.
+        let copied = unsafe {
+            GetObjectW(
+                HGDIOBJ(applied_hfont as *mut c_void),
+                std::mem::size_of::<LOGFONTW>() as i32,
+                Some((&mut lf as *mut LOGFONTW).cast::<c_void>()),
+            )
+        };
+        assert_ne!(copied, 0, "GetObjectW should read LOGFONTW");
+        assert!(
+            lf.lfHeight.abs() > 20,
+            "24pt font LOGFONT height magnitude should reflect large size, got {}",
+            lf.lfHeight
+        );
+
+        ui.set_text(label, "Updated 24 pt text")
+            .expect("set_text retains custom font sizing");
+        ui.compute_layout(window, 480.0, 240.0)
+            .expect("recompute after set_text");
+        // SAFETY: `label_hwnd` is live on the UI thread.
+        unsafe { GetWindowRect(label_hwnd, &mut rect) }.expect("rect after set_text");
+        assert!(rect.bottom - rect.top >= font_pref_h);
+
+        ui.set_theme_mode(ThemeMode::Dark).expect("dark theme");
+        let after_theme =
+        // SAFETY: `label_hwnd` is live; theme changes keep a live custom HFONT with the same metrics.
+        unsafe { SendMessageW(label_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
+        assert_ne!(
+            after_theme, 0,
+            "custom font remains attached after theme switch"
+        );
+        let mut lf_after = LOGFONTW::default();
+        // SAFETY: `after_theme` is a live GDI HFONT owned by Win32Backend and `lf_after` is stack-allocated.
+        let copied_after = unsafe {
+            GetObjectW(
+                HGDIOBJ(after_theme as *mut c_void),
+                std::mem::size_of::<LOGFONTW>() as i32,
+                Some((&mut lf_after as *mut LOGFONTW).cast::<c_void>()),
+            )
+        };
+        assert_ne!(
+            copied_after, 0,
+            "GetObjectW should read post-theme LOGFONTW"
+        );
+        assert_eq!(
+            lf_after.lfHeight, lf.lfHeight,
+            "custom font height survives theme switch"
+        );
+        assert_eq!(
+            lf_after.lfFaceName, lf.lfFaceName,
+            "custom font face survives theme switch"
+        );
+
+        ui.set_font(label, None).expect("clear custom font");
+        assert!(ui.widget(label).unwrap().font.is_none());
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn win32_set_row_icons_updates_data_list_and_columned_list_view() {
+        let _guard = native_test_guard();
+        const LB_GETTEXTLEN: u32 = 0x018A;
+        const LB_GETTEXT: u32 = 0x0189;
+        const LVM_GETIMAGELIST: u32 = 0x1002;
+
+        let mut ui = Ui::new(Win32Backend::new("TestWin32RowIcons").expect("backend"));
+        let window = ui
+            .create(WidgetKind::Window, Some("Row Icons Test"))
+            .expect("window");
+        let list = ui.create(WidgetKind::DataList, None).expect("data list");
+        let grid = ui.create(WidgetKind::ListView, None).expect("list view");
+        ui.attach(window, list).expect("attach list");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_size(list, 220, 140).expect("list size");
+        ui.set_size(grid, 320, 140).expect("grid size");
+
+        ui.set_data_list_items(
+            list,
+            &[
+                "Docs".to_owned(),
+                "notes.txt".to_owned(),
+                "plain".to_owned(),
+            ],
+        )
+        .expect("items");
+        ui.set_row_icons(list, &[Some(IconRole::Folder), Some(IconRole::File), None])
+            .expect("set data list icons");
+
+        let list_hwnd = ui.backend().widgets.get(&list).expect("list hwnd").hwnd;
+        // SAFETY: `list_hwnd` is a live LISTBOX HWND owned by this test's Ui on the UI thread.
+        let style = unsafe { GetWindowLongW(list_hwnd, GWL_STYLE) as u32 };
+        assert_ne!(
+            style & LBS_OWNERDRAWFIXED_FLAG,
+            0,
+            "DataList with icons should switch to LBS_OWNERDRAWFIXED"
+        );
+        let has_prop =
+        // SAFETY: `list_hwnd` is live and `NATIVE_GUI_LIST_ROW_ICONS` holds a backend-managed property pointer.
+        unsafe { !GetPropW(list_hwnd, w!("NATIVE_GUI_LIST_ROW_ICONS")).is_invalid() };
+        assert!(
+            has_prop,
+            "LISTBOX row-icon state property must be installed"
+        );
+
+        // SAFETY: `list_hwnd` is live with 3 strings (`LBS_HASSTRINGS`); buffer is sized from `LB_GETTEXTLEN`.
+        let first_text = unsafe {
+            let len = SendMessageW(list_hwnd, LB_GETTEXTLEN, Some(WPARAM(0)), Some(LPARAM(0)))
+                .0
+                .max(0) as usize;
+            let mut buf = vec![0u16; len + 1];
+            let written = SendMessageW(
+                list_hwnd,
+                LB_GETTEXT,
+                Some(WPARAM(0)),
+                Some(LPARAM(buf.as_mut_ptr() as isize)),
+            )
+            .0
+            .max(0) as usize;
+            String::from_utf16_lossy(&buf[..written])
+        };
+        assert_eq!(first_text, "Docs");
+
+        ui.set_row_icons(list, &[]).expect("clear data list icons");
+        let list_hwnd_cleared = ui.backend().widgets.get(&list).expect("list hwnd").hwnd;
+        // SAFETY: `list_hwnd_cleared` is the live LISTBOX HWND after recreating without icons.
+        let cleared_style = unsafe { GetWindowLongW(list_hwnd_cleared, GWL_STYLE) as u32 };
+        assert_eq!(cleared_style & LBS_OWNERDRAWFIXED_FLAG, 0);
+
+        ui.set_list_columns(
+            grid,
+            &[
+                ColumnSpec::new("Name").with_width(140),
+                ColumnSpec::new("Kind").with_width(80),
+            ],
+        )
+        .expect("columns");
+        ui.set_list_rows(
+            grid,
+            &[
+                vec!["Archive".to_owned(), "Folder".to_owned()],
+                vec!["budget.csv".to_owned(), "File".to_owned()],
+            ],
+        )
+        .expect("rows");
+        ui.set_row_icons(grid, &[Some(IconRole::Folder), Some(IconRole::File)])
+            .expect("columned list icons");
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid hwnd").hwnd;
+        // SAFETY: `grid_hwnd` is a live SysListView32 HWND owned by this test.
+        let img_list = unsafe {
+            SendMessageW(
+                grid_hwnd,
+                LVM_GETIMAGELIST,
+                Some(WPARAM(LVSIL_SMALL_LIST)),
+                Some(LPARAM(0)),
+            )
+            .0
+        };
+        assert_ne!(
+            img_list, 0,
+            "columned ListView must attach small HIMAGELIST"
+        );
+
+        ui.set_row_icons(grid, &[]).expect("clear list view icons");
+        // SAFETY: `grid_hwnd` is live; clearing row icons detaches LVSIL_SMALL HIMAGELIST.
+        let cleared_img_list = unsafe {
+            SendMessageW(
+                grid_hwnd,
+                LVM_GETIMAGELIST,
+                Some(WPARAM(LVSIL_SMALL_LIST)),
+                Some(LPARAM(0)),
+            )
+            .0
+        };
+        assert_eq!(cleared_img_list, 0);
 
         ui.remove(window).ok();
     }

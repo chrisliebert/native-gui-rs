@@ -149,7 +149,18 @@ impl ShowcaseFileManagerApp {
             .iter()
             .map(|(_, entry)| file_row_label(entry.is_dir, &entry.name, entry.size))
             .collect();
+        let icons: Vec<Option<IconRole>> = entries
+            .iter()
+            .map(|(_, entry)| {
+                Some(if entry.is_dir {
+                    IconRole::Folder
+                } else {
+                    IconRole::File
+                })
+            })
+            .collect();
         ui.set_data_list_items(ids.file_grid, &rows)?;
+        ui.set_row_icons(ids.file_grid, &icons)?;
         let path_str = self.display_path();
         ui.set_text(ids.path_bar, &path_str)?;
         let summary = format!("{} entries | Ready", rows.len());
@@ -178,7 +189,7 @@ impl ShowcaseFileManagerApp {
 /// The file-grid row text for one entry.
 fn file_row_label(is_dir: bool, name: &str, size: u64) -> String {
     if is_dir {
-        format!("[DIR] {name}")
+        name.to_owned()
     } else {
         format!("{name} ({size} bytes)")
     }
@@ -237,6 +248,16 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
         ui.set_data_list_items(
             places_list,
             &places.iter().map(|&s| s.to_string()).collect::<Vec<_>>(),
+        )?;
+        ui.set_row_icons(
+            places_list,
+            &[
+                Some(IconRole::Home),
+                Some(IconRole::Folder),
+                Some(IconRole::Folder),
+                Some(IconRole::Folder),
+                Some(IconRole::Folder),
+            ],
         )?;
 
         let file_grid = ui.create(WidgetKind::DataList, None)?;
@@ -1646,5 +1667,40 @@ mod tests {
 
         assert_ne!(app.root_dir, other_root);
         assert_eq!(other_path_bar, "utility_fixtures/file_manager");
+    }
+
+    #[test]
+    fn file_manager_showcase_uses_row_icons_instead_of_dir_prefix() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = ShowcaseFileManagerApp::new();
+        app.build(&mut ui).expect("build file manager");
+        let ids = app.ids();
+
+        let places = ui.widget(ids.places_list).expect("places_list");
+        assert_eq!(places.row_icons.first(), Some(&Some(IconRole::Home)));
+        assert!(places.row_icons[1..]
+            .iter()
+            .all(|icon| *icon == Some(IconRole::Folder)));
+
+        let grid = ui.widget(ids.file_grid).expect("file_grid");
+        assert!(
+            grid.data_list_items
+                .iter()
+                .all(|item| !item.contains("[DIR]")),
+            "directory rows should use native ArtProvider icons instead of [DIR]: {:?}",
+            grid.data_list_items
+        );
+        let docs_pos = grid
+            .data_list_items
+            .iter()
+            .position(|item| item == "Documents")
+            .expect("Documents folder in grid");
+        let readme_pos = grid
+            .data_list_items
+            .iter()
+            .position(|item| item.starts_with("README.txt"))
+            .expect("README.txt file in grid");
+        assert_eq!(grid.row_icons[docs_pos], Some(IconRole::Folder));
+        assert_eq!(grid.row_icons[readme_pos], Some(IconRole::File));
     }
 }

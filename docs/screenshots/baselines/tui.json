@@ -45,9 +45,9 @@
     },
     "apps/gui_file_manager.png": {
       "height": 384,
-      "mean_gray": 25.9,
-      "phash": "4dc98d1b13c7073b",
-      "sha256": "6933467213590032fdf9e05459110431c9e403591e717ae99ceb98a820769b16",
+      "mean_gray": 26.0,
+      "phash": "4de98d1b13c7071b",
+      "sha256": "808e3310383d4d18c6745fe53010eb446ac86315a7bf844c60692ec1e0462aff",
       "width": 640
     },
     "apps/gui_http_inspector.png": {
@@ -541,7 +541,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-29T00:48:59Z",
+  "generated": "2026-11-29T05:00:53Z",
   "generator": "scripts/visual_regression.py",
   "lane": "tui",
   "schema": "native-gui-visual-baselines/1",

@@ -673,16 +673,60 @@ fn wire_row_drop_target(
     content.add_controller(drop_target);
 }
 
-/// Builds one row's content: the shipped single label, or a columned
-/// horizontal cell box joining the column size groups (B-563).
+const ROW_ICON_NAME_PREFIX: &str = "ng-row-icon-";
+
+fn row_icon_widget(role: IconRole, mode: ThemeMode) -> gtk::Image {
+    let image = toolbar_icon_image(role, mode).unwrap_or_else(|_| gtk::Image::new());
+    image.set_pixel_size(16);
+    image.set_widget_name(&format!("{ROW_ICON_NAME_PREFIX}{}", role.as_str()));
+    image
+}
+
+fn row_content_icon_tag(content: &gtk::Widget) -> Option<String> {
+    if let Some(image) = content.downcast_ref::<gtk::Image>() {
+        return image
+            .widget_name()
+            .as_str()
+            .strip_prefix(ROW_ICON_NAME_PREFIX)
+            .map(str::to_owned);
+    }
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut child = cell_box.first_child();
+        while let Some(candidate) = child {
+            if let Some(found) = row_content_icon_tag(&candidate) {
+                return Some(found);
+            }
+            child = candidate.next_sibling();
+        }
+    }
+    None
+}
+
+/// Builds one row's content: the shipped single label (optionally with leading
+/// ArtProvider icon), or a columned horizontal cell box joining the column size
+/// groups (B-563).
 fn new_row_content(
     cells: &[String],
     columns: &[ColumnSpec],
     groups: &[gtk::SizeGroup],
     drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+    row_icon: Option<IconRole>,
+    mode: ThemeMode,
 ) -> gtk::Widget {
     if columns.is_empty() {
-        let label = gtk::Label::new(Some(cells.first().map(String::as_str).unwrap_or_default()));
+        let text = cells.first().map(String::as_str).unwrap_or_default();
+        if let Some(role) = row_icon {
+            let row_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            let image = row_icon_widget(role, mode);
+            let label = gtk::Label::new(Some(text));
+            label.set_xalign(0.0);
+            label.set_hexpand(true);
+            row_box.append(&image);
+            row_box.append(&label);
+            wire_row_drop_target(&row_box, drop);
+            return row_box.upcast();
+        }
+        let label = gtk::Label::new(Some(text));
         label.set_xalign(0.0);
         wire_row_drop_target(&label, drop);
         return label.upcast();
@@ -694,6 +738,22 @@ fn new_row_content(
         let label = gtk::Label::new(Some(text));
         label.set_xalign(0.0);
         label.set_hexpand(true);
+        if index == 0 {
+            if let Some(role) = row_icon {
+                let lead_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+                let image = row_icon_widget(role, mode);
+                lead_box.append(&image);
+                lead_box.append(&label);
+                if let Some(width) = column.width {
+                    lead_box.set_width_request(width);
+                }
+                if let Some(group) = groups.get(index) {
+                    group.add_widget(&lead_box);
+                }
+                cell_box.append(&lead_box);
+                continue;
+            }
+        }
         if let Some(width) = column.width {
             label.set_width_request(width);
         }
@@ -723,31 +783,32 @@ fn remove_row_from_groups(content: &gtk::Widget, groups: &[gtk::SizeGroup]) {
     }
 }
 
+fn collect_row_labels(content: &gtk::Widget, out: &mut Vec<gtk::Label>) {
+    if let Some(label) = content.downcast_ref::<gtk::Label>() {
+        out.push(label.clone());
+        return;
+    }
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut child = cell_box.first_child();
+        while let Some(candidate) = child {
+            collect_row_labels(&candidate, out);
+            child = candidate.next_sibling();
+        }
+    }
+}
+
 /// The cell texts one row content currently renders (B-563): a single cell
 /// for the shipped label rows, one per label for columned cell boxes.
 fn row_content_cells(content: &gtk::Widget) -> Vec<String> {
-    if let Some(label) = content.downcast_ref::<gtk::Label>() {
-        return vec![label.text().to_string()];
-    }
-    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
-        let mut cells = Vec::new();
-        let mut child = cell_box.first_child();
-        while let Some(candidate) = child {
-            if let Some(label) = candidate.downcast_ref::<gtk::Label>() {
-                cells.push(label.text().to_string());
-            }
-            child = candidate.next_sibling();
-        }
-        return cells;
-    }
-    Vec::new()
+    let mut labels = Vec::new();
+    collect_row_labels(content, &mut labels);
+    labels
+        .into_iter()
+        .map(|label| label.text().to_string())
+        .collect()
 }
 
 /// The cell texts every row of the list currently renders, in order.
-///
-/// Only `GtkListBoxRow` children count: GTK reparents a row's header widget
-/// into the list's child list, so headers must be skipped or they would
-/// look like an extra empty row (B-563).
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 fn row_contents(list: &gtk::ListBox) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
@@ -766,11 +827,19 @@ fn row_contents(list: &gtk::ListBox) -> Vec<Vec<String>> {
     rows
 }
 
-/// Rewrites a row content's cells in place when the layout matches (B-563);
-/// returns `false` when the row has to be re-composed instead (a cell-count
-/// change, e.g. switching between the label and columned contracts).
+/// Rewrites a row content's cells in place when both layout and row icon match
+/// (B-563); returns `false` when the row has to be re-composed instead.
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
-fn update_row_cells_in_place(content: &gtk::Widget, cells: &[String]) -> bool {
+fn update_row_cells_in_place(
+    content: &gtk::Widget,
+    cells: &[String],
+    row_icon: Option<IconRole>,
+) -> bool {
+    let current_icon = row_content_icon_tag(content);
+    let desired_icon = row_icon.map(|role| role.as_str().to_owned());
+    if current_icon != desired_icon {
+        return false;
+    }
     if let Some(label) = content.downcast_ref::<gtk::Label>() {
         if let Some(text) = cells.first().filter(|_| cells.len() == 1) {
             label.set_text(text);
@@ -778,15 +847,9 @@ fn update_row_cells_in_place(content: &gtk::Widget, cells: &[String]) -> bool {
         }
         return false;
     }
-    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+    if content.is::<gtk::Box>() {
         let mut labels = Vec::new();
-        let mut child = cell_box.first_child();
-        while let Some(candidate) = child {
-            if let Some(label) = candidate.downcast_ref::<gtk::Label>() {
-                labels.push(label.clone());
-            }
-            child = candidate.next_sibling();
-        }
+        collect_row_labels(content, &mut labels);
         if labels.len() != cells.len() {
             return false;
         }
@@ -853,14 +916,24 @@ fn update_list_headers(list: &gtk::ListBox, _columns: &[ColumnSpec], _groups: &[
 fn set_data_list_widget_items(
     list: &gtk::ListBox,
     items: &[String],
+    icons: &[Option<IconRole>],
+    mode: ThemeMode,
     drop: Option<(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
 ) {
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
 
-    for item in items {
-        let content = new_row_content(std::slice::from_ref(item), &[], &[], drop.as_ref());
+    for (index, item) in items.iter().enumerate() {
+        let row_icon = icons.get(index).copied().flatten();
+        let content = new_row_content(
+            std::slice::from_ref(item),
+            &[],
+            &[],
+            drop.as_ref(),
+            row_icon,
+            mode,
+        );
         list.append(&content);
     }
 }
@@ -884,17 +957,44 @@ fn splice_list_rows(
     columns: &[ColumnSpec],
     groups: &[gtk::SizeGroup],
     drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+    icons: &[Option<IconRole>],
+    mode: ThemeMode,
 ) {
+    let mut existing_icons = Vec::new();
+    let mut probe = list.first_child();
+    while let Some(child) = probe {
+        probe = child.next_sibling();
+        if let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() {
+            existing_icons.push(list_row.child().and_then(|c| row_content_icon_tag(&c)));
+        }
+    }
+    let desired_tags: Vec<Option<String>> = (0..rows.len())
+        .map(|idx| {
+            icons
+                .get(idx)
+                .copied()
+                .flatten()
+                .map(|r| r.as_str().to_owned())
+        })
+        .collect();
     let prefix = previous
         .iter()
         .zip(rows.iter())
-        .take_while(|(old, new)| old == new)
+        .enumerate()
+        .take_while(|(idx, (old, new))| {
+            old == new && existing_icons.get(*idx) == desired_tags.get(*idx)
+        })
         .count();
     let suffix = previous[prefix..]
         .iter()
         .rev()
         .zip(rows[prefix..].iter().rev())
-        .take_while(|(old, new)| old == new)
+        .enumerate()
+        .take_while(|(rev_i, (old, new))| {
+            let old_idx = previous.len() - 1 - rev_i;
+            let new_idx = rows.len() - 1 - rev_i;
+            old == new && existing_icons.get(old_idx) == desired_tags.get(new_idx)
+        })
         .count();
     let old_middle = previous.len() - prefix - suffix;
     let new_middle = rows.len() - prefix - suffix;
@@ -903,10 +1003,18 @@ fn splice_list_rows(
     let mut row = list.row_at_index(prefix as i32);
     for offset in 0..reused {
         let Some(current) = row else { break };
+        let row_icon = icons.get(prefix + offset).copied().flatten();
         if let Some(content) = current.child() {
-            if !update_row_cells_in_place(&content, &rows[prefix + offset]) {
+            if !update_row_cells_in_place(&content, &rows[prefix + offset], row_icon) {
                 remove_row_from_groups(&content, groups);
-                let replacement = new_row_content(&rows[prefix + offset], columns, groups, drop);
+                let replacement = new_row_content(
+                    &rows[prefix + offset],
+                    columns,
+                    groups,
+                    drop,
+                    row_icon,
+                    mode,
+                );
                 current.set_child(Some(&replacement));
             }
         }
@@ -916,12 +1024,16 @@ fn splice_list_rows(
     }
 
     if new_middle > old_middle {
-        // Insert the run behind the rewritten rows, before the retained
-        // suffix.
-        for (position, cells) in
-            ((prefix + reused) as i32..).zip(&rows[prefix + reused..prefix + new_middle])
+        for (offset, cells) in rows[prefix + reused..prefix + new_middle]
+            .iter()
+            .enumerate()
         {
-            list.insert(&new_row_content(cells, columns, groups, drop), position);
+            let row_idx = prefix + reused + offset;
+            let row_icon = icons.get(row_idx).copied().flatten();
+            list.insert(
+                &new_row_content(cells, columns, groups, drop, row_icon, mode),
+                row_idx as i32,
+            );
         }
     } else if old_middle > new_middle {
         // Drop the surplus run from the old middle; each removal shifts the
@@ -953,6 +1065,8 @@ fn apply_row_ops_to_list_box(
     columns: &[ColumnSpec],
     groups: &[gtk::SizeGroup],
     drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+    icons: &[Option<IconRole>],
+    mode: ThemeMode,
 ) {
     for op in ops {
         match op {
@@ -963,7 +1077,8 @@ fn apply_row_ops_to_list_box(
                 } else {
                     row.cells.as_slice()
                 };
-                let content = new_row_content(cells, columns, groups, drop);
+                let row_icon = icons.get(*index).copied().flatten();
+                let content = new_row_content(cells, columns, groups, drop, row_icon, mode);
                 list.insert(&content, *index as i32);
             }
             RowOp::Update { index, row } => {
@@ -975,9 +1090,11 @@ fn apply_row_ops_to_list_box(
                         } else {
                             row.cells.as_slice()
                         };
-                        if !update_row_cells_in_place(&content, cells) {
+                        let row_icon = icons.get(*index).copied().flatten();
+                        if !update_row_cells_in_place(&content, cells, row_icon) {
                             remove_row_from_groups(&content, groups);
-                            let replacement = new_row_content(cells, columns, groups, drop);
+                            let replacement =
+                                new_row_content(cells, columns, groups, drop, row_icon, mode);
                             list_row.set_child(Some(&replacement));
                         }
                     }
@@ -3324,6 +3441,8 @@ pub struct GtkBackend {
     padding_providers: HashMap<WidgetId, gtk::CssProvider>,
     flow_padding_providers: HashMap<WidgetId, gtk::CssProvider>,
     theme_override_providers: HashMap<(WidgetId, &'static str), gtk::CssProvider>,
+    custom_font_providers: HashMap<WidgetId, gtk::CssProvider>,
+    row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
     /// Per-widget providers that trim horizontal padding when a computed
     /// layout width is below the control's natural minimum (B-749).
     fit_providers: HashMap<WidgetId, gtk::CssProvider>,
@@ -3497,6 +3616,8 @@ impl GtkBackend {
             padding_providers: HashMap::new(),
             flow_padding_providers: HashMap::new(),
             theme_override_providers: HashMap::new(),
+            custom_font_providers: HashMap::new(),
+            row_icons: HashMap::new(),
             fit_providers: HashMap::new(),
             cached_clipboard_text: None,
             theme: None,
@@ -3623,6 +3744,9 @@ impl GtkBackend {
                     gtk::style_context_remove_provider_for_display(&display, &provider);
                 }
             }
+            if let Some(provider) = self.custom_font_providers.remove(&widget_id) {
+                gtk::style_context_remove_provider_for_display(&display, &provider);
+            }
         } else {
             self.bg_providers.remove(&widget_id);
             self.padding_providers.remove(&widget_id);
@@ -3631,6 +3755,7 @@ impl GtkBackend {
             for role in ["bg", "fg", "pad", "font"] {
                 self.theme_override_providers.remove(&(widget_id, role));
             }
+            self.custom_font_providers.remove(&widget_id);
         }
     }
 
@@ -3642,6 +3767,7 @@ impl GtkBackend {
             + self.flow_padding_providers.len()
             + self.fit_providers.len()
             + self.theme_override_providers.len()
+            + self.custom_font_providers.len()
             + usize::from(self.theme_provider.is_some())
     }
 
@@ -6870,10 +6996,24 @@ impl Backend for GtkBackend {
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let widget_id = spec.id;
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
+                let theme_mode = self
+                    .theme
+                    .as_ref()
+                    .map(|t| t.mode)
+                    .unwrap_or(ThemeMode::Light);
+                if !spec.row_icons.is_empty() {
+                    self.row_icons.insert(widget_id, spec.row_icons.clone());
+                }
                 if spec.list_columns.is_empty() {
                     let items = data_list_items(spec);
                     self.data_list_items.insert(widget_id, items.clone());
-                    set_data_list_widget_items(&list, &items, drop_config);
+                    set_data_list_widget_items(
+                        &list,
+                        &items,
+                        &spec.row_icons,
+                        theme_mode,
+                        drop_config,
+                    );
                 } else {
                     // Creation-time column model (WINWIDGET-012/B-563):
                     // render the spec's rows under its columns directly.
@@ -6898,6 +7038,8 @@ impl Backend for GtkBackend {
                         &spec.list_columns,
                         &groups,
                         drop_config.as_ref(),
+                        &spec.row_icons,
+                        theme_mode,
                     );
                     install_list_header_func(&list, spec.list_columns.clone(), groups.clone());
                     update_list_headers(&list, &spec.list_columns, &groups);
@@ -6918,7 +7060,7 @@ impl Backend for GtkBackend {
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = tree_rows(spec);
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
-                set_data_list_widget_items(&list, &items, drop_config);
+                set_data_list_widget_items(&list, &items, &[], ThemeMode::Light, drop_config);
                 let widget_id = spec.id;
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
                 NativeWidget::TreeView(NativeDataList::unscrolled(list))
@@ -7358,8 +7500,16 @@ impl Backend for GtkBackend {
                 scroller.set_propagate_natural_width(false);
                 let items = data_list_items(spec);
                 self.data_list_items.insert(spec.id, items.clone());
+                if !spec.row_icons.is_empty() {
+                    self.row_icons.insert(spec.id, spec.row_icons.clone());
+                }
+                let theme_mode = self
+                    .theme
+                    .as_ref()
+                    .map(|t| t.mode)
+                    .unwrap_or(ThemeMode::Light);
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
-                set_data_list_widget_items(&list, &items, drop_config);
+                set_data_list_widget_items(&list, &items, &spec.row_icons, theme_mode, drop_config);
 
                 let widget_id = spec.id;
                 wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
@@ -9221,6 +9371,79 @@ impl Backend for GtkBackend {
         self.set_monospace(widget_id, monospace)
     }
 
+    fn set_font(
+        &mut self,
+        widget_id: WidgetId,
+        font: Option<&native_gui_core::FontDescriptor>,
+    ) -> GuiResult<()> {
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::Font)?;
+
+        let class = format!("native-gui-wfont-{}", widget_id.0);
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+
+        if let Some(descriptor) = font {
+            let escaped = descriptor.family.replace('\\', "\\\\").replace('"', "\\\"");
+            let weight = match descriptor.weight {
+                native_gui_core::FontWeight::Thin => 100,
+                native_gui_core::FontWeight::Light => 300,
+                native_gui_core::FontWeight::Regular => 400,
+                native_gui_core::FontWeight::Medium => 500,
+                native_gui_core::FontWeight::Semibold => 600,
+                native_gui_core::FontWeight::Bold => 700,
+                native_gui_core::FontWeight::Black => 900,
+            };
+            let style = if descriptor.italic {
+                "italic"
+            } else {
+                "normal"
+            };
+            let css = format!(
+                ".{class}, .{class} > * {{ font-family: \"{escaped}\"; font-size: {}pt; font-weight: {weight}; font-style: {style}; }}",
+                descriptor.size_pt
+            );
+            if let Some(provider) = self.custom_font_providers.get(&widget_id) {
+                provider.load_from_string(&css);
+            } else {
+                let provider = gtk::CssProvider::new();
+                provider.load_from_string(&css);
+                gtk::style_context_add_provider_for_display(
+                    &display,
+                    &provider,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+                );
+                self.custom_font_providers.insert(widget_id, provider);
+            }
+            widget.widget().add_css_class(&class);
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) = widget {
+                area.view.add_css_class(&class);
+            }
+        } else {
+            widget.widget().remove_css_class(&class);
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) = widget {
+                area.view.remove_css_class(&class);
+            }
+            if let Some(provider) = self.custom_font_providers.remove(&widget_id) {
+                gtk::style_context_remove_provider_for_display(&display, &provider);
+            }
+        }
+        widget.widget().queue_resize();
+        Ok(())
+    }
+
     fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -9676,16 +9899,31 @@ impl Backend for GtkBackend {
         // re-compose them so row-level targets match the new flag.
         let (columns, groups) = self.list_column_record(widget_id);
         let drop_config = target.then(|| (Rc::clone(&self.events), widget_id));
+        let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|t| t.mode)
+            .unwrap_or(ThemeMode::Light);
         let mut row = list.first_child();
+        let mut row_idx = 0usize;
         while let Some(child) = row {
             let next = child.next_sibling();
             if let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() {
                 if let Some(content) = list_row.child() {
                     let cells = row_content_cells(&content);
-                    let replacement =
-                        new_row_content(&cells, &columns, &groups, drop_config.as_ref());
+                    let row_icon = icons.get(row_idx).copied().flatten();
+                    let replacement = new_row_content(
+                        &cells,
+                        &columns,
+                        &groups,
+                        drop_config.as_ref(),
+                        row_icon,
+                        mode,
+                    );
                     list_row.set_child(Some(&replacement));
                 }
+                row_idx += 1;
             }
             row = next;
         }
@@ -10532,6 +10770,12 @@ impl Backend for GtkBackend {
         // (cell-wise, B-563) so a keyed apply reuses row widgets instead
         // of rebuilding and keeps the native selection and scroll metrics.
         let (columns, groups) = self.list_column_record(widget_id);
+        let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|t| t.mode)
+            .unwrap_or(ThemeMode::Light);
         let previous = row_contents(list);
         let rows: Vec<Vec<String>> = items.iter().map(|text| vec![text.clone()]).collect();
         splice_list_rows(
@@ -10541,6 +10785,8 @@ impl Backend for GtkBackend {
             &columns,
             &groups,
             drop_config.as_ref(),
+            &icons,
+            mode,
         );
         if !columns.is_empty() {
             update_list_headers(list, &columns, &groups);
@@ -10593,16 +10839,31 @@ impl Backend for GtkBackend {
 
         // Re-compose every row under the new column layout, keeping the
         // cell texts each row already renders.
+        let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|t| t.mode)
+            .unwrap_or(ThemeMode::Light);
         let mut row = list.first_child();
+        let mut row_idx = 0usize;
         while let Some(child) = row {
             let next = child.next_sibling();
             if let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() {
                 if let Some(content) = list_row.child() {
                     let cells = row_content_cells(&content);
-                    let replacement =
-                        new_row_content(&cells, &column_model, &groups, drop_config.as_ref());
+                    let row_icon = icons.get(row_idx).copied().flatten();
+                    let replacement = new_row_content(
+                        &cells,
+                        &column_model,
+                        &groups,
+                        drop_config.as_ref(),
+                        row_icon,
+                        mode,
+                    );
                     list_row.set_child(Some(&replacement));
                 }
+                row_idx += 1;
             }
             row = next;
         }
@@ -10632,6 +10893,12 @@ impl Backend for GtkBackend {
             .then(|| (Rc::clone(&self.events), widget_id));
         let (column_model, groups) = self.list_column_record(widget_id);
 
+        let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|t| t.mode)
+            .unwrap_or(ThemeMode::Light);
         let previous = row_contents(list);
         splice_list_rows(
             list,
@@ -10640,6 +10907,8 @@ impl Backend for GtkBackend {
             &column_model,
             &groups,
             drop_config.as_ref(),
+            &icons,
+            mode,
         );
         if !column_model.is_empty() {
             update_list_headers(list, &column_model, &groups);
@@ -10651,6 +10920,59 @@ impl Backend for GtkBackend {
     #[cfg(not(feature = "widgets-data"))]
     fn set_list_rows(&mut self, widget_id: WidgetId, _rows: &[Vec<String>]) -> GuiResult<()> {
         self.unsupported_widget_for(widget_id, "set_list_rows")
+    }
+
+    #[cfg(feature = "widgets-data")]
+    fn set_row_icons(&mut self, widget_id: WidgetId, icons: &[Option<IconRole>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::RowIcons)?;
+        let list = match widget {
+            NativeWidget::DataList(data_list) | NativeWidget::ListView(data_list) => {
+                data_list.list.clone()
+            }
+            _ => return Err(GuiError::UnsupportedWidget("set_row_icons")),
+        };
+        self.row_icons.insert(widget_id, icons.to_vec());
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+        let (column_model, groups) = self.list_column_record(widget_id);
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|t| t.mode)
+            .unwrap_or(ThemeMode::Light);
+        let rows = row_contents(&list);
+        let selected_idx = list.selected_row().map(|r| r.index());
+        splice_list_rows(
+            &list,
+            &rows,
+            &rows,
+            &column_model,
+            &groups,
+            drop_config.as_ref(),
+            icons,
+            mode,
+        );
+        if !column_model.is_empty() {
+            update_list_headers(&list, &column_model, &groups);
+        }
+        if let Some(idx) = selected_idx.filter(|idx| *idx >= 0) {
+            self.without_echo(|| {
+                if let Some(row) = list.row_at_index(idx) {
+                    list.select_row(Some(&row));
+                }
+            });
+        }
+        Ok(())
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_row_icons(&mut self, widget_id: WidgetId, _icons: &[Option<IconRole>]) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_row_icons")
     }
 
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -10816,8 +11138,22 @@ impl Backend for GtkBackend {
                 });
                 native_gui_core::widgets::apply_row_ops_to_items(items, ops);
 
+                let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+                let mode = self
+                    .theme
+                    .as_ref()
+                    .map(|t| t.mode)
+                    .unwrap_or(ThemeMode::Light);
                 self.echo_suppression.set(self.echo_suppression.get() + 1);
-                apply_row_ops_to_list_box(&list, ops, &columns, &groups, drop_config.as_ref());
+                apply_row_ops_to_list_box(
+                    &list,
+                    ops,
+                    &columns,
+                    &groups,
+                    drop_config.as_ref(),
+                    &icons,
+                    mode,
+                );
                 self.echo_suppression.set(self.echo_suppression.get() - 1);
                 Ok(())
             }
@@ -10845,8 +11181,22 @@ impl Backend for GtkBackend {
                     native_gui_core::widgets::apply_row_ops_to_items(items, ops);
                 }
 
+                let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+                let mode = self
+                    .theme
+                    .as_ref()
+                    .map(|t| t.mode)
+                    .unwrap_or(ThemeMode::Light);
                 self.echo_suppression.set(self.echo_suppression.get() + 1);
-                apply_row_ops_to_list_box(&list, ops, &columns, &groups, drop_config.as_ref());
+                apply_row_ops_to_list_box(
+                    &list,
+                    ops,
+                    &columns,
+                    &groups,
+                    drop_config.as_ref(),
+                    &icons,
+                    mode,
+                );
                 self.echo_suppression.set(self.echo_suppression.get() - 1);
                 Ok(())
             }
@@ -11049,7 +11399,7 @@ impl Backend for GtkBackend {
                 .row_drop_targets
                 .contains(&widget_id)
                 .then(|| (Rc::clone(&self.events), widget_id));
-            set_data_list_widget_items(list, &rows, drop_config);
+            set_data_list_widget_items(list, &rows, &[], ThemeMode::Light, drop_config);
             return Ok(());
         }
 
@@ -12422,6 +12772,7 @@ impl Backend for GtkBackend {
         self.data_grid_rows.remove(&widget_id);
         self.data_list_items.remove(&widget_id);
         self.list_view_rows.remove(&widget_id);
+        self.row_icons.remove(&widget_id);
         // ARTPROV-UI-005 (B-586): the button presentation record dies with
         // the widget too.
         self.button_labels.remove(&widget_id);
@@ -19917,6 +20268,124 @@ mod tests {
             "p50 interval must be non-zero"
         );
         assert!(report.current_frame_counter >= 0);
+    }
+
+    #[test]
+    fn gtk_set_font_and_row_icons_apply_and_clean_up() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let baseline_providers = backend.active_css_provider_count();
+
+        let label_id = create(&mut backend, 9201, WidgetKind::Label, Some("Font sample"));
+        let desc = FontDescriptor::new("Sans", 20.0);
+        backend
+            .set_font(label_id, Some(&desc))
+            .expect("set label font");
+        assert_eq!(
+            backend.active_css_provider_count(),
+            baseline_providers + 1,
+            "set_font must register one widget CSS provider"
+        );
+        let font_class = format!("native-gui-wfont-{}", label_id.0);
+        assert!(
+            backend
+                .widgets
+                .get(&label_id)
+                .unwrap()
+                .widget()
+                .has_css_class(&font_class),
+            "label should gain custom font CSS class"
+        );
+
+        backend.set_font(label_id, None).expect("clear label font");
+        assert_eq!(
+            backend.active_css_provider_count(),
+            baseline_providers,
+            "clearing set_font(None) must remove CSS provider without leak"
+        );
+        assert!(!backend
+            .widgets
+            .get(&label_id)
+            .unwrap()
+            .widget()
+            .has_css_class(&font_class),);
+
+        backend
+            .set_font(label_id, Some(&desc))
+            .expect("reapply label font");
+        assert_eq!(backend.active_css_provider_count(), baseline_providers + 1);
+        backend.remove(label_id).expect("remove label");
+        assert_eq!(
+            backend.active_css_provider_count(),
+            baseline_providers,
+            "removing widget must drop custom font CSS provider"
+        );
+
+        let row_icon_tags = |list: &gtk::ListBox| -> Vec<Option<String>> {
+            let mut tags = Vec::new();
+            let mut child = list.first_child();
+            while let Some(c) = child {
+                if let Some(row) = c.downcast_ref::<gtk::ListBoxRow>() {
+                    tags.push(
+                        row.child()
+                            .and_then(|content| row_content_icon_tag(&content)),
+                    );
+                }
+                child = c.next_sibling();
+            }
+            tags
+        };
+
+        let list_id = create(&mut backend, 9202, WidgetKind::DataList, None);
+        backend
+            .set_data_list_items(list_id, &["Home".to_owned(), "notes.txt".to_owned()])
+            .expect("set items");
+        backend
+            .set_row_icons(list_id, &[Some(IconRole::Home), Some(IconRole::File)])
+            .expect("set DataList row icons");
+        let list = match backend.widgets.get(&list_id).unwrap() {
+            NativeWidget::DataList(dl) => dl.list.clone(),
+            _ => panic!("expected DataList"),
+        };
+        assert_eq!(
+            row_icon_tags(&list),
+            vec![Some("home".to_owned()), Some("file".to_owned())]
+        );
+
+        backend
+            .set_row_icons(list_id, &[])
+            .expect("clear DataList row icons");
+        assert_eq!(row_icon_tags(&list), vec![None, None]);
+
+        let grid_id = create(&mut backend, 9203, WidgetKind::ListView, None);
+        backend
+            .set_list_columns(grid_id, &[ColumnSpec::new("Name"), ColumnSpec::new("Size")])
+            .expect("set columns");
+        backend
+            .set_list_rows(
+                grid_id,
+                &[
+                    vec!["Documents".to_owned(), "-".to_owned()],
+                    vec!["budget.csv".to_owned(), "1 KB".to_owned()],
+                ],
+            )
+            .expect("set rows");
+        backend
+            .set_row_icons(grid_id, &[Some(IconRole::Folder), Some(IconRole::File)])
+            .expect("set ListView row icons");
+        let grid = match backend.widgets.get(&grid_id).unwrap() {
+            NativeWidget::ListView(lv) => lv.list.clone(),
+            _ => panic!("expected ListView"),
+        };
+        assert_eq!(
+            row_icon_tags(&grid),
+            vec![Some("folder".to_owned()), Some("file".to_owned())]
+        );
+        backend
+            .set_row_icons(grid_id, &[])
+            .expect("clear ListView icons");
+        assert_eq!(row_icon_tags(&grid), vec![None, None]);
     }
 }
 

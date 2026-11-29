@@ -24,9 +24,7 @@ use crate::image_resource::{
 use crate::layout::{LayoutNodeId, LayoutTree};
 use crate::menus::{MenuId, MenuItemId};
 use crate::motion::{ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE};
-#[cfg(any(feature = "widgets-pickers", test))]
-use crate::pickers::FontDescriptor;
-use crate::pickers::{ColorDialogData, FontDialogData};
+use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 #[cfg(feature = "routes")]
 use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
@@ -172,7 +170,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 160 items: 158 methods declared here, the inherited
+/// The trait carries 162 items: 160 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -184,10 +182,10 @@ impl Operation {
 /// |---|---|---|
 /// | Lifecycle & hierarchy | 8 | create, attach child, reparent, show/hide, remove, enable, activate |
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
-/// | Text & input properties | 11 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, live selection readback, native spell checking |
+/// | Text & input properties | 12 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, explicit font, live selection readback, native spell checking |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
 /// | Layout, containers & flow | 13 | size/min size/layout size, natural size, compressed-size floor, position, flow padding, container direction/wrap/scroll/gap/padding |
-/// | Collections, grids & trees | 17 | list items, runtime combo-box items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
+/// | Collections, grids & trees | 18 | list items, runtime combo-box items, list columns/rows, per-row art-provider icons, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
 /// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
@@ -208,7 +206,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 158 fns + 1 assoc type + 1 supertrait fn = 160
+/// It must print `Backend 160 fns + 1 assoc type + 1 supertrait fn = 162
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -1367,6 +1365,20 @@ pub trait Backend: TextMeasure {
     /// Sets monospace font rendering for text-bearing widgets (B-1054).
     fn set_monospace(&mut self, _widget_id: WidgetId, _monospace: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("set_monospace"))
+    }
+
+    /// Sets an explicit widget font descriptor (`None` clears back to the active theme font).
+    fn set_font(&mut self, _widget_id: WidgetId, _font: Option<&FontDescriptor>) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_font"))
+    }
+
+    /// Sets per-row stock-art icons for list controls (`DataList`, `ListView`).
+    fn set_row_icons(
+        &mut self,
+        _widget_id: WidgetId,
+        _icons: &[Option<IconRole>],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_row_icons"))
     }
 
     /// Creates a native system tray icon from a specification (CAP-006, B-957).
@@ -2759,6 +2771,56 @@ impl<B: Backend> Ui<B> {
         self.backend.set_monospace(widget_id, monospace)?;
         if let Some(spec) = self.widgets.get_mut(&widget_id) {
             spec.monospace = monospace;
+        }
+        Ok(())
+    }
+
+    /// Sets an explicit font family, size, weight, and slant on a supported widget (`Label`, `Button`, `TextInput`, `TextArea`).
+    ///
+    /// Passing `None` clears the custom font back to the active theme/platform default.
+    pub fn set_font(
+        &mut self,
+        widget_id: WidgetId,
+        font: Option<&FontDescriptor>,
+    ) -> GuiResult<()> {
+        self.require_property(widget_id, WidgetProperty::Font)?;
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        let previous = self
+            .widgets
+            .get(&widget_id)
+            .and_then(|spec| spec.font.clone());
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.font = font.cloned();
+        }
+        if let Err(error) = self.backend.set_font(widget_id, font) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.font = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Sets per-row [`IconRole`] icons on a `DataList` or `ListView` widget.
+    ///
+    /// Each slot aligns by row index (`None` omits an icon for that row); passing
+    /// an empty slice clears all row icons.
+    pub fn set_row_icons(
+        &mut self,
+        widget_id: WidgetId,
+        icons: &[Option<IconRole>],
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::RowIcons)?;
+        let previous = std::mem::replace(&mut spec.row_icons, icons.to_vec());
+        if let Err(error) = self.backend.set_row_icons(widget_id, icons) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.row_icons = previous;
+            }
+            return Err(error);
         }
         Ok(())
     }
@@ -10795,6 +10857,52 @@ mod tests {
     /// ARTPROV-UI-005 (B-586): the icon role is mirrored in the spec and
     /// forwarded to the backend for button-capable kinds, cleared by `None`,
     /// and non-button kinds are rejected with the operation name.
+    #[test]
+    fn set_font_validates_and_records_on_supported_widgets() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("Preview"))
+            .expect("label");
+        let window = ui.create(WidgetKind::Window, Some("Win")).expect("window");
+        let font = FontDescriptor::new("Helvetica", 16.0);
+
+        ui.set_font(label, Some(&font)).expect("set font");
+        assert_eq!(ui.widget(label).unwrap().font.as_ref(), Some(&font));
+
+        ui.set_font(label, None).expect("clear font");
+        assert_eq!(ui.widget(label).unwrap().font, None);
+
+        let invalid = FontDescriptor::new("", 12.0);
+        assert!(ui.set_font(label, Some(&invalid)).is_err());
+        assert_eq!(
+            ui.set_font(window, Some(&font)),
+            Err(GuiError::UnsupportedWidget("set_font"))
+        );
+    }
+
+    #[cfg(feature = "widgets-data")]
+    #[test]
+    fn set_row_icons_records_on_list_widgets_only() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        let view = ui.create(WidgetKind::ListView, None).expect("view");
+        let label = ui.create(WidgetKind::Label, Some("Text")).expect("label");
+        let icons = vec![Some(IconRole::Folder), Some(IconRole::File), None];
+
+        ui.set_row_icons(list, &icons).expect("datalist icons");
+        ui.set_row_icons(view, &icons).expect("listview icons");
+        assert_eq!(ui.widget(list).unwrap().row_icons, icons);
+        assert_eq!(ui.widget(view).unwrap().row_icons, icons);
+        assert_eq!(
+            ui.set_row_icons(label, &icons),
+            Err(GuiError::UnsupportedWidget("set_row_icons"))
+        );
+    }
+
     #[test]
     fn set_icon_records_on_button_capable_widgets_only() {
         let backend = MockBackend::default();

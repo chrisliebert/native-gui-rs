@@ -1925,6 +1925,17 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             "Videos",
         ],
     )?;
+    ui.set_row_icons(
+        places,
+        &[
+            Some(IconRole::Home),
+            Some(IconRole::Folder),
+            Some(IconRole::Folder),
+            Some(IconRole::Folder),
+            Some(IconRole::Folder),
+            Some(IconRole::Folder),
+        ],
+    )?;
     ui.set_min_size(places, 220, 170)?;
     ui.set_flex_grow(places, 0.35)?;
     #[cfg(feature = "widgets-data")]
@@ -1948,14 +1959,27 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_data_list_items(
             grid,
             &[
-                "📁 Documents".to_owned(),
-                "📁 Downloads".to_owned(),
-                "📁 Pictures".to_owned(),
-                "📁 Projects".to_owned(),
-                "📄 notes.txt".to_owned(),
-                "📄 report.pdf".to_owned(),
+                "Documents".to_owned(),
+                "Downloads".to_owned(),
+                "Pictures".to_owned(),
+                "Projects".to_owned(),
+                "notes.txt".to_owned(),
+                "report.pdf".to_owned(),
                 "photo.png".to_owned(),
-                "📄 budget.csv".to_owned(),
+                "budget.csv".to_owned(),
+            ],
+        )?;
+        ui.set_row_icons(
+            grid,
+            &[
+                Some(IconRole::Folder),
+                Some(IconRole::Folder),
+                Some(IconRole::Folder),
+                Some(IconRole::Folder),
+                Some(IconRole::File),
+                Some(IconRole::File),
+                Some(IconRole::File),
+                Some(IconRole::File),
             ],
         )?;
     }
@@ -6393,12 +6417,11 @@ fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_padding(container, 16)?;
     #[cfg(feature = "widgets-pickers")]
     {
+        let initial_font = FontDescriptor::new("Helvetica", 16.0);
         let dialog = ui.create(WidgetKind::FontDialog, Some("Choose a font..."))?;
         let status = ui.create(WidgetKind::Label, Some("Selected font: Helvetica 16 pt"))?;
-        ui.set_font_dialog_data(
-            dialog,
-            FontDialogData::new(FontDescriptor::new("Helvetica", 16.0)),
-        )?;
+        ui.set_font_dialog_data(dialog, FontDialogData::new(initial_font.clone()))?;
+        ui.set_font(status, Some(&initial_font))?;
         attach(ui, window, container)?;
         attach(ui, container, dialog)?;
         attach(ui, container, status)?;

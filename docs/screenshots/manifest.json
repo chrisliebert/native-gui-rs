@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-29T00:52:03.341947+00:00",
+  "last_updated": "2026-11-29T05:00:36.496627+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -547,7 +547,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_file_manager.png",
-          "size_bytes": 21607
+          "size_bytes": 24373
         },
         "macos": {
           "status": "captured",
@@ -557,12 +557,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_file_manager.png",
-          "size_bytes": 13712
+          "size_bytes": 14050
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_file_manager.png",
-          "size_bytes": 26198
+          "size_bytes": 25463
         },
         "tui": {
           "status": "captured",
@@ -1839,7 +1839,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 4111
+          "size_bytes": 5100
         },
         "macos": {
           "status": "captured",
@@ -1849,12 +1849,12 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 4752
+          "size_bytes": 6576
         },
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 6822
+          "size_bytes": 8283
         },
         "tui": {
           "status": "captured",

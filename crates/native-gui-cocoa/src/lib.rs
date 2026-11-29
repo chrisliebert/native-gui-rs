@@ -5653,6 +5653,7 @@ struct CollectionEntry {
     /// Frozen leading rows (`set_data_grid_frozen_panes`; `NSTableView` keeps
     /// them visible by floating them as group rows).
     frozen_rows: usize,
+    row_icons: Vec<Option<IconRole>>,
     drag_source: bool,
     drag_target: bool,
     selection: HashSet<(usize, usize)>,
@@ -5668,6 +5669,7 @@ impl CollectionEntry {
             row_heights: HashMap::new(),
             col_widths: HashMap::new(),
             frozen_rows: 0,
+            row_icons: Vec::new(),
             drag_source: false,
             drag_target: false,
             selection: HashSet::new(),
@@ -6183,14 +6185,57 @@ unsafe extern "C-unwind" fn table_object_value(
     unsafe {
         let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
-        let value = COLLECTIONS.with(|collections| {
-            collections
-                .borrow()
-                .get(&widget_id)
-                .map_or_else(String::new, |entry| {
-                    entry.rows.cell(row.max(0) as usize, col)
-                })
+        let row_idx = row.max(0) as usize;
+        let (value, row_icon) = COLLECTIONS.with(|collections| {
+            collections.borrow().get(&widget_id).map_or_else(
+                || (String::new(), None),
+                |entry| {
+                    let icon = if col == 0 {
+                        entry.row_icons.get(row_idx).copied().flatten()
+                    } else {
+                        None
+                    };
+                    (entry.rows.cell(row_idx, col), icon)
+                },
+            )
         });
+        if let Some(role) = row_icon {
+            if let Some(image) = cocoa_stock_image(role) {
+                let copy: id = msg_send![image, copy];
+                let icon_image = if copy != nil {
+                    let _: () = msg_send![copy, setSize: NSSize::new(14.0, 14.0)];
+                    copy
+                } else {
+                    image
+                };
+                let attachment: id = msg_send![class!(NSTextAttachment), new];
+                if attachment != nil {
+                    let _: () = msg_send![attachment, setImage: icon_image];
+                    let _: () = msg_send![
+                        attachment,
+                        setBounds: NSRect::new(NSPoint::new(0.0, -3.0), NSSize::new(14.0, 14.0))
+                    ];
+                    let icon_attr: id = msg_send![class!(NSAttributedString), attributedStringWithAttachment: attachment];
+                    let combined: id = msg_send![class!(NSMutableAttributedString), new];
+                    let _: () = msg_send![combined, appendAttributedString: icon_attr];
+                    let suffix = make_nsstring(&format!(" {value}"));
+                    let text_attr: id = msg_send![class!(NSAttributedString), alloc];
+                    let text_attr: id = msg_send![text_attr, initWithString: suffix];
+                    let _: () = msg_send![combined, appendAttributedString: text_attr];
+                    release_object(text_attr);
+                    release_object(suffix);
+                    release_object(attachment);
+                    if copy != nil {
+                        release_object(copy);
+                    }
+                    let _: id = msg_send![combined, autorelease];
+                    return combined;
+                }
+                if copy != nil {
+                    release_object(copy);
+                }
+            }
+        }
         let string = make_nsstring(&value);
         let _: id = msg_send![string, autorelease];
         string
@@ -7328,6 +7373,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             },
         };
         let mut entry = CollectionEntry::new(table, rows);
+        entry.row_icons = spec.row_icons.clone();
         entry.drag_source = spec.row_drag_source;
         entry.drag_target = spec.row_drop_target;
         #[cfg(feature = "widgets-data")]
@@ -7994,6 +8040,8 @@ pub struct MacosBackend {
     context_menus: HashMap<WidgetId, MenuId>,
     /// Monospace font configuration per widget (B-1054).
     monospace_widgets: HashMap<WidgetId, bool>,
+    /// Explicit widget font descriptor overrides (`set_font`).
+    widget_fonts: HashMap<WidgetId, FontDescriptor>,
     /// Unscaled base font remembered per `RichText` widget across styled runs.
     rich_text_base_fonts: HashMap<WidgetId, RichTextBaseFont>,
     /// Window options applied per top-level window (CAP-008, B-1046).
@@ -8819,6 +8867,7 @@ impl MacosBackend {
                 toolbars: HashMap::new(),
                 context_menus: HashMap::new(),
                 monospace_widgets: HashMap::new(),
+                widget_fonts: HashMap::new(),
                 rich_text_base_fonts: HashMap::new(),
                 window_options: HashMap::new(),
                 transient_parents: HashMap::new(),
@@ -9200,6 +9249,14 @@ impl MacosBackend {
                     apply_control_font(view, theme.typography.body_size);
                 }
                 _ => {}
+            }
+
+            if let Some(font) = self.widget_fonts.get(&widget_id) {
+                let target = resolve_text_target(view);
+                if target != nil {
+                    let ns_font = descriptor_to_ns_font(font);
+                    let _: () = msg_send![target, setFont: ns_font];
+                }
             }
 
             if let Some(overrides) = self.theme_overrides.get(&widget_id) {
@@ -13403,6 +13460,44 @@ impl Backend for MacosBackend {
         self.set_monospace(widget_id, monospace)
     }
 
+    fn set_font(&mut self, widget_id: WidgetId, font: Option<&FontDescriptor>) -> GuiResult<()> {
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        let (kind, view) = {
+            let entry = self.native(widget_id)?;
+            (entry.kind, entry.view)
+        };
+        ensure_property(kind, WidgetProperty::Font)?;
+        match font {
+            Some(descriptor) => {
+                self.widget_fonts.insert(widget_id, descriptor.clone());
+                // SAFETY: AppKit stays on the main thread; view is live and descriptor_to_ns_font returns an autoreleased NSFont.
+                unsafe {
+                    let target = resolve_text_target(view);
+                    let sel = sel!(setFont:);
+                    let responds: bool = msg_send![target, respondsToSelector: sel];
+                    if responds {
+                        let ns_font = descriptor_to_ns_font(descriptor);
+                        let _: () = msg_send![target, setFont: ns_font];
+                    }
+                }
+            }
+            None => {
+                self.widget_fonts.remove(&widget_id);
+                // SAFETY: AppKit stays on the main thread; view is live.
+                unsafe {
+                    reset_control_font(view);
+                }
+                self.apply_widget_theme(widget_id, kind, view);
+            }
+        }
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
     fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
         #[cfg(feature = "widgets-text")]
@@ -14096,6 +14191,21 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_row_icons(&mut self, widget_id: WidgetId, icons: &[Option<IconRole>]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::RowIcons)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.row_icons = icons.to_vec();
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        // SAFETY: AppKit stays on the main thread; table is the live NSTableView owned by this backend.
+        unsafe {
+            let _: () = msg_send![table, reloadData];
+        }
+        Ok(())
+    }
+
     fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ClearSelection)?;
@@ -14684,6 +14794,16 @@ impl Backend for MacosBackend {
         // Fall back to the active theme so clearing an override never leaves
         // the widget unstyled.
         self.apply_widget_theme(widget_id, kind, view);
+        if let Some(font) = self.widget_fonts.get(&widget_id) {
+            // SAFETY: AppKit stays on the main thread; view is live and descriptor_to_ns_font returns an autoreleased NSFont.
+            unsafe {
+                let target = resolve_text_target(view);
+                if target != nil {
+                    let ns_font = descriptor_to_ns_font(font);
+                    let _: () = msg_send![target, setFont: ns_font];
+                }
+            }
+        }
         self.sync_rich_text_base_font_after_theme(widget_id, kind);
         Ok(())
     }
@@ -15414,6 +15534,7 @@ impl Backend for MacosBackend {
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
         self.context_menus.remove(&widget_id);
         self.monospace_widgets.remove(&widget_id);
+        self.widget_fonts.remove(&widget_id);
         self.rich_text_base_fonts.remove(&widget_id);
         self.window_options.remove(&widget_id);
         self.timers

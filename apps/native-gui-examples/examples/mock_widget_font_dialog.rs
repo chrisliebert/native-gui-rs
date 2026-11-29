@@ -16,7 +16,11 @@ fn main() {
         .create(WidgetKind::Label, Some("Selected font: Helvetica 16 pt"))
         .expect("status label should be created");
 
-    let mut data = FontDialogData::new(FontDescriptor::new("Helvetica", 16.0));
+    let initial_font = FontDescriptor::new("Helvetica", 16.0);
+    ui.set_font(status, Some(&initial_font))
+        .expect("initial status font should be set");
+
+    let mut data = FontDialogData::new(initial_font);
     data.max_size_pt = Some(24.0);
     ui.set_font_dialog_data(font_dialog, data)
         .expect("font dialog preferences should be set");
@@ -42,6 +46,7 @@ fn main() {
         } = event
         {
             if widget_id == font_dialog {
+                ui.set_font(status, Some(&descriptor))?;
                 ui.set_text(
                     status,
                     &format!(
@@ -67,6 +72,11 @@ fn main() {
             .map(|data| data.initial.size_pt),
         Some(24.0),
         "accepted font size should be remembered within the configured range"
+    );
+    assert_eq!(
+        ui.widget(status).and_then(|spec| spec.font.clone()),
+        Some(FontDescriptor::new("Avenir Next", 24.0)),
+        "status label spec should record the selected font"
     );
     println!("mock_widget_font_dialog PASS — accepted font updates the label");
 }

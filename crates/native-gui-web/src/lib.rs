@@ -8,7 +8,7 @@ use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
 use native_gui_core::menus::{MenuId, MenuItemId};
 #[allow(unused_imports)]
-use native_gui_core::pickers::{ColorDialogData, FontDialogData, Rgba};
+use native_gui_core::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontWeight, Rgba};
 use native_gui_core::ui::TextMeasure;
 #[cfg(all(feature = "widgets-canvas", any(target_arch = "wasm32", test)))]
 use native_gui_core::widgets::CanvasPrimitive;
@@ -20,6 +20,8 @@ use native_gui_core::widgets::{
     TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use native_gui_core::{Backend, Theme, ThemeOverride, TrayIconId, TrayIconSpec};
+#[allow(unused_imports)]
+use native_gui_core::{IconRole, IconSize, ThemeMode};
 use native_gui_core::{LoopFlow, Ui};
 use wasm_bindgen::closure::Closure;
 #[cfg(target_arch = "wasm32")]
@@ -347,6 +349,7 @@ pub struct WebBackend {
     window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
     closures: EventClosures,
     list_items: HashMap<WidgetId, Vec<String>>,
+    row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
     /// Last `scroll_to_row` index for list widgets (DX-009 / B-1620).
     list_scroll_anchors: HashMap<WidgetId, usize>,
     tab_items: HashMap<WidgetId, Vec<String>>,
@@ -374,6 +377,7 @@ pub struct WebBackend {
     text_completion: HashMap<WidgetId, Vec<String>>,
     /// B-1213: per-widget theme overrides applied to the DOM.
     widget_theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
+    widget_fonts: HashMap<WidgetId, FontDescriptor>,
     /// B-1213: last theme applied through `set_theme`/`set_theme_mode`.
     theme: Option<Theme>,
     /// Widgets displaying the built-in demo cube (VulkanCanvas).
@@ -448,6 +452,7 @@ impl WebBackend {
             window_bodies: HashMap::new(),
             closures: HashMap::new(),
             list_items: HashMap::new(),
+            row_icons: HashMap::new(),
             list_scroll_anchors: HashMap::new(),
             tab_items: HashMap::new(),
             selected_indices: HashMap::new(),
@@ -466,6 +471,7 @@ impl WebBackend {
             font_dialog_data: HashMap::new(),
             text_completion: HashMap::new(),
             widget_theme_overrides: HashMap::new(),
+            widget_fonts: HashMap::new(),
             theme: None,
             demo_cubes: HashSet::new(),
             checked_states: HashMap::new(),
@@ -1735,6 +1741,136 @@ fn apply_label_wrap_styles(element: &web_sys::HtmlElement, wrap: LabelWrap) {
     }
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in bytes {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn adler32(bytes: &[u8]) -> u32 {
+    const MOD: u32 = 65521;
+    let mut a = 1u32;
+    let mut b = 0u32;
+    for &byte in bytes {
+        a = (a + u32::from(byte)) % MOD;
+        b = (b + a) % MOD;
+    }
+    (b << 16) | a
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn push_png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], payload: &[u8]) {
+    out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    let start = out.len();
+    out.extend_from_slice(tag);
+    out.extend_from_slice(payload);
+    let crc = crc32(&out[start..]);
+    out.extend_from_slice(&crc.to_be_bytes());
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    let mut raw = Vec::with_capacity((width as usize * 4 + 1) * height as usize);
+    let row_bytes = width as usize * 4;
+    for y in 0..height as usize {
+        raw.push(0); // filter 0 (None)
+        let start = y * row_bytes;
+        let end = (start + row_bytes).min(rgba.len());
+        raw.extend_from_slice(&rgba[start..end]);
+        if end - start < row_bytes {
+            raw.resize(raw.len() + row_bytes - (end - start), 0);
+        }
+    }
+    let mut zlib = Vec::with_capacity(raw.len() + 16);
+    zlib.extend_from_slice(&[0x78, 0x01]);
+    let mut offset = 0usize;
+    while offset < raw.len() {
+        let len = (raw.len() - offset).min(65535);
+        let is_last = offset + len >= raw.len();
+        zlib.push(u8::from(is_last));
+        let n = len as u16;
+        zlib.extend_from_slice(&n.to_le_bytes());
+        zlib.extend_from_slice(&(!n).to_le_bytes());
+        zlib.extend_from_slice(&raw[offset..offset + len]);
+        offset += len;
+    }
+    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+    let mut png = Vec::new();
+    png.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    push_png_chunk(&mut png, b"IHDR", &ihdr);
+    push_png_chunk(&mut png, b"IDAT", &zlib);
+    push_png_chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = if chunk.len() > 1 {
+            u32::from(chunk[1])
+        } else {
+            0
+        };
+        let b2 = if chunk.len() > 2 {
+            u32::from(chunk[2])
+        } else {
+            0
+        };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+#[cfg(target_arch = "wasm32")]
+fn sync_listbox_row_selection(el: &web_sys::HtmlElement, selected: Option<usize>) {
+    let children = el.children();
+    for i in 0..children.length() {
+        let Some(node) = children.item(i) else {
+            continue;
+        };
+        let Ok(row) = node.dyn_into::<web_sys::HtmlElement>() else {
+            continue;
+        };
+        let is_selected = selected == Some(i as usize);
+        let _ = row.set_attribute("aria-selected", if is_selected { "true" } else { "false" });
+        let style = row.style();
+        if is_selected {
+            let _ = style.set_property("background-color", "#0969da");
+            let _ = style.set_property("color", "#ffffff");
+        } else {
+            let _ = style.remove_property("background-color");
+            let _ = style.remove_property("color");
+        }
+    }
+}
+
 /// Populates `<option>` items inside a `DataList`, `ListView`, or `MultiSelect` `<select>`
 /// with explicit 20 px row metrics so 210 px viewports show 10 integer rows cleanly.
 #[cfg(target_arch = "wasm32")]
@@ -1816,6 +1952,11 @@ pub(crate) fn compute_split_pane_geometry(
 
 impl WebBackend {
     fn widget_font_size_pt(&self, widget_id: WidgetId) -> Option<f32> {
+        if let Some(font) = self.widget_fonts.get(&widget_id) {
+            if font.size_pt > 0.0 {
+                return Some(font.size_pt);
+            }
+        }
         self.widget_theme_overrides
             .get(&widget_id)?
             .iter()
@@ -1824,6 +1965,51 @@ impl WebBackend {
                 ThemeOverride::FontSize(size) if *size > 0.0 => Some(*size),
                 _ => None,
             })
+    }
+
+    #[cfg(any(target_arch = "wasm32", test))]
+    fn stock_icon_png_data_url(role: IconRole, mode: ThemeMode) -> String {
+        let icon = native_gui_core::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
+        let png = encode_rgba_png(icon.width, icon.height, &icon.pixels);
+        format!("data:image/png;base64,{}", encode_base64(&png))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn apply_font_descriptor_to_element(el: &web_sys::HtmlElement, descriptor: &FontDescriptor) {
+        let style = el.style();
+        let escaped = descriptor.family.replace('"', "");
+        let lower = descriptor.family.to_ascii_lowercase();
+        let family_css = if descriptor.family.eq_ignore_ascii_case("monospace")
+            || lower.contains("mono")
+            || lower.contains("courier")
+            || lower.contains("consolas")
+        {
+            format!(r#""{escaped}", monospace"#)
+        } else {
+            format!(r#""{escaped}", "Liberation Sans", Arial, sans-serif"#)
+        };
+        let weight = match descriptor.weight {
+            FontWeight::Thin => "100",
+            FontWeight::Light => "300",
+            FontWeight::Regular => "400",
+            FontWeight::Medium => "500",
+            FontWeight::Semibold => "600",
+            FontWeight::Bold => "700",
+            FontWeight::Black => "900",
+        };
+        let slant = if descriptor.italic {
+            "italic"
+        } else {
+            "normal"
+        };
+        let _ = style.set_property("font-family", &family_css);
+        let _ = style.set_property("font-size", &format!("{}pt", descriptor.size_pt));
+        let _ = style.set_property(
+            "line-height",
+            line_height_for_font_size_pt(descriptor.size_pt),
+        );
+        let _ = style.set_property("font-weight", weight);
+        let _ = style.set_property("font-style", slant);
     }
 
     fn scale_measured_size_for_font(
@@ -1843,6 +2029,181 @@ impl WebBackend {
             (size.height * scale * (line_factor / 1.42857)).max(min_line_h)
         };
         native_gui_core::layout::Size::new(size.width * scale, scaled_h)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn sync_web_list_dom(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(kind) = self.widget_kinds.get(&widget_id).copied() else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let Some(current_el) = self.elements.get(&widget_id).cloned() else {
+            return Ok(());
+        };
+        let document = Self::document()?;
+        let items = self.list_items.get(&widget_id).cloned().unwrap_or_default();
+        let icons = self.row_icons.get(&widget_id).cloned().unwrap_or_default();
+        let has_icons = icons.iter().any(Option::is_some);
+        let selected = self.selected_indices.get(&widget_id).copied();
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|t| t.mode)
+            .unwrap_or(ThemeMode::Light);
+
+        if has_icons {
+            let list_el = if current_el.dyn_ref::<web_sys::HtmlSelectElement>().is_some() {
+                let div = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                div.set_class_name(&current_el.class_name());
+                let _ = div.set_attribute("role", "listbox");
+                let _ = div.set_attribute("tabindex", "0");
+                let div_html: web_sys::HtmlElement = div.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                div_html
+                    .style()
+                    .set_css_text(&current_el.style().css_text());
+                if let Some(parent) = current_el.parent_node() {
+                    let _ = parent.replace_child(&div_html, &current_el);
+                }
+                self.elements.insert(widget_id, div_html.clone());
+                div_html
+            } else {
+                let _ = current_el.set_attribute("role", "listbox");
+                current_el
+            };
+
+            self.closures.remove(&widget_id);
+            list_el.set_inner_html("");
+            for (idx, item) in items.iter().enumerate() {
+                let row = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element option row failed: {:?}", e))
+                })?;
+                let _ = row.set_attribute("role", "option");
+                let _ = row.set_attribute("data-value", item);
+                let row_html: web_sys::HtmlElement = row.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let row_style = row_html.style();
+                let _ = row_style.set_property("display", "flex");
+                let _ = row_style.set_property("align-items", "center");
+                let _ = row_style.set_property("gap", "6px");
+                let _ = row_style.set_property("height", "20px");
+                let _ = row_style.set_property("line-height", "20px");
+                let _ = row_style.set_property("padding", "0 6px");
+                let _ = row_style.set_property("box-sizing", "border-box");
+                let _ = row_style.set_property("cursor", "default");
+                let _ = row_style.set_property("white-space", "nowrap");
+
+                if let Some(role) = icons.get(idx).copied().flatten() {
+                    let img = document.create_element("img").map_err(|e| {
+                        GuiError::Backend(format!("create_element img failed: {:?}", e))
+                    })?;
+                    let _ = img.set_attribute("width", "16");
+                    let _ = img.set_attribute("height", "16");
+                    let _ = img.set_attribute("alt", "");
+                    let _ = img.set_attribute("src", &Self::stock_icon_png_data_url(role, mode));
+                    if let Ok(img_html) = img.clone().dyn_into::<web_sys::HtmlElement>() {
+                        let s = img_html.style();
+                        let _ = s.set_property("width", "16px");
+                        let _ = s.set_property("height", "16px");
+                        let _ = s.set_property("flex", "0 0 16px");
+                        let _ = s.set_property("display", "block");
+                    }
+                    let _ = row_html.append_child(&img);
+                }
+
+                let span = document.create_element("span").map_err(|e| {
+                    GuiError::Backend(format!("create_element span failed: {:?}", e))
+                })?;
+                span.set_text_content(Some(item));
+                if let Ok(span_html) = span.clone().dyn_into::<web_sys::HtmlElement>() {
+                    let s = span_html.style();
+                    let _ = s.set_property("overflow", "hidden");
+                    let _ = s.set_property("text-overflow", "ellipsis");
+                }
+                let _ = row_html.append_child(&span);
+
+                let queue = Rc::clone(&self.event_queue);
+                let list_clone = list_el.clone();
+                let item_text = item.clone();
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |_e: web_sys::Event| {
+                        sync_listbox_row_selection(&list_clone, Some(idx));
+                        queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected: Some(item_text.clone()),
+                            index: Some(idx),
+                        });
+                    },
+                ));
+                let _ = row_html
+                    .add_event_listener_with_callback("click", closure.as_ref().unchecked_ref());
+                self.closures.entry(widget_id).or_default().push(closure);
+                let _ = list_el.append_child(&row_html);
+            }
+            sync_listbox_row_selection(&list_el, selected);
+            return Ok(());
+        }
+
+        let select_el = if current_el.dyn_ref::<web_sys::HtmlSelectElement>().is_none() {
+            let sel = document
+                .create_element("select")
+                .map_err(|e| GuiError::Backend(format!("create_element select failed: {:?}", e)))?;
+            let class_name = if kind == WidgetKind::ListView {
+                "ng-list-view"
+            } else {
+                "ng-data-list"
+            };
+            sel.set_class_name(class_name);
+            let _ = sel.set_attribute("size", "8");
+            let sel_html: web_sys::HtmlElement = sel
+                .dyn_into()
+                .map_err(|e| GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e)))?;
+            sel_html
+                .style()
+                .set_css_text(&current_el.style().css_text());
+            if let Some(parent) = current_el.parent_node() {
+                let _ = parent.replace_child(&sel_html, &current_el);
+            }
+            self.closures.remove(&widget_id);
+            if let Ok(select_node) = sel_html.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                let queue = Rc::clone(&self.event_queue);
+                let select_clone = select_node.clone();
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |_e: web_sys::Event| {
+                        let idx = select_clone.selected_index();
+                        let (index, selected) = if idx >= 0 {
+                            (Some(idx as usize), Some(select_clone.value()))
+                        } else {
+                            (None, None)
+                        };
+                        queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    },
+                ));
+                let _ = sel_html
+                    .add_event_listener_with_callback("change", closure.as_ref().unchecked_ref());
+                self.closures.entry(widget_id).or_default().push(closure);
+            }
+            self.elements.insert(widget_id, sel_html.clone());
+            sel_html
+        } else {
+            current_el
+        };
+
+        select_el.set_inner_html("");
+        populate_select_options(&document, &select_el, &items)?;
+        if let Some(idx) = selected {
+            if let Ok(select_node) = select_el.dyn_into::<web_sys::HtmlSelectElement>() {
+                select_node.set_selected_index(idx as i32);
+            }
+        }
+        Ok(())
     }
 
     #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
@@ -2047,6 +2408,11 @@ fn apply_list_scroll_top_now(el: &web_sys::HtmlElement, index: usize) {
                 return;
             }
         }
+    } else if let Some(node) = el.children().item(index as u32) {
+        if let Ok(row) = node.dyn_into::<web_sys::HtmlElement>() {
+            el.set_scroll_top(row.offset_top());
+            return;
+        }
     }
     el.set_scroll_top(0);
 }
@@ -2085,6 +2451,11 @@ fn list_visible_anchor_index(el: &web_sys::HtmlElement) -> usize {
                 let height = opt.offset_height().max(1);
                 return (top / height) as usize;
             }
+        }
+    } else if let Some(node) = el.children().item(0) {
+        if let Ok(row) = node.dyn_into::<web_sys::HtmlElement>() {
+            let height = row.offset_height().max(1);
+            return (top / height) as usize;
         }
     }
     0
@@ -3324,6 +3695,21 @@ impl Backend for WebBackend {
         if let Some(text) = &spec.text {
             self.texts.insert(spec.id, text.clone());
         }
+        if let Some(font) = &spec.font {
+            if WidgetProperty::Font.supports(spec.kind) {
+                font.validate()
+                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+                self.widget_fonts.insert(spec.id, font.clone());
+                #[cfg(target_arch = "wasm32")]
+                Self::apply_font_descriptor_to_element(&el, font);
+            }
+        }
+        #[cfg(feature = "widgets-data")]
+        if !spec.row_icons.is_empty() && WidgetProperty::RowIcons.supports(spec.kind) {
+            self.row_icons.insert(spec.id, spec.row_icons.clone());
+            #[cfg(target_arch = "wasm32")]
+            let _ = self.sync_web_list_dom(spec.id);
+        }
         #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::RichText {
             if !spec.rich_text_runs.is_empty() {
@@ -3493,9 +3879,11 @@ impl Backend for WebBackend {
         self.texts.remove(&widget_id);
         self.label_wraps.remove(&widget_id);
         self.widget_theme_overrides.remove(&widget_id);
+        self.widget_fonts.remove(&widget_id);
         self.layout_bounds.remove(&widget_id);
         self.containers.remove(&widget_id);
         self.list_items.remove(&widget_id);
+        self.row_icons.remove(&widget_id);
         self.tab_items.remove(&widget_id);
         self.selected_indices.remove(&widget_id);
         self.multi_selected_indices.remove(&widget_id);
@@ -4532,6 +4920,8 @@ impl Backend for WebBackend {
         if let Some(el) = _el {
             if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
                 select.set_selected_index(index as i32);
+            } else if el.get_attribute("role").as_deref() == Some("listbox") {
+                sync_listbox_row_selection(el, Some(index));
             }
             #[cfg(feature = "widgets-containers")]
             if let Some(kind) = self.widget_kinds.get(&widget_id) {
@@ -4642,17 +5032,81 @@ impl Backend for WebBackend {
                 return Err(GuiError::UnsupportedWidget("set_data_list_items"));
             }
         }
+        self.list_items.insert(widget_id, items.to_vec());
         #[cfg(target_arch = "wasm32")]
-        if let Some(el) = _el {
-            if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
-                select.set_inner_html("");
-                if let Ok(document) = Self::document() {
-                    let select_el: web_sys::HtmlElement = select.into();
-                    let _ = populate_select_options(&document, &select_el, items);
+        if self.elements.contains_key(&widget_id) {
+            if let Some(kind) = self.widget_kinds.get(&widget_id).copied() {
+                if matches!(kind, WidgetKind::DataList | WidgetKind::ListView) {
+                    let _ = self.sync_web_list_dom(widget_id);
+                    return Ok(());
+                }
+            }
+            if let Some(el) = self.elements.get(&widget_id) {
+                if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                    select.set_inner_html("");
+                    if let Ok(document) = Self::document() {
+                        let select_el: web_sys::HtmlElement = select.into();
+                        let _ = populate_select_options(&document, &select_el, items);
+                    }
                 }
             }
         }
-        self.list_items.insert(widget_id, items.to_vec());
+        Ok(())
+    }
+
+    fn set_row_icons(&mut self, widget_id: WidgetId, icons: &[Option<IconRole>]) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        self.widget_property_guard(widget_id, WidgetProperty::RowIcons, "set_row_icons")?;
+        self.row_icons.insert(widget_id, icons.to_vec());
+        #[cfg(target_arch = "wasm32")]
+        if self.elements.contains_key(&widget_id) {
+            self.sync_web_list_dom(widget_id)?;
+        }
+        Ok(())
+    }
+
+    fn set_font(&mut self, widget_id: WidgetId, font: Option<&FontDescriptor>) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        self.widget_property_guard(widget_id, WidgetProperty::Font, "set_font")?;
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+            self.widget_fonts.insert(widget_id, descriptor.clone());
+            #[cfg(target_arch = "wasm32")]
+            if let Some(el) = el {
+                Self::apply_font_descriptor_to_element(&el, descriptor);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = el;
+        } else {
+            self.widget_fonts.remove(&widget_id);
+            #[cfg(target_arch = "wasm32")]
+            if let Some(el) = el {
+                let style = el.style();
+                for prop in [
+                    "font-family",
+                    "font-weight",
+                    "font-style",
+                    "font-size",
+                    "line-height",
+                ] {
+                    let _ = style.remove_property(prop);
+                }
+                if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Label) {
+                    apply_base_typography(&el);
+                }
+                if let Some(overrides) = self.widget_theme_overrides.get(&widget_id) {
+                    for theme_override in overrides {
+                        if matches!(theme_override, ThemeOverride::FontSize(_)) {
+                            Self::apply_theme_override(&el, theme_override);
+                        }
+                    }
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = el;
+        }
         Ok(())
     }
 
@@ -5120,6 +5574,15 @@ impl Backend for WebBackend {
                     let _ = style.set_property("color", &Self::css_rgb(theme.colors.text));
                 }
             }
+            let icon_lists: Vec<WidgetId> = self
+                .row_icons
+                .iter()
+                .filter(|(_, icons)| icons.iter().any(Option::is_some))
+                .map(|(id, _)| *id)
+                .collect();
+            for list_id in icon_lists {
+                let _ = self.sync_web_list_dom(list_id);
+            }
         }
         Ok(())
     }
@@ -5164,6 +5627,12 @@ impl Backend for WebBackend {
         }
         #[cfg(not(target_arch = "wasm32"))]
         let _ = element;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = self.elements.get(&widget_id) {
+            if let Some(font) = self.widget_fonts.get(&widget_id) {
+                Self::apply_font_descriptor_to_element(el, font);
+            }
+        }
         self.widget_theme_overrides.remove(&widget_id);
         Ok(())
     }
@@ -6961,5 +7430,48 @@ mod tests {
         assert!(measured.width > 120.0);
         let natural = backend.natural_size(heading).unwrap();
         assert!((32..=34).contains(&natural.1));
+    }
+
+    #[test]
+    fn set_font_and_row_icons_and_stock_icon_png_encoding() {
+        use native_gui_core::layout::{AvailableSpace, Size};
+
+        let data_url = WebBackend::stock_icon_png_data_url(IconRole::Folder, ThemeMode::Light);
+        assert!(data_url.starts_with("data:image/png;base64,"));
+        let b64 = data_url.strip_prefix("data:image/png;base64,").unwrap();
+        assert!(!b64.is_empty() && b64.len().is_multiple_of(4));
+
+        let mut backend = WebBackend::new();
+        let label = WidgetId(80);
+        backend.register_test_widget(label, WidgetKind::Label);
+        backend.set_measured_text(label, "Selected font: Helvetica 16 pt");
+        let base = backend.natural_size(label).unwrap();
+        let font = FontDescriptor::new("Helvetica", 16.0).with_weight(FontWeight::Bold);
+        backend.set_font(label, Some(&font)).unwrap();
+        assert_eq!(backend.widget_font_size_pt(label), Some(16.0));
+        let unbounded = Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+        let scaled = backend
+            .measure_text(label, Size::new(None, None), unbounded)
+            .unwrap();
+        assert!(scaled.height > base.1 as f32);
+        backend.set_font(label, None).unwrap();
+        assert_eq!(backend.widget_font_size_pt(label), None);
+
+        #[cfg(feature = "widgets-data")]
+        {
+            let list = WidgetId(81);
+            backend.register_test_widget(list, WidgetKind::DataList);
+            backend
+                .set_row_icons(list, &[Some(IconRole::Folder), Some(IconRole::File)])
+                .unwrap();
+            assert_eq!(
+                backend.row_icons.get(&list).map(Vec::as_slice),
+                Some(&[Some(IconRole::Folder), Some(IconRole::File)][..])
+            );
+            assert_eq!(
+                backend.set_row_icons(label, &[Some(IconRole::Folder)]),
+                Err(GuiError::UnsupportedWidget("set_row_icons"))
+            );
+        }
     }
 }

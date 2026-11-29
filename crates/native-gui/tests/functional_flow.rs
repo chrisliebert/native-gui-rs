@@ -1892,6 +1892,10 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::PlaceholderText => |ui, id| ui.set_placeholder_text(id, "Search..."),
         WidgetProperty::Monospace => |ui, id| ui.set_monospace(id, true),
         WidgetProperty::MetalHandle => |ui, id| ui.metal_canvas_handle(id).map(|_handle| ()),
+        WidgetProperty::Font => |ui, id| ui.set_font(id, Some(&FontDescriptor::new("Inter", 14.0))),
+        WidgetProperty::RowIcons => {
+            |ui, id| ui.set_row_icons(id, &[Some(IconRole::Folder), Some(IconRole::File)])
+        }
         _ => panic!("unhandled property in test setter_for: {property:?}"),
     }
 }

@@ -272,9 +272,27 @@ fn nav_toolbar_items() -> Vec<ToolbarItem> {
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<Option<usize>>) {
+fn file_entry_icon(is_dir: bool) -> IconRole {
+    if is_dir {
+        IconRole::Folder
+    } else {
+        IconRole::File
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn grid_rows_with_icons(
+    model: &file_manager_core::FileManagerModel,
+) -> (Vec<String>, Vec<Option<usize>>, Vec<Option<IconRole>>) {
     let mut texts = Vec::new();
     let mut indices = Vec::new();
+    let mut icons = Vec::new();
     let visible = model.visible_entries();
     let size_width = visible
         .iter()
@@ -308,7 +326,23 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<O
             size_width,
         ));
         indices.push(Some(index));
+        icons.push(Some(file_entry_icon(entry.is_dir)));
     }
+    (texts, indices, icons)
+}
+
+#[cfg(all(
+    test,
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )
+))]
+fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<Option<usize>>) {
+    let (texts, indices, _) = grid_rows_with_icons(model);
     (texts, indices)
 }
 
@@ -325,11 +359,35 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<O
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn active_grid(tab: &file_manager_core::TabState) -> (Vec<String>, Vec<Option<usize>>) {
+fn active_grid_with_icons(
+    tab: &file_manager_core::TabState,
+) -> (Vec<String>, Vec<Option<usize>>, Vec<Option<IconRole>>) {
     match tab.search() {
-        Some(search) => (search.rows(), vec![None; search.len()]),
-        None => grid_rows(&tab.model),
+        Some(search) => {
+            let icons = search
+                .entries
+                .iter()
+                .map(|entry| Some(file_entry_icon(entry.is_dir)))
+                .collect();
+            (search.rows(), vec![None; search.len()], icons)
+        }
+        None => grid_rows_with_icons(&tab.model),
     }
+}
+
+#[cfg(all(
+    test,
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )
+))]
+fn active_grid(tab: &file_manager_core::TabState) -> (Vec<String>, Vec<Option<usize>>) {
+    let (texts, indices, _) = active_grid_with_icons(tab);
+    (texts, indices)
 }
 
 /// Incremental grid population (FS-320): render the first rows immediately,
@@ -365,11 +423,16 @@ const GRID_ROW_CHUNK: usize = 2_500;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn view_grid(
+fn view_grid_with_icons(
     tab: &file_manager_core::TabState,
     limit: usize,
-) -> (Vec<String>, Vec<Option<usize>>, usize) {
-    let (all_texts, all_map) = active_grid(tab);
+) -> (
+    Vec<String>,
+    Vec<Option<usize>>,
+    Vec<Option<IconRole>>,
+    usize,
+) {
+    let (all_texts, all_map, all_icons) = active_grid_with_icons(tab);
     let total = all_texts.len();
     if total == 0 {
         let placeholder = if tab.is_searching() {
@@ -377,22 +440,73 @@ fn view_grid(
         } else {
             "(empty folder)"
         };
-        return (vec![placeholder.to_owned()], vec![None], total);
+        return (vec![placeholder.to_owned()], vec![None], vec![None], total);
     }
     let shown = limit.min(total);
     let mut texts: Vec<String> = all_texts[..shown].to_vec();
     let mut map: Vec<Option<usize>> = all_map[..shown].to_vec();
+    let mut icons: Vec<Option<IconRole>> = all_icons[..shown].to_vec();
     if shown < total {
         texts.push(format!("… {} more row(s) loading", total - shown));
         map.push(None);
+        icons.push(None);
     } else if !tab.is_searching() && tab.model.listing_truncated() {
         texts.push(format!(
             "… more entries not shown ({} entry cap)",
             file_manager_core::LIST_CAP
         ));
         map.push(None);
+        icons.push(None);
     }
+    (texts, map, icons, total)
+}
+
+#[cfg(all(
+    test,
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )
+))]
+fn view_grid(
+    tab: &file_manager_core::TabState,
+    limit: usize,
+) -> (Vec<String>, Vec<Option<usize>>, usize) {
+    let (texts, map, _, total) = view_grid_with_icons(tab, limit);
     (texts, map, total)
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn sync_grid_rows_with_icons<B: native_gui::Backend>(
+    ui: &mut Ui<B>,
+    grid: WidgetId,
+    texts: &[String],
+    indices: &[Option<usize>],
+    icons: &[Option<IconRole>],
+) {
+    let row_sets: Vec<RowSet> = texts
+        .iter()
+        .zip(indices.iter())
+        .enumerate()
+        .map(|(pos, (text, maybe_idx))| {
+            let key = match maybe_idx {
+                Some(idx) => *idx as u64 + 1,
+                None => u64::MAX - pos as u64,
+            };
+            RowSet::new(key, &[text])
+        })
+        .collect();
+    let _ = ui.set_rows_keyed(grid, &row_sets);
+    let _ = ui.set_row_icons(grid, icons);
 }
 
 /// Paths of a model's current selection (FS-315): the shell turns a
@@ -595,7 +709,18 @@ fn refresh_places<B: native_gui::Backend>(
         .enumerate()
         .map(|(idx, row)| RowSet::new(idx as u64 + 1, &[&row.name]))
         .collect();
+    let place_icons: Vec<Option<IconRole>> = rows
+        .iter()
+        .map(|row| {
+            Some(if row.name == "Home" {
+                IconRole::Home
+            } else {
+                IconRole::Folder
+            })
+        })
+        .collect();
     let _ = ui.set_rows_keyed(places, &row_sets);
+    let _ = ui.set_row_icons(places, &place_icons);
 }
 
 /// Folder name shown by a tab bar button.
@@ -2886,20 +3011,8 @@ fn main() {
             // The active tab decides what the grid shows: browse rows, the
             // search-results overlay (FS-314), the empty-state placeholder,
             // the loading marker, or the truncation note (FS-320).
-            let (texts, map, total) = view_grid(&tabs[active_tab], render_limit);
-            let row_sets: Vec<RowSet> = texts
-                .iter()
-                .zip(map.iter())
-                .enumerate()
-                .map(|(pos, (text, maybe_idx))| {
-                    let key = match maybe_idx {
-                        Some(idx) => *idx as u64 + 1,
-                        None => u64::MAX - pos as u64,
-                    };
-                    RowSet::new(key, &[text])
-                })
-                .collect();
-            let _ = ui.set_rows_keyed(grid, &row_sets);
+            let (texts, map, icons, total) = view_grid_with_icons(&tabs[active_tab], render_limit);
+            sync_grid_rows_with_icons(&mut ui, grid, &texts, &map, &icons);
             grid_texts = texts;
             grid_map = map;
             if render_limit < total {
@@ -2932,20 +3045,14 @@ fn main() {
         }
         if right_dirty {
             if let Some(right) = right_model.as_ref() {
-                let (right_texts, right_indices) = grid_rows(right);
-                let row_sets: Vec<RowSet> = right_texts
-                    .iter()
-                    .zip(right_indices.iter())
-                    .enumerate()
-                    .map(|(pos, (text, maybe_idx))| {
-                        let key = match maybe_idx {
-                            Some(idx) => *idx as u64 + 1,
-                            None => u64::MAX - pos as u64,
-                        };
-                        RowSet::new(key, &[text])
-                    })
-                    .collect();
-                let _ = ui.set_rows_keyed(grid2, &row_sets);
+                let (right_texts, right_indices, right_icons) = grid_rows_with_icons(right);
+                sync_grid_rows_with_icons(
+                    &mut ui,
+                    grid2,
+                    &right_texts,
+                    &right_indices,
+                    &right_icons,
+                );
             }
             right_dirty = false;
         }

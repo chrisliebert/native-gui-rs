@@ -2635,6 +2635,37 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_font(
+        &mut self,
+        widget_id: WidgetId,
+        font: Option<&native_gui_core::FontDescriptor>,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::Font)?;
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        spec.font = font.cloned();
+        Ok(())
+    }
+
+    fn set_row_icons(
+        &mut self,
+        widget_id: WidgetId,
+        icons: &[Option<native_gui_core::IconRole>],
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::RowIcons)?;
+        spec.row_icons = icons.to_vec();
+        Ok(())
+    }
+
     fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         if !self.created.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));

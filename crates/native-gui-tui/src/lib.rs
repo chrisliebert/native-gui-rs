@@ -2665,6 +2665,29 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
+    fn set_font(
+        &mut self,
+        widget_id: WidgetId,
+        font: Option<&native_gui_core::FontDescriptor>,
+    ) -> GuiResult<()> {
+        if let Some(descriptor) = font {
+            descriptor
+                .validate()
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+        let spec = self.spec_mut(widget_id)?;
+        spec.ensure_property(WidgetProperty::Font)?;
+        spec.font = font.cloned();
+        Ok(())
+    }
+
+    fn set_row_icons(&mut self, widget_id: WidgetId, icons: &[Option<IconRole>]) -> GuiResult<()> {
+        let spec = self.spec_mut(widget_id)?;
+        spec.ensure_property(WidgetProperty::RowIcons)?;
+        spec.row_icons = icons.to_vec();
+        Ok(())
+    }
+
     fn set_file_chooser_mode(
         &mut self,
         widget_id: WidgetId,
@@ -4669,5 +4692,76 @@ mod tests {
         assert!(text.contains('\u{1F4C1}') && text.contains('\u{1F4C4}'));
         assert_ne!(font::glyph('\u{1F4C1}'), font::glyph('\u{D7FF}'));
         assert_ne!(font::glyph('\u{1F4C4}'), font::glyph('\u{D7FF}'));
+    }
+
+    #[test]
+    fn set_row_icons_and_font_render_in_tui() {
+        let mut ui = Ui::new(TuiBackend::new(14, 60));
+        let win = ui.create(WidgetKind::Window, Some("Test")).expect("window");
+        let root = ui.create(WidgetKind::Container, None).expect("container");
+        let label = ui
+            .create(WidgetKind::Label, Some("Bold Font Preview"))
+            .expect("label");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .expect("dir");
+        ui.attach(win, root).expect("attach root");
+        ui.attach(root, label).expect("attach label");
+        ui.attach(root, list).expect("attach list");
+
+        let mut bold_font = FontDescriptor::new("Helvetica", 18.0);
+        bold_font.weight = native_gui_core::FontWeight::Bold;
+        ui.set_font(label, Some(&bold_font)).expect("set font");
+        ui.set_data_list_items(
+            list,
+            &[
+                "Home".to_owned(),
+                "Documents".to_owned(),
+                "notes.txt".to_owned(),
+            ],
+        )
+        .expect("items");
+        ui.set_row_icons(
+            list,
+            &[
+                Some(IconRole::Home),
+                Some(IconRole::Folder),
+                Some(IconRole::File),
+            ],
+        )
+        .expect("row icons");
+
+        ui.set_size(win, 480, 224).expect("win size");
+        ui.set_size(label, 240, 16).expect("label size");
+        ui.set_size(list, 320, 96).expect("list size");
+        ui.set_flex_grow(list, 1.0).expect("grow list");
+        ui.set_layout_root(win).expect("root");
+        ui.show(win).expect("show");
+        TuiBackend::constrain_root_layout(&mut ui, win).expect("constrain");
+        ui.compute_layout_if_dirty();
+        let frame = ui.backend_mut().render();
+        let text = frame.text();
+        assert!(
+            text.contains('\u{1F4C1}'),
+            "expected folder glyph in TUI frame: {text}"
+        );
+        assert!(
+            text.contains('\u{1F4C4}'),
+            "expected file glyph in TUI frame: {text}"
+        );
+
+        let bold_cells = (0..frame.rows())
+            .flat_map(|r| (0..frame.cols()).filter_map(move |c| frame.cell(r, c)))
+            .filter(|cell| cell.ch == 'B' && cell.style.bold)
+            .count();
+        assert!(
+            bold_cells > 0,
+            "expected bold-styled glyph cell for bold label font"
+        );
+
+        ui.set_font(label, None).expect("clear font");
+        ui.set_row_icons(list, &[]).expect("clear row icons");
+        assert!(ui.widget(label).unwrap().font.is_none());
+        assert!(ui.widget(list).unwrap().row_icons.is_empty());
     }
 }

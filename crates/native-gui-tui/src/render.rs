@@ -229,7 +229,17 @@ impl<'c, 'a> Painter<'c, 'a> {
             .map(adapt_terminal_background)
             .unwrap_or(CellStyle::DEFAULT.bg);
         let fg = readable_foreground(bg);
-        let style = CellStyle::new(fg, bg);
+        let mut style = CellStyle::new(fg, bg);
+        if let Some(font) = &spec.font {
+            if matches!(
+                font.weight,
+                native_gui_core::FontWeight::Semibold
+                    | native_gui_core::FontWeight::Bold
+                    | native_gui_core::FontWeight::Black
+            ) {
+                style = style.with_bold(true);
+            }
+        }
         if spec.enabled == Some(false) {
             style.with_fg(MUTED_FG)
         } else {
