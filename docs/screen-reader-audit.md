@@ -1,0 +1,275 @@
+# Screen reader audit
+
+This page is the test protocol and the Linux evidence for Native GUI's
+screen reader support. It is meant to be re-run on each platform with the
+platform's native reader: Orca on Linux/GTK, VoiceOver on macOS, and NVDA
+on Windows.
+
+The goal is to record what the reader actually speaks, not only what the
+AT-SPI, NSAccessibility, or UI Automation tree contains. A protocol-level
+tree walk can agree with the toolkit and still leave a control silent, or
+announce the wrong name. For each standard demo, tab through the window and
+write down the spoken name, role, state, and description, plus whether the
+default action and state changes are announced.
+
+## Protocol
+
+Use the same five examples on every platform, in this order:
+
+1. `gui_access` — names, roles, descriptions, and a live enable/disable
+   change (the "Disable Delete button" checkbox).
+2. `gui_taborder` — focus order, including that a disabled control is
+   skipped.
+3. `gui_widget_toolbar` — toolbar tools, toggle pressed state, and icon-only
+   tools that should still have a name.
+4. `gui_todo_board` — a realistic app: menus, the new-task field, and the
+   board.
+5. `gui_controls_lab` — a broader catalog (filter, sliders, lists,
+   checkboxes, preview).
+
+For each example:
+
+1. Start the screen reader with speech logging enabled (see the platform
+   notes below).
+2. Launch the example (Linux: `cargo run --features gtk-backend --example <name>`).
+3. When the window opens, record the first announcement (window title and
+   the widget that takes initial focus).
+4. Press Tab through the focusable widgets, at least one full cycle. After
+   each stop, record: spoken text, accessible name, role, description,
+   state (checked, pressed, disabled, selected, value), and default
+   actions.
+5. On a checkbox or toggle, press Space and record whether the new state is
+   spoken.
+6. Note anything silent, anything that uses a wrong role or name, and any
+   live update (for example "Text updated") that fires at the same time.
+7. Close the example, leave the reader running for the next one, then stop
+   the reader when the session is done.
+
+Classify each stop as **correct**, **partial** (right role or text, but a
+missing name, description, or action), **silent**, or **wrong**.
+
+### Linux / Orca
+
+- Reader: Orca 46 or later. On Ubuntu: `sudo apt-get install orca at-spi2-core python3-pyatspi speech-dispatcher`.
+- Enable the AT-SPI bridge for the app: `GTK_A11Y=atspi`.
+- Start Orca so speech is written to a debug log:
+
+  ```bash
+  orca --debug-file /tmp/orca-audit.debug
+  ```
+
+  Spoken lines appear as `SPEECH OUTPUT: '…'`. Default first-run settings
+  are enough; `--user-prefs` can point at a temporary directory so the run
+  does not write into `~/.local/share/orca`.
+- Tab through the examples on a real desktop session (an X11 or Wayland
+  session with a running at-spi registry). An AT-SPI tree dump is useful
+  context, but it is not a substitute for the speech log.
+- Keep unrelated dialogs closed. An already-open Settings or Display
+  window can take focus mid-tour and steal later announcements.
+
+### macOS / VoiceOver
+
+- Enable VoiceOver (`Command-F5`) and, if useful, Accessibility Inspector.
+- Launch the same examples with `--features cocoa-backend`.
+- Record spoken output (VoiceOver caption panel, or a written transcript).
+- A live VoiceOver session on Apple Silicon was already completed on
+  2026-10-11 and is summarized under "Other platforms" below.
+
+### Windows / NVDA
+
+- Install NVDA 2024 or later.
+- Launch the same examples with `--features windows-backend`.
+- Use NVDA's speech viewer or log, and tab through the same stops.
+- This part has not been run yet. The audit stays open until it has.
+
+## Linux run (2026-11-29)
+
+- **Host:** chris-rtx, Ubuntu 24.04 LTS, XFCE on X11 (`DISPLAY=:0`).
+- **Commit:** `4305664a`.
+- **Tools:** Orca 46.1, at-spi2-core 2.52.0, GTK 4.14.5, speech-dispatcher
+  0.12.0. Orca was already installed on the host (`orca` 46.1-1ubuntu1);
+  no extra packages were required. PyAT-SPI 2.46.1 was used to walk the
+  tree alongside the speech log.
+- **Time:** 11:02–11:05 AM PST on 29 November 2026.
+- **Method:** Orca was started with a temporary preferences directory and
+  `--debug-file`. The default HDMI output was muted for the duration so
+  the speech pipeline still ran and logged, without playing audio. Each
+  example was launched with `GTK_A11Y=atspi`. Tab was sent with XTEST
+  after the example window was raised. Speech came from the Orca debug
+  log; names, roles, descriptions, states, and actions came from AT-SPI.
+
+The AT-SPI application node for every example was named `Unnamed` with
+description "No description". Window frames used the correct title, and
+Orca announced those titles when a window opened.
+
+An already-open Display dialog on the desktop took focus after the Plan
+list in `gui_access` and `gui_taborder`, and shortly after the new-task
+field in `gui_todo_board`. Later stops in those three windows were not
+spoken. The AT-SPI tree for those widgets was still recorded. The
+toolbar and Controls Lab tours completed far enough to cycle or to cover
+the main catalog.
+
+### `gui_access`
+
+Initial focus was the User name field. When the window opened, Orca
+spoke:
+
+- "Accessibility inspector — accessible names, roles, state"
+- "User name text."
+- "Ada Lovelace selected."
+- "Name of the account owner; typed edits announce as text changes."
+- "opens popup" (the field reports the `has-popup` state)
+- "Text updated"
+
+Tab tour (spoken text in quotes):
+
+| Stop | Focus (AT-SPI) | Spoken | Verdict |
+|------|----------------|--------|---------|
+| 1 | check box "Send release notes", checked, description present, no actions | "Send release notes check box checked." plus the description | Correct name, role, and state. Missing toggle action. |
+| 2 | slider "Volume", value 40, description present, no actions | "Volume horizontal slider 40." plus the description | Correct name, role, and value. Description mentions increment and decrement actions, but AT-SPI lists none. |
+| 3 | list item with an empty name, selected | "List with 3 items." then "Team." | Partial. Orca spoke the visible "Team" label, but the list and its items have empty accessible names. |
+| 4 | list item with an empty name, selected | "Enterprise." | Partial, same name gap. |
+
+The tour was interrupted here by the Display dialog. The AT-SPI tree
+still showed, after the Plan list:
+
+- A **Save** push button whose accessible name was empty. The visible
+  "Save" caption sat on a child label. The description was present:
+  "Writes the document to disk (press action)." Default action: `click`.
+- A **Delete** push button, also with an empty name, description
+  "Disabled until the document has been saved; announces as unavailable.",
+  action `click`, and no `sensitive` state (the "Disable Delete button"
+  checkbox starts checked, so Delete is disabled). The child label is
+  "Delete".
+- A "Disable Delete button" checkbox, named and described correctly,
+  checked, focusable, no actions.
+- The live "Accessibility inspector (live)" heading and readout. Progress
+  "Import progress" was correctly named and described, and is not
+  focusable.
+
+Both action buttons use an icon plus a caption. The GTK backend sets an
+accessible label for icon-only buttons when it rebuilds the child, but
+not for the icon-plus-text case, and a later rebuild can drop a name
+that `set_accessible_name` already applied.
+
+### `gui_taborder`
+
+Initial focus was the first text field. Window title "Tab order — focus
+traversal" is correct. Spoken stops:
+
+| Stop | Focus (AT-SPI) | Spoken | Verdict |
+|------|----------------|--------|---------|
+| 1 | text "Second focus candidate" | "Second focus candidate text." "ada@example.com selected." "opens popup" | Correct for the accessible name the demo assigned (the visible label is "Email"). |
+| 2 | check box "Send release notes", description "Third focus candidate", checked | "Send release notes check box checked." "Third focus candidate." | Correct. |
+| 3–4 | unnamed list items | "List with 3 items." "Team." then "Enterprise." | Partial, same list-item name gap as `gui_access`. |
+
+The disabled "Legacy renderer (disabled)" checkbox is in the tree as
+focusable but not sensitive, and Tab skipped it, which matches the demo
+text. The tour was then interrupted by another desktop window, so later
+buttons were not spoken.
+
+### `gui_widget_toolbar`
+
+This was the complete tour. Initial focus was the New tool. Orca
+announced each tool's name, the "toggle button" or "push button" role,
+pressed state, and, where set, the description. A full cycle returned to
+New, then Open and Save.
+
+| Stop | Focus | Spoken | Verdict |
+|------|-------|--------|---------|
+| Open | toggle button "Open" | "Open toggle button not pressed." "Open a document (icon only; hover shows the label)" | Correct, including the icon-only description. |
+| Save | toggle button "Save" | "Save toggle button not pressed." "Save the current document." | Correct. |
+| Left, Center, Right, Bold, Layout | toggle buttons | "<Name> toggle button not pressed." | Correct. |
+| Check Left, Toggle Bold, Disable New, Try vertical | push buttons | "<Name> push button." | Correct. Toggle Bold's speech arrived one stop late once, then was spoken. |
+| Wrap to New / Open / Save | same tools again | Names and roles repeated | Focus order cycles through the toolbar and the action row. |
+
+Space on the focused Save toggle was spoken as "space", "not pressed",
+and "Text updated". The control stayed "not pressed" in AT-SPI, so the
+key was heard but a pressed-state change was not.
+
+### `gui_todo_board`
+
+Orca announced the window title "Task Board — Native GUI". The first Tab
+landed on the new-task field and spoke "Type a task, then press Enter
+text." plus "opens popup". That name and role are correct. The AT-SPI
+tree also includes the File menu and the rest of the board (93 nodes).
+The tour lost focus to the desktop after the new-task field, so later
+board widgets were not spoken in this run.
+
+### `gui_controls_lab`
+
+Initial focus was the catalog filter. When the window opened, Orca
+spoke "Controls Lab" and "Type to filter the catalog (name, category, or
+description) text."
+
+| Stop | Focus | Spoken | Verdict |
+|------|-------|--------|---------|
+| 1 | text "Preview text (Ui::set_text)" | "Preview text (Ui::set_text) text." "Preview text selected." "opens popup" | Correct name and role. |
+| 2 | slider "Preview value (Ui::set_value)", value 35 | "Preview value (Ui::set_value) horizontal slider 35." | Correct name, role, and value. No AT-SPI increment/decrement actions. |
+| 3 | unnamed list item | "List with 8 items." "All." | Partial: category spoken from child text, list item name empty. |
+| 4–8 | unnamed list items | "Text." "Input." "Choice." "Data." "Layout." "Feedback." "Drawing." | Partial, same pattern. |
+| next list | unnamed items | "List with 3 items." "Canvas · Retained scene surface for custom drawing." "Image · Raster image view." "VulkanCanvas · GPU demo surface (GPU backends only)" | Partial: useful spoken text, empty item names. |
+| Enabled | check box checked | "Enabled check box checked." | Correct. |
+| Hidden | check box not checked | "Hidden check box not checked." | Correct. |
+
+The File, Categories, and Help menus are in the tree as named, focusable
+menu items. A push button whose description is "Restore default preview
+values" had an empty accessible name.
+
+## Cross-cutting Linux findings
+
+**Announced correctly**
+
+- Window titles.
+- Text fields: name, "text" role, current value, and (when set) description.
+- Checkboxes: name, "check box" role, checked / not checked.
+- Sliders: name, "horizontal slider" role, and the numeric value.
+- Toolbar tools: name, toggle vs push button, "not pressed", and
+  descriptions on New / Open / Save.
+- Disabled checkbox skipped in the tab order in `gui_taborder`.
+- Delete starts disabled in the AT-SPI state set (`sensitive` absent)
+  when "Disable Delete button" is checked.
+- Live "Text updated" announcements from the access inspector.
+
+**Partial or missing**
+
+- Every example's application node is named `Unnamed`.
+- Icon-plus-text push buttons in `gui_access` (Save, Delete) have empty
+  accessible names; the caption is a child label and the description is
+  set. Icon-only toolbar tools were named correctly.
+- Lists and list items often have empty accessible names. Orca still
+  speaks the child label ("Team", "All", "Canvas · …").
+- Checkboxes and sliders expose no AT-SPI actions. Buttons expose
+  `click`. The Volume slider's description refers to increment and
+  decrement actions that are not in the action list.
+- Many text fields report `has-popup` and Orca appends "opens popup".
+  That is easy to mistake for a real completion popup.
+
+**Not spoken in this run (environment)**
+
+- Save, Delete, and "Disable Delete button" in `gui_access`, and most of
+  the todo board, because an already-open Display dialog took focus.
+  They remain in the AT-SPI tree as described above.
+
+## Other platforms
+
+**VoiceOver (macOS).** A live audible VoiceOver session and Accessibility
+Inspector walk were recorded on 11 October 2026 on Apple Silicon (macOS
+Darwin 27.0.1, 2× Retina). VoiceOver announced native buttons, labels,
+text fields, and text areas. That run is already closed out in the
+backlog archive (the macOS VoiceOver verification item). It does not
+replace a pass over the five examples above if those exact transcripts
+are needed later.
+
+**NVDA (Windows).** Not run. The Windows host was offline at the time of
+the Linux audit. The protocol in this page is the one to follow once
+NVDA is available. Until that transcript exists, the cross-platform
+screen reader audit is not complete.
+
+## Related pages
+
+- [Accessibility conformance recipe](guides/accessibility-conformance-recipe.md)
+  for how to set names, descriptions, roles, and state, and for Accerciser
+  and Orca setup.
+- The quality testing matrix records earlier GTK PyAT-SPI contract tests.
+  Those tests check the protocol, not Orca speech.

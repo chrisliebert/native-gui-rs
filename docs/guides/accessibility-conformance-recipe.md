@@ -574,6 +574,9 @@ Accessibility conformance cannot be verified through visual inspection alone. Yo
 - Start Orca: `orca --replace` or toggle via `Super + Alt + S`.
 - Open speech preferences: `orca -s`.
 - Navigate using `Tab` and `Orca Key + Space` to inspect controls.
+- The repeatable protocol, and a Linux Orca 46.1 transcript from 2026-11-29,
+  live in [Screen reader audit](../screen-reader-audit.md). That page is the
+  place to add VoiceOver and NVDA transcripts for the same examples.
 
 ---
 
