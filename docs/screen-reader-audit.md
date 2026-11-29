@@ -147,10 +147,13 @@ still showed, after the Plan list:
   "Import progress" was correctly named and described, and is not
   focusable.
 
-Both action buttons use an icon plus a caption. The GTK backend sets an
-accessible label for icon-only buttons when it rebuilds the child, but
-not for the icon-plus-text case, and a later rebuild can drop a name
-that `set_accessible_name` already applied.
+Both action buttons use an icon plus a caption. The cause turned out to
+be GTK's caption relation: `GtkButton` points a `labelled-by` relation at
+its caption label, and GTK ranks that relation above the accessible
+`label` property. When the backend replaced the caption with an
+icon-plus-caption child, the relation kept pointing at the detached
+label, so the name read as empty. Both buttons are fixed; see "Linux
+re-run after fixes" below.
 
 ### `gui_taborder`
 
@@ -231,7 +234,7 @@ values" had an empty accessible name.
   when "Disable Delete button" is checked.
 - Live "Text updated" announcements from the access inspector.
 
-**Partial or missing**
+**Partial or missing (first run; the first four are fixed, see below)**
 
 - Every example's application node is named `Unnamed`.
 - Icon-plus-text push buttons in `gui_access` (Save, Delete) have empty
@@ -250,6 +253,54 @@ values" had an empty accessible name.
 - Save, Delete, and "Disable Delete button" in `gui_access`, and most of
   the todo board, because an already-open Display dialog took focus.
   They remain in the AT-SPI tree as described above.
+
+## Linux re-run after fixes (2026-11-29)
+
+- **Host and tools:** the same as the first run (chris-rtx, Orca 46.1,
+  GTK 4.14.5, at-spi2-core 2.52.0).
+- **Time:** 1:17–1:19 PM PST on 29 November 2026.
+- **Method:** the same Orca wrapper (muted output, `--debug-file`,
+  XTEST Tab), on `gui_access`, `gui_controls_lab`, and `gui_taborder`,
+  plus a PyAT-SPI tree dump of all five examples and a script that calls
+  the new actions through the AT-SPI action interface. All three tours
+  ran to completion this time.
+
+What changed in the GTK backend:
+
+| Gap | Fix | AT-SPI before | AT-SPI after |
+|-----|-----|---------------|--------------|
+| Button names | Setting an accessible name now clears GTK's `labelled-by` caption relation before setting the `label` property. The backend keeps the application's name and re-applies it after a caption or icon rebuild. Icon-plus-caption and icon-only buttons without an application name are named from the caption. | Save `''`, Delete `''`, Controls Lab reset button `''` | `Save document`, `Delete document`, `Reset preview` |
+| List names | The accessible name and description go on the list itself instead of its scroller. Each row is named from its non-empty cells, joined with ", ", whenever rows are added, updated, or replaced. | list `''`, items `''` | list `Plan`, items `Starter` / `Team` / `Enterprise`; Controls Lab items `All`, `Text`, …, `Canvas  ·  Retained scene surface…` |
+| Application node | The backend seeds the GLib program name from the executable name (what `GApplication::run` would do) and names the application after the first titled window unless the program named it. | `Unnamed` / "No description" | `gui_access` / "Accessibility inspector — accessible names, roles, state" |
+| Checkbox and slider actions | GTK 4.14 serves fixed AT-SPI actions only for `GtkButton`, `GtkSwitch`, `GtkExpander`, and the entries. `GtkCheckButton` is not a `GtkButton` in GTK 4, and `GtkScale` installs no actions, so both listed none. The backend now inserts an action group on each one. | `[]` | check box `checkbox.toggle`; slider `slider.increment`, `slider.decrement` |
+
+The action names carry a group prefix because GTK lists a widget's own
+actions as `<group>.<action>`. Calling them over AT-SPI works:
+`checkbox.toggle` flipped "Send release notes" from checked to not
+checked, and on Volume `slider.increment` moved 40 to 41 and two
+`slider.decrement` calls moved it to 39. A disabled checkbox lists no
+actions, because GTK hides the actions of an insensitive widget.
+
+Orca now speaks (from the speech log):
+
+- `gui_access`: "Plan. List with 3 items. Team." then "Enterprise.",
+  "Save document push button. Writes the document to disk (press
+  action).", and "Disable Delete button check box checked." Delete is
+  disabled at start, so Tab skips it; its AT-SPI name is "Delete
+  document".
+- `gui_controls_lab`: "List with 8 items. All." through "Drawing.",
+  "List with 3 items. Canvas · Retained scene surface for custom
+  drawing.", and "Reset preview push button."
+- `gui_taborder`: "List with 3 items. Team.", "Save push button. Fifth
+  focus candidate."
+
+Still open on Linux:
+
+- Lists that the application never names (the Controls Lab category and
+  catalog lists, the todo board columns) have an empty list name. Their
+  rows are named, and Orca speaks "List with N items" plus the row.
+  Naming those lists is up to each example.
+- Text fields still report `has-popup`, so Orca says "opens popup".
 
 ## Other platforms
 

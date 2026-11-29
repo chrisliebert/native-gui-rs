@@ -496,15 +496,132 @@ fn emit_tool_context(
 }
 
 fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
-    let mut properties = Vec::with_capacity(2);
     if let Some(name) = spec.accessibility.name.as_deref() {
-        properties.push(gtk::accessible::Property::Label(name));
+        set_accessible_label(widget, name);
     }
     if let Some(description) = spec.accessibility.description.as_deref() {
-        properties.push(gtk::accessible::Property::Description(description));
+        widget.update_property(&[gtk::accessible::Property::Description(description)]);
     }
-    if !properties.is_empty() {
-        widget.update_property(&properties);
+}
+
+/// Makes `name` the accessible name screen readers see over AT-SPI.
+///
+/// `GtkButton` and `GtkCheckButton` point a `labelled-by` relation at their
+/// caption label whenever their label is set, and GTK ranks that relation
+/// above the `label` property. Left alone, the relation silently replaces an
+/// explicit name with the caption, and once a composed child (icon plus
+/// caption, or icon only) replaces the caption label, the relation points at a
+/// detached label and the name reads as empty. Clearing the relation first
+/// lets the `label` property decide the name.
+fn set_accessible_label(widget: &impl IsA<gtk::Accessible>, name: &str) {
+    widget.reset_relation(gtk::AccessibleRelation::LabelledBy);
+    widget.update_property(&[gtk::accessible::Property::Label(name)]);
+}
+
+/// The name a list row announces: its non-empty cells, joined with ", ".
+/// GTK does not name a `GtkListBoxRow` from its content, so without this every
+/// row reads as an unnamed list item.
+fn list_row_accessible_name(cells: &[String]) -> String {
+    cells
+        .iter()
+        .map(|cell| cell.trim())
+        .filter(|cell| !cell.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[cfg_attr(
+    not(any(feature = "widgets-data", feature = "widgets-choice")),
+    allow(dead_code)
+)]
+fn name_list_row(row: &gtk::ListBoxRow, cells: &[String]) {
+    row.update_property(
+        &[gtk::accessible::Property::Label(&list_row_accessible_name(
+            cells,
+        ))],
+    );
+}
+
+/// AT-SPI action exposed on checkboxes, as `<group>.<action>`.
+pub const CHECKBOX_ACCESSIBLE_ACTION: &str = "checkbox.toggle";
+/// AT-SPI actions exposed on sliders, as `<group>.<action>`.
+pub const SLIDER_ACCESSIBLE_ACTIONS: [&str; 2] = ["slider.increment", "slider.decrement"];
+
+/// GTK 4.14 only serves the AT-SPI action interface from fixed tables for
+/// `GtkButton`, `GtkSwitch`, `GtkExpander` and the entries; every other widget
+/// lists the actions in its own action muxer. `GtkCheckButton` is not a
+/// `GtkButton` subclass in GTK 4 and `GtkScale` installs no actions, so both
+/// expose an empty action list unless an action group is inserted on them.
+#[cfg_attr(not(feature = "widgets-choice"), allow(dead_code))]
+fn install_checkbox_accessible_actions(check: &gtk::CheckButton) {
+    let group = gtk::gio::SimpleActionGroup::new();
+    let toggle = gtk::gio::SimpleAction::new("toggle", None);
+    let weak = check.downgrade();
+    toggle.connect_activate(move |_, _| {
+        if let Some(check) = weak.upgrade() {
+            if check.is_sensitive() {
+                check.set_active(!check.is_active());
+            }
+        }
+    });
+    group.add_action(&toggle);
+    check.insert_action_group("checkbox", Some(&group));
+}
+
+#[cfg_attr(not(feature = "widgets-range"), allow(dead_code))]
+fn install_slider_accessible_actions(slider: &gtk::Scale) {
+    let group = gtk::gio::SimpleActionGroup::new();
+    for (name, direction) in [("increment", 1.0), ("decrement", -1.0)] {
+        let action = gtk::gio::SimpleAction::new(name, None);
+        let weak = slider.downgrade();
+        action.connect_activate(move |_, _| {
+            if let Some(slider) = weak.upgrade() {
+                if slider.is_sensitive() {
+                    let adjustment = slider.adjustment();
+                    let step = adjustment.step_increment().max(1.0);
+                    slider.set_value(adjustment.value() + direction * step);
+                }
+            }
+        });
+        group.add_action(&action);
+    }
+    slider.insert_action_group("slider", Some(&group));
+}
+
+/// Seeds the GLib program name from the executable name when nothing set it.
+fn seed_program_name() {
+    if gtk::glib::prgname().is_some() {
+        return;
+    }
+    let name = std::env::current_exe()
+        .ok()
+        .and_then(|path| {
+            path.file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+        })
+        .filter(|stem| !stem.is_empty());
+    if let Some(name) = name {
+        gtk::glib::set_prgname(Some(name.as_str()));
+    }
+}
+
+/// Names the application after the first titled window when the program has
+/// not named it. `g_get_application_name` falls back to the program name, so
+/// an unchanged fallback means nothing set it; GLib warns on a second call, so
+/// this runs at most once per process.
+fn seed_application_name(title: &str) {
+    static SEEDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let title = title.trim();
+    if title.is_empty() {
+        return;
+    }
+    let unset = match (gtk::glib::application_name(), gtk::glib::prgname()) {
+        (None, _) => true,
+        (Some(name), Some(program)) => name == program,
+        (Some(_), None) => false,
+    };
+    if unset && !SEEDED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        gtk::glib::set_application_name(title);
     }
 }
 
@@ -935,6 +1052,9 @@ fn set_data_list_widget_items(
             mode,
         );
         list.append(&content);
+        if let Some(row) = list.row_at_index(index as i32) {
+            name_list_row(&row, std::slice::from_ref(item));
+        }
     }
 }
 
@@ -1018,6 +1138,7 @@ fn splice_list_rows(
                 current.set_child(Some(&replacement));
             }
         }
+        name_list_row(&current, &rows[prefix + offset]);
         row = current
             .next_sibling()
             .and_then(|next| next.downcast::<gtk::ListBoxRow>().ok());
@@ -1034,6 +1155,9 @@ fn splice_list_rows(
                 &new_row_content(cells, columns, groups, drop, row_icon, mode),
                 row_idx as i32,
             );
+            if let Some(inserted) = list.row_at_index(row_idx as i32) {
+                name_list_row(&inserted, cells);
+            }
         }
     } else if old_middle > new_middle {
         // Drop the surplus run from the old middle; each removal shifts the
@@ -1080,6 +1204,9 @@ fn apply_row_ops_to_list_box(
                 let row_icon = icons.get(*index).copied().flatten();
                 let content = new_row_content(cells, columns, groups, drop, row_icon, mode);
                 list.insert(&content, *index as i32);
+                if let Some(inserted) = list.row_at_index(*index as i32) {
+                    name_list_row(&inserted, cells);
+                }
             }
             RowOp::Update { index, row } => {
                 if let Some(list_row) = list.row_at_index(*index as i32) {
@@ -1097,6 +1224,7 @@ fn apply_row_ops_to_list_box(
                                 new_row_content(cells, columns, groups, drop, row_icon, mode);
                             list_row.set_child(Some(&replacement));
                         }
+                        name_list_row(&list_row, cells);
                     }
                 }
             }
@@ -3273,6 +3401,21 @@ impl NativeWidget {
         }
     }
 
+    /// The widget that carries the accessible name and description: the
+    /// list itself for scrolled lists (the scroller is only chrome), the
+    /// outer widget otherwise.
+    fn accessible_widget(&self) -> &gtk::Widget {
+        #[cfg(feature = "widgets-data")]
+        use gtk::prelude::*;
+        match self {
+            #[cfg(feature = "widgets-data")]
+            NativeWidget::ListView(value)
+            | NativeWidget::TreeView(value)
+            | NativeWidget::DataList(value) => value.list.upcast_ref(),
+            _ => self.widget(),
+        }
+    }
+
     fn widget(&self) -> &gtk::Widget {
         use gtk::prelude::*;
         match self {
@@ -3505,6 +3648,9 @@ pub struct GtkBackend {
     button_labels: HashMap<WidgetId, String>,
     /// ARTPROV-UI-005 (B-586): stock-art role per icon-capable button.
     button_icons: HashMap<WidgetId, IconRole>,
+    /// Accessible name set by the application per widget, re-applied after a
+    /// caption or child rebuild resets GTK's caption relation.
+    accessible_names: HashMap<WidgetId, String>,
     wake_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// B-572: depth counter for the backend's own writes. While it is
     /// non-zero, the selection/toggle bridges drop the notifications a
@@ -3542,6 +3688,10 @@ impl GtkBackend {
     }
 
     pub fn new(app_id: &str) -> Self {
+        // The AT-SPI application node takes its name from the program name.
+        // `GApplication::run` would seed it from argv[0], but this backend
+        // drives its own loop, so screen readers saw an unnamed application.
+        seed_program_name();
         // B-809: NON_UNIQUE makes every process its own primary instance
         // (Win32/Cocoa parity). A unique app launched while another process
         // owns the id registers as a *remote* instance, and creating a
@@ -3646,6 +3796,7 @@ impl GtkBackend {
             list_columns: HashMap::new(),
             button_labels: HashMap::new(),
             button_icons: HashMap::new(),
+            accessible_names: HashMap::new(),
             wake_flag: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             echo_suppression: Rc::new(Cell::new(0)),
             tray_icons: HashMap::new(),
@@ -3712,7 +3863,7 @@ impl GtkBackend {
                         } else {
                             label.trim().to_owned()
                         };
-                        button.update_property(&[gtk::accessible::Property::Label(&accessible)]);
+                        set_accessible_label(button, &accessible);
                         if button.tooltip_text().is_none() {
                             button.set_tooltip_text(Some(&accessible));
                         }
@@ -3722,6 +3873,7 @@ impl GtkBackend {
                         row.append(&image);
                         row.append(&gtk::Label::new(Some(caption)));
                         button.set_child(Some(&row));
+                        set_accessible_label(button, caption);
                     }
                 }
             }
@@ -3732,6 +3884,9 @@ impl GtkBackend {
                 button.set_child(gtk::Widget::NONE);
                 button.set_label(&label);
             }
+        }
+        if let Some(name) = self.accessible_names.get(&widget_id) {
+            set_accessible_label(button, name);
         }
         Ok(())
     }
@@ -6487,6 +6642,10 @@ impl Backend for GtkBackend {
                 win.set_default_size(width, height);
                 if let Some(title) = &spec.text {
                     win.set_title(Some(title));
+                    // The first titled window also names the application
+                    // (the AT-SPI application description) unless the
+                    // program set one itself.
+                    seed_application_name(title);
                 }
                 let widget_id = spec.id;
                 let close_events = Rc::clone(&events);
@@ -6833,6 +6992,7 @@ impl Backend for GtkBackend {
                     step as f64,
                 );
                 slider.set_value(spec.value.unwrap_or(min) as f64);
+                install_slider_accessible_actions(&slider);
                 // An unsized scale collapses to its knob (B-750); reserve a
                 // usable track that any explicit or computed size replaces.
                 if spec.size.is_none() {
@@ -7443,6 +7603,7 @@ impl Backend for GtkBackend {
             WidgetKind::Checkbox => {
                 let label = spec.text.clone().unwrap_or_else(|| "Checkbox".to_owned());
                 let check = gtk::CheckButton::with_label(&label);
+                install_checkbox_accessible_actions(&check);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let suppressed = Rc::clone(&echo_suppression);
@@ -7498,6 +7659,7 @@ impl Backend for GtkBackend {
                     label.set_xalign(0.0);
                     let row = gtk::ListBoxRow::new();
                     row.set_child(Some(&label));
+                    name_list_row(&row, std::slice::from_ref(item));
                     // B-1528: GTK's default ListBoxRow focus handler wipes out
                     // multiple selections on window focus (`gtk_list_box_row_set_focus`
                     // treats row focus without Ctrl as an un-modified navigation,
@@ -8449,7 +8611,10 @@ impl Backend for GtkBackend {
             native.widget().add_controller(keys);
         }
 
-        apply_accessibility(native.widget(), spec);
+        apply_accessibility(native.accessible_widget(), spec);
+        if let Some(name) = spec.accessibility.name.as_deref() {
+            self.accessible_names.insert(spec.id, name.to_owned());
+        }
         self.widgets.insert(spec.id, native);
         if spec.kind == WidgetKind::Toolbar {
             // Compose the native buttons from the declarative rows (B-435).
@@ -9223,6 +9388,11 @@ impl Backend for GtkBackend {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
         }
+        // A new checkbox or radio caption re-points GTK's caption relation;
+        // keep the application's accessible name in charge.
+        if let Some(name) = self.accessible_names.get(&widget_id) {
+            set_accessible_label(widget.accessible_widget(), name);
+        }
 
         Ok(())
     }
@@ -9502,14 +9672,12 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        widget
-            .widget()
-            .update_property(&[gtk::accessible::Property::Label(name)]);
+        set_accessible_label(widget.accessible_widget(), name);
         #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
-            area.view
-                .update_property(&[gtk::accessible::Property::Label(name)]);
+            set_accessible_label(&area.view, name);
         }
+        self.accessible_names.insert(widget_id, name.to_owned());
         Ok(())
     }
 
@@ -9523,7 +9691,7 @@ impl Backend for GtkBackend {
         };
 
         widget
-            .widget()
+            .accessible_widget()
             .update_property(&[gtk::accessible::Property::Description(description)]);
         #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
@@ -12821,6 +12989,7 @@ impl Backend for GtkBackend {
         // the widget too.
         self.button_labels.remove(&widget_id);
         self.button_icons.remove(&widget_id);
+        self.accessible_names.remove(&widget_id);
         self.file_drop_targets.remove(&widget_id);
         if let Some((controller, _)) = self.native_drag_sources.remove(&widget_id) {
             child.remove_controller(&controller);
@@ -16488,6 +16657,91 @@ mod tests {
         assert!(events(&mut backend).iter().any(|event| matches!(
             event, UiEvent::Toggled { widget_id, checked } if *widget_id == id && *checked
         )));
+    }
+
+    /// Checkboxes expose a toggle action for assistive technology; invoking
+    /// it flips the box and reports `Toggled` like a click would.
+    #[test]
+    #[cfg(feature = "widgets-choice")]
+    fn checkbox_accessible_toggle_action_flips_the_box() {
+        let mut backend = backend();
+        let id = create(&mut backend, 41, WidgetKind::Checkbox, Some("Notify"));
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!(!check.is_active());
+        check
+            .activate_action(CHECKBOX_ACCESSIBLE_ACTION, None)
+            .expect("checkbox exposes its accessible toggle action");
+        assert!(check.is_active());
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::Toggled { widget_id, checked } if *widget_id == id && *checked
+        )));
+    }
+
+    /// Sliders expose increment/decrement actions that step by the slider's
+    /// step and stay inside its range.
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn slider_accessible_step_actions_move_by_one_step() {
+        let mut backend = backend();
+        let mut spec = WidgetSpec::new(WidgetId(42), WidgetKind::Slider);
+        spec.range = Some((0, 20));
+        spec.step = Some(5);
+        spec.value = Some(10);
+        backend.create_widget(&spec).unwrap();
+        let NativeWidget::Slider(slider) = backend.widgets.get(&spec.id).unwrap() else {
+            panic!()
+        };
+        let [increment, decrement] = SLIDER_ACCESSIBLE_ACTIONS;
+        slider.activate_action(increment, None).unwrap();
+        assert_eq!(slider.value(), 15.0);
+        slider.activate_action(increment, None).unwrap();
+        slider.activate_action(increment, None).unwrap();
+        assert_eq!(slider.value(), 20.0);
+        slider.activate_action(decrement, None).unwrap();
+        assert_eq!(slider.value(), 15.0);
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::ValueChanged { widget_id, value } if *widget_id == spec.id && *value == 15
+        )));
+    }
+
+    /// A list row announces its non-empty cells; GTK does not name rows from
+    /// their content on its own.
+    #[test]
+    fn list_row_accessible_name_joins_non_empty_cells() {
+        let cells = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(list_row_accessible_name(&cells(&["Team"])), "Team");
+        assert_eq!(
+            list_row_accessible_name(&cells(&["report.pdf", " ", "12 KB"])),
+            "report.pdf, 12 KB"
+        );
+        assert_eq!(list_row_accessible_name(&[]), "");
+    }
+
+    /// An application-set accessible name outlives caption and icon rebuilds,
+    /// which reset GTK's caption relation.
+    #[test]
+    fn button_accessible_name_survives_caption_and_icon_rebuilds() {
+        let mut backend = backend();
+        let id = create(&mut backend, 43, WidgetKind::Button, Some("Save"));
+        backend.set_accessible_name(id, "Save document").unwrap();
+        backend.set_icon(id, Some(IconRole::Save)).unwrap();
+        backend.set_text(id, "Save now").unwrap();
+        assert_eq!(
+            backend.accessible_names.get(&id).map(String::as_str),
+            Some("Save document")
+        );
+        backend.remove(id).unwrap();
+        assert!(!backend.accessible_names.contains_key(&id));
+    }
+
+    /// The backend seeds a program name so the AT-SPI application node is not
+    /// unnamed.
+    #[test]
+    fn backend_seeds_a_program_name() {
+        let _backend = backend();
+        assert!(gtk::glib::prgname().is_some_and(|name| !name.is_empty()));
     }
 
     #[test]
