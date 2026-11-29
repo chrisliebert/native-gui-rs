@@ -38,6 +38,8 @@ fn main() {
     let list_view = ui
         .create(WidgetKind::ListView, None)
         .expect("list view should be created");
+    ui.set_accessible_name(list_view, "List view")
+        .expect("name list_view");
 
     ui.attach(window, container).expect("attach container");
     ui.set_container_padding(container, 16)

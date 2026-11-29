@@ -574,6 +574,9 @@ impl TodoBoard {
         // Tooltips for the action buttons and input controls.
         for col in Column::ALL {
             let column_widgets = widgets.column(col);
+            // The column list has no label of its own; the header above it
+            // also carries the task count, which would date the name.
+            ui.set_accessible_name(column_widgets.list, col.title())?;
             ui.set_tooltip(
                 column_widgets.move_left,
                 &format!(

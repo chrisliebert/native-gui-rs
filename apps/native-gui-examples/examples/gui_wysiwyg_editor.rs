@@ -335,12 +335,18 @@ fn main() {
     let palette = ui
         .create(WidgetKind::DataList, None)
         .expect("create palette");
+    ui.set_accessible_name(palette, "Widget palette")
+        .expect("name palette");
     let tree_list = ui
         .create(WidgetKind::DataList, None)
         .expect("create widget tree");
+    ui.set_accessible_name(tree_list, "Widget tree")
+        .expect("name tree_list");
     let recents_list = ui
         .create(WidgetKind::DataList, None)
         .expect("create recent designs list");
+    ui.set_accessible_name(recents_list, "Recent documents")
+        .expect("name recents_list");
 
     let center = ui
         .create(WidgetKind::Container, None)

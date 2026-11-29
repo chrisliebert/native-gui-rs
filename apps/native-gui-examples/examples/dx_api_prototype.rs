@@ -98,6 +98,7 @@ impl DemoApp {
         let note_input = ui.create(WidgetKind::TextInput, Some(""))?;
         let add_note = ui.create(WidgetKind::Button, Some("Add note"))?;
         let note_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(note_list, "Notes")?;
 
         for child in [
             status, inc, dec, toggle, progress, note_input, add_note, note_list,

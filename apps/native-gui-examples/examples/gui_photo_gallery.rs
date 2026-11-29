@@ -653,9 +653,13 @@ fn main() {
     let places_list = ui
         .create(WidgetKind::DataList, None)
         .expect("create places");
+    ui.set_accessible_name(places_list, "Places")
+        .expect("name places_list");
     let collections = ui
         .create(WidgetKind::TreeView, None)
         .expect("create collections tree");
+    ui.set_accessible_name(collections, "Collections")
+        .expect("name collections");
     // Sidebar geometry (B-473): a GTK box gives the column only its minimum
     // width, so without explicit size requests the places/tree column
     // collapsed to a clipped sliver in the Linux captures. 210 px keeps the

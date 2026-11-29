@@ -38,6 +38,7 @@ fn main() {
     let tree = ui
         .create(WidgetKind::TreeView, Some("Root\n  Child A\n  Child B"))
         .expect("tree view should be created");
+    ui.set_accessible_name(tree, "Tree").expect("name tree");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, tree).expect("attach tree view");

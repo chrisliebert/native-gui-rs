@@ -169,6 +169,7 @@ impl<B: Backend> App<B> for SocketChatApp {
         ui.attach(root, status)?;
 
         let transcript = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(transcript, "Chat transcript")?;
         ui.attach(root, transcript)?;
         ui.set_min_size(transcript, 480, 320)?;
         ui.set_flex_grow(transcript, 1.0)?;

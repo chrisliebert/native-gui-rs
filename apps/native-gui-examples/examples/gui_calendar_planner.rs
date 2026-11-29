@@ -149,6 +149,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.set_min_size(export_ics, 160, 28)?;
     ui.set_icon(export_ics, Some(IconRole::Save))?;
     let rows = ui.create(WidgetKind::DataList, None)?;
+    ui.set_accessible_name(rows, "Events")?;
     ui.attach(root, rows)?;
     ui.set_position(rows, 20, 140)?;
     ui.set_min_size(rows, 420, 120)?;

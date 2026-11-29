@@ -226,6 +226,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     let plan_list = ui
         .create(WidgetKind::DataList, None)
         .expect("plan list should be created");
+    ui.set_accessible_name(plan_list, "Plan")
+        .expect("name plan_list");
     ui.attach(plan_page, plan_list).expect("attach plan list");
     ui.set_min_size(plan_list, 320, 120)
         .expect("plan list minimum");

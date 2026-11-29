@@ -471,12 +471,18 @@ fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
 /// Releases a toolbar icon image list created by `apply_toolbar_items`.
 const LBS_OWNERDRAWFIXED_FLAG: u32 = 0x0010;
 const LBS_HASSTRINGS_FLAG: u32 = 0x0040;
+#[cfg(feature = "widgets-data")]
 const LB_SETITEMHEIGHT_MSG: u32 = 0x01A0;
+#[cfg(feature = "widgets-data")]
 const LVM_SETIMAGELIST_MSG: u32 = 0x1003;
+#[cfg(feature = "widgets-data")]
 const LVSIL_SMALL_LIST: usize = 1;
+#[cfg(feature = "widgets-data")]
 const ILD_TRANSPARENT_FLAG: u32 = 0x0001;
 const I_IMAGENONE_LV: i32 = -2;
 
+// The image list and icon size are read only by the data widgets.
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 struct ListRowIconsProp {
     image_list: HIMAGELIST,
     icon_edge: i32,
@@ -853,47 +859,98 @@ fn toolbar_announce_hot_item(hwnd: HWND) {
     }
 }
 
-/// Keyboard focus reached a toolbar: make its first usable button current
-/// so the arrow keys have somewhere to start and a screen reader has a
-/// button to read, or re-announce the button that already is.
-fn toolbar_focus_entered(hwnd: HWND) {
-    if toolbar_hot_index(hwnd).is_some() {
-        toolbar_announce_hot_item(hwnd);
+/// Whether toolbar button `index` exists, is not a separator, and is
+/// enabled and visible.
+fn toolbar_tool_usable(hwnd: HWND, index: i32) -> bool {
+    if index < 0 {
+        return false;
+    }
+    let mut button = TBBUTTON::default();
+    // SAFETY: Synchronous toolbar query on a live window; TBBUTTON is a local the control fills.
+    let got = unsafe {
+        SendMessageW(
+            hwnd,
+            TB_GETBUTTON,
+            Some(WPARAM(index as usize)),
+            Some(LPARAM(&mut button as *mut TBBUTTON as isize)),
+        )
+    }
+    .0;
+    got != 0
+        && u32::from(button.fsStyle) & BTNS_SEP == 0
+        && u32::from(button.fsState) & TBSTATE_ENABLED != 0
+        && u32::from(button.fsState) & TBSTATE_HIDDEN == 0
+}
+
+/// The user moved the toolbar's current button (arrow keys, mouse, or an
+/// accelerator) while the toolbar has keyboard focus: remember it, so focus
+/// coming back to the toolbar returns to it. The control clears it when
+/// focus leaves and picks its own on focus, and neither counts.
+fn toolbar_remember_current(hwnd: HWND, hot: &NMTBHOTITEM) {
+    const TB_COMMANDTOINDEX_MSG: u32 = 0x0400 + 25;
+    // HICF_MOUSE | HICF_ARROWKEYS | HICF_ACCELERATOR | HICF_DUPACCEL.
+    const USER_MOVES: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0008;
+    if hot.idNew == 0 || hot.dwFlags.0 & USER_MOVES == 0 {
         return;
     }
-    // SAFETY: Synchronous toolbar queries on a live window; TBBUTTON is a local the control fills.
+    // SAFETY: Scalar messages to a live toolbar; the property holds a plain integer (index + 1), not a pointer, and is removed when the items are replaced and on WM_DESTROY.
     unsafe {
-        let count = SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-        for index in 0..count.max(0) {
-            let mut button = TBBUTTON::default();
-            let got = SendMessageW(
+        if GetFocus() != hwnd {
+            return;
+        }
+        let index = SendMessageW(
+            hwnd,
+            TB_COMMANDTOINDEX_MSG,
+            Some(WPARAM(hot.idNew as usize)),
+            Some(LPARAM(0)),
+        )
+        .0;
+        if index >= 0 {
+            let _ = SetPropW(
                 hwnd,
-                TB_GETBUTTON,
-                Some(WPARAM(index as usize)),
-                Some(LPARAM(&mut button as *mut TBBUTTON as isize)),
-            )
-            .0;
-            if got == 0 {
-                continue;
-            }
-            let separator = u32::from(button.fsStyle) & BTNS_SEP != 0;
-            let usable = u32::from(button.fsState) & TBSTATE_ENABLED != 0
-                && u32::from(button.fsState) & TBSTATE_HIDDEN == 0;
-            if !separator && usable {
-                // The control announces the buttons the arrow keys move to,
-                // but not one made current by a message, so this one is
-                // announced here.
-                SendMessageW(
-                    hwnd,
-                    TB_SETHOTITEM_MSG,
-                    Some(WPARAM(index as usize)),
-                    Some(LPARAM(0)),
-                );
-                toolbar_announce_hot_item(hwnd);
-                return;
-            }
+                w!("NATIVE_GUI_TOOLBAR_LAST_TOOL"),
+                Some(HANDLE((index + 1) as *mut core::ffi::c_void)),
+            );
         }
     }
+}
+
+/// Keyboard focus reached a toolbar: make the button that was current when
+/// focus last left it current again (as GTK does), or else keep the one the
+/// control picked or the first usable button, so the arrow keys have
+/// somewhere to start and a screen reader has a button to read.
+fn toolbar_focus_entered(hwnd: HWND) {
+    // SAFETY: Reads the integer property set by `toolbar_remember_current` and a scalar button count from a live toolbar.
+    let (last, count) = unsafe {
+        let last = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_LAST_TOOL")).0 as isize as i32 - 1;
+        let count = SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+        (last, count)
+    };
+    let current = toolbar_hot_index(hwnd);
+    let target = if toolbar_tool_usable(hwnd, last) {
+        Some(last)
+    } else if current.is_some() {
+        current
+    } else {
+        (0..count.max(0)).find(|index| toolbar_tool_usable(hwnd, *index))
+    };
+    let Some(index) = target else {
+        return;
+    };
+    if current != Some(index) {
+        // SAFETY: Scalar message to a live toolbar.
+        unsafe {
+            SendMessageW(
+                hwnd,
+                TB_SETHOTITEM_MSG,
+                Some(WPARAM(index as usize)),
+                Some(LPARAM(0)),
+            );
+        }
+    }
+    // The control announces the buttons the arrow keys move to, but not one
+    // made current on focus or by a message, so this one is announced here.
+    toolbar_announce_hot_item(hwnd);
 }
 
 /// Multiline `EDIT` controls model and display line breaks as CRLF: a bare
@@ -2689,6 +2746,8 @@ impl Win32Backend {
                 w!("NATIVE_GUI_TOOLBAR_TIPS"),
                 Some(HANDLE(boxed as *mut _)),
             );
+            // Button indexes change with the items.
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_LAST_TOOL"));
             let previous = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_NAMES"));
             if !previous.0.is_null() {
                 drop(Box::from_raw(previous.0 as *mut Vec<u16>));
@@ -4787,6 +4846,7 @@ unsafe extern "system" fn window_proc(
                 // `idNew` is the newly hot button's command id (0 when the
                 // pointer left the bar).
                 let hot = &*(lparam.0 as *const NMTBHOTITEM);
+                toolbar_remember_current(header.hwndFrom, hot);
                 let _ = PostMessageW(
                     Some(hwnd),
                     WM_BRIDGED_TOOLBAR_HOVER,
@@ -5255,6 +5315,7 @@ unsafe extern "system" fn window_proc(
             return LRESULT(0);
         }
 
+        #[cfg(feature = "widgets-data")]
         const WM_MEASUREITEM: u32 = 0x002C;
         #[cfg(feature = "widgets-data")]
         if msg == WM_MEASUREITEM {
@@ -5393,6 +5454,7 @@ unsafe extern "system" fn window_proc(
             if !tips_prop.0.is_null() {
                 drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
             }
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_LAST_TOOL"));
             let names_prop = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_NAMES")).unwrap_or_default();
             if !names_prop.0.is_null() {
                 drop(Box::from_raw(names_prop.0 as *mut Vec<u16>));
@@ -5584,11 +5646,6 @@ unsafe fn is_groupbox_hwnd(hwnd: HWND) -> bool {
 
 /// Resolves the background brush for `hwnd`: its own `NATIVE_GUI_BG_BRUSH` if
 /// present, otherwise the nearest inheritable ancestor brush, or `COLOR_WINDOW`.
-#[cfg(any(
-    feature = "widgets-containers",
-    feature = "widgets-canvas",
-    feature = "widgets-media"
-))]
 unsafe fn resolve_background_brush(hwnd: HWND) -> HBRUSH {
     // SAFETY: `hwnd` and its parent chain are live HWNDs on the UI thread; returned stock/system brushes are non-owned.
     unsafe {
@@ -18218,6 +18275,7 @@ impl Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        #[cfg(feature = "widgets-data")]
         let kind = widget.kind;
         let old_hwnd = widget.hwnd;
         let hidden = self.hidden_widgets.contains(&widget_id);
@@ -24140,7 +24198,6 @@ mod tests {
         variant_i4_value(&role)
     }
 
-    #[cfg(feature = "widgets-canvas")]
     fn acc_state(object: &IAccessible, child: &VARIANT) -> i32 {
         let state =
         // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
@@ -29033,6 +29090,32 @@ mod tests {
         assert!(
             events.contains(&(bar.0 as isize, OBJID_CLIENT.0, 4)),
             "focus event for the next tool: {events:?}"
+        );
+
+        // Focus leaves and comes back: the tool that was current is current
+        // again, as in GTK, and is announced.
+        let other = ui
+            .create(WidgetKind::Button, Some("Elsewhere"))
+            .expect("button");
+        ui.attach(window, other).expect("attach button");
+        ui.focus(other).expect("focus button");
+        let _ = drain_all_events(&mut ui);
+        assert_eq!(
+            toolbar_hot_index(bar),
+            None,
+            "the control clears its current tool"
+        );
+        let events = with_focus_events(&mut ui, |ui| {
+            ui.focus(toolbar).expect("focus toolbar again");
+        });
+        assert_eq!(
+            toolbar_hot_index(bar),
+            Some(3),
+            "back on the last current tool"
+        );
+        assert!(
+            events.contains(&(bar.0 as isize, OBJID_CLIENT.0, 4)),
+            "focus event for the restored tool: {events:?}"
         );
         ui.remove(window).ok();
     }

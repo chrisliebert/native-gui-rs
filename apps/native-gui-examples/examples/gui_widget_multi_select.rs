@@ -47,6 +47,8 @@ fn main() {
             Some("Option A|Option B|Option C|Option D"),
         )
         .expect("multi select should be created");
+    ui.set_accessible_name(multi_select, "Options")
+        .expect("name multi_select");
 
     let status_label = ui
         .create(WidgetKind::Label, Some("Selected: Option A, Option C"))

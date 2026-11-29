@@ -1353,6 +1353,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
             }
         }
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel::default()))?;
+        ui.set_accessible_name(ids.grid, "CSV table")?;
         const STANDARD_COL_WIDTHS: [(usize, i32); 8] = [
             (0, 90),
             (1, 180),

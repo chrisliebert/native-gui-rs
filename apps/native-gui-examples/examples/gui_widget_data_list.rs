@@ -38,6 +38,8 @@ fn main() {
     let data_list = ui
         .create(WidgetKind::DataList, None)
         .expect("data list should be created");
+    ui.set_accessible_name(data_list, "Data list")
+        .expect("name data_list");
 
     ui.attach(window, container).expect("attach container");
     ui.set_container_padding(container, 16)

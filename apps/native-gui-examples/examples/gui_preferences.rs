@@ -177,6 +177,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let theme_list = ui
         .create(WidgetKind::DataList, None)
         .expect("theme list should be created");
+    ui.set_accessible_name(theme_list, "Theme")
+        .expect("name theme_list");
     ui.attach(general, theme_list).expect("attach theme list");
     ui.set_size(theme_list, 220, 90).expect("size theme list");
     let theme_rows: Vec<String> = Theme::ALL
@@ -300,6 +302,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let level_list = ui
         .create(WidgetKind::DataList, None)
         .expect("level list should be created");
+    ui.set_accessible_name(level_list, "Log level")
+        .expect("name level_list");
     ui.attach(advanced_box, level_list)
         .expect("attach level list");
     ui.set_min_size(level_list, 200, 110)

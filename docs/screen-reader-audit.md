@@ -441,16 +441,32 @@ for each. The backend lists now match that native behaviour exactly.
 | Toolbar | accessible name or the toolbar's text | tool bar | current tool is the focused child | — | — |
 | Tool | label (icon-only tools too) | button, radio button, check box, or split button | checked / not checked; unavailable when disabled (skipped by the arrows) | tooltip, when it differs from the label | Press / Open |
 
-Still open on Windows:
+Follow-up on Windows (29 November 2026, same machine):
 
-- NVDA reads a list's current row twice on Tab, the same as for any
-  Win32 list box (see the baseline above).
-- Lists with no label before them and no accessible name (the Controls
-  Lab category and catalog lists) are spoken as "list", the same as on
-  Linux. Naming them is up to each example.
-- Tabbing back into a toolbar starts at its first tool again rather than
-  the tool that was current when focus left; GTK returns to the last
-  one.
+- NVDA reads a list's current row twice on Tab ("Plan, list", "Team",
+  "Team"). This is expected. A plain Win32 list box built with no Native
+  GUI code at all reads the same way: when a list takes focus, NVDA
+  follows the list's focus to the selected row and then also handles
+  the row's own focus event, and it never drops repeated focus events
+  for a child item. The only way to stop it would be for the list to
+  report no focused row, which would break the standard accessibility
+  contract that other tools depend on, so the backend keeps standard
+  behaviour.
+- The lists in the examples that had no label before them now have
+  accessible names ("Categories" and "Controls" in Controls Lab, each
+  todo board column by its title, and the lists in the other examples),
+  so NVDA reads "Categories, list" instead of "list". The same names
+  reach AT-SPI and VoiceOver through the shared accessible-name API.
+- Tabbing back into a toolbar now returns to the tool that was current
+  when focus left, as on GTK. In gui_widget_toolbar, Right Arrow twice
+  to "Save", Shift+Tab out and Tab back reads "Main, tool bar", "Save,
+  button". If that tool has since been disabled or hidden, focus goes
+  to the first usable tool.
+- Running NVDA roughly doubles the time a Win32 list takes to refill
+  after a filter edit: the log viewer latency test measured 97 ms with
+  NVDA running against about 46 ms without it (debug build) and 38 ms
+  in release. The test's 50 ms limit is meant for a machine with no
+  screen reader and no other heavy load running.
 
 ## Other platforms
 

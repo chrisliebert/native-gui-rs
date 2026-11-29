@@ -293,6 +293,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         ui.attach(root, history_label)?;
 
         let completed = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(completed, "Completed downloads")?;
         ui.attach(root, completed)?;
         ui.set_min_size(completed, 480, 300)?;
         ui.set_flex_grow(completed, 1.0)?;

@@ -1453,6 +1453,14 @@ fn main() {
     ui.hide(progress).expect("progress starts hidden (FS-319)");
     ui.hide(cancel_btn).expect("cancel starts hidden");
     ui.hide(grid2).expect("grid2 starts hidden (dual-pane off)");
+    for (list, name) in [
+        (places, "Places"),
+        (tree, "Folders"),
+        (grid, "Files"),
+        (grid2, "Files (second pane)"),
+    ] {
+        ui.set_accessible_name(list, name).expect("name list");
+    }
 
     // Window gutters and bar rhythm from the theme spacing scale (DX-010) are now handled by DeclarativeUi.
 

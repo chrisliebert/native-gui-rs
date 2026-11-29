@@ -132,6 +132,8 @@ fn main() {
     let grid = ui
         .create(WidgetKind::DataGrid, None)
         .expect("grid should be created");
+    ui.set_accessible_name(grid, "Data grid")
+        .expect("name grid");
     let status = ui
         .create(
             WidgetKind::Label,

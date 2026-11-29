@@ -186,6 +186,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let categories = ui
         .create(WidgetKind::DataList, None)
         .expect("category list should be created");
+    ui.set_accessible_name(categories, "Categories")
+        .expect("name categories");
     ui.attach(window, categories).expect("attach categories");
     let mut category_rows = vec!["All".to_owned()];
     category_rows.extend(
@@ -205,6 +207,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let entries = ui
         .create(WidgetKind::DataList, None)
         .expect("entry list should be created");
+    ui.set_accessible_name(entries, "Controls")
+        .expect("name entries");
     ui.attach(window, entries).expect("attach entries");
     ui.set_position(entries, 250, 60).expect("position entries");
     ui.set_size(entries, 450, 210).expect("size entries");
@@ -323,6 +327,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let log_label = ui
         .create(WidgetKind::DataList, None)
         .expect("log label should be created");
+    ui.set_accessible_name(log_label, "Event log")
+        .expect("name log_label");
     ui.attach(window, log_label).expect("attach log label");
     ui.set_data_list_items(log_label, &["Events: (none yet)".to_owned()])
         .expect("seed log label");

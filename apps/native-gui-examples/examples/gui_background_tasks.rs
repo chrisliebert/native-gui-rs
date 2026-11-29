@@ -121,6 +121,8 @@ fn main() {
     let jobs_list = ui
         .create(WidgetKind::DataList, None)
         .expect("jobs list should be created");
+    ui.set_accessible_name(jobs_list, "Jobs")
+        .expect("name jobs_list");
     ui.attach(root, jobs_list).expect("attach jobs list");
     ui.set_position(jobs_list, 16, 48)
         .expect("position jobs list");
@@ -185,6 +187,8 @@ fn main() {
     let history_list = ui
         .create(WidgetKind::DataList, None)
         .expect("history list should be created");
+    ui.set_accessible_name(history_list, "History")
+        .expect("name history_list");
     ui.attach(root, history_list).expect("attach history list");
     ui.set_position(history_list, 332, 164)
         .expect("position history list");
