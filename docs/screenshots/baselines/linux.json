@@ -1159,36 +1159,36 @@
     "showcase/gui_socket_chat/disconnect-session.png": {
       "height": 600,
       "mean_gray": 238.0,
-      "phash": "caf6e33331381c39",
-      "sha256": "2a9015452fc7da3250cc3bca031fa6ee335d07812dc2aaf2b3d69324990acfcc",
+      "phash": "cad6e233b3389839",
+      "sha256": "077c31896368789ff263e207cddda4669a4aa7ed8ea8bf9a1a5cc9d03411c241",
       "width": 720
     },
     "showcase/gui_socket_chat/overview.png": {
       "height": 600,
       "mean_gray": 237.9,
-      "phash": "cad6b3333d383c09",
-      "sha256": "3d8010402e298af260dd7de899c21339cfefa5f41f4022263de07c752abeb39b",
+      "phash": "cad6f2333b18bc09",
+      "sha256": "20bb57540e879dd2e3617d1f882901df84768f1f0a7fd854b3ebec4a0f674301",
       "width": 720
     },
     "showcase/gui_socket_chat/reconnect-session.png": {
       "height": 600,
-      "mean_gray": 238.0,
-      "phash": "cad6b33335381c39",
-      "sha256": "da71d18714900345e1c6213865aed6faa45730a7ccc7677128376d3d8bb0479d",
+      "mean_gray": 237.9,
+      "phash": "cad6f2333b18bc09",
+      "sha256": "20bb57540e879dd2e3617d1f882901df84768f1f0a7fd854b3ebec4a0f674301",
       "width": 720
     },
     "showcase/gui_socket_chat/send-message.png": {
       "height": 600,
       "mean_gray": 237.5,
-      "phash": "c9dcf23237395c09",
-      "sha256": "c8a409f0ae9b5c41564d412d6fbc199f03cd0aa5720c47a01a022bce5a2bfbd2",
+      "phash": "c9d4fa323339bc09",
+      "sha256": "7dec2dfb40f8a61b94019cce48feafbe5bada502ab40747ddc04bad7ab1b169a",
       "width": 720
     },
     "showcase/gui_socket_chat/type-message.png": {
       "height": 600,
-      "mean_gray": 237.7,
-      "phash": "e8d6f23335381c39",
-      "sha256": "94c5e25e5ccdccc8d501d9c2f5d6c93039f5dc1449cf874c741f6658a27842b0",
+      "mean_gray": 237.6,
+      "phash": "c896f2373b38bc09",
+      "sha256": "dbd8e9be80352978333207795ad0c765d99502a7a508eee27d6336f3ec0fa683",
       "width": 720
     },
     "showcase/gui_spreadsheet/copy-cells.png": {
@@ -1676,9 +1676,9 @@
     },
     "widgets/gui_socket_chat.png": {
       "height": 600,
-      "mean_gray": 242.0,
-      "phash": "a956e34633b81cb9",
-      "sha256": "2881ee069cbbe315f63feddd5073fc20f7c5cbba675c8ffd920d750f18664b48",
+      "mean_gray": 241.8,
+      "phash": "a816e3477330bcb9",
+      "sha256": "61570dbc30deac3c481580ca4054ceb084f845534743e30d2539b1133389d6a9",
       "width": 720
     },
     "widgets/gui_spin_control.png": {
@@ -1914,9 +1914,9 @@
     },
     "widgets/gui_widget_text_input.png": {
       "height": 600,
-      "mean_gray": 246.6,
-      "phash": "f0892ba723f4dc15",
-      "sha256": "e22f7319b6d96497814948ce149d493d7dc93fb097f8dcd85fd900c0b98bfd9b",
+      "mean_gray": 246.5,
+      "phash": "709d33a763d45c89",
+      "sha256": "cce151c371fd77d59cccde7eb757d5fcac50dc7529c6d47336cd7bfc90af5d26",
       "width": 760
     },
     "widgets/gui_widget_theme.png": {
@@ -1955,7 +1955,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-29T05:00:53Z",
+  "generated": "2026-11-29T08:53:54Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",

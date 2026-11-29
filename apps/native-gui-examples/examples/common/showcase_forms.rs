@@ -42,8 +42,8 @@ use std::path::PathBuf;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, ThemeMode, ThemeOverride,
-    Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, LabelWrap, MenuId, MenuItemId, ThemeMode,
+    ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 // ============================================================================
@@ -2529,6 +2529,7 @@ impl<B: Backend> App<B> for ShowcaseSocketChatApp {
             Some("Every line is echoed back by an in-process std::net echo server; the transcript survives reconnects. Enter sends."),
         )?;
         ui.attach(root, hint)?;
+        ui.set_label_wrap(hint, LabelWrap::Word)?;
 
         let _ = ui.set_layout_root(window);
 

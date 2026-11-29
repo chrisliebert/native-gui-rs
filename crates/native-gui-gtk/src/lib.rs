@@ -2335,6 +2335,18 @@ fn parent_scrolls_vertically(widget: &gtk::Widget) -> bool {
     false
 }
 
+/// True when `widget` lives inside a horizontally scrolling `GtkScrolledWindow`.
+fn parent_scrolls_horizontally(widget: &gtk::Widget) -> bool {
+    let mut current = widget.parent();
+    while let Some(parent) = current {
+        if let Ok(scroller) = parent.clone().downcast::<gtk::ScrolledWindow>() {
+            return scroller.hscrollbar_policy() == gtk::PolicyType::Automatic;
+        }
+        current = parent.parent();
+    }
+    false
+}
+
 /// Leading decorative glyphs (arrows, chevrons, play/stop marks, crosses)
 /// plus surrounding whitespace. A button that already has a stock icon should
 /// not also paint these as label text (todo board, photo gallery, example
@@ -4319,6 +4331,31 @@ impl GtkBackend {
         }
     }
 
+    /// Keeps an unwrapped `Label` (`LabelWrap::None`) from widening a bounded
+    /// container or `GtkFixed` layer past the window viewport.
+    fn sync_bounded_label_ellipsize(
+        &self,
+        widget_id: WidgetId,
+        always_bound: bool,
+    ) -> GuiResult<()> {
+        let Some(NativeWidget::Label(label)) = self.widgets.get(&widget_id) else {
+            return Ok(());
+        };
+        let wrap = self
+            .label_wrap_modes
+            .get(&widget_id)
+            .copied()
+            .ok_or_else(|| {
+                GuiError::Backend(format!(
+                    "missing label wrap mode for widget {}",
+                    widget_id.0
+                ))
+            })?;
+        let bounded = always_bound || !parent_scrolls_horizontally(label.upcast_ref());
+        apply_bounded_label_presentation(label, wrap, bounded);
+        Ok(())
+    }
+
     /// Rebuilds a toolbar's native composition (NPC-008b / B-435). Shared by
     /// `create_widget` (declarative rows) and `set_toolbar_items`.
     fn apply_toolbar_items(
@@ -6010,6 +6047,16 @@ fn apply_gtk_label_wrap(label: &gtk::Label, wrap: LabelWrap) {
             label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
             label.set_ellipsize(gtk::pango::EllipsizeMode::None);
         }
+    }
+}
+
+/// Applies `wrap`, and for bounded single-line labels (`LabelWrap::None`)
+/// enables end-ellipsization so GTK4 reports a shrinkable minimum width instead
+/// of widening non-scrolling parent containers past fixed window bounds.
+fn apply_bounded_label_presentation(label: &gtk::Label, wrap: LabelWrap, bounded_width: bool) {
+    apply_gtk_label_wrap(label, wrap);
+    if bounded_width && matches!(wrap, LabelWrap::None) {
+        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
     }
 }
 
@@ -9225,8 +9272,14 @@ impl Backend for GtkBackend {
                 Err(GuiError::WidgetNotFound(widget_id.0))
             };
         };
-        apply_gtk_label_wrap(label, wrap);
+        let label = label.clone();
         self.label_wrap_modes.insert(widget_id, wrap);
+        let explicit = self.explicit_sizes.contains_key(&widget_id);
+        if explicit || self.layout_sizes.contains_key(&widget_id) {
+            self.sync_bounded_label_ellipsize(widget_id, explicit)?;
+        } else {
+            apply_gtk_label_wrap(&label, wrap);
+        }
         Ok(())
     }
 
@@ -10478,22 +10531,10 @@ impl Backend for GtkBackend {
         }
         // Preserve the caller-selected mode while keeping an explicit width
         // from propagating the label's natural text width to its parent.
-        if let NativeWidget::Label(label) = widget {
-            let wrap = self
-                .label_wrap_modes
-                .get(&widget_id)
-                .copied()
-                .ok_or_else(|| {
-                    GuiError::Backend(format!(
-                        "missing label wrap mode for widget {}",
-                        widget_id.0
-                    ))
-                })?;
-            apply_gtk_label_wrap(label, wrap);
-            if matches!(wrap, LabelWrap::None) {
-                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            }
-        }
+        self.sync_bounded_label_ellipsize(widget_id, true)?;
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
         if let NativeWidget::Button(button) = widget {
             if let Some(parent) = button.parent() {
                 if let Ok(box_parent) = parent.downcast::<gtk::Box>() {
@@ -10572,6 +10613,9 @@ impl Backend for GtkBackend {
             }
         }
         self.layout_sizes.insert(widget_id, (width, height));
+        // Keep unwrapped labels in non-horizontally-scrolling containers
+        // (and fixed layers) from widening the parent container past the window.
+        self.sync_bounded_label_ellipsize(widget_id, false)?;
         // B-970: a flow child the shared layout pinned into the fixed layer
         // keeps the computed rect verbatim - a `GtkFixed` parent never
         // stretches a child, so leaving the size to a `vexpand` flag (or to
@@ -14228,6 +14272,33 @@ mod tests {
             .widget()
             .measure(gtk::Orientation::Horizontal, -1);
         assert_eq!(minimum, 120);
+    }
+
+    /// An unwrapped label that only receives a computed layout size (not an
+    /// explicit `set_size`) must still shrink instead of reporting its full
+    /// text width, which would widen a bounded container past a fixed window.
+    #[test]
+    fn layout_sized_label_minimum_width_does_not_follow_long_text() {
+        let mut backend = backend();
+        let long = "event ".repeat(200);
+        let label = create(&mut backend, 1, WidgetKind::Label, Some(&long));
+        let (natural_min, _, _, _) = backend.widgets[&label]
+            .widget()
+            .measure(gtk::Orientation::Horizontal, -1);
+        assert!(
+            natural_min > 400,
+            "precondition: unwrapped text is wider than the layout box, got {natural_min}"
+        );
+        backend
+            .set_layout_size(label, 400, 20, false, false)
+            .expect("layout-size label");
+        let (minimum, _, _, _) = backend.widgets[&label]
+            .widget()
+            .measure(gtk::Orientation::Horizontal, -1);
+        assert!(
+            minimum <= 400,
+            "a layout-sized unwrapped label must not demand its natural text width, got {minimum}"
+        );
     }
 
     #[test]

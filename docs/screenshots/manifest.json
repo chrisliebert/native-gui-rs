@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-29T07:28:43.189377+00:00",
+  "last_updated": "2026-11-29T08:53:53.853436+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1101,7 +1101,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_socket_chat.png",
-          "size_bytes": 36020
+          "size_bytes": 37246
         },
         "web": {
           "status": "captured",
@@ -2393,7 +2393,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_text_input.png",
-          "size_bytes": 22951
+          "size_bytes": 23810
         },
         "web": {
           "status": "captured",

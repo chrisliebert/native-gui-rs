@@ -28,7 +28,8 @@
 )))]
 use native_gui::app;
 use native_gui::{
-    App, AppFlow, Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+    App, AppFlow, Backend, ContainerDirection, GuiResult, LabelWrap, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 // B-1214: the TUI lane boots from the shared `platform_backend` helper (the
@@ -219,6 +220,7 @@ impl<B: Backend> App<B> for CompletionDemo {
             ),
         )?;
         ui.attach(root, intro)?;
+        ui.set_label_wrap(intro, LabelWrap::Word)?;
         ui.set_min_size(intro, 0, 44)?;
 
         let input = ui.create(WidgetKind::TextInput, Some(""))?;
@@ -240,6 +242,7 @@ impl<B: Backend> App<B> for CompletionDemo {
             ),
         )?;
         ui.attach(root, contract)?;
+        ui.set_label_wrap(contract, LabelWrap::Word)?;
 
         let log_label = ui.create(WidgetKind::Label, Some("Event log:"))?;
         ui.attach(root, log_label)?;
@@ -262,6 +265,7 @@ impl<B: Backend> App<B> for CompletionDemo {
 
         let guard = ui.create(WidgetKind::Label, Some(GUARD_IDLE))?;
         ui.attach(root, guard)?;
+        ui.set_label_wrap(guard, LabelWrap::Word)?;
         ui.set_min_size(guard, 0, 44)?;
         ui.set_layout_root(window)?;
 

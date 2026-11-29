@@ -59,8 +59,8 @@ mod showcase_forms;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, LabelWrap, TaskEvent, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 use socket_chat_core::{
     shared_transcript, spawn_chat, ChatConfig, ChatHandle, ChatTargets, EchoServer,
@@ -208,6 +208,7 @@ impl<B: Backend> App<B> for SocketChatApp {
             ),
         )?;
         ui.attach(root, hint)?;
+        ui.set_label_wrap(hint, LabelWrap::Word)?;
 
         let server = EchoServer::start()
             .map_err(|error| GuiError::Backend(format!("echo server: {error}")))?;
