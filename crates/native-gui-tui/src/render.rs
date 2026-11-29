@@ -343,17 +343,57 @@ impl<'c, 'a> Painter<'c, 'a> {
             return;
         }
 
+        if vertical {
+            self.draw_vertical_children(parent, area, inner, gap);
+        } else {
+            self.draw_horizontal_children(parent, area, inner, gap);
+        }
+    }
+
+    fn base_child_size(&self, child: &WidgetSpec) -> (usize, usize) {
+        let natural = self.natural_size(child);
+        let (width, height) = match child.size {
+            // A push button is one line of text. Desktop scenes give
+            // buttons 24-36 px, which rounds to two rows and left the
+            // label on the top row of a half-empty block, so stacked
+            // buttons looked uneven and the last one fell off the
+            // frame (B-1559). Only a deliberately tall button keeps
+            // extra rows.
+            Some((w, h)) if child.kind == WidgetKind::Button && h < 40 => (px_to_cols(w), 1),
+            #[cfg(feature = "widgets-pickers")]
+            Some((w, h)) if child.kind == WidgetKind::FileChooserDialog && h < 40 => {
+                (px_to_cols(w), 1)
+            }
+            Some((w, h)) => (px_to_cols(w), px_to_rows_nearest(h)),
+            None => {
+                let (min_width, min_height) =
+                    self.ctx.min_sizes.get(&child.id).copied().unwrap_or((0, 0));
+                (
+                    natural.0.max(px_to_cols(min_width)),
+                    natural.1.max(px_to_rows(min_height)),
+                )
+            }
+        };
+        (width.max(1), height.max(1))
+    }
+
+    fn draw_vertical_children(&mut self, parent: &WidgetSpec, area: Rect, inner: Rect, gap: usize) {
+        struct VertPlan<'a> {
+            child: &'a WidgetSpec,
+            col: usize,
+            width: usize,
+            base_h: usize,
+            extra_h: usize,
+            auto_wrap: bool,
+            is_toolbar_wrap: bool,
+            gap_before: usize,
+            raw_row: usize,
+        }
+
         let child_ids: Vec<WidgetId> = self.children_of(parent.id).to_vec();
+        let mut items: Vec<VertPlan<'_>> = Vec::new();
         let mut cursor_row = inner.row;
-        let mut cursor_col = inner.col;
-        // End (exclusive) of the previous sibling along the flow axis. A flex
-        // line never overlaps siblings on its main axis, so a laid-out child
-        // that would start above/left of its predecessor's last cell is the
-        // product of compression or cell rounding, not intent. Pushing it to
-        // the next free cell keeps every sibling readable; whatever no longer
-        // fits is clipped at the frame edge instead of overprinted (r6b).
         let mut flow_end: Option<usize> = None;
-        // Pixel end of the previous sibling in the computed layout.
         let mut flow_px_end: Option<i32> = None;
 
         for child_id in child_ids {
@@ -367,78 +407,339 @@ impl<'c, 'a> Painter<'c, 'a> {
                 continue;
             }
 
-            let natural = self.natural_size(child);
-            let (mut width, mut height) = match child.size {
-                // A push button is one line of text. Desktop scenes give
-                // buttons 24-36 px, which rounds to two rows and left the
-                // label on the top row of a half-empty block, so stacked
-                // buttons looked uneven and the last one fell off the
-                // frame (B-1559). Only a deliberately tall button keeps
-                // extra rows.
-                Some((w, h)) if child.kind == WidgetKind::Button && h < 40 => (px_to_cols(w), 1),
-                Some((w, h)) => (px_to_cols(w), px_to_rows_nearest(h)),
-                None => {
-                    let (min_width, min_height) =
-                        self.ctx.min_sizes.get(&child.id).copied().unwrap_or((0, 0));
-                    (
-                        natural.0.max(px_to_cols(min_width)),
-                        natural.1.max(px_to_rows(min_height)),
-                    )
-                }
-            };
-            width = width.max(1);
-            height = height.max(1);
-
-            let (mut row, mut col) = match child.position {
+            let (width, base_h) = self.base_child_size(child);
+            let (raw_row, col) = match child.position {
                 Some((x, y)) => (area.row + px_to_row(y), area.col + px_to_col(x)),
-                None => (cursor_row, cursor_col),
+                None => (cursor_row, inner.col),
             };
-            if let (Some(end), Some((x, y)), Some(prev_px_end)) =
+            let gap_before = if let (Some(_), Some((_, y)), Some(prev_px_end)) =
                 (flow_end, child.position, flow_px_end)
             {
-                // Quantize the laid-out gap to the previous sibling rather
-                // than the absolute offset: a 44 px key pitch is 5.5 cells,
-                // so flooring absolute x made calculator rows ragged, while
-                // a uniform 4 px gap maps to the same cell count every time.
-                // Vertical gaps floor, so the 6-10 px gaps desktop scenes
-                // use do not each burn one of the 22 content rows; horizontal
-                // gaps round to the nearest column, so a checkbox keeps its
-                // one-cell space before its label.
-                if vertical {
-                    row = end + px_to_row(y - prev_px_end);
-                } else {
-                    col = end + px_to_cols_nearest(x - prev_px_end);
+                px_to_row(y - prev_px_end)
+            } else if flow_end.is_some() {
+                raw_row.saturating_sub(flow_end.unwrap_or(raw_row))
+            } else {
+                0
+            };
+
+            let avail_w = width.min(area.right().saturating_sub(col)).max(1);
+            let mut desired_h = base_h;
+            let mut auto_wrap = false;
+            let mut is_toolbar_wrap = false;
+            if child.kind == WidgetKind::Label && child.label_wrap == LabelWrap::None && base_h == 1
+            {
+                if let Some(ref text) = child.text {
+                    if text.lines().any(|line| line.chars().count() > avail_w) {
+                        let wrapped_h = wrap_lines(text, avail_w, LabelWrap::WordChar).len().max(1);
+                        if wrapped_h > 1 {
+                            desired_h = wrapped_h;
+                            auto_wrap = true;
+                        }
+                    }
                 }
-            } else if let Some(end) = flow_end {
-                if vertical {
-                    row = row.max(end);
-                } else {
-                    col = col.max(end);
+            } else if child.kind == WidgetKind::Container
+                && child.container_direction == Some(ContainerDirection::Horizontal)
+            {
+                let child_pad_x = px_to_cols(child.container_padding.unwrap_or(0));
+                let child_pad_y = px_to_rows(child.container_padding.unwrap_or(0));
+                let child_gap = px_to_cols(child.container_gap.unwrap_or(0));
+                let child_area = Rect::new(0, col, avail_w, inner.height);
+                let child_inner = child_area.inset_xy(child_pad_x, child_pad_y);
+                if !child_inner.is_empty() {
+                    let plan =
+                        self.plan_horizontal_children(child, child_area, child_inner, child_gap);
+                    if plan.rows > base_h {
+                        desired_h = plan.rows;
+                        is_toolbar_wrap = true;
+                    }
                 }
             }
-            let rect = clamp_rect(Rect::new(row, col, width, height), area);
+
+            let start_row = flow_end.map_or(raw_row, |end| end + gap_before);
+            flow_end = Some(start_row.saturating_add(base_h));
+            flow_px_end = match (child.position, child.size) {
+                (Some((_x, y)), Some((_w, h))) => Some(y + h),
+                _ => None,
+            };
+            cursor_row = start_row.saturating_add(base_h).saturating_add(gap);
+
+            items.push(VertPlan {
+                child,
+                col,
+                width,
+                base_h,
+                extra_h: desired_h.saturating_sub(base_h),
+                auto_wrap,
+                is_toolbar_wrap,
+                gap_before,
+                raw_row,
+            });
+        }
+
+        if items.is_empty() {
+            return;
+        }
+
+        let base_bottom = flow_end.unwrap_or(inner.row);
+        let mut spare_rows = area.bottom().saturating_sub(base_bottom);
+        let mut effective_h: Vec<usize> = items.iter().map(|it| it.base_h).collect();
+
+        // Grant wrapped labels and wrapped toolbars spare vertical space first so
+        // lines that overflow 76-80 columns wrap instead of clipping on the right.
+        for (idx, item) in items.iter().enumerate() {
+            if item.extra_h == 0 {
+                continue;
+            }
+            if spare_rows > 0 {
+                let take = item.extra_h.min(spare_rows);
+                effective_h[idx] += take;
+                spare_rows -= take;
+                continue;
+            }
+            // If a wrapped horizontal toolbar still needs extra rows and a tall
+            // scrollable/text widget sits below it, borrow from that tall widget so
+            // footer/status rows below do not fall off the bottom border.
+            if item.is_toolbar_wrap {
+                let mut need = item.extra_h;
+                for other_idx in (idx + 1)..items.len() {
+                    if need == 0 {
+                        break;
+                    }
+                    if is_tall_flex_widget(items[other_idx].child.kind)
+                        && effective_h[other_idx] >= 8
+                    {
+                        let avail = effective_h[other_idx] - 6;
+                        let borrow = need.min(avail);
+                        effective_h[other_idx] -= borrow;
+                        effective_h[idx] += borrow;
+                        need -= borrow;
+                    }
+                }
+            }
+        }
+
+        let mut next_end: Option<usize> = None;
+        for (idx, item) in items.iter().enumerate() {
+            let row = next_end.map_or(item.raw_row, |end| end + item.gap_before);
+            let rect = clamp_rect(Rect::new(row, item.col, item.width, effective_h[idx]), area);
             if rect.is_empty() {
                 continue;
             }
-
-            self.placements.push((parent.id, child_id, rect));
-            widgets::draw(self, child, rect);
-            flow_end = Some(if vertical {
-                rect.bottom()
+            self.placements.push((parent.id, item.child.id, rect));
+            if item.auto_wrap && effective_h[idx] > 1 {
+                widgets::draw_label_with_wrap(self, item.child, rect, LabelWrap::WordChar);
             } else {
-                rect.right()
-            });
-            flow_px_end = match (child.position, child.size) {
-                (Some((x, y)), Some((w, h))) => Some(if vertical { y + h } else { x + w }),
-                _ => None,
+                widgets::draw(self, item.child, rect);
+            }
+            next_end = Some(rect.bottom());
+        }
+    }
+
+    fn draw_horizontal_children(
+        &mut self,
+        parent: &WidgetSpec,
+        area: Rect,
+        inner: Rect,
+        gap: usize,
+    ) {
+        let plan = self.plan_horizontal_children(parent, area, inner, gap);
+        let max_row = plan.entries.iter().map(|e| e.row_offset).max().unwrap_or(0);
+        let row_h = if max_row > 0 { 1 } else { area.height };
+        for entry in plan.entries {
+            let Some(child) = self.ctx.widgets.get(&entry.child_id) else {
+                continue;
+            };
+            let child_h = if max_row > 0 { row_h } else { entry.height };
+            let rect = clamp_rect(
+                Rect::new(
+                    entry.base_row + entry.row_offset,
+                    entry.col,
+                    entry.width,
+                    child_h,
+                ),
+                area,
+            );
+            if rect.is_empty() {
+                continue;
+            }
+            self.placements.push((parent.id, entry.child_id, rect));
+            widgets::draw(self, child, rect);
+        }
+    }
+
+    fn plan_horizontal_children(
+        &self,
+        parent: &WidgetSpec,
+        area: Rect,
+        inner: Rect,
+        gap: usize,
+    ) -> HorizontalPlan {
+        let child_ids: Vec<WidgetId> = self.children_of(parent.id).to_vec();
+        let mut items: Vec<HorizItem<'_>> = Vec::new();
+        let mut cursor_col = inner.col;
+        let mut flow_end: Option<usize> = None;
+        let mut flow_px_end: Option<i32> = None;
+        let mut prev_progress: Option<i32> = None;
+
+        for child_id in child_ids {
+            if self.ctx.hidden.contains(&child_id) {
+                continue;
+            }
+            let Some(child) = self.ctx.widgets.get(&child_id) else {
+                continue;
+            };
+            if child.kind == WidgetKind::Window {
+                continue;
+            }
+            // In TUI, ProgressBar already prints ` NN%` at the end of its bar;
+            // elide an immediately following sibling Label that repeats `NN%`
+            // so horizontal header rows do not render `25%  25`.
+            if child.kind == WidgetKind::Label {
+                if let Some(pct) = prev_progress {
+                    if child
+                        .text
+                        .as_deref()
+                        .map(str::trim)
+                        .is_some_and(|t| t == format!("{pct}%"))
+                    {
+                        continue;
+                    }
+                }
+            }
+            prev_progress = progress_percent_value(child);
+
+            let (width, height) = self.base_child_size(child);
+            let (row, mut col) = match child.position {
+                Some((x, y)) => (area.row + px_to_row(y), area.col + px_to_col(x)),
+                None => (inner.row, cursor_col),
+            };
+            let gap_before = if let (Some(end), Some((x, _y)), Some(prev_px_end)) =
+                (flow_end, child.position, flow_px_end)
+            {
+                let g = px_to_cols_nearest(x - prev_px_end);
+                col = end + g;
+                g
+            } else if let Some(end) = flow_end {
+                let target = col.max(end);
+                let g = target.saturating_sub(end);
+                col = target;
+                g
+            } else {
+                0
             };
 
-            if vertical {
-                cursor_row = rect.row.saturating_add(rect.height).saturating_add(gap);
-            } else {
-                cursor_col = rect.col.saturating_add(rect.width).saturating_add(gap);
+            flow_end = Some(col.saturating_add(width));
+            flow_px_end = match (child.position, child.size) {
+                (Some((x, _y)), Some((w, _h))) => Some(x + w),
+                _ => None,
+            };
+            cursor_col = col.saturating_add(width).saturating_add(gap);
+
+            items.push(HorizItem {
+                child,
+                row,
+                col,
+                width,
+                height,
+                gap_before,
+            });
+        }
+
+        if items.is_empty() {
+            return HorizontalPlan {
+                entries: Vec::new(),
+                rows: 0,
+            };
+        }
+
+        let natural_right = items
+            .last()
+            .map(|it| it.col.saturating_add(it.width))
+            .unwrap_or(area.col);
+        if natural_right <= area.right() {
+            let entries = items
+                .into_iter()
+                .map(|it| HorizontalEntry {
+                    child_id: it.child.id,
+                    base_row: it.row,
+                    row_offset: 0,
+                    col: it.col,
+                    width: it.width,
+                    height: it.height,
+                })
+                .collect();
+            return HorizontalPlan { entries, rows: 1 };
+        }
+
+        // Row overflows `area.right()`: recover space before any trailing item
+        // is truncated to fragments like `C...`, `PA...`, or `RE...`.
+        let mut widths: Vec<usize> = items.iter().map(|it| it.width).collect();
+        let mut gaps: Vec<usize> = items.iter().map(|it| it.gap_before).collect();
+        let mut lead_col = items[0].col;
+        let soft_mins: Vec<usize> = items
+            .iter()
+            .map(|it| horizontal_soft_min(self, it.child, it.width, it.height))
+            .collect();
+        let strict_mins: Vec<usize> = items
+            .iter()
+            .map(|it| horizontal_strict_min(self, it.child, it.width, it.height))
+            .collect();
+
+        let span = |l: usize, ws: &[usize], gs: &[usize]| -> usize {
+            (l - area.col) + ws.iter().sum::<usize>() + gs.iter().skip(1).sum::<usize>()
+        };
+
+        let mut overflow = span(lead_col, &widths, &gaps).saturating_sub(area.width);
+        if overflow > 0 && lead_col > inner.col {
+            let trim = (lead_col - inner.col).min(overflow);
+            lead_col -= trim;
+            overflow -= trim;
+        }
+        if overflow > 0 {
+            overflow = shrink_widths_to_mins(&mut widths, &soft_mins, overflow);
+        }
+        if overflow > 0 {
+            for g in gaps.iter_mut().skip(1) {
+                if overflow == 0 {
+                    break;
+                }
+                if *g > 1 {
+                    let drop = (*g - 1).min(overflow);
+                    *g -= drop;
+                    overflow -= drop;
+                }
             }
         }
+
+        if overflow == 0 {
+            let entries = pack_single_horizontal_row(&items, lead_col, &widths, &gaps);
+            return HorizontalPlan { entries, rows: 1 };
+        }
+
+        let all_buttons = items.iter().all(|it| it.child.kind == WidgetKind::Button);
+        if all_buttons {
+            // Pure-button toolbars keep full `[ Label ]` button readability by
+            // wrapping excess buttons onto a second row instead of cramping labels.
+            let entries = wrap_horizontal_buttons(&items, area, inner, &widths, gap);
+            let rows = entries.iter().map(|e| e.row_offset + 1).max().unwrap_or(1);
+            return HorizontalPlan { entries, rows };
+        }
+
+        // Mixed rows (e.g. input/picker + action buttons) squeeze down to strict
+        // compact button/input widths on one row so lists below keep their rows.
+        overflow = shrink_widths_to_mins(&mut widths, &strict_mins, overflow);
+        if overflow > 0 {
+            for g in gaps.iter_mut().skip(1) {
+                if overflow == 0 {
+                    break;
+                }
+                let drop = (*g).min(overflow);
+                *g -= drop;
+                overflow -= drop;
+            }
+        }
+        let entries = pack_single_horizontal_row(&items, lead_col, &widths, &gaps);
+        HorizontalPlan { entries, rows: 1 }
     }
 
     /// Natural cell size of a widget before explicit size overrides apply.
@@ -1053,6 +1354,207 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
         out.push('…');
     }
     out
+}
+
+struct HorizItem<'a> {
+    child: &'a WidgetSpec,
+    row: usize,
+    col: usize,
+    width: usize,
+    height: usize,
+    gap_before: usize,
+}
+
+struct HorizontalEntry {
+    child_id: WidgetId,
+    base_row: usize,
+    row_offset: usize,
+    col: usize,
+    width: usize,
+    height: usize,
+}
+
+struct HorizontalPlan {
+    entries: Vec<HorizontalEntry>,
+    rows: usize,
+}
+
+fn is_tall_flex_widget(kind: WidgetKind) -> bool {
+    match kind {
+        #[cfg(feature = "widgets-text")]
+        WidgetKind::TextArea | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-data")]
+        WidgetKind::ListView
+        | WidgetKind::TreeView
+        | WidgetKind::DataGrid
+        | WidgetKind::DataList => true,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::Canvas => true,
+        _ => false,
+    }
+}
+
+fn progress_percent_value(spec: &WidgetSpec) -> Option<i32> {
+    #[cfg(feature = "widgets-range")]
+    if spec.kind == WidgetKind::ProgressBar {
+        let min = spec.range.map(|r| r.0).unwrap_or(0);
+        let max = spec.range.map(|r| r.1).unwrap_or(100);
+        let value = spec.value.unwrap_or(min);
+        return Some((fraction(value, min, max) * 100.0).round() as i32);
+    }
+    let _ = spec;
+    None
+}
+
+fn button_text_width(spec: &WidgetSpec) -> usize {
+    let text_len = spec.text.as_deref().unwrap_or("").chars().count();
+    let icon_w = spec
+        .icon
+        .map(|role| role.as_str().chars().count() + 3)
+        .unwrap_or(0);
+    (text_len + icon_w).max(1)
+}
+
+#[cfg_attr(not(feature = "widgets-pickers"), allow(unused_variables))]
+fn horizontal_soft_min(
+    painter: &Painter<'_, '_>,
+    child: &WidgetSpec,
+    base_w: usize,
+    base_h: usize,
+) -> usize {
+    match child.kind {
+        WidgetKind::Button => button_text_width(child) + 4,
+        #[cfg(feature = "widgets-pickers")]
+        WidgetKind::FileChooserDialog if base_h <= 2 => {
+            let action_len = crate::widgets::pickers::compact_file_chooser_action(child)
+                .chars()
+                .count();
+            (action_len + 8).min(17).min(base_w.max(10))
+        }
+        #[cfg(feature = "widgets-text")]
+        WidgetKind::TextInput => base_w.min(12),
+        #[cfg(feature = "widgets-choice")]
+        WidgetKind::ComboBox => painter.natural_size(child).0.min(base_w).max(8),
+        #[cfg(feature = "widgets-range")]
+        WidgetKind::ProgressBar => base_w.min(14),
+        #[cfg(feature = "widgets-range")]
+        WidgetKind::Slider | WidgetKind::SpinBox => {
+            painter.natural_size(child).0.min(base_w).max(10)
+        }
+        _ => painter.natural_size(child).0.min(base_w).max(1),
+    }
+}
+
+#[cfg_attr(not(feature = "widgets-pickers"), allow(unused_variables))]
+fn horizontal_strict_min(
+    painter: &Painter<'_, '_>,
+    child: &WidgetSpec,
+    base_w: usize,
+    base_h: usize,
+) -> usize {
+    match child.kind {
+        WidgetKind::Button => button_text_width(child) + 2,
+        #[cfg(feature = "widgets-pickers")]
+        WidgetKind::FileChooserDialog if base_h <= 2 => 15.min(
+            crate::widgets::pickers::compact_file_chooser_action(child)
+                .chars()
+                .count()
+                + 8,
+        ),
+        #[cfg(feature = "widgets-text")]
+        WidgetKind::TextInput => base_w.min(8),
+        #[cfg(feature = "widgets-choice")]
+        WidgetKind::ComboBox => 8.min(base_w).max(6),
+        #[cfg(feature = "widgets-range")]
+        WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar => base_w.min(10),
+        _ => horizontal_soft_min(painter, child, base_w, base_h),
+    }
+}
+
+fn shrink_widths_to_mins(widths: &mut [usize], mins: &[usize], mut overflow: usize) -> usize {
+    while overflow > 0 {
+        let mut best_idx = None;
+        let mut best_slack = 0usize;
+        for (idx, (&w, &m)) in widths.iter().zip(mins.iter()).enumerate() {
+            let slack = w.saturating_sub(m);
+            if slack > best_slack {
+                best_slack = slack;
+                best_idx = Some(idx);
+            }
+        }
+        let Some(idx) = best_idx else {
+            break;
+        };
+        widths[idx] -= 1;
+        overflow -= 1;
+    }
+    overflow
+}
+
+fn pack_single_horizontal_row(
+    items: &[HorizItem<'_>],
+    lead_col: usize,
+    widths: &[usize],
+    gaps: &[usize],
+) -> Vec<HorizontalEntry> {
+    let mut entries = Vec::with_capacity(items.len());
+    let mut col = lead_col;
+    for (idx, it) in items.iter().enumerate() {
+        if idx > 0 {
+            col = col.saturating_add(gaps[idx]);
+        }
+        entries.push(HorizontalEntry {
+            child_id: it.child.id,
+            base_row: it.row,
+            row_offset: 0,
+            col,
+            width: widths[idx],
+            height: it.height,
+        });
+        col = col.saturating_add(widths[idx]);
+    }
+    entries
+}
+
+fn wrap_horizontal_buttons(
+    items: &[HorizItem<'_>],
+    area: Rect,
+    inner: Rect,
+    widths: &[usize],
+    gap: usize,
+) -> Vec<HorizontalEntry> {
+    let row_gap = gap.max(1);
+    let mut entries = Vec::with_capacity(items.len());
+    let mut row_offset = 0usize;
+    let mut col = inner.col;
+    let mut first_in_row = true;
+
+    for (idx, it) in items.iter().enumerate() {
+        let w = widths[idx]
+            .max(button_text_width(it.child) + 4)
+            .min(area.width)
+            .max(1);
+        let needed = if first_in_row { w } else { row_gap + w };
+        if !first_in_row && col.saturating_add(needed) > area.right() {
+            row_offset += 1;
+            col = inner.col;
+            first_in_row = true;
+        }
+        if !first_in_row {
+            col = col.saturating_add(row_gap);
+        }
+        entries.push(HorizontalEntry {
+            child_id: it.child.id,
+            base_row: it.row,
+            row_offset,
+            col,
+            width: w,
+            height: 1,
+        });
+        col = col.saturating_add(w);
+        first_in_row = false;
+    }
+    entries
 }
 
 /// Maps a value in `[min, max]` to a 0..=1 fraction.

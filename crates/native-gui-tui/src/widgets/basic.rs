@@ -6,8 +6,8 @@ use native_gui_core::{Color, LabelAlignment, WidgetSpec};
 use crate::grid::CellStyle;
 use crate::render::{aligned_col, fit, wrap_lines, Painter, Rect};
 
-const BUTTON_FG: Color = Color::rgb(0xf5, 0xf8, 0xff);
-const BUTTON_BG: Color = Color::rgb(0x2b, 0x3d, 0x57);
+pub(crate) const BUTTON_FG: Color = Color::rgb(0xf5, 0xf8, 0xff);
+pub(crate) const BUTTON_BG: Color = Color::rgb(0x2b, 0x3d, 0x57);
 const PLACEHOLDER_FG: Color = Color::rgb(0xc9, 0xa2, 0x27);
 
 /// Draws a `Container`: optional background, then its flow children.
@@ -37,6 +37,17 @@ pub(crate) fn draw_container(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
 
 /// Draws a `Label`, honoring alignment and wrapping.
 pub(crate) fn draw_label(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
+    draw_label_with_wrap(painter, spec, rect, spec.label_wrap);
+}
+
+/// Draws a `Label` with an explicit wrapping mode (allowing vertical layout
+/// passes to wrap overflowing single-line labels when free rows exist below).
+pub(crate) fn draw_label_with_wrap(
+    painter: &mut Painter<'_, '_>,
+    spec: &WidgetSpec,
+    rect: Rect,
+    wrap: native_gui_core::LabelWrap,
+) {
     if rect.is_empty() {
         return;
     }
@@ -45,7 +56,7 @@ pub(crate) fn draw_label(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
         painter.fill(rect, style);
     }
     let text = spec.text.as_deref().unwrap_or("");
-    let lines = wrap_lines(text, rect.width, spec.label_wrap);
+    let lines = wrap_lines(text, rect.width, wrap);
     for (offset, line) in lines.iter().take(rect.height).enumerate() {
         let row = rect.row + offset;
         // A line wider than its cell box ends in "…" plus one blank cell

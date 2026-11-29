@@ -1084,11 +1084,20 @@ impl WysiwygApp {
             toggle_row: [Some(inspector_apply), Some(inspector_toggle), None],
             status,
         };
-        native_gui_builder::wysiwyg::layout::apply_editor_layout(
+        let editor_layout = native_gui_builder::wysiwyg::layout::apply_editor_layout(
             ui,
             editor_widgets,
             editor_width,
             editor_height,
+        )?;
+        Self::rebalance_left_column_tree_height(
+            ui,
+            editor_widgets,
+            editor_width,
+            editor_height,
+            editor_layout.split_height,
+            editor_layout.left_width,
+            workspace.recents().entries().len(),
         )?;
 
         // Menus
@@ -1211,6 +1220,40 @@ impl WysiwygApp {
         let _ = ui.set_data_list_items(tree_list, &labels);
     }
 
+    fn rebalance_left_column_tree_height<B: Backend>(
+        ui: &mut Ui<B>,
+        widgets: native_gui_builder::wysiwyg::layout::EditorWidgets,
+        window_width: i32,
+        window_height: i32,
+        split_height: i32,
+        left_width: i32,
+        recents_count: usize,
+    ) -> GuiResult<()> {
+        if recents_count > 1 {
+            return Ok(());
+        }
+        let col = native_gui_builder::wysiwyg::layout::LeftColLayout::compute(split_height);
+        // When Recents holds only the empty placeholder (or 1 entry), cap its
+        // height at 44 px and donate the spare vertical room to the widget tree so
+        // the populated Dialog form (11-12 rows at GTK4 row metrics) fits cleanly
+        // without clipping bottom rows.
+        const COMPACT_RECENTS_HEIGHT: i32 = 44;
+        let spare = (col.recents_height - COMPACT_RECENTS_HEIGHT).max(0);
+        if spare == 0 {
+            return Ok(());
+        }
+        let tree_height = col.tree_height + spare;
+        let recents_height = col.recents_height - spare;
+        let recents_y =
+            col.tree_y + tree_height + native_gui_builder::wysiwyg::layout::LEFT_COL_GAP;
+
+        ui.set_size(widgets.tree, left_width, tree_height)?;
+        ui.set_size(widgets.recents, left_width, recents_height)?;
+        ui.set_position(widgets.recents, 0, recents_y)?;
+        ui.compute_layout(widgets.window, window_width as f32, window_height as f32)?;
+        Ok(())
+    }
+
     pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<()> {
         match event {
             UiEvent::WindowResized {
@@ -1219,8 +1262,17 @@ impl WysiwygApp {
                 height,
             } if widget_id == self.window && width > 0 && height > 0 => {
                 if let Some(widgets) = self.editor_widgets {
-                    native_gui_builder::wysiwyg::layout::apply_editor_layout(
+                    let editor_layout = native_gui_builder::wysiwyg::layout::apply_editor_layout(
                         ui, widgets, width, height,
+                    )?;
+                    Self::rebalance_left_column_tree_height(
+                        ui,
+                        widgets,
+                        width,
+                        height,
+                        editor_layout.split_height,
+                        editor_layout.left_width,
+                        self.workspace.recents().entries().len(),
                     )?;
                 }
             }

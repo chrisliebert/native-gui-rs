@@ -50,7 +50,11 @@ param(
 
     # B-1042: capture action showcase tour steps
     [switch]$Showcase,
-    [string[]]$Step = @()
+    [string[]]$Step = @(),
+
+    # Print per-example settle timings and scoped environment overrides without
+    # creating directories/fixtures, building, or launching processes.
+    [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -574,12 +578,14 @@ $AppsOutDir = Join-Path $BaseOutDir "apps"
 $DemosOutDir = Join-Path $BaseOutDir "demos"
 $ShowcaseOutDir = Join-Path $BaseOutDir "showcase"
 
-New-Item -ItemType Directory -Force -Path $BaseOutDir | Out-Null
-New-Item -ItemType Directory -Force -Path $WidgetsOutDir | Out-Null
-New-Item -ItemType Directory -Force -Path $AppsOutDir | Out-Null
-New-Item -ItemType Directory -Force -Path $DemosOutDir | Out-Null
-if ($Showcase) {
-    New-Item -ItemType Directory -Force -Path $ShowcaseOutDir | Out-Null
+if (-not $DryRun) {
+    New-Item -ItemType Directory -Force -Path $BaseOutDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $WidgetsOutDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $AppsOutDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $DemosOutDir | Out-Null
+    if ($Showcase) {
+        New-Item -ItemType Directory -Force -Path $ShowcaseOutDir | Out-Null
+    }
 }
 
 Write-Host "========================================================" -ForegroundColor Cyan
@@ -792,6 +798,64 @@ foreach ($ex in $TargetExamples) {
         }
     }
 
+    # Examples that enable deterministic screenshot mode across every platform
+    # lane (B-1334, B-1746; mirrors capture_linux_screenshots.sh).
+    $screenshotModeExamples = @(
+        'gui_gpu_paint',
+        'gui_todo_board',
+        'gui_download_manager',
+        'gui_socket_chat',
+        'gui_sqlite_explorer'
+    )
+
+    # Decouple extra settle intervals from env/fixture setup so examples like
+    # gui_download_manager, gui_socket_chat, and gui_sqlite_explorer still get
+    # NATIVE_GUI_SCREENSHOT_MODE=1 (B-1746).
+    $extraSettle = switch ($ex) {
+        'gui_photo_gallery'    { 4 }
+        'gui_download_manager' { 1 }
+        'gui_socket_chat'      { 0.5 }
+        # Its custom menu and toolbar intermittently miss the default settle
+        # interval; match the longer wait that produced complete frames.
+        'gui_sqlite_explorer'  { 3 }
+        default                { 0 }
+    }
+
+    if ($DryRun) {
+        $plannedEnv = @()
+        if ($ex -in $screenshotModeExamples) {
+            $plannedEnv += 'NATIVE_GUI_SCREENSHOT_MODE=1'
+        } else {
+            $plannedEnv += 'NATIVE_GUI_SCREENSHOT_MODE=<unset>'
+        }
+        if ($ex -eq 'gui_tray_icon') {
+            $plannedEnv += 'NATIVE_GUI_FORCE_SYSTEM_TRAY=1'
+        }
+        if ($ex -eq 'gui_multi_select_dropdown') {
+            $plannedEnv += 'NATIVE_GUI_DROPDOWN_OPEN=1'
+        }
+        if ($ex -eq 'gui_photo_gallery') {
+            $plannedEnv += 'NATIVE_GUI_GALLERY_FOLDER=<scratch-samples>'
+            $plannedEnv += 'APPDATA=<scratch-appdata>'
+        }
+        if ($ex -eq 'gui_download_manager') {
+            $plannedEnv += 'APPDATA=<scratch-download-manager-appdata>'
+        }
+        if ($ex -eq 'gui_file_manager') {
+            $plannedEnv += 'NATIVE_GUI_FILE_MANAGER_FOLDER=<public-sample-home>'
+            $plannedEnv += 'APPDATA=<scratch-appdata>'
+        }
+        if ($ex -eq 'gui_batch_renamer') {
+            $plannedEnv += 'NATIVE_GUI_BATCH_RENAMER_FOLDER=<scratch-batch-renamer>'
+        }
+        if ($ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor') {
+            $plannedEnv += 'APPDATA=<public-capture-appdata>'
+        }
+        Write-Host "  [DRY-RUN] $ex : settle=${Delay}s + ${extraSettle}s | $($plannedEnv -join ', ')" -ForegroundColor Cyan
+        $SuccessCount++
+        continue
+    }
+
     if (-not $SkipBuild) {
         Write-Host "  Building $ex (windows-backend)..."
         try {
@@ -823,7 +887,32 @@ foreach ($ex in $TargetExamples) {
     # machine's personal Pictures folder, and the frames must stay
     # reproducible across machines.
     $envRestore = @{}
-    $extraSettle = 0
+    $fixture = $null
+
+    $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
+    if ($ex -in $screenshotModeExamples) {
+        $env:NATIVE_GUI_SCREENSHOT_MODE = '1'
+    }
+    else {
+        Remove-Item 'Env:\NATIVE_GUI_SCREENSHOT_MODE' -ErrorAction SilentlyContinue
+    }
+
+    if ($ex -eq 'gui_tray_icon') {
+        # B-1746: mirror headless Linux/CI tray capability override
+        # (`crates/native-gui-win32/src/tray.rs:259`), cleanly scoped per child.
+        # Note: on shell-less sessions without Explorer (`Shell_TrayWnd`),
+        # `Shell_NotifyIconW(NIM_ADD)` in `tray.rs:392` still gates on a live shell.
+        $envRestore['NATIVE_GUI_FORCE_SYSTEM_TRAY'] = $env:NATIVE_GUI_FORCE_SYSTEM_TRAY
+        $env:NATIVE_GUI_FORCE_SYSTEM_TRAY = '1'
+    }
+
+    if ($ex -eq 'gui_multi_select_dropdown') {
+        # B-1398: the example starts collapsed; picture the open option list
+        # (Rust/Python checked) on every lane.
+        $envRestore['NATIVE_GUI_DROPDOWN_OPEN'] = $env:NATIVE_GUI_DROPDOWN_OPEN
+        $env:NATIVE_GUI_DROPDOWN_OPEN = '1'
+    }
+
     if ($ex -eq 'gui_photo_gallery') {
         $samples = Join-Path $RootDir "target\capture-samples\sample-photos"
         if (Test-Path $samples) { Remove-Item -Path $samples -Recurse -Force }
@@ -836,21 +925,15 @@ foreach ($ex in $TargetExamples) {
         $envRestore['APPDATA'] = $env:APPDATA
         $env:NATIVE_GUI_GALLERY_FOLDER = $samples
         $env:APPDATA = $scratchAppData
-        # The gallery fills its grid asynchronously (tiles stay hidden until
-        # their 320x240 thumbnails decode), so give the sample set time to
-        # land; the canonical asset shows all 12 tiles.
-        $extraSettle = 4
     }
     elseif ($ex -eq 'gui_download_manager') {
-        $extraSettle = 1
-    }
-    elseif ($ex -eq 'gui_socket_chat') {
-        $extraSettle = 0.5
-    }
-    elseif ($ex -eq 'gui_sqlite_explorer') {
-        # Its custom menu and toolbar intermittently miss the default settle
-        # interval; match the longer wait that produced complete frames.
-        $extraSettle = 3
+        # Isolate APPDATA so stale completed-download logs cannot suppress the
+        # deterministic screenshot-mode history seed (B-1746).
+        $fixture = Join-Path $RootDir "target\capture-appdata\download-manager"
+        if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $fixture | Out-Null
+        $envRestore['APPDATA'] = $env:APPDATA
+        $env:APPDATA = $fixture
     }
     elseif ($ex -eq 'gui_file_manager') {
         # GALLERY-016 / B-366: the file manager defaults to the machine's real
@@ -894,11 +977,6 @@ foreach ($ex in $TargetExamples) {
         $envRestore['NATIVE_GUI_BATCH_RENAMER_FOLDER'] = $env:NATIVE_GUI_BATCH_RENAMER_FOLDER
         $env:NATIVE_GUI_BATCH_RENAMER_FOLDER = $fixture
     }
-    elseif ($ex -eq 'gui_gpu_paint' -or $ex -eq 'gui_download_manager' -or $ex -eq 'gui_socket_chat' -or $ex -eq 'gui_sqlite_explorer') {
-        # B-1334: freeze the cube pose for comparable atlas cells; start transfers / chat sessions.
-        $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
-        $env:NATIVE_GUI_SCREENSHOT_MODE = '1'
-    }
     elseif ($ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor') {
         # r6b review: both examples keep state under APPDATA. Preferences
         # prints its preferences.json path, so the real profile leaked the
@@ -913,12 +991,6 @@ foreach ($ex in $TargetExamples) {
         New-Item -ItemType Directory -Force -Path $fixture | Out-Null
         $envRestore['APPDATA'] = $env:APPDATA
         $env:APPDATA = $fixture
-    }
-    elseif ($ex -eq 'gui_multi_select_dropdown') {
-        # B-1398: the example starts collapsed; picture the open option list
-        # (Rust/Python checked) on every lane.
-        $envRestore['NATIVE_GUI_DROPDOWN_OPEN'] = $env:NATIVE_GUI_DROPDOWN_OPEN
-        $env:NATIVE_GUI_DROPDOWN_OPEN = '1'
     }
 
     $steps = @('')
@@ -941,7 +1013,7 @@ foreach ($ex in $TargetExamples) {
         if ($steps.Count -eq 0) {
             Write-Host "  [SKIP] $ex : no showcase tour steps found" -ForegroundColor DarkGray
             Restore-CaptureEnv $envRestore
-            if ($ex -eq 'gui_file_manager') {
+            if ($fixture -and ($ex -eq 'gui_file_manager' -or $ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor' -or $ex -eq 'gui_download_manager')) {
                 Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
             }
             continue
@@ -1176,8 +1248,10 @@ foreach ($ex in $TargetExamples) {
     Restore-CaptureEnv $envRestore
     # The file-manager fixture is scratch state; leave no trace
     # (GALLERY-016 / B-366).
-    if ($ex -eq 'gui_file_manager' -or $ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor') {
-        Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
+    if ($ex -eq 'gui_file_manager' -or $ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor' -or $ex -eq 'gui_download_manager') {
+        if ($fixture) {
+            Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 }
@@ -1190,7 +1264,9 @@ Write-Host "`n========================================================" -Foregro
 Write-Host " Capture Complete! Success: $SuccessCount | Failed: $FailCount" -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
 
-if ($IsCanonicalOutput) {
+if ($DryRun) {
+    Write-Host "`nDry-run mode: skipping gallery/manifest update." -ForegroundColor DarkGray
+} elseif ($IsCanonicalOutput) {
     Write-Host "`nUpdating cross-platform gallery and manifest..." -ForegroundColor Cyan
     python scripts/update_screenshot_gallery.py
 } else {

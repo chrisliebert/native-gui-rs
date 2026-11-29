@@ -851,6 +851,12 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_padding(root, 12)?;
     ui.set_container_gap(root, 8)?;
     let search = text_input(ui, root, Some(""))?;
+    #[cfg(feature = "widgets-text")]
+    ui.set_placeholder_text(search, "Filter widgets...")?;
+    ui.set_tooltip(
+        search,
+        "Type to filter the catalog (name, category, or description)",
+    )?;
     ui.set_min_size(search, 0, 28)?;
     let body = row(ui, root)?;
     ui.set_flex_grow(body, 1.0)?;
@@ -7418,5 +7424,30 @@ mod tests {
             !ui.is_visible(vertical_toolbar.id),
             "vertical toolbar should be hidden by default"
         );
+    }
+
+    #[test]
+    fn controls_lab_scene_sets_search_placeholder_b1757() {
+        let (ui, _scene) = build("gui_controls_lab");
+        #[cfg(feature = "widgets-text")]
+        {
+            let search = ui
+                .backend()
+                .created
+                .values()
+                .find(|spec| spec.kind == WidgetKind::TextInput && spec.text.as_deref() == Some(""))
+                .expect("top search TextInput in gui_controls_lab");
+            assert_eq!(
+                search.placeholder_text.as_deref(),
+                Some("Filter widgets...")
+            );
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            assert!(
+                !ui.backend().created.is_empty(),
+                "gui_controls_lab builds cleanly without widgets-text"
+            );
+        }
     }
 }

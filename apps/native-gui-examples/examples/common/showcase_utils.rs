@@ -136,6 +136,13 @@ impl ShowcaseFileManagerApp {
         self.ids.as_ref().expect("file manager built")
     }
 
+    /// Deterministic display string for `self.model.current_dir()` relative to
+    /// `self.root_dir`, hiding per-process temp paths and Windows `\\?\` UNC
+    /// prefixes in showcase captures while preserving real filesystem navigation (B-1746).
+    pub fn display_path(&self) -> String {
+        format_file_manager_display_path(&self.root_dir, self.model.current_dir())
+    }
+
     fn refresh_grid<B: Backend>(&self, ui: &mut Ui<B>, ids: &FileManagerIds) -> GuiResult<()> {
         let entries = self.model.visible_entries();
         let rows: Vec<String> = entries
@@ -143,7 +150,7 @@ impl ShowcaseFileManagerApp {
             .map(|(_, entry)| file_row_label(entry.is_dir, &entry.name, entry.size))
             .collect();
         ui.set_data_list_items(ids.file_grid, &rows)?;
-        let path_str = self.model.current_dir().display().to_string();
+        let path_str = self.display_path();
         ui.set_text(ids.path_bar, &path_str)?;
         let summary = format!("{} entries | Ready", rows.len());
         ui.set_text(ids.status, &summary)?;
@@ -202,10 +209,8 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
         ui.set_size(btn_up, 80, 28)?;
         ui.set_icon(btn_up, Some(IconRole::NavigateUp))?;
 
-        let path_bar = ui.create(
-            WidgetKind::TextInput,
-            Some(&self.model.current_dir().display().to_string()),
-        )?;
+        let initial_path = self.display_path();
+        let path_bar = ui.create(WidgetKind::TextInput, Some(&initial_path))?;
         ui.attach(top_row, path_bar)?;
         ui.set_min_size(path_bar, 260, 28)?;
         ui.set_flex_grow(path_bar, 1.0)?;
@@ -979,6 +984,47 @@ pub fn showcase_fixture_display_path(subfolder: &str) -> String {
     format!("utility_fixtures/{subfolder}")
 }
 
+/// Formats `current_dir` relative to `root_dir` under
+/// `showcase_fixture_display_path("file_manager")` so `gui_file_manager`
+/// showcase captures never leak temp folders, usernames, or Windows `\\?\`
+/// verbatim UNC prefixes (B-1746).
+pub fn format_file_manager_display_path(root_dir: &Path, current_dir: &Path) -> String {
+    let base = showcase_fixture_display_path("file_manager");
+    let Some(relative) = strip_file_manager_root(current_dir, root_dir) else {
+        return base;
+    };
+    if relative.as_os_str().is_empty() {
+        return base;
+    }
+    let suffix = relative
+        .components()
+        .filter_map(|component| match component {
+            std::path::Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("/");
+    if suffix.is_empty() {
+        base
+    } else {
+        format!("{base}/{suffix}")
+    }
+}
+
+fn strip_file_manager_root<'a>(current: &'a Path, root: &Path) -> Option<&'a Path> {
+    if let Ok(rel) = current.strip_prefix(root) {
+        return Some(rel);
+    }
+    fn strip_verbatim(path: &Path) -> Option<&Path> {
+        path.to_str()
+            .and_then(|s| s.strip_prefix(r"\\?\"))
+            .map(Path::new)
+    }
+    let norm_current = strip_verbatim(current).unwrap_or(current);
+    let norm_root = strip_verbatim(root).unwrap_or(root);
+    norm_current.strip_prefix(norm_root).ok()
+}
+
 pub struct ShowcaseFolderWatcherApp {
     pub folder: PathBuf,
     pub paused: Arc<AtomicBool>,
@@ -1464,5 +1510,141 @@ pub fn download_manager_tour() -> Tour<ShowcaseDownloadManagerApp> {
         ],
         exclusions: vec![],
         twins: vec![],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+
+    #[test]
+    fn file_manager_display_path_strips_temp_and_unc_prefixes_b1746() {
+        let win_root = Path::new(
+            r"\\?\C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager",
+        );
+        assert_eq!(
+            format_file_manager_display_path(win_root, win_root),
+            "utility_fixtures/file_manager"
+        );
+
+        let win_docs = Path::new(
+            r"\\?\C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager\Documents",
+        );
+        assert_eq!(
+            format_file_manager_display_path(win_root, win_docs),
+            "utility_fixtures/file_manager/Documents"
+        );
+
+        let non_verbatim_nested = Path::new(
+            r"C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager\Source\nested",
+        );
+        assert_eq!(
+            format_file_manager_display_path(win_root, non_verbatim_nested),
+            "utility_fixtures/file_manager/Source/nested"
+        );
+
+        let unix_root = Path::new("/tmp/native-gui-showcase-utils-229254-ThreadId(1)/file_manager");
+        let unix_photos =
+            Path::new("/tmp/native-gui-showcase-utils-229254-ThreadId(1)/file_manager/Photos");
+        assert_eq!(
+            format_file_manager_display_path(unix_root, unix_photos),
+            "utility_fixtures/file_manager/Photos"
+        );
+
+        let outside = Path::new(r"\\?\C:\Users\cbert\Desktop\secret");
+        assert_eq!(
+            format_file_manager_display_path(win_root, outside),
+            "utility_fixtures/file_manager"
+        );
+    }
+
+    #[test]
+    fn file_manager_showcase_path_bar_hides_temp_and_unc_across_navigation_b1746() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = ShowcaseFileManagerApp::new();
+        app.build(&mut ui).expect("build showcase file manager");
+        let ids = app.ids().clone();
+
+        let assert_clean_path_bar = |ui: &Ui<MockBackend>, expected: &str| {
+            let shown = ui.text(ids.path_bar).expect("path_bar text");
+            assert_eq!(shown, expected);
+            assert!(
+                !shown.contains(r"\\?\")
+                    && !shown.contains("native-gui-showcase-utils")
+                    && !shown.contains("Temp")
+                    && !shown.contains("/tmp"),
+                "path_bar must not leak temp or UNC path: {shown}"
+            );
+        };
+
+        // Initial browse-root state keeps real current_dir while showing deterministic fixture path.
+        assert_eq!(app.model.current_dir(), app.root_dir.as_path());
+        assert_clean_path_bar(&ui, "utility_fixtures/file_manager");
+        assert!(
+            !ui.widget(ids.file_grid)
+                .expect("file_grid")
+                .data_list_items
+                .is_empty(),
+            "root directory listing must remain populated"
+        );
+
+        // Navigate into Documents subfolder.
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.places_list,
+                selected: Some("Documents".into()),
+                index: Some(1),
+            },
+        )
+        .expect("select Documents");
+        assert_eq!(app.model.current_dir(), app.root_dir.join("Documents"));
+        assert_clean_path_bar(&ui, "utility_fixtures/file_manager/Documents");
+        assert!(ui
+            .widget(ids.file_grid)
+            .expect("file_grid")
+            .data_list_items
+            .iter()
+            .any(|row| row.contains("Budget_Q4.csv")));
+
+        // Navigate Up back to root.
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_up,
+            },
+        )
+        .expect("click Up");
+        assert_eq!(app.model.current_dir(), app.root_dir.as_path());
+        assert_clean_path_bar(&ui, "utility_fixtures/file_manager");
+
+        // Refresh keeps deterministic root display.
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_refresh,
+            },
+        )
+        .expect("click Refresh");
+        assert_eq!(app.model.current_dir(), app.root_dir.as_path());
+        assert_clean_path_bar(&ui, "utility_fixtures/file_manager");
+
+        // Second thread builds with distinct temp folder on disk yet identical path_bar text.
+        let (other_root, other_path_bar) = std::thread::spawn(|| {
+            let mut ui2 = Ui::new(MockBackend::default());
+            let mut app2 = ShowcaseFileManagerApp::new();
+            app2.build(&mut ui2).expect("build threaded file manager");
+            let text = ui2
+                .text(app2.ids().path_bar)
+                .expect("threaded path_bar")
+                .to_owned();
+            (app2.root_dir.clone(), text)
+        })
+        .join()
+        .expect("spawned showcase file manager thread should finish");
+
+        assert_ne!(app.root_dir, other_root);
+        assert_eq!(other_path_bar, "utility_fixtures/file_manager");
     }
 }

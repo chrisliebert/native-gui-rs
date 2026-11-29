@@ -718,8 +718,15 @@ fn test_wasm_browser_canvas_dom_element() {
     assert_eq!(canvas_el.tag_name().to_lowercase(), "canvas");
 
     let html_canvas: web_sys::HtmlCanvasElement = canvas_el.dyn_into().unwrap();
-    assert_eq!(html_canvas.width(), 640);
-    assert_eq!(html_canvas.height(), 480);
+    let canvas_style = html_canvas.style();
+    assert_eq!(canvas_style.get_property_value("width").unwrap(), "640px");
+    assert_eq!(canvas_style.get_property_value("height").unwrap(), "480px");
+    let dpr = web_sys::window()
+        .map(|w| w.device_pixel_ratio())
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .unwrap_or(1.0);
+    assert_eq!(html_canvas.width(), (640.0 * dpr).round().max(1.0) as u32);
+    assert_eq!(html_canvas.height(), (480.0 * dpr).round().max(1.0) as u32);
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1352,7 +1359,14 @@ fn test_wasm_alert_and_file_chooser_scenes_mount_visible_controls() {
             .style()
             .get_property_value("display")
             .unwrap_or_default(),
-        "block"
+        "flex"
+    );
+    assert_eq!(
+        alert_el
+            .style()
+            .get_property_value("flex-direction")
+            .unwrap_or_default(),
+        "row"
     );
     assert!(alert_el
         .text_content()
@@ -1364,15 +1378,17 @@ fn test_wasm_alert_and_file_chooser_scenes_mount_visible_controls() {
     chooser_spec.text = Some("Choose a file...".to_string());
     backend.create_widget(&chooser_spec).expect("file chooser");
     let chooser_el = backend.element(chooser).cloned().expect("file element");
-    assert_eq!(chooser_el.tag_name().to_lowercase(), "input");
+    assert_eq!(chooser_el.tag_name().to_lowercase(), "label");
+    assert_eq!(chooser_el.class_name(), "ng-file-chooser-button");
     assert_eq!(
-        chooser_el
-            .style()
-            .get_property_value("display")
-            .unwrap_or_default(),
-        "inline-block"
+        chooser_el.get_attribute("aria-label").as_deref(),
+        Some("Choose a file...")
     );
-    assert_eq!(chooser_el.get_attribute("type").as_deref(), Some("file"));
+    let file_input = chooser_el
+        .query_selector("input[type=\"file\"]")
+        .expect("query file input")
+        .expect("nested native file input");
+    assert_eq!(file_input.get_attribute("type").as_deref(), Some("file"));
 
     backend.remove(alert).expect("remove alert");
     backend.remove(chooser).expect("remove chooser");
@@ -1986,5 +2002,153 @@ fn test_host_full_catalog_and_property_contracts() {
         let test_id = WidgetId(1000 + i as u64);
         backend.register_test_widget(test_id, kind);
         assert!(backend.remove(test_id).is_ok());
+    }
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "widgets-containers"))]
+#[wasm_bindgen_test]
+fn test_wasm_split_pane_renders_visible_8px_sash_and_separates_panes() {
+    use native_gui_core::{ContainerDirection, Ui};
+
+    let mut ui = Ui::new(WebBackend::new());
+    let window = ui.create(WidgetKind::Window, Some("Split test")).unwrap();
+    let split = ui.create(WidgetKind::SplitPane, None).unwrap();
+    ui.attach(window, split).unwrap();
+    ui.set_flex_grow(split, 1.0).unwrap();
+    ui.set_container_direction(split, ContainerDirection::Horizontal)
+        .unwrap();
+
+    let left = ui.create(WidgetKind::Label, Some("Left pane")).unwrap();
+    let right = ui.create(WidgetKind::Label, Some("Right pane")).unwrap();
+    ui.attach(split, left).unwrap();
+    ui.attach(split, right).unwrap();
+    ui.set_flex_grow(left, 1.0).unwrap();
+    ui.set_flex_grow(right, 1.0).unwrap();
+
+    ui.compute_layout(window, 480.0, 240.0).unwrap();
+
+    let split_el = ui.backend().element(split).unwrap().clone();
+    let sash = split_el
+        .query_selector(".ng-split-sash")
+        .expect("query sash")
+        .expect("SplitPane must mount .ng-split-sash element");
+    assert_eq!(sash.get_attribute("role").as_deref(), Some("separator"));
+    assert_eq!(
+        sash.get_attribute("aria-orientation").as_deref(),
+        Some("vertical")
+    );
+    let sash_rect = sash.get_bounding_client_rect();
+    assert!(
+        (7.5..=8.5).contains(&sash_rect.width()),
+        "SplitPane divider sash width must be 8 px, got {}",
+        sash_rect.width()
+    );
+    assert!(sash_rect.height() >= 239.0);
+
+    let left_rect = ui
+        .backend()
+        .element(left)
+        .unwrap()
+        .get_bounding_client_rect();
+    let right_rect = ui
+        .backend()
+        .element(right)
+        .unwrap()
+        .get_bounding_client_rect();
+    assert!(
+        left_rect.right() <= sash_rect.left() + 0.5 && sash_rect.right() <= right_rect.left() + 0.5,
+        "left ({:?}), sash ({:?}), and right ({:?}) must not overlap",
+        left_rect.width(),
+        sash_rect.width(),
+        right_rect.width()
+    );
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen_test]
+fn test_wasm_label_typography_and_data_list_rows_prevent_clipping() {
+    use native_gui_core::{ContainerDirection, LabelWrap, ThemeOverride, Ui};
+
+    let mut ui = Ui::new(WebBackend::new());
+    let window = ui.create(WidgetKind::Window, Some("Typography")).unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(window, root).unwrap();
+    ui.set_flex_grow(root, 1.0).unwrap();
+
+    let row = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.attach(root, row).unwrap();
+
+    let status = ui
+        .create(
+            WidgetKind::Label,
+            Some("Connected - ws://127.0.0.1:9000 (3 messages)"),
+        )
+        .unwrap();
+    ui.attach(row, status).unwrap();
+
+    let heading = ui
+        .create(WidgetKind::Label, Some("All Native Widgets"))
+        .unwrap();
+    ui.attach(root, heading).unwrap();
+    ui.set_size(heading, 360, 34).unwrap();
+    ui.set_theme_override(heading, ThemeOverride::FontSize(24.0))
+        .unwrap();
+    // Calling set_label_wrap after set_theme_override must preserve font-size/line-height.
+    ui.set_label_wrap(heading, LabelWrap::None).unwrap();
+
+    #[cfg(feature = "widgets-data")]
+    let list = {
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        let items: Vec<String> = (1..=14)
+            .map(|i| format!("Row {} · Control item", i))
+            .collect();
+        ui.set_data_list_items(list, &items).unwrap();
+        ui.attach(root, list).unwrap();
+        ui.set_size(list, 400, 210).unwrap();
+        list
+    };
+
+    ui.compute_layout(window, 480.0, 400.0).unwrap();
+
+    let status_el = ui.backend().element(status).unwrap();
+    assert!(
+        status_el.scroll_width() <= status_el.client_width() + 1,
+        "Unwrapped row status label must not truncate: scrollWidth={} clientWidth={}",
+        status_el.scroll_width(),
+        status_el.client_width()
+    );
+
+    let heading_el = ui.backend().element(heading).unwrap();
+    let heading_style = heading_el.style();
+    assert_eq!(
+        heading_style
+            .get_property_value("font-size")
+            .unwrap_or_default(),
+        "24pt"
+    );
+    assert_eq!(
+        heading_style
+            .get_property_value("line-height")
+            .unwrap_or_default(),
+        "1"
+    );
+
+    #[cfg(feature = "widgets-data")]
+    {
+        let list_el = ui.backend().element(list).unwrap();
+        let first_opt = list_el
+            .query_selector("option")
+            .expect("query option")
+            .expect("DataList option");
+        let opt_html: web_sys::HtmlElement = first_opt.dyn_into().unwrap();
+        assert_eq!(
+            opt_html
+                .style()
+                .get_property_value("height")
+                .unwrap_or_default(),
+            "20px"
+        );
     }
 }

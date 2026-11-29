@@ -4,7 +4,8 @@
 //! [`native_gui_core::WidgetKind`] catalog as separate family modules so this
 //! file stays a thin dispatch table.
 
-mod basic;
+pub(crate) mod basic;
+pub(crate) use basic::draw_label_with_wrap;
 #[cfg(feature = "widgets-canvas")]
 mod canvas;
 mod choice;
@@ -14,7 +15,7 @@ mod data;
 mod image;
 pub(crate) mod menus;
 #[cfg(feature = "widgets-pickers")]
-mod pickers;
+pub(crate) mod pickers;
 mod placeholder;
 #[cfg(feature = "widgets-range")]
 mod range;

@@ -29,15 +29,49 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) ))
 fi
 
 # Ensure Homebrew, node/fnm, cargo, and standard browser paths are on PATH
-for p in /opt/homebrew/bin /usr/local/bin "$HOME/.local/share/fnm/current/bin" "$HOME/.cargo/bin" "/Applications/Firefox.app/Contents/MacOS"; do
+declare -a EXTRA_PATHS=(
+  /opt/homebrew/bin
+  /usr/local/bin
+  "$HOME/.local/share/fnm/current/bin"
+  "$HOME/.cargo/bin"
+  "/Applications/Firefox.app/Contents/MacOS"
+  "/c/Program Files/Mozilla Firefox"
+  "/c/Program Files/nodejs"
+)
+if [[ -n "${PROGRAMFILES:-}" ]] && command -v cygpath >/dev/null 2>&1; then
+  EXTRA_PATHS+=("$(cygpath -u "${PROGRAMFILES}")/Mozilla Firefox" "$(cygpath -u "${PROGRAMFILES}")/nodejs")
+fi
+for p in "${EXTRA_PATHS[@]}"; do
   if [[ -d "$p" && ":$PATH:" != *":$p:"* ]]; then
     export PATH="$p:$PATH"
   fi
 done
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "Error: python3 is required to read the manifest and serve the staged shell." >&2
+PYTHON_BIN=""
+for py_candidate in python3 python; do
+  if command -v "${py_candidate}" >/dev/null 2>&1 && "${py_candidate}" -c "import sys" >/dev/null 2>&1; then
+    PYTHON_BIN="${py_candidate}"
+    break
+  fi
+done
+if [[ -z "${PYTHON_BIN}" ]]; then
+  echo "Error: python3 (or python) is required to read the manifest and serve the staged shell." >&2
   exit 1
 fi
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+posix_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -u "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+LOCK_DIR_OWNED=0
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${ROOT_DIR}/docs/screenshots/manifest.json"
@@ -184,7 +218,7 @@ done
 
 # Normalise the ratio the way JavaScript prints it ("2.0" -> "2"), since the
 # page reports window.devicePixelRatio and the tags are compared as text.
-VIEWPORT_DPR="$(python3 -c 'import sys; v = float(sys.argv[1]); print(int(v) if v.is_integer() else v)' "${VIEWPORT_DPR}")"
+VIEWPORT_DPR="$("${PYTHON_BIN}" -c 'import sys; v = float(sys.argv[1]); print(int(v) if v.is_integer() else v)' "${VIEWPORT_DPR}" | tr -d '\r')"
 if [[ "${VIEWPORT_DPR}" == "0" ]]; then
   echo "Error: --device-pixel-ratio must be greater than 0." >&2
   exit 1
@@ -236,11 +270,16 @@ done
 WANT_CATS=("${DEDUPED_CATS[@]}")
 
 normalize_path() {
-  python3 - "$1" <<'PY'
+  local raw
+  raw="$(native_path "$1")"
+  local resolved
+  resolved="$("${PYTHON_BIN}" - "${raw}" <<'PY' | tr -d '\r'
 import os
 import sys
 print(os.path.abspath(sys.argv[1]))
 PY
+)"
+  posix_path "${resolved}"
 }
 
 OUTPUT_DIR="$(normalize_path "${OUTPUT_DIR}")"
@@ -273,10 +312,13 @@ cleanup() {
     kill "${SERVER_PID}" 2>/dev/null || true
     wait "${SERVER_PID}" 2>/dev/null || true
   fi
+  if [[ "${LOCK_DIR_OWNED}" -eq 1 ]]; then
+    rmdir "${LOCK_FILE}.d" 2>/dev/null || true
+  fi
   if [[ "${KEEP_TMP}" == "1" ]]; then
     echo "Kept capture temp directory: ${TMP_DIR}" >&2
   else
-    rm -rf "${TMP_DIR}"
+    rm -rf "${TMP_DIR}" 2>/dev/null || true
   fi
   exit "${status}"
 }
@@ -290,7 +332,7 @@ if [[ ! -f "${MANIFEST}" ]]; then
   echo "Error: manifest not found: ${MANIFEST}" >&2
   exit 1
 fi
-python3 - "${MANIFEST}" >"${TMP_DIR}/manifest.tsv" <<'PY'
+"${PYTHON_BIN}" - "$(native_path "${MANIFEST}")" >"${TMP_DIR}/manifest.tsv" <<'PY'
 import json
 import re
 import sys
@@ -326,6 +368,8 @@ for entry in entries:
 PY
 
 while IFS=$'\t' read -r category example_id; do
+  category="${category%$'\r'}"
+  example_id="${example_id%$'\r'}"
   [[ -n "${category}" ]] || continue
   ALL_CATS+=("${category}")
   ALL_IDS+=("${example_id}")
@@ -402,20 +446,35 @@ category_dir() {
 # Contract §6: one global capture at a time. The lock is acquired before the
 # build, the browser, or any write below docs/screenshots/. A non-blocking
 # failure exits 75 and never queues.
-if ! command -v flock >/dev/null 2>&1; then
-  echo "Error: flock is required for capture serialization (install util-linux)." >&2
-  exit 1
-fi
 mkdir -p "${ROOT_DIR}/target"
-exec 9>>"${LOCK_FILE}"
-if ! flock -n 9; then
-  owner="$(head -n 1 "${LOCK_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
-  if [[ -n "${owner}" ]]; then
-    echo "Another screenshot capture is already running (pid ${owner}); refusing to start (exit 75)." >&2
-  else
-    echo "Another screenshot capture is already running; refusing to start (exit 75)." >&2
+if command -v flock >/dev/null 2>&1; then
+  exec 9>>"${LOCK_FILE}"
+  if ! flock -n 9; then
+    owner="$(head -n 1 "${LOCK_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
+    if [[ -n "${owner}" ]]; then
+      echo "Another screenshot capture is already running (pid ${owner}); refusing to start (exit 75)." >&2
+    else
+      echo "Another screenshot capture is already running; refusing to start (exit 75)." >&2
+    fi
+    exit 75
   fi
-  exit 75
+else
+  LOCK_DIR="${LOCK_FILE}.d"
+  if ! mkdir "${LOCK_DIR}" 2>/dev/null; then
+    owner="$(head -n 1 "${LOCK_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
+    if [[ -n "${owner}" ]] && ! kill -0 "${owner}" 2>/dev/null; then
+      rmdir "${LOCK_DIR}" 2>/dev/null || true
+    fi
+    if ! mkdir "${LOCK_DIR}" 2>/dev/null; then
+      if [[ -n "${owner}" ]]; then
+        echo "Another screenshot capture is already running (pid ${owner}); refusing to start (exit 75)." >&2
+      else
+        echo "Another screenshot capture is already running; refusing to start (exit 75)." >&2
+      fi
+      exit 75
+    fi
+  fi
+  LOCK_DIR_OWNED=1
 fi
 printf '%s\n' "$$" >"${LOCK_FILE}"
 
@@ -430,13 +489,13 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   exit 0
 fi
 
-for tool in python3 node cargo firefox; do
+for tool in "${PYTHON_BIN}" node cargo firefox; do
   if ! command -v "${tool}" >/dev/null 2>&1; then
     echo "Error: required tool '${tool}' was not found on PATH." >&2
     exit 1
   fi
 done
-NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null | tr -d '\r' || true)"
 if [[ ! "${NODE_MAJOR}" =~ ^[0-9]+$ ]] || [[ "${NODE_MAJOR}" -lt 22 ]]; then
   echo "Error: Node.js 22 or newer is required for the WebDriver BiDi helper (found $(node --version 2>/dev/null || echo unknown))." >&2
   exit 1
@@ -470,9 +529,9 @@ else
 fi
 
 echo "Running wasm-bindgen into the temporary capture stage..."
-"${WASM_BINDGEN_BIN}" "${WASM_PATH}" --out-dir "${STAGE_DIR}/pkg" --target web
+"${WASM_BINDGEN_BIN}" "$(native_path "${WASM_PATH}")" --out-dir "$(native_path "${STAGE_DIR}/pkg")" --target web
 cp "${WEB_DIR}/index.html" "${STAGE_DIR}/index.html"
-python3 - "${STAGE_DIR}/pkg/native_gui_web_bg.wasm" "${STAGE_DIR}/wasm_base64.js" <<'PY'
+"${PYTHON_BIN}" - "$(native_path "${STAGE_DIR}/pkg/native_gui_web_bg.wasm")" "$(native_path "${STAGE_DIR}/wasm_base64.js")" <<'PY'
 import base64
 import sys
 
@@ -484,7 +543,7 @@ with open(destination, "w", encoding="ascii") as handle:
 PY
 
 free_tcp_port() {
-  python3 - <<'PY'
+  "${PYTHON_BIN}" - <<'PY' | tr -d '\r'
 import socket
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -501,10 +560,10 @@ while [[ "${DEBUG_PORT}" == "${PORT}" ]]; do
 done
 
 echo "Serving the staged Web shell on http://127.0.0.1:${PORT}/ ..."
-python3 -m http.server "${PORT}" --bind 127.0.0.1 --directory "${STAGE_DIR}" \
+"${PYTHON_BIN}" -m http.server "${PORT}" --bind 127.0.0.1 --directory "$(native_path "${STAGE_DIR}")" \
   >"${TMP_DIR}/http.log" 2>&1 &
 SERVER_PID=$!
-python3 - "${PORT}" <<'PY'
+"${PYTHON_BIN}" - "${PORT}" <<'PY'
 import sys
 import time
 import urllib.request
@@ -526,6 +585,20 @@ PY
 echo "Starting headless Firefox (WebDriver BiDi on 127.0.0.1:${DEBUG_PORT})..."
 PROFILE_DIR="${TMP_DIR}/firefox-profile"
 mkdir -p "${PROFILE_DIR}"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    # Firefox on high-DPI Windows honors layout.css.devPixelsPerPx + ui.textScaleFactor
+    # to guarantee exact logical viewport DPR even if browsingContext.setViewport hangs.
+    dev_px="${VIEWPORT_DPR}"
+    if [[ "${dev_px}" =~ ^[0-9]+$ ]]; then
+      dev_px="${dev_px}.0"
+    fi
+    cat >"${PROFILE_DIR}/user.js" <<EOF
+user_pref("layout.css.devPixelsPerPx", "${dev_px}");
+user_pref("ui.textScaleFactor", 100);
+EOF
+    ;;
+esac
 
 if [[ "$(uname -s)" == "Darwin" && ! -d "$HOME/Library/Application Support/Firefox" ]]; then
   if command -v open >/dev/null 2>&1; then
@@ -534,7 +607,7 @@ if [[ "$(uname -s)" == "Darwin" && ! -d "$HOME/Library/Application Support/Firef
     killall firefox 2>/dev/null || true
   fi
 fi
-MOZ_CRASHREPORTER_DISABLE=1 firefox --headless --no-remote --profile "${PROFILE_DIR}" \
+MOZ_CRASHREPORTER_DISABLE=1 firefox --headless --no-remote --profile "$(native_path "${PROFILE_DIR}")" \
   --remote-debugging-port="${DEBUG_PORT}" about:blank >"${TMP_DIR}/firefox.log" 2>&1 &
 FIREFOX_PID=$!
 
@@ -562,13 +635,14 @@ for index in "${!SELECTED_IDS[@]}"; do
   category="${SELECTED_CATS[${index}]}"
   subdir="$(category_dir "${category}")"
   output_path="${OUTPUT_DIR}/${subdir}/${example_id}.png"
+  job_output_path="$(native_path "${output_path}")"
   if [[ "${OUTPUT_DIR}" == "${CANONICAL_OUTPUT_DIR}" ]]; then
     display_path="docs/screenshots/web/${subdir}/${example_id}.png"
   else
     display_path="${output_path}"
   fi
   url="http://127.0.0.1:${PORT}/index.html?mode=bare&example=${example_id}"
-  printf '%s\t%s\t%s\t%s\n' "${example_id}" "${url}" "${output_path}" "${display_path}" >>"${JOBS_FILE}"
+  printf '%s\t%s\t%s\t%s\n' "${example_id}" "${url}" "${job_output_path}" "${display_path}" >>"${JOBS_FILE}"
 done
 
 HELPER="${TMP_DIR}/capture_bidi.mjs"
@@ -964,11 +1038,40 @@ async function main() {
     if (!context) {
       throw new Error("browsingContext.create returned no context");
     }
-    await bidi.send(
-      "browsingContext.setViewport",
-      { context, viewport: { width, height }, devicePixelRatio: dpr },
-      10000,
-    );
+    try {
+      await bidi.send(
+        "browsingContext.setViewport",
+        { context, viewport: { width, height }, devicePixelRatio: dpr },
+        4000,
+      );
+    } catch (_) {
+      // Fallback for Windows Firefox builds where browsingContext.setViewport hangs:
+      // unmaximize via browser.setClientWindowState and calibrate chrome height to
+      // match innerWidth x innerHeight with profile-configured devicePixelRatio.
+      const tree = await bidi.send("browsingContext.getTree", {}, 10000);
+      const entry =
+        tree &&
+        tree.result &&
+        Array.isArray(tree.result.contexts) &&
+        tree.result.contexts.find((c) => c.context === context);
+      const winId = entry && entry.clientWindow;
+      if (!winId) {
+        throw new Error("browsingContext.setViewport failed and clientWindow is unavailable");
+      }
+      await bidi.send(
+        "browser.setClientWindowState",
+        { clientWindow: winId, state: "normal", width, height },
+        10000,
+      );
+      const curState = await readState(bidi, context);
+      const adjW = Math.max(200, width + (width - curState.innerWidth));
+      const adjH = Math.max(200, height + (height - curState.innerHeight));
+      await bidi.send(
+        "browser.setClientWindowState",
+        { clientWindow: winId, state: "normal", width: adjW, height: adjH },
+        10000,
+      );
+    }
 
     for (const job of jobs) {
       const captured = await captureJob(bidi, context, job);
@@ -1018,7 +1121,7 @@ NODE
 
 NODE_LOG="${TMP_DIR}/node.log"
 set +e
-node "${HELPER}" "${JOBS_FILE}" "${DEBUG_PORT}" "${SETTLE_TIMEOUT_MS}" \
+node "$(native_path "${HELPER}")" "$(native_path "${JOBS_FILE}")" "${DEBUG_PORT}" "${SETTLE_TIMEOUT_MS}" \
   "${VIEWPORT_WIDTH}" "${VIEWPORT_HEIGHT}" "${VIEWPORT_DPR}" > >(tee "${NODE_LOG}") 2>&1 &
 NODE_PID=$!
 wait "${NODE_PID}"
@@ -1031,6 +1134,9 @@ sleep 0.2
 declare -A CAPTURE_OK=()
 declare -A CAPTURE_FAILURE=()
 while IFS=$'\t' read -r tag first rest; do
+  tag="${tag%$'\r'}"
+  first="${first%$'\r'}"
+  rest="${rest%$'\r'}"
   case "${tag}" in
     CAPTURE_OK)
       CAPTURE_OK["${first}"]=1
@@ -1088,7 +1194,7 @@ fi
 if [[ "${OUTPUT_DIR}" == "${CANONICAL_OUTPUT_DIR}" ]]; then
   if [[ "${GENERATE_GALLERY}" -eq 1 ]]; then
     echo "Updating the cross-platform screenshot gallery and manifest..."
-    if ! python3 "${ROOT_DIR}/scripts/update_screenshot_gallery.py"; then
+    if ! "${PYTHON_BIN}" "$(native_path "${ROOT_DIR}/scripts/update_screenshot_gallery.py")"; then
       echo "Error: gallery/manifest regeneration failed." >&2
       exit 1
     fi

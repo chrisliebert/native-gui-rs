@@ -4,10 +4,11 @@
 //! and standard platform affordances (RFC CAP-029).
 //! The OS dialog `FileChooserDialog` remains a capability placeholder on headless TUI.
 
-use native_gui_core::{Color, LabelAlignment, WidgetSpec};
+use native_gui_core::{Color, FileChooserMode, LabelAlignment, WidgetSpec};
 
 use crate::grid::CellStyle;
 use crate::render::{fit, Painter, Rect, MUTED_FG};
+use crate::widgets::basic::{BUTTON_BG, BUTTON_FG};
 use crate::widgets::placeholder::draw_capability_placeholder;
 
 /// Draws a `DatePicker` as `text [ YYYY-MM-DD v ]`.
@@ -31,10 +32,75 @@ pub(crate) fn draw_date_picker(painter: &mut Painter<'_, '_>, spec: &WidgetSpec,
     );
 }
 
+pub(crate) fn compact_file_chooser_action(spec: &WidgetSpec) -> &str {
+    spec.text
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or(match spec.file_chooser_mode {
+            FileChooserMode::OpenFile => "Open file",
+            FileChooserMode::SaveFile => "Save file",
+            FileChooserMode::PickFolder => "Choose folder",
+        })
+}
+
+/// Formats a compact 1-2 row file picker badge that preserves action context and TUI disclosure.
+pub(crate) fn format_compact_file_chooser_badge(spec: &WidgetSpec, width: usize) -> String {
+    let action = compact_file_chooser_action(spec);
+    let spaced = format!("[ {action} (TUI) ]");
+    if spaced.chars().count() <= width {
+        return spaced;
+    }
+    let tight = format!("[{action} (TUI)]");
+    if tight.chars().count() <= width {
+        return tight;
+    }
+    // Preserve the `(TUI)]` suffix whenever width >= 10 instead of cutting off at a hyphen.
+    if width >= 10 {
+        let short = fit(action, width.saturating_sub(7));
+        return format!("[{short} (TUI)]");
+    }
+    fit(&tight, width)
+}
+
 /// Draws the `FileChooserDialog` capability placeholder.
 pub(crate) fn draw_file_chooser(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
+    if rect.is_empty() {
+        return;
+    }
     let detail = format!("mode: {:?}", spec.file_chooser_mode);
-    draw_capability_placeholder(painter, spec, rect, "FileChooserDialog", &detail);
+    // Tall dialog slots (>= 4 rows, including catalog views and contract §8 tests)
+    // keep the multi-line capability refusal verbatim.
+    if rect.height >= 4 {
+        draw_capability_placeholder(painter, spec, rect, "FileChooserDialog", &detail);
+        return;
+    }
+    let base = painter.style_for(spec);
+    if rect.height == 3 {
+        // Three-row inline slots (e.g. batch renamer) only have one inner line:
+        // avoid exposing raw `FileChooserDialog -` and keep literal TUI + placeholder text.
+        painter.fill(rect, base);
+        let border = CellStyle::new(MUTED_FG, base.bg);
+        painter.draw_box(rect, border, None);
+        let inner = rect.inset(1);
+        if !inner.is_empty() {
+            let full = "File picker - unsupported on TUI [degraded capability placeholder]";
+            let compact = "File picker (TUI) [degraded capability placeholder]";
+            let line = if full.chars().count() <= inner.width {
+                full.to_owned()
+            } else {
+                fit(compact, inner.width)
+            };
+            painter.put_line(inner, 0, &line, base.with_bold(true), LabelAlignment::Left);
+        }
+        return;
+    }
+    // One- or two-row inline toolbar slots show the action context + explicit TUI badge.
+    let style = CellStyle::new(BUTTON_FG, BUTTON_BG).with_bold(true);
+    painter.fill(rect, style);
+    let badge = format_compact_file_chooser_badge(spec, rect.width);
+    let row = rect.row + rect.height.saturating_sub(1) / 2;
+    painter.put_str(row, rect.col, &badge, style, rect.width);
 }
 
 /// 16 standard ANSI colors for the terminal color palette grid.

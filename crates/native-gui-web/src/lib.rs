@@ -215,6 +215,21 @@ const TEXT_MEASURE_CACHE_CAPACITY: usize = 512;
 /// when the app attaches a menu (B-1546).
 pub const MENU_BAR_HEIGHT: i32 = 28;
 
+/// Width or height in CSS pixels of the visible divider sash rendered inside a
+/// [`WidgetKind::SplitPane`] container (matching Win32, GTK4, and Cocoa 8 px sash).
+#[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+pub const SPLIT_SASH_PX: i32 = 8;
+
+/// Canonical UI font stack shared across `.ng-window`, labels, lists, and the
+/// off-screen DOM measurement probe so layout sizing and Gecko rendering agree.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+const WEB_UI_FONT_FAMILY: &str =
+    "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif";
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+const WEB_DEFAULT_FONT_SIZE_CSS: &str = "13px";
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+const WEB_DEFAULT_LINE_HEIGHT: &str = "1.35";
+
 /// Removes Win32/GTK-style `&` mnemonic markers from a menu title (`&File`
 /// becomes `File`; `&&` keeps one literal `&`).
 pub fn strip_mnemonic(title: &str) -> String {
@@ -240,14 +255,21 @@ pub fn strip_mnemonic(title: &str) -> String {
 struct TextMeasureKey {
     text: String,
     max_width_bits: Option<u32>,
+    font_size_bits: Option<u32>,
 }
 
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 impl TextMeasureKey {
+    #[cfg(test)]
     fn new(text: &str, max_width: Option<f32>) -> Self {
+        Self::for_font(text, max_width, None)
+    }
+
+    fn for_font(text: &str, max_width: Option<f32>, font_size_pt: Option<f32>) -> Self {
         Self {
             text: text.to_owned(),
             max_width_bits: max_width.map(f32::to_bits),
+            font_size_bits: font_size_pt.map(f32::to_bits),
         }
     }
 }
@@ -395,6 +417,17 @@ pub struct WebBackend {
     primary_window: Rc<RefCell<Option<WidgetId>>>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     keyboard_listeners_registered: bool,
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    split_ratios: HashMap<WidgetId, u8>,
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    split_children: HashMap<WidgetId, Vec<WidgetId>>,
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    split_parents: HashMap<WidgetId, WidgetId>,
+    #[cfg_attr(
+        not(all(target_arch = "wasm32", feature = "widgets-containers")),
+        allow(dead_code)
+    )]
+    split_sashes: HashMap<WidgetId, web_sys::HtmlElement>,
 }
 
 impl WebBackend {
@@ -456,6 +489,10 @@ impl WebBackend {
             dom_targets: Rc::new(RefCell::new(Vec::new())),
             primary_window: Rc::new(RefCell::new(None)),
             keyboard_listeners_registered: false,
+            split_ratios: HashMap::new(),
+            split_children: HashMap::new(),
+            split_parents: HashMap::new(),
+            split_sashes: HashMap::new(),
         }
     }
 
@@ -598,6 +635,11 @@ impl WebBackend {
     /// Registers a widget kind for simulated test execution without browser DOM.
     pub fn register_test_widget(&mut self, widget_id: WidgetId, kind: WidgetKind) {
         self.widget_kinds.insert(widget_id, kind);
+        #[cfg(feature = "widgets-containers")]
+        if kind == WidgetKind::SplitPane {
+            self.split_ratios.entry(widget_id).or_insert(50);
+            self.split_children.entry(widget_id).or_default();
+        }
     }
 
     /// Attaches a window resize event listener to the browser window,
@@ -1059,12 +1101,9 @@ impl WebBackend {
         let _ = style.set_property("left", "-9999px");
         let _ = style.set_property("top", "-9999px");
         let _ = style.set_property("pointer-events", "none");
-        let _ = style.set_property(
-            "font-family",
-            "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        );
-        let _ = style.set_property("font-size", "14px");
-        let _ = style.set_property("line-height", "1.4");
+        let _ = style.set_property("font-family", WEB_UI_FONT_FAMILY);
+        let _ = style.set_property("font-size", WEB_DEFAULT_FONT_SIZE_CSS);
+        let _ = style.set_property("line-height", WEB_DEFAULT_LINE_HEIGHT);
         let _ = style.set_property("margin", "0");
         let _ = style.set_property("padding", "0");
         let _ = style.set_property("border", "none");
@@ -1099,10 +1138,21 @@ impl WebBackend {
         known_dimensions: native_gui_core::layout::Size<Option<f32>>,
         available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
     ) -> Option<native_gui_core::layout::Size<f32>> {
+        self.measure_dom_text_with_font(text, known_dimensions, available_space, None)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn measure_dom_text_with_font(
+        &self,
+        text: &str,
+        known_dimensions: native_gui_core::layout::Size<Option<f32>>,
+        available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
+        font_size_pt: Option<f32>,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
         let max_width = known_dimensions
             .width
             .or_else(|| available_space.width.into_option());
-        let key = TextMeasureKey::new(text, max_width);
+        let key = TextMeasureKey::for_font(text, max_width, font_size_pt);
         let cached = self.text_measure_cache.borrow_mut().get(&key);
         let (width, height) = match cached {
             Some(measured) => measured,
@@ -1110,6 +1160,13 @@ impl WebBackend {
                 let document = web_sys::window()?.document()?;
                 let probe = self.text_measurement_probe(&document)?;
                 let style = probe.style();
+                if let Some(pt) = font_size_pt.filter(|s| *s > 0.0) {
+                    let _ = style.set_property("font-size", &format!("{}pt", pt));
+                    let _ = style.set_property("line-height", line_height_for_font_size_pt(pt));
+                } else {
+                    let _ = style.set_property("font-size", WEB_DEFAULT_FONT_SIZE_CSS);
+                    let _ = style.set_property("line-height", WEB_DEFAULT_LINE_HEIGHT);
+                }
                 if let Some(w) = max_width {
                     let _ = style.set_property("max-width", &format!("{}px", w));
                     let _ = style.set_property("white-space", "pre-wrap");
@@ -1122,7 +1179,10 @@ impl WebBackend {
                 }
                 probe.set_text_content(Some(text));
                 let rect = probe.get_bounding_client_rect();
-                let measured = (rect.width() as f32, rect.height() as f32);
+                let raw_w = rect.width() as f32;
+                let w = if raw_w > 0.0 { raw_w.ceil() + 1.0 } else { 0.0 };
+                let h = (rect.height() as f32).ceil();
+                let measured = (w, h);
                 self.text_measure_cache.borrow_mut().insert(key, measured);
                 measured
             }
@@ -1379,7 +1439,9 @@ impl WebBackend {
                 let _ = style.set_property("padding", &format!("{}px", (*padding).max(0)));
             }
             ThemeOverride::FontSize(size) => {
-                let _ = style.set_property("font-size", &format!("{}pt", size.max(0.0)));
+                let clamped = size.max(0.0);
+                let _ = style.set_property("font-size", &format!("{}pt", clamped));
+                let _ = style.set_property("line-height", line_height_for_font_size_pt(clamped));
             }
         }
     }
@@ -1618,12 +1680,261 @@ fn scene_context(canvas: &web_sys::HtmlCanvasElement) -> Option<web_sys::CanvasR
     Some(ctx)
 }
 
-/// CSS `white-space` for a label, honouring [`LabelWrap`].
-fn label_white_space_style(wrap: LabelWrap) -> &'static str {
-    if wrap.is_wrapping() {
-        "white-space: pre-wrap; overflow-wrap: anywhere;"
+/// CSS `line-height` for a widget font override in points. Large headings
+/// (`>= 18 pt`, such as `gui_example_browser`'s `24 pt` title in a `34 px` row)
+/// use tight `1.05` leading so `'g'`/`'p'` descenders stay inside the box.
+fn line_height_for_font_size_pt(size_pt: f32) -> &'static str {
+    if size_pt >= 18.0 {
+        "1.0"
     } else {
-        "white-space: pre; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis;"
+        "1.25"
+    }
+}
+
+/// Applies the shared canonical Web UI typography inline so DOM rendering matches
+/// CSS rules even in minimal harnesses without `web/index.html` (e.g. `wasm-pack test`).
+#[cfg(target_arch = "wasm32")]
+fn apply_base_typography(element: &web_sys::HtmlElement) {
+    let style = element.style();
+    let _ = style.set_property("font-family", WEB_UI_FONT_FAMILY);
+    let _ = style.set_property("font-size", WEB_DEFAULT_FONT_SIZE_CSS);
+    let _ = style.set_property("line-height", WEB_DEFAULT_LINE_HEIGHT);
+}
+
+/// Applies label wrapping CSS properties individually without clobbering existing
+/// inline geometry or theme overrides (`font-size`, `line-height`, `color`, `width`).
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn apply_label_wrap_styles(element: &web_sys::HtmlElement, wrap: LabelWrap) {
+    let style = element.style();
+    let current_class = element.class_name();
+    let is_link = current_class.contains("ng-link-label");
+    if wrap.is_wrapping() {
+        let _ = style.set_property("white-space", "pre-wrap");
+        let _ = style.set_property("overflow-wrap", "anywhere");
+        let _ = style.set_property("flex-shrink", "1");
+        let _ = style.set_property("overflow-x", "visible");
+        let _ = style.set_property("overflow-y", "visible");
+        let _ = style.remove_property("text-overflow");
+        if is_link {
+            element.set_class_name("ng-link-label ng-label-wrap");
+        } else {
+            element.set_class_name("ng-label ng-label-wrap");
+        }
+    } else {
+        let _ = style.set_property("white-space", "pre");
+        let _ = style.remove_property("overflow-wrap");
+        let _ = style.set_property("flex-shrink", "0");
+        let _ = style.set_property("overflow-x", "clip");
+        let _ = style.set_property("overflow-y", "visible");
+        let _ = style.remove_property("text-overflow");
+        if is_link {
+            element.set_class_name("ng-link-label");
+        } else {
+            element.set_class_name("ng-label");
+        }
+    }
+}
+
+/// Populates `<option>` items inside a `DataList`, `ListView`, or `MultiSelect` `<select>`
+/// with explicit 20 px row metrics so 210 px viewports show 10 integer rows cleanly.
+#[cfg(target_arch = "wasm32")]
+fn populate_select_options(
+    document: &web_sys::Document,
+    target: &web_sys::HtmlElement,
+    items: &[String],
+) -> GuiResult<()> {
+    for item in items {
+        let opt = document
+            .create_element("option")
+            .map_err(|e| GuiError::Backend(format!("create_element option failed: {:?}", e)))?;
+        let _ = opt.set_attribute("value", item);
+        opt.set_text_content(Some(item));
+        if let Ok(opt_html) = opt.clone().dyn_into::<web_sys::HtmlElement>() {
+            let opt_style = opt_html.style();
+            let _ = opt_style.set_property("box-sizing", "border-box");
+            let _ = opt_style.set_property("height", "20px");
+            let _ = opt_style.set_property("line-height", "20px");
+            let _ = opt_style.set_property("padding", "0 6px");
+            let _ = opt_style.set_property("font-size", WEB_DEFAULT_FONT_SIZE_CSS);
+        }
+        let _ = target.append_child(&opt);
+    }
+    Ok(())
+}
+
+/// Computed pixel rectangle `(x, y, width, height)` for a pane or sash.
+#[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+pub(crate) type SplitRect = (i32, i32, i32, i32);
+
+/// Computed pane and divider sash rectangles for a [`WidgetKind::SplitPane`].
+#[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SplitPaneGeometry {
+    pub(crate) first: SplitRect,
+    pub(crate) sash: SplitRect,
+    pub(crate) second: SplitRect,
+}
+
+/// Computes `(first, sash, second)` `(x, y, width, height)` rectangles relative
+/// to a [`WidgetKind::SplitPane`] container, reserving `sash_px` between panes.
+#[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+pub(crate) fn compute_split_pane_geometry(
+    width: i32,
+    height: i32,
+    direction: ContainerDirection,
+    ratio: u8,
+    sash_px: i32,
+) -> SplitPaneGeometry {
+    let w = width.max(2);
+    let h = height.max(2);
+    let pct = i32::from(ratio.min(100));
+    match direction {
+        ContainerDirection::Horizontal => {
+            let sash_w = sash_px.max(0).min((w - 2).max(0));
+            let avail = (w - sash_w).max(2);
+            let first_w = ((avail * pct) / 100).clamp(1, (avail - 1).max(1));
+            let second_w = (w - sash_w - first_w).max(1);
+            SplitPaneGeometry {
+                first: (0, 0, first_w, h),
+                sash: (first_w, 0, sash_w, h),
+                second: (first_w + sash_w, 0, second_w, h),
+            }
+        }
+        ContainerDirection::Vertical => {
+            let sash_h = sash_px.max(0).min((h - 2).max(0));
+            let avail = (h - sash_h).max(2);
+            let first_h = ((avail * pct) / 100).clamp(1, (avail - 1).max(1));
+            let second_h = (h - sash_h - first_h).max(1);
+            SplitPaneGeometry {
+                first: (0, 0, w, first_h),
+                sash: (0, first_h, w, sash_h),
+                second: (0, first_h + sash_h, w, second_h),
+            }
+        }
+    }
+}
+
+impl WebBackend {
+    fn widget_font_size_pt(&self, widget_id: WidgetId) -> Option<f32> {
+        self.widget_theme_overrides
+            .get(&widget_id)?
+            .iter()
+            .rev()
+            .find_map(|item| match item {
+                ThemeOverride::FontSize(size) if *size > 0.0 => Some(*size),
+                _ => None,
+            })
+    }
+
+    fn scale_measured_size_for_font(
+        size: native_gui_core::layout::Size<f32>,
+        font_size_pt: Option<f32>,
+    ) -> native_gui_core::layout::Size<f32> {
+        let Some(pt) = font_size_pt.filter(|s| *s > 0.0) else {
+            return size;
+        };
+        let px = pt * (96.0 / 72.0);
+        let scale = px / 14.0;
+        let line_factor: f32 = line_height_for_font_size_pt(pt).parse().unwrap_or(1.25);
+        let min_line_h = (px * line_factor).ceil().max(20.0);
+        let scaled_h = if size.height <= 22.0 {
+            min_line_h
+        } else {
+            (size.height * scale * (line_factor / 1.42857)).max(min_line_h)
+        };
+        native_gui_core::layout::Size::new(size.width * scale, scaled_h)
+    }
+
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    fn is_split_pane_child(&self, widget_id: WidgetId) -> bool {
+        self.split_parents.contains_key(&widget_id)
+    }
+
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    fn record_split_child(&mut self, parent: WidgetId, child: WidgetId) {
+        self.split_parents.insert(child, parent);
+        let children = self.split_children.entry(parent).or_default();
+        if !children.contains(&child) {
+            children.push(child);
+        }
+    }
+
+    /// Recomputes pane and sash bounds for `split_id` when two panes and
+    /// positive container bounds are available.
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    fn reflow_split_pane(&mut self, split_id: WidgetId) {
+        let Some((c1, c2)) = self
+            .split_children
+            .get(&split_id)
+            .filter(|children| children.len() >= 2)
+            .map(|children| (children[0], children[1]))
+        else {
+            #[cfg(all(target_arch = "wasm32", feature = "widgets-containers"))]
+            if let Some(sash) = self.split_sashes.get(&split_id) {
+                let _ = sash.style().set_property("display", "none");
+            }
+            return;
+        };
+        let Some((_, _, split_w, split_h)) = self.layout_bounds.get(&split_id).copied() else {
+            return;
+        };
+        if split_w <= 0 || split_h <= 0 {
+            #[cfg(all(target_arch = "wasm32", feature = "widgets-containers"))]
+            if let Some(sash) = self.split_sashes.get(&split_id) {
+                let _ = sash.style().set_property("display", "none");
+            }
+            return;
+        }
+        let dir = self
+            .containers
+            .get(&split_id)
+            .map(|c| c.direction)
+            .unwrap_or(ContainerDirection::Horizontal);
+        let ratio = self.split_ratios.get(&split_id).copied().unwrap_or(50);
+        let SplitPaneGeometry {
+            first: (x1, y1, w1, h1),
+            sash: (sx, sy, sw, sh),
+            second: (x2, y2, w2, h2),
+        } = compute_split_pane_geometry(split_w, split_h, dir, ratio, SPLIT_SASH_PX);
+        if c1 != split_id && c2 != split_id {
+            let _ = self.set_position(c1, x1, y1);
+            let _ = self.set_size(c1, w1, h1);
+            let _ = self.set_position(c2, x2, y2);
+            let _ = self.set_size(c2, w2, h2);
+        }
+        #[cfg(all(target_arch = "wasm32", feature = "widgets-containers"))]
+        if let Some(sash) = self.split_sashes.get(&split_id) {
+            let sash_style = sash.style();
+            let orientation = match dir {
+                ContainerDirection::Horizontal => "vertical",
+                ContainerDirection::Vertical => "horizontal",
+            };
+            let _ = sash.set_attribute("aria-orientation", orientation);
+            let _ = sash.remove_attribute("aria-hidden");
+            let _ = sash_style.set_property("display", "flex");
+            let _ = sash_style.set_property("position", "absolute");
+            let _ = sash_style.set_property("left", &format!("{}px", sx));
+            let _ = sash_style.set_property("top", &format!("{}px", sy));
+            let _ = sash_style.set_property("width", &format!("{}px", sw));
+            let _ = sash_style.set_property("height", &format!("{}px", sh));
+            let _ = sash_style.remove_property("border");
+            match dir {
+                ContainerDirection::Horizontal => {
+                    let _ = sash_style.set_property("border-left", "1px solid #d0d7de");
+                    let _ = sash_style.set_property("border-right", "1px solid #d0d7de");
+                    let _ = sash_style.remove_property("border-top");
+                    let _ = sash_style.remove_property("border-bottom");
+                }
+                ContainerDirection::Vertical => {
+                    let _ = sash_style.set_property("border-top", "1px solid #d0d7de");
+                    let _ = sash_style.set_property("border-bottom", "1px solid #d0d7de");
+                    let _ = sash_style.remove_property("border-left");
+                    let _ = sash_style.remove_property("border-right");
+                }
+            }
+        }
+        #[cfg(not(all(target_arch = "wasm32", feature = "widgets-containers")))]
+        let _ = (sx, sy, sw, sh);
     }
 }
 
@@ -1669,6 +1980,7 @@ impl TextMeasure for WebBackend {
         // left of the text. Measuring the text alone gave the layout a box
         // exactly as wide as the words, so the label wrapped its last word.
         let chrome = self.choice_chrome_width(widget_id);
+        let font_size_pt = self.widget_font_size_pt(widget_id);
         let wrap = self
             .label_wraps
             .get(&widget_id)
@@ -1706,17 +2018,19 @@ impl TextMeasure for WebBackend {
 
         #[cfg(target_arch = "wasm32")]
         {
-            if let Some(measured) = self.measure_dom_text(&text, known_dimensions, available_space)
-            {
+            if let Some(measured) = self.measure_dom_text_with_font(
+                &text,
+                known_dimensions,
+                available_space,
+                font_size_pt,
+            ) {
                 return Some(with_chrome(measured));
             }
         }
 
-        Some(with_chrome(Self::measure_text_intrinsic(
-            &text,
-            known_dimensions,
-            available_space,
-        )))
+        let intrinsic = Self::measure_text_intrinsic(&text, known_dimensions, available_space);
+        let scaled = Self::scale_measured_size_for_font(intrinsic, font_size_pt);
+        Some(with_chrome(scaled))
     }
 }
 
@@ -1844,6 +2158,8 @@ impl Backend for WebBackend {
                 let style = html_el.style();
                 let _ = style.set_property("position", "relative");
                 let _ = style.set_property("box-sizing", "border-box");
+                #[cfg(target_arch = "wasm32")]
+                apply_base_typography(&html_el);
                 if let Some((width, height)) = spec.size {
                     let _ = style.set_property("width", &format!("{}px", width));
                     let _ = style.set_property("height", &format!("{}px", height));
@@ -1923,20 +2239,20 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("create_element span failed: {:?}", e))
                 })?;
                 el.set_class_name("ng-label");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                #[cfg(target_arch = "wasm32")]
+                apply_base_typography(&html_el);
                 // Default LabelWrap::None must not wrap into the next row
                 // (B-1564). `pre` keeps explicit line breaks (B-1548) without
                 // wrapping long lines. Wrapping modes add .ng-label-wrap.
-                let _ = el.set_attribute("style", label_white_space_style(spec.label_wrap));
-                if spec.label_wrap.is_wrapping() {
-                    el.set_class_name("ng-label ng-label-wrap");
-                }
+                apply_label_wrap_styles(&html_el, spec.label_wrap);
                 self.label_wraps.insert(spec.id, spec.label_wrap);
                 if let Some(text) = &spec.text {
-                    el.set_text_content(Some(text));
+                    html_el.set_text_content(Some(text));
                 }
-                el.dyn_into().map_err(|e| {
-                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
-                })?
+                html_el
             }
             WidgetKind::Button => {
                 let el = document.create_element("button").map_err(|e| {
@@ -2319,6 +2635,8 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
+                #[cfg(target_arch = "wasm32")]
+                apply_base_typography(&html_el);
                 let _ = style.set_property("cursor", "pointer");
                 let _ = style.set_property("text-decoration", "underline");
                 let queue = Rc::clone(&self.event_queue);
@@ -2407,6 +2725,14 @@ impl Backend for WebBackend {
                 let style = html_el.style();
                 let _ = style.set_property("box-sizing", "border-box");
                 let _ = style.set_property("overflow-y", "auto");
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = style.set_property("font-family", WEB_UI_FONT_FAMILY);
+                    let _ = style.set_property("font-size", WEB_DEFAULT_FONT_SIZE_CSS);
+                    let _ = style.set_property("line-height", "20px");
+                    let _ = style.set_property("padding", "4px");
+                    let _ = style.set_property("border", "1px solid #d0d7de");
+                }
                 let items: Vec<String> = if !spec.data_list_items.is_empty() {
                     spec.data_list_items.clone()
                 } else if let Some(ref text) = spec.text {
@@ -2417,6 +2743,9 @@ impl Backend for WebBackend {
                 } else {
                     Vec::new()
                 };
+                #[cfg(target_arch = "wasm32")]
+                populate_select_options(&document, &html_el, &items)?;
+                #[cfg(not(target_arch = "wasm32"))]
                 for item in &items {
                     let opt = document.create_element("option").map_err(|e| {
                         GuiError::Backend(format!("create_element option failed: {:?}", e))
@@ -2486,6 +2815,14 @@ impl Backend for WebBackend {
                 let style = html_el.style();
                 let _ = style.set_property("box-sizing", "border-box");
                 let _ = style.set_property("overflow-y", "auto");
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = style.set_property("font-family", WEB_UI_FONT_FAMILY);
+                    let _ = style.set_property("font-size", WEB_DEFAULT_FONT_SIZE_CSS);
+                    let _ = style.set_property("line-height", "20px");
+                    let _ = style.set_property("padding", "4px");
+                    let _ = style.set_property("border", "1px solid #d0d7de");
+                }
                 let items: Vec<String> = if !spec.data_list_items.is_empty() {
                     spec.data_list_items.clone()
                 } else if let Some(ref text) = spec.text {
@@ -2496,6 +2833,9 @@ impl Backend for WebBackend {
                 } else {
                     Vec::new()
                 };
+                #[cfg(target_arch = "wasm32")]
+                populate_select_options(&document, &html_el, &items)?;
+                #[cfg(not(target_arch = "wasm32"))]
                 for item in &items {
                     let opt = document.create_element("option").map_err(|e| {
                         GuiError::Backend(format!("create_element option failed: {:?}", e))
@@ -2613,6 +2953,7 @@ impl Backend for WebBackend {
                 let _ = style.set_property("position", "relative");
                 let _ = style.set_property("display", "flex");
                 let _ = style.set_property("box-sizing", "border-box");
+                let _ = style.set_property("overflow", "hidden");
                 let _ = style.set_property("width", "100%");
                 let _ = style.set_property("height", "100%");
                 let dir = spec
@@ -2641,6 +2982,32 @@ impl Backend for WebBackend {
                         scroll_horizontal: spec.container_scroll_horizontal,
                     },
                 );
+                self.split_ratios
+                    .insert(spec.id, spec.split_ratio.unwrap_or(50).min(100));
+                self.split_children.entry(spec.id).or_default();
+                let sash = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element split sash failed: {:?}", e))
+                })?;
+                sash.set_class_name("ng-split-sash");
+                let _ = sash.set_attribute("role", "separator");
+                let orientation = match dir {
+                    ContainerDirection::Horizontal => "vertical",
+                    ContainerDirection::Vertical => "horizontal",
+                };
+                let _ = sash.set_attribute("aria-orientation", orientation);
+                let sash_el: web_sys::HtmlElement = sash.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let sash_style = sash_el.style();
+                let _ = sash_style.set_property("display", "none");
+                let _ = sash_style.set_property("box-sizing", "border-box");
+                let _ = sash_style.set_property("background-color", "#e6e9ef");
+                let _ = sash_style.set_property("z-index", "2");
+                let _ = sash_style.set_property("align-items", "center");
+                let _ = sash_style.set_property("justify-content", "center");
+                let _ = sash_style.set_property("user-select", "none");
+                let _ = html_el.append_child(&sash_el);
+                self.split_sashes.insert(spec.id, sash_el);
                 html_el
             }
             #[cfg(feature = "widgets-containers")]
@@ -3070,6 +3437,11 @@ impl Backend for WebBackend {
         parent_el
             .append_child(child_el)
             .map_err(|e| GuiError::Backend(format!("append_child failed: {:?}", e)))?;
+        #[cfg(feature = "widgets-containers")]
+        if parent_kind == Some(WidgetKind::SplitPane) {
+            self.record_split_child(parent, child);
+            self.reflow_split_pane(parent);
+        }
         Ok(())
     }
 
@@ -3119,6 +3491,8 @@ impl Backend for WebBackend {
         self.closures.remove(&widget_id);
         self.widget_kinds.remove(&widget_id);
         self.texts.remove(&widget_id);
+        self.label_wraps.remove(&widget_id);
+        self.widget_theme_overrides.remove(&widget_id);
         self.layout_bounds.remove(&widget_id);
         self.containers.remove(&widget_id);
         self.list_items.remove(&widget_id);
@@ -3137,6 +3511,26 @@ impl Backend for WebBackend {
         self.tabs_children.remove(&widget_id);
         self.tabs_headers.remove(&widget_id);
         self.tabs_contents.remove(&widget_id);
+        #[cfg(feature = "widgets-containers")]
+        if let Some(parent_id) = self.split_parents.remove(&widget_id) {
+            if let Some(children) = self.split_children.get_mut(&parent_id) {
+                children.retain(|&id| id != widget_id);
+            }
+            self.reflow_split_pane(parent_id);
+        }
+        #[cfg(feature = "widgets-containers")]
+        {
+            self.split_ratios.remove(&widget_id);
+            if let Some(children) = self.split_children.remove(&widget_id) {
+                for child in children {
+                    self.split_parents.remove(&child);
+                }
+            }
+        }
+        #[cfg(all(target_arch = "wasm32", feature = "widgets-containers"))]
+        if let Some(sash) = self.split_sashes.remove(&widget_id) {
+            sash.remove();
+        }
         self.checked_states.remove(&widget_id);
         if let Some(group_name) = self.radio_groups.remove(&widget_id) {
             if let Some(members) = self.group_members.get_mut(&group_name) {
@@ -3497,6 +3891,38 @@ impl Backend for WebBackend {
         Ok(())
     }
 
+    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        #[cfg(feature = "widgets-containers")]
+        if self.is_split_pane_child(widget_id) {
+            let _ = (x, y);
+            if let Some(&split_parent) = self.split_parents.get(&widget_id) {
+                self.reflow_split_pane(split_parent);
+            }
+            return Ok(());
+        }
+        self.set_position(widget_id, x, y)
+    }
+
+    fn set_layout_size(
+        &mut self,
+        widget_id: WidgetId,
+        width: i32,
+        height: i32,
+        expand_width: bool,
+        expand_height: bool,
+    ) -> GuiResult<()> {
+        let _ = (expand_width, expand_height);
+        #[cfg(feature = "widgets-containers")]
+        if self.is_split_pane_child(widget_id) {
+            let _ = (width, height);
+            if let Some(&split_parent) = self.split_parents.get(&widget_id) {
+                self.reflow_split_pane(split_parent);
+            }
+            return Ok(());
+        }
+        self.set_size(widget_id, width, height)
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let menu_bar_extra = if self.window_bodies.contains_key(&widget_id) {
             MENU_BAR_HEIGHT
@@ -3584,6 +4010,10 @@ impl Backend for WebBackend {
         let entry = self.layout_bounds.entry(widget_id).or_insert((0, 0, 0, 0));
         entry.2 = width;
         entry.3 = height;
+        #[cfg(feature = "widgets-containers")]
+        if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::SplitPane) {
+            self.reflow_split_pane(widget_id);
+        }
         // scroll_to_row may have run before this list had a viewport; re-apply
         // the stored anchor now that Set size has taken effect.
         #[cfg(target_arch = "wasm32")]
@@ -3644,12 +4074,7 @@ impl Backend for WebBackend {
         }
         self.label_wraps.insert(widget_id, wrap);
         if let Some(el) = self.elements.get(&widget_id) {
-            let _ = el.set_attribute("style", label_white_space_style(wrap));
-            if wrap.is_wrapping() {
-                el.set_class_name("ng-label ng-label-wrap");
-            } else if el.class_name().contains("ng-label") {
-                el.set_class_name("ng-label");
-            }
+            apply_label_wrap_styles(el, wrap);
         }
         Ok(())
     }
@@ -3674,6 +4099,10 @@ impl Backend for WebBackend {
             }
         }
         self.containers.entry(widget_id).or_default().direction = direction;
+        #[cfg(feature = "widgets-containers")]
+        if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::SplitPane) {
+            self.reflow_split_pane(widget_id);
+        }
         Ok(())
     }
 
@@ -3813,19 +4242,67 @@ impl Backend for WebBackend {
                 }
             }
         }
+        #[cfg(all(target_arch = "wasm32", feature = "widgets-text"))]
+        let is_label_kind = matches!(
+            self.widget_kinds.get(&widget_id),
+            Some(WidgetKind::Label | WidgetKind::LinkLabel)
+        );
+        #[cfg(all(target_arch = "wasm32", not(feature = "widgets-text")))]
+        let is_label_kind = self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Label);
+        #[cfg(target_arch = "wasm32")]
+        if is_label_kind
+            && !self
+                .label_wraps
+                .get(&widget_id)
+                .is_some_and(|wrap| wrap.is_wrapping())
+        {
+            if let Some(el) = self.elements.get(&widget_id) {
+                if el.is_connected() {
+                    let style = el.style();
+                    let old_width = style.get_property_value("width").unwrap_or_default();
+                    let old_max_w = style.get_property_value("max-width").unwrap_or_default();
+                    let old_space = style.get_property_value("white-space").unwrap_or_default();
+                    let _ = style.set_property("width", "max-content");
+                    let _ = style.set_property("max-width", "none");
+                    let _ = style.set_property("white-space", "pre");
+                    let rect = el.get_bounding_client_rect();
+                    let _ = style.set_property("width", &old_width);
+                    let _ = style.set_property("max-width", &old_max_w);
+                    let _ = style.set_property("white-space", &old_space);
+                    let w = rect.width().ceil() as i32;
+                    let h = rect.height().ceil() as i32;
+                    if w > 0 && h > 0 {
+                        return Some((w + 1, h));
+                    }
+                }
+            }
+            if let Some(text) = self.texts.get(&widget_id) {
+                if let Some(measured) = self.measure_dom_text_with_font(
+                    text,
+                    native_gui_core::layout::Size::new(None, None),
+                    native_gui_core::layout::Size::new(
+                        native_gui_core::layout::AvailableSpace::MaxContent,
+                        native_gui_core::layout::AvailableSpace::MaxContent,
+                    ),
+                    self.widget_font_size_pt(widget_id),
+                ) {
+                    return Some((measured.width.ceil() as i32, measured.height.ceil() as i32));
+                }
+            }
+        }
         #[cfg(target_arch = "wasm32")]
         {
             if let Some(el) = self.elements.get(&widget_id) {
                 let rect = el.get_bounding_client_rect();
-                let w = rect.width().round() as i32;
-                let h = rect.height().round() as i32;
+                let w = rect.width().ceil() as i32;
+                let h = rect.height().ceil() as i32;
                 if w > 0 && h > 0 {
                     return Some((w, h));
                 }
             }
         }
         if let Some(text) = self.texts.get(&widget_id) {
-            let size = Self::measure_text_intrinsic(
+            let intrinsic = Self::measure_text_intrinsic(
                 text,
                 native_gui_core::layout::Size::new(None, None),
                 native_gui_core::layout::Size::new(
@@ -3833,8 +4310,10 @@ impl Backend for WebBackend {
                     native_gui_core::layout::AvailableSpace::MaxContent,
                 ),
             );
-            let mut w = size.width.round() as i32;
-            let mut h = size.height.round() as i32;
+            let size =
+                Self::scale_measured_size_for_font(intrinsic, self.widget_font_size_pt(widget_id));
+            let mut w = size.width.ceil() as i32;
+            let mut h = size.height.ceil() as i32;
             if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
                 w = (w + 34).max(72);
                 h = (h + 14).max(30);
@@ -4168,13 +4647,8 @@ impl Backend for WebBackend {
             if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
                 select.set_inner_html("");
                 if let Ok(document) = Self::document() {
-                    for item in items {
-                        if let Ok(opt) = document.create_element("option") {
-                            let _ = opt.set_attribute("value", item);
-                            opt.set_text_content(Some(item));
-                            let _ = select.append_child(&opt);
-                        }
-                    }
+                    let select_el: web_sys::HtmlElement = select.into();
+                    let _ = populate_select_options(&document, &select_el, items);
                 }
             }
         }
@@ -4246,13 +4720,8 @@ impl Backend for WebBackend {
             if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
                 select.set_inner_html("");
                 if let Ok(document) = Self::document() {
-                    for item in items {
-                        if let Ok(opt) = document.create_element("option") {
-                            let _ = opt.set_attribute("value", item);
-                            opt.set_text_content(Some(item));
-                            let _ = select.append_child(&opt);
-                        }
-                    }
+                    let select_el: web_sys::HtmlElement = select.into();
+                    let _ = populate_select_options(&document, &select_el, items);
                 }
             }
         }
@@ -4683,7 +5152,13 @@ impl Backend for WebBackend {
         #[cfg(target_arch = "wasm32")]
         if let Some(el) = element {
             let style = el.style();
-            for property in ["background-color", "color", "padding", "font-size"] {
+            for property in [
+                "background-color",
+                "color",
+                "padding",
+                "font-size",
+                "line-height",
+            ] {
                 let _ = style.remove_property(property);
             }
         }
@@ -6397,5 +6872,94 @@ mod tests {
             .measure_text(check, Size::new(Some(100.0), None), unbounded)
             .unwrap();
         assert!((fixed.width - 100.0).abs() < 1e-4);
+    }
+
+    #[cfg(feature = "widgets-containers")]
+    #[test]
+    fn split_pane_geometry_and_layout_overrides_preserve_8px_sash_b1749() {
+        let SplitPaneGeometry {
+            first: c1,
+            sash,
+            second: c2,
+        } = compute_split_pane_geometry(
+            480,
+            240,
+            ContainerDirection::Horizontal,
+            50,
+            SPLIT_SASH_PX,
+        );
+        assert_eq!(c1, (0, 0, 236, 240));
+        assert_eq!(sash, (236, 0, 8, 240));
+        assert_eq!(c2, (244, 0, 236, 240));
+        assert!(c1.0 + c1.2 == sash.0 && sash.0 + sash.2 == c2.0);
+
+        let SplitPaneGeometry {
+            first: vc1,
+            sash: vsash,
+            second: vc2,
+        } = compute_split_pane_geometry(480, 240, ContainerDirection::Vertical, 25, SPLIT_SASH_PX);
+        assert_eq!(vc1, (0, 0, 480, 58));
+        assert_eq!(vsash, (0, 58, 480, 8));
+        assert_eq!(vc2, (0, 66, 480, 174));
+
+        // Layout updates from core compute_layout must never overwrite SplitPane's
+        // 8 px sash channel on child panes.
+        let mut backend = WebBackend::new();
+        let (split, left, right) = (WidgetId(210), WidgetId(211), WidgetId(212));
+        backend.register_test_widget(split, WidgetKind::SplitPane);
+        backend.register_test_widget(left, WidgetKind::Label);
+        backend.register_test_widget(right, WidgetKind::Label);
+        backend.record_split_child(split, left);
+        backend.record_split_child(split, right);
+        backend.set_size(split, 480, 240).unwrap();
+        assert_eq!(
+            backend.layout_bounds.get(&left).copied(),
+            Some((0, 0, 236, 240))
+        );
+        assert_eq!(
+            backend.layout_bounds.get(&right).copied(),
+            Some((244, 0, 236, 240))
+        );
+
+        backend.set_layout_size(left, 240, 240, true, true).unwrap();
+        backend.set_layout_position(right, 240, 0).unwrap();
+        assert_eq!(
+            backend.layout_bounds.get(&left).copied(),
+            Some((0, 0, 236, 240))
+        );
+        assert_eq!(
+            backend.layout_bounds.get(&right).copied(),
+            Some((244, 0, 236, 240))
+        );
+    }
+
+    #[test]
+    fn label_typography_and_font_size_override_prevent_clip_b1749() {
+        use native_gui_core::layout::{AvailableSpace, Size};
+
+        assert_eq!(line_height_for_font_size_pt(24.0), "1.0");
+        assert_eq!(line_height_for_font_size_pt(14.0), "1.25");
+
+        let mut backend = WebBackend::new();
+        let heading = WidgetId(70);
+        backend.register_test_widget(heading, WidgetKind::Label);
+        backend.set_measured_text(heading, "All Native Widgets");
+        backend
+            .set_theme_override(heading, ThemeOverride::FontSize(24.0))
+            .unwrap();
+        let unbounded = Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+        let measured = backend
+            .measure_text(heading, Size::new(None, None), unbounded)
+            .unwrap();
+        // 24 pt = 32 px with 1.05 leading gives 34 px single-line height, fitting
+        // cleanly inside gui_example_browser's 34 px title box without 'g' descender clip.
+        assert!(
+            (32.0..=34.0).contains(&measured.height),
+            "24pt heading height ({}) should fit 34px row with full descender box",
+            measured.height
+        );
+        assert!(measured.width > 120.0);
+        let natural = backend.natural_size(heading).unwrap();
+        assert!((32..=34).contains(&natural.1));
     }
 }

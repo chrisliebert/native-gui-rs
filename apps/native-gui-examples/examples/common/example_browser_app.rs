@@ -50,12 +50,14 @@ const LINE_H: f32 = 26.0;
 /// The detail title (title size + 4 pt).
 const TITLE_LINE_H: f32 = 40.0;
 /// Height of the screenshot preview frame. Budgeted so the card's fixed rows
-/// (including a taller About pane) stay inside the available inner height,
-/// preventing flex compression and descender clipping (B-1426, B-1433, X9).
-const PREVIEW_H: f32 = 180.0;
-/// About pane height: enough for a short paragraph plus a few list items
-/// without cutting a line mid-sentence (X9 / B-1577).
-const ABOUT_H: f32 = 130.0;
+/// (including an 8-line About pane at 13 pt Segoe UI) stay inside the
+/// available inner height, preventing flex compression and descender clipping
+/// (B-1426, B-1433, B-1745).
+const PREVIEW_H: f32 = 145.0;
+/// About pane height: enough for a short paragraph plus wrapped bullet items
+/// without clipping the last line on Win32 (23 px line height × 8 lines = 184 px,
+/// B-1577, B-1745).
+const ABOUT_H: f32 = 192.0;
 /// Header title/subtitle column. Wide enough for the platform list
 /// ("native Win32 · GTK4 · Cocoa controls") at body size (X10).
 const HEADER_TEXT_W: f32 = 880.0;

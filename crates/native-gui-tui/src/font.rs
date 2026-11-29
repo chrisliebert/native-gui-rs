@@ -212,6 +212,20 @@ pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
         '\u{25BD}' | '\u{25B3}' => [0b00000, 0b00100, 0b01010, 0b10001, 0b11111, 0b00000, 0b00000],
         '\u{2317}' | '\u{22A0}' => [0b01010, 0b11111, 0b01010, 0b01010, 0b11111, 0b01010, 0b00000],
         '\u{2B1A}' | '\u{25A6}' => [0b10101, 0b00000, 0b10101, 0b00000, 0b10101, 0b00000, 0b10101],
+        // Additional symbols and showcase icons so status/list badges do not render as tofu boxes.
+        '\u{00A7}' => [0b01110, 0b10000, 0b01110, 0b00001, 0b01110, 0b00001, 0b01110],
+        '\u{20AC}' => [0b01110, 0b10000, 0b11100, 0b10000, 0b11100, 0b10000, 0b01110],
+        '\u{23F3}' => [0b11111, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b11111],
+        '\u{25CF}' => [0b00000, 0b01110, 0b11111, 0b11111, 0b11111, 0b01110, 0b00000],
+        '\u{2606}' => [0b00100, 0b00100, 0b11111, 0b01010, 0b01010, 0b10101, 0b10001],
+        '\u{263C}' => ARTPROV_ICONS[39],
+        '\u{1F4C1}' => ARTPROV_ICONS[13],
+        '\u{1F4C2}' => ARTPROV_ICONS[1],
+        '\u{1F4C4}' => ARTPROV_ICONS[14],
+        '\u{1F517}' => ARTPROV_ICONS[35],
+        '\u{1F5BC}' => ARTPROV_ICONS[36],
+        '\u{1F5D1}' => ARTPROV_ICONS[4],
+        '\u{FE0F}' => [0b00000; GLYPH_HEIGHT],
         // TUI artprov showcase icons (PUA U+E000..U+E027, one per IconRole).
         ch if (0xE000..=0xE027).contains(&(ch as u32)) => {
             ARTPROV_ICONS[(ch as u32 - 0xE000) as usize]
@@ -220,14 +234,25 @@ pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
     }
 }
 
-/// Maps Mathematical Alphanumeric Symbols to the ASCII letter they stand for,
-/// so a TUI frame can show "T" instead of a hollow box when an example uses
-/// U+1D413 (mathematical bold T).
+/// Maps Mathematical Alphanumeric Symbols and Latin diacritics used in showcase
+/// fixtures to their plain ASCII base letter when possible.
 pub(crate) fn ascii_fallback(ch: char) -> char {
     if ch.is_ascii() {
         return ch;
     }
-    math_alnum_to_ascii(ch).unwrap_or(ch)
+    if let Some(mapped) = math_alnum_to_ascii(ch) {
+        return mapped;
+    }
+    match ch {
+        'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'A',
+        'Ç' | 'ç' => 'C',
+        'È' | 'É' | 'Ê' | 'Ë' | 'è' | 'é' | 'ê' | 'ë' => 'E',
+        'Ì' | 'Í' | 'Î' | 'Ï' | 'ì' | 'í' | 'î' | 'ï' => 'I',
+        'Ñ' | 'ñ' => 'N',
+        'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' => 'O',
+        'Ù' | 'Ú' | 'Û' | 'Ü' | 'ù' | 'ú' | 'û' | 'ü' => 'U',
+        _ => ch,
+    }
 }
 
 fn math_alnum_to_ascii(ch: char) -> Option<char> {
@@ -336,5 +361,33 @@ mod tests {
         assert!(crate::cjk_glyphs::cjk_glyph('A').is_none());
         let table = crate::cjk_glyphs::CJK_GLYPHS;
         assert!(table.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    }
+
+    #[test]
+    fn showcase_icons_and_diacritics_have_non_fallback_glyphs_b1750() {
+        for ch in [
+            '\u{1F4C1}',
+            '\u{1F4C2}',
+            '\u{1F4C4}',
+            '\u{1F5D1}',
+            '\u{1F517}',
+            '\u{1F5BC}',
+            '\u{23F3}',
+            '\u{263C}',
+            '\u{2606}',
+            '\u{25CF}',
+            '\u{20AC}',
+            '\u{00A7}',
+            'é',
+            'í',
+        ] {
+            assert_ne!(
+                glyph(ch),
+                FALLBACK,
+                "{ch:?} must not render as a hollow tofu box"
+            );
+        }
+        assert_eq!(glyph('é'), glyph('E'));
+        assert_eq!(glyph('í'), glyph('I'));
     }
 }

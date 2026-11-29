@@ -2235,3 +2235,122 @@ fn main() {
         "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
     );
 }
+
+#[cfg(all(test, target_os = "linux", feature = "gtk-backend"))]
+mod gtk_b1747_tests {
+    use super::showcase_editors::{
+        drawing_board_tour, sample_paint_document, sample_wysiwyg_document, wysiwyg_tour,
+        DrawingBoardApp, WysiwygApp,
+    };
+    use native_gui::backend::linux_gtk::GtkBackend;
+    use native_gui::Ui;
+
+    #[test]
+    fn gtk_showcase_drawing_board_and_wysiwyg_tree_preserve_step_state_b1747() {
+        gtk4::init().expect("GTK test display must be available");
+
+        // 1. Drawing Board: SpinBox initialization (`set_range(1, 32)` + `set_value(3)`)
+        //    must not leave queued `ValueChanged(3)` echoes that overwrite showcase steps.
+        let mut paint_ui = Ui::new(GtkBackend::new(&format!(
+            "dev.native_gui.tests.b1747.paint_p{}",
+            std::process::id()
+        )));
+        let mut paint_app =
+            DrawingBoardApp::build(&mut paint_ui, sample_paint_document()).expect("build paint");
+        let p_tour = drawing_board_tour();
+        for step_id in ["select-brush", "select-color", "about"] {
+            let step = p_tour.step(step_id).expect("paint step");
+            let expected = step.expect.as_ref().expect("paint expectation");
+            crate::showcase::replay(&mut paint_app, &mut paint_ui, step, |app, ui, ev| {
+                app.handle_event(ui, ev)
+            })
+            .expect("replay paint step");
+            let mut dispatched = Vec::new();
+            let context = gtk4::glib::MainContext::default();
+            for _ in 0..10 {
+                while context.pending() {
+                    context.iteration(false);
+                }
+                let mut batch = Vec::new();
+                paint_ui
+                    .dispatch_events(|ev| batch.push(ev))
+                    .expect("dispatch gtk events");
+                for ev in batch {
+                    dispatched.push(ev.clone());
+                    let _ = paint_app.handle_event(&mut paint_ui, ev);
+                }
+            }
+            let status_text = paint_ui
+                .widget(paint_app.status)
+                .and_then(|spec| spec.text.clone())
+                .unwrap_or_default();
+            assert!(
+                status_text.contains(expected.contains),
+                "step '{step_id}' overwritten by echo: expected '{}', got '{status_text}' (dispatched: {dispatched:?})",
+                expected.contains
+            );
+            assert_ne!(
+                status_text, "Brush size 3",
+                "step '{step_id}' must not revert to initial SpinBox echo"
+            );
+        }
+        drop(paint_ui);
+
+        // 2. WYSIWYG Editor: `place-widget` (12 nodes) and `undo-placement` (11 nodes)
+        //    keep enough vertical height in `tree_list` to avoid bottom-row clipping.
+        for step_id in ["place-widget", "undo-placement"] {
+            let safe_step = step_id.replace('-', "_");
+            let mut wysiwyg_ui = Ui::new(GtkBackend::new(&format!(
+                "dev.native_gui.tests.b1747.wysiwyg_{safe_step}_p{}",
+                std::process::id()
+            )));
+            let mut wysiwyg_app =
+                WysiwygApp::build(&mut wysiwyg_ui, Some(sample_wysiwyg_document()))
+                    .expect("build wysiwyg");
+            let w_tour = wysiwyg_tour();
+            let step = w_tour.step(step_id).expect("wysiwyg step");
+            crate::showcase::replay(&mut wysiwyg_app, &mut wysiwyg_ui, step, |app, ui, ev| {
+                app.handle_event(ui, ev)
+            })
+            .expect("replay wysiwyg step");
+            let context = gtk4::glib::MainContext::default();
+            for _ in 0..30 {
+                while context.pending() {
+                    context.iteration(false);
+                }
+                let mut batch = Vec::new();
+                wysiwyg_ui
+                    .dispatch_events(|ev| batch.push(ev))
+                    .expect("dispatch wysiwyg events");
+                for ev in batch {
+                    let _ = wysiwyg_app.handle_event(&mut wysiwyg_ui, ev);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+
+            let tree_spec = wysiwyg_ui
+                .widget(wysiwyg_app.tree_list)
+                .expect("tree_list spec");
+            let (_, tree_h) = tree_spec.size.expect("tree_list size");
+            let recents_spec = wysiwyg_ui
+                .widget(wysiwyg_app.recents_list)
+                .expect("recents_list spec");
+            let (_, recents_y) = recents_spec.position.expect("recents_list pos");
+            let (_, recents_h) = recents_spec.size.expect("recents_list size");
+            let (_, tree_y) = tree_spec.position.expect("tree_list pos");
+            assert!(
+                tree_h >= 295,
+                "{step_id}: tree_list height ({tree_h}px) must fit all 11-12 rows without clipping"
+            );
+            assert!(
+                tree_y + tree_h < recents_y,
+                "{step_id}: tree_list bottom ({}) must stay above recents_list ({recents_y})",
+                tree_y + tree_h
+            );
+            assert!(
+                recents_h >= 44,
+                "{step_id}: recents_list height ({recents_h}px) must remain positive"
+            );
+        }
+    }
+}

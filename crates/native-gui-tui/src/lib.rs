@@ -4542,4 +4542,132 @@ mod tests {
             "ER canvas was empty:\n{text}"
         );
     }
+
+    #[cfg(feature = "full")]
+    #[test]
+    fn b1750_picker_slots_avoid_raw_filechooserdialog_and_keep_degraded_contract() {
+        for example in ["gui_csv_editor", "gui_log_viewer", "gui_batch_renamer"] {
+            let ui = captured_scene(example);
+            let text = ui.backend().frame().text();
+            assert!(
+                !text.to_ascii_lowercase().contains("filechooserdialog -"),
+                "{example} exposed truncated FILECHOOSERDIALOG prefix:\n{text}"
+            );
+            assert!(
+                text.to_ascii_lowercase().contains("tui"),
+                "{example} picker disclosure must identify the TUI lane:\n{text}"
+            );
+        }
+        let batch = captured_scene("gui_batch_renamer").backend().frame().text();
+        assert!(
+            batch.contains("[degraded capability placeholder]"),
+            "gui_batch_renamer must keep literal contract §8 placeholder badge:\n{batch}"
+        );
+        let dialog = captured_scene("gui_widget_file_chooser_dialog")
+            .backend()
+            .frame()
+            .text();
+        assert!(
+            dialog.contains("FileChooserDialog")
+                && dialog.contains("unsupported on TUI lane")
+                && dialog.contains("[degraded capability placeholder]"),
+            "catalog FileChooserDialog placeholder changed unexpectedly:\n{dialog}"
+        );
+    }
+
+    #[cfg(feature = "full")]
+    #[test]
+    fn b1750_tray_icon_top_labels_wrap_without_right_edge_clip() {
+        let ui = captured_scene("gui_tray_icon");
+        let text = ui.backend().frame().text();
+        assert!(
+            !text.contains('…'),
+            "gui_tray_icon clipped text unnecessarily:\n{text}"
+        );
+        // Rejoin interior frame lines to verify wrapped phrases stay intact across rows.
+        let body_words: String = text
+            .lines()
+            .filter_map(|line| {
+                line.strip_prefix('|')
+                    .and_then(|rest| rest.strip_suffix('|'))
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let body_lower = body_words
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_ascii_lowercase();
+        assert!(
+            body_lower.contains("context menu activation")
+                && body_lower.contains("(no os notification area)"),
+            "top lines did not wrap completely:\n{text}"
+        );
+        assert!(
+            text.contains("Tray icon - unsupported on TUI lane")
+                && text.contains("[degraded capability placeholder]"),
+            "tray icon placeholder missing:\n{text}"
+        );
+    }
+
+    #[cfg(feature = "full")]
+    #[test]
+    fn b1750_todo_board_avoids_stray_25_and_toolbars_render_without_clip() {
+        let todo = captured_scene("gui_todo_board").backend().frame().text();
+        assert!(
+            !todo.contains("25%  25"),
+            "stray duplicate '25' remained after ProgressBar in gui_todo_board:\n{todo}"
+        );
+        assert!(todo.contains("25%"), "ProgressBar 25% missing:\n{todo}");
+
+        let http = captured_scene("gui_http_inspector")
+            .backend()
+            .frame()
+            .text();
+        assert!(
+            http.to_ascii_lowercase().contains("clear"),
+            "Clear button clipped in gui_http_inspector:\n{http}"
+        );
+
+        let text_ed = captured_scene("gui_text_editor").backend().frame().text();
+        assert!(
+            text_ed.contains("[ New ]")
+                && text_ed.contains("[ Undo ]")
+                && text_ed.contains("[ Paste ]")
+                && text_ed.contains("[ Save As")
+                && !text_ed.contains("[Save …]"),
+            "gui_text_editor toolbar clipped Paste/Save As or lost New/Undo:\n{text_ed}"
+        );
+
+        let md = captured_scene("gui_markdown_editor")
+            .backend()
+            .frame()
+            .text();
+        assert!(
+            md.to_ascii_lowercase().contains("redo") && !md.contains("[RE…"),
+            "gui_markdown_editor toolbar clipped Redo:\n{md}"
+        );
+
+        let log_v = captured_scene("gui_log_viewer").backend().frame().text();
+        assert!(
+            log_v.to_ascii_lowercase().contains("reveal") && !log_v.contains("[RE…"),
+            "gui_log_viewer toolbar clipped Reveal:\n{log_v}"
+        );
+
+        let csv = captured_scene("gui_csv_editor").backend().frame().text();
+        assert!(
+            csv.contains("(TUI)") && !csv.contains("FIL\n"),
+            "gui_csv_editor filter bar clipped trailing picker:\n{csv}"
+        );
+    }
+
+    #[cfg(feature = "full")]
+    #[test]
+    fn b1750_file_manager_renders_non_tofu_folder_and_file_glyphs() {
+        let ui = captured_scene("gui_file_manager");
+        let text = ui.backend().frame().text();
+        assert!(text.contains('\u{1F4C1}') && text.contains('\u{1F4C4}'));
+        assert_ne!(font::glyph('\u{1F4C1}'), font::glyph('\u{D7FF}'));
+        assert_ne!(font::glyph('\u{1F4C4}'), font::glyph('\u{D7FF}'));
+    }
 }

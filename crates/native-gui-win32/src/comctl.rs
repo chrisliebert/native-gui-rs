@@ -46,6 +46,8 @@ use windows::Win32::System::ApplicationInstallationAndServicing::{
     ActivateActCtx, CreateActCtxW, ACTCTXW,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+#[cfg(feature = "widgets-data")]
+use windows::Win32::UI::Controls::INITCOMMONCONTROLSEX;
 use windows::Win32::UI::Controls::{HIMAGELIST, IMAGELIST_CREATION_FLAGS};
 #[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 use windows::Win32::UI::Shell::SUBCLASSPROC;
@@ -207,6 +209,8 @@ type ImageListDrawFn = unsafe extern "system" fn(HIMAGELIST, i32, HDC, i32, i32,
 type SetWindowSubclassFn = unsafe extern "system" fn(HWND, SUBCLASSPROC, usize, usize) -> BOOL;
 #[cfg(any(feature = "widgets-choice", feature = "widgets-data"))]
 type DefSubclassProcFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+#[cfg(feature = "widgets-data")]
+type InitCommonControlsExFn = unsafe extern "system" fn(*const INITCOMMONCONTROLSEX) -> BOOL;
 
 /// `ImageList_Create` from [`comctl32`]; a null list when unavailable.
 pub(crate) unsafe fn image_list_create(
@@ -311,6 +315,21 @@ pub(crate) unsafe fn def_subclass_proc(
         None => unsafe {
             windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam)
         },
+    }
+}
+
+/// `InitCommonControlsEx` from [`comctl32`], invoked after
+/// [`ensure_visual_styles`] so the v6 context binds before any class is created.
+#[cfg(feature = "widgets-data")]
+pub(crate) fn init_common_controls_ex(icc: u32) -> bool {
+    let info = INITCOMMONCONTROLSEX {
+        dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+        dwICC: windows::Win32::UI::Controls::INITCOMMONCONTROLSEX_ICC(icc),
+    };
+    match comctl_fn!(F, "InitCommonControlsEx", InitCommonControlsExFn) {
+        // SAFETY: `info` is fully initialized with `dwSize` set to its struct size.
+        Some(f) => unsafe { f(&info) }.as_bool(),
+        None => false,
     }
 }
 

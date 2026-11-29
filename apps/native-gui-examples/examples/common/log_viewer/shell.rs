@@ -45,15 +45,19 @@ pub struct LogViewerApp {
     pub filter_text: String,
     pub filter_severity: Option<Severity>,
     row_widgets: Vec<RowWidget>,
+    last_detail: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct RowWidget {
     row: WidgetId,
     severity_indicator: WidgetId,
     button: WidgetId,
     id: u64,
     visible: bool,
+    rendered_text: String,
+    rendered_severity: Severity,
+    rendered_tooltip: String,
 }
 
 impl Default for LogViewerApp {
@@ -69,6 +73,7 @@ impl Default for LogViewerApp {
             filter_text: String::new(),
             filter_severity: None,
             row_widgets: Vec::new(),
+            last_detail: None,
         }
     }
 }
@@ -224,12 +229,15 @@ impl LogViewerApp {
         let Some(c) = self.controls else {
             return Ok(());
         };
-
-        let visible_ids = self.model.visible_ids().to_vec();
-        let entries: Vec<_> = visible_ids
-            .iter()
-            .filter_map(|id| self.model.rows().iter().find(|entry| entry.id == *id))
-            .collect();
+        let visible_ids = self.model.visible_ids();
+        let visible_count = visible_ids.len();
+        let mut rows_iter = self.model.rows().iter();
+        let mut entries = Vec::with_capacity(visible_count);
+        for &id in visible_ids {
+            if let Some(entry) = rows_iter.find(|entry| entry.id == id) {
+                entries.push(entry);
+            }
+        }
         let mut display_errors = 0usize;
         for (i, entry) in entries.iter().enumerate() {
             let label = severity_label(entry.severity);
@@ -243,27 +251,44 @@ impl LogViewerApp {
             if i < self.row_widgets.len() {
                 let row_item = &mut self.row_widgets[i];
                 row_item.id = entry.id;
-                if ui.set_text(row_item.button, &button_text).is_err() {
-                    display_errors += 1;
-                    let _ = ui.set_text(
-                        row_item.button,
-                        &format!("#{:04}  {:<7} [Display error]", entry.id, label),
-                    );
+                if row_item.rendered_text != button_text {
+                    if ui.set_text(row_item.button, &button_text).is_err() {
+                        display_errors += 1;
+                        let fallback = format!("#{:04}  {:<7} [Display error]", entry.id, label);
+                        let _ = ui.set_text(row_item.button, &fallback);
+                        row_item.rendered_text = fallback;
+                    } else {
+                        row_item.rendered_text.clear();
+                        row_item.rendered_text.push_str(&button_text);
+                    }
                 }
-                ui.set_background_color(
-                    row_item.severity_indicator,
-                    severity_color(entry.severity),
-                )?;
-                if ui.set_tooltip(row_item.button, &entry.text).is_err() {
-                    let _ = ui.set_tooltip(row_item.button, "");
+                if row_item.rendered_severity != entry.severity {
+                    ui.set_background_color(
+                        row_item.severity_indicator,
+                        severity_color(entry.severity),
+                    )?;
+                    row_item.rendered_severity = entry.severity;
+                }
+                if row_item.rendered_tooltip != entry.text {
+                    if ui.set_tooltip(row_item.button, &entry.text).is_err() {
+                        let _ = ui.set_tooltip(row_item.button, "");
+                        row_item.rendered_tooltip.clear();
+                    } else {
+                        row_item.rendered_tooltip.clear();
+                        row_item.rendered_tooltip.push_str(&entry.text);
+                    }
                 }
                 if !row_item.visible {
                     ui.show(row_item.row)?;
                     row_item.visible = true;
                 }
             } else {
+                // Build and populate the row before attaching it to `c.rows` so
+                // native backends do not re-layout the entire scroll list for
+                // every child property setup (B-1742).
                 let row_name = format!("Log entry row {}", entry.id);
-                let row = child(ui, c.rows, WidgetKind::Container, &row_name)?;
+                let row = ui.create(WidgetKind::Container, Some(&row_name))?;
+                ui.set_accessible_name(row, &row_name)?;
                 ui.set_container_direction(row, ContainerDirection::Horizontal)?;
                 ui.set_container_gap(row, 8)?;
                 ui.set_size(row, 918, ENTRY_ROW_HEIGHT)?;
@@ -275,24 +300,32 @@ impl LogViewerApp {
 
                 let name = format!("Log entry {}", entry.id);
                 let button = child(ui, row, WidgetKind::Button, &name)?;
-                if ui.set_text(button, &button_text).is_err() {
+                let rendered_text = if ui.set_text(button, &button_text).is_err() {
                     display_errors += 1;
-                    let _ = ui.set_text(
-                        button,
-                        &format!("#{:04}  {:<7} [Display error]", entry.id, label),
-                    );
-                }
+                    let fallback = format!("#{:04}  {:<7} [Display error]", entry.id, label);
+                    let _ = ui.set_text(button, &fallback);
+                    fallback
+                } else {
+                    button_text
+                };
                 ui.set_size(button, 900, ENTRY_ROW_HEIGHT)?;
                 ui.set_label_alignment(button, LabelAlignment::Left)?;
-                if ui.set_tooltip(button, &entry.text).is_err() {
+                let rendered_tooltip = if ui.set_tooltip(button, &entry.text).is_err() {
                     let _ = ui.set_tooltip(button, "");
-                }
+                    String::new()
+                } else {
+                    entry.text.clone()
+                };
+                ui.attach(c.rows, row)?;
                 self.row_widgets.push(RowWidget {
                     row,
                     severity_indicator,
                     button,
                     id: entry.id,
                     visible: true,
+                    rendered_text,
+                    rendered_severity: entry.severity,
+                    rendered_tooltip,
                 });
             }
         }
@@ -303,21 +336,25 @@ impl LogViewerApp {
                 row_item.visible = false;
             }
         }
-
         // Update detail view if an entry is selected and currently visible
         if let Some(entry) = self.model.selected_visible() {
-            if ui.set_text(c.detail, &entry.text).is_err() {
-                display_errors += 1;
-                let _ = ui.set_text(
-                    c.detail,
-                    "[Entry details could not be displayed due to invalid characters]",
-                );
+            if self.last_detail.as_deref() != Some(entry.text.as_str()) {
+                if ui.set_text(c.detail, &entry.text).is_err() {
+                    display_errors += 1;
+                    let fallback =
+                        "[Entry details could not be displayed due to invalid characters]";
+                    let _ = ui.set_text(c.detail, fallback);
+                    self.last_detail = Some(fallback.to_owned());
+                } else {
+                    self.last_detail = Some(entry.text.clone());
+                }
             }
         } else {
-            ui.set_text(
-                c.detail,
-                "Select a log entry to view full multiline details",
-            )?;
+            let empty_detail = "Select a log entry to view full multiline details";
+            if self.last_detail.as_deref() != Some(empty_detail) {
+                ui.set_text(c.detail, empty_detail)?;
+                self.last_detail = Some(empty_detail.to_owned());
+            }
         }
 
         // Update status bar
@@ -345,7 +382,7 @@ impl LogViewerApp {
             window.start,
             window.end,
             self.model.rows().len(),
-            visible_ids.len(),
+            visible_count,
             self.model.counters.evicted,
             self.model.counters.queue_dropped
         );

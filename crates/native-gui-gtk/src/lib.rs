@@ -1257,8 +1257,9 @@ fn wire_list_box_selection(
 
     let selection_events = Rc::clone(events);
     let row_gate = Rc::clone(&user_choice);
+    let row_echo = Rc::clone(echo_suppression);
     list.connect_row_selected(move |_, row| {
-        if !row_gate.replace(false) {
+        if row_echo.get() > 0 || !row_gate.replace(false) {
             return;
         }
         let selected = row
@@ -5971,9 +5972,28 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
     Ok(gtk::Image::from_paintable(Some(&texture)))
 }
 
-/// Composes the button child for one toolbar tool (B-483): the art-provider
-/// image, the label, or both, per `ToolDisplay`. A tool without an icon falls
-/// back to its label so `IconOnly` never renders an empty button.
+/// Builds a compact trailing dropdown indicator widget for `ToolSpec::dropdown` (B-1751).
+fn toolbar_dropdown_arrow() -> gtk::Widget {
+    if let Some(display) = gtk::gdk::Display::default() {
+        let theme = gtk::IconTheme::for_display(&display);
+        for name in ["pan-down-symbolic", "go-down-symbolic"] {
+            if theme.has_icon(name) {
+                let image = gtk::Image::from_icon_name(name);
+                image.set_pixel_size(14);
+                image.add_css_class("dropdown-arrow");
+                return image.upcast();
+            }
+        }
+    }
+    let arrow = gtk::Label::new(Some("\u{25BE}"));
+    arrow.add_css_class("dropdown-arrow");
+    arrow.upcast()
+}
+
+/// Composes the button child for one toolbar tool (B-483, B-1751): the
+/// art-provider image, the label, or both, per `ToolDisplay`, plus a trailing
+/// dropdown indicator when `tool.dropdown` is true. A tool without an icon
+/// falls back to its label so `IconOnly` never renders an empty button.
 fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<gtk::Widget> {
     let label = gtk::Label::new(Some(&tool.label));
     let icon = tool
@@ -5981,15 +6001,27 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<
         .filter(|_| tool.display != ToolDisplay::TextOnly)
         .map(|role| toolbar_icon_image(role, mode))
         .transpose()?;
+    let append_dropdown = |primary: gtk::Widget| -> gtk::Widget {
+        if !tool.dropdown {
+            return primary;
+        }
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 3);
+        row.append(&primary);
+        row.append(&toolbar_dropdown_arrow());
+        row.upcast()
+    };
     Ok(match (icon, tool.display) {
-        (Some(image), ToolDisplay::IconOnly) => image.upcast(),
+        (Some(image), ToolDisplay::IconOnly) => append_dropdown(image.upcast()),
         (Some(image), _) => {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
             row.append(&image);
             row.append(&label);
+            if tool.dropdown {
+                row.append(&toolbar_dropdown_arrow());
+            }
             row.upcast()
         }
-        (None, _) => label.upcast(),
+        (None, _) => append_dropdown(label.upcast()),
     })
 }
 
@@ -6635,7 +6667,11 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
                 slider.connect_value_changed(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     events.borrow_mut().push_back(UiEvent::ValueChanged {
                         widget_id,
                         value: value.value().round() as i32,
@@ -6652,7 +6688,11 @@ impl Backend for GtkBackend {
                 spin.set_value(spec.value.unwrap_or(min) as f64);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
                 spin.connect_value_changed(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     events.borrow_mut().push_back(UiEvent::ValueChanged {
                         widget_id,
                         value: value.value().round() as i32,
@@ -6673,7 +6713,11 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
                 notebook.connect_switch_page(move |_, _, page_num| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected: Some(page_num.to_string()),
@@ -6764,7 +6808,11 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let label_button = button.clone();
+                let suppressed = Rc::clone(&echo_suppression);
                 calendar.connect_day_selected(move |calendar| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     let iso_date = iso_date_from_calendar(calendar);
                     if label_button
                         .label()
@@ -8051,7 +8099,11 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let last_selected = Rc::clone(&last_selected_date);
+                let suppressed = Rc::clone(&echo_suppression);
                 cal.connect_day_selected(move |c| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     let date = c.date();
                     let selected_date = native_gui_core::widgets::CalendarDate::new(
                         date.year(),
@@ -9309,12 +9361,12 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
-                slider.set_value(_value as f64);
+                self.without_echo(|| slider.set_value(_value as f64));
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
-                spin.set_value(_value as f64);
+                self.without_echo(|| spin.set_value(_value as f64));
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
@@ -9337,12 +9389,12 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
-                slider.set_range(_min as f64, _max as f64);
+                self.without_echo(|| slider.set_range(_min as f64, _max as f64));
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
-                spin.set_range(_min as f64, _max as f64);
+                self.without_echo(|| spin.set_range(_min as f64, _max as f64));
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_range")),
@@ -9359,12 +9411,12 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
-                slider.set_increments(_step as f64, _step as f64);
+                self.without_echo(|| slider.set_increments(_step as f64, _step as f64));
                 Ok(())
             }
             #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
-                spin.set_increments(_step as f64, _step as f64);
+                self.without_echo(|| spin.set_increments(_step as f64, _step as f64));
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_step")),
@@ -9382,7 +9434,7 @@ impl Backend for GtkBackend {
         match widget {
             #[cfg(feature = "widgets-containers")]
             NativeWidget::Tabs(notebook) => {
-                notebook.set_current_page(Some(index as u32));
+                self.without_echo(|| notebook.set_current_page(Some(index as u32)));
                 Ok(())
             }
             #[cfg(feature = "widgets-choice")]
@@ -9394,17 +9446,21 @@ impl Backend for GtkBackend {
             }
             #[cfg(feature = "widgets-data")]
             NativeWidget::DataList(data_list) => {
-                if let Some(row) = data_list.list.row_at_index(index as i32) {
-                    data_list.list.select_row(Some(&row));
-                }
+                self.without_echo(|| {
+                    if let Some(row) = data_list.list.row_at_index(index as i32) {
+                        data_list.list.select_row(Some(&row));
+                    }
+                });
                 Ok(())
             }
             #[cfg(feature = "widgets-data")]
             NativeWidget::ListView(NativeDataList { list, .. })
             | NativeWidget::TreeView(NativeDataList { list, .. }) => {
-                if let Some(row) = list.row_at_index(index as i32) {
-                    list.select_row(Some(&row));
-                }
+                self.without_echo(|| {
+                    if let Some(row) = list.row_at_index(index as i32) {
+                        list.select_row(Some(&row));
+                    }
+                });
                 Ok(())
             }
             #[cfg(feature = "widgets-choice")]
@@ -11602,7 +11658,7 @@ impl Backend for GtkBackend {
                     GuiError::Backend(format!("invalid ISO date for set_date_value: {iso_date}"))
                 })?;
             picker.button.set_label(iso_date);
-            picker.calendar.select_day(&date);
+            self.without_echo(|| picker.calendar.select_day(&date));
             return Ok(());
         }
 
@@ -11631,7 +11687,7 @@ impl Backend for GtkBackend {
             };
             let native_date = gtk_datetime_from_calendar_date(*date)?;
             calendar.last_selected_date.set(*date);
-            calendar.calendar.select_day(&native_date);
+            self.without_echo(|| calendar.calendar.select_day(&native_date));
             Ok(())
         }
         #[cfg(not(feature = "widgets-pickers"))]
@@ -12270,8 +12326,8 @@ impl Backend for GtkBackend {
         // exclusive (the Win32 default). `set_group` restyles the leader's
         // indicator too, which is why the leader exists even for one radio.
         if let Some(radio) = child_radio {
-            let leader = self.radio_groups.entry(parent).or_default();
-            radio.set_group(Some(&*leader));
+            let leader = self.radio_groups.entry(parent).or_default().clone();
+            self.without_echo(|| radio.set_group(Some(&leader)));
         }
         Ok(())
     }
@@ -15607,6 +15663,65 @@ mod tests {
             );
         }
         assert_eq!(buttons[2].tooltip_text(), None);
+    }
+
+    #[test]
+    fn toolbar_dropdown_tools_render_arrow_indicator_b1751() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(1), "Layout")
+                    .with_icon(IconRole::Preferences)
+                    .with_dropdown(),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(2), "Filter")
+                    .with_display(ToolDisplay::TextOnly)
+                    .with_dropdown(),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(3), "More")
+                    .with_icon(IconRole::Open)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_dropdown(),
+            ),
+        ];
+        let id = create_toolbar(&mut backend, 54, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 3);
+
+        for (button, expected_count) in [(buttons[0], 3), (buttons[1], 2), (buttons[2], 2)] {
+            let row = button
+                .child()
+                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                .expect("dropdown tool composes a horizontal box");
+            let mut row_children = Vec::new();
+            let mut child = row.first_child();
+            while let Some(widget) = child {
+                child = widget.next_sibling();
+                row_children.push(widget);
+            }
+            assert_eq!(
+                row_children.len(),
+                expected_count,
+                "dropdown tool must keep its trailing indicator"
+            );
+            assert!(
+                row_children
+                    .last()
+                    .is_some_and(|widget| widget.has_css_class("dropdown-arrow")),
+                "dropdown tool must tag its trailing arrow indicator"
+            );
+        }
     }
 
     /// CAP-004d / B-581 runtime evidence: the native tier resolves the

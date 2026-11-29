@@ -11,8 +11,22 @@ use std::path::{Path, PathBuf};
 
 /// Renders `path` with the longest matching home or app-data root replaced
 /// by `~` or a `%APPDATA%`-style variable.
+fn host_env_lookup(
+    key: &str,
+    lookup: impl FnOnce(&str) -> Option<std::ffi::OsString>,
+) -> Option<std::ffi::OsString> {
+    #[cfg(not(target_os = "windows"))]
+    if matches!(
+        key,
+        "TEMP" | "TMP" | "APPDATA" | "LOCALAPPDATA" | "USERPROFILE"
+    ) {
+        return None;
+    }
+    lookup(key)
+}
+
 pub fn abbreviate_user_path(path: &Path) -> String {
-    abbreviate_user_path_with(path, |key| std::env::var_os(key))
+    abbreviate_user_path_with(path, |key| host_env_lookup(key, |k| std::env::var_os(k)))
 }
 
 /// Testable form of [`abbreviate_user_path`]: `env` supplies the same
@@ -177,6 +191,33 @@ mod tests {
                 ],
             ),
             r"%APPDATA%\native-gui\preferences.json"
+        );
+    }
+
+    #[test]
+    fn non_windows_host_lookup_ignores_leaked_windows_env_vars_b1756() {
+        let env = |key: &str| -> Option<std::ffi::OsString> {
+            match key {
+                "USERPROFILE" => Some("/Users/chris".into()),
+                "APPDATA" => Some("/Users/chris/AppData".into()),
+                "LOCALAPPDATA" => Some("/Users/chris/LocalAppData".into()),
+                "TEMP" | "TMP" => Some("/Users/chris/Temp".into()),
+                "HOME" => Some("/Users/chris".into()),
+                _ => None,
+            }
+        };
+        let mac_prefs =
+            Path::new("/Users/chris/Library/Application Support/native-gui/preferences.json");
+        let got = abbreviate_user_path_with(mac_prefs, |k| host_env_lookup(k, env));
+        #[cfg(target_os = "windows")]
+        assert_eq!(
+            got,
+            r"%USERPROFILE%\Library\Application Support\native-gui\preferences.json"
+        );
+        #[cfg(not(target_os = "windows"))]
+        assert_eq!(
+            got,
+            "~/Library/Application Support/native-gui/preferences.json"
         );
     }
 

@@ -110,10 +110,11 @@ use windows::Win32::UI::Controls::{
     I_IMAGENONE, NMHDR, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS,
     ODS_SELECTED, ODT_BUTTON, ODT_STATIC, TBBUTTON, TBN_DROPDOWN, TBN_GETINFOTIPW,
     TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE,
-    TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS, TB_ADDSTRINGW, TB_AUTOSIZE,
-    TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
-    TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE,
-    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    TBSTYLE_EX_DRAWDDARROWS, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS,
+    TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
+    TB_DELETEBUTTON, TB_GETEXTENDEDSTYLE, TB_HITTEST, TB_SETEXTENDEDSTYLE, TB_SETIMAGELIST,
+    TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW,
+    TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
 };
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::UI::Controls::{
@@ -121,16 +122,22 @@ use windows::Win32::UI::Controls::{
     DTS_SHORTDATEFORMAT, GDTR_MAX, GDTR_MIN, GDT_VALID, MCM_GETCURSEL, MCM_SETCURSEL,
     MCM_SETFIRSTDAYOFWEEK, MCM_SETRANGE, MCN_SELCHANGE, MCN_SELECT, MONTHCAL_CLASSW, NMSELCHANGE,
 };
+#[cfg(feature = "widgets-data")]
+use windows::Win32::UI::Controls::{
+    HTREEITEM, ICC_TREEVIEW_CLASSES, LVIR_BOUNDS, LVIS_FOCUSED, LVM_GETITEMRECT, LVM_GETTOPINDEX,
+    LVM_SCROLL, LVM_SETITEMSTATE, NMTREEVIEWW, TVE_EXPAND, TVGN_CARET, TVHITTESTINFO, TVIF_HANDLE,
+    TVIF_PARAM, TVIF_TEXT, TVINSERTSTRUCTW, TVINSERTSTRUCTW_0, TVIS_EXPANDED, TVITEMW, TVI_LAST,
+    TVI_ROOT, TVM_DELETEITEM, TVM_EXPAND, TVM_GETCOUNT, TVM_GETITEMW, TVM_GETNEXTITEM, TVM_HITTEST,
+    TVM_INSERTITEMW, TVM_SELECTITEM, TVM_SETBKCOLOR, TVM_SETEXTENDEDSTYLE, TVM_SETLINECOLOR,
+    TVM_SETTEXTCOLOR, TVN_ITEMEXPANDEDW, TVN_SELCHANGEDW, TVS_EX_DOUBLEBUFFER, TVS_HASBUTTONS,
+    TVS_HASLINES, TVS_LINESATROOT, TVS_SHOWSELALWAYS, WC_TREEVIEW,
+};
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
     LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETITEMCOUNT, LVM_GETITEMTEXTW,
     LVM_GETNEXTITEM, LVM_HITTEST, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETEXTENDEDLISTVIEWSTYLE,
     LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT, LVS_REPORT,
     LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
-};
-#[cfg(feature = "widgets-data")]
-use windows::Win32::UI::Controls::{
-    LVIR_BOUNDS, LVIS_FOCUSED, LVM_GETITEMRECT, LVM_GETTOPINDEX, LVM_SCROLL, LVM_SETITEMSTATE,
 };
 #[cfg(feature = "widgets-range")]
 use windows::Win32::UI::Controls::{
@@ -175,11 +182,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY,
     LR_SHARED, MB_ICONQUESTION, MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT,
     PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER,
-    WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP,
-    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSENDCHANGING, SWP_NOSIZE,
+    SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
+    WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_HSCROLL,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 #[cfg(feature = "widgets-containers")]
 #[allow(unused_imports)]
@@ -1022,6 +1029,19 @@ const WM_BRIDGED_NATIVE_DRAG_START: u32 = 0x8022;
 const WM_BRIDGED_NATIVE_DROP: u32 = 0x8023;
 /// CAP-009 native drag session cancelled (B-1518).
 const WM_BRIDGED_NATIVE_DRAG_CANCEL: u32 = 0x8024;
+/// `SysTreeView32` selection change (`TVN_SELCHANGEDW`), bridged from
+/// `window_proc`'s `WM_NOTIFY`; wParam carries the tree HWND and lParam the
+/// newly selected `HTREEITEM`.
+#[cfg(feature = "widgets-data")]
+const WM_BRIDGED_TREE_SELECT: u32 = 0x8025;
+/// `SysTreeView32` item expansion change (`TVN_ITEMEXPANDEDW`), bridged from
+/// `window_proc`'s `WM_NOTIFY`; wParam carries the tree HWND and lParam 1/0.
+#[cfg(feature = "widgets-data")]
+const WM_BRIDGED_TREE_TOGGLE: u32 = 0x8026;
+/// `SysTreeView32` item double-click (`NM_DBLCLK`), bridged from
+/// `window_proc`'s `WM_NOTIFY`; wParam carries the tree HWND.
+#[cfg(feature = "widgets-data")]
+const WM_BRIDGED_TREE_ACTIVATE: u32 = 0x8027;
 
 const WM_SETREDRAW: u32 = 0x000B;
 const EM_EXGETSEL: u32 = 0x0434;
@@ -1497,11 +1517,18 @@ pub struct Win32Backend {
     split_ratios: HashMap<WidgetId, u8>,
     /// Last reported divider position and total extent per split pane widget id (B-1318).
     split_last_positions: HashMap<WidgetId, (i32, i32)>,
-    /// Last item list applied to a list-box widget (DataList/ListView/
-    /// TreeView), keyed by widget (B-568/DX-009): `set_data_list_items`
-    /// patches changed rows in place instead of emptying and refilling the
-    /// box whenever the row count is unchanged.
+    /// Last item list applied to a list-box widget (`DataList`/`ListView`),
+    /// keyed by widget (B-568/DX-009): `set_data_list_items` patches changed
+    /// rows in place instead of emptying and refilling the box whenever the
+    /// row count is unchanged.
     data_list_items: HashMap<WidgetId, Vec<String>>,
+    /// Hierarchical item tree last applied to each `WidgetKind::TreeView`.
+    #[cfg(feature = "widgets-data")]
+    tree_view_items: HashMap<WidgetId, Vec<native_gui_core::TreeItem>>,
+    /// Flat preorder `HTREEITEM` handles parallel to `tree_view_items` for
+    /// index-based selection queries and `set_selected_indices`.
+    #[cfg(feature = "widgets-data")]
+    tree_view_handles: HashMap<WidgetId, Vec<HTREEITEM>>,
     /// Last row matrix applied through `set_data_grid_rows` (B-568), so an
     /// unchanged apply is free and a changed one swaps the owner-drawn
     /// grid's storage without resetting its scroll or selection. Shared with
@@ -1533,6 +1560,10 @@ pub struct Win32Backend {
     /// natural size. Absent means "no minimum"; `(0, 0)` clears the entry.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
     widget_background_colors: HashMap<WidgetId, Color>,
+    /// Tracks whether any `DatePicker` widget has been created so `show()`
+    /// skips scanning all widgets when none exist (B-1742).
+    #[allow(dead_code)]
+    has_date_picker: bool,
     /// Resolved theme applied by `set_theme` (CAP-004b); new widgets inherit
     /// it in `create_widget` and existing widgets are restyled in place.
     theme: Option<Theme>,
@@ -1828,6 +1859,10 @@ impl Win32Backend {
                 split_ratios: HashMap::new(),
                 split_last_positions: HashMap::new(),
                 data_list_items: HashMap::new(),
+                #[cfg(feature = "widgets-data")]
+                tree_view_items: HashMap::new(),
+                #[cfg(feature = "widgets-data")]
+                tree_view_handles: HashMap::new(),
                 data_grid_rows: HashMap::new(),
                 list_view_columns: HashMap::new(),
                 list_view_rows: HashMap::new(),
@@ -1840,6 +1875,7 @@ impl Win32Backend {
                 flex_sizes: HashMap::new(),
                 min_sizes: HashMap::new(),
                 widget_background_colors: HashMap::new(),
+                has_date_picker: false,
                 theme: None,
                 theme_fonts: HashMap::new(),
                 theme_font_points: HashMap::new(),
@@ -2216,6 +2252,18 @@ impl Win32Backend {
                 Some(WPARAM(std::mem::size_of::<TBBUTTON>())),
                 Some(LPARAM(0)),
             );
+            // B-1744: draw dropdown chevrons for `BTNS_DROPDOWN` items and
+            // reserve chevron width before TB_ADDBUTTONS / TB_AUTOSIZE.
+            let ex_style =
+                SendMessageW(hwnd, TB_GETEXTENDEDSTYLE, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            if ex_style & TBSTYLE_EX_DRAWDDARROWS == 0 {
+                SendMessageW(
+                    hwnd,
+                    TB_SETEXTENDEDSTYLE,
+                    Some(WPARAM(0)),
+                    Some(LPARAM((ex_style | TBSTYLE_EX_DRAWDDARROWS) as isize)),
+                );
+            }
             if !slots.is_empty() {
                 let first = SendMessageW(
                     hwnd,
@@ -2817,11 +2865,27 @@ impl Win32Backend {
         struct Planned {
             id: WidgetId,
             anchored: Option<(i32, i32)>,
+            explicit_size: bool,
             width: i32,
             height: i32,
             /// `set_min_size` floor per axis (B-883); `0` means unconstrained.
             min_width: i32,
             min_height: i32,
+        }
+
+        fn is_horizontal_neighbor(
+            ax: i32,
+            ay: i32,
+            aw_min: i32,
+            ah: i32,
+            bx: i32,
+            by: i32,
+            bh: i32,
+        ) -> bool {
+            bx > ax
+                && by < ay + ah
+                && ay < by + bh
+                && (by <= ay || (by < ay + bh.min(ah) / 2 && bx >= ax + aw_min))
         }
 
         let mut planned: Vec<Planned> = Vec::with_capacity(children.len());
@@ -2967,11 +3031,101 @@ impl Win32Backend {
             planned.push(Planned {
                 id: child_id,
                 anchored,
+                explicit_size,
                 width: width.max(1),
                 height: height.max(1),
                 min_width,
                 min_height,
             });
+        }
+
+        // B-1743: Auto-sized anchored widgets (`set_position` without `set_size`)
+        // must not spill past the container box or paint over adjacent anchored
+        // siblings (for example, a 320px default DataList overlapping a neighbor
+        // at x=240 or a 160px default Checkbox covering the next toggle). Clamp
+        // down toward each widget's `set_min_size` floor only where bounded by
+        // container edges or sibling starts; unconstrained widgets keep natural size.
+        {
+            let snapshot_h: Vec<(Option<(i32, i32)>, i32, i32)> = planned
+                .iter()
+                .map(|c| (c.anchored, c.width, c.height))
+                .collect();
+            for (i, child) in planned.iter_mut().enumerate() {
+                let Some((ax, ay)) = child.anchored else {
+                    continue;
+                };
+                if child.explicit_size {
+                    continue;
+                }
+                if let Some((avail_w, avail_h)) = inner_available {
+                    let right_edge = padding + avail_w;
+                    let bottom_edge = padding + avail_h;
+                    if ax >= padding && ax < right_edge {
+                        child.width = child
+                            .width
+                            .min((right_edge - ax).max(child.min_width).max(1));
+                    }
+                    if ay >= padding && ay < bottom_edge {
+                        child.height = child
+                            .height
+                            .min((bottom_edge - ay).max(child.min_height).max(1));
+                    }
+                }
+                let ah = child.height;
+                let min_w = child.min_width;
+                if let Some(min_bx) = snapshot_h
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != i)
+                    .filter_map(|(_, &(b_anc, _, bh))| {
+                        let (bx, by) = b_anc?;
+                        is_horizontal_neighbor(ax, ay, min_w, ah, bx, by, bh).then_some(bx)
+                    })
+                    .min()
+                {
+                    let avail = if min_bx - ax > gap {
+                        min_bx - ax - gap
+                    } else {
+                        min_bx - ax
+                    };
+                    child.width = child.width.min(avail.max(min_w).max(1));
+                }
+            }
+
+            let snapshot_v: Vec<(Option<(i32, i32)>, i32, i32)> = planned
+                .iter()
+                .map(|c| (c.anchored, c.width, c.height))
+                .collect();
+            for (i, child) in planned.iter_mut().enumerate() {
+                let Some((ax, ay)) = child.anchored else {
+                    continue;
+                };
+                if child.explicit_size {
+                    continue;
+                }
+                let aw = child.width;
+                let ah = child.height;
+                let min_w = child.min_width;
+                let min_h = child.min_height;
+                if let Some(min_by) = snapshot_v
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != i)
+                    .filter_map(|(_, &(b_anc, bw, bh))| {
+                        let (bx, by) = b_anc?;
+                        let same_row = is_horizontal_neighbor(ax, ay, min_w, ah, bx, by, bh);
+                        (by > ay && !same_row && ax < bx + bw && bx < ax + aw).then_some(by)
+                    })
+                    .min()
+                {
+                    let avail = if min_by - ay > gap {
+                        min_by - ay - gap
+                    } else {
+                        min_by - ay
+                    };
+                    child.height = child.height.min(avail.max(min_h).max(1));
+                }
+            }
         }
 
         // Anchored siblings are pinned by `Ui::compute_layout` (they carry
@@ -3668,12 +3822,41 @@ impl Win32Backend {
         Ok(())
     }
 
+    /// Reflows only the interior of `container_id` when it already owns an
+    /// explicit, non-flex size (so adding/configuring children cannot change its
+    /// outer box), avoiding $O(N^2)$ parent-list reflows during batch appends.
+    fn reflow_container_contents(&mut self, container_id: WidgetId) -> GuiResult<()> {
+        let fixed_outer = self
+            .explicit_sizes
+            .get(&container_id)
+            .is_some_and(|&(w, h)| w > 0 && h > 0)
+            && !self.flex_sizes.contains_key(&container_id)
+            && !self.core_sizes.contains_key(&container_id);
+        if fixed_outer {
+            if self.widgets.contains_key(&container_id) {
+                self.reflow_children(container_id)?;
+            }
+            return Ok(());
+        }
+        self.reflow_from(container_id)
+    }
+
     /// Re-runs automatic layout from the top-level ancestor of `widget_id`
     /// (covers `add_child`, `show`, explicit overrides, and native resizes).
     fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let mut root = widget_id;
         while let Some(parent) = self.widget_parents.get(&root).copied() {
             if self.container_scrolls.contains_key(&root) {
+                break;
+            }
+            if root != widget_id
+                && self
+                    .explicit_sizes
+                    .get(&root)
+                    .is_some_and(|&(w, h)| w > 0 && h > 0)
+                && !self.flex_sizes.contains_key(&root)
+                && !self.core_sizes.contains_key(&root)
+            {
                 break;
             }
             root = parent;
@@ -4059,6 +4242,44 @@ unsafe extern "system" fn window_proc(
                         );
                         return LRESULT(0);
                     }
+                }
+            }
+            #[cfg(feature = "widgets-data")]
+            if is_tree_view_control(header.hwndFrom)
+                && GetPropW(header.hwndFrom, w!("NATIVE_GUI_TREEVIEW_SILENT"))
+                    .0
+                    .is_null()
+            {
+                if header.code == TVN_SELCHANGEDW {
+                    let tv = &*(lparam.0 as *const NMTREEVIEWW);
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_BRIDGED_TREE_SELECT,
+                        WPARAM(header.hwndFrom.0 as usize),
+                        LPARAM(tv.itemNew.hItem.0),
+                    );
+                    return LRESULT(0);
+                }
+                if header.code == TVN_ITEMEXPANDEDW {
+                    let tv = &*(lparam.0 as *const NMTREEVIEWW);
+                    let expanded =
+                        tv.action == TVE_EXPAND || (tv.itemNew.state.0 & TVIS_EXPANDED.0) != 0;
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_BRIDGED_TREE_TOGGLE,
+                        WPARAM(header.hwndFrom.0 as usize),
+                        LPARAM(isize::from(expanded)),
+                    );
+                    return LRESULT(0);
+                }
+                if header.code == NM_DBLCLK {
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_BRIDGED_TREE_ACTIVATE,
+                        WPARAM(header.hwndFrom.0 as usize),
+                        LPARAM(0),
+                    );
+                    return LRESULT(0);
                 }
             }
             #[cfg(feature = "widgets-containers")]
@@ -4887,6 +5108,31 @@ unsafe fn is_groupbox_hwnd(hwnd: HWND) -> bool {
     }
 }
 
+/// Resolves the background brush for `hwnd`: its own `NATIVE_GUI_BG_BRUSH` if
+/// present, otherwise the nearest inheritable ancestor brush, or `COLOR_WINDOW`.
+#[cfg(any(
+    feature = "widgets-containers",
+    feature = "widgets-canvas",
+    feature = "widgets-media"
+))]
+unsafe fn resolve_background_brush(hwnd: HWND) -> HBRUSH {
+    // SAFETY: `hwnd` and its parent chain are live HWNDs on the UI thread; returned stock/system brushes are non-owned.
+    unsafe {
+        let mut current = hwnd;
+        while !current.0.is_null() {
+            let prop = GetPropW(current, w!("NATIVE_GUI_BG_BRUSH"));
+            if !prop.0.is_null() && (current == hwnd || background_brush_is_inheritable(current)) {
+                return HBRUSH(prop.0);
+            }
+            current = GetParent(current).unwrap_or_default();
+        }
+        const COLOR_WINDOW: i32 = 5;
+        windows::Win32::Graphics::Gdi::GetSysColorBrush(
+            windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(COLOR_WINDOW),
+        )
+    }
+}
+
 /// Fills `hwnd`'s client area with its own background brush, an inheritable
 /// ancestor theme brush, or `COLOR_WINDOW` so transparent controls clipped by a
 /// `WS_CLIPCHILDREN` parent never retain stale interior pixels.
@@ -4898,22 +5144,7 @@ unsafe fn fill_hwnd_background(hwnd: HWND, hdc: HDC) {
         if GetClientRect(hwnd, &mut rect).is_err() {
             return;
         }
-        let mut current = hwnd;
-        let mut brush = None;
-        while !current.0.is_null() {
-            let prop = GetPropW(current, w!("NATIVE_GUI_BG_BRUSH"));
-            if !prop.0.is_null() && (current == hwnd || background_brush_is_inheritable(current)) {
-                brush = Some(HBRUSH(prop.0));
-                break;
-            }
-            current = GetParent(current).unwrap_or_default();
-        }
-        let fill_brush = brush.unwrap_or_else(|| {
-            const COLOR_WINDOW: i32 = 5;
-            windows::Win32::Graphics::Gdi::GetSysColorBrush(
-                windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX(COLOR_WINDOW),
-            )
-        });
+        let fill_brush = resolve_background_brush(hwnd);
         let _ = FillRect(hdc, &rect, fill_brush);
     }
 }
@@ -8220,19 +8451,24 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::TreeView => (
-                    w!("LISTBOX"),
-                    WS_CHILD
-                        | WS_VISIBLE
-                        | WS_BORDER
-                        | WS_VSCROLL
-                        | WINDOW_STYLE(LBS_NOTIFY as u32),
-                    self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(0),
-                    spec.position.map(|value| value.1).unwrap_or(0),
-                    640,
-                    480,
-                ),
+                WidgetKind::TreeView => {
+                    ensure_treeview_classes();
+                    (
+                        WC_TREEVIEW,
+                        WS_CHILD
+                            | WS_VISIBLE
+                            | WS_BORDER
+                            | WS_TABSTOP
+                            | WINDOW_STYLE(
+                                TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
+                            ),
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        640,
+                        480,
+                    )
+                }
                 #[cfg(feature = "widgets-pickers")]
                 WidgetKind::FileChooserDialog => {
                     let (button_width, button_height) = spec.size.unwrap_or((220, 36));
@@ -8728,6 +8964,7 @@ impl Backend for Win32Backend {
 
             #[cfg(feature = "widgets-pickers")]
             if spec.kind == WidgetKind::DatePicker {
+                self.has_date_picker = true;
                 // DTS_SHORTDATEFORMAT uses a fixed-width day field that
                 // space-pads single digits ("3/ 6/2026"). Apply the user's
                 // locale short-date pattern so the display is "3/6/2026"
@@ -8864,9 +9101,16 @@ impl Backend for Win32Backend {
 
             #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::TreeView {
-                let rows = tree_rows(spec);
-                set_data_list_items(hwnd, &rows);
-                self.data_list_items.insert(spec.id, rows);
+                let _ = SendMessageW(
+                    hwnd,
+                    TVM_SETEXTENDEDSTYLE,
+                    Some(WPARAM(TVS_EX_DOUBLEBUFFER as usize)),
+                    Some(LPARAM(TVS_EX_DOUBLEBUFFER as isize)),
+                );
+                let items = initial_tree_items(spec);
+                let handles = apply_tree_view_items(hwnd, &items);
+                self.tree_view_items.insert(spec.id, items);
+                self.tree_view_handles.insert(spec.id, handles);
             }
 
             // An active theme (CAP-004b) styles the widget as it is created;
@@ -10503,6 +10747,34 @@ impl Backend for Win32Backend {
             return Ok(());
         }
 
+        #[cfg(feature = "widgets-data")]
+        if widget.kind == WidgetKind::TreeView {
+            let hwnd = widget.hwnd;
+            let target = indices.first().and_then(|&index| {
+                self.tree_view_handles
+                    .get(&widget_id)
+                    .and_then(|handles| handles.get(index))
+                    .copied()
+            });
+            // SAFETY: The target TreeView HWND is live on the UI thread; TVM_SELECTITEM runs while echo is suppressed.
+            unsafe {
+                mark_tree_view_silent(hwnd, || {
+                    let _ = SendMessageW(
+                        hwnd,
+                        TVM_SELECTITEM,
+                        Some(WPARAM(TVGN_CARET as usize)),
+                        Some(LPARAM(target.map_or(0, |handle| handle.0))),
+                    );
+                });
+            }
+            let child_id = target
+                .and_then(|_| indices.first().map(|&i| (i + 1) as i32))
+                .unwrap_or(0);
+            notify_win_event(EVENT_OBJECT_SELECTION, hwnd, OBJID_CLIENT.0, child_id);
+            uia_notify_selection_changed(hwnd);
+            return Ok(());
+        }
+
         // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
         unsafe {
             const LBS_MULTIPLESEL: u32 = 0x0008;
@@ -11237,7 +11509,7 @@ impl Backend for Win32Backend {
                     }
                 }
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                WidgetKind::DataList | WidgetKind::ListView => {
                     const LB_SETSEL: u32 = 0x0185;
                     const LB_SETCURSEL: u32 = 0x0186;
                     let hwnd = widget.hwnd;
@@ -11254,6 +11526,22 @@ impl Backend for Win32Backend {
                             Some(LPARAM(0)),
                         );
                         SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    }
+                }
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::TreeView => {
+                    let hwnd = widget.hwnd;
+
+                    // SAFETY: The target TreeView HWND is live on the UI thread; TVM_SELECTITEM clears caret selection while echo is suppressed.
+                    unsafe {
+                        mark_tree_view_silent(hwnd, || {
+                            let _ = SendMessageW(
+                                hwnd,
+                                TVM_SELECTITEM,
+                                Some(WPARAM(TVGN_CARET as usize)),
+                                Some(LPARAM(0)),
+                            );
+                        });
                     }
                 }
                 #[cfg(feature = "widgets-data")]
@@ -11933,15 +12221,21 @@ impl Backend for Win32Backend {
                 return Err(GuiError::WidgetNotFound(widget_id.0));
             };
             widget.ensure_property(WidgetProperty::TreeItems)?;
+            reject_embedded_nul_tree_items(items)?;
 
-            let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
-            let previous = self.data_list_items.get(&widget_id).cloned();
-
-            // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
-            unsafe {
-                patch_data_list_items(widget.hwnd, previous.as_deref(), &rows);
+            if self
+                .tree_view_items
+                .get(&widget_id)
+                .is_some_and(|existing| existing.as_slice() == items)
+            {
+                return Ok(());
             }
-            self.data_list_items.insert(widget_id, rows);
+
+            let hwnd = widget.hwnd;
+            // SAFETY: The live TreeView HWND remains owned by the backend; UTF-16 item buffers outlive synchronous insertion and echo is suppressed.
+            let handles = unsafe { apply_tree_view_items(hwnd, items) };
+            self.tree_view_items.insert(widget_id, items.to_vec());
+            self.tree_view_handles.insert(widget_id, handles);
             Ok(())
         }
         #[cfg(not(feature = "widgets-data"))]
@@ -12066,6 +12360,21 @@ impl Backend for Win32Backend {
                     Some(LPARAM(bg_cr.0 as isize)),
                 );
             }
+            #[cfg(feature = "widgets-data")]
+            if kind == WidgetKind::TreeView {
+                let bg_cr = colorref(color);
+                let _ = SendMessageW(
+                    hwnd,
+                    TVM_SETBKCOLOR,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(bg_cr.0 as isize)),
+                );
+                let _ = InvalidateRect(Some(hwnd), None, true);
+            }
+            #[cfg(feature = "widgets-media")]
+            if kind == WidgetKind::Image {
+                let _ = InvalidateRect(Some(hwnd), None, true);
+            }
             if kind == WidgetKind::Button {
                 // Themed push buttons ignore `WM_CTLCOLORBTN`; flip them to
                 // owner-draw so the face paints the attached brush (B-360).
@@ -12184,6 +12493,33 @@ impl Backend for Win32Backend {
             detach_background_brush(hwnd);
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
+            #[cfg(feature = "widgets-data")]
+            if kind == WidgetKind::TreeView {
+                const CLR_DEFAULT: isize = -1;
+                let _ = SendMessageW(
+                    hwnd,
+                    TVM_SETBKCOLOR,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(CLR_DEFAULT)),
+                );
+                let _ = SendMessageW(
+                    hwnd,
+                    TVM_SETTEXTCOLOR,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(CLR_DEFAULT)),
+                );
+                let _ = SendMessageW(
+                    hwnd,
+                    TVM_SETLINECOLOR,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(CLR_DEFAULT)),
+                );
+                let _ = InvalidateRect(Some(hwnd), None, true);
+            }
+            #[cfg(feature = "widgets-media")]
+            if kind == WidgetKind::Image {
+                let _ = InvalidateRect(Some(hwnd), None, true);
+            }
         }
 
         // Fall back to the active theme (or to the system message font) so
@@ -12532,7 +12868,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
         self.container_directions.insert(widget_id, direction);
-        self.reflow_from(widget_id)?;
+        self.reflow_container_contents(widget_id)?;
 
         Ok(())
     }
@@ -12544,7 +12880,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerWrap)?;
 
         self.container_wraps.insert(widget_id, wrap);
-        self.reflow_from(widget_id)?;
+        self.reflow_container_contents(widget_id)?;
 
         Ok(())
     }
@@ -12634,7 +12970,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerGap)?;
 
         self.container_gaps.insert(widget_id, gap.max(0));
-        self.reflow_from(widget_id)?;
+        self.reflow_container_contents(widget_id)?;
 
         Ok(())
     }
@@ -12646,7 +12982,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerPadding)?;
 
         self.container_paddings.insert(widget_id, padding.max(0));
-        self.reflow_from(widget_id)?;
+        self.reflow_container_contents(widget_id)?;
 
         Ok(())
     }
@@ -12763,7 +13099,7 @@ impl Backend for Win32Backend {
         }
         self.child_order.entry(parent).or_default().push(child);
         self.laid_out_containers.remove(&parent);
-        self.reflow_from(parent)?;
+        self.reflow_container_contents(parent)?;
 
         if parent_is_tabs {
             self.register_tab_page(parent, child)?;
@@ -12937,12 +13273,12 @@ impl Backend for Win32Backend {
     }
 
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let hwnd = match self.widgets.get(&widget_id) {
-            Some(w) => w.hwnd,
+        let (hwnd, kind) = match self.widgets.get(&widget_id) {
+            Some(w) => (w.hwnd, w.kind),
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
 
-        // SAFETY: The top-level HWND is live and its HICON remains owned by backend state until replacement or window teardown.
+        // SAFETY: The target HWND is live on the UI thread; ShowWindow(SW_SHOW) displays it.
         unsafe {
             let _ = ShowWindow(hwnd, SW_SHOW);
         }
@@ -12954,7 +13290,7 @@ impl Backend for Win32Backend {
         // applying it only at create time still space-pads single-digit days
         // on the first paint (X6).
         #[cfg(feature = "widgets-pickers")]
-        {
+        if self.has_date_picker && (kind == WidgetKind::Window || Self::is_layout_container(kind)) {
             let pickers: Vec<HWND> = self
                 .widgets
                 .iter()
@@ -12964,12 +13300,18 @@ impl Backend for Win32Backend {
             for hwnd in pickers {
                 apply_locale_short_date_format(hwnd);
             }
+        } else if self.has_date_picker && kind == WidgetKind::DatePicker {
+            apply_locale_short_date_format(hwnd);
         }
 
         // A progress bar created from its "80%" text read back 0 once its
         // window was shown on the hosted runner (gui_widget_progress_bar
         // showed an empty bar); restore every bar's recorded position.
         #[cfg(feature = "widgets-range")]
+        if !self.widget_values.is_empty()
+            && (kind == WidgetKind::Window
+                || Self::is_layout_container(kind)
+                || kind == WidgetKind::ProgressBar)
         {
             let bars: Vec<(HWND, i32)> = self
                 .widgets
@@ -13024,36 +13366,101 @@ impl Backend for Win32Backend {
         // Flush a synchronous paint of the laid-out window and all child controls
         // now that `ShowWindow`, reflow, and initial control state updates are
         // complete. With `WS_CLIPCHILDREN`, parent containers do not erase
-        // over their children during this pass.
-        // SAFETY: `hwnd` is a live HWND owned by this backend on the UI thread.
-        unsafe {
-            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
-                Some(hwnd),
-                None,
-                None,
-                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
-                    | windows::Win32::Graphics::Gdi::RDW_ERASE
-                    | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN
-                    | windows::Win32::Graphics::Gdi::RDW_UPDATENOW
-                    | windows::Win32::Graphics::Gdi::RDW_FRAME,
-            );
+        // over their children during this pass. Child shows queue normal
+        // asynchronous painting so bulk row toggles stay responsive (B-1742).
+        if kind == WidgetKind::Window {
+            // SAFETY: `hwnd` is a live HWND owned by this backend on the UI thread.
+            unsafe {
+                let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                    Some(hwnd),
+                    None,
+                    None,
+                    windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                        | windows::Win32::Graphics::Gdi::RDW_ERASE
+                        | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN
+                        | windows::Win32::Graphics::Gdi::RDW_UPDATENOW
+                        | windows::Win32::Graphics::Gdi::RDW_FRAME,
+                );
+            }
         }
 
         Ok(())
     }
 
     fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let hwnd = match self.widgets.get(&widget_id) {
-            Some(w) => w.hwnd,
+        let (hwnd, kind) = match self.widgets.get(&widget_id) {
+            Some(w) => (w.hwnd, w.kind),
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
         if self.hidden_widgets.contains(&widget_id) {
             return Ok(());
         }
 
-        // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_HIDE);
+        if kind == WidgetKind::Window {
+            // SAFETY: The top-level HWND is live on the UI thread; ShowWindow(SW_HIDE) hides the window.
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+        } else {
+            let parent_hwnd = self
+                .widget_parents
+                .get(&widget_id)
+                .and_then(|pid| self.widgets.get(pid))
+                .map(|w| w.hwnd);
+            // SAFETY: `hwnd` and `parent_hwnd` are live HWNDs on the UI thread; hiding via `SetWindowPos` avoids synchronous per-row DWM/redraw churn and only invalidates visible parent overlaps (B-1742).
+            unsafe {
+                let invalidate_rect = parent_hwnd.and_then(|parent| {
+                    if !IsWindowVisible(parent).as_bool() {
+                        return None;
+                    }
+                    let mut child_rect = RECT::default();
+                    let mut client_rect = RECT::default();
+                    if GetWindowRect(hwnd, &mut child_rect).is_err()
+                        || GetClientRect(parent, &mut client_rect).is_err()
+                    {
+                        return None;
+                    }
+                    let mut top_left = POINT {
+                        x: child_rect.left,
+                        y: child_rect.top,
+                    };
+                    let mut bottom_right = POINT {
+                        x: child_rect.right,
+                        y: child_rect.bottom,
+                    };
+                    let _ = ScreenToClient(parent, &mut top_left);
+                    let _ = ScreenToClient(parent, &mut bottom_right);
+                    let local = RECT {
+                        left: top_left.x,
+                        top: top_left.y,
+                        right: bottom_right.x,
+                        bottom: bottom_right.y,
+                    };
+                    (local.right > client_rect.left
+                        && local.left < client_rect.right
+                        && local.bottom > client_rect.top
+                        && local.top < client_rect.bottom)
+                        .then_some((parent, local))
+                });
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_HIDEWINDOW
+                        | SWP_NOREDRAW
+                        | SWP_NOSENDCHANGING
+                        | SWP_NOZORDER
+                        | SWP_NOACTIVATE
+                        | SWP_NOMOVE
+                        | SWP_NOSIZE,
+                );
+                if let Some((parent, local)) = invalidate_rect {
+                    let _ = InvalidateRect(Some(parent), Some(&local), true);
+                }
+            }
         }
         self.hidden_widgets.insert(widget_id);
         // Reflow so the freed slot is reclaimed (GALLERY-014, B-364).
@@ -13090,7 +13497,7 @@ impl Backend for Win32Backend {
 
         // Keep overlay children aligned with the reflowed layout, mirroring
         // the `show` path.
-        if !self.tab_pages.is_empty() {
+        if !can_skip_reflow && !self.tab_pages.is_empty() {
             let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
             for tabs_id in tab_ids {
                 let _ = self.layout_tab_pages(tabs_id);
@@ -13119,6 +13526,11 @@ impl Backend for Win32Backend {
         self.ime_preedits.remove(&widget_id);
         self.pending_high_surrogates.remove(&widget_id);
         self.label_states.remove(&widget_id);
+        #[cfg(feature = "widgets-data")]
+        {
+            self.tree_view_items.remove(&widget_id);
+            self.tree_view_handles.remove(&widget_id);
+        }
         self.rich_text_runs.remove(&widget_id);
         self.rich_text_images.remove(&widget_id);
         self.calendar_visible_months.remove(&widget_id);
@@ -13784,9 +14196,12 @@ impl Backend for Win32Backend {
             }
             AccessibleNotification::TextChanged => {
                 notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
-                // SAFETY: hwnd is a live window handle on the UI thread for reading current text.
-                let text = unsafe { window_text(hwnd) };
-                uia_notify_text_changed(hwnd, &text);
+                // SAFETY: UiaClientsAreListening and window_text read live UI-thread state without leaking handles.
+                if unsafe { UiaClientsAreListening().as_bool() } {
+                    // SAFETY: hwnd is a live window handle on the UI thread for reading current text.
+                    let text = unsafe { window_text(hwnd) };
+                    uia_notify_text_changed(hwnd, &text);
+                }
             }
             AccessibleNotification::FocusChanged => {
                 notify_win_event(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT.0, 0);
@@ -13805,6 +14220,11 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         reject_embedded_nul(text)?;
+        if self.tooltip_controls.contains_key(&widget_id)
+            && self.tooltips.get(&widget_id).map(String::as_str) == Some(text)
+        {
+            return Ok(());
+        }
         let hwnd = widget.hwnd;
         let wide = to_wide(text);
 
@@ -15153,7 +15573,7 @@ fn image_fit_geometry(
 unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
     // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
     unsafe {
-        let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
+        let _ = FillRect(hdc, rect, resolve_background_brush(item_hwnd));
 
         let prop = GetPropW(item_hwnd, w!("NATIVE_GUI_IMAGE_ASSET"));
         if prop.0.is_null() {
@@ -15364,19 +15784,242 @@ unsafe fn create_spin_buddy(
 }
 
 #[cfg(feature = "widgets-data")]
-fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
-    if !spec.tree_items.is_empty() {
-        let mut rows = Vec::new();
-        for item in &spec.tree_items {
-            rows.extend(item.indented_rows());
+fn ensure_treeview_classes() {
+    static INIT: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    INIT.get_or_init(|| {
+        let _ = comctl::init_common_controls_ex(ICC_TREEVIEW_CLASSES.0);
+    });
+}
+
+/// Parses an indented multiline fallback string (`"Root\n  Child A\n  Child B"`)
+/// into hierarchical `TreeItem`s when `WidgetSpec::tree_items` is empty.
+#[cfg(feature = "widgets-data")]
+fn tree_items_from_text(text: &str) -> Vec<native_gui_core::TreeItem> {
+    fn attach(
+        roots: &mut Vec<native_gui_core::TreeItem>,
+        path: &[usize],
+        item: native_gui_core::TreeItem,
+    ) -> usize {
+        let mut level = roots;
+        for &index in path {
+            level = &mut level[index].children;
         }
-        return rows;
+        level.push(item);
+        level.len() - 1
     }
 
+    let mut roots: Vec<native_gui_core::TreeItem> = Vec::new();
+    let mut stack: Vec<(usize, usize)> = Vec::new();
+    for line in text.lines() {
+        let label = line.trim();
+        if label.is_empty() {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        while stack.last().is_some_and(|&(open, _)| open >= indent) {
+            stack.pop();
+        }
+        let path: Vec<usize> = stack.iter().map(|&(_, index)| index).collect();
+        let index = attach(&mut roots, &path, native_gui_core::TreeItem::new(label));
+        stack.push((indent, index));
+    }
+    roots
+}
+
+#[cfg(feature = "widgets-data")]
+fn initial_tree_items(spec: &WidgetSpec) -> Vec<native_gui_core::TreeItem> {
+    if !spec.tree_items.is_empty() {
+        return spec.tree_items.clone();
+    }
     spec.text
-        .iter()
-        .flat_map(|text| text.lines().map(ToOwned::to_owned))
-        .collect()
+        .as_deref()
+        .map(tree_items_from_text)
+        .unwrap_or_default()
+}
+
+#[cfg(feature = "widgets-data")]
+fn reject_embedded_nul_tree_items(items: &[native_gui_core::TreeItem]) -> GuiResult<()> {
+    for item in items {
+        reject_embedded_nul(&item.label)?;
+        reject_embedded_nul_tree_items(&item.children)?;
+    }
+    Ok(())
+}
+
+/// Runs `apply` on a `SysTreeView32` with selection/expand notifications
+/// suppressed so programmatic updates never echo back as user events.
+#[cfg(feature = "widgets-data")]
+unsafe fn mark_tree_view_silent<R>(hwnd: HWND, apply: impl FnOnce() -> R) -> R {
+    // SAFETY: `hwnd` is a live SysTreeView32 HWND on the UI thread; the suppression property is scoped to this synchronous closure.
+    unsafe {
+        let _ = SetPropW(hwnd, w!("NATIVE_GUI_TREEVIEW_SILENT"), Some(HANDLE(hwnd.0)));
+        let result = apply();
+        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_TREEVIEW_SILENT"));
+        result
+    }
+}
+
+/// Rebuilds a `SysTreeView32`'s item hierarchy from `items`, storing each node's
+/// 0-based preorder index in `lParam`, expanding branch nodes, and returning
+/// the flat preorder `HTREEITEM` handle table.
+#[cfg(feature = "widgets-data")]
+unsafe fn apply_tree_view_items(hwnd: HWND, items: &[native_gui_core::TreeItem]) -> Vec<HTREEITEM> {
+    unsafe fn insert_branch(
+        hwnd: HWND,
+        parent: HTREEITEM,
+        items: &[native_gui_core::TreeItem],
+        handles: &mut Vec<HTREEITEM>,
+    ) {
+        // SAFETY: `hwnd` is a live SysTreeView32 HWND; wide text buffers remain alive through each synchronous TVM_INSERTITEMW.
+        unsafe {
+            for item in items {
+                let index = handles.len();
+                let sanitized = item.label.replace('\0', "");
+                let label_w = to_wide(&sanitized);
+                let mut insert = TVINSERTSTRUCTW {
+                    hParent: parent,
+                    hInsertAfter: TVI_LAST,
+                    Anonymous: TVINSERTSTRUCTW_0 {
+                        item: TVITEMW {
+                            mask: TVIF_TEXT | TVIF_PARAM,
+                            pszText: PWSTR(label_w.as_ptr() as *mut u16),
+                            cchTextMax: label_w.len() as i32,
+                            lParam: LPARAM(index as isize),
+                            ..Default::default()
+                        },
+                    },
+                };
+                let handle = HTREEITEM(
+                    SendMessageW(
+                        hwnd,
+                        TVM_INSERTITEMW,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut insert as *mut TVINSERTSTRUCTW as isize)),
+                    )
+                    .0,
+                );
+                handles.push(handle);
+                if handle.0 != 0 && !item.children.is_empty() {
+                    insert_branch(hwnd, handle, &item.children, handles);
+                    let _ = SendMessageW(
+                        hwnd,
+                        TVM_EXPAND,
+                        Some(WPARAM(TVE_EXPAND.0 as usize)),
+                        Some(LPARAM(handle.0)),
+                    );
+                }
+            }
+        }
+    }
+
+    // SAFETY: `hwnd` is a live SysTreeView32 HWND on the UI thread; TVM_DELETEITEM(TVI_ROOT) clears existing nodes before inserting fresh handles.
+    unsafe {
+        mark_tree_view_silent(hwnd, || {
+            let _ = SendMessageW(
+                hwnd,
+                TVM_DELETEITEM,
+                Some(WPARAM(0)),
+                Some(LPARAM(TVI_ROOT.0)),
+            );
+            let mut handles = Vec::new();
+            insert_branch(hwnd, TVI_ROOT, items, &mut handles);
+            let _ = InvalidateRect(Some(hwnd), None, true);
+            handles
+        })
+    }
+}
+
+/// True when `hwnd` is a native `SysTreeView32` control.
+#[cfg(feature = "widgets-data")]
+unsafe fn is_tree_view_control(hwnd: HWND) -> bool {
+    // SAFETY: `hwnd` is live; GetClassNameW writes into an initialized stack buffer bounded by its returned length.
+    unsafe {
+        let mut buffer = [0u16; 32];
+        let length = GetClassNameW(hwnd, &mut buffer);
+        length > 0
+            && String::from_utf16_lossy(&buffer[..length as usize])
+                .eq_ignore_ascii_case("SysTreeView32")
+    }
+}
+
+/// Reads a `SysTreeView32` item's label and stored 0-based preorder index.
+#[cfg(feature = "widgets-data")]
+unsafe fn tree_view_item_info(hwnd: HWND, hitem: HTREEITEM) -> Option<(String, usize)> {
+    if hitem.0 == 0 {
+        return None;
+    }
+    // SAFETY: `hwnd` and `hitem` belong to the live SysTreeView32 on the UI thread; `buffer` lives through TVM_GETITEMW.
+    unsafe {
+        let mut buffer = [0u16; 512];
+        let mut query = TVITEMW {
+            mask: TVIF_HANDLE | TVIF_TEXT | TVIF_PARAM,
+            hItem: hitem,
+            pszText: PWSTR(buffer.as_mut_ptr()),
+            cchTextMax: buffer.len() as i32,
+            ..Default::default()
+        };
+        let ok = SendMessageW(
+            hwnd,
+            TVM_GETITEMW,
+            Some(WPARAM(0)),
+            Some(LPARAM(&mut query as *mut TVITEMW as isize)),
+        )
+        .0 != 0;
+        if !ok {
+            return None;
+        }
+        let end = buffer
+            .iter()
+            .position(|unit| *unit == 0)
+            .unwrap_or(buffer.len());
+        let label = String::from_utf16_lossy(&buffer[..end]);
+        let index = usize::try_from(query.lParam.0).ok()?;
+        Some((label, index))
+    }
+}
+
+/// Current selected `(label, preorder_index)` of a `SysTreeView32`.
+#[cfg(feature = "widgets-data")]
+unsafe fn tree_view_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
+    // SAFETY: `hwnd` is a live SysTreeView32 on the UI thread.
+    unsafe {
+        let hitem = HTREEITEM(
+            SendMessageW(
+                hwnd,
+                TVM_GETNEXTITEM,
+                Some(WPARAM(TVGN_CARET as usize)),
+                Some(LPARAM(0)),
+            )
+            .0,
+        );
+        match tree_view_item_info(hwnd, hitem) {
+            Some((label, index)) => (Some(label), Some(index)),
+            None => (None, None),
+        }
+    }
+}
+
+/// Hit-tests client `(x, y)` inside a `SysTreeView32`, returning the row's
+/// stored 0-based preorder index when a node covers that vertical band.
+#[cfg(feature = "widgets-data")]
+unsafe fn tree_view_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
+    // SAFETY: `hwnd` is a live SysTreeView32 on the UI thread; `hit` remains live during TVM_HITTEST.
+    unsafe {
+        let mut hit = TVHITTESTINFO {
+            pt: POINT { x, y },
+            ..Default::default()
+        };
+        let hitem = HTREEITEM(
+            SendMessageW(
+                hwnd,
+                TVM_HITTEST,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut hit as *mut TVHITTESTINFO as isize)),
+            )
+            .0,
+        );
+        tree_view_item_info(hwnd, hitem).map(|(_, index)| index)
+    }
 }
 
 unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
@@ -17112,7 +17755,7 @@ impl Win32Backend {
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                WidgetKind::DataList | WidgetKind::ListView => {
                     const LVM_SETBKCOLOR: u32 = 0x1001;
                     const LVM_SETTEXTCOLOR: u32 = 0x1024;
                     const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
@@ -17162,6 +17805,37 @@ impl Win32Backend {
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.surface)?;
                     }
+                    attach_foreground_color(hwnd, theme.colors.text);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::TreeView => {
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_control_window_theme(hwnd, is_dark);
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        let surface = colorref(theme.colors.surface);
+                        let _ = SendMessageW(
+                            hwnd,
+                            TVM_SETBKCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(surface.0 as isize)),
+                        );
+                        attach_background_brush(hwnd, theme.colors.surface)?;
+                    }
+                    let text = colorref(theme.colors.text);
+                    let border = colorref(theme.colors.border);
+                    let _ = SendMessageW(
+                        hwnd,
+                        TVM_SETTEXTCOLOR,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(text.0 as isize)),
+                    );
+                    let _ = SendMessageW(
+                        hwnd,
+                        TVM_SETLINECOLOR,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(border.0 as isize)),
+                    );
                     attach_foreground_color(hwnd, theme.colors.text);
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
@@ -17221,6 +17895,16 @@ impl Win32Backend {
                     // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
                     unsafe {
                         attach_background_brush(hwnd, color)?;
+                        #[cfg(feature = "widgets-data")]
+                        if kind == WidgetKind::TreeView {
+                            let bg_cr = colorref(color);
+                            let _ = SendMessageW(
+                                hwnd,
+                                TVM_SETBKCOLOR,
+                                Some(WPARAM(0)),
+                                Some(LPARAM(bg_cr.0 as isize)),
+                            );
+                        }
                         // A themed override on a push button needs the same
                         // owner-draw flip `set_background_color` performs
                         // (B-360).
@@ -17784,6 +18468,60 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
+                    }
+                }
+                return None;
+            }
+
             #[cfg(feature = "widgets-pickers")]
             if msg.message == WM_BRIDGED_CALENDAR_SELECT {
                 let calendar_hwnd = HWND(msg.wParam.0 as *mut _);
@@ -17823,6 +18561,60 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
+                    }
+                }
+                return None;
+            }
+
             #[cfg(feature = "widgets-pickers")]
             if msg.message == WM_BRIDGED_CALENDAR_MONTH_CHANGE {
                 let calendar_hwnd = HWND(msg.wParam.0 as *mut _);
@@ -17842,6 +18634,60 @@ impl Win32Backend {
                                 month,
                             });
                         }
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
                     }
                 }
                 return None;
@@ -17903,6 +18749,60 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
+                    }
+                }
+                return None;
+            }
+
             #[cfg(feature = "widgets-containers")]
             if msg.message == WM_BRIDGED_TAB_SELECT {
                 // `SysTabControl32` selection changes are bridged from
@@ -17935,6 +18835,60 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
+                    }
+                }
+                return None;
+            }
+
             if msg.message == WM_BRIDGED_HSCROLL {
                 // Trackbar scrolls are bridged from `window_proc`; lParam keeps
                 // the trackbar handle so the slider widget can be resolved.
@@ -17961,6 +18915,60 @@ impl Win32Backend {
                             uia_notify_value_changed(source_hwnd, None, value);
                             return Some(UiEvent::ValueChanged { widget_id, value });
                         }
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
                     }
                 }
                 return None;
@@ -18284,6 +19292,60 @@ impl Win32Backend {
                 return None;
             }
 
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
+                    }
+                }
+                return None;
+            }
+
             if msg.message == WM_BRIDGED_DROP {
                 // WM_LBUTTONUP bridge: if a row drag is in progress and the
                 // release happened over a drop target, hit-test the row and emit.
@@ -18302,6 +19364,60 @@ impl Win32Backend {
                                 source_indices,
                             });
                         }
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_SELECT {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let hitem = HTREEITEM(msg.lParam.0);
+                        let (selected, index) = match tree_view_item_info(tree_hwnd, hitem) {
+                            Some((label, idx)) => (Some(label), Some(idx)),
+                            None => (None, None),
+                        };
+                        let child_id = index.map(|idx| (idx + 1) as i32).unwrap_or(0);
+                        notify_win_event(
+                            EVENT_OBJECT_SELECTION,
+                            tree_hwnd,
+                            OBJID_CLIENT.0,
+                            child_id,
+                        );
+                        uia_notify_selection_changed(tree_hwnd);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_TOGGLE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        return Some(UiEvent::Toggled {
+                            widget_id,
+                            checked: msg.lParam.0 != 0,
+                        });
+                    }
+                }
+                return None;
+            }
+
+            #[cfg(feature = "widgets-data")]
+            if msg.message == WM_BRIDGED_TREE_ACTIVATE {
+                let tree_hwnd = HWND(msg.wParam.0 as *mut _);
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(tree_hwnd) {
+                    if native.kind == WidgetKind::TreeView {
+                        let (_, index) = tree_view_selection(tree_hwnd);
+                        return Some(UiEvent::Activated { widget_id, index });
                     }
                 }
                 return None;
@@ -18697,9 +19813,7 @@ impl Win32Backend {
                     index: None,
                 }),
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-                    if notification_code == LBN_DBLCLK =>
-                {
+                WidgetKind::DataList | WidgetKind::ListView if notification_code == LBN_DBLCLK => {
                     // Double-click always activates the row. A row drag arms from
                     // press plus pointer movement in `control_subclass_proc`, so
                     // the two gestures no longer compete (FS-311/B-485).
@@ -18730,7 +19844,7 @@ impl Win32Backend {
                     }
                 }
                 #[cfg(feature = "widgets-data")]
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+                WidgetKind::DataList | WidgetKind::ListView
                     if notification_code == LBN_SELCHANGE =>
                 {
                     notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, 0);
@@ -18826,6 +19940,45 @@ impl Win32Backend {
         }
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe { capture_hwnd_rgba(widget.hwnd, frame_inclusive) }
+    }
+
+    /// Returns a widget's `(left, top, right, bottom)` bounds in its root window's
+    /// client coordinates, for runtime layout regression verification.
+    #[doc(hidden)]
+    pub fn widget_bounds_in_window(&self, widget_id: WidgetId) -> GuiResult<(i32, i32, i32, i32)> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        // SAFETY: `widget.hwnd` is live on the UI thread; `GetAncestor`, `GetWindowRect`, and `ScreenToClient` read into initialized stack structs.
+        unsafe {
+            let root = windows::Win32::UI::WindowsAndMessaging::GetAncestor(
+                widget.hwnd,
+                windows::Win32::UI::WindowsAndMessaging::GA_ROOT,
+            );
+            let target_root = if root.0.is_null() { widget.hwnd } else { root };
+            let mut rect = RECT::default();
+            GetWindowRect(widget.hwnd, &mut rect).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let mut tl = POINT {
+                x: rect.left,
+                y: rect.top,
+            };
+            let mut br = POINT {
+                x: rect.right,
+                y: rect.bottom,
+            };
+            let _ = ScreenToClient(target_root, &mut tl);
+            let _ = ScreenToClient(target_root, &mut br);
+            Ok((tl.x, tl.y, br.x, br.y))
+        }
+    }
+
+    /// Returns a widget's `(width, height)` client area in device pixels.
+    #[doc(hidden)]
+    pub fn window_client_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        self.client_size(widget.hwnd)
     }
 }
 
@@ -19023,6 +20176,10 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
         const LB_GETSELCOUNT: u32 = 0x0190;
         const LB_GETSELITEMS: u32 = 0x0191;
 
+        #[cfg(feature = "widgets-data")]
+        if is_tree_view_control(hwnd) {
+            return tree_view_selection(hwnd).1.into_iter().collect();
+        }
         if is_list_view_control(hwnd) {
             // B-562: the columned ListView reports selection through item state.
             return list_view_selected_indices(hwnd);
@@ -19044,12 +20201,17 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
     }
 }
 
-/// Returns the number of items in a list box or report-mode list view.
+/// Returns the number of items in a list box, report-mode list view, or tree view.
 unsafe fn list_box_item_count(hwnd: HWND) -> usize {
     // SAFETY: The supplied HWND is a live control on the UI thread; synchronous message parameters obey the control ABI.
     unsafe {
         const LB_GETCOUNT: u32 = 0x018B;
 
+        #[cfg(feature = "widgets-data")]
+        if is_tree_view_control(hwnd) {
+            let count = SendMessageW(hwnd, TVM_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            return if count > 0 { count as usize } else { 0 };
+        }
         if is_list_view_control(hwnd) {
             let count = SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
             if count > 0 {
@@ -19079,6 +20241,10 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
         const LB_GETCOUNT: u32 = 0x018B;
         const LB_GETITEMRECT: u32 = 0x0198;
 
+        #[cfg(feature = "widgets-data")]
+        if is_tree_view_control(hwnd) {
+            return tree_view_item_from_point(hwnd, x, y);
+        }
         if is_list_view_control(hwnd) {
             // B-562: the columned ListView hit-tests through `LVM_HITTEST`.
             return list_view_item_from_point(hwnd, x, y);
@@ -19134,6 +20300,10 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
         const LB_GETTEXTLEN: u32 = 0x018A;
         const LB_GETTEXT: u32 = 0x0189;
 
+        #[cfg(feature = "widgets-data")]
+        if is_tree_view_control(hwnd) {
+            return tree_view_selection(hwnd);
+        }
         if is_list_view_control(hwnd) {
             // B-562: the columned ListView reports selection through item state.
             return list_view_selection(hwnd);
@@ -22121,6 +23291,105 @@ mod tests {
             assert!(
                 natural_width >= px(320),
                 "a minimum below the natural size must not shrink it: got {natural_width}"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// B-1743 regression: anchored `DataList` and `Checkbox` controls without
+    /// explicit `set_size` (sized only by `set_min_size` / defaults) must not
+    /// overflow their parent bounds or overlap adjacent anchored siblings.
+    #[test]
+    #[cfg(all(
+        feature = "widgets-data",
+        feature = "widgets-choice",
+        feature = "widgets-containers"
+    ))]
+    fn anchored_data_lists_and_checkboxes_with_min_size_do_not_overlap_siblings() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiAnchoredBoundsB1743").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Anchored B-1743"))
+            .expect("window");
+        ui.set_size(window, 900, 620).expect("window size");
+
+        let categories = ui.create(WidgetKind::DataList, None).expect("categories");
+        ui.attach(window, categories).expect("attach categories");
+        ui.set_position(categories, 20, 60).expect("pos categories");
+        ui.set_min_size(categories, 200, 140)
+            .expect("min categories");
+
+        let entries = ui.create(WidgetKind::DataList, None).expect("entries");
+        ui.attach(window, entries).expect("attach entries");
+        ui.set_position(entries, 240, 60).expect("pos entries");
+        ui.set_min_size(entries, 400, 140).expect("min entries");
+
+        let preview = ui
+            .create(WidgetKind::GroupBox, Some("Preview"))
+            .expect("preview");
+        ui.attach(window, preview).expect("attach preview");
+        ui.set_position(preview, 20, 220).expect("pos preview");
+        ui.set_min_size(preview, 860, 200).expect("min preview");
+
+        let enabled = ui
+            .create(WidgetKind::Checkbox, Some("Enabled"))
+            .expect("enabled");
+        ui.attach(window, enabled).expect("attach enabled");
+        ui.set_position(enabled, 660, 430).expect("pos enabled");
+
+        let hidden = ui
+            .create(WidgetKind::Checkbox, Some("Hidden"))
+            .expect("hidden");
+        ui.attach(window, hidden).expect("attach hidden");
+        ui.set_position(hidden, 750, 430).expect("pos hidden");
+
+        ui.show(window).expect("show");
+
+        let bounds = |id: WidgetId| {
+            ui.backend()
+                .widget_bounds_in_window(id)
+                .expect("widget bounds")
+        };
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let (client_w, client_h) = ui.backend().client_size(window_hwnd).expect("client size");
+        let scale = hwnd_layout_scale(window_hwnd);
+        let px = |v: i32| logical_to_device(v, scale);
+
+        let cat_r = bounds(categories);
+        let ent_r = bounds(entries);
+        let prev_r = bounds(preview);
+        let en_r = bounds(enabled);
+        let hid_r = bounds(hidden);
+
+        assert!(
+            cat_r.2 - cat_r.0 >= px(200),
+            "categories must honor its 200px min_size: {cat_r:?}"
+        );
+        assert!(
+            cat_r.2 <= ent_r.0,
+            "categories {cat_r:?} must not overlap entries {ent_r:?}"
+        );
+        assert!(
+            cat_r.3 <= prev_r.1 && ent_r.3 <= prev_r.1,
+            "lists {cat_r:?} / {ent_r:?} must not overlap preview {prev_r:?}"
+        );
+        assert!(
+            en_r.2 <= hid_r.0,
+            "enabled checkbox {en_r:?} must not cover hidden checkbox {hid_r:?}"
+        );
+        for (name, r) in [
+            ("categories", cat_r),
+            ("entries", ent_r),
+            ("preview", prev_r),
+            ("enabled", en_r),
+            ("hidden", hid_r),
+        ] {
+            assert!(
+                r.0 >= 0 && r.1 >= 0 && r.2 <= client_w && r.3 <= client_h,
+                "{name} {r:?} must fit inside client {client_w}x{client_h}"
             );
         }
 
@@ -31366,6 +32635,104 @@ mod tests {
         );
     }
 
+    /// B-1744 regression: Win32 toolbars must enable `TBSTYLE_EX_DRAWDDARROWS`
+    /// via `TB_SETEXTENDEDSTYLE` so `BTNS_DROPDOWN` items draw their dropdown
+    /// chevron and reserve chevron width in native button rects.
+    #[test]
+    fn toolbar_enables_drawddarrows_extended_style_and_dropdown_button_flags() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::Controls::{TB_GETBUTTON, TB_GETITEMRECT};
+
+        let backend = Win32Backend::new("NativeGuiToolbarDropdownChevron").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Toolbar dropdown"))
+            .expect("window");
+        let toolbar = ui
+            .create_with(WidgetKind::Toolbar, |spec| {
+                spec.toolbar_items = vec![
+                    ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(1), "Layout")),
+                    ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(2), "Layout").with_dropdown()),
+                ];
+            })
+            .expect("toolbar");
+        ui.attach(window, toolbar).expect("attach");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&toolbar).expect("toolbar").hwnd;
+        // SAFETY: `hwnd` is a live test toolbar on the UI thread; messages read scalar style flags and write into locally owned `TBBUTTON` and `RECT` values.
+        unsafe {
+            let ex_style =
+                SendMessageW(hwnd, TB_GETEXTENDEDSTYLE, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            assert_ne!(
+                ex_style & TBSTYLE_EX_DRAWDDARROWS,
+                0,
+                "Win32 toolbar must enable TBSTYLE_EX_DRAWDDARROWS (got 0x{ex_style:x})"
+            );
+
+            let mut plain_btn = TBBUTTON::default();
+            let mut drop_btn = TBBUTTON::default();
+            assert_ne!(
+                SendMessageW(
+                    hwnd,
+                    TB_GETBUTTON,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut plain_btn as *mut TBBUTTON as isize)),
+                )
+                .0,
+                0
+            );
+            assert_ne!(
+                SendMessageW(
+                    hwnd,
+                    TB_GETBUTTON,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(&mut drop_btn as *mut TBBUTTON as isize)),
+                )
+                .0,
+                0
+            );
+            assert_eq!(plain_btn.fsStyle & BTNS_DROPDOWN as u8, 0);
+            assert_ne!(
+                drop_btn.fsStyle & BTNS_DROPDOWN as u8,
+                0,
+                "dropdown tool must keep BTNS_DROPDOWN"
+            );
+
+            let mut plain_rect = RECT::default();
+            let mut drop_rect = RECT::default();
+            assert_ne!(
+                SendMessageW(
+                    hwnd,
+                    TB_GETITEMRECT,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut plain_rect as *mut RECT as isize)),
+                )
+                .0,
+                0
+            );
+            assert_ne!(
+                SendMessageW(
+                    hwnd,
+                    TB_GETITEMRECT,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(&mut drop_rect as *mut RECT as isize)),
+                )
+                .0,
+                0
+            );
+            let plain_w = plain_rect.right - plain_rect.left;
+            let drop_w = drop_rect.right - drop_rect.left;
+            assert!(
+                drop_w > plain_w,
+                "dropdown button ({drop_w}px) must reserve extra chevron width over plain button ({plain_w}px)"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
     /// B-1580: every backend thread runs its controls on Common Controls v6.
     /// The window classes of a button, edit, check box, combo box, progress
     /// bar and track bar must come from a comctl32 whose `DllGetVersion`
@@ -33442,6 +34809,141 @@ mod tests {
                 "updated DataGrid must render both top and lower visible rows"
             );
         }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn tree_view_uses_sys_tree_view32_with_buttons_and_lines_b1745() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiTreeViewB1745").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("TreeView B-1745"))
+            .expect("window");
+        let tree = ui.create(WidgetKind::TreeView, None).expect("tree view");
+        ui.attach(window, tree).expect("attach");
+        ui.set_size(window, 400, 300).expect("window size");
+        ui.set_size(tree, 360, 240).expect("tree size");
+        ui.set_tree_items(
+            tree,
+            &[native_gui_core::TreeItem::new("Root")
+                .with_child(native_gui_core::TreeItem::new("Child A"))
+                .with_child(native_gui_core::TreeItem::new("Child B"))],
+        )
+        .expect("set tree items");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&tree).expect("tree widget").hwnd;
+        let mut class_buf = [0u16; 64];
+        // SAFETY: `hwnd` is a live backend-owned window handle and `class_buf` is stack-allocated for `GetClassNameW`.
+        let class_len = unsafe { GetClassNameW(hwnd, &mut class_buf) }.max(0) as usize;
+        assert_eq!(
+            String::from_utf16_lossy(&class_buf[..class_len]),
+            "SysTreeView32"
+        );
+
+        // SAFETY: `hwnd` is a live TreeView HWND on the UI thread; reading its style bits and TVM_GETCOUNT is synchronous.
+        let (style, item_count) = unsafe {
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            const TVM_GETCOUNT: u32 = 0x1105;
+            let count = SendMessageW(hwnd, TVM_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            (style, count)
+        };
+        let expected_styles = TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS;
+        assert_eq!(
+            style & expected_styles,
+            expected_styles,
+            "SysTreeView32 must keep expanders, hierarchy lines, and persistent selection"
+        );
+        assert_eq!(
+            item_count, 3,
+            "TreeView must insert root and both child nodes"
+        );
+
+        ui.set_selected_indices(tree, &[1]).expect("select Child A");
+        // SAFETY: `hwnd` is a live TreeView HWND on the UI thread; TVM_GETNEXTITEM reads the selected HTREEITEM synchronously.
+        let selected_hitem = unsafe {
+            const TVM_GETNEXTITEM: u32 = 0x110A;
+            const TVGN_CARET: usize = 0x0009;
+            SendMessageW(
+                hwnd,
+                TVM_GETNEXTITEM,
+                Some(WPARAM(TVGN_CARET)),
+                Some(LPARAM(0)),
+            )
+            .0
+        };
+        assert_eq!(
+            selected_hitem,
+            ui.backend().tree_view_handles.get(&tree).unwrap()[1].0
+        );
+        // SAFETY: `hwnd` is a live visible TreeView control captured synchronously before `ui.remove(window)`.
+        let (w, h, rgba) = unsafe { capture_hwnd_rgba(hwnd, false).expect("capture treeview") };
+        assert_eq!(rgba.len(), (w * h * 4) as usize);
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(all(feature = "widgets-media", feature = "widgets-containers"))]
+    fn image_widget_letterbox_inherits_container_background_brush_b1745() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiImageLetterboxB1745").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Image Letterbox B-1745"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let image = ui.create(WidgetKind::Image, None).expect("image");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, image).expect("attach image");
+
+        let container_bg = Color::rgb(24, 48, 96);
+        ui.set_background_color(container, container_bg)
+            .expect("container bg");
+        let image_path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../apps/native-gui-examples/examples/assets/image.png"
+        );
+        ui.set_image_source(image, image_path).expect("image asset");
+        ui.set_image_fit(image, ImageFit::Contain)
+            .expect("contain fit");
+
+        ui.set_size(window, 420, 200).expect("window size");
+        ui.set_position(container, 10, 10).expect("container pos");
+        ui.set_size(container, 400, 160).expect("container size");
+        ui.set_position(image, 0, 0).expect("image pos");
+        ui.set_size(image, 400, 120).expect("image size");
+        ui.show(window).expect("show");
+
+        let win_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let image_hwnd = ui.backend().widgets.get(&image).expect("image").hwnd;
+        // SAFETY: `win_hwnd` and `image_hwnd` are live HWNDs on the UI thread; painting and capture complete before `ui.remove(window)`.
+        let (w, h, rgba) = unsafe {
+            use windows::Win32::Graphics::Gdi::{RedrawWindow, REDRAW_WINDOW_FLAGS};
+            let _ = RedrawWindow(Some(win_hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
+            let _ = RedrawWindow(Some(image_hwnd), None, None, REDRAW_WINDOW_FLAGS(0x0585));
+            capture_hwnd_rgba(image_hwnd, false).expect("capture letterboxed image")
+        };
+
+        let sample_px = |x: u32, y: u32| -> (u8, u8, u8) {
+            let idx = ((y * w + x) * 4) as usize;
+            (rgba[idx], rgba[idx + 1], rgba[idx + 2])
+        };
+        let left_margin = sample_px(2, h / 2);
+        let right_margin = sample_px(w.saturating_sub(3), h / 2);
+        assert!(
+            left_margin.0 < 50 && left_margin.1 < 80 && left_margin.2 > 70,
+            "left letterbox margin should match dark container brush {container_bg:?}, got {left_margin:?}"
+        );
+        assert!(
+            right_margin.0 < 50 && right_margin.1 < 80 && right_margin.2 > 70,
+            "right letterbox margin should match dark container brush {container_bg:?}, got {right_margin:?}"
+        );
 
         ui.remove(window).ok();
     }

@@ -1941,6 +1941,7 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
         let search = ui.create(WidgetKind::TextInput, Some(""))?;
         ui.attach(window, search)?;
         ui.set_position(search, 20, 20)?;
+        ui.set_size(search, 860, 32)?;
         ui.set_min_size(search, 860, 28)?;
 
         let categories = ui.create(WidgetKind::DataList, None)?;
@@ -1948,53 +1949,65 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
         let mut cat_items = vec!["All".to_owned()];
         cat_items.extend(Category::ALL.iter().map(|c| c.label().to_owned()));
         let _ = ui.set_data_list_items(categories, &cat_items);
-        ui.set_position(categories, 20, 60)?;
+        ui.set_position(categories, 20, 64)?;
+        ui.set_size(categories, 200, 152)?;
         ui.set_min_size(categories, 200, 140)?;
 
         let entries = ui.create(WidgetKind::DataList, None)?;
         ui.attach(window, entries)?;
-        ui.set_position(entries, 240, 60)?;
+        ui.set_position(entries, 240, 64)?;
+        ui.set_size(entries, 640, 152)?;
         ui.set_min_size(entries, 400, 140)?;
         let _ = ui.set_data_list_items(entries, &self.lab.visible_rows());
 
-        let preview_container = ui.create(WidgetKind::Container, None)?;
+        let preview_container = ui.create(WidgetKind::GroupBox, Some("Preview"))?;
         ui.attach(window, preview_container)?;
-        ui.set_position(preview_container, 20, 220)?;
-        ui.set_min_size(preview_container, 860, 200)?;
+        ui.set_position(preview_container, 20, 228)?;
+        ui.set_size(preview_container, 860, 220)?;
+        ui.set_min_size(preview_container, 860, 180)?;
 
         let text_input = ui.create(WidgetKind::TextInput, Some(self.lab.text()))?;
         ui.attach(window, text_input)?;
-        ui.set_position(text_input, 20, 430)?;
-        ui.set_min_size(text_input, 300, 28)?;
+        ui.set_position(text_input, 20, 464)?;
+        ui.set_size(text_input, 236, 32)?;
+        ui.set_min_size(text_input, 220, 28)?;
 
         let value_slider = ui.create(WidgetKind::Slider, None)?;
         ui.attach(window, value_slider)?;
-        ui.set_position(value_slider, 340, 430)?;
-        ui.set_min_size(value_slider, 300, 28)?;
+        ui.set_position(value_slider, 272, 466)?;
+        ui.set_size(value_slider, 250, 28)?;
+        ui.set_min_size(value_slider, 220, 28)?;
 
         let enabled_toggle = ui.create(WidgetKind::Checkbox, Some("Enabled"))?;
         ui.attach(window, enabled_toggle)?;
-        ui.set_position(enabled_toggle, 660, 430)?;
+        ui.set_position(enabled_toggle, 538, 466)?;
+        ui.set_size(enabled_toggle, 96, 28)?;
+        ui.set_min_size(enabled_toggle, 88, 28)?;
         let _ = ui.set_checked(enabled_toggle, true);
 
         let hidden_toggle = ui.create(WidgetKind::Checkbox, Some("Hidden"))?;
         ui.attach(window, hidden_toggle)?;
-        ui.set_position(hidden_toggle, 750, 430)?;
+        ui.set_position(hidden_toggle, 646, 466)?;
+        ui.set_size(hidden_toggle, 92, 28)?;
+        ui.set_min_size(hidden_toggle, 84, 28)?;
 
         let reset_button = ui.create(WidgetKind::Button, Some("Reset"))?;
         ui.attach(window, reset_button)?;
-        ui.set_position(reset_button, 20, 470)?;
-        ui.set_min_size(reset_button, 100, 28)?;
+        ui.set_position(reset_button, 754, 464)?;
+        ui.set_size(reset_button, 126, 32)?;
+        ui.set_min_size(reset_button, 110, 30)?;
         let _ = ui.set_icon(reset_button, Some(IconRole::Refresh));
 
         let status = ui.create(WidgetKind::Label, Some(&self.lab.status_line()))?;
         ui.attach(window, status)?;
-        ui.set_position(status, 20, 510)?;
+        ui.set_position(status, 20, 518)?;
+        ui.set_size(status, 860, 24)?;
         ui.set_min_size(status, 860, 24)?;
 
         let log_label = ui.create(WidgetKind::Label, Some("Event log: initialized"))?;
         ui.attach(window, log_label)?;
-        ui.set_position(log_label, 20, 540)?;
+        ui.set_position(log_label, 20, 552)?;
+        ui.set_size(log_label, 860, 24)?;
         ui.set_min_size(log_label, 860, 24)?;
 
         let _ = ui.set_layout_root(window);

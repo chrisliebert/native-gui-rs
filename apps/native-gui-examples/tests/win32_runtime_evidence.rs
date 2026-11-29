@@ -16,6 +16,13 @@ mod log_viewer;
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 #[path = "../examples/common/platform_backend.rs"]
 mod platform_backend;
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+#[path = "../examples/common/showcase.rs"]
+#[allow(dead_code)]
+mod showcase;
+#[cfg(all(target_os = "windows", feature = "windows-backend"))]
+#[path = "../examples/common/showcase_forms.rs"]
+mod showcase_forms;
 
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 mod win32_evidence {
@@ -576,6 +583,103 @@ mod win32_evidence {
             split_spec.size.is_some_and(|(_, h)| h >= 480),
             "Split pane must expand without blank gutter (B-1062)"
         );
+    }
+
+    /// B-1743: `ShowcaseControlsLabApp` on Win32 must lay out `categories` and
+    /// `entries` without horizontal overlap, render `preview_container` as a
+    /// titled `GroupBox`, keep both `Enabled` and `Hidden` checkboxes visible
+    /// and non-overlapping, keep `Reset` on the inspector/action row without
+    /// colliding with `status`, and keep every control inside client bounds.
+    #[test]
+    fn test_b1743_showcase_controls_lab_win32_layout_has_no_overlap() {
+        let backend = Win32Backend::new("native_gui.test.b1743_controls_lab").expect("win32");
+        let mut ui = Ui::new(backend);
+        let mut app = super::showcase_forms::ShowcaseControlsLabApp::new();
+        let window = app.build(&mut ui).expect("build ShowcaseControlsLabApp");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 900.0, 620.0)
+            .expect("compute_layout");
+        ui.show(window).expect("re-show after compute_layout");
+
+        let ids = app.ids.expect("ControlsLabIds");
+        assert_eq!(
+            ui.widget(ids.preview_container).map(|w| w.kind),
+            Some(WidgetKind::GroupBox),
+            "preview_container must be a titled GroupBox"
+        );
+        assert_eq!(
+            ui.widget(ids.preview_container)
+                .and_then(|w| w.text.as_deref()),
+            Some("Preview"),
+            "preview_container GroupBox must carry 'Preview' title"
+        );
+
+        let b = |id| ui.backend().widget_bounds_in_window(id).expect("bounds");
+        let (client_w, client_h) = ui
+            .backend()
+            .window_client_size(window)
+            .expect("client size");
+
+        let search = b(ids.search);
+        let categories = b(ids.categories);
+        let entries = b(ids.entries);
+        let preview = b(ids.preview_container);
+        let text_input = b(ids.text_input);
+        let slider = b(ids.value_slider);
+        let enabled = b(ids.enabled_toggle);
+        let hidden = b(ids.hidden_toggle);
+        let reset = b(ids.reset_button);
+        let status = b(ids.status);
+        let log = b(ids.log_label);
+
+        assert!(
+            categories.2 <= entries.0,
+            "categories {categories:?} must not overlap entries {entries:?}"
+        );
+        assert!(
+            categories.3 <= preview.1 && entries.3 <= preview.1,
+            "lists {categories:?} / {entries:?} must not overlap preview {preview:?}"
+        );
+        assert!(
+            preview.3 <= text_input.1 && preview.3 <= slider.1,
+            "preview {preview:?} must not overlap controls row"
+        );
+        assert!(
+            text_input.2 <= slider.0
+                && slider.2 <= enabled.0
+                && enabled.2 <= hidden.0
+                && hidden.2 <= reset.0,
+            "controls row must pack left-to-right without overlap: text={text_input:?} slider={slider:?} enabled={enabled:?} hidden={hidden:?} reset={reset:?}"
+        );
+        assert!(
+            reset.3 <= status.1 && status.3 <= log.1,
+            "status {status:?} and log {log:?} must sit cleanly below reset {reset:?}"
+        );
+
+        for (name, r) in [
+            ("search", search),
+            ("categories", categories),
+            ("entries", entries),
+            ("preview", preview),
+            ("text_input", text_input),
+            ("slider", slider),
+            ("enabled", enabled),
+            ("hidden", hidden),
+            ("reset", reset),
+            ("status", status),
+            ("log", log),
+        ] {
+            assert!(
+                r.2 > r.0 && r.3 > r.1,
+                "{name} {r:?} must have positive size"
+            );
+            assert!(
+                r.0 >= 0 && r.1 >= 0 && r.2 <= client_w && r.3 <= client_h,
+                "{name} {r:?} must fit inside client bounds {client_w}x{client_h}"
+            );
+        }
+
+        ui.remove(window).ok();
     }
 }
 
