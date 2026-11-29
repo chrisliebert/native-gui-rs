@@ -55,8 +55,14 @@ fn main() {
     let mut ui = Ui::new(backend);
     let mut demo = access_core::AccessDemo::build(&mut ui).expect("build access demo");
 
+    let initial =
+        access_core::layout_for_window(access_core::WINDOW_WIDTH, access_core::WINDOW_HEIGHT);
     let _ = ui.set_size(demo.widgets.favorites, 320, 78);
-    let _ = ui.set_size(demo.widgets.readout_list, 860, 160);
+    let _ = ui.set_size(
+        demo.widgets.readout_list,
+        initial.content_width,
+        initial.readout_height,
+    );
     demo.render(&mut ui).expect("initial render");
     ui.show(demo.widgets.window).expect("show window");
 
@@ -79,12 +85,18 @@ fn main() {
         match event {
             UiEvent::WindowClosed { .. } => break,
             UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
-                let content_width = (width - 40).max(360);
-                let status_y = height - 32;
-                let readout_height = (status_y - 372 - 8).max(100);
-                let _ = ui.set_size(demo.widgets.readout_list, content_width, readout_height);
-                let _ = ui.set_position(demo.widgets.status, 20, status_y);
-                let _ = ui.set_size(demo.widgets.status, content_width, 24);
+                let layout = access_core::layout_for_window(width, height);
+                let _ = ui.set_size(
+                    demo.widgets.readout_list,
+                    layout.content_width,
+                    layout.readout_height,
+                );
+                let _ = ui.set_position(demo.widgets.status, 20, layout.status_y);
+                let _ = ui.set_size(
+                    demo.widgets.status,
+                    layout.content_width,
+                    layout.status_height,
+                );
                 let _ = ui.set_size(demo.widgets.root, width, height);
             }
             event => {

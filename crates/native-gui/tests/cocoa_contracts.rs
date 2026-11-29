@@ -154,6 +154,8 @@ fn run_contract_suite() {
     cocoa_rich_text_table_alignment_contract(&mut ui);
     cocoa_spin_box_set_text_parity_contract(&mut ui);
     cocoa_text_input_single_line_scroll_contract(&mut ui);
+    cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(&mut ui);
+    cocoa_scrolling_container_split_and_wrap_label_b1748(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
 }
@@ -3972,6 +3974,322 @@ fn cocoa_text_input_single_line_scroll_contract(ui: &mut Ui<MacosBackend>) {
 
     ui.remove(window).expect("remove TextInput contract window");
     eprintln!("PASS Cocoa TextInput single-line horizontal scroll contract");
+}
+
+/// B-1748: `Tabs::set_tab_items` + `set_selected_index` before `attach` must
+/// persist labels and selection onto attached pages, and `NSTabView` page
+/// subtrees must fit inside `contentRect` across both `compute_layout` and
+/// flow-layout apps (`gui_preferences`, `gui_http_inspector`).
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(ui: &mut Ui<MacosBackend>) {
+    use native_gui::{ContainerDirection, IconRole};
+    use objc2::runtime::AnyObject;
+
+    // 1. Pre-attach set_tab_items + set_selected_index + compute_layout (`gui_preferences` shape).
+    let win = ui
+        .create(WidgetKind::Window, Some("B-1748 Tabs Pre-Attach"))
+        .unwrap();
+    ui.set_size(win, 640, 540).unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_padding(root, 20).unwrap();
+    ui.set_container_gap(root, 10).unwrap();
+    ui.attach(win, root).unwrap();
+
+    let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+    ui.attach(root, tabs).unwrap();
+    ui.set_min_size(tabs, 600, 300).unwrap();
+    ui.set_flex_grow(tabs, 1.0).unwrap();
+    ui.set_tab_items(
+        tabs,
+        &[
+            "General".to_owned(),
+            "Editor".to_owned(),
+            "Advanced".to_owned(),
+        ],
+    )
+    .unwrap();
+    ui.set_selected_index(tabs, 1).unwrap();
+
+    let pgen = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(pgen, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_padding(pgen, 10).unwrap();
+    ui.set_container_gap(pgen, 8).unwrap();
+    ui.attach(tabs, pgen).unwrap();
+    let pcombo = ui
+        .create(WidgetKind::ComboBox, Some("System|Light|Dark"))
+        .unwrap();
+    ui.attach(pgen, pcombo).unwrap();
+
+    let pedit = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(tabs, pedit).unwrap();
+    let padv = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(tabs, padv).unwrap();
+
+    ui.set_layout_root(win).unwrap();
+    ui.compute_layout(win, 640.0, 540.0).unwrap();
+
+    let (_, _, pgw, _) = ui.backend().native_frame(pgen).expect("pgen frame");
+    let (cx, _, cw, _) = ui.backend().native_frame(pcombo).expect("pcombo frame");
+    assert!(
+        cx + cw <= pgw - 10,
+        "ComboBox ({cx} + {cw}) must fit inside padded contentRect width ({pgw})"
+    );
+
+    ui.show(win).unwrap();
+    // SAFETY: Live AppKit NSWindow/NSTabView on main thread.
+    unsafe {
+        let w = find_cocoa_window("B-1748 Tabs Pre-Attach");
+        assert!(!w.is_null());
+        let cv: *mut AnyObject = msg_send![w, contentView];
+        let sub: *mut AnyObject = msg_send![cv, subviews];
+        let root_v: *mut AnyObject = msg_send![sub, objectAtIndex: 0usize];
+        let rsub: *mut AnyObject = msg_send![root_v, subviews];
+        let tabs_v: *mut AnyObject = msg_send![rsub, objectAtIndex: 0usize];
+        let cnt: i64 = msg_send![tabs_v, numberOfTabViewItems];
+        let mut labels = Vec::new();
+        for i in 0..cnt {
+            let item: *mut AnyObject = msg_send![tabs_v, tabViewItemAtIndex: i];
+            let l: *mut AnyObject = msg_send![item, label];
+            labels.push(nsstring_to_string(l));
+        }
+        assert_eq!(labels, vec!["General", "Editor", "Advanced"]);
+
+        let selected: *mut AnyObject = msg_send![tabs_v, selectedTabViewItem];
+        assert!(!selected.is_null(), "pending selection must select page 1");
+        let sel_label: *mut AnyObject = msg_send![selected, label];
+        assert_eq!(nsstring_to_string(sel_label), "Editor");
+
+        // Post-attach relabeling still updates existing items.
+        ui.set_tab_items(
+            tabs,
+            &[
+                "General 2".to_owned(),
+                "Editor 2".to_owned(),
+                "Advanced 2".to_owned(),
+            ],
+        )
+        .unwrap();
+        let item0: *mut AnyObject = msg_send![tabs_v, tabViewItemAtIndex: 0i64];
+        assert_eq!(nsstring_to_string(msg_send![item0, label]), "General 2");
+    }
+    ui.remove(win).unwrap();
+
+    // 2. HTTP-inspector-style Tabs + flex_grow row + min_size(840) child through ui.show().
+    let hwin = ui
+        .create(WidgetKind::Window, Some("B-1748 HTTP Tabs Fit"))
+        .unwrap();
+    ui.set_size(hwin, 880, 820).unwrap();
+    let hroot = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(hroot, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_padding(hroot, 12).unwrap();
+    ui.set_container_gap(hroot, 8).unwrap();
+    ui.attach(hwin, hroot).unwrap();
+
+    let req_tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+    ui.set_min_size(req_tabs, 860, 220).unwrap();
+    ui.set_flex_grow(req_tabs, 1.0).unwrap();
+    ui.attach(hroot, req_tabs).unwrap();
+
+    let page_headers = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(page_headers, ContainerDirection::Vertical)
+        .unwrap();
+    ui.attach(req_tabs, page_headers).unwrap();
+
+    let header_row = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(header_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.attach(page_headers, header_row).unwrap();
+    let name_in = ui.create(WidgetKind::TextInput, Some("")).unwrap();
+    ui.set_min_size(name_in, 180, 28).unwrap();
+    ui.attach(header_row, name_in).unwrap();
+    let val_in = ui.create(WidgetKind::TextInput, Some("")).unwrap();
+    ui.set_flex_grow(val_in, 1.0).unwrap();
+    ui.set_min_size(val_in, 280, 28).unwrap();
+    ui.attach(header_row, val_in).unwrap();
+    let add_btn = ui.create(WidgetKind::Button, Some("Add Header")).unwrap();
+    ui.set_min_size(add_btn, 100, 28).unwrap();
+    let _ = ui.set_icon(add_btn, Some(IconRole::New));
+    ui.attach(header_row, add_btn).unwrap();
+    let clr_btn = ui.create(WidgetKind::Button, Some("Clear")).unwrap();
+    ui.set_min_size(clr_btn, 60, 28).unwrap();
+    let _ = ui.set_icon(clr_btn, Some(IconRole::Delete));
+    ui.attach(header_row, clr_btn).unwrap();
+
+    let headers_list = ui.create(WidgetKind::DataList, None).unwrap();
+    ui.set_min_size(headers_list, 840, 140).unwrap();
+    ui.set_flex_grow(headers_list, 1.0).unwrap();
+    ui.attach(page_headers, headers_list).unwrap();
+
+    let resp_tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+    ui.set_min_size(resp_tabs, 860, 260).unwrap();
+    ui.set_flex_grow(resp_tabs, 1.2).unwrap();
+    ui.attach(hroot, resp_tabs).unwrap();
+
+    let page_pretty = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(page_pretty, ContainerDirection::Vertical)
+        .unwrap();
+    ui.attach(resp_tabs, page_pretty).unwrap();
+    let resp_pretty = ui
+        .create(WidgetKind::TextArea, Some("{\"ok\": true}"))
+        .unwrap();
+    ui.set_min_size(resp_pretty, 840, 220).unwrap();
+    ui.set_flex_grow(resp_pretty, 1.0).unwrap();
+    ui.attach(page_pretty, resp_pretty).unwrap();
+
+    ui.set_tab_items(req_tabs, &["Headers".into()]).unwrap();
+    ui.set_tab_items(resp_tabs, &["Pretty JSON".into()])
+        .unwrap();
+    ui.show(hwin).unwrap();
+
+    let (_, _, ph_w, ph_h) = ui.backend().native_frame(page_headers).unwrap();
+    let (hr_x, _, hr_w, _) = ui.backend().native_frame(header_row).unwrap();
+    let (cb_x, _, cb_w, _) = ui.backend().native_frame(clr_btn).unwrap();
+    let (hl_x, _, hl_w, hl_h) = ui.backend().native_frame(headers_list).unwrap();
+    let (hl_y, _) = (ui.backend().native_frame(headers_list).unwrap().1, hl_h);
+    assert!(
+        hr_x + hr_w <= ph_w,
+        "header_row ({hr_x}+{hr_w}) must fit inside page_headers width ({ph_w})"
+    );
+    assert!(
+        cb_x + cb_w <= hr_w,
+        "Clear button ({cb_x}+{cb_w}) must fit inside header_row width ({hr_w})"
+    );
+    assert!(
+        hl_x + hl_w <= ph_w && hl_y + hl_h <= ph_h,
+        "headers_list ({hl_x}+{hl_w}, {hl_y}+{hl_h}) must fit inside page_headers ({ph_w}x{ph_h})"
+    );
+
+    let (_, _, pp_w, pp_h) = ui.backend().native_frame(page_pretty).unwrap();
+    let (rp_x, rp_y, rp_w, rp_h) = ui.backend().native_frame(resp_pretty).unwrap();
+    assert!(
+        rp_x + rp_w <= pp_w && rp_y + rp_h <= pp_h,
+        "resp_pretty ({rp_x}+{rp_w}, {rp_y}+{rp_h}) must fit inside page_pretty ({pp_w}x{pp_h})"
+    );
+
+    ui.remove(hwin).unwrap();
+    eprintln!("PASS Cocoa Tabs pre-attach labels and contentRect child fit (B-1748)");
+}
+
+/// B-1748: Scrolling vertical containers (`gui_log_viewer`), explicit `SplitPane`
+/// panes (`gui_wysiwyg_editor`), and multi-line wrapped labels
+/// (`gui_example_browser`) must preserve their layout across `ui.show` /
+/// `compute_layout`.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_scrolling_container_split_and_wrap_label_b1748(ui: &mut Ui<MacosBackend>) {
+    use native_gui::{ContainerDirection, LabelWrap};
+
+    // 1. Scrolling container preserves 34pt row heights and 36pt pitch across ui.show().
+    let lwin = ui
+        .create(WidgetKind::Window, Some("B-1748 Scroll Rows"))
+        .unwrap();
+    ui.set_size(lwin, 960, 820).unwrap();
+    let lroot = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(lroot, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_gap(lroot, 8).unwrap();
+    ui.set_container_padding(lroot, 12).unwrap();
+    ui.attach(lwin, lroot).unwrap();
+    let rows = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(rows, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_gap(rows, 2).unwrap();
+    ui.set_container_scroll(rows, true, false).unwrap();
+    ui.set_size(rows, 936, 430).unwrap();
+    ui.attach(lroot, rows).unwrap();
+
+    let mut row_ids = Vec::new();
+    for i in 0..26 {
+        let row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.set_container_gap(row, 8).unwrap();
+        ui.set_size(row, 918, 34).unwrap();
+        let btn = ui
+            .create(WidgetKind::Button, Some(&format!("Row {i}")))
+            .unwrap();
+        ui.set_size(btn, 900, 34).unwrap();
+        ui.attach(row, btn).unwrap();
+        ui.attach(rows, row).unwrap();
+        row_ids.push(row);
+    }
+    ui.show(lwin).unwrap();
+    assert_eq!(ui.backend().native_frame(row_ids[0]), Some((0, 0, 918, 34)));
+    assert_eq!(
+        ui.backend().native_frame(row_ids[1]),
+        Some((0, 36, 918, 34))
+    );
+    assert_eq!(
+        ui.backend().native_frame(row_ids[25]),
+        Some((0, 900, 918, 34))
+    );
+    ui.remove(lwin).unwrap();
+
+    // 2. Explicit SplitPane panes + compute_layout keep reflow_split bounds so 664pt TextInput fits.
+    let wwin = ui
+        .create(WidgetKind::Window, Some("B-1748 Split Input"))
+        .unwrap();
+    ui.set_size(wwin, 960, 600).unwrap();
+    let wcol = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(wcol, ContainerDirection::Vertical)
+        .unwrap();
+    ui.attach(wwin, wcol).unwrap();
+    let wsplit = ui
+        .create_with(WidgetKind::SplitPane, |s| s.split_ratio = Some(30))
+        .unwrap();
+    ui.set_container_direction(wsplit, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.attach(wcol, wsplit).unwrap();
+    let wleft = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(wsplit, wleft).unwrap();
+    let wcenter = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(wcenter, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_scroll(wcenter, true, true).unwrap();
+    ui.attach(wsplit, wcenter).unwrap();
+    let winput = ui.create(WidgetKind::TextInput, Some("New task")).unwrap();
+    ui.attach(wcenter, winput).unwrap();
+
+    ui.set_layout_root(wwin).unwrap();
+    ui.set_size(wsplit, 960, 500).unwrap();
+    ui.set_size(wleft, 288, 500).unwrap();
+    ui.set_size(wcenter, 664, 500).unwrap();
+    ui.set_size(winput, 664, 28).unwrap();
+    ui.compute_layout(wwin, 960.0, 600.0).unwrap();
+
+    let (cx, _, cw, _) = ui.backend().native_frame(wcenter).unwrap();
+    let (ix, _, iw, _) = ui.backend().native_frame(winput).unwrap();
+    assert_eq!(cx + cw, 960);
+    assert!(
+        ix + iw <= cw,
+        "TextInput ({ix}+{iw}) must fit inside SplitPane right pane ({cw})"
+    );
+    ui.remove(wwin).unwrap();
+
+    // 3. Multi-line wrapped Label preserves its laid-out slot height without unwrapped fittingSize shrink.
+    let ewin = ui
+        .create(WidgetKind::Window, Some("B-1748 Wrap Label"))
+        .unwrap();
+    ui.set_size(ewin, 900, 400).unwrap();
+    let eroot = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(eroot, ContainerDirection::Vertical)
+        .unwrap();
+    ui.attach(ewin, eroot).unwrap();
+    let about_text = "Paragraph 1 that wraps across lines when rendered inside the detail card.\n\n- Bullet 1\n- Bullet 2\n- Bullet 3";
+    let elbl = ui.create(WidgetKind::Label, Some(about_text)).unwrap();
+    ui.attach(eroot, elbl).unwrap();
+    ui.set_label_wrap(elbl, LabelWrap::WordChar).unwrap();
+    ui.set_size(elbl, 772, 192).unwrap();
+    ui.compute_layout(ewin, 900.0, 400.0).unwrap();
+    assert_eq!(ui.backend().native_frame(elbl), Some((0, 0, 772, 192)));
+    ui.remove(ewin).unwrap();
+
+    eprintln!(
+        "PASS Cocoa scrolling container, SplitPane input, and wrapped Label contract (B-1748)"
+    );
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

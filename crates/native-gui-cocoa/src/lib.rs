@@ -7737,6 +7737,23 @@ unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize,
             let _ = (view, kind);
             return (slot, 0.0);
         }
+        if kind == WidgetKind::Label {
+            // Multi-line wrapped labels derive their height from `slot.width`,
+            // not a single-line `fittingSize`, so shrinking them clips lines (B-1748).
+            // SAFETY: `view` is a live `NSTextField` on the main thread; `cell` is an `NSTextFieldCell` supporting `wraps`.
+            unsafe {
+                let cell: id = msg_send![view, cell];
+                if cell != nil {
+                    let wraps: BOOL = msg_send![cell, wraps];
+                    if wraps == YES {
+                        if slot.width > 0.0 {
+                            let _: () = msg_send![view, setPreferredMaxLayoutWidth: slot.width];
+                        }
+                        return (slot, 0.0);
+                    }
+                }
+            }
+        }
         // SAFETY: The caller is on the main thread and `view` is a live control with fittingSize.
         let fitting: NSSize = unsafe { msg_send![view, fittingSize] };
         return fit_fixed_height_slot(kind, slot, fitting.height);
@@ -8072,6 +8089,12 @@ pub struct MacosBackend {
     container_paddings: HashMap<WidgetId, i32>,
     /// First-pane share (0..=100) of `SplitPane` widgets (B-653).
     split_ratios: HashMap<WidgetId, u8>,
+    /// Tab labels remembered per `Tabs` widget so `set_tab_items` before
+    /// `attach` labels pages as they are added (B-1748).
+    tab_items: HashMap<WidgetId, Vec<String>>,
+    /// Pending tab selection when `set_selected_index` is called before pages
+    /// are attached (B-1748).
+    pending_tab_selections: HashMap<WidgetId, usize>,
     /// Thread-safe flag signaled by `wake_handle` when background task commands
     /// are posted (B-666).
     wake_flag: Arc<AtomicBool>,
@@ -8882,6 +8905,8 @@ impl MacosBackend {
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
+                tab_items: HashMap::new(),
+                pending_tab_selections: HashMap::new(),
                 compacted_toolbar_hosts: HashSet::new(),
                 wake_flag: Arc::new(AtomicBool::new(false)),
                 tray_icons: HashMap::new(),
@@ -9683,10 +9708,17 @@ impl MacosBackend {
                 entry.frame.height = entry.frame.height.max(child.min_height).max(1);
             }
         }
-        for child in children {
+        for child in &children {
             self.apply_frame_inner(child.id, false);
         }
-        self.update_scroll_document_size(parent);
+        if self.update_scroll_document_size(parent) {
+            // Unflipped `NSView` documents measure child `origin.y` from the
+            // bottom edge of `documentView`, so growing or shrinking the
+            // document shifts every child's flipped coordinate (B-1748).
+            for child in &children {
+                self.apply_frame_inner(child.id, false);
+            }
+        }
     }
 
     /// Synchronizes an `NSSplitView` divider with its first visible pane's
@@ -9822,10 +9854,258 @@ impl MacosBackend {
         self.sync_split_divider(split_id);
     }
 
+    fn is_tab_page(&self, widget_id: WidgetId) -> bool {
+        #[cfg(feature = "widgets-containers")]
+        {
+            self.widgets
+                .get(&widget_id)
+                .and_then(|entry| entry.parent)
+                .and_then(|parent| self.widgets.get(&parent))
+                .is_some_and(|parent| parent.kind == WidgetKind::Tabs)
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = widget_id;
+            false
+        }
+    }
+
+    fn enclosing_tab_page(&self, widget_id: WidgetId) -> Option<WidgetId> {
+        #[cfg(feature = "widgets-containers")]
+        {
+            let mut current = widget_id;
+            while let Some(entry) = self.widgets.get(&current) {
+                let parent = entry.parent?;
+                if self
+                    .widgets
+                    .get(&parent)
+                    .is_some_and(|pe| pe.kind == WidgetKind::Tabs)
+                {
+                    return Some(current);
+                }
+                current = parent;
+            }
+            None
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = widget_id;
+            None
+        }
+    }
+
+    /// Fits children inside a `Tabs` page container so neither `compute_layout`
+    /// (which solves against the outer `Tabs` box rather than `NSTabView`'s
+    /// inset `contentRect`) nor `min_size` floors overflow the tab border
+    /// (B-1748).
+    fn fit_tab_page_subtree(&mut self, container_id: WidgetId) {
+        let Some(kind) = self.widgets.get(&container_id).map(|e| e.kind) else {
+            return;
+        };
+        if !is_flow_parent(kind) {
+            return;
+        }
+        let Some((avail_w, avail_h)) = self.flow_available(container_id) else {
+            return;
+        };
+        let params = self.flow_params(container_id);
+        let children = self.flow_children(container_id);
+        if children.is_empty() {
+            return;
+        }
+        let any_layout_managed = children.iter().any(|c| self.layout_managed.contains(&c.id));
+        if !any_layout_managed {
+            self.reflow_children(container_id);
+        }
+
+        let padding = params.padding.max(0);
+        let top = padding + params.top_inset.max(0);
+        let inner_w = (avail_w - 2 * padding).max(1);
+        let max_right = avail_w - padding;
+        let max_bottom = avail_h - padding;
+
+        let mut frames: Vec<(WidgetId, WidgetKind, Frame, i32, i32)> = children
+            .iter()
+            .filter_map(|c| {
+                let entry = self.widgets.get(&c.id)?;
+                Some((c.id, entry.kind, entry.frame, c.min_width, c.min_height))
+            })
+            .collect();
+        if frames.is_empty() {
+            return;
+        }
+
+        let shrink_axis = |items: &mut Vec<(WidgetId, WidgetKind, Frame, i32, i32)>,
+                           horizontal: bool,
+                           mut overflow: i32| {
+            let floor_for = |kind: WidgetKind, extent: i32, min_extent: i32, strict: bool| -> i32 {
+                if !strict {
+                    return 1.min(extent);
+                }
+                if horizontal {
+                    if kind == WidgetKind::Button {
+                        extent
+                    } else {
+                        min_extent.max(40).min(extent)
+                    }
+                } else if is_fixed_height_center_kind(kind) || kind == WidgetKind::Button {
+                    extent
+                } else {
+                    min_extent.max(default_size(kind).1.min(extent)).min(extent)
+                }
+            };
+            for strict in [true, false] {
+                if overflow <= 0 {
+                    break;
+                }
+                let total_slack: i64 = items
+                    .iter()
+                    .map(|(_, k, f, mw, mh)| {
+                        let extent = if horizontal { f.width } else { f.height };
+                        let min_ext = if horizontal { *mw } else { *mh };
+                        i64::from((extent - floor_for(*k, extent, min_ext, strict)).max(0))
+                    })
+                    .sum();
+                if total_slack <= 0 {
+                    continue;
+                }
+                let initial_overflow = overflow;
+                for (_, k, f, mw, mh) in items.iter_mut() {
+                    if overflow <= 0 {
+                        break;
+                    }
+                    let extent = if horizontal { f.width } else { f.height };
+                    let min_ext = if horizontal { *mw } else { *mh };
+                    let floor = floor_for(*k, extent, min_ext, strict);
+                    let slack = (extent - floor).max(0);
+                    if slack <= 0 {
+                        continue;
+                    }
+                    let share =
+                        ((i64::from(initial_overflow) * i64::from(slack)) / total_slack) as i32;
+                    let take = share.min(slack).min(overflow).max(0);
+                    if horizontal {
+                        f.width -= take;
+                    } else {
+                        f.height -= take;
+                    }
+                    overflow -= take;
+                }
+                while overflow > 0 {
+                    let mut reduced = false;
+                    for (_, k, f, mw, mh) in items.iter_mut() {
+                        if overflow <= 0 {
+                            break;
+                        }
+                        let extent = if horizontal { f.width } else { f.height };
+                        let min_ext = if horizontal { *mw } else { *mh };
+                        let floor = floor_for(*k, extent, min_ext, strict);
+                        if extent > floor {
+                            if horizontal {
+                                f.width -= 1;
+                            } else {
+                                f.height -= 1;
+                            }
+                            overflow -= 1;
+                            reduced = true;
+                        }
+                    }
+                    if !reduced {
+                        break;
+                    }
+                }
+            }
+        };
+
+        if params.horizontal {
+            // Clamp cross-axis heights if not horizontally/vertically scrolling.
+            if params.shrink {
+                for (_, _, frame, _, _) in &mut frames {
+                    let allowed_h = (max_bottom - frame.y).max(1);
+                    if frame.height > allowed_h {
+                        frame.height = allowed_h;
+                    }
+                }
+            }
+            let gap = params.gap.max(0);
+            let current_right = frames
+                .iter()
+                .map(|(_, _, f, _, _)| f.x + f.width)
+                .max()
+                .unwrap_or(0);
+            if current_right > max_right {
+                let total_gaps = gap * (frames.len() as i32 - 1).max(0);
+                let total_widths: i32 = frames.iter().map(|(_, _, f, _, _)| f.width.max(1)).sum();
+                let overflow = (total_widths + total_gaps) - inner_w;
+                if overflow > 0 {
+                    shrink_axis(&mut frames, true, overflow);
+                }
+                let mut cursor = padding;
+                for (id, _, f, _, _) in &mut frames {
+                    if !self.explicit_positions.contains(id) {
+                        f.x = cursor;
+                    }
+                    cursor += f.width + gap;
+                }
+            }
+        } else {
+            for (id, _, f, _, _) in &mut frames {
+                if !self.explicit_positions.contains(id) {
+                    f.x = padding;
+                }
+                let allowed_w = (max_right - f.x).max(1);
+                if f.width > allowed_w {
+                    f.width = allowed_w;
+                }
+            }
+            if params.shrink {
+                let gap = params.gap.max(0);
+                let current_bottom = frames
+                    .iter()
+                    .map(|(_, _, f, _, _)| f.y + f.height)
+                    .max()
+                    .unwrap_or(0);
+                if current_bottom > max_bottom {
+                    let inner_h = (max_bottom - top).max(1);
+                    let total_gaps = gap * (frames.len() as i32 - 1).max(0);
+                    let total_heights: i32 =
+                        frames.iter().map(|(_, _, f, _, _)| f.height.max(1)).sum();
+                    let overflow = (total_heights + total_gaps) - inner_h;
+                    if overflow > 0 {
+                        shrink_axis(&mut frames, false, overflow);
+                    }
+                    let mut cursor = top;
+                    for (id, _, f, _, _) in &mut frames {
+                        if !self.explicit_positions.contains(id) {
+                            f.y = cursor;
+                        }
+                        cursor += f.height + gap;
+                    }
+                }
+            }
+        }
+
+        for (id, _, f, _, _) in &frames {
+            if let Some(entry) = self.widgets.get_mut(id) {
+                entry.frame = *f;
+            }
+            self.apply_frame_with_split_sync(*id, false, false);
+        }
+        for (id, kind, _, _, _) in frames {
+            if is_flow_parent(kind) {
+                self.fit_tab_page_subtree(id);
+            }
+        }
+    }
+
     fn reflow_tree(&mut self, widget_id: WidgetId) {
         let Some(kind) = self.widgets.get(&widget_id).map(|entry| entry.kind) else {
             return;
         };
+        if self.is_tab_page(widget_id) {
+            self.apply_frame_with_split_sync(widget_id, false, false);
+            return;
+        }
         if self.layout_managed.contains(&widget_id) {
             self.apply_frame_with_split_sync(widget_id, false, true);
         } else if is_flow_parent(kind) {
@@ -9857,12 +10137,12 @@ impl MacosBackend {
         self.reflow_tree(root);
     }
 
-    fn update_scroll_document_size(&self, widget_id: WidgetId) {
+    fn update_scroll_document_size(&self, widget_id: WidgetId) -> bool {
         let Some(entry) = self.widgets.get(&widget_id) else {
-            return;
+            return false;
         };
         let Some(scroll_view) = entry.scroll_view else {
-            return;
+            return false;
         };
         let child_frames: Vec<Frame> = self
             .widgets
@@ -9878,6 +10158,9 @@ impl MacosBackend {
         );
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
+            let current_frame: NSRect = msg_send![entry.view, frame];
+            let changed = (current_frame.size.width - width as f64).abs() > 0.5
+                || (current_frame.size.height - height as f64).abs() > 0.5;
             let _: () = msg_send![
                 entry.view,
                 setFrame: NSRect::new(
@@ -9894,6 +10177,7 @@ impl MacosBackend {
             let point = NSPoint::new(bounds.origin.x.clamp(0.0, max_x), target_y);
             let _: () = msg_send![clip_view, scrollToPoint: point];
             let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
+            changed
         }
     }
 
@@ -9949,6 +10233,7 @@ impl MacosBackend {
         let (view, kind, frame, parent) =
             (entry.outer_view(), entry.kind, entry.frame, entry.parent);
         let size = NSSize::new(frame.width as f64, frame.height as f64);
+        let is_tab_page = self.is_tab_page(widget_id);
 
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
@@ -9974,27 +10259,15 @@ impl MacosBackend {
                 let _: () =
                     msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
             } else {
-                let is_tab_page = parent
-                    .and_then(|p| self.widgets.get(&p))
-                    .map(|pe| {
-                        #[cfg(feature = "widgets-containers")]
-                        {
-                            pe.kind == WidgetKind::Tabs
-                        }
-                        #[cfg(not(feature = "widgets-containers"))]
-                        {
-                            false
-                        }
-                    })
-                    .unwrap_or(false);
-
                 if is_tab_page {
                     let parent_view = self.widgets.get(&parent.unwrap()).unwrap().view;
                     let content_rect: NSRect = msg_send![parent_view, contentRect];
                     let _: () = msg_send![view, setFrame: content_rect];
                     if let Some(entry_mut) = self.widgets.get_mut(&widget_id) {
-                        entry_mut.frame.width = content_rect.size.width as i32;
-                        entry_mut.frame.height = content_rect.size.height as i32;
+                        entry_mut.frame.x = content_rect.origin.x.round() as i32;
+                        entry_mut.frame.y = content_rect.origin.y.round() as i32;
+                        entry_mut.frame.width = (content_rect.size.width.round() as i32).max(1);
+                        entry_mut.frame.height = (content_rect.size.height.round() as i32).max(1);
                     }
                 } else {
                     // A text-field `NSDatePicker` draws a fixed-height bezel
@@ -10080,6 +10353,9 @@ impl MacosBackend {
         for child_id in &children {
             self.apply_frame_with_split_sync(*child_id, false, false);
         }
+        if is_tab_page {
+            self.fit_tab_page_subtree(widget_id);
+        }
         #[cfg(feature = "widgets-containers")]
         if sync_split_parent {
             if let Some(parent_id) = parent {
@@ -10163,6 +10439,12 @@ impl MacosBackend {
                 false
             }
         };
+        #[cfg(feature = "widgets-containers")]
+        let pending_tab_labels = self.tab_items.get(&parent).cloned();
+        #[cfg(feature = "widgets-containers")]
+        let pending_tab_selection = self.pending_tab_selections.get(&parent).copied();
+        #[cfg_attr(not(feature = "widgets-containers"), allow(unused_mut))]
+        let mut applied_pending_selection = false;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if is_tabs {
@@ -10171,7 +10453,14 @@ impl MacosBackend {
                     // Children of a tab view become pages: the tab item owns the
                     // child view, so it must not also be added as a plain subview.
                     let page_count: i64 = msg_send![parent_view, numberOfTabViewItems];
-                    let title = make_nsstring(&format!("Tab {}", page_count + 1));
+                    let page_index = page_count.max(0) as usize;
+                    let fallback = format!("Tab {}", page_index + 1);
+                    let label = pending_tab_labels
+                        .as_ref()
+                        .and_then(|labels| labels.get(page_index))
+                        .map(String::as_str)
+                        .unwrap_or(&fallback);
+                    let title = make_nsstring(label);
                     let item: id = msg_send![class!(NSTabViewItem), alloc];
                     let item: id = msg_send![item, initWithIdentifier: nil];
                     let _: () = msg_send![item, setLabel: title];
@@ -10179,10 +10468,18 @@ impl MacosBackend {
                     release_object(title);
                     let _: () = msg_send![parent_view, addTabViewItem: item];
                     release_object(item);
+                    if pending_tab_selection == Some(page_index) {
+                        let _: () =
+                            msg_send![parent_view, selectTabViewItemAtIndex: page_index as i64];
+                        applied_pending_selection = true;
+                    }
                 }
             } else {
                 let _: () = msg_send![parent_view, addSubview: child_view];
             }
+        }
+        if applied_pending_selection {
+            self.pending_tab_selections.remove(&parent);
         }
 
         if let Some(entry) = self.widgets.get_mut(&child) {
@@ -12860,6 +13157,17 @@ impl Backend for MacosBackend {
             self.split_ratios
                 .insert(spec.id, spec.split_ratio.unwrap_or(50).min(100));
         }
+        #[cfg(feature = "widgets-containers")]
+        if spec.kind == WidgetKind::Tabs {
+            if !spec.tab_items.is_empty() {
+                self.tab_items.insert(spec.id, spec.tab_items.clone());
+            }
+            if let Some(index) = spec.selected_index {
+                if index >= spec.tab_items.len() {
+                    self.pending_tab_selections.insert(spec.id, index);
+                }
+            }
+        }
         if spec.container_scroll_vertical || spec.container_scroll_horizontal {
             self.set_container_scroll(
                 spec.id,
@@ -13569,6 +13877,7 @@ impl Backend for MacosBackend {
                 }
             }
         }
+        self.apply_frame(widget_id);
         Ok(())
     }
 
@@ -13683,6 +13992,9 @@ impl Backend for MacosBackend {
                     let items: i64 = msg_send![view, numberOfTabViewItems];
                     if (index as i64) < items {
                         let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
+                        self.pending_tab_selections.remove(&widget_id);
+                    } else {
+                        self.pending_tab_selections.insert(widget_id, index);
                     }
                 }
                 #[cfg(feature = "widgets-data")]
@@ -13727,6 +14039,7 @@ impl Backend for MacosBackend {
                 (entry.view, entry.kind)
             };
             ensure_property(kind, WidgetProperty::TabItems)?;
+            self.tab_items.insert(widget_id, items.to_vec());
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 // Existing tab-view items are relabelled in place; pages are
@@ -13982,6 +14295,9 @@ impl Backend for MacosBackend {
         _expand_width: bool,
         _expand_height: bool,
     ) -> GuiResult<()> {
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
         // App geometry from `set_size` wins over the shared layout pass, as
         // on Win32 and GTK. Without this guard `compute_layout` re-flowed
         // every explicitly placed example (gui_background_tasks, gui_access,
@@ -14022,6 +14338,9 @@ impl Backend for MacosBackend {
         self.layout_managed.insert(widget_id);
         self.apply_frame(widget_id);
         self.compact_toolbar_hosts(widget_id);
+        if let Some(page_id) = self.enclosing_tab_page(widget_id) {
+            self.fit_tab_page_subtree(page_id);
+        }
         Ok(())
     }
 
@@ -14630,10 +14949,28 @@ impl Backend for MacosBackend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        if self.is_tab_page(widget_id) {
+            return Ok(());
+        }
         // `set_position` pins a widget; the layout pass must not move it
         // (Win32 `explicit_positions` parity).
         if self.explicit_positions.contains(&widget_id) {
             return Ok(());
+        }
+        if let Some(parent_id) = self.widgets.get(&widget_id).and_then(|e| e.parent) {
+            if let Some(parent_entry) = self.widgets.get(&parent_id) {
+                if parent_entry.scroll_view.is_some()
+                    && (parent_entry.scroll_vertical || parent_entry.scroll_horizontal)
+                {
+                    return Ok(());
+                }
+                #[cfg(feature = "widgets-containers")]
+                if parent_entry.kind == WidgetKind::SplitPane
+                    && self.explicit_sizes.contains_key(&widget_id)
+                {
+                    return Ok(());
+                }
+            }
         }
         let entry = self
             .widgets
@@ -14643,6 +14980,9 @@ impl Backend for MacosBackend {
         entry.frame.y = y;
         self.layout_managed.insert(widget_id);
         self.apply_frame(widget_id);
+        if let Some(page_id) = self.enclosing_tab_page(widget_id) {
+            self.fit_tab_page_subtree(page_id);
+        }
         Ok(())
     }
 
@@ -15497,6 +15837,8 @@ impl Backend for MacosBackend {
         self.container_gaps.remove(&widget_id);
         self.container_paddings.remove(&widget_id);
         self.split_ratios.remove(&widget_id);
+        self.tab_items.remove(&widget_id);
+        self.pending_tab_selections.remove(&widget_id);
         self.layout_managed.remove(&widget_id);
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         if file_drop_targets_registered() {
@@ -20430,5 +20772,117 @@ mod tests {
             .remove(widget_id)
             .expect("SpinBox should be removed");
         assert!(drain_bridged_events().is_empty());
+    }
+
+    #[cfg(feature = "widgets-containers")]
+    #[test]
+    fn tabs_set_tab_items_persists_pre_attach_labels_and_selection_b1748() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let tabs = WidgetId(9910);
+        backend
+            .create_widget(&WidgetSpec::new(tabs, WidgetKind::Tabs))
+            .expect("create tabs");
+
+        let labels = vec![
+            "General".to_owned(),
+            "Editor".to_owned(),
+            "Advanced".to_owned(),
+        ];
+        backend
+            .set_tab_items(tabs, &labels)
+            .expect("pre-attach set_tab_items");
+        backend
+            .set_selected_index(tabs, 1)
+            .expect("pre-attach set_selected_index");
+
+        assert_eq!(backend.tab_items.get(&tabs), Some(&labels));
+        assert_eq!(backend.pending_tab_selections.get(&tabs), Some(&1));
+
+        let updated = vec!["Alpha".to_owned(), "Beta".to_owned()];
+        backend
+            .set_tab_items(tabs, &updated)
+            .expect("overwrite pre-attach tab_items");
+        assert_eq!(backend.tab_items.get(&tabs), Some(&updated));
+
+        backend.remove(tabs).expect("remove tabs");
+        assert!(!backend.tab_items.contains_key(&tabs));
+        assert!(!backend.pending_tab_selections.contains_key(&tabs));
+    }
+
+    #[test]
+    fn scrolling_container_and_split_pane_ignore_stale_layout_positions_b1748() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+
+        // 1. Scrolling vertical container keeps unflipped document offsets and refuses compression.
+        let rows = WidgetId(9921);
+        backend
+            .create_widget(&WidgetSpec::new(rows, WidgetKind::Container))
+            .unwrap();
+        backend
+            .set_container_direction(rows, ContainerDirection::Vertical)
+            .unwrap();
+        backend.set_container_gap(rows, 2).unwrap();
+        backend.set_container_scroll(rows, true, false).unwrap();
+        backend.set_size(rows, 936, 430).unwrap();
+
+        let mut row_ids = Vec::new();
+        for offset in 0..20u64 {
+            let row = WidgetId(9930 + offset);
+            backend
+                .create_widget(&WidgetSpec::new(row, WidgetKind::Container))
+                .unwrap();
+            backend.set_size(row, 918, 34).unwrap();
+            backend.add_child(rows, row).unwrap();
+            row_ids.push(row);
+        }
+
+        assert_eq!(backend.native_frame(row_ids[0]), Some((0, 0, 918, 34)));
+        assert_eq!(backend.native_frame(row_ids[1]), Some((0, 36, 918, 34)));
+        assert_eq!(
+            backend.native_frame(row_ids[19]),
+            Some((0, 19 * 36, 918, 34))
+        );
+
+        // Simulate Taffy squeezing row1/row19 into 430pt; backend must preserve flow offsets.
+        backend.set_layout_position(row_ids[1], 0, 16).unwrap();
+        backend.set_layout_position(row_ids[19], 0, 396).unwrap();
+        assert_eq!(backend.native_frame(row_ids[0]), Some((0, 0, 918, 34)));
+        assert_eq!(backend.native_frame(row_ids[1]), Some((0, 36, 918, 34)));
+        assert_eq!(
+            backend.native_frame(row_ids[19]),
+            Some((0, 19 * 36, 918, 34))
+        );
+        backend.remove(rows).unwrap();
+
+        // 2. SplitPane with explicit pane sizes preserves reflow_split geometry across set_layout_position.
+        #[cfg(feature = "widgets-containers")]
+        {
+            let split = WidgetId(9961);
+            let left = WidgetId(9962);
+            let right = WidgetId(9963);
+            let mut split_spec = WidgetSpec::new(split, WidgetKind::SplitPane);
+            split_spec.split_ratio = Some(30);
+            backend.create_widget(&split_spec).unwrap();
+            backend
+                .create_widget(&WidgetSpec::new(left, WidgetKind::Container))
+                .unwrap();
+            backend
+                .create_widget(&WidgetSpec::new(right, WidgetKind::Container))
+                .unwrap();
+            backend.add_child(split, left).unwrap();
+            backend.add_child(split, right).unwrap();
+            backend.set_size(split, 960, 500).unwrap();
+            backend.set_size(left, 288, 500).unwrap();
+            backend.set_size(right, 664, 500).unwrap();
+
+            let before = backend.native_frame(right).expect("right pane frame");
+            backend.set_layout_position(right, 296, 0).unwrap();
+            assert_eq!(backend.native_frame(right), Some(before));
+            assert_eq!(before.0 + before.2, 960);
+            assert!(before.2 >= 664);
+            backend.remove(split).unwrap();
+        }
     }
 }

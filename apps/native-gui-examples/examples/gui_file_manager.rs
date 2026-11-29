@@ -410,12 +410,7 @@ const GRID_INITIAL_ROWS: usize = 500;
 ))]
 const GRID_ROW_CHUNK: usize = 2_500;
 
-/// Rows the file grid shows for the active tab (FS-314/FS-320): the
-/// authoritative rows come from [`active_grid`]; this layer adds the
-/// empty-state placeholder, the incremental-population marker while a large
-/// listing is still being pushed row by row, and the truncation note at the
-/// 10,000-entry cap. Returns the display rows, their listing map, and the raw
-/// row count (markers excluded).
+/// Display payload returned by [`view_grid_with_icons`].
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -423,15 +418,27 @@ const GRID_ROW_CHUNK: usize = 2_500;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn view_grid_with_icons(
-    tab: &file_manager_core::TabState,
-    limit: usize,
-) -> (
-    Vec<String>,
-    Vec<Option<usize>>,
-    Vec<Option<IconRole>>,
-    usize,
-) {
+struct GridViewRows {
+    texts: Vec<String>,
+    map: Vec<Option<usize>>,
+    icons: Vec<Option<IconRole>>,
+    total: usize,
+}
+
+/// Rows the file grid shows for the active tab (FS-314/FS-320): the
+/// authoritative rows come from [`active_grid`]; this layer adds the
+/// empty-state placeholder, the incremental-population marker while a large
+/// listing is still being pushed row by row, and the truncation note at the
+/// 10,000-entry cap. Returns the display rows, their listing map, their
+/// icon roles, and the raw row count (markers excluded).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn view_grid_with_icons(tab: &file_manager_core::TabState, limit: usize) -> GridViewRows {
     let (all_texts, all_map, all_icons) = active_grid_with_icons(tab);
     let total = all_texts.len();
     if total == 0 {
@@ -440,7 +447,12 @@ fn view_grid_with_icons(
         } else {
             "(empty folder)"
         };
-        return (vec![placeholder.to_owned()], vec![None], vec![None], total);
+        return GridViewRows {
+            texts: vec![placeholder.to_owned()],
+            map: vec![None],
+            icons: vec![None],
+            total,
+        };
     }
     let shown = limit.min(total);
     let mut texts: Vec<String> = all_texts[..shown].to_vec();
@@ -458,7 +470,12 @@ fn view_grid_with_icons(
         map.push(None);
         icons.push(None);
     }
-    (texts, map, icons, total)
+    GridViewRows {
+        texts,
+        map,
+        icons,
+        total,
+    }
 }
 
 #[cfg(all(
@@ -475,7 +492,9 @@ fn view_grid(
     tab: &file_manager_core::TabState,
     limit: usize,
 ) -> (Vec<String>, Vec<Option<usize>>, usize) {
-    let (texts, map, _, total) = view_grid_with_icons(tab, limit);
+    let GridViewRows {
+        texts, map, total, ..
+    } = view_grid_with_icons(tab, limit);
     (texts, map, total)
 }
 
@@ -3011,7 +3030,12 @@ fn main() {
             // The active tab decides what the grid shows: browse rows, the
             // search-results overlay (FS-314), the empty-state placeholder,
             // the loading marker, or the truncation note (FS-320).
-            let (texts, map, icons, total) = view_grid_with_icons(&tabs[active_tab], render_limit);
+            let GridViewRows {
+                texts,
+                map,
+                icons,
+                total,
+            } = view_grid_with_icons(&tabs[active_tab], render_limit);
             sync_grid_rows_with_icons(&mut ui, grid, &texts, &map, &icons);
             grid_texts = texts;
             grid_map = map;
@@ -3302,6 +3326,33 @@ mod tests {
         assert_eq!(map[1], None);
         let (texts, _, _) = view_grid(&tab, 10);
         assert_eq!(texts.len(), 2, "no markers once the view is complete");
+    }
+
+    #[test]
+    fn view_grid_with_icons_assigns_roles_and_omits_marker_icons() {
+        let mut empty = fixture_model();
+        empty
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .expect("empty dir");
+        let empty_tab = file_manager_core::TabState::new(empty);
+        let empty_rows = view_grid_with_icons(&empty_tab, 10);
+        assert_eq!(empty_rows.total, 0);
+        assert_eq!(empty_rows.texts, vec!["(empty folder)".to_owned()]);
+        assert_eq!(empty_rows.map, vec![None]);
+        assert_eq!(empty_rows.icons, vec![None]);
+
+        let tab = file_manager_core::TabState::new(fixture_model());
+        let paged = view_grid_with_icons(&tab, 1);
+        assert_eq!(paged.total, 2);
+        assert_eq!(paged.icons, vec![Some(IconRole::Folder), None]);
+
+        let full = view_grid_with_icons(&tab, 10);
+        assert_eq!(full.total, 2);
+        assert_eq!(full.map, vec![Some(1), Some(2)]);
+        assert_eq!(
+            full.icons,
+            vec![Some(IconRole::Folder), Some(IconRole::File)]
+        );
     }
 
     /// FS-318: duplicate tab labels are disambiguated and the active tab is

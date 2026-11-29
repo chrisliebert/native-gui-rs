@@ -53,6 +53,40 @@ pub struct AccessTarget {
 /// Number of interaction log lines kept in memory.
 pub const MAX_LOG_LINES: usize = 6;
 
+/// Initial logical window width shared by `gui_access` and `mock_access`.
+pub const WINDOW_WIDTH: i32 = 900;
+/// Initial logical window height sized so all 9 inspector rows fit on Cocoa without clipping (B-1760).
+pub const WINDOW_HEIGHT: i32 = 650;
+/// Vertical position of the live inspector `DataList`.
+pub const READOUT_TOP: i32 = 372;
+/// Minimum comfortable `readout_list` height for 9 AppKit `DataList` rows (~22 px/row + insets).
+pub const READOUT_MIN_HEIGHT_FOR_ALL_ROWS: i32 = 220;
+const READOUT_STATUS_GAP: i32 = 12;
+const STATUS_BOTTOM_INSET: i32 = 36;
+const STATUS_HEIGHT: i32 = 24;
+
+/// Responsive geometry for `readout_list` and `status` inside a window of `(width, height)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccessLayout {
+    pub content_width: i32,
+    pub readout_height: i32,
+    pub status_y: i32,
+    pub status_height: i32,
+}
+
+/// Computes `readout_list` and `status` bounds for a window client size of `(width, height)`.
+pub fn layout_for_window(width: i32, height: i32) -> AccessLayout {
+    let content_width = (width - 40).max(360);
+    let status_y = (height - STATUS_BOTTOM_INSET).max(READOUT_TOP + 100 + READOUT_STATUS_GAP);
+    let readout_height = (status_y - READOUT_TOP - READOUT_STATUS_GAP).max(100);
+    AccessLayout {
+        content_width,
+        readout_height,
+        status_y,
+        status_height: STATUS_HEIGHT,
+    }
+}
+
 /// Accessibility walkthrough state shared by the native and headless entries.
 pub struct AccessDemo {
     pub widgets: AccessDemoWidgets,
@@ -69,13 +103,13 @@ impl AccessDemo {
             WidgetKind::Window,
             Some("Accessibility inspector — accessible names, roles, state"),
         )?;
-        ui.set_size(window, 900, 600)?;
+        ui.set_size(window, WINDOW_WIDTH, WINDOW_HEIGHT)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
         ui.set_position(root, 0, 0)?;
-        ui.set_size(root, 900, 600)?;
+        ui.set_size(root, WINDOW_WIDTH, WINDOW_HEIGHT)?;
 
         let heading = ui.create(
             WidgetKind::Label,
@@ -232,19 +266,21 @@ impl AccessDemo {
         ui.set_size(readout_heading, 400, 20)?;
         ui.set_min_size(readout_heading, 400, 20)?;
 
+        let initial = layout_for_window(WINDOW_WIDTH, WINDOW_HEIGHT);
+
         let readout_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, readout_list)?;
-        ui.set_position(readout_list, 20, 372)?;
-        ui.set_size(readout_list, 860, 160)?;
-        ui.set_min_size(readout_list, 860, 160)?;
+        ui.set_position(readout_list, 20, READOUT_TOP)?;
+        ui.set_size(readout_list, initial.content_width, initial.readout_height)?;
+        ui.set_min_size(readout_list, initial.content_width, initial.readout_height)?;
         ui.set_focusable(readout_list, false)?;
         ui.set_accessible_name(readout_list, "Inspector readout")?;
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
-        ui.set_position(status, 20, 544)?;
-        ui.set_size(status, 840, 20)?;
-        ui.set_min_size(status, 840, 20)?;
+        ui.set_position(status, 20, initial.status_y)?;
+        ui.set_size(status, initial.content_width, initial.status_height)?;
+        ui.set_min_size(status, initial.content_width, initial.status_height)?;
 
         let widgets = AccessDemoWidgets {
             window,
@@ -586,5 +622,65 @@ mod tests {
             status.starts_with("9 controls labelled · 5 with actions · 1 unavailable"),
             "status: {status}"
         );
+    }
+
+    // B-1760 regression: 9 Cocoa DataList rows (~20-22 px/row) require >= 200 px height
+    // so Save/Delete rows fit unclipped above the status line inside the window height.
+    #[test]
+    fn readout_list_fits_all_rows_without_clipping_b1760() {
+        let (ui, demo) = demo();
+        assert_eq!(demo.targets.len(), 9);
+
+        let window_size = ui
+            .widget(demo.widgets.window)
+            .and_then(|spec| spec.size)
+            .expect("window size");
+        let readout_pos = ui
+            .widget(demo.widgets.readout_list)
+            .and_then(|spec| spec.position)
+            .expect("readout_list position");
+        let readout_size = ui
+            .widget(demo.widgets.readout_list)
+            .and_then(|spec| spec.size)
+            .expect("readout_list size");
+        let status_pos = ui
+            .widget(demo.widgets.status)
+            .and_then(|spec| spec.position)
+            .expect("status position");
+        let status_size = ui
+            .widget(demo.widgets.status)
+            .and_then(|spec| spec.size)
+            .expect("status size");
+
+        assert!(
+            readout_size.1 >= 200 && readout_size.1 >= READOUT_MIN_HEIGHT_FOR_ALL_ROWS,
+            "readout_list height {} must be >= 200 ({READOUT_MIN_HEIGHT_FOR_ALL_ROWS}) for 9 rows",
+            readout_size.1
+        );
+        assert!(
+            readout_pos.1 + readout_size.1 < status_pos.1,
+            "readout_list bottom {} must sit above status y {}",
+            readout_pos.1 + readout_size.1,
+            status_pos.1
+        );
+        assert!(
+            status_pos.1 + status_size.1 <= window_size.1,
+            "status bottom {} must fit inside window height {}",
+            status_pos.1 + status_size.1,
+            window_size.1
+        );
+
+        let expected = layout_for_window(window_size.0, window_size.1);
+        assert_eq!(
+            readout_size,
+            (expected.content_width, expected.readout_height)
+        );
+        assert_eq!(status_pos.1, expected.status_y);
+        assert_eq!(status_size.1, expected.status_height);
+
+        let resized = layout_for_window(1000, 800);
+        assert!(resized.readout_height > readout_size.1);
+        assert!(READOUT_TOP + resized.readout_height < resized.status_y);
+        assert!(resized.status_y + resized.status_height <= 800);
     }
 }

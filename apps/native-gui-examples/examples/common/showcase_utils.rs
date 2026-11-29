@@ -1011,39 +1011,93 @@ pub fn showcase_fixture_display_path(subfolder: &str) -> String {
 /// verbatim UNC prefixes (B-1746).
 pub fn format_file_manager_display_path(root_dir: &Path, current_dir: &Path) -> String {
     let base = showcase_fixture_display_path("file_manager");
-    let Some(relative) = strip_file_manager_root(current_dir, root_dir) else {
+    let Some(parts) = strip_file_manager_root_segments(current_dir, root_dir) else {
         return base;
     };
-    if relative.as_os_str().is_empty() {
-        return base;
-    }
-    let suffix = relative
-        .components()
-        .filter_map(|component| match component {
-            std::path::Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
-            _ => None,
-        })
-        .collect::<Vec<_>>()
-        .join("/");
-    if suffix.is_empty() {
+    if parts.is_empty() {
         base
     } else {
-        format!("{base}/{suffix}")
+        format!("{base}/{}", parts.join("/"))
     }
 }
 
-fn strip_file_manager_root<'a>(current: &'a Path, root: &Path) -> Option<&'a Path> {
-    if let Ok(rel) = current.strip_prefix(root) {
-        return Some(rel);
+fn strip_file_manager_root_segments(current: &Path, root: &Path) -> Option<Vec<String>> {
+    if let Ok(relative) = current.strip_prefix(root) {
+        let mut parts = Vec::new();
+        for component in relative.components() {
+            match component {
+                std::path::Component::Normal(part) => {
+                    parts.push(part.to_string_lossy().into_owned());
+                }
+                std::path::Component::ParentDir => return None,
+                std::path::Component::CurDir
+                | std::path::Component::RootDir
+                | std::path::Component::Prefix(_) => {}
+            }
+        }
+        return Some(parts);
     }
-    fn strip_verbatim(path: &Path) -> Option<&Path> {
-        path.to_str()
-            .and_then(|s| s.strip_prefix(r"\\?\"))
-            .map(Path::new)
+
+    let current_str = current.to_str()?;
+    let root_str = root.to_str()?;
+    let (current_anchored, current_segments) = split_cross_platform_segments(current_str)?;
+    let (root_anchored, root_segments) = split_cross_platform_segments(root_str)?;
+    if (!root_anchored && root_segments.is_empty())
+        || current_anchored != root_anchored
+        || current_segments.len() < root_segments.len()
+    {
+        return None;
     }
-    let norm_current = strip_verbatim(current).unwrap_or(current);
-    let norm_root = strip_verbatim(root).unwrap_or(root);
-    norm_current.strip_prefix(norm_root).ok()
+
+    let prefix_matches = root_segments
+        .iter()
+        .zip(current_segments.iter())
+        .enumerate()
+        .all(|(idx, (root_part, current_part))| {
+            *root_part == *current_part
+                || (idx == 0 && is_same_windows_drive(root_part, current_part))
+        });
+    if !prefix_matches {
+        return None;
+    }
+
+    Some(
+        current_segments[root_segments.len()..]
+            .iter()
+            .map(|part| (*part).to_owned())
+            .collect(),
+    )
+}
+
+fn split_cross_platform_segments(path: &str) -> Option<(bool, Vec<&str>)> {
+    let (anchored, stripped) = if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
+        (true, unc)
+    } else {
+        let s = path.strip_prefix(r"\\?\").unwrap_or(path);
+        (s.starts_with('/') || s.starts_with('\\'), s)
+    };
+    let mut segments = Vec::new();
+    for part in stripped.split(['/', '\\']) {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." {
+            return None;
+        }
+        segments.push(part);
+    }
+    Some((anchored, segments))
+}
+
+fn is_same_windows_drive(a: &str, b: &str) -> bool {
+    let bytes_a = a.as_bytes();
+    let bytes_b = b.as_bytes();
+    bytes_a.len() == 2
+        && bytes_b.len() == 2
+        && bytes_a[1] == b':'
+        && bytes_b[1] == b':'
+        && bytes_a[0].is_ascii_alphabetic()
+        && bytes_a[0].eq_ignore_ascii_case(&bytes_b[0])
 }
 
 pub struct ShowcaseFolderWatcherApp {
@@ -1576,6 +1630,30 @@ mod tests {
         let outside = Path::new(r"\\?\C:\Users\cbert\Desktop\secret");
         assert_eq!(
             format_file_manager_display_path(win_root, outside),
+            "utility_fixtures/file_manager"
+        );
+
+        let win_sibling = Path::new(
+            r"\\?\C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager_other\Documents",
+        );
+        assert_eq!(
+            format_file_manager_display_path(win_root, win_sibling),
+            "utility_fixtures/file_manager"
+        );
+
+        let win_non_verbatim_sibling = Path::new(
+            r"C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager_other",
+        );
+        assert_eq!(
+            format_file_manager_display_path(win_root, win_non_verbatim_sibling),
+            "utility_fixtures/file_manager"
+        );
+
+        let unix_sibling = Path::new(
+            "/tmp/native-gui-showcase-utils-229254-ThreadId(1)/file_manager_other/Photos",
+        );
+        assert_eq!(
+            format_file_manager_display_path(unix_root, unix_sibling),
             "utility_fixtures/file_manager"
         );
     }

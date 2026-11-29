@@ -36,9 +36,10 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
     from PIL import Image, ImageChops
@@ -227,6 +228,100 @@ def inspect_image_for_defects(
     return findings
 
 
+def load_showcase_step_orders(root: Path = ROOT) -> Dict[str, List[str]]:
+    """Load canonical tour step ordering per app from docs/screenshots/showcase.json."""
+    catalog_path = root / "docs" / "screenshots" / "showcase.json"
+    if not catalog_path.is_file():
+        return {}
+    try:
+        data = json.loads(catalog_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    orders: Dict[str, List[str]] = {}
+    for app_entry in data.get("apps", []):
+        if not isinstance(app_entry, dict):
+            continue
+        app_id = app_entry.get("app")
+        if not isinstance(app_id, str) or not app_id:
+            continue
+        step_ids = [
+            step["id"]
+            for step in app_entry.get("steps", [])
+            if isinstance(step, dict) and isinstance(step.get("id"), str) and step["id"]
+        ]
+        if step_ids:
+            orders[app_id] = step_ids
+    return orders
+
+
+def detect_frozen_showcase_steps(
+    lane: str,
+    app_name: str,
+    steps: List[Tuple[Path, int]],
+    step_order: Optional[List[str]] = None,
+    changed_paths: Optional[Set[Path]] = None,
+) -> Optional[VisualRegressionFinding]:
+    """Detect 3 or more consecutive tour steps sharing identical byte lengths."""
+    if len(steps) < 3:
+        return None
+
+    ordered_steps: List[Tuple[int, Path, int]] = []
+    if step_order:
+        order_index = {step_id: idx for idx, step_id in enumerate(step_order)}
+        known: List[Tuple[int, Path, int]] = []
+        unknown: List[Tuple[Path, int]] = []
+        for path, size in steps:
+            idx = order_index.get(path.stem)
+            if idx is not None:
+                known.append((idx, path, size))
+            else:
+                unknown.append((path, size))
+        known.sort(key=lambda item: (item[0], item[1].name))
+        unknown.sort(key=lambda item: item[0].name)
+        next_idx = len(step_order)
+        ordered_steps = known + [
+            (next_idx + offset, path, size) for offset, (path, size) in enumerate(unknown)
+        ]
+    else:
+        for idx, (path, size) in enumerate(sorted(steps, key=lambda item: item[0].name)):
+            ordered_steps.append((idx, path, size))
+
+    def run_is_frozen(run: List[Tuple[int, Path, int]]) -> bool:
+        if len(run) < 3:
+            return False
+        if changed_paths is not None and not any(path in changed_paths for _, path, _ in run):
+            return False
+        return True
+
+    def make_finding(run: List[Tuple[int, Path, int]]) -> VisualRegressionFinding:
+        dup_steps = [path.name for _, path, _ in run]
+        sz = run[0][2]
+        return VisualRegressionFinding(
+            path=f"docs/screenshots/{lane}/showcase/{app_name}",
+            defect_type="FROZEN_SHOWCASE_STEPS",
+            severity="error",
+            description=(
+                f"App showcase '{app_name}' captured {len(run)} consecutive identical frames ({sz} bytes) "
+                f"across tour steps: {dup_steps}."
+            ),
+            metrics={"app": app_name, "byte_size": sz, "duplicate_steps": dup_steps},
+        )
+
+    current_run: List[Tuple[int, Path, int]] = [ordered_steps[0]]
+    for idx, path, size in ordered_steps[1:]:
+        prev_idx, _, prev_size = current_run[-1]
+        if idx == prev_idx + 1 and size == prev_size:
+            current_run.append((idx, path, size))
+        else:
+            if run_is_frozen(current_run):
+                return make_finding(current_run)
+            current_run = [(idx, path, size)]
+
+    if run_is_frozen(current_run):
+        return make_finding(current_run)
+    return None
+
+
 def audit_lane(
     lane: str, discard_unchanged: bool = False
 ) -> Tuple[List[str], List[str], List[VisualRegressionFinding]]:
@@ -241,18 +336,21 @@ def audit_lane(
     changed_kept: List[str] = []
     findings: List[VisualRegressionFinding] = []
 
-    # Map showcase files to check for frozen consecutive steps
-    showcase_steps_by_app: Dict[str, List[Tuple[Path, int]]] = {}
+    # Track all showcase steps on disk and which apps had changed/untracked frames
+    all_showcase_steps_by_app: Dict[str, List[Tuple[Path, int]]] = {}
+    changed_showcase_by_app: Dict[str, Set[Path]] = {}
 
     for p in png_files:
         rel = p.relative_to(ROOT).as_posix()
+        is_showcase = "showcase" in p.relative_to(lane_dir).parts
         head_im = get_head_image(p)
 
         if head_im is None:
             # Untracked file
-            if "showcase" in rel:
+            if is_showcase:
                 app_name = p.parent.name
-                showcase_steps_by_app.setdefault(app_name, []).append((p, p.stat().st_size))
+                all_showcase_steps_by_app.setdefault(app_name, []).append((p, p.stat().st_size))
+                changed_showcase_by_app.setdefault(app_name, set()).add(p)
             changed_kept.append(rel)
             continue
 
@@ -260,6 +358,10 @@ def audit_lane(
             fresh_im = Image.open(p).convert("RGB")
         except Exception:
             continue
+
+        if is_showcase:
+            app_name = p.parent.name
+            all_showcase_steps_by_app.setdefault(app_name, []).append((p, p.stat().st_size))
 
         identical, bbox, pct = is_visually_identical(head_im, fresh_im, lane=lane)
 
@@ -272,39 +374,38 @@ def audit_lane(
             item_findings = inspect_image_for_defects(rel, head_im, fresh_im, lane=lane)
             findings.extend(item_findings)
 
-            if "showcase" in rel:
+            if is_showcase:
                 app_name = p.parent.name
-                showcase_steps_by_app.setdefault(app_name, []).append((p, p.stat().st_size))
+                changed_showcase_by_app.setdefault(app_name, set()).add(p)
 
-    # Detect frozen consecutive showcase steps
-    for app_name, steps in showcase_steps_by_app.items():
-        if len(steps) >= 3:
-            # Check if 3 or more consecutive steps share identical byte length
-            sizes = [s[1] for s in steps]
-            from collections import Counter
-            counts = Counter(sizes)
-            for sz, cnt in counts.items():
-                if cnt >= 3:
-                    dup_steps = [s[0].name for s in steps if s[1] == sz]
-                    findings.append(
-                        VisualRegressionFinding(
-                            path=f"docs/screenshots/{lane}/showcase/{app_name}",
-                            defect_type="FROZEN_SHOWCASE_STEPS",
-                            severity="error",
-                            description=(
-                                f"App showcase '{app_name}' captured {cnt} identical frames ({sz} bytes) "
-                                f"across different tour actions: {dup_steps}."
-                            ),
-                            metrics={"app": app_name, "byte_size": sz, "duplicate_steps": dup_steps},
-                        )
-                    )
-                    break
+    # Detect frozen consecutive showcase steps using tour step order
+    step_orders = load_showcase_step_orders(ROOT)
+    for app_name, changed_paths in changed_showcase_by_app.items():
+        finding = detect_frozen_showcase_steps(
+            lane=lane,
+            app_name=app_name,
+            steps=all_showcase_steps_by_app.get(app_name, []),
+            step_order=step_orders.get(app_name),
+            changed_paths=changed_paths,
+        )
+        if finding is not None:
+            findings.append(finding)
 
     return identical_reverted, changed_kept, findings
 
 
+def _write_distinct_png(path: Path, seed: int) -> None:
+    """Create a deterministic synthetic PNG whose compressed byte size varies with seed."""
+    im = Image.new("RGB", (200, 150), ((seed * 37) % 256, (seed * 53) % 256, 120))
+    for y in range(min(150, seed * 20)):
+        for x in range(200):
+            im.putpixel((x, y), ((x * 13 + y * 7 + seed * 19) % 256, (x * 5 + y * 29) % 256, (seed * 43) % 256))
+    im.save(path)
+
+
 def run_self_test() -> int:
     """Self-test for inspection engine with synthetic image fixtures."""
+    global ROOT
     if not HAVE_PIL:
         print("PIL required for self-test", file=sys.stderr)
         return 1
@@ -353,7 +454,73 @@ def run_self_test() -> int:
     color_cnt = count_unique_colors(large_colors_im, maxcolors=10)
     assert color_cnt == 1, f"Expected 1 unique color, got {color_cnt}"
 
-    print("inspect_screenshots self-test: OK (6/6 fixtures passed)")
+    # Fixture 7 (B-1759): Non-consecutive identical root states (steps 1, 7, 8) do NOT trigger FROZEN_SHOWCASE_STEPS
+    fm_order = [
+        "browse-root",
+        "navigate-documents",
+        "filter-documents",
+        "select-file",
+        "navigate-photos",
+        "navigate-source",
+        "navigate-up",
+        "refresh-folder",
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        tmp_root = Path(td)
+        sc_dir = tmp_root / "docs" / "screenshots"
+        lane_sc = sc_dir / "windows" / "showcase" / "gui_file_manager"
+        lane_sc.mkdir(parents=True)
+        (sc_dir / "showcase.json").write_text(
+            json.dumps({"apps": [{"app": "gui_file_manager", "steps": [{"id": s} for s in fm_order]}]}),
+            encoding="utf-8",
+        )
+        root_im = Image.new("RGB", (200, 150), (240, 240, 240))
+        for step_id in ("browse-root", "navigate-up", "refresh-folder"):
+            root_im.save(lane_sc / f"{step_id}.png")
+        for seed, step_id in enumerate(
+            ("navigate-documents", "filter-documents", "select-file", "navigate-photos", "navigate-source"),
+            start=1,
+        ):
+            _write_distinct_png(lane_sc / f"{step_id}.png", seed)
+
+        orig_root = ROOT
+        ROOT = tmp_root
+        try:
+            _, _, fm_findings = audit_lane("windows", discard_unchanged=False)
+            assert not any(f.defect_type == "FROZEN_SHOWCASE_STEPS" for f in fm_findings), (
+                f"Non-consecutive identical root steps triggered FROZEN_SHOWCASE_STEPS: {fm_findings}"
+            )
+
+            # Fixture 8 (B-1759): 3 consecutive identical frames in tour order DO trigger FROZEN_SHOWCASE_STEPS
+            frozen_im = Image.new("RGB", (200, 150), (180, 200, 220))
+            frozen_im.putpixel((10, 10), (1, 2, 3))
+            for step_id in ("navigate-documents", "filter-documents", "select-file"):
+                frozen_im.save(lane_sc / f"{step_id}.png")
+            _, _, frozen_findings = audit_lane("windows", discard_unchanged=False)
+            frozen = [f for f in frozen_findings if f.defect_type == "FROZEN_SHOWCASE_STEPS"]
+            assert len(frozen) == 1, f"Expected 1 FROZEN_SHOWCASE_STEPS finding, got {frozen_findings}"
+            assert frozen[0].metrics["duplicate_steps"] == [
+                "navigate-documents.png",
+                "filter-documents.png",
+                "select-file.png",
+            ], f"Unexpected consecutive run reported: {frozen[0].metrics}"
+
+            # Fixture 9: Deterministic filename fallback when showcase.json is absent
+            (sc_dir / "showcase.json").unlink()
+            fallback_steps = [
+                (lane_sc / "01-step.png", 100),
+                (lane_sc / "02-step.png", 100),
+                (lane_sc / "03-step.png", 100),
+                (lane_sc / "04-step.png", 200),
+            ]
+            fallback_finding = detect_frozen_showcase_steps("windows", "gui_fallback", fallback_steps)
+            assert fallback_finding is not None and fallback_finding.defect_type == "FROZEN_SHOWCASE_STEPS", (
+                "Fallback consecutive frozen step detection failed"
+            )
+        finally:
+            ROOT = orig_root
+
+    print("inspect_screenshots self-test: OK (9/9 fixtures passed)")
     return 0
 
 

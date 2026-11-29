@@ -200,6 +200,36 @@ fn main() {
     let second = readout(&mut ui, &mut demo);
     harness.check(first == second, "re-rendering produces identical rows");
 
+    // 11. B-1760: readout_list height fits all 9 rows cleanly above status inside window bounds.
+    let window_size = ui
+        .widget(widgets.window)
+        .and_then(|spec| spec.size)
+        .unwrap_or((0, 0));
+    let readout_pos = ui
+        .widget(widgets.readout_list)
+        .and_then(|spec| spec.position)
+        .unwrap_or((0, 0));
+    let readout_size = ui
+        .widget(widgets.readout_list)
+        .and_then(|spec| spec.size)
+        .unwrap_or((0, 0));
+    let status_pos = ui
+        .widget(widgets.status)
+        .and_then(|spec| spec.position)
+        .unwrap_or((0, 0));
+    let status_size = ui
+        .widget(widgets.status)
+        .and_then(|spec| spec.size)
+        .unwrap_or((0, 0));
+    harness.check(
+        demo.targets.len() == 9
+            && readout_size.1 >= access_core::READOUT_MIN_HEIGHT_FOR_ALL_ROWS
+            && readout_size.1 >= 200
+            && readout_pos.1 + readout_size.1 < status_pos.1
+            && status_pos.1 + status_size.1 <= window_size.1,
+        "readout_list height accommodates all 9 rows above status inside window bounds (B-1760)",
+    );
+
     if harness.failures == 0 {
         println!(
             "mock_access PASS — {} scenarios, {} inspector rows",
