@@ -113,9 +113,9 @@ use windows::Win32::UI::Controls::{
     TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE,
     TBSTYLE_EX_DRAWDDARROWS, TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TB_ADDBUTTONS,
     TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
-    TB_DELETEBUTTON, TB_GETEXTENDEDSTYLE, TB_HITTEST, TB_SETEXTENDEDSTYLE, TB_SETIMAGELIST,
-    TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW,
-    TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    TB_DELETEBUTTON, TB_GETBUTTON, TB_GETEXTENDEDSTYLE, TB_HITTEST, TB_SETEXTENDEDSTYLE,
+    TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE,
+    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
 };
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::UI::Controls::{
@@ -815,6 +815,84 @@ unsafe fn fill_toolbar_tooltip(info: &mut NMTBGETINFOTIPW) -> bool {
         std::ptr::copy_nonoverlapping(text.as_ptr(), info.pszText.0, copy);
         *info.pszText.0.add(copy) = 0;
         true
+    }
+}
+
+/// Entry `index` of a toolbar's double-null string table property.
+fn toolbar_table_entry(hwnd: HWND, prop: PCWSTR, index: usize) -> Option<String> {
+    // SAFETY: The property, when present, is the toolbar-owned Vec<u16> installed by `apply_toolbar_items` and freed only on WM_DESTROY of the same window, on whose thread accessibility calls arrive.
+    unsafe {
+        let value = GetPropW(hwnd, prop);
+        if value.0.is_null() {
+            return None;
+        }
+        let pool = &*(value.0 as *const Vec<u16>);
+        let entry = pool.split(|unit| *unit == 0).nth(index)?;
+        (!entry.is_empty()).then(|| String::from_utf16_lossy(entry))
+    }
+}
+
+const TB_GETHOTITEM_MSG: u32 = 0x0400 + 71;
+const TB_SETHOTITEM_MSG: u32 = 0x0400 + 72;
+
+/// The toolbar's hot (keyboard-current) button index.
+fn toolbar_hot_index(hwnd: HWND) -> Option<i32> {
+    // SAFETY: Scalar query on a live toolbar window.
+    let result = unsafe { SendMessageW(hwnd, TB_GETHOTITEM_MSG, Some(WPARAM(0)), Some(LPARAM(0))) };
+    let hot = result.0 as i32;
+    (hot >= 0).then_some(hot)
+}
+
+/// Tells screen readers which button is current: the bar itself has
+/// focus, but its buttons are not windows, so the focus event names the
+/// button as a child of the bar (child ids are button index + 1). The
+/// control raises this itself when the arrow keys move.
+fn toolbar_announce_hot_item(hwnd: HWND) {
+    if let Some(hot) = toolbar_hot_index(hwnd) {
+        notify_win_event(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT.0, hot + 1);
+    }
+}
+
+/// Keyboard focus reached a toolbar: make its first usable button current
+/// so the arrow keys have somewhere to start and a screen reader has a
+/// button to read, or re-announce the button that already is.
+fn toolbar_focus_entered(hwnd: HWND) {
+    if toolbar_hot_index(hwnd).is_some() {
+        toolbar_announce_hot_item(hwnd);
+        return;
+    }
+    // SAFETY: Synchronous toolbar queries on a live window; TBBUTTON is a local the control fills.
+    unsafe {
+        let count = SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+        for index in 0..count.max(0) {
+            let mut button = TBBUTTON::default();
+            let got = SendMessageW(
+                hwnd,
+                TB_GETBUTTON,
+                Some(WPARAM(index as usize)),
+                Some(LPARAM(&mut button as *mut TBBUTTON as isize)),
+            )
+            .0;
+            if got == 0 {
+                continue;
+            }
+            let separator = u32::from(button.fsStyle) & BTNS_SEP != 0;
+            let usable = u32::from(button.fsState) & TBSTATE_ENABLED != 0
+                && u32::from(button.fsState) & TBSTATE_HIDDEN == 0;
+            if !separator && usable {
+                // The control announces the buttons the arrow keys move to,
+                // but not one made current by a message, so this one is
+                // announced here.
+                SendMessageW(
+                    hwnd,
+                    TB_SETHOTITEM_MSG,
+                    Some(WPARAM(index as usize)),
+                    Some(LPARAM(0)),
+                );
+                toolbar_announce_hot_item(hwnd);
+                return;
+            }
+        }
     }
 }
 
@@ -2434,6 +2512,7 @@ impl Win32Backend {
         let mut labels: Vec<u16> = Vec::new();
         let mut slots: Vec<(usize, usize)> = Vec::new();
         let mut tips: Vec<u16> = Vec::new();
+        let mut names: Vec<u16> = Vec::new();
         let mut buttons: Vec<TBBUTTON> = Vec::with_capacity(items.len());
         let mut slot = 0usize;
         for (index, item) in items.iter().enumerate() {
@@ -2453,6 +2532,7 @@ impl Win32Backend {
                     // Separators keep an (empty) entry so the tooltip table
                     // stays index-aligned with the button positions.
                     tips.push(0);
+                    names.push(0);
                 }
                 ToolbarItem::Tool(tool) => {
                     self.toolbar_commands.insert(command, (widget_id, tool.id));
@@ -2513,6 +2593,10 @@ impl Win32Backend {
                     });
                     tips.extend(tip.encode_utf16());
                     tips.push(0);
+                    // Every tool keeps its label as its accessible name, an
+                    // icon-only one included.
+                    names.extend(tool.label.encode_utf16());
+                    names.push(0);
                     buttons.push(TBBUTTON {
                         iBitmap: bitmap,
                         idCommand: command as i32,
@@ -2526,6 +2610,7 @@ impl Win32Backend {
         }
         labels.push(0);
         tips.push(0);
+        names.push(0);
 
         // SAFETY: The live HWND's NATIVE_GUI_TOOLBAR_TIPS property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
@@ -2602,6 +2687,17 @@ impl Win32Backend {
             let _ = SetPropW(
                 hwnd,
                 w!("NATIVE_GUI_TOOLBAR_TIPS"),
+                Some(HANDLE(boxed as *mut _)),
+            );
+            let previous = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_NAMES"));
+            if !previous.0.is_null() {
+                drop(Box::from_raw(previous.0 as *mut Vec<u16>));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_NAMES"));
+            }
+            let boxed = Box::into_raw(Box::new(names));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_TOOLBAR_NAMES"),
                 Some(HANDLE(boxed as *mut _)),
             );
         }
@@ -5297,6 +5393,10 @@ unsafe extern "system" fn window_proc(
             if !tips_prop.0.is_null() {
                 drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
             }
+            let names_prop = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_NAMES")).unwrap_or_default();
+            if !names_prop.0.is_null() {
+                drop(Box::from_raw(names_prop.0 as *mut Vec<u16>));
+            }
             // Release the UI Automation provider cache (DEFENSE-007b/B-554).
             drop_uia_provider(hwnd);
             // Release the accessibility snapshot attached by `create_widget`.
@@ -5357,8 +5457,15 @@ fn default_action_for(role: AccessibleRole) -> Option<&'static str> {
 }
 
 fn a11y_snapshot_for_spec(spec: &WidgetSpec) -> A11ySnapshot {
+    // A toolbar's text is its title (it is not drawn), so it names the bar.
+    let name = spec.accessibility.name.clone().or_else(|| {
+        (spec.kind == WidgetKind::Toolbar)
+            .then(|| spec.text.clone())
+            .flatten()
+            .filter(|text| !text.is_empty())
+    });
     A11ySnapshot {
-        name: spec.accessibility.name.clone(),
+        name,
         description: spec.accessibility.description.clone(),
         role: spec.accessibility.role,
         state: AccessibilityState::of(spec),
@@ -6287,6 +6394,18 @@ impl NativeGuiAccessible {
         }
     }
 
+    /// Button index of a toolbar child id (index + 1), when this object is
+    /// a toolbar.
+    fn toolbar_child(&self, varchild: &VARIANT) -> Option<usize> {
+        if self.snapshot.role != AccessibleRole::Toolbar {
+            return None;
+        }
+        match variant_i4_value(varchild) {
+            Some(child) if child > 0 => Some(child as usize - 1),
+            _ => None,
+        }
+    }
+
     /// `CHILDID_SELF` (0); non-integer variants are treated as self for
     /// compatibility with clients that pass `VT_EMPTY`.
     fn is_self(&self, varchild: &VARIANT) -> bool {
@@ -6405,6 +6524,13 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
     }
 
     fn get_accChild(&self, varchild: &VARIANT) -> windows::core::Result<IDispatch> {
+        if self.toolbar_child(varchild).is_some() {
+            // Tools are simple children of this object (S_FALSE). The
+            // system object would hand a dropdown tool out as an object of
+            // its own whose parent is the unnamed system toolbar, so a
+            // screen reader would leave this toolbar to read it.
+            return Err(windows::core::Error::from_hresult(S_FALSE));
+        }
         if let Some(standard) = &self.standard {
             if let Ok(child) =
                 // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
@@ -6433,6 +6559,15 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
                 if !name.is_empty() {
                     return Ok(name);
                 }
+            }
+        }
+        if let Some(index) = self.toolbar_child(varchild) {
+            // An icon-only tool draws no text, so the system object has no
+            // name for it; the tool's label is its name.
+            if let Some(name) =
+                toolbar_table_entry(self.handle(), w!("NATIVE_GUI_TOOLBAR_NAMES"), index)
+            {
+                return Ok(BSTR::from(name.as_str()));
             }
         }
         if !self.is_self(varchild) {
@@ -6476,6 +6611,14 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
                 }
             }
         }
+        if let Some(index) = self.toolbar_child(varchild) {
+            // A tool's tooltip describes it unless it only repeats the label.
+            let tip = toolbar_table_entry(self.handle(), w!("NATIVE_GUI_TOOLBAR_TIPS"), index);
+            let name = toolbar_table_entry(self.handle(), w!("NATIVE_GUI_TOOLBAR_NAMES"), index);
+            if let Some(tip) = tip.filter(|tip| Some(tip) != name.as_ref()) {
+                return Ok(BSTR::from(tip.as_str()));
+            }
+        }
         if let Some(standard) = &self.standard {
             if let Ok(description) =
                 // SAFETY: VT_DISPATCH is checked before cloning the matching ManuallyDrop interface field, so the returned IDispatch owns its reference.
@@ -6516,6 +6659,19 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
                 // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
                 unsafe { standard.get_accState(varchild) }
             {
+                if let Some(index) = self.toolbar_child(varchild) {
+                    // Arrow keys move the bar's current button while the bar
+                    // keeps window focus; that button is the focused child.
+                    let mut flags = variant_i4_value(&state).unwrap_or(0);
+                    if flags & STATE_SYSTEM_UNAVAILABLE == 0 {
+                        flags |= STATE_SYSTEM_FOCUSABLE;
+                    }
+                    let bar_focused = owning_thread_focus(self.handle()) == Some(self.handle());
+                    if bar_focused && toolbar_hot_index(self.handle()) == Some(index as i32) {
+                        flags |= STATE_SYSTEM_FOCUSED;
+                    }
+                    return Ok(variant_i4(flags));
+                }
                 return Ok(state);
             }
         }
@@ -6567,6 +6723,13 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
     }
 
     fn accFocus(&self) -> windows::core::Result<VARIANT> {
+        if self.snapshot.role == AccessibleRole::Toolbar
+            && owning_thread_focus(self.handle()) == Some(self.handle())
+        {
+            if let Some(hot) = toolbar_hot_index(self.handle()) {
+                return Ok(variant_i4(hot + 1));
+            }
+        }
         if let Some(standard) = &self.standard {
             if let Ok(focus) =
                 // SAFETY: The COM/UIA object is held by an owning interface reference for this call; out values are initialized and returned interface/VARIANT ownership follows COM rules.
@@ -13674,14 +13837,21 @@ impl Backend for Win32Backend {
             SetParent(child_widget.hwnd, Some(parent_widget.hwnd))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
 
+            // `SetParent` puts the child at the top of its new siblings, so
+            // attaching in order would stack them last-first. Sending it to
+            // the bottom keeps sibling order equal to attach order, the way a
+            // dialog template stacks its controls: screen readers walk
+            // siblings in that order and name an unlabelled field from the
+            // label just before it.
+            use windows::Win32::UI::WindowsAndMessaging::HWND_BOTTOM;
             SetWindowPos(
                 child_widget.hwnd,
-                Some(HWND(null_mut())),
+                Some(HWND_BOTTOM),
                 0,
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
@@ -13737,9 +13907,15 @@ impl Backend for Win32Backend {
                         let _ = ScreenToClient(parent_hwnd, &mut top_left);
                         let _ = ScreenToClient(parent_hwnd, &mut bottom_right);
                         let height = (bottom_right.y - top_left.y).max(1);
+                        // The stepper overlaps the edit's right edge, so it
+                        // sits directly above the edit (not above every
+                        // sibling) to keep the attach order intact.
+                        let insert_after = sibling_window(edit_hwnd, GW_HWNDPREV)
+                            .filter(|previous| *previous != buddy)
+                            .unwrap_or(HWND(null_mut()));
                         let _ = SetWindowPos(
                             buddy,
-                            Some(HWND(null_mut())),
+                            Some(insert_after),
                             bottom_right.x - UPDOWN_WIDTH,
                             top_left.y,
                             UPDOWN_WIDTH,
@@ -14383,8 +14559,13 @@ impl Backend for Win32Backend {
             SetFocus(Some(widget.hwnd))
                 .map_err(|e| GuiError::Backend(format!("SetFocus failed: {e}")))?;
         }
-        notify_win_event(EVENT_OBJECT_FOCUS, widget.hwnd, OBJID_CLIENT.0, 0);
-        uia_notify_focus_changed(widget.hwnd);
+        // Standard controls raise their own focus events (a list raises
+        // one for its current row); a second one for the control itself
+        // makes screen readers read the control again after the row.
+        if backend_owned_window(widget.kind) {
+            notify_win_event(EVENT_OBJECT_FOCUS, widget.hwnd, OBJID_CLIENT.0, 0);
+            uia_notify_focus_changed(widget.hwnd);
+        }
         Ok(())
     }
 
@@ -14784,6 +14965,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let hwnd = widget.hwnd;
+        let backend_owned = backend_owned_window(widget.kind);
 
         self.posted_accessible_notifications
             .push((widget_id, notification.clone()));
@@ -14804,8 +14986,12 @@ impl Backend for Win32Backend {
                 }
             }
             AccessibleNotification::FocusChanged => {
-                notify_win_event(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT.0, 0);
-                uia_notify_focus_changed(hwnd);
+                // A standard control raised its own focus events when it
+                // took focus (see `set_focus`).
+                if backend_owned {
+                    notify_win_event(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT.0, 0);
+                    uia_notify_focus_changed(hwnd);
+                }
             }
             AccessibleNotification::Announcement(message) => {
                 notify_win_event(EVENT_SYSTEM_ALERT, hwnd, OBJID_CLIENT.0, 0);
@@ -19248,8 +19434,15 @@ impl Win32Backend {
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let focused = msg.message == WM_BRIDGED_FOCUS_IN;
                     if focused {
-                        notify_win_event(EVENT_OBJECT_FOCUS, msg.hwnd, OBJID_CLIENT.0, 0);
-                        uia_notify_focus_changed(msg.hwnd);
+                        // Standard controls already raised their own focus
+                        // events (see `set_focus`).
+                        if backend_owned_window(native.kind) {
+                            notify_win_event(EVENT_OBJECT_FOCUS, msg.hwnd, OBJID_CLIENT.0, 0);
+                            uia_notify_focus_changed(msg.hwnd);
+                        }
+                        if native.kind == WidgetKind::Toolbar {
+                            toolbar_focus_entered(msg.hwnd);
+                        }
                         if native.kind == WidgetKind::Window {
                             self.focus_into_window(msg.hwnd);
                         }
@@ -28607,6 +28800,240 @@ mod tests {
         let flags = acc_state(&query_accessible(save_hwnd), &self_child);
         assert_ne!(flags & STATE_SYSTEM_UNAVAILABLE, 0);
 
+        ui.remove(window).ok();
+    }
+
+    /// Sibling windows stack in attach order, so object navigation runs
+    /// top-down and an unlabelled field takes its name from the label
+    /// attached just before it.
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn attach_order_is_sibling_order() {
+        use windows::Win32::UI::WindowsAndMessaging::GW_CHILD;
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSiblingOrder").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Sibling order"))
+            .expect("window");
+        let label = ui
+            .create(WidgetKind::Label, Some("Nickname:"))
+            .expect("label");
+        let field = ui.create(WidgetKind::TextInput, Some("")).expect("field");
+        let go = ui.create(WidgetKind::Button, Some("Go")).expect("button");
+        for child in [label, field, go] {
+            ui.attach(window, child).expect("attach");
+        }
+        ui.show(window).expect("show");
+        let hwnd_of =
+            |ui: &Ui<Win32Backend>, id| ui.backend().widgets.get(&id).expect("widget").hwnd;
+        let window_hwnd = hwnd_of(&ui, window);
+        let expected = [hwnd_of(&ui, label), hwnd_of(&ui, field), hwnd_of(&ui, go)];
+
+        let mut order = Vec::new();
+        let mut next = sibling_window(window_hwnd, GW_CHILD);
+        while let Some(hwnd) = next {
+            if expected.contains(&hwnd) {
+                order.push(hwnd);
+            }
+            next = sibling_window(hwnd, GW_HWNDNEXT);
+        }
+        assert_eq!(order, expected, "siblings must stack in attach order");
+
+        let standard = standard_accessible(expected[1]).expect("system object");
+        let self_child = variant_i4(0);
+        // SAFETY: The system object is held by an owning interface reference for this call.
+        let name = unsafe { standard.get_accName(&self_child) }
+            .map(|name| name.to_string())
+            .unwrap_or_default();
+        assert!(
+            name.contains("Nickname"),
+            "the system object names the field from the label before it: {name:?}"
+        );
+        ui.remove(window).ok();
+    }
+
+    thread_local! {
+        static FOCUS_EVENTS: RefCell<Vec<(isize, i32, i32)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "system" fn record_focus_event(
+        _hook: windows::Win32::UI::Accessibility::HWINEVENTHOOK,
+        _event: u32,
+        hwnd: HWND,
+        id_object: i32,
+        id_child: i32,
+        _thread: u32,
+        _time: u32,
+    ) {
+        FOCUS_EVENTS.with(|events| {
+            events
+                .borrow_mut()
+                .push((hwnd.0 as isize, id_object, id_child))
+        });
+    }
+
+    /// Records the focus events this process raises while `body` runs.
+    fn with_focus_events(
+        ui: &mut Ui<Win32Backend>,
+        body: impl FnOnce(&mut Ui<Win32Backend>),
+    ) -> Vec<(isize, i32, i32)> {
+        use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent};
+        use windows::Win32::UI::WindowsAndMessaging::WINEVENT_OUTOFCONTEXT;
+        FOCUS_EVENTS.with(|events| events.borrow_mut().clear());
+        // SAFETY: An out-of-context hook for this process, delivered on this thread while it pumps messages; removed before returning.
+        let hook = unsafe {
+            SetWinEventHook(
+                EVENT_OBJECT_FOCUS,
+                EVENT_OBJECT_FOCUS,
+                None,
+                Some(record_focus_event),
+                std::process::id(),
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            )
+        };
+        assert!(!hook.is_invalid(), "SetWinEventHook");
+        body(ui);
+        for _ in 0..4 {
+            let _ = drain_all_events(ui);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        // SAFETY: The hook handle was returned by SetWinEventHook above.
+        unsafe {
+            let _ = UnhookWinEvent(hook);
+        }
+        FOCUS_EVENTS.with(|events| events.borrow().clone())
+    }
+
+    /// A standard control raises its own focus event; the backend adds
+    /// none, so a screen reader does not read the control a second time
+    /// after the row or item the control itself announced.
+    #[test]
+    #[cfg(feature = "widgets-choice")]
+    fn standard_controls_raise_a_single_focus_event() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSingleFocusEvent").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Focus events"))
+            .expect("window");
+        let save = ui.create(WidgetKind::Button, Some("Save")).expect("button");
+        let subscribe = ui
+            .create(WidgetKind::Checkbox, Some("Subscribe"))
+            .expect("checkbox");
+        ui.attach(window, save).expect("attach button");
+        ui.attach(window, subscribe).expect("attach checkbox");
+        ui.show(window).expect("show");
+        ui.focus(save).expect("focus save");
+        let _ = drain_all_events(&mut ui);
+        let subscribe_hwnd = ui.backend().widgets.get(&subscribe).expect("check").hwnd;
+
+        let events = with_focus_events(&mut ui, |ui| {
+            ui.focus(subscribe).expect("focus check box");
+        });
+        let own = events
+            .iter()
+            .filter(|(hwnd, object, child)| {
+                *hwnd == subscribe_hwnd.0 as isize && *object == OBJID_CLIENT.0 && *child == 0
+            })
+            .count();
+        assert_eq!(own, 1, "one focus event for the check box: {events:?}");
+        ui.remove(window).ok();
+    }
+
+    /// Keyboard focus on a toolbar lands on its first usable tool: the bar
+    /// is named by its text, the current tool is the focused child (child
+    /// id = index + 1) with a focus event, an icon-only tool is named by
+    /// its label and described by its tooltip, and a checked toggle
+    /// reports its state.
+    #[test]
+    fn toolbar_focus_reports_the_current_tool() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiToolbarFocus").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Toolbar focus"))
+            .expect("window");
+        let toolbar = ui
+            .create(WidgetKind::Toolbar, Some("Main"))
+            .expect("toolbar");
+        ui.attach(window, toolbar).expect("attach toolbar");
+        let items = vec![
+            ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(1), "Off").with_enabled(false)),
+            ToolbarItem::Separator,
+            ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(2), "New")),
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(3), "Open")
+                    .with_icon(IconRole::Open)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Open a document"),
+            ),
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(4), "Bold")
+                    .with_checkable()
+                    .with_checked(true),
+            ),
+        ];
+        ui.set_toolbar_items(toolbar, items).expect("set items");
+        ui.show(window).expect("show");
+        let _ = drain_all_events(&mut ui);
+        let bar = ui.backend().widgets.get(&toolbar).expect("toolbar").hwnd;
+
+        let events = with_focus_events(&mut ui, |ui| {
+            ui.focus(toolbar).expect("focus toolbar");
+        });
+        assert_eq!(
+            toolbar_hot_index(bar),
+            Some(2),
+            "first usable tool is current"
+        );
+        assert!(
+            events.contains(&(bar.0 as isize, OBJID_CLIENT.0, 3)),
+            "focus event for the current tool: {events:?}"
+        );
+
+        let object = query_accessible(bar);
+        assert_eq!(acc_name(&object, &variant_i4(0)), "Main");
+        // SAFETY: The COM object is held by an owning interface reference for this call.
+        let focus = unsafe { object.accFocus() }.expect("accFocus");
+        assert_eq!(variant_i4_value(&focus), Some(3));
+        let flags = acc_state(&object, &variant_i4(3));
+        assert_ne!(flags & STATE_SYSTEM_FOCUSED, 0, "current tool: {flags:#x}");
+        let flags = acc_state(&object, &variant_i4(4));
+        assert_eq!(flags & STATE_SYSTEM_FOCUSED, 0, "other tool: {flags:#x}");
+        assert_eq!(acc_name(&object, &variant_i4(4)), "Open");
+        // SAFETY: The COM object is held by an owning interface reference for this call.
+        let description = unsafe { object.get_accDescription(&variant_i4(4)) }
+            .expect("description")
+            .to_string();
+        assert_eq!(description, "Open a document");
+        let flags = acc_state(&object, &variant_i4(5));
+        assert_ne!(
+            flags & STATE_SYSTEM_CHECKED,
+            0,
+            "checked toggle: {flags:#x}"
+        );
+        // Tools are simple children of the named toolbar object.
+        // SAFETY: The COM object is held by an owning interface reference for this call.
+        assert!(unsafe { object.get_accChild(&variant_i4(3)) }.is_err());
+
+        // The arrow keys move the current tool and announce it.
+        let events = with_focus_events(&mut ui, |_| {
+            // SAFETY: Synchronous key message to a live toolbar of this test thread.
+            unsafe {
+                let _ = SendMessageW(bar, 0x0100, Some(WPARAM(0x27)), Some(LPARAM(0)));
+            }
+        });
+        assert_eq!(
+            toolbar_hot_index(bar),
+            Some(3),
+            "Right moves to the next tool"
+        );
+        assert!(
+            events.contains(&(bar.0 as isize, OBJID_CLIENT.0, 4)),
+            "focus event for the next tool: {events:?}"
+        );
         ui.remove(window).ok();
     }
 

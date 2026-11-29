@@ -318,19 +318,26 @@ Still open on Linux:
 
 ## Windows run (2026-11-29)
 
-- **Host:** YogaCL, Windows 11 26H2 (build 26300) on ARM64, 150% display
-  scale (unchanged).
-- **Commit:** `6ef395e2` plus the Windows backend fixes listed below,
-  which landed in the same commit as this section.
+- **Host:** YogaCL, Windows 11 26H2 (build 26300) on ARM64. The first
+  pass ran at 150% display scale; the second pass ran at 100%, where the
+  display has stayed.
+- **Commits:** `6ef395e2` plus the first set of Windows backend fixes
+  (Tab traversal, live focus state, tooltips), which landed with the
+  first version of this section. The second set (toolbar, list focus
+  events, sibling order) landed with the second pass below.
 - **Tools:** NVDA 2026.3 (portable copy, scratch configuration, silent
   synthesizer, log level 12), Python 3.13 with `comtypes` for the UI
   Automation dump.
-- **Time:** first pass 1:34–1:49 PM PST, final pass after the fixes
-  1:52–1:54 PM PST on 29 November 2026.
+- **Time:** first pass 1:34–1:54 PM PST; second pass 2:35 PM PST (toolbar
+  before the fixes) and 3:04–3:09 PM PST (all five examples after them),
+  on 29 November 2026.
 - **Method:** each example (debug build) was started, brought to the
   foreground, and driven with Tab, Shift+Tab, Space, and arrow keys sent
   as real key strokes. After every key a script recorded the focused
-  element from UI Automation. Speech came from the NVDA log.
+  element from UI Automation. Speech came from the NVDA log. Arrow keys
+  must be sent as extended keys: in the first pass they were not, so
+  NVDA took them as numeric keypad review commands, which is where the
+  "Bottom", "blank" toolbar speech below came from.
 
 ### Gaps found and fixed in the Windows backend
 
@@ -339,13 +346,18 @@ Still open on Linux:
 | No Tab traversal | Backend windows are plain windows, not dialogs, so nothing handled Tab: focus stayed where it was, and a window that opened without a focused control left the user on the bare frame. Buttons and check boxes were also created without `WS_TABSTOP`. | The message pump moves focus on Tab / Shift+Tab between visible, enabled tab stops of the same window in creation order (the order of `Ui::focus_order`), wrapping at both ends. Every widget the shared model treats as focusable starts as a tab stop. A multi-line edit or a canvas keeps Tab, and Ctrl+Tab leaves it. When a window itself takes focus, focus moves to the control that had it when the window was last deactivated, or else to the first focusable control. |
 | Focused controls not announced | The MSAA object served for standard controls reported state from the shared snapshot only, so the focused control never carried `STATE_SYSTEM_FOCUSED`. NVDA drops a focus event whose object is not focused, so Tab onto buttons, check boxes, text fields, and sliders was silent. A check box toggled from the keyboard also kept reporting its creation-time state. | The object takes focus, pressed, checked, mixed, read-only, and expanded/collapsed bits from the live control (the system object, plus the owning thread's focus window). The snapshot still decides availability and selection. |
 | Tooltips not exposed | GTK exposes a tooltip as the description, and as the name of a field that has no label. On Windows the tooltip was not exposed, so text fields read a guessed neighbour label ("Email" on the name field in `gui_taborder`) or nothing, and descriptions such as "Fifth focus candidate" were missing. | The tooltip is stored with the accessibility snapshot. It names an unnamed text field, combo box, spin box, or slider, and otherwise serves as the description. An explicit accessible name or description still wins. |
+| Toolbar had no name and no current tool | The toolbar took Tab focus as an unnamed "tool bar". No tool was current, so the arrow keys did nothing, and the icon-only Open tool had no name at all. | The toolbar's text ("Main") names it. When the toolbar takes focus, its first enabled tool becomes current and is announced as the focused child of the toolbar; the control announces the tools the arrow keys move to. Tools are simple children of the named toolbar object and report the system role (button, radio button, check box, split button), checked state, and a focusable/focused state. Every tool is named by its label, an icon-only one included, and a tooltip that differs from the label is its description. |
+| Extra focus event on standard controls | On every focus change the backend raised its own focus event for the control on top of the ones Windows raises. For a list, NVDA read the row and then "<list name>, window". | Only backend-drawn windows (canvas, data grid, split pane, window, container) raise their own focus event; standard controls keep the events Windows raises. |
+| Controls stacked in reverse order | Attaching a control put it at the top of its siblings, so siblings stacked last-first. Object navigation ran bottom-up, and a control without a name took the label after it rather than the one before it ("Preview" on the Controls Lab catalog list, which has no label). | Attaching a control sends it to the bottom of its siblings, so sibling order is attach order, as in a dialog. A spin box's stepper sits just above its edit. Screenshots of all 75 example windows were taken before and after this change and compared pixel by pixel: only the title bar, window corners, and one status label whose timing varies between runs differed. |
 
-Tests: `tab_key_moves_focus_between_tab_stops`,
-`msaa_state_reports_live_focus_and_check_state`, and
-`tooltip_names_unlabelled_fields_and_describes_buttons` in
-`crates/native-gui-win32`.
+Tests in `crates/native-gui-win32`: `tab_key_moves_focus_between_tab_stops`,
+`msaa_state_reports_live_focus_and_check_state`,
+`tooltip_names_unlabelled_fields_and_describes_buttons`,
+`toolbar_focus_reports_the_current_tool`,
+`standard_controls_raise_a_single_focus_event`, and
+`attach_order_is_sibling_order`.
 
-### What NVDA speaks (final pass)
+### What NVDA speaks (second pass)
 
 Speech is quoted from the NVDA log, with NVDA's separate speech items
 joined by commas.
@@ -358,7 +370,7 @@ typed edits announce as text changes., selected Ada Lovelace".
 |------|--------|---------|
 | Send release notes | "Send release notes, check box, checked, Checked while release notes should be emailed; …" | Correct. |
 | Volume | "Volume, slider, 40, Preview volume; …" | Correct. |
-| Plan list | "Plan, list, Selects the account plan; …", "Team", "Team", "Plan, window" | Partial: correct name, role, description, and row, then the row repeated and a stray "Plan, window". |
+| Plan list | "Plan, list, Selects the account plan; …", "Team", "Team" | Correct. The stray "Plan, window" is gone. NVDA reads the row twice for any Win32 list box (see below). |
 | Save document | "Save document, button, Writes the document to disk (press action)." | Correct. |
 | Disable Delete button | "Disable Delete button, check box, checked, Toggles the Delete button …" | Correct. Space spoke "not checked", then "checked". |
 | Delete document | not reached | Correct: disabled at start, so Tab skips it. |
@@ -369,38 +381,50 @@ button.
 **`gui_taborder`.** "Tab order — focus traversal, window", then "First
 focus candidate in the tab order, edit, Ada Lovelace". Tab: "Second focus
 candidate, edit, selected ada@example.com"; "Send release notes, check
-box, checked, Third focus candidate"; "list, Fourth focus candidate",
-"Team", "window"; "Save, button, Fifth focus candidate"; then a wrap to
-the first field. The disabled "Legacy renderer" check box was skipped.
-Shift+Tab from the first field went to Save. Correct apart from the
-unnamed list and the stray "window".
+box, checked, Third focus candidate"; "Plan, list, Fourth focus
+candidate", "Team", "Team"; "Save, button, Fifth focus candidate"; then a
+wrap to the first field. The disabled "Legacy renderer" check box was
+skipped. Shift+Tab from the first field went to Save. Correct; the list
+now takes its name from the "Plan" label before it.
 
 **`gui_widget_toolbar`.** "Toolbar widget example, window", then "Check
-Left, button". Tab: "Toggle Bold, button" (Space spoke "pressed" as the
-Bold tool changed state), "Disable New, button", "Try vertical, button",
-then "tool bar". On the toolbar, Right Arrow spoke "Bottom", "blank" and
-no role. Partial: the action buttons are correct, but the toolbar takes
-focus with no name and no current tool, and arrowing does not announce
-tools the way Orca announces GTK's toggle and push buttons.
+Left, button". Tab: "Toggle Bold, button", "Disable New, button", "Try
+vertical, button", then "Main, tool bar", "New, button, Start a new
+document (icon + text)". Right Arrow: "Open, button, Open a document
+(icon only; hover shows the label)"; "Save, button, Save the current
+document"; "Left, radio button, not checked"; "Center, radio button, not
+checked"; "Right, radio button, not checked"; "Bold, check box, not
+checked". Space: "checked". Left Arrow: "Right, radio button, not
+checked". Left Arrow from New wraps to "Layout, split button", skipping
+the disabled Off tool. Correct. Before the fix (2:35 PM PST) the same
+Tab spoke only "tool bar".
 
 **`gui_todo_board`.** "Task Board — Native GUI, window", then "Type a
 task, then press Enter, edit, blank". Tab: "Add Task, button, Add the
 task from the input"; "Clear Done, button, Remove all completed tasks";
 "Move left, button, Move the selected task to nothing (already
 leftmost)"; "Move right, button, Move the selected task to In Progress";
-"Delete task, button, Delete the selected task"; "list", "Draft the
-example plan, not selected", "window"; then the next column's buttons.
-Correct apart from the unnamed column lists and the stray "window".
+"Delete task, button, Delete the selected task"; "To Do · 2, list",
+"Draft the example plan, not selected" (twice); then the next column's
+buttons. Correct: the column list now takes its name from the column
+header before it, and the stray "window" is gone.
 
 **`gui_controls_lab`.** "Controls Lab, window", then "Type to filter the
 catalog (name, category, or description), edit, blank". Tab: "list",
-"All, not selected", "window"; "Preview, list", "Button · Push button
-that emits Clicked", "Preview, window"; "Preview text (Ui::set_text),
-edit, selected Preview text"; "Preview value (Ui::set_value), slider,
-35"; "Enabled, check box, checked"; "Hidden, check box, not checked";
-"Reset preview, button, Restore default preview values"; the events
-list; "Preview, grouping", "Preview text, button"; then a wrap to the
-filter.
+"All, not selected"; "list", "Button · Push button that emits Clicked"
+(twice); "Preview text (Ui::set_text), edit, selected Preview text";
+"Preview value (Ui::set_value), slider, 35"; "Enabled, check box,
+checked"; "Hidden, check box, not checked"; "Reset preview, button,
+Restore default preview values"; "Button · Choice · Push button that
+emits Clicked, list" (the status line above the event log) and the log
+row; "Preview, grouping, Preview text:", "Preview text, button"; then a
+wrap to the filter. The catalog list is no longer misnamed "Preview".
+
+**Win32 list box baseline.** A plain Win32 window with a "Plan:" label
+and a list box, built with no backend code, reads "Plan:, list", "Team",
+"Team" under the same NVDA. Windows raises a focus event for the list and
+then one for its row; NVDA moves the first to the row and reads the row
+for each. The backend lists now match that native behaviour exactly.
 
 ### Windows findings by control type
 
@@ -409,25 +433,24 @@ filter.
 | Window | title | window | — | — | — |
 | Button | caption or accessible name | button | unavailable when disabled (skipped by Tab) | accessible description or tooltip | press |
 | Check box | caption | check box | checked / not checked, and the change on Space | yes | toggle |
-| Text field | accessible name or tooltip | edit | value; text selected on Tab entry | yes | — |
+| Text field | accessible name, tooltip, or the label before it | edit | value; text selected on Tab entry | yes | — |
 | Slider | accessible name or tooltip | slider | value | yes | increment |
-| List | accessible name, if the app set one | list | — | yes | select |
+| List | accessible name, or the label before it | list | — | yes | select |
 | List item | row text | list item | selected / not selected | — | Double Click (system) |
 | Progress bar | accessible name | progress bar | value ("65%") | yes | — |
-| Toolbar | none | tool bar | no current tool announced | — | — |
+| Toolbar | accessible name or the toolbar's text | tool bar | current tool is the focused child | — | — |
+| Tool | label (icon-only tools too) | button, radio button, check box, or split button | checked / not checked; unavailable when disabled (skipped by the arrows) | tooltip, when it differs from the label | Press / Open |
 
 Still open on Windows:
 
-- A list announces its row and then a second "<list name>, window"
-  utterance.
-- The toolbar takes focus as an unnamed "tool bar", and arrowing between
-  tools speaks a tool name without a role or pressed state.
-- A text field with no accessible name and no tooltip still gets the
-  name the system guesses from a neighbouring label in z-order, and
-  child windows are in reverse creation order in z-order, so the guess
-  is the wrong label.
-- Lists the application never names (Controls Lab, todo board columns)
-  are spoken as "list", the same as on Linux.
+- NVDA reads a list's current row twice on Tab, the same as for any
+  Win32 list box (see the baseline above).
+- Lists with no label before them and no accessible name (the Controls
+  Lab category and catalog lists) are spoken as "list", the same as on
+  Linux. Naming them is up to each example.
+- Tabbing back into a toolbar starts at its first tool again rather than
+  the tool that was current when focus left; GTK returns to the last
+  one.
 
 ## Other platforms
 
