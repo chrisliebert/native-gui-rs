@@ -129,6 +129,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         ui.set_flex_grow(hint, 1.0)?;
 
         let grid = ui.create(WidgetKind::DataGrid, None)?;
+        ui.set_accessible_name(grid, "Spreadsheet")?;
         ui.attach(root, grid)?;
         ui.set_min_size(grid, 688, 240)?;
         ui.set_flex_grow(grid, 1.0)?;

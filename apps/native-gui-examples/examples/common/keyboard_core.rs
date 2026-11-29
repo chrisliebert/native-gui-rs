@@ -142,6 +142,7 @@ impl KeyboardDemo {
         ui.set_min_size(log_heading, 0, 30)?;
 
         let log_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(log_list, "Event log")?;
         ui.attach(root, log_list)?;
         ui.set_min_size(log_list, 0, 120)?;
         ui.set_flex_grow(log_list, 1.0)?;

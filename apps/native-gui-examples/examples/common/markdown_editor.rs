@@ -1992,6 +1992,7 @@ impl<B: Backend> App<B> for MarkPad {
         ui.set_flex_grow(body, 1.0)?;
         ui.attach(root, body)?;
         let outline = ui.create(WidgetKind::ListView, None)?;
+        ui.set_accessible_name(outline, "Outline")?;
         ui.set_min_size(outline, 220, 200)?;
         ui.attach(body, outline)?;
         ui.set_visible(outline, self.outline_visible)?;

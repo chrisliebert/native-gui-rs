@@ -518,6 +518,16 @@ fn set_accessible_label(widget: &impl IsA<gtk::Accessible>, name: &str) {
     widget.update_property(&[gtk::accessible::Property::Label(name)]);
 }
 
+/// Sets whether a text field tells screen readers it opens a popup.
+///
+/// `GtkEntry` claims a popup for every entry, so Orca reads each plain text
+/// field as "opens popup". The claim is kept only while a completion list
+/// is attached, which is the one popup the field can open.
+#[cfg_attr(not(feature = "widgets-text"), allow(dead_code))]
+fn set_entry_has_popup(entry: &gtk::Entry, has_popup: bool) {
+    entry.update_property(&[gtk::accessible::Property::HasPopup(has_popup)]);
+}
+
 /// The name a list row announces: its non-empty cells, joined with ", ".
 /// GTK does not name a `GtkListBoxRow` from its content, so without this every
 /// row reads as an unnamed list item.
@@ -1058,6 +1068,18 @@ fn set_data_list_widget_items(
     }
 }
 
+/// How a list's rows are built: its column model and size groups, the
+/// row drop target, per-row icons, and the theme the cells are styled for.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+struct RowLayout<'a> {
+    columns: &'a [ColumnSpec],
+    groups: &'a [gtk::SizeGroup],
+    drop: Option<&'a (Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+    icons: &'a [Option<IconRole>],
+    mode: ThemeMode,
+}
+
 /// Splices row cell vectors into the list's existing rows (DX-009/B-569,
 /// WINWIDGET-012/B-563).
 ///
@@ -1074,12 +1096,15 @@ fn splice_list_rows(
     list: &gtk::ListBox,
     previous: &[Vec<String>],
     rows: &[Vec<String>],
-    columns: &[ColumnSpec],
-    groups: &[gtk::SizeGroup],
-    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
-    icons: &[Option<IconRole>],
-    mode: ThemeMode,
+    layout: &RowLayout<'_>,
 ) {
+    let RowLayout {
+        columns,
+        groups,
+        drop,
+        icons,
+        mode,
+    } = *layout;
     let mut existing_icons = Vec::new();
     let mut probe = list.first_child();
     while let Some(child) = probe {
@@ -7242,11 +7267,13 @@ impl Backend for GtkBackend {
                         &list,
                         &[],
                         &rows,
-                        &spec.list_columns,
-                        &groups,
-                        drop_config.as_ref(),
-                        &spec.row_icons,
-                        theme_mode,
+                        &RowLayout {
+                            columns: &spec.list_columns,
+                            groups: &groups,
+                            drop: drop_config.as_ref(),
+                            icons: &spec.row_icons,
+                            mode: theme_mode,
+                        },
                     );
                     install_list_header_func(&list, spec.list_columns.clone(), groups.clone());
                     update_list_headers(&list, &spec.list_columns, &groups);
@@ -7417,6 +7444,7 @@ impl Backend for GtkBackend {
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => {
                 let entry = gtk::Entry::new();
+                set_entry_has_popup(&entry, false);
                 if let Some(text) = &spec.text {
                     entry.set_text(text);
                 }
@@ -8104,6 +8132,7 @@ impl Backend for GtkBackend {
                     if is_editable {
                         let popover = gtk::Popover::new();
                         let entry = gtk::Entry::new();
+                        set_entry_has_popup(&entry, false);
                         let text = double_click_model.borrow().as_ref().unwrap().value_at(r, c);
                         entry.set_text(&text);
                         popover.set_child(Some(&entry));
@@ -9543,6 +9572,7 @@ impl Backend for GtkBackend {
             if let Some(previous) = self.completions.remove(&widget_id) {
                 previous.detach(&entry);
             }
+            set_entry_has_popup(&entry, !items.is_empty());
             if items.is_empty() {
                 // An empty list means completion is off (shared contract).
                 return Ok(());
@@ -10994,11 +11024,13 @@ impl Backend for GtkBackend {
             list,
             &previous,
             &rows,
-            &columns,
-            &groups,
-            drop_config.as_ref(),
-            &icons,
-            mode,
+            &RowLayout {
+                columns: &columns,
+                groups: &groups,
+                drop: drop_config.as_ref(),
+                icons: &icons,
+                mode,
+            },
         );
         if !columns.is_empty() {
             update_list_headers(list, &columns, &groups);
@@ -11116,11 +11148,13 @@ impl Backend for GtkBackend {
             list,
             &previous,
             rows,
-            &column_model,
-            &groups,
-            drop_config.as_ref(),
-            &icons,
-            mode,
+            &RowLayout {
+                columns: &column_model,
+                groups: &groups,
+                drop: drop_config.as_ref(),
+                icons: &icons,
+                mode,
+            },
         );
         if !column_model.is_empty() {
             update_list_headers(list, &column_model, &groups);
@@ -11163,11 +11197,13 @@ impl Backend for GtkBackend {
             &list,
             &rows,
             &rows,
-            &column_model,
-            &groups,
-            drop_config.as_ref(),
-            icons,
-            mode,
+            &RowLayout {
+                columns: &column_model,
+                groups: &groups,
+                drop: drop_config.as_ref(),
+                icons,
+                mode,
+            },
         );
         if !column_model.is_empty() {
             update_list_headers(&list, &column_model, &groups);
@@ -15193,6 +15229,47 @@ mod tests {
     /// own text replacement), the dismissal bridge (Escape and an emptied
     /// match set report exactly one `SuggestionDismissed` per session), and
     /// the B-225 IME popup guard.
+    /// Whether the entry's accessible `has-popup` property reads `true`.
+    #[cfg(feature = "widgets-text")]
+    fn entry_claims_popup(entry: &gtk::Entry) -> bool {
+        use gtk::glib::translate::ToGlibPtr;
+
+        let accessible = entry.upcast_ref::<gtk::Accessible>();
+        // SAFETY: `accessible` is a live GtkAccessible borrowed for the call; the variadic value is the gboolean the property takes, and the returned string (NULL on a match) is owned by the caller and freed with g_free.
+        unsafe {
+            let mismatch = gtk::ffi::gtk_test_accessible_check_property(
+                accessible.to_glib_none().0,
+                gtk::ffi::GTK_ACCESSIBLE_PROPERTY_HAS_POPUP,
+                1 as std::os::raw::c_int,
+            );
+            let claims = mismatch.is_null();
+            gtk::glib::ffi::g_free(mismatch.cast());
+            claims
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn text_input_claims_a_popup_only_with_completion() {
+        let mut backend = backend();
+        let input = create(&mut backend, 69, WidgetKind::TextInput, None);
+        let entry = match backend.widgets.get(&input).expect("widget exists") {
+            NativeWidget::TextInput(entry) => entry.clone(),
+            _ => panic!("expected a text input"),
+        };
+        assert!(!entry_claims_popup(&entry), "a plain field opens no popup");
+
+        backend
+            .set_text_completion_items(input, &["alpha".to_owned()])
+            .expect("completion items");
+        assert!(entry_claims_popup(&entry), "completion opens a popup");
+
+        backend
+            .set_text_completion_items(input, &[])
+            .expect("clear completion");
+        assert!(!entry_claims_popup(&entry), "cleared completion");
+    }
+
     #[test]
     #[cfg(feature = "widgets-text")]
     #[allow(deprecated)] // The mapping intentionally uses `GtkEntryCompletion` (see `text_completion`).
@@ -20596,14 +20673,14 @@ mod tests {
     }
 
     #[test]
-    fn gtk_set_font_and_row_icons_apply_and_clean_up() {
+    fn gtk_set_font_applies_and_cleans_up() {
         use gtk::prelude::*;
 
         let mut backend = backend();
         let baseline_providers = backend.active_css_provider_count();
 
         let label_id = create(&mut backend, 9201, WidgetKind::Label, Some("Font sample"));
-        let desc = FontDescriptor::new("Sans", 20.0);
+        let desc = native_gui_core::FontDescriptor::new("Sans", 20.0);
         backend
             .set_font(label_id, Some(&desc))
             .expect("set label font");
@@ -20646,7 +20723,14 @@ mod tests {
             baseline_providers,
             "removing widget must drop custom font CSS provider"
         );
+    }
 
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn gtk_row_icons_apply_and_clean_up() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
         let row_icon_tags = |list: &gtk::ListBox| -> Vec<Option<String>> {
             let mut tags = Vec::new();
             let mut child = list.first_child();

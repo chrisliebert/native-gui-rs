@@ -1585,6 +1585,7 @@ impl ProcessMonitorApp {
         ui.set_min_size(tree_label, 0, 24)?;
 
         let tree_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(tree_list, "Widget tree")?;
         ui.attach(root, tree_list)?;
         ui.set_min_size(tree_list, 648, 110)?;
 

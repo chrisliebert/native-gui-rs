@@ -1542,6 +1542,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.attach(editor_buttons, save_job_btn)?;
 
     let jobs_list = ui.create(WidgetKind::DataList, None)?;
+    ui.set_accessible_name(jobs_list, "Jobs")?;
     ui.attach(left_col, jobs_list)?;
     ui.set_min_size(jobs_list, 420, 300)?;
     ui.set_flex_grow(jobs_list, 1.0)?;

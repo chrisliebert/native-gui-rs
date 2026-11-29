@@ -142,6 +142,7 @@ impl TabOrderDemo {
         )?;
         ui.set_selected_index(plan_list, 1)?;
         ui.set_tooltip(plan_list, "Fourth focus candidate")?;
+        ui.set_accessible_name(plan_list, "Plan")?;
 
         let delete_button = ui.create(WidgetKind::Button, Some("Delete (non-focusable)"))?;
         ui.attach(root, delete_button)?;
@@ -203,6 +204,7 @@ impl TabOrderDemo {
         ui.set_min_size(log_heading, 740, 20)?;
 
         let log_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(log_list, "Focus event log")?;
         ui.attach(root, log_list)?;
         ui.set_position(log_list, 20, 482)?;
         ui.set_min_size(log_list, 740, 76)?;

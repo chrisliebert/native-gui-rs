@@ -1794,6 +1794,7 @@ impl InspectorApp {
         ui.attach(header_row, clear_headers_btn)?;
 
         let headers_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(headers_list, "Request headers")?;
         ui.set_min_size(headers_list, 840, 140)?;
         ui.set_flex_grow(headers_list, 1.0)?;
         ui.attach(page_headers, headers_list)?;
@@ -1841,6 +1842,7 @@ impl InspectorApp {
         ui.set_icon(copy_response_btn, Some(IconRole::Copy))?;
         ui.attach(col_btn_row, copy_response_btn)?;
         let collection_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(collection_list, "Saved requests")?;
         ui.set_min_size(collection_list, 840, 140)?;
         ui.set_flex_grow(collection_list, 1.0)?;
         ui.attach(page_col, collection_list)?;
@@ -1894,6 +1896,7 @@ impl InspectorApp {
         ui.attach(resp_tabs, page_resp_headers)?;
 
         let resp_headers_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(resp_headers_list, "Response headers")?;
         ui.set_min_size(resp_headers_list, 840, 220)?;
         ui.set_flex_grow(resp_headers_list, 1.0)?;
         ui.attach(page_resp_headers, resp_headers_list)?;
@@ -1904,6 +1907,7 @@ impl InspectorApp {
         ui.attach(resp_tabs, page_timeline)?;
 
         let resp_timeline_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(resp_timeline_list, "Timeline")?;
         ui.set_min_size(resp_timeline_list, 840, 220)?;
         ui.set_flex_grow(resp_timeline_list, 1.0)?;
         ui.attach(page_timeline, resp_timeline_list)?;

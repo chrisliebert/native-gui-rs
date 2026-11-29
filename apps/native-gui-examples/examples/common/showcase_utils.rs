@@ -242,6 +242,7 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
         ui.set_flex_grow(split_row, 1.0)?;
 
         let places_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(places_list, "Places")?;
         ui.attach(split_row, places_list)?;
         ui.set_size(places_list, 160, 360)?;
         let places = ["Root", "Documents", "Photos", "Source", "Archive"];
@@ -261,6 +262,7 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
         )?;
 
         let file_grid = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(file_grid, "Files")?;
         ui.attach(split_row, file_grid)?;
         ui.set_min_size(file_grid, 460, 360)?;
         ui.set_flex_grow(file_grid, 1.0)?;
@@ -754,6 +756,7 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
         ui.set_flex_grow(main_row, 1.0)?;
 
         let albums_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(albums_list, "Albums")?;
         ui.attach(main_row, albums_list)?;
         ui.set_size(albums_list, 150, 380)?;
         ui.set_data_list_items(
@@ -766,6 +769,7 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
         )?;
 
         let photo_grid = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(photo_grid, "Photos")?;
         ui.attach(main_row, photo_grid)?;
         ui.set_min_size(photo_grid, 440, 380)?;
         ui.set_flex_grow(photo_grid, 1.0)?;
@@ -1425,6 +1429,7 @@ impl<B: Backend> App<B> for ShowcaseDownloadManagerApp {
         ui.attach(root, history_label)?;
 
         let completed = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(completed, "Completed downloads")?;
         ui.attach(root, completed)?;
         ui.set_min_size(completed, 480, 280)?;
         ui.set_flex_grow(completed, 1.0)?;

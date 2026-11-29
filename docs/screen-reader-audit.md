@@ -308,13 +308,21 @@ Orca now speaks (from the speech log):
 - `gui_taborder`: "List with 3 items. Team.", "Save push button. Fifth
   focus candidate."
 
-Still open on Linux:
+Follow-up on Linux (29 November 2026, chris-rtx, GTK 4.14.5, Orca):
 
-- Lists that the application never names (the Controls Lab category and
-  catalog lists, the todo board columns) have an empty list name. Their
-  rows are named, and Orca speaks "List with N items" plus the row.
-  Naming those lists is up to each example.
-- Text fields still report `has-popup`, so Orca says "opens popup".
+- Plain text fields no longer say "opens popup". `GtkEntry` claims a
+  popup for every entry, so the backend clears that claim on each text
+  field and sets it again only while a completion list is attached,
+  which is the one popup a field can open. Orca now reads "User name
+  text. Ada Lovelace selected." and "Second focus candidate text.
+  ada@example.com selected." with no popup, and the AT-SPI trees of
+  `gui_access`, `gui_controls_lab` and `gui_taborder` show no text
+  field with `has-popup`.
+- The examples now name their lists, so Orca reads the list name
+  before the item count: "Plan. List with 3 items. Team." in
+  `gui_taborder`, "Categories. List with 8 items. All.", "Controls.
+  List with 3 items." and "Event log. List with 1 item." in
+  `gui_controls_lab`.
 
 ## Windows run (2026-11-29)
 

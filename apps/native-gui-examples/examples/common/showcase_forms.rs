@@ -661,6 +661,7 @@ impl<B: Backend> App<B> for ShowcaseCalendarPlannerApp {
         ui.set_min_size(notes, 400, 28)?;
 
         let rows = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(rows, "Events")?;
         ui.attach(root, rows)?;
         ui.set_size(rows, 600, 220)?;
         ui.set_min_size(rows, 400, 180)?;
@@ -1504,6 +1505,7 @@ impl<B: Backend> App<B> for ShowcaseWizardApp {
         let plan_label = ui.create(WidgetKind::Label, Some("Select Subscription Tier:"))?;
         ui.attach(p1, plan_label)?;
         let plan_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(plan_list, "Subscription tier")?;
         ui.attach(p1, plan_list)?;
         let plan_items = vec![
             "Free — $0/month".to_owned(),
@@ -1945,6 +1947,7 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
         ui.set_min_size(search, 860, 28)?;
 
         let categories = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(categories, "Categories")?;
         ui.attach(window, categories)?;
         let mut cat_items = vec!["All".to_owned()];
         cat_items.extend(Category::ALL.iter().map(|c| c.label().to_owned()));
@@ -1954,6 +1957,7 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
         ui.set_min_size(categories, 200, 140)?;
 
         let entries = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(entries, "Controls")?;
         ui.attach(window, entries)?;
         ui.set_position(entries, 240, 64)?;
         ui.set_size(entries, 640, 152)?;
@@ -2488,6 +2492,7 @@ impl<B: Backend> App<B> for ShowcaseSocketChatApp {
         ui.attach(root, status)?;
 
         let transcript = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(transcript, "Chat transcript")?;
         ui.attach(root, transcript)?;
         ui.set_min_size(transcript, 480, 320)?;
         ui.set_flex_grow(transcript, 1.0)?;

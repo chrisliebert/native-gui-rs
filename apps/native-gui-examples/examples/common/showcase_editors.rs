@@ -409,6 +409,7 @@ impl NotepadApp {
         ui.set_container_direction(r_cont, ContainerDirection::Vertical)?;
         let r_hdr = ui.create(WidgetKind::Label, Some("Recent files:"))?;
         let r_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(r_list, "Recent files")?;
         let r_btns = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(r_btns, ContainerDirection::Horizontal)?;
         let r_open = ui.create(WidgetKind::Button, Some("Open"))?;
@@ -1002,8 +1003,11 @@ impl WysiwygApp {
         let left_col = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(left_col, ContainerDirection::Vertical)?;
         let palette = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(palette, "Widget palette")?;
         let tree_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(tree_list, "Widget tree")?;
         let recents_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(recents_list, "Recent documents")?;
 
         let center = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(center, ContainerDirection::Vertical)?;
