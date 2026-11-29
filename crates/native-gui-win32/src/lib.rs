@@ -157,7 +157,8 @@ use windows::Win32::UI::Input::Ime::{
     IME_COMPOSITION_STRING,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    EnableWindow, GetAsyncKeyState, GetFocus, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
+    EnableWindow, GetAsyncKeyState, GetFocus, GetKeyState, IsWindowEnabled, ReleaseCapture,
+    SetCapture, SetFocus,
 };
 use windows::Win32::UI::Shell::{
     CLSID_AutoComplete, DragAcceptFiles, DragFinish, DragQueryFileW, IAutoComplete2,
@@ -190,6 +191,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_HSCROLL,
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
+use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, IsChild, IsWindow, GA_ROOT};
 #[cfg(feature = "widgets-containers")]
 #[allow(unused_imports)]
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -4352,6 +4354,50 @@ impl Win32Backend {
     }
 }
 
+/// Whether `hwnd` is a keyboard tab stop inside the top-level `root`.
+///
+/// # Safety
+/// Both handles must be windows owned by the calling UI thread.
+unsafe fn is_tab_stop_in(hwnd: HWND, root: HWND) -> bool {
+    // SAFETY: Read-only style, visibility, and ancestry queries on live HWNDs.
+    unsafe {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        if style & WS_CHILD.0 == 0 || style & WS_TABSTOP.0 == 0 {
+            return false;
+        }
+        if GetAncestor(hwnd, GA_ROOT) != root || !IsWindowVisible(hwnd).as_bool() {
+            return false;
+        }
+        let mut cursor = hwnd;
+        while !cursor.0.is_null() && cursor != root {
+            if !IsWindowEnabled(cursor).as_bool() {
+                return false;
+            }
+            cursor = GetParent(cursor).unwrap_or_default();
+        }
+        true
+    }
+}
+
+/// Moves focus to a tab stop the way the dialog manager does: an edit
+/// control gets its whole text selected so typing replaces it.
+///
+/// # Safety
+/// `target` must be a live window owned by the calling UI thread.
+unsafe fn focus_tab_stop(target: HWND) {
+    const WM_GETDLGCODE: u32 = 0x0087;
+    const DLGC_HASSETSEL: u32 = 0x0008;
+    const EM_SETSEL_MSG: u32 = 0x00B1;
+    // SAFETY: Synchronous focus change and control messages on a live HWND.
+    unsafe {
+        let _ = SetFocus(Some(target));
+        let code = SendMessageW(target, WM_GETDLGCODE, None, None).0 as u32;
+        if code & DLGC_HASSETSEL != 0 {
+            let _ = SendMessageW(target, EM_SETSEL_MSG, Some(WPARAM(0)), Some(LPARAM(-1)));
+        }
+    }
+}
+
 unsafe extern "system" fn window_proc(
     hwnd: HWND,
     msg: u32,
@@ -4382,6 +4428,7 @@ unsafe extern "system" fn window_proc(
         const WM_DESTROY: u32 = 0x0002;
         const WM_SETFOCUS: u32 = 0x0007;
         const WM_KILLFOCUS: u32 = 0x0008;
+        const WM_ACTIVATE: u32 = 0x0006;
         #[allow(dead_code)]
         const WM_PAINT: u32 = 0x000F;
         const WM_ERASEBKGND: u32 = 0x0014;
@@ -5204,7 +5251,17 @@ unsafe extern "system" fn window_proc(
             }
         }
 
+        if msg == WM_ACTIVATE && (wparam.0 & 0xFFFF) == 0 {
+            // Deactivation: remember the focused child so reactivating the
+            // window returns keyboard focus to it (see `focus_into_window`).
+            let focus = GetFocus();
+            if !focus.0.is_null() && IsChild(hwnd, focus).as_bool() {
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_SAVED_FOCUS"), Some(HANDLE(focus.0)));
+            }
+        }
+
         if msg == WM_DESTROY {
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SAVED_FOCUS"));
             // Release the background brush attached by `set_background_color`
             // and clear the slot so no stale handle can be read back (B-556).
             let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
@@ -5270,6 +5327,9 @@ struct A11ySnapshot {
     /// d): served as the UIA automation id. `None` for snapshots synthesized
     /// without a spec.
     id: Option<WidgetId>,
+    /// Tooltip text from `set_tooltip`. Like GTK, it stands in for the
+    /// description, and for the name of an unnamed text field or slider.
+    tooltip: Option<String>,
 }
 
 /// Widget kinds whose window class is registered by this backend, so
@@ -5304,6 +5364,7 @@ fn a11y_snapshot_for_spec(spec: &WidgetSpec) -> A11ySnapshot {
         state: AccessibilityState::of(spec),
         default_action: default_action_for(spec.accessibility.role),
         id: Some(spec.id),
+        tooltip: None,
     }
 }
 
@@ -5320,6 +5381,7 @@ fn fallback_snapshot(kind: WidgetKind) -> A11ySnapshot {
         },
         default_action: default_action_for(role),
         id: None,
+        tooltip: None,
     }
 }
 
@@ -5915,8 +5977,44 @@ unsafe extern "system" fn control_subclass_proc(
 /// `STATE_SYSTEM_*` values.
 const STATE_SYSTEM_UNAVAILABLE: i32 = 0x0000_0001;
 const STATE_SYSTEM_SELECTED: i32 = 0x0000_0002;
+const STATE_SYSTEM_FOCUSED: i32 = 0x0000_0004;
+const STATE_SYSTEM_PRESSED: i32 = 0x0000_0008;
 const STATE_SYSTEM_CHECKED: i32 = 0x0000_0010;
+const STATE_SYSTEM_MIXED: i32 = 0x0000_0020;
+const STATE_SYSTEM_READONLY: i32 = 0x0000_0040;
+const STATE_SYSTEM_EXPANDED: i32 = 0x0000_0200;
+const STATE_SYSTEM_COLLAPSED: i32 = 0x0000_0400;
 const STATE_SYSTEM_FOCUSABLE: i32 = 0x0010_0000;
+/// The window holding keyboard focus on the thread that owns `hwnd`. Read
+/// through `GetGUIThreadInfo`, so the answer does not depend on which
+/// thread a COM client calls in on.
+fn owning_thread_focus(hwnd: HWND) -> Option<HWND> {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetGUIThreadInfo, GetWindowThreadProcessId, GUITHREADINFO,
+    };
+    // SAFETY: Scalar thread query on a window handle; GUITHREADINFO is a local whose cbSize is set before the call.
+    unsafe {
+        let thread = GetWindowThreadProcessId(hwnd, None);
+        if thread == 0 {
+            return None;
+        }
+        let mut info = GUITHREADINFO {
+            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        GetGUIThreadInfo(thread, &mut info).ok()?;
+        (!info.hwndFocus.0.is_null()).then_some(info.hwndFocus)
+    }
+}
+
+/// Bits read from the live system object instead of the snapshot.
+const STATE_SYSTEM_LIVE_BITS: i32 = STATE_SYSTEM_FOCUSED
+    | STATE_SYSTEM_PRESSED
+    | STATE_SYSTEM_CHECKED
+    | STATE_SYSTEM_MIXED
+    | STATE_SYSTEM_READONLY
+    | STATE_SYSTEM_EXPANDED
+    | STATE_SYSTEM_COLLAPSED;
 
 fn msaa_state(state: &AccessibilityState) -> i32 {
     let mut flags = 0;
@@ -6139,6 +6237,56 @@ impl NativeGuiAccessible {
         }
     }
 
+    /// State of the object itself. The snapshot decides availability and
+    /// selection, but focus and toggle state change without a model update
+    /// (a key press checks a check box natively), so those bits come from
+    /// the live control: the system object's state when one exists, or the
+    /// thread's focus window otherwise. Screen readers such as NVDA drop a
+    /// focus event whose object does not report `STATE_SYSTEM_FOCUSED`.
+    fn self_state(&self, varchild: &VARIANT) -> i32 {
+        let mut flags = msaa_state(&self.snapshot.state);
+        let live_native = self.standard.as_ref().and_then(|standard| {
+            // SAFETY: The system object is held by an owning interface reference for this synchronous call.
+            unsafe { standard.get_accState(varchild) }
+                .ok()
+                .and_then(|state| variant_i4_value(&state))
+        });
+        if let Some(native) = live_native {
+            flags = (flags & !STATE_SYSTEM_LIVE_BITS) | (native & STATE_SYSTEM_LIVE_BITS);
+        }
+        // The system object only reports focus while its window is in the
+        // foreground, and custom classes have no system object, so the
+        // owning thread's focus window decides as well.
+        if owning_thread_focus(self.handle()) == Some(self.handle()) {
+            flags |= STATE_SYSTEM_FOCUSED;
+        }
+        flags
+    }
+
+    /// The tooltip, when it names the object. A text field or slider
+    /// without an accessible name has no caption of its own; the system
+    /// object would guess one from a neighbouring label in z-order, which
+    /// is not the label the layout shows next to it. GTK names such a field
+    /// from its tooltip, so the tooltip comes first here too.
+    fn tooltip_as_name(&self) -> Option<&str> {
+        if self.snapshot.name.is_some() {
+            return None;
+        }
+        let unlabelled_role = matches!(
+            self.snapshot.role,
+            AccessibleRole::TextInput
+                | AccessibleRole::TextArea
+                | AccessibleRole::SpinBox
+                | AccessibleRole::ComboBox
+                | AccessibleRole::Slider
+        );
+        if unlabelled_role {
+            self.snapshot.tooltip.as_deref()
+        } else {
+            None
+        }
+    }
+
     /// `CHILDID_SELF` (0); non-integer variants are treated as self for
     /// compatibility with clients that pass `VT_EMPTY`.
     fn is_self(&self, varchild: &VARIANT) -> bool {
@@ -6273,6 +6421,9 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
             if let Some(name) = &self.snapshot.name {
                 return Ok(BSTR::from(name.as_str()));
             }
+            if let Some(tooltip) = self.tooltip_as_name() {
+                return Ok(BSTR::from(tooltip));
+            }
         }
         if let Some(standard) = &self.standard {
             if let Ok(name) =
@@ -6319,6 +6470,11 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
             if let Some(description) = self.snapshot.description.as_deref() {
                 return Ok(BSTR::from(description));
             }
+            if self.tooltip_as_name().is_none() {
+                if let Some(tooltip) = self.snapshot.tooltip.as_deref() {
+                    return Ok(BSTR::from(tooltip));
+                }
+            }
         }
         if let Some(standard) = &self.standard {
             if let Ok(description) =
@@ -6353,7 +6509,7 @@ impl IAccessible_Impl for NativeGuiAccessible_Impl {
 
     fn get_accState(&self, varchild: &VARIANT) -> windows::core::Result<VARIANT> {
         if self.is_self(varchild) {
-            return Ok(variant_i4(msaa_state(&self.snapshot.state)));
+            return Ok(variant_i4(self.self_state(varchild)));
         }
         if let Some(standard) = &self.standard {
             if let Ok(state) =
@@ -7676,6 +7832,7 @@ impl NativeGuiUiaGridRow {
             },
             default_action: None,
             id: None,
+            tooltip: None,
         };
         let snapshot =
         // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
@@ -9077,6 +9234,16 @@ impl Backend for Win32Backend {
                     kind: spec.kind,
                 },
             );
+
+            // Native Tab traversal reads `WS_TABSTOP`, so every child the
+            // shared model treats as focusable starts as a tab stop (buttons
+            // and check boxes are created without one).
+            if spec.kind != WidgetKind::Window && native_gui_core::focus::is_focusable(spec) {
+                let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+                if style & WS_CHILD.0 != 0 && style & WS_TABSTOP.0 == 0 {
+                    SetWindowLongW(hwnd, GWL_STYLE, (style | WS_TABSTOP.0) as i32);
+                }
+            }
 
             if defer_initial_text {
                 #[cfg(feature = "widgets-text")]
@@ -14732,6 +14899,12 @@ impl Backend for Win32Backend {
         }
 
         self.tooltips.insert(widget_id, text.to_owned());
+        let kind = widget.kind;
+        let tooltip = (!text.is_empty()).then(|| text.to_owned());
+        // SAFETY: The widget HWND is live on the UI thread; the snapshot property is replaced through its ownership helpers.
+        unsafe {
+            update_a11y_snapshot(hwnd, kind, |snapshot| snapshot.tooltip = tooltip);
+        }
         Ok(())
     }
 
@@ -14791,6 +14964,9 @@ impl Backend for Win32Backend {
                         .ok_or_else(|| GuiError::Backend("No window registered".to_owned()));
                 }
 
+                if self.handle_tab_navigation(&msg) {
+                    continue;
+                }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
                 if let Some(event) = self.map_message_to_event(&msg) {
@@ -14907,6 +15083,9 @@ impl Backend for Win32Backend {
                 return Ok(window_id.map(|widget_id| UiEvent::WindowClosed { widget_id }));
             }
 
+            if self.handle_tab_navigation(&msg) {
+                return Ok(self.pending_events.pop_front());
+            }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
 
@@ -19066,11 +19245,14 @@ impl Win32Backend {
             if msg.message == WM_BRIDGED_FOCUS_IN || msg.message == WM_BRIDGED_FOCUS_OUT {
                 // Native focus transitions are bridged from `window_proc` and
                 // the standard-control subclass (B-224).
-                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let focused = msg.message == WM_BRIDGED_FOCUS_IN;
                     if focused {
                         notify_win_event(EVENT_OBJECT_FOCUS, msg.hwnd, OBJID_CLIENT.0, 0);
                         uia_notify_focus_changed(msg.hwnd);
+                        if native.kind == WidgetKind::Window {
+                            self.focus_into_window(msg.hwnd);
+                        }
                     }
                     return Some(UiEvent::FocusChanged { widget_id, focused });
                 }
@@ -20511,6 +20693,145 @@ impl Win32Backend {
                     }
                 }
                 _ => None,
+            }
+        }
+    }
+
+    /// Tab and Shift+Tab move keyboard focus between the window's tab stops
+    /// in creation order, the same order as `Ui::focus_order`. Backend
+    /// windows are plain windows rather than dialogs, so nothing else gives
+    /// them dialog-style traversal. A control that asks for Tab through
+    /// `WM_GETDLGCODE` (a multi-line edit) or a canvas keeps the key, and
+    /// Ctrl+Tab still leaves it. Returns `true` when the key was consumed.
+    fn handle_tab_navigation(&self, msg: &MSG) -> bool {
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_TAB: usize = 0x09;
+        if msg.message != WM_KEYDOWN || msg.wParam.0 != VK_TAB || msg.hwnd.0.is_null() {
+            return false;
+        }
+        // SAFETY: Called on the UI thread with a message just removed from this thread's queue; the HWNDs are live and only queried or focused synchronously.
+        unsafe {
+            if GetKeyState(0x12) < 0 {
+                return false;
+            }
+            let ctrl = GetKeyState(0x11) < 0;
+            let backward = GetKeyState(0x10) < 0;
+            if !ctrl && self.control_keeps_tab(msg) {
+                return false;
+            }
+            let Some(target) = self.tab_traversal_target(msg.hwnd, backward) else {
+                return false;
+            };
+            if target != msg.hwnd {
+                focus_tab_stop(target);
+            }
+            true
+        }
+    }
+
+    fn control_keeps_tab(&self, msg: &MSG) -> bool {
+        const WM_GETDLGCODE: u32 = 0x0087;
+        const DLGC_WANTTAB: u32 = 0x0002;
+        const DLGC_WANTMESSAGE: u32 = 0x0004;
+        #[cfg(feature = "widgets-canvas")]
+        if self
+            .find_widget_by_hwnd(msg.hwnd)
+            .is_some_and(|(_, native)| native.kind == WidgetKind::Canvas)
+        {
+            return true;
+        }
+        // SAFETY: `WM_GETDLGCODE` is answered synchronously by the live control; the MSG pointer outlives the call.
+        let code = unsafe {
+            SendMessageW(
+                msg.hwnd,
+                WM_GETDLGCODE,
+                Some(WPARAM(msg.wParam.0)),
+                Some(LPARAM(msg as *const MSG as isize)),
+            )
+        }
+        .0 as u32;
+        code & (DLGC_WANTTAB | DLGC_WANTMESSAGE) != 0
+    }
+
+    /// The tab stop after (or before) `focus` inside the same top-level
+    /// window: visible, enabled (including every ancestor), `WS_TABSTOP`
+    /// children in widget creation order, wrapping at either end. A focus
+    /// that is not inside a tab stop (the window itself) starts at the first
+    /// or last stop.
+    fn tab_traversal_target(&self, focus: HWND, backward: bool) -> Option<HWND> {
+        // SAFETY: Read-only window queries on live HWNDs owned by this UI thread.
+        unsafe {
+            let root = GetAncestor(focus, GA_ROOT);
+            if root.0.is_null() || !self.widgets.values().any(|native| native.hwnd == root) {
+                return None;
+            }
+            let stops = self.tab_stops_in(root, true);
+            if stops.is_empty() {
+                return None;
+            }
+            let mut cursor = focus;
+            let mut position = None;
+            while !cursor.0.is_null() && cursor != root {
+                if let Some(index) = stops.iter().position(|hwnd| *hwnd == cursor) {
+                    position = Some(index);
+                    break;
+                }
+                cursor = GetParent(cursor).unwrap_or_default();
+            }
+            let len = stops.len();
+            let index = match position {
+                Some(index) if backward => (index + len - 1) % len,
+                Some(index) => (index + 1) % len,
+                None if backward => len - 1,
+                None => 0,
+            };
+            Some(stops[index])
+        }
+    }
+
+    /// Tab stops inside the top-level `root`, in widget creation order.
+    /// Toolbars are tab stops for keyboard access to their tools, but the
+    /// shared model does not count them as focus candidates, so the initial
+    /// focus of a window skips them.
+    fn tab_stops_in(&self, root: HWND, include_toolbars: bool) -> Vec<HWND> {
+        let mut entries: Vec<(WidgetId, HWND)> = self
+            .widgets
+            .iter()
+            .filter(|(_, native)| native.kind != WidgetKind::Window)
+            .filter(|(_, native)| include_toolbars || native.kind != WidgetKind::Toolbar)
+            .map(|(id, native)| (*id, native.hwnd))
+            .collect();
+        entries.sort_by_key(|(id, _)| id.0);
+        entries
+            .into_iter()
+            .map(|(_, hwnd)| hwnd)
+            // SAFETY: Each HWND is a live registered widget on this UI thread.
+            .filter(|hwnd| unsafe { is_tab_stop_in(*hwnd, root) })
+            .collect()
+    }
+
+    /// When a top-level window itself holds focus (it was just shown or
+    /// reactivated), focus moves to the child that had it when the window
+    /// was deactivated, or else to the first focusable control, so keyboard and
+    /// screen reader users land on a control instead of the bare frame.
+    fn focus_into_window(&self, window: HWND) {
+        // SAFETY: UI-thread focus query and update on live HWNDs; the saved prop holds an HWND that is re-validated before use.
+        unsafe {
+            if GetFocus() != window {
+                return;
+            }
+            let saved = HWND(GetPropW(window, w!("NATIVE_GUI_SAVED_FOCUS")).0);
+            if !saved.0.is_null()
+                && IsWindow(Some(saved)).as_bool()
+                && IsChild(window, saved).as_bool()
+                && IsWindowVisible(saved).as_bool()
+                && IsWindowEnabled(saved).as_bool()
+            {
+                let _ = SetFocus(Some(saved));
+                return;
+            }
+            if let Some(target) = self.tab_stops_in(window, false).first() {
+                focus_tab_stop(*target);
             }
         }
     }
@@ -28198,6 +28519,265 @@ mod tests {
             .focus(hidden)
             .expect_err("disabled widgets cannot take focus");
         assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
+
+        ui.remove(window).ok();
+    }
+
+    /// Tab and Shift+Tab traverse the window's tab stops natively: buttons
+    /// and check boxes become tab stops at creation, a label and a disabled
+    /// button are skipped, traversal wraps at both ends, a window that takes
+    /// focus hands it to its first control, and a multi-line edit keeps Tab.
+    /// The MSAA object of a standard control reports live focus and toggle
+    /// state: the focused control carries `STATE_SYSTEM_FOCUSED` (NVDA
+    /// ignores focus events without it) and a check box toggled natively,
+    /// without a model update, reports `STATE_SYSTEM_CHECKED`.
+    #[test]
+    #[cfg(feature = "widgets-choice")]
+    fn msaa_state_reports_live_focus_and_check_state() {
+        let _guard = native_test_guard();
+        const BM_SETCHECK: u32 = 0x00F1;
+        const BST_CHECKED: usize = 1;
+
+        let backend = Win32Backend::new("NativeGuiMsaaLiveState").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Live state"))
+            .expect("window");
+        let save = ui.create(WidgetKind::Button, Some("Save")).expect("button");
+        let subscribe = ui
+            .create(WidgetKind::Checkbox, Some("Subscribe"))
+            .expect("checkbox");
+        ui.attach(window, save).expect("attach button");
+        ui.attach(window, subscribe).expect("attach checkbox");
+        ui.show(window).expect("show");
+        ui.set_enabled(save, true).expect("enable");
+
+        let save_hwnd = ui.backend().widgets.get(&save).expect("save").hwnd;
+        let subscribe_hwnd = ui.backend().widgets.get(&subscribe).expect("check").hwnd;
+        let self_child = variant_i4(0);
+
+        ui.focus(save).expect("focus save");
+        let _ = drain_all_events(&mut ui);
+        let flags = acc_state(&query_accessible(save_hwnd), &self_child);
+        assert_ne!(
+            flags & STATE_SYSTEM_FOCUSED,
+            0,
+            "focused button: {flags:#x}"
+        );
+        assert_ne!(flags & STATE_SYSTEM_FOCUSABLE, 0);
+        let flags = acc_state(&query_accessible(subscribe_hwnd), &self_child);
+        assert_eq!(
+            flags & STATE_SYSTEM_FOCUSED,
+            0,
+            "unfocused check box: {flags:#x}"
+        );
+        assert_eq!(flags & STATE_SYSTEM_CHECKED, 0);
+
+        // SAFETY: Synchronous BM_SETCHECK on a live check box of this test thread.
+        unsafe {
+            let _ = SendMessageW(
+                subscribe_hwnd,
+                BM_SETCHECK,
+                Some(WPARAM(BST_CHECKED)),
+                Some(LPARAM(0)),
+            );
+        }
+        ui.focus(subscribe).expect("focus check box");
+        let _ = drain_all_events(&mut ui);
+        let flags = acc_state(&query_accessible(subscribe_hwnd), &self_child);
+        assert_ne!(
+            flags & STATE_SYSTEM_CHECKED,
+            0,
+            "native check state: {flags:#x}"
+        );
+        assert_ne!(
+            flags & STATE_SYSTEM_FOCUSED,
+            0,
+            "focused check box: {flags:#x}"
+        );
+        let flags = acc_state(&query_accessible(save_hwnd), &self_child);
+        assert_eq!(
+            flags & STATE_SYSTEM_FOCUSED,
+            0,
+            "focus left the button: {flags:#x}"
+        );
+
+        // The model still decides availability.
+        ui.set_enabled(save, false).expect("disable");
+        let flags = acc_state(&query_accessible(save_hwnd), &self_child);
+        assert_ne!(flags & STATE_SYSTEM_UNAVAILABLE, 0);
+
+        ui.remove(window).ok();
+    }
+
+    /// A tooltip reaches the MSAA object the way GTK exposes it: as the
+    /// description of a captioned control, and as the name of an unnamed
+    /// text field or slider. An explicit accessible name or description
+    /// still wins.
+    #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-range"))]
+    fn tooltip_names_unlabelled_fields_and_describes_buttons() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiTooltipA11y").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Tooltip a11y"))
+            .expect("window");
+        let field = ui
+            .create(WidgetKind::TextInput, Some("ada@example.com"))
+            .expect("text input");
+        let slider = ui.create(WidgetKind::Slider, None).expect("slider");
+        let save = ui.create(WidgetKind::Button, Some("Save")).expect("button");
+        let named = ui
+            .create(WidgetKind::TextInput, Some("x"))
+            .expect("named input");
+        for child in [field, slider, save, named] {
+            ui.attach(window, child).expect("attach");
+        }
+        ui.show(window).expect("show");
+        ui.set_tooltip(field, "Second focus candidate")
+            .expect("tooltip");
+        ui.set_tooltip(slider, "Preview value").expect("tooltip");
+        ui.set_tooltip(save, "Fifth focus candidate")
+            .expect("tooltip");
+        ui.set_accessible_name(named, "Search").expect("name");
+        ui.set_tooltip(named, "Type to search").expect("tooltip");
+
+        let hwnd_of = |id: WidgetId| ui.backend().widgets.get(&id).expect("widget").hwnd;
+        let self_child = variant_i4(0);
+        let field_object = query_accessible(hwnd_of(field));
+        assert_eq!(
+            acc_name(&field_object, &self_child),
+            "Second focus candidate"
+        );
+        let slider_object = query_accessible(hwnd_of(slider));
+        assert_eq!(acc_name(&slider_object, &self_child), "Preview value");
+        let save_object = query_accessible(hwnd_of(save));
+        assert_eq!(acc_name(&save_object, &self_child), "Save");
+        assert_eq!(
+            acc_description(&save_object, &self_child),
+            "Fifth focus candidate"
+        );
+        let named_object = query_accessible(hwnd_of(named));
+        assert_eq!(acc_name(&named_object, &self_child), "Search");
+        assert_eq!(
+            acc_description(&named_object, &self_child),
+            "Type to search"
+        );
+        drop((field_object, slider_object, save_object, named_object));
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-choice"))]
+    fn tab_key_moves_focus_between_tab_stops() {
+        let _guard = native_test_guard();
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_TAB: usize = 0x09;
+
+        let backend = Win32Backend::new("NativeGuiTabTraversal").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Tab traversal"))
+            .expect("window");
+        let name = ui
+            .create(WidgetKind::TextInput, Some("Ada"))
+            .expect("text input");
+        let label = ui
+            .create(WidgetKind::Label, Some("Plain label"))
+            .expect("label");
+        let delete = ui
+            .create(WidgetKind::Button, Some("Delete"))
+            .expect("delete button");
+        let save = ui
+            .create(WidgetKind::Button, Some("Save"))
+            .expect("save button");
+        let subscribe = ui
+            .create(WidgetKind::Checkbox, Some("Subscribe"))
+            .expect("checkbox");
+        let notes = ui
+            .create(WidgetKind::TextArea, Some("notes"))
+            .expect("text area");
+        for child in [name, label, delete, save, subscribe, notes] {
+            ui.attach(window, child).expect("attach");
+        }
+        ui.show(window).expect("show");
+        ui.set_enabled(delete, false).expect("disable delete");
+
+        let hwnd_of = |ui: &Ui<Win32Backend>, id: WidgetId| {
+            ui.backend().widgets.get(&id).expect("widget").hwnd
+        };
+        let style_of = |hwnd: HWND| {
+            // SAFETY: Reads the style of a live HWND owned by this test thread.
+            unsafe { GetWindowLongW(hwnd, GWL_STYLE) as u32 }
+        };
+        for id in [name, save, subscribe, notes] {
+            assert_ne!(
+                style_of(hwnd_of(&ui, id)) & WS_TABSTOP.0,
+                0,
+                "focusable widgets start as tab stops"
+            );
+        }
+        assert_eq!(
+            style_of(hwnd_of(&ui, label)) & WS_TABSTOP.0,
+            0,
+            "labels are not tab stops"
+        );
+
+        // A window that holds focus itself passes it to its first control.
+        // SAFETY: Focuses a live window owned by this test thread.
+        unsafe {
+            let _ = SetFocus(Some(hwnd_of(&ui, window)));
+        }
+        let _ = drain_all_events(&mut ui);
+        // SAFETY: Reads the focus of this test thread.
+        assert_eq!(unsafe { GetFocus() }, hwnd_of(&ui, name));
+
+        let press_tab = |ui: &mut Ui<Win32Backend>| {
+            // SAFETY: Posts a key-down to the focused window of this test thread.
+            unsafe {
+                let focus = GetFocus();
+                let _ = PostMessageW(
+                    Some(focus),
+                    WM_KEYDOWN,
+                    WPARAM(VK_TAB),
+                    key_lparam(VK_TAB, false),
+                );
+            }
+            let _ = drain_all_events(ui);
+            // SAFETY: Reads the focus of this test thread.
+            unsafe { GetFocus() }
+        };
+        assert_eq!(
+            press_tab(&mut ui),
+            hwnd_of(&ui, save),
+            "label and disabled button are skipped"
+        );
+        assert_eq!(press_tab(&mut ui), hwnd_of(&ui, subscribe));
+        assert_eq!(press_tab(&mut ui), hwnd_of(&ui, notes));
+        assert_eq!(
+            press_tab(&mut ui),
+            hwnd_of(&ui, notes),
+            "a multi-line edit keeps Tab"
+        );
+
+        // Shift+Tab and wrapping, read from the traversal itself.
+        assert_eq!(
+            ui.backend().tab_traversal_target(hwnd_of(&ui, name), true),
+            Some(hwnd_of(&ui, notes))
+        );
+        assert_eq!(
+            ui.backend()
+                .tab_traversal_target(hwnd_of(&ui, notes), false),
+            Some(hwnd_of(&ui, name))
+        );
+        assert_eq!(
+            ui.backend().tab_traversal_target(hwnd_of(&ui, save), true),
+            Some(hwnd_of(&ui, name))
+        );
 
         ui.remove(window).ok();
     }

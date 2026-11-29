@@ -77,10 +77,24 @@ missing name, description, or action), **silent**, or **wrong**.
 
 ### Windows / NVDA
 
-- Install NVDA 2024 or later.
+- Install NVDA 2024 or later. A portable copy needs no administrator
+  rights: `nvda_<version>.exe --create-portable-silent --portable-path=<dir>`.
+- Start it with a scratch configuration and an input/output log:
+
+  ```powershell
+  nvda.exe --config-path=<scratch>\cfg --log-file=<scratch>\nvda.log --log-level=12 --disable-addons
+  ```
+
+  Spoken lines appear as `Speaking [...]` at level 12 ("input/output").
+  Setting `synth = silence` under `[speech]` in the scratch `nvda.ini`
+  keeps the run quiet and still logs every utterance. NVDA's Speech
+  Viewer shows the same text live.
 - Launch the same examples with `--features windows-backend`.
-- Use NVDA's speech viewer or log, and tab through the same stops.
-- This part has not been run yet. The audit stays open until it has.
+- Tab through the same stops. A UI Automation dump of the focused element
+  after each key (including the `LegacyIAccessible` name, role, state,
+  description, and default action) is useful context next to the log.
+- If NVDA misses the first foreground change (the log says "Foreground
+  took too long to change"), switch to another window and back once.
 
 ## Linux run (2026-11-29)
 
@@ -302,6 +316,119 @@ Still open on Linux:
   Naming those lists is up to each example.
 - Text fields still report `has-popup`, so Orca says "opens popup".
 
+## Windows run (2026-11-29)
+
+- **Host:** YogaCL, Windows 11 26H2 (build 26300) on ARM64, 150% display
+  scale (unchanged).
+- **Commit:** `6ef395e2` plus the Windows backend fixes listed below,
+  which landed in the same commit as this section.
+- **Tools:** NVDA 2026.3 (portable copy, scratch configuration, silent
+  synthesizer, log level 12), Python 3.13 with `comtypes` for the UI
+  Automation dump.
+- **Time:** first pass 1:34–1:49 PM PST, final pass after the fixes
+  1:52–1:54 PM PST on 29 November 2026.
+- **Method:** each example (debug build) was started, brought to the
+  foreground, and driven with Tab, Shift+Tab, Space, and arrow keys sent
+  as real key strokes. After every key a script recorded the focused
+  element from UI Automation. Speech came from the NVDA log.
+
+### Gaps found and fixed in the Windows backend
+
+| Gap | Effect under NVDA | Fix |
+|-----|-------------------|-----|
+| No Tab traversal | Backend windows are plain windows, not dialogs, so nothing handled Tab: focus stayed where it was, and a window that opened without a focused control left the user on the bare frame. Buttons and check boxes were also created without `WS_TABSTOP`. | The message pump moves focus on Tab / Shift+Tab between visible, enabled tab stops of the same window in creation order (the order of `Ui::focus_order`), wrapping at both ends. Every widget the shared model treats as focusable starts as a tab stop. A multi-line edit or a canvas keeps Tab, and Ctrl+Tab leaves it. When a window itself takes focus, focus moves to the control that had it when the window was last deactivated, or else to the first focusable control. |
+| Focused controls not announced | The MSAA object served for standard controls reported state from the shared snapshot only, so the focused control never carried `STATE_SYSTEM_FOCUSED`. NVDA drops a focus event whose object is not focused, so Tab onto buttons, check boxes, text fields, and sliders was silent. A check box toggled from the keyboard also kept reporting its creation-time state. | The object takes focus, pressed, checked, mixed, read-only, and expanded/collapsed bits from the live control (the system object, plus the owning thread's focus window). The snapshot still decides availability and selection. |
+| Tooltips not exposed | GTK exposes a tooltip as the description, and as the name of a field that has no label. On Windows the tooltip was not exposed, so text fields read a guessed neighbour label ("Email" on the name field in `gui_taborder`) or nothing, and descriptions such as "Fifth focus candidate" were missing. | The tooltip is stored with the accessibility snapshot. It names an unnamed text field, combo box, spin box, or slider, and otherwise serves as the description. An explicit accessible name or description still wins. |
+
+Tests: `tab_key_moves_focus_between_tab_stops`,
+`msaa_state_reports_live_focus_and_check_state`, and
+`tooltip_names_unlabelled_fields_and_describes_buttons` in
+`crates/native-gui-win32`.
+
+### What NVDA speaks (final pass)
+
+Speech is quoted from the NVDA log, with NVDA's separate speech items
+joined by commas.
+
+**`gui_access`.** On open: "Accessibility inspector — accessible names,
+roles, state, window", then "User name, edit, Name of the account owner;
+typed edits announce as text changes., selected Ada Lovelace".
+
+| Stop | Spoken | Verdict |
+|------|--------|---------|
+| Send release notes | "Send release notes, check box, checked, Checked while release notes should be emailed; …" | Correct. |
+| Volume | "Volume, slider, 40, Preview volume; …" | Correct. |
+| Plan list | "Plan, list, Selects the account plan; …", "Team", "Team", "Plan, window" | Partial: correct name, role, description, and row, then the row repeated and a stray "Plan, window". |
+| Save document | "Save document, button, Writes the document to disk (press action)." | Correct. |
+| Disable Delete button | "Disable Delete button, check box, checked, Toggles the Delete button …" | Correct. Space spoke "not checked", then "checked". |
+| Delete document | not reached | Correct: disabled at start, so Tab skips it. |
+
+Tab then wrapped to User name, and Shift+Tab went back to Disable Delete
+button.
+
+**`gui_taborder`.** "Tab order — focus traversal, window", then "First
+focus candidate in the tab order, edit, Ada Lovelace". Tab: "Second focus
+candidate, edit, selected ada@example.com"; "Send release notes, check
+box, checked, Third focus candidate"; "list, Fourth focus candidate",
+"Team", "window"; "Save, button, Fifth focus candidate"; then a wrap to
+the first field. The disabled "Legacy renderer" check box was skipped.
+Shift+Tab from the first field went to Save. Correct apart from the
+unnamed list and the stray "window".
+
+**`gui_widget_toolbar`.** "Toolbar widget example, window", then "Check
+Left, button". Tab: "Toggle Bold, button" (Space spoke "pressed" as the
+Bold tool changed state), "Disable New, button", "Try vertical, button",
+then "tool bar". On the toolbar, Right Arrow spoke "Bottom", "blank" and
+no role. Partial: the action buttons are correct, but the toolbar takes
+focus with no name and no current tool, and arrowing does not announce
+tools the way Orca announces GTK's toggle and push buttons.
+
+**`gui_todo_board`.** "Task Board — Native GUI, window", then "Type a
+task, then press Enter, edit, blank". Tab: "Add Task, button, Add the
+task from the input"; "Clear Done, button, Remove all completed tasks";
+"Move left, button, Move the selected task to nothing (already
+leftmost)"; "Move right, button, Move the selected task to In Progress";
+"Delete task, button, Delete the selected task"; "list", "Draft the
+example plan, not selected", "window"; then the next column's buttons.
+Correct apart from the unnamed column lists and the stray "window".
+
+**`gui_controls_lab`.** "Controls Lab, window", then "Type to filter the
+catalog (name, category, or description), edit, blank". Tab: "list",
+"All, not selected", "window"; "Preview, list", "Button · Push button
+that emits Clicked", "Preview, window"; "Preview text (Ui::set_text),
+edit, selected Preview text"; "Preview value (Ui::set_value), slider,
+35"; "Enabled, check box, checked"; "Hidden, check box, not checked";
+"Reset preview, button, Restore default preview values"; the events
+list; "Preview, grouping", "Preview text, button"; then a wrap to the
+filter.
+
+### Windows findings by control type
+
+| Control | Name | Role | State / value | Description | Default action (MSAA) |
+|---------|------|------|---------------|-------------|-----------------------|
+| Window | title | window | — | — | — |
+| Button | caption or accessible name | button | unavailable when disabled (skipped by Tab) | accessible description or tooltip | press |
+| Check box | caption | check box | checked / not checked, and the change on Space | yes | toggle |
+| Text field | accessible name or tooltip | edit | value; text selected on Tab entry | yes | — |
+| Slider | accessible name or tooltip | slider | value | yes | increment |
+| List | accessible name, if the app set one | list | — | yes | select |
+| List item | row text | list item | selected / not selected | — | Double Click (system) |
+| Progress bar | accessible name | progress bar | value ("65%") | yes | — |
+| Toolbar | none | tool bar | no current tool announced | — | — |
+
+Still open on Windows:
+
+- A list announces its row and then a second "<list name>, window"
+  utterance.
+- The toolbar takes focus as an unnamed "tool bar", and arrowing between
+  tools speaks a tool name without a role or pressed state.
+- A text field with no accessible name and no tooltip still gets the
+  name the system guesses from a neighbouring label in z-order, and
+  child windows are in reverse creation order in z-order, so the guess
+  is the wrong label.
+- Lists the application never names (Controls Lab, todo board columns)
+  are spoken as "list", the same as on Linux.
+
 ## Other platforms
 
 **VoiceOver (macOS).** A live audible VoiceOver session and Accessibility
@@ -312,10 +439,8 @@ backlog archive (the macOS VoiceOver verification item). It does not
 replace a pass over the five examples above if those exact transcripts
 are needed later.
 
-**NVDA (Windows).** Not run. The Windows host was offline at the time of
-the Linux audit. The protocol in this page is the one to follow once
-NVDA is available. Until that transcript exists, the cross-platform
-screen reader audit is not complete.
+**NVDA (Windows).** Recorded on 29 November 2026 on YogaCL with NVDA
+2026.3; see "Windows run (2026-11-29)" above.
 
 ## Related pages
 
