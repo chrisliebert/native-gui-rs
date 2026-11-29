@@ -133,6 +133,7 @@ fn run_contract_suite() {
     cocoa_data_grid_column_width_contract(&mut ui);
     split_pane_side_by_side(&mut ui);
     empty_surfaces_keep_boundaries(&mut ui);
+    cocoa_canvas_surface_contract(&mut ui);
     accessibility_attribute_propagation_contract(&mut ui);
     dynamic_accessibility_notifications_contract(&mut ui);
     cocoa_calendar_native_setter_contract(&mut ui);
@@ -1378,6 +1379,85 @@ fn empty_surfaces_keep_boundaries(ui: &mut Ui<MacosBackend>) {
     let button = ui.create(WidgetKind::Button, Some("Ok")).expect("button");
     assert_eq!(ui.backend().native_has_boundary(button), None);
     ui.remove(window).expect("remove surfaces window");
+}
+
+/// Live check that a canvas composites its raster surface at the top-left,
+/// replaces it when a new surface is set, and drops the stored surface when
+/// the canvas is removed.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_canvas_surface_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui_core::CanvasSurface;
+
+    const W: u32 = 64;
+    const H: u32 = 48;
+    let solid = |width: u32, height: u32, rgb: [u8; 3]| {
+        let pixel = [rgb[0], rgb[1], rgb[2], 255];
+        CanvasSurface::from_rgba(width, height, pixel.repeat((width * height) as usize))
+            .expect("surface")
+    };
+    // Pixel at a fraction of the captured view, so a 2x backing store reads
+    // the same logical point as a 1x one.
+    let sample = |ui: &Ui<MacosBackend>, canvas, fx: f64, fy: f64| -> [u8; 3] {
+        let (width, height, pixels) = ui.backend().capture_widget_rgba(canvas).expect("capture");
+        let x = ((f64::from(width) * fx) as u32).min(width - 1);
+        let y = ((f64::from(height) * fy) as u32).min(height - 1);
+        let offset = ((y * width + x) * 4) as usize;
+        [pixels[offset], pixels[offset + 1], pixels[offset + 2]]
+    };
+    let near = |actual: [u8; 3], expected: [u8; 3]| {
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(a, e)| (i16::from(*a) - i16::from(e)).abs() <= 40)
+    };
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Canvas surface"))
+        .expect("window");
+    let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+    ui.set_size(canvas, W as i32, H as i32)
+        .expect("canvas size");
+    ui.attach(window, canvas).expect("attach canvas");
+    ui.show(window).expect("show");
+    assert_eq!(ui.backend().native_canvas_surface_size(canvas), None);
+
+    let red = [220, 30, 30];
+    ui.set_canvas_surface(canvas, &solid(W, H, red))
+        .expect("set surface");
+    assert_eq!(
+        ui.backend().native_canvas_surface_size(canvas),
+        Some((W, H))
+    );
+    let centre = sample(ui, canvas, 0.5, 0.5);
+    assert!(near(centre, red), "surface composited: {centre:?}");
+
+    // A smaller replacement sits at the top-left over the white background.
+    let blue = [30, 60, 220];
+    ui.set_canvas_surface(canvas, &solid(W / 2, H / 2, blue))
+        .expect("replace surface");
+    assert_eq!(
+        ui.backend().native_canvas_surface_size(canvas),
+        Some((W / 2, H / 2))
+    );
+    let top_left = sample(ui, canvas, 0.25, 0.25);
+    assert!(
+        near(top_left, blue),
+        "replacement at top-left: {top_left:?}"
+    );
+    let bottom_right = sample(ui, canvas, 0.75, 0.75);
+    assert!(
+        near(bottom_right, [255, 255, 255]),
+        "old surface gone, background shows: {bottom_right:?}"
+    );
+
+    ui.remove(canvas).expect("remove canvas");
+    assert_eq!(
+        ui.backend().native_canvas_surface_size(canvas),
+        None,
+        "removing the canvas releases its surface"
+    );
+    ui.remove(window).expect("remove canvas window");
+    eprintln!("PASS Cocoa canvas surface contract (composite, replace, release)");
 }
 
 /// B-679: Live AppKit event-loop wake contract assertion.

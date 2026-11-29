@@ -8567,6 +8567,27 @@ impl MacosBackend {
         is_appkit_main_thread()
     }
 
+    /// Size of the raster surface a canvas has stored for its `drawRect:`
+    /// override to composite; `None` once the canvas has no surface (never
+    /// set, or the widget was removed). Verification hook.
+    #[doc(hidden)]
+    pub fn native_canvas_surface_size(&self, widget_id: WidgetId) -> Option<(u32, u32)> {
+        #[cfg(feature = "widgets-canvas")]
+        {
+            CANVAS_SURFACES.with(|surfaces| {
+                surfaces
+                    .borrow()
+                    .get(&widget_id.0)
+                    .map(|surface| (surface.width(), surface.height()))
+            })
+        }
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            None
+        }
+    }
+
     /// Whether a list, grid, tree, text area, or canvas draws a visible
     /// native boundary: a bezel-bordered scroll view, or the canvas page
     /// shadow. A verification hook for native contract tests (B-654);
