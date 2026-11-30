@@ -206,20 +206,18 @@ Native GUI is an open-source, MIT-licensed project built in public:
 
 ## 9. Getting Started
 
-Until 1.0.0 is on crates.io, add Native GUI as a git dependency:
+Add Native GUI to your `Cargo.toml`:
 
 ```bash
-cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
+cargo add native-gui
 ```
 
 Or configure specific backend features:
 
 ```toml
 [dependencies]
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", features = ["full"] }
+native-gui = { version = "1.0.0", features = ["full"] }
 ```
-
-After the crates.io release, `cargo add native-gui@1.0` (or `version = "1.0.0"`) works instead.
 
 To explore the codebase and run native demonstrations locally:
 
