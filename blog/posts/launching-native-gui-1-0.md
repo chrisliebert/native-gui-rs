@@ -27,14 +27,14 @@ These trade-offs are not aesthetic abstractions; they are quantifiable in memory
 
 | Framework | Release Binary | Time-to-Window (median) | Working Set (own process) |
 |---|---|---|---|
-| **Native GUI (Win32)** | **1.18 MiB** | **21.1 ms** (P10/P90 17.7 / 29.2 ms) | **13.21 MiB** |
-| Tauri 2 (WebView2) | 7.88 MiB (+ WebView2 runtime) | 29.0 ms (page loaded: 226.6 ms) | 24.46 MiB (main process; child WebView2 processes separate) |
-| egui 0.32 (glow) | 4.02 MiB | 150.0 ms | 62.77 MiB |
-| iced 0.14 (wgpu) | 10.30 MiB | 561.4 ms | 150.87 MiB |
-| Slint 1.19 | 11.35 MiB | 172.1 ms | 62.93 MiB |
-| GPUI 0.2.2 | 10.16 MiB | 539.5 ms | 48.88 MiB |
+| **Native GUI (Win32)** | **1.18 MiB** | **22.6 ms** (P10/P90 18.6 / 28.7 ms) | **13.23 MiB** |
+| Tauri 2 (WebView2) | 7.88 MiB (+ WebView2 runtime) | 28.8 ms (page loaded: 232.1 ms) | 24.54 MiB (main process; child WebView2 processes separate) |
+| egui 0.32 (glow) | 4.02 MiB | 147.4 ms | 62.88 MiB |
+| iced 0.14 (wgpu) | 10.30 MiB | 573.0 ms | 150.28 MiB |
+| Slint 1.19 | 11.35 MiB | 163.3 ms | 62.88 MiB |
+| GPUI 0.2.2 | 10.16 MiB | 495.2 ms | 49.14 MiB |
 
-At **1.18 MiB** release binary (`1.02 MiB` on ARM64 Windows) and **13.21 MiB** working set with real controls ready at **21.1 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 282.63 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
+At **1.18 MiB** release binary (`1.02 MiB` on ARM64 Windows) and **13.23 MiB** working set with real controls ready at **22.6 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 276.47 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
 
 ---
 
