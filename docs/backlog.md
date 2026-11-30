@@ -5493,7 +5493,6 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
 |----|----------|------|--------|--------|------------|------|----------------|
-| B-1734 | P2 | Public CI triggers disabled: `.github/workflows/ci.yml:4-8` leaves `push:` and `pull_request:` commented out (`# Temporarily disabled on commit`), failing the offline CI trigger check in `scripts/go_live_status.py --offline`. | Technical review (2026-11-27) + `go_live_status.py --offline` | open |  | Uncomment `push:` and `pull_request:` triggers in `.github/workflows/ci.yml` immediately upon maintainer approval to flip `chrisliebert/native-gui-rs` public, then re-verify `python3 scripts/go_live_status.py --offline`. | `GATED`: intentionally kept disabled in working tree pending explicit maintainer confirmation for public repository flip per `.agents/skills/go-live/SKILL.md` Guardrails. |
 
 ## Concurrent workstream dispatch (2026-11-22, Wave 217) — Win32 Capture Settling & Visual Defect Drain
 

@@ -74,7 +74,7 @@ The heatmap summarizes the configured **CI job levels**, not all host-run eviden
 **Status** column. Host-run Cocoa runtime contracts, standalone smoke executables,
 and window-scoped Retina captures (`75/76` gallery examples) are valid Apple Silicon
 native evidence tracked in MATRIX-007, while the GitHub Actions `cocoa-macos` cell
-stays L0–L2 headless (and `.github/workflows/ci.yml:4-8` `push`/`pull_request` triggers remain gated under `B-1734`).
+stays L0–L2 headless (CI runs on every push and pull request to `main`).
 MATRIX-003 (Wayland) is omitted because it is out of scope. Keep the table as
 the source of truth; update this snapshot when configured CI levels change.
 
