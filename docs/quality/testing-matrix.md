@@ -458,16 +458,13 @@ single [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix),
 generated from `docs/screenshots/manifest.json`. To add or re-capture one, see
 [How to add a feature screenshot](#how-to-add-a-feature-screenshot).
 
-Two tracked PNGs live under `docs/screenshots/` deliberately outside the
-manifest: they are evidence pairs rather than lane cells, and the generator's
-example catalogue has no id for them. The two
-`apps/gui_wysiwyg_editor_preview.png` captures (Linux and Windows) are the
-B-577 builder-preview half of the PLAN-011 pair described in
-[Builder capture evidence](#builder-capture-evidence-plan-011--b-302).
-The former Linux alternate `gui_widget_background_colors_000.png` was
-removed (B-1596). `update_screenshot_gallery.py --verify` neither requires
-nor lists the remaining preview captures; `docs/screenshots/blog/*.png` (book
-and blog illustrations) is out of the gallery for the same reason.
+No builder-preview capture is tracked at the moment: the
+[Builder capture evidence](#builder-capture-evidence-plan-011--b-302)
+preview half has no committed PNG, and the former Linux alternate
+`gui_widget_background_colors_000.png` was removed (B-1596).
+`docs/screenshots/blog/*.png` (book and blog illustrations) is kept outside
+the manifest, so `update_screenshot_gallery.py --verify` neither requires
+nor lists it.
 
 ## Application host services (`HOST-001`)
 

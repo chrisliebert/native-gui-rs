@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Appendix D — Glossary |
-| Source | [`book/appendices/ap-d-glossary.md`](../../../book/appendices/ap-d-glossary.md) |
+| Source | `book/appendices/ap-d-glossary.md` |
 | Words / pages | 562 / 1.9 |
 | Board | Type Systems & Architecture Reviewer (type theory), Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

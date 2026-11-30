@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 25 — Screenshots and Visual QA |
-| Source | [`book/part-4-quality/ch-25-screenshots-visual-qa.md`](../../../book/part-4-quality/ch-25-screenshots-visual-qa.md) |
+| Source | `book/part-4-quality/ch-25-screenshots-visual-qa.md` |
 | Words / pages | 3,402 / 11.3 |
 | Board | Native Platform Specialist (native platforms), HCI & Typography Reviewer (HCI), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |

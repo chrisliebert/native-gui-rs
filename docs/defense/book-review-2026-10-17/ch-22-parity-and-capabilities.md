@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 22 — Parity, Capabilities, and the Platform Matrix |
-| Source | [`book/part-3-backends/ch-22-parity-and-capabilities.md`](../../../book/part-3-backends/ch-22-parity-and-capabilities.md) |
+| Source | `book/part-3-backends/ch-22-parity-and-capabilities.md` |
 | Words / pages | 2,254 / 7.5 |
 | Board | Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Conditional Fail** |

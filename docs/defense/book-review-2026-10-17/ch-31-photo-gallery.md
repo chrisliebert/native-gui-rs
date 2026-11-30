@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 31 — Case Study: A Photo Gallery |
-| Source | [`book/part-5-case-studies/ch-31-photo-gallery.md`](../../../book/part-5-case-studies/ch-31-photo-gallery.md) |
+| Source | `book/part-5-case-studies/ch-31-photo-gallery.md` |
 | Words / pages | 1,398 / 4.7 |
 | Board | Accessibility & HCI Reviewer (HCI), Type Systems & Architecture Reviewer (systems), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |

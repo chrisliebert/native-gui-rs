@@ -5,6 +5,7 @@
 | Field | Value |
 |---|---|
 | Monograph | *The Native Contract* — 56 Markdown files, 129,501 words, 431.7 measured pages |
+| Book source | The book is no longer kept in this repository, so the `book/...` paths in these reviews name files in the book's own source tree, not files here. |
 | Repository | `nrg` at `02ffd0d3` (the working tree contained concurrent edits from other sessions; they were not touched) |
 | Examination date | 2026-10-17 |
 | Units examined | 48 — front matter, Chapters 1–41, Appendices A–F |

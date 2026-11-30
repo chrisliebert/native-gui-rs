@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 17 — The Backend Contract |
-| Source | [`book/part-3-backends/ch-17-backend-contract.md`](../../../book/part-3-backends/ch-17-backend-contract.md) |
+| Source | `book/part-3-backends/ch-17-backend-contract.md` |
 | Words / pages | 3,877 / 12.9 |
 | Board | Type Systems & Architecture Reviewer (type theory), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Conditional Fail** |

@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 39 — Error Handling and the GuiError Taxonomy |
-| Source | [`book/part-3-backends/ch-39-error-handling.md`](../../../book/part-3-backends/ch-39-error-handling.md) |
+| Source | `book/part-3-backends/ch-39-error-handling.md` |
 | Words / pages | 1,721 / 5.7 |
 | Board | Type Systems & Architecture Reviewer (type theory), Verification & Empirical Systems Reviewer (empirical verification), Native Platform Specialist (native platforms) |
 | Verdict | **Conditional Fail** |

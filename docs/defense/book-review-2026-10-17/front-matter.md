@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Front matter — `front/00-title.md`, `front/01-preface.md`, `front/02-reading-paths.md` |
-| Source | [`book/front/`](../../../book/front/) |
+| Source | `book/front/` |
 | Words / pages | 2,405 / 8.0 |
 | Board | HCI & Typography Reviewer (HCI), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

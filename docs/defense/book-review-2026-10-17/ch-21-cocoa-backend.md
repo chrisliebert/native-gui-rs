@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 21 — Cocoa: Real Controls on macOS |
-| Source | [`book/part-3-backends/ch-21-cocoa-backend.md`](../../../book/part-3-backends/ch-21-cocoa-backend.md) |
+| Source | `book/part-3-backends/ch-21-cocoa-backend.md` |
 | Words / pages | 5,898 / 19.7 |
 | Board | Native Platform Specialist (native platform internals), Type Systems & Architecture Reviewer (type theory and runtime ownership), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

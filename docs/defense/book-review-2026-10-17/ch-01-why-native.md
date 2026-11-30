@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 1 — Why Native |
-| Source | [`book/part-1-foundations/ch-01-why-native.md`](../../../book/part-1-foundations/ch-01-why-native.md) |
+| Source | `book/part-1-foundations/ch-01-why-native.md` |
 | Words / pages | 2,338 / 7.8 |
 | Board | HCI & Typography Reviewer (HCI), Verification & Empirical Systems Reviewer (empirical systems), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |

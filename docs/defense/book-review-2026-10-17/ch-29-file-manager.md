@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 29 — Case Study: A File Manager |
-| Source | [`book/part-5-case-studies/ch-29-file-manager.md`](../../../book/part-5-case-studies/ch-29-file-manager.md) |
+| Source | `book/part-5-case-studies/ch-29-file-manager.md` |
 | Words / pages | 2,478 / 8.3 |
 | Board | Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

@@ -65,7 +65,7 @@ cell is the produced installer.
 | Electron launcher exe | 216.08 MiB | `electron.exe` alone (the process the protocol launches) |
 | Electron time-to-window (median of 31) | 94.7 ms | P10 93.7 / P90 99.4 ms; same window-title protocol as the rows above |
 | Electron working set (main process) | 104.58 MiB | protocol parity with the cargo rows; peak 104.84 MiB |
-| Electron working set (process tree) | 315.09 MiB | main process + 3 Chromium children - the honest runtime floor |
+| Electron working set (process tree) | 315.09 MiB | main process + 3 Chromium children - the real runtime floor |
 | Tauri NSIS installer | 1.51 MiB | NSIS installer tauri-min_0.1.0_arm64-setup.exe (excludes the WebView2 system prerequisite) |
 
 Caveats:
@@ -79,7 +79,7 @@ Caveats:
   app is ~1.5 MiB while Electron carries its Chromium runtime in full.
 - Electron's main-process working set is the protocol-parity number (same
   sampling as the rows above); its process tree adds the Chromium children and
-  is the honest runtime floor for judging the webview tax.
+  is the real runtime floor for judging the webview tax.
 
 ## How to reproduce
 

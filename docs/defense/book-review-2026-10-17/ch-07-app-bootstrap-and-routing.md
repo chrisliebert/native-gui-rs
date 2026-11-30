@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 7 — App Bootstrap and Typed Routing |
-| Source | [`book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md`](../../../book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md) |
+| Source | `book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md` |
 | Words / pages | 2,030 / 6.8 |
 | Board | Type Systems & Architecture Reviewer (type theory), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

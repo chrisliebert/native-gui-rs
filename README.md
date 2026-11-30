@@ -602,7 +602,7 @@ Sources for the GPUI and Slint cells:
 
 Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
-- **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
+- **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2 MB` budget that `scripts/measure_binary_size.sh` checks.
 - **Low runtime overhead:** Measured at **13.1 MiB working set** and **16.0 ms** median from launch to first window on x64 (**20.4 MiB** and **14.7 ms** on ARM64; [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md)), and **17.4 MiB** with a 5,000-row grid on screen on x64 ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 

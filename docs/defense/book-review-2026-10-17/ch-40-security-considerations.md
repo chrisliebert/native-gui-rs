@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 40 — Security Considerations |
-| Source | [`book/part-4-quality/ch-40-security-considerations.md`](../../../book/part-4-quality/ch-40-security-considerations.md) |
+| Source | `book/part-4-quality/ch-40-security-considerations.md` |
 | Words / pages | 1,993 / 6.6 |
 | Board | Security & Threat Modeling Reviewer (security), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical evidence) |
 | Verdict | **Pass with Revisions** |

@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 4 — The Architecture: One Model, Four Lanes |
-| Source | [`book/part-1-foundations/ch-04-architecture.md`](../../../book/part-1-foundations/ch-04-architecture.md) |
+| Source | `book/part-1-foundations/ch-04-architecture.md` |
 | Words / pages | 3,118 / 10.4 |
 | Board | Systems & OS Runtimes Reviewer (OS runtimes), Concurrency & Formal Invariants Reviewer (formal methods), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

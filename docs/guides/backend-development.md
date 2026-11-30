@@ -262,7 +262,7 @@ lint workaround is no longer part of the current dependency setup.
 - **No platform workarounds in examples.** If an example needs behavior the
   shared API lacks, build it into the library (with parity), then consume it.
 - **Doc-first for new surface.** Update `docs/roadmaps/widget-expansion-roadmap.md` /
-  the relevant design doc before code, and keep the README matrix honest about
+  the relevant design doc before code, and keep the README matrix accurate about
   support levels.
 - **Backlog-driven coordination.** Claim exactly one item in
   `docs/backlog.md`, plan it in the row, verify, and record evidence before
@@ -319,5 +319,5 @@ declarations:
 **Review checklist for any trait-touching PR:** all five declarations are
 present; the default flavor was chosen deliberately; the capability key is
 stable and named; a Mock test fails without the behavior; and the parity row
-states each lane's evidence level. If a line cannot be filled honestly, the
+states each lane's evidence level. If a line cannot be backed by evidence, the
 method is not ready to land.

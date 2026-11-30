@@ -2,7 +2,7 @@
 
 Single shared backlog for all active and open development work in `Native GUI`. Multiple agents may work from this file concurrently — see the claiming rules above the items table. Keep rows additive; never delete history rows.
 
-> Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
+> Completed items (every row marked done, from `B-001` on) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
 ## GTK example exercise intake (2026-11-12)
 

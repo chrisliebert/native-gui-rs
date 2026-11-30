@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 9 — Events and Input |
-| Source | [`book/part-2-building-applications/ch-09-events-and-input.md`](../../../book/part-2-building-applications/ch-09-events-and-input.md) |
+| Source | `book/part-2-building-applications/ch-09-events-and-input.md` |
 | Words / pages | 3,070 / 10.2 |
 | Board | Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI), Concurrency & Formal Invariants Reviewer (formal methods) |
 | Verdict | **Pass with Revisions** |

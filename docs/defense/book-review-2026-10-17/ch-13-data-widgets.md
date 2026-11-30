@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 13 — Data Widgets: Lists, Trees, and Grids |
-| Source | [`book/part-2-building-applications/ch-13-data-widgets.md`](../../../book/part-2-building-applications/ch-13-data-widgets.md) |
+| Source | `book/part-2-building-applications/ch-13-data-widgets.md` |
 | Words / pages | 3,117 / 10.4 pp |
 | Board | Rust API & Type Integrity Reviewer (Rust API surface and type-system integrity); Native Backends & Evidence Reviewer (native backends and evidence discipline); Technical Communication Reviewer (technical communication and reproducibility) |
 | Verdict | **Pass with Revisions** |

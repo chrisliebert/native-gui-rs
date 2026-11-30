@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 28 — Advanced Controls: The Frontier |
-| Source | [`book/part-4-quality/ch-28-advanced-controls.md`](../../../book/part-4-quality/ch-28-advanced-controls.md) |
+| Source | `book/part-4-quality/ch-28-advanced-controls.md` |
 | Words / pages | 2,826 / 9.4 |
 | Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), Accessibility & HCI Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |

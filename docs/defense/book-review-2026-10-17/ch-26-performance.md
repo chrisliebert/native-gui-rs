@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 26 — Performance and Benchmarks |
-| Source | [`book/part-4-quality/ch-26-performance.md`](../../../book/part-4-quality/ch-26-performance.md) |
+| Source | `book/part-4-quality/ch-26-performance.md` |
 | Words / pages | 2,795 / 9.3 |
 | Board | Verification & Empirical Systems Reviewer (empirical verification), Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes) |
 | Verdict | **Pass with Revisions** |

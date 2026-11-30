@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 23 — Porting a Widget End to End |
-| Source | [`book/part-3-backends/ch-23-porting-a-widget.md`](../../../book/part-3-backends/ch-23-porting-a-widget.md) |
+| Source | `book/part-3-backends/ch-23-porting-a-widget.md` |
 | Words / pages | 1,781 / 5.9 |
 | Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

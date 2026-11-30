@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 20 — GTK4: Real Controls on Linux |
-| Source | [`book/part-3-backends/ch-20-gtk-backend.md`](../../../book/part-3-backends/ch-20-gtk-backend.md) |
+| Source | `book/part-3-backends/ch-20-gtk-backend.md` |
 | Words / pages | 3,627 / 12.1 |
 | Board | Type Systems & Architecture Reviewer (systems and type theory), Native Platform Specialist (native platform internals), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

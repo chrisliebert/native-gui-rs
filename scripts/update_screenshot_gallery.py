@@ -512,16 +512,16 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "widget_doc": "reference/widget-reference.md#calendar",
     },
     "gui_widget_color_dialog": {
-        "title": "ColorPickerDialog",
+        "title": "ColorDialog",
         "category": "widget",
         "description": "Native OS color picker dialog with custom palette, RGB channels, and live preview swatch.",
-        "widget_doc": "reference/widget-reference.md#color-dialog",
+        "widget_doc": "reference/widget-reference.md#colordialog",
     },
     "gui_widget_font_dialog": {
-        "title": "FontPickerDialog",
+        "title": "FontDialog",
         "category": "widget",
         "description": "Native OS font selection dialog with font family list, size slider, style effects, and sample text.",
-        "widget_doc": "reference/widget-reference.md#font-dialog",
+        "widget_doc": "reference/widget-reference.md#fontdialog",
     },
     "gui_widget_background_colors": {
         "title": "Background Colors",

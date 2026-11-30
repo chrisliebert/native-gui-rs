@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 16 — Persistence and Settings |
-| Source | [`book/part-2-building-applications/ch-16-persistence-settings.md`](../../../book/part-2-building-applications/ch-16-persistence-settings.md) |
+| Source | `book/part-2-building-applications/ch-16-persistence-settings.md` |
 | Words / pages | 2,085 / 7.0 |
 | Board | Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical systems), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |

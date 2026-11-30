@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 38 — Debugging and Diagnostics |
-| Source | [`book/part-4-quality/ch-38-debugging-and-diagnostics.md`](../../../book/part-4-quality/ch-38-debugging-and-diagnostics.md) |
+| Source | `book/part-4-quality/ch-38-debugging-and-diagnostics.md` |
 | Words / pages | 1,950 / 6.5 |
 | Board | Type Systems & Architecture Reviewer (Rust API and type correctness), Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes) |
 | Verdict | **Conditional Fail** |

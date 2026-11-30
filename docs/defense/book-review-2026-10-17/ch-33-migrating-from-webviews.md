@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 33 — Migrating from Webview Shells and Toolkits |
-| Source | [`book/part-5-case-studies/ch-33-migrating-from-webviews.md`](../../../book/part-5-case-studies/ch-33-migrating-from-webviews.md) |
+| Source | `book/part-5-case-studies/ch-33-migrating-from-webviews.md` |
 | Words / pages | 1,816 / 6.1 |
 | Board | Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

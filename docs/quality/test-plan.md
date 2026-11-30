@@ -70,12 +70,12 @@ Success criteria:
 ### Feature-gated integration test suites & anti-vacuity contract (B-899, B-900, B-910, B-932, B-934)
 
 Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
-- `apps/native-gui-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Notepad, Todo Board, Dialog flows, 27 tests). Requires `--features e2e`.
-- `apps/native-gui-examples/tests/calculator_e2e.rs`: Calculator interactive math flows and key entry verification (16 tests). Requires `--features e2e`.
-- `apps/native-gui-examples/tests/calendar_planner_e2e.rs`: Calendar planner atomic persistence and event filtering flows (4 tests). Requires `--features e2e`.
-- `apps/native-gui-examples/tests/wizard_e2e.rs`: Multi-step registration wizard branching and validation flows (14 tests). Requires `--features e2e`.
+- `apps/native-gui-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Text Editor, Todo Board, Dialog flows). Requires `--features e2e`.
+- `apps/native-gui-examples/tests/calculator_e2e.rs`: Calculator interactive math flows and key entry verification. Requires `--features e2e`.
+- `apps/native-gui-examples/tests/calendar_planner_e2e.rs`: Calendar planner atomic persistence and event filtering flows. Requires `--features e2e`.
+- `apps/native-gui-examples/tests/wizard_e2e.rs`: Multi-step registration wizard branching and validation flows. Requires `--features e2e`.
 - `apps/native-gui-examples/tests/picker_e2e.rs`: Color/Font dialog picker flows. Requires `--features e2e`.
-- `crates/native-gui/tests/e2e_gallery_scenarios.rs`: Headless screenshot gallery automation scenarios (3 tests). Requires `--features e2e`.
+- `crates/native-gui/tests/e2e_gallery_scenarios.rs`: Headless screenshot gallery automation scenarios. Requires `--features e2e`.
 - `crates/native-gui/tests/win32_contracts.rs`: Exercises Win32 native backend contract invariants, refusal taxonomy, and transactional cascade. Requires Windows host and `--features windows-backend` (plus `--features e2e` for native click interaction tests).
 - `apps/native-gui-examples/tests/win32_runtime_evidence.rs`: Exercises runtime window lifecycle, launch, and resize evidence on Win32. Requires Windows host and `--features windows-backend`.
 

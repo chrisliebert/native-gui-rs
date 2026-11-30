@@ -287,7 +287,7 @@ function Measure-WorkingSet {
     $children = 0
     if ($TreeWorkingSet) {
         # Electron's renderer/GPU children live outside the launched process;
-        # sum them so the cell can state the honest runtime floor too.
+        # sum them so the cell can state the real runtime floor too.
         $all = Get-CimInstance Win32_Process
         $descendants = @(Get-DescendantProcessIds -RootPid $proc.Id -AllProcesses $all)
         $children = $descendants.Count
@@ -668,7 +668,7 @@ Caveats:
   app is ~1.5 MiB while Electron carries its Chromium runtime in full.
 - Electron's main-process working set is the protocol-parity number (same
   sampling as the rows above); its process tree adds the Chromium children and
-  is the honest runtime floor for judging the webview tax.
+  is the real runtime floor for judging the webview tax.
 
 ## How to reproduce
 
@@ -720,7 +720,7 @@ foreach ($w in $webview) {
             if ($null -ne $w.ws) {
                 $webviewRows += ('| Electron working set (main process) | {0} MiB | protocol parity with the cargo rows; peak {1} MiB |' -f (Format-MiB $w.ws.working_set_bytes), (Format-MiB $w.ws.peak_working_set_bytes))
                 if ($null -ne $w.ws.tree_working_set_bytes) {
-                    $webviewRows += ('| Electron working set (process tree) | {0} MiB | main process + {1} Chromium children - the honest runtime floor |' -f (Format-MiB $w.ws.tree_working_set_bytes), $w.ws.child_count)
+                    $webviewRows += ('| Electron working set (process tree) | {0} MiB | main process + {1} Chromium children - the real runtime floor |' -f (Format-MiB $w.ws.tree_working_set_bytes), $w.ws.child_count)
                 }
             }
         } else {

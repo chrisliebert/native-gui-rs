@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Appendix A — Widget Quick Reference |
-| Source | [`book/appendices/ap-a-widget-quick-reference.md`](../../../book/appendices/ap-a-widget-quick-reference.md) |
+| Source | `book/appendices/ap-a-widget-quick-reference.md` |
 | Words / pages | 1,652 / 5.5 |
 | Board | Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

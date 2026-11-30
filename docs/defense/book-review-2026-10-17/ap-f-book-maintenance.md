@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Appendix F — How This Book Is Maintained |
-| Source | [`book/appendices/ap-f-book-maintenance.md`](../../../book/appendices/ap-f-book-maintenance.md) |
+| Source | `book/appendices/ap-f-book-maintenance.md` |
 | Words / pages | 818 / 2.7 |
 | Board | Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

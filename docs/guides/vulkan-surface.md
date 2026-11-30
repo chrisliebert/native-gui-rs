@@ -41,7 +41,7 @@ fn setup_vulkan_viewport<B: native_gui::Backend>(ui: &mut Ui<B>) -> GuiResult<na
 }
 ```
 
-When parent windows or containers resize, query the current dimensions with `ui.widget_size(canvas)` to recreate or resize the Vulkan swapchain.
+When parent windows or containers resize, listen for `UiEvent::WindowResized` and read the canvas's current bounds with `ui.layout_rect(canvas)` to recreate or resize the Vulkan swapchain.
 
 ---
 
@@ -119,14 +119,14 @@ Because hardware graphics capabilities vary across operating systems and driver 
    }
    ```
 2. **Detailed Capabilities:**
-   `Ui::gpu_surface_capabilities()` reports supported surface types (`vulkan`, `metal`, `none`).
+   `Ui::gpu_surface_capabilities()` returns a `GpuSurfaceCapabilities` with one flag per surface kind (`vulkan_surface`, `metal_surface`, `directx_surface`, `raw_window_handle`, `diagnostic_placeholder`, `headless_emulation`).
 3. **macOS Apple Silicon / Intel:**
    Cocoa does not provide a native Vulkan surface. Attempting to create a `VulkanCanvas` on macOS returns `GuiError::UnsupportedCapability("vulkan_surface")`. For macOS, use `MetalCanvas` (`CAMetalLayer`) via `Ui::metal_canvas_handle(widget_id)`.
 4. **Degradation Policies:**
    Applications can configure fallback behavior using `Ui::set_gpu_degradation_policy`:
    - `GpuDegradationPolicy::StrictFail`: Fail immediately with `GuiError::UnsupportedCapability`.
-   - `GpuDegradationPolicy::Placeholder`: Render a native placeholder widget explaining the missing capability.
-   - `GpuDegradationPolicy::Fallback2d`: Fall back to software 2D canvas drawing.
+   - `GpuDegradationPolicy::DiagnosticPlaceholder`: Substitute a diagnostic placeholder where the backend implements one.
+   - `GpuDegradationPolicy::Canvas2DFallback`: Substitute a 2D canvas where the backend implements one.
 
 For architectural details, refer to the [GPU surface contract](../decisions/cap-026-gpu-surface-contract.md).
 

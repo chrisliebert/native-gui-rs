@@ -141,7 +141,6 @@ application integrity claims.
 | Serialized designer/preview and renamer captures | 960x600 editor with complete footer; 420x320 seeded preview; renamer Apply disabled |
 
 Artifacts: [editor](../screenshots/linux/apps/gui_wysiwyg_editor.png),
-[preview](../screenshots/linux/apps/gui_wysiwyg_editor_preview.png),
 [rename preview](../screenshots/linux/apps/gui_batch_renamer.png).
 Other-host screenshots remain historical, not evidence of this Linux pass.
 

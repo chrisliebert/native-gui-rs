@@ -1334,7 +1334,7 @@ Blocks delimited by braces `{ ... }`, parentheses `( ... )`, or indentation leve
 ### 3. High-Contrast & Accessible Themes
 
 In accessibility modes (Windows High Contrast, GTK High Contrast):
-- Background colors default to system window backgrounds (`Color::BLACK` or `Color::WHITE`).
+- Background colors default to the system window background (black or white).
 - Foreground syntax colors automatically map to high-contrast system palette tokens (`WindowText`, `HighlightText`), ensuring a minimum WCAG AAA $7:1$ contrast ratio.
 - Caret navigation updates accessible screen reader cursors (`IAccessible2` / `NSAccessibility`).
 

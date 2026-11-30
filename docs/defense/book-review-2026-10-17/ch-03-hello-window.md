@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 3 — Hello, Window |
-| Source | [`book/part-1-foundations/ch-03-hello-window.md`](../../../book/part-1-foundations/ch-03-hello-window.md) |
+| Source | `book/part-1-foundations/ch-03-hello-window.md` |
 | Words / pages | 1,788 / 6.0 |
 | Board | Type Systems & Architecture Reviewer (type theory), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

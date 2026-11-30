@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 27 — Cross-Platform Pitfalls: A Field Guide |
-| Source | [`book/part-4-quality/ch-27-pitfalls-field-guide.md`](../../../book/part-4-quality/ch-27-pitfalls-field-guide.md) |
+| Source | `book/part-4-quality/ch-27-pitfalls-field-guide.md` |
 | Words / pages | 1,771 / 5.9 |
 | Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |

@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 8 — State, Lifecycle, and Layout |
-| Source | [`book/part-2-building-applications/ch-08-state-lifecycle-layout.md`](../../../book/part-2-building-applications/ch-08-state-lifecycle-layout.md) |
+| Source | `book/part-2-building-applications/ch-08-state-lifecycle-layout.md` |
 | Words / pages | 5,371 / 17.9 |
 | Board | Concurrency & Formal Invariants Reviewer (formal methods), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

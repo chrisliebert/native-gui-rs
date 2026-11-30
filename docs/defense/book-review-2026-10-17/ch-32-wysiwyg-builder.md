@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 32 — Case Study: The WYSIWYG Builder |
-| Source | [`book/part-5-case-studies/ch-32-wysiwyg-builder.md`](../../../book/part-5-case-studies/ch-32-wysiwyg-builder.md) |
+| Source | `book/part-5-case-studies/ch-32-wysiwyg-builder.md` |
 | Words / pages | 2,867 / 9.6 |
 | Board | Type Systems & Architecture Reviewer (systems), Native Platform Specialist (native platforms), Accessibility & HCI Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |

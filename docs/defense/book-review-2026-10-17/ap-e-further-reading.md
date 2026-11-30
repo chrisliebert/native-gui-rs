@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Appendix E — Further Reading and Source Map |
-| Source | [`book/appendices/ap-e-further-reading.md`](../../../book/appendices/ap-e-further-reading.md) |
+| Source | `book/appendices/ap-e-further-reading.md` |
 | Words / pages | 637 / 2.1 |
 | Board | Verification & Empirical Systems Reviewer (empirical verification), Accessibility & HCI Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

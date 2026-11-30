@@ -27,7 +27,7 @@ flowchart TD
 2. **IPC & Window Message Injection**: Unprivileged or cross-process window messages (`SendMessageW`/`PostMessageW`) exploiting window procedures, reentrant layout invalidation, or message filter bypasses.
 3. **Drag & Drop / Clipboard Injection**: Malformed `file://` URIs, directory traversal (`../../`), UNC path smuggling (`\\host\share`), custom MIME payload spoofing, and COM `IDropTarget`/`STGMEDIUM` reference leaks.
 4. **OS Resource Exhaustion (DoS)**: GDI and USER handle leaks on Windows (10,000 handle OS quota), message queue flooding, and nested modal loop deadlocks.
-5. **Tooling & MCP Protocols**: Input path traversal or command injection via stdio JSON-RPC MCP servers (`tools/mcp/native-gui-mcp`).
+5. **Tooling & MCP Protocols**: Input path traversal or command injection via stdio JSON-RPC MCP servers (`tools/mcp`, the `native-gui-mcp` crate).
 
 ---
 

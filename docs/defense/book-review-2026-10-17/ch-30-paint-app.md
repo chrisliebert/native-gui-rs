@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 30 — Case Study: A Paint App |
-| Source | [`book/part-5-case-studies/ch-30-paint-app.md`](../../../book/part-5-case-studies/ch-30-paint-app.md) |
+| Source | `book/part-5-case-studies/ch-30-paint-app.md` |
 | Words / pages | 4,115 / 13.7 |
 | Board | Native Platform Specialist (native platforms), Type Systems & Architecture Reviewer (systems), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |

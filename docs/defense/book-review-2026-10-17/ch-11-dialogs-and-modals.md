@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 11 — Dialogs, Pickers, and Modals |
-| Source | [`book/part-2-building-applications/ch-11-dialogs-and-modals.md`](../../../book/part-2-building-applications/ch-11-dialogs-and-modals.md) |
+| Source | `book/part-2-building-applications/ch-11-dialogs-and-modals.md` |
 | Words / pages | 2,906 / 9.7 |
 | Board | Native Platform Specialist (native platforms), HCI & Typography Reviewer (HCI), Systems & OS Runtimes Reviewer (OS runtimes) |
 | Verdict | **Pass with Revisions** |

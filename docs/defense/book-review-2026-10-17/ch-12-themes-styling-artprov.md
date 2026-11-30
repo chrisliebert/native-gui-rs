@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 12 — Themes, Styling, and Stock Art |
-| Source | [`book/part-2-building-applications/ch-12-themes-styling-artprov.md`](../../../book/part-2-building-applications/ch-12-themes-styling-artprov.md) |
+| Source | `book/part-2-building-applications/ch-12-themes-styling-artprov.md` |
 | Words / pages | 4,601 / 15.3 pp |
 | Board | Rust API & Type Integrity Reviewer (Rust API surface and type-system integrity); Native Backends & Evidence Reviewer (native backends and evidence discipline); Technical Communication Reviewer (technical communication and reproducibility) |
 | Verdict | **Conditional Fail** |

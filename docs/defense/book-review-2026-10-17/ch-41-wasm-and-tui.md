@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal |
-| Source | [`book/part-3-backends/ch-41-wasm-and-tui.md`](../../../book/part-3-backends/ch-41-wasm-and-tui.md) |
+| Source | `book/part-3-backends/ch-41-wasm-and-tui.md` |
 | Words / pages | 3,693 / 12.3 |
 | Board | WebAssembly & Compilers Reviewer (WebAssembly and compilers), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical capture audit) |
 | Verdict | **Pass** |

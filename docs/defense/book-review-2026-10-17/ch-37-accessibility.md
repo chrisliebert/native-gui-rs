@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 37 — Accessibility |
-| Source | [`book/part-2-building-applications/ch-37-accessibility.md`](../../../book/part-2-building-applications/ch-37-accessibility.md) |
+| Source | `book/part-2-building-applications/ch-37-accessibility.md` |
 | Words / pages | 3,032 / 10.1 |
 | Board | HCI & Typography Reviewer (HCI/accessibility), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Conditional Fail** |

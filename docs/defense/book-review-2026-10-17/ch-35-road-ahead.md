@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 35 — The Road Ahead |
-| Source | [`book/part-6-contributing-and-future/ch-35-road-ahead.md`](../../../book/part-6-contributing-and-future/ch-35-road-ahead.md) |
+| Source | `book/part-6-contributing-and-future/ch-35-road-ahead.md` |
 | Words / pages | 2,522 / 8.4 |
 | Board | Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification), Accessibility & HCI Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |

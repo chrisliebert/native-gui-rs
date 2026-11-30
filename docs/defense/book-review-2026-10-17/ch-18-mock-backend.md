@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 18 — The Mock Backend |
-| Source | [`book/part-3-backends/ch-18-mock-backend.md`](../../../book/part-3-backends/ch-18-mock-backend.md) |
+| Source | `book/part-3-backends/ch-18-mock-backend.md` |
 | Words / pages | 2,093 / 7.0 |
 | Board | Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |

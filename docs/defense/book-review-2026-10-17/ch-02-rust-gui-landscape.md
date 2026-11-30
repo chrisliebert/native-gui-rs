@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 2 — The Rust GUI Landscape |
-| Source | [`book/part-1-foundations/ch-02-rust-gui-landscape.md`](../../../book/part-1-foundations/ch-02-rust-gui-landscape.md) |
+| Source | `book/part-1-foundations/ch-02-rust-gui-landscape.md` |
 | Words / pages | 1,525 / 5.1 |
 | Board | HCI & Typography Reviewer (HCI), Verification & Empirical Systems Reviewer (empirical systems), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |

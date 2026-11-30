@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Appendix C — Feature, Platform, and Capability Matrix |
-| Source | [`book/appendices/ap-c-feature-platform-matrix.md`](../../../book/appendices/ap-c-feature-platform-matrix.md) |
+| Source | `book/appendices/ap-c-feature-platform-matrix.md` |
 | Words / pages | 1,336 / 4.5 |
 | Board | Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory) |
 | Verdict | **Conditional Fail** |

@@ -504,7 +504,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
 - [Testing Matrix](../quality/testing-matrix.md), [Test Plan](../quality/test-plan.md), [Backend Development](../guides/backend-development.md) - T1 verification lanes and conventions, reviewed 2026-09-13.
 - `apps/native-gui-builder/src/wysiwyg/`, `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`, `apps/native-gui-examples/examples/mock_wysiwyg_editor.rs` - T1 implementation and current preview/interaction behavior, reviewed 2026-10-02.
-- [Gallery Review skill](../../.github/skills/gallery-review/SKILL.md), [Add Widget skill](../../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.
+- [Screenshot Review skill](../../.github/skills/screenshot-review/SKILL.md), [Add Widget skill](../../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.
 
 ### External references
 

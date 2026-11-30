@@ -211,7 +211,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 | URL/text drop events, clipboard image paste | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs`, backends | MD-004 |
 | Inline images | `Ui::set_rich_text_images`, backends | MD-005 |
 | Formatting icon roles | `crates/native-gui-core/src/artprov.rs` | MD-008 |
-| App shell + entry points | `apps/native-gui-examples/examples/common/markpad.rs`, `apps/native-gui-examples/examples/gui_markpad.rs`, `apps/native-gui-examples/examples/mock_markpad.rs` | MD-006 |
+| App shell + entry points | `apps/native-gui-examples/examples/common/markdown_editor.rs`, `apps/native-gui-examples/examples/gui_markdown_editor.rs`, `apps/native-gui-examples/examples/mock_markdown_editor.rs` | MD-006 |
 
 The parser is `pulldown-cmark` (pure Rust, offset iterator) as an example-level dev-dependency; the library stays parser-free.
 

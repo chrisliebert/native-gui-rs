@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Appendix B — The `UiEvent` Catalog |
-| Source | [`book/appendices/ap-b-event-catalog.md`](../../../book/appendices/ap-b-event-catalog.md) |
+| Source | `book/appendices/ap-b-event-catalog.md` |
 | Words / pages | 3,156 / 10.5 |
 | Board | Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical verification) |
 | Verdict | **Pass with Revisions** |

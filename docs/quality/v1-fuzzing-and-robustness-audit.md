@@ -18,7 +18,7 @@ This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, a
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
 2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/native-gui-builder/src/wysiwyg/json.rs`, `crates/native-gui-core/src/window_state.rs`, `crates/native-gui-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
-3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/paint_core.rs`.
+3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/drawing_board_core.rs`.
 4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`crates/native-gui-core/src/async_ui.rs`).
 
 ```mermaid
@@ -362,7 +362,7 @@ Image decoding is historically one of the most prolific sources of remote code e
 
 `native-gui` adopts a hardened security posture:
 1. **Zero Native C Codecs**: The core library does not link against native C graphics libraries.
-2. **Pure-Rust Decoder Isolation**: Image manipulation utilities in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/paint_core.rs` use the pure-Rust `image` crate (v0.25.10).
+2. **Pure-Rust Decoder Isolation**: Image manipulation utilities in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/drawing_board_core.rs` use the pure-Rust `image` crate (v0.25.10).
 3. **Header-Only Probe Isolation**: Natural dimensions and orientation metadata are extracted strictly from image headers without decompressing scanlines into memory.
 
 ### 5.2 Header-Only Dimension Extraction (`probe_image_dimensions_from_bytes`)

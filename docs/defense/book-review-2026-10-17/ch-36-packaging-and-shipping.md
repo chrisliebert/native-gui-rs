@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 36 — Packaging, Distribution, and Shipping |
-| Source | [`book/part-2-building-applications/ch-36-packaging-and-shipping.md`](../../../book/part-2-building-applications/ch-36-packaging-and-shipping.md) |
+| Source | `book/part-2-building-applications/ch-36-packaging-and-shipping.md` |
 | Words / pages | 2,650 / 8.8 |
 | Board | Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |

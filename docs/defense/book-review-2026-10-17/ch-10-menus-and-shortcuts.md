@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 10 — Menus, Shortcuts, and Context Menus |
-| Source | [`book/part-2-building-applications/ch-10-menus-and-shortcuts.md`](../../../book/part-2-building-applications/ch-10-menus-and-shortcuts.md) |
+| Source | `book/part-2-building-applications/ch-10-menus-and-shortcuts.md` |
 | Words / pages | 2,250 / 7.5 |
 | Board | Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

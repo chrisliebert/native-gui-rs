@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 14 — Canvas, Surfaces, and Custom Painting |
-| Source | [`book/part-2-building-applications/ch-14-canvas-and-painting.md`](../../../book/part-2-building-applications/ch-14-canvas-and-painting.md) |
+| Source | `book/part-2-building-applications/ch-14-canvas-and-painting.md` |
 | Words / pages | 1,892 / 6.3 pp |
 | Board | Rust API & Type Integrity Reviewer (Rust API surface and type-system integrity); Native Backends & Evidence Reviewer (native backends and evidence discipline); Technical Communication Reviewer (technical communication and reproducibility) |
 | Verdict | **Conditional Fail** |

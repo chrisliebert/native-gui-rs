@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 34 — Working in the Repository |
-| Source | [`book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`](../../../book/part-6-contributing-and-future/ch-34-working-in-the-repo.md) |
+| Source | `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md` |
 | Words / pages | 2,601 / 8.7 |
 | Board | Verification & Empirical Systems Reviewer (empirical verification), Type Systems & Architecture Reviewer (type theory), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

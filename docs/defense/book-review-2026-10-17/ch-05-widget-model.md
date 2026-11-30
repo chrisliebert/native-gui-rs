@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 5 — The Widget Model |
-| Source | [`book/part-1-foundations/ch-05-widget-model.md`](../../../book/part-1-foundations/ch-05-widget-model.md) |
+| Source | `book/part-1-foundations/ch-05-widget-model.md` |
 | Words / pages | 3,519 / 11.7 |
 | Board | Type Systems & Architecture Reviewer (type theory), HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms) |
 | Verdict | **Pass with Revisions** |

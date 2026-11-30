@@ -38,7 +38,7 @@ inspection and size evidence. This closes the specific 10 MB rejection risk.
 actually returns, and is the round-trip exercised?
 
 **Finding — B-697 resolved.** `clearContents` is decoded as `isize` in
-[`macos_cocoa.rs`](../../src/backend/macos_cocoa.rs), and
+[`native-gui-cocoa/src/lib.rs`](../../crates/native-gui-cocoa/src/lib.rs), and
 `clipboard_text_round_trips_through_nspasteboard` covers the pasteboard path.
 The original Mac run also kept `gui_widget_data_list` alive beyond its former
 crash point. Current Linux verification type-checks the Cocoa library,

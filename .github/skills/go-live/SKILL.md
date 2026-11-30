@@ -104,7 +104,7 @@ Risk gates: [R-01, R-03, R-05, R-07, R-12](../../../docs/roadmaps/go-live/risk-a
 
 ### Phase 2 — Final Review and Public Flip (`public`)
 
-Plan: [Phase 2](../../../docs/roadmaps/go-live/go-live-plan.md#phase-2--final-review-and-public-flip-public).
+Plan: [Phase 2](../../../docs/roadmaps/go-live/go-live-plan.md#phase-2--final-review-and-public-github-flip-public).
 Risk gates: [R-01, R-07, R-11](../../../docs/roadmaps/go-live/risk-assessment.md).
 
 1. Run a clean final verification pass:
@@ -119,7 +119,7 @@ Risk gates: [R-01, R-07, R-11](../../../docs/roadmaps/go-live/risk-assessment.md
 
 ### Phase 3 — Publish Crates & Announce (`publish`)
 
-Plan: [Phase 3](../../../docs/roadmaps/go-live/go-live-plan.md#phase-3--publish-crates--announce-publish).
+Plan: [Phase 3](../../../docs/roadmaps/go-live/go-live-plan.md#phase-3--cratesio-100-publication--launch-announcement-publish).
 Risk gate: [R-02, R-09, R-14](../../../docs/roadmaps/go-live/risk-assessment.md).
 
 1. Run `cargo publish --dry-run` on workspace crates first to verify registry resolution.

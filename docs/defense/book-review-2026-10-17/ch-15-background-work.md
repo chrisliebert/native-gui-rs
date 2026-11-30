@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 15 — Background Work and Async UI |
-| Source | [`book/part-2-building-applications/ch-15-background-work.md`](../../../book/part-2-building-applications/ch-15-background-work.md) |
+| Source | `book/part-2-building-applications/ch-15-background-work.md` |
 | Words / pages | 2,592 / 8.6 |
 | Board | Concurrency & Formal Invariants Reviewer (concurrency), Systems & OS Runtimes Reviewer (OS runtimes), Native Platform Specialist (native platforms) |
 | Verdict | **Pass** |

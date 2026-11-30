@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 6 — Anatomy of a Real App: Notepad |
-| Source | [`book/part-2-building-applications/ch-06-notepad-walkthrough.md`](../../../book/part-2-building-applications/ch-06-notepad-walkthrough.md) |
+| Source | `book/part-2-building-applications/ch-06-notepad-walkthrough.md` |
 | Words / pages | 3,862 / 12.9 |
 | Board | HCI & Typography Reviewer (HCI), Native Platform Specialist (native platforms), Verification & Empirical Systems Reviewer (empirical systems) |
 | Verdict | **Pass** |

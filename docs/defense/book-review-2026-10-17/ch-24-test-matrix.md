@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 24 — The Test Matrix |
-| Source | [`book/part-4-quality/ch-24-test-matrix.md`](../../../book/part-4-quality/ch-24-test-matrix.md) |
+| Source | `book/part-4-quality/ch-24-test-matrix.md` |
 | Words / pages | 5,332 / 17.8 |
 | Board | Verification & Empirical Systems Reviewer (empirical systems), Systems & OS Runtimes Reviewer (OS runtimes), Type Systems & Architecture Reviewer (type theory) |
 | Verdict | **Pass with Revisions** |

@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | Unit | Chapter 19 — Win32: Real Controls on Windows |
-| Source | [`book/part-3-backends/ch-19-win32-backend.md`](../../../book/part-3-backends/ch-19-win32-backend.md) |
+| Source | `book/part-3-backends/ch-19-win32-backend.md` |
 | Words / pages | 2,669 / 8.9 |
 | Board | Native Platform Specialist (native platforms), Systems & OS Runtimes Reviewer (OS runtimes), HCI & Typography Reviewer (HCI) |
 | Verdict | **Pass with Revisions** |
