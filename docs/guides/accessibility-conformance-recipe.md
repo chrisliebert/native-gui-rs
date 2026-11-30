@@ -29,7 +29,7 @@ Desktop software accessibility is not merely an optional polish item; it is a fu
 
 Many cross-platform toolkits attempt to simulate accessibility by synthesizing an artificial, parallel document object model in userspace, or worse, completely ignore native accessibility APIs in custom rendered canvas scenes. This results in lagging announcements, missing parent-child hierarchies, broken screen reader cursors, and broken focus rings.
 
-In `native-gui`, accessibility follows the core library philosophy: **one shared, backend-agnostic semantic contract compiling down to 100% native platform accessibility bridges**.
+In `native-gui`, accessibility follows the core library philosophy: **one shared, backend-agnostic semantic contract compiling down to the native platform accessibility bridges**.
 
 ```
                            +-------------------------------------+

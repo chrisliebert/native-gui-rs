@@ -13,7 +13,7 @@ By composing native primitives—[`WidgetKind::Container`](../../crates/native-g
 3. **Headless Testability**: Complete functional and unit verification running headlessly on [`MockBackend`](../../crates/native-gui-mock/src/lib.rs) without a display server or window manager.
 4. **Strong Encapsulation**: Private child widget hierarchies exposing only clean, high-level semantic domain events and properties to host applications.
 
-This recipe provides a complete architectural guide and reference implementations for building production-grade composite widgets using both **Container Composition** and **Canvas Composition**.
+This recipe provides a complete architectural guide and reference implementations for building composite widgets using both **Container Composition** and **Canvas Composition**.
 
 ---
 
@@ -318,7 +318,7 @@ impl MyCompositeWidget {
 
 ## 7. Comprehensive Tutorial 1: Building a `NumericStepper` (Container Composition)
 
-We will now build a production-grade `NumericStepper` composite widget. It consists of:
+We will now build a `NumericStepper` composite widget. It consists of:
 - A horizontal container with a decrement (`−`) button, a center editable text input, and an increment (`+`) button.
 - Bounds clamping (`min..=max`) and configurable `step` increments.
 - Two-way interaction: button clicking, direct numeric text editing, and keyboard Up/Down arrow key stepping.

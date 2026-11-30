@@ -19,9 +19,9 @@ Try the Example Browser today.
 **Post 2:**
 Why it matters:
 - 11.8 MiB working set for a bare window on Windows x64, vs 330 MiB for Tauri 2 with its WebView2 processes
-- Full E2E tests run in cargo test in <100 ms
+- End-to-end UI flows run headless in plain `cargo test` on the Mock backend
 - Authentic platform behavior (no "web page in a costume")
-- ADOPTERS.md now lists real usage (Paint, CSV editor, Builder)
+- ADOPTERS.md lists the first-party reference apps (Builder, CSV Workbench, Drawing Board)
 
 See comparison: docs/why-native-gui.md
 
@@ -32,15 +32,15 @@ Native GUI Assurance offers scoped engineering help, release guidance, and spons
 
 Open an issue at https://github.com/chrisliebert/native-gui-rs/issues to discuss your project.
 
-Stars, contributions, and sponsors all accelerate native Rust desktop maturity.
+Contributions and sponsorship help fund continued work on the project.
 
 #Rust #GUI #NativeUI #OpenSource
 
 ## Email Sequence for Potential Assurance Leads
-1. Subject: "Your Rust desktop app can feel truly native"
+1. Subject: "Native OS controls for your Rust desktop app"
    Body: Intro to Native GUI value prop + link to why-native-gui.md + screenshot gallery.
-2. Subject: "How Mock backend cut our test time by 90%"
-   Body: Case study style from internal tools + link to testing matrix.
+2. Subject: "Testing a native UI headless with the Mock backend"
+   Body: How the first-party apps test their UI flows in `cargo test` without a display + link to testing matrix.
 3. Subject: "Let's talk about your project (15-min call)"
    Body: Assurance offer summary + calendar link.
 

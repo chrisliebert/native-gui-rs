@@ -24,7 +24,7 @@
 
 This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `native-gui` (`native-gui`) for the **v1.0 General Availability (GA)** milestone.
 
-Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on production-grade reference hardware. No metric is estimated or extrapolated.
+Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on fixed reference hardware. No metric is estimated or extrapolated.
 
 ### High-Level Audit Verdict: **EXCEEDS v1.0 EFFICIENCY TARGETS (TIER-1)**
 
@@ -256,7 +256,7 @@ Traditional desktop GUI applications often swell to tens or hundreds of megabyte
 1. **Zero Bundled Rendering Engine**:
    - Webview frameworks bundle a complete browser (Blink/Chromium: ~30 million lines of C++).
    - Custom GPU frameworks bundle software rasterizers (Skia, tiny-skia, freetype) and graphics abstraction layers (wgpu, spirv-reflect, naga).
-   - `native-gui` bundles **zero rendering code**. The operating system already contains world-class, hardware-accelerated text layout (DirectWrite, Pango, CoreText) and control rendering engines (ComCtl32, GTK, AppKit). The application binary contains only safe orchestrating FFI calls.
+   - `native-gui` bundles **zero rendering code**. The operating system already contains hardware-accelerated text layout (DirectWrite, Pango, CoreText) and control rendering engines (ComCtl32, GTK, AppKit). The application binary contains only safe orchestrating FFI calls.
 
 2. **Algorithmic Layout Engine (`Taffy`)**:
    Instead of pulling in massive C++ layout dependencies (such as Chromium's layout engine or WebKit's WebCore), `native-gui` uses `taffy` (v0.14.0)—a pure, zero-dependency Rust implementation of CSS Flexbox and CSS Grid. Taffy contributes approximately **165 KiB** of compiled machine code while delivering microsecond-level layout passes.

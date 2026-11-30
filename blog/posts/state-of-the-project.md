@@ -118,7 +118,7 @@ Compile-time accessibility mapping is complete: all 34 `WidgetKind` variants map
 Our advanced-controls program introduced `crates/native-gui-core/src/properties.rs`, providing a typed property arena, two-phase transactional editing, validation rules, and hosting substrates. The complete suite of **in-place native editing controls** (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is tracked in the backlog under B-074 through B-076.
 
 ### 3. StyledText & Syntax Highlighting
-A high-performance code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
+A code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
 
 ### 4. Optional Embedded WebView Integration
 An opt-in webview container for hybrid scenarios (such as rendering external HTML documentation or OAuth login flows) without forcing the rest of the application into a web runtime.

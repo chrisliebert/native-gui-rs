@@ -6,7 +6,7 @@
 
 ## 1. Overview
 
-A `VulkanCanvas` widget acts as a native child surface embedded seamlessly inside the standard `native-gui` widget hierarchy. While standard controls (buttons, inputs, menus) are rendered by genuine OS toolkits (`user32.dll` on Windows, GTK4 on Linux), the `VulkanCanvas` area delegates rendering directly to your custom Vulkan swapchain and render pipeline.
+A `VulkanCanvas` widget acts as a native child surface embedded inside the standard `native-gui` widget hierarchy. While standard controls (buttons, inputs, menus) are rendered by genuine OS toolkits (`user32.dll` on Windows, GTK4 on Linux), the `VulkanCanvas` area delegates rendering directly to your custom Vulkan swapchain and render pipeline.
 
 ### Cross-Platform Support
 

@@ -616,7 +616,7 @@ sequenceDiagram
     Dev->>User: Distribute Signed Installer / DMG
     User->>Gate: Launch Application
     Gate->>Trust: Validate Certificate Path & Revocation
-    Gate-->>User: Seamless launch (No warning banners)
+    Gate-->>User: Launches with no warning banner
 ```
 
 ---

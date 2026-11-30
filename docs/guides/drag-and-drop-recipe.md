@@ -4,7 +4,7 @@
 > API Reference: [`Ui::set_file_drop_target`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/native-gui-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/native-gui-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/native-gui-core/src/events.rs), [`UiEvent::Dropped`](../../crates/native-gui-core/src/events.rs)  
 > Tracking Item: `B-626`
 
-Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to seamlessly transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
+Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
 
 In `native-gui`, drag-and-drop is modeled through a lightweight, platform-agnostic, and deterministic event-driven API. Rather than forcing developers into fragile, platform-specific OLE COM objects or low-level X11/Wayland protocols, `native-gui` exposes two clean high-level capabilities:
 

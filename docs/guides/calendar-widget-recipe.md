@@ -207,7 +207,7 @@ match event {
 
 ## Platform-Specific Architecture
 
-`native-gui` ensures pixel-perfect native fidelity by binding directly to the platform's native calendar controls rather than rendering a custom simulation.
+`native-gui` binds directly to the platform's native calendar controls rather than rendering a custom simulation.
 
 ```mermaid
 flowchart TD

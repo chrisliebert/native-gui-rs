@@ -367,7 +367,7 @@ impl DiagramEditor {
 
 ---
 
-## 6. Recipe 3: High-Performance 60 FPS Animation Loops
+## 6. Recipe 3: 60 FPS Animation Loops
 
 Interactive charts, particle systems, audio visualizers, and simulated physics viewports require continuous scene updates at a stable 60 frames per second (16.66 ms per frame) or 120 frames per second (8.33 ms per frame).
 
