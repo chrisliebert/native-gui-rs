@@ -226,7 +226,9 @@ pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<GtkBackend>,
 {
-    gtk4::init().map_err(|err| GuiError::Backend(err.to_string()))?;
+    // GTK init through the backend applies its startup settings (renderer,
+    // EGL vendor) first.
+    crate::backend::linux_gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
     // Name the process for the desktop (file-chooser "Recent", portal and
     // window-switcher labels) unless the host already chose one.
     if gtk4::glib::application_name().is_none() {

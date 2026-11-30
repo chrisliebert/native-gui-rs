@@ -58,6 +58,13 @@ APPS = {
         "exe": BIN / "linux_floor",
         "title": "Floor",
     },
+    # GTK3 + WebKitGTK; built by run_comparison_linux.py. Only profiled when
+    # asked for with --apps.
+    "tauri": {
+        "exe": ROOT / "scripts" / "benchmarks" / "apps" / "tauri-min" / "target" / "release" / "tauri-min",
+        "title": "Benchmark Comparator",
+        "optional": True,
+    },
 }
 
 MESA = {
@@ -68,10 +75,18 @@ MESA = {
 
 VARIANTS = {
     "default": {},
+    # native-gui's GTK backend switches (they do nothing for the other apps).
+    "NATIVE_GUI_GTK_RENDERER=software": {"NATIVE_GUI_GTK_RENDERER": "software"},
+    "NATIVE_GUI_GTK_KEEP_ENV=1": {"NATIVE_GUI_GTK_KEEP_ENV": "1"},
+    "software + GIO_USE_VFS=local": {"NATIVE_GUI_GTK_RENDERER": "software", "GIO_USE_VFS": "local"},
+    "software + GTK_A11Y=none": {"NATIVE_GUI_GTK_RENDERER": "software", "GTK_A11Y": "none"},
     "GSK_RENDERER=cairo": {"GSK_RENDERER": "cairo"},
     "GSK_RENDERER=gl": {"GSK_RENDERER": "gl"},
     "GSK_RENDERER=vulkan": {"GSK_RENDERER": "vulkan"},
     "GTK_A11Y=none": {"GTK_A11Y": "none"},
+    "GDK_DEBUG=gl-disable": {"GDK_DEBUG": "gl-disable"},
+    "GDK_DEBUG=gl-glx": {"GDK_DEBUG": "gl-glx"},
+    "gl-disable + GIO_USE_VFS=local": {"GDK_DEBUG": "gl-disable", "GIO_USE_VFS": "local"},
     "cairo + GTK_A11Y=none": {"GSK_RENDERER": "cairo", "GTK_A11Y": "none"},
     # Host-side switches, not GTK settings: skip GIO's GVfs D-Bus module, and
     # let glvnd load only the NVIDIA EGL vendor instead of probing Mesa too.
@@ -100,7 +115,7 @@ VARIANTS = {
     },
 }
 
-SHOW_NAMES = ("gtk_window_present", "window_set_visible", "window_show")
+SHOW_NAMES = ("gtk_window_present", "window_set_visible", "window_show", "window_show_all")
 SWAP_NAMES = (
     "eglSwapBuffers",
     "eglSwapBuffersWithDamageEXT",
@@ -285,6 +300,8 @@ def main() -> int:
     ap.add_argument("--warmup", type=int, default=3)
     ap.add_argument("--variants", default=",".join(VARIANTS))
     ap.add_argument("--out", type=Path, default=ROOT / "target" / "bench-linux" / "profile")
+    ap.add_argument("--apps", default="native-gui,gtk4-floor",
+                    help="comma-separated subset of: " + ", ".join(APPS))
     ap.add_argument("--no-trace", action="store_true",
                     help="plain timed launches only (no shim runs, no breakdown)")
     args = ap.parse_args()
@@ -292,6 +309,10 @@ def main() -> int:
         raise SystemExit("DISPLAY is unset; run from an X11 session")
     os.environ["GDK_BACKEND"] = "x11"
     os.environ.pop("WAYLAND_DISPLAY", None)
+    picked = [a.strip() for a in args.apps.split(",") if a.strip()]
+    for name in list(APPS):
+        if name not in picked:
+            del APPS[name]
     build()
     shim = BIN / "linux_startup_profile_shim.so"
     wanted = [v.strip() for v in args.variants.split(",") if v.strip()]

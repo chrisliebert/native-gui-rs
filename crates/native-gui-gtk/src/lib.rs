@@ -1,7 +1,10 @@
 #![cfg(target_os = "linux")]
 
 mod drop_paths;
+mod startup;
 mod wrap_layout;
+
+pub use startup::{init, requested_renderer, set_renderer, GtkRenderer, KEEP_ENV, RENDERER_ENV};
 
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -3713,6 +3716,9 @@ impl GtkBackend {
     }
 
     pub fn new(app_id: &str) -> Self {
+        // Initialize GTK with the startup settings (renderer, EGL vendor)
+        // unless the caller already did; see `startup`.
+        let _ = startup::init();
         // The AT-SPI application node takes its name from the program name.
         // `GApplication::run` would seed it from argv[0], but this backend
         // drives its own loop, so screen readers saw an unnamed application.

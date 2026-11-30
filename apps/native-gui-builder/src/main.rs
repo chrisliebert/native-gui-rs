@@ -11,9 +11,6 @@ use native_gui::GuiError;
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui::backend::linux_gtk::GtkBackend;
 
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use gtk4 as gtk;
-
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 use native_gui::backend::windows_win32::Win32Backend;
 
@@ -43,7 +40,7 @@ use native_gui::{ContainerDirection, Ui, UiEvent, WidgetKind};
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 fn make_backend(app_id: &str) -> GuiResult<GtkBackend> {
-    gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
+    native_gui::backend::linux_gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
     Ok(GtkBackend::new(&normalize_gtk_app_id(app_id)))
 }
 

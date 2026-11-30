@@ -7,8 +7,6 @@ use std::sync::Once;
 use std::time::{Duration, Instant};
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use gtk4 as gtk;
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui::backend::linux_gtk::GtkBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use native_gui::backend::macos_cocoa::MacosBackend;
@@ -60,7 +58,7 @@ pub type NativeBackend = WebBackend;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 pub fn make_backend(app_id: &str) -> GuiResult<NativeBackend> {
-    gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
+    native_gui::backend::linux_gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
     Ok(GtkBackend::new(&normalize_gtk_app_id(app_id)))
 }
 

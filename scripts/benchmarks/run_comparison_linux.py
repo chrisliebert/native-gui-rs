@@ -618,6 +618,27 @@ def targets() -> list[dict]:
             "runtime": "none",
         },
         {
+            # The same binary with the GTK backend's opt-in software renderer
+            # (GTK's cairo renderer; GDK OpenGL and Vulkan off). Timed in the
+            # same round-robin as every other row.
+            "name": "native-gui software",
+            "label": "native-gui (software)",
+            "note": "gui_widget_window example with NATIVE_GUI_GTK_RENDERER=software (GTK cairo renderer, GDK OpenGL/Vulkan off)",
+            "build_dir": ROOT,
+            "build_args": [
+                "build",
+                "--release",
+                "--example",
+                "gui_widget_window",
+                "--features",
+                "gtk-backend",
+            ],
+            "exe": ROOT / "target" / "release" / "examples" / "gui_widget_window",
+            "title": "Window widget example",
+            "runtime": "none",
+            "env": {"NATIVE_GUI_GTK_RENDERER": "software"},
+        },
+        {
             "name": "egui",
             "note": "eframe/egui 0.32 minimal app (glow renderer)",
             "build_dir": ROOT / "scripts" / "benchmarks" / "apps" / "egui-min",
@@ -668,7 +689,7 @@ def targets() -> list[dict]:
     ]
 
 
-def measure_working_set(exe: Path, title: str, extra_args: list[str], also_children: bool, workdir: Path | None) -> dict | None:
+def measure_working_set(exe: Path, title: str, extra_args: list[str], also_children: bool, workdir: Path | None, env: dict[str, str] | None = None) -> dict | None:
     cmd = [
         "launch",
         "--exe",
@@ -685,6 +706,8 @@ def measure_working_set(exe: Path, title: str, extra_args: list[str], also_child
         cmd += ["--arg", a]
     if also_children:
         cmd.append("--also-children")
+    for k, v in (env or {}).items():
+        cmd += ["--env", f"{k}={v}"]
     info = helper_json(cmd, timeout=30)
     pid = info.get("pid")
     if info.get("shown_ms") is None or not pid:
@@ -740,6 +763,8 @@ def time_launch(job: dict) -> dict:
         cmd += ["--loaded-title", job["loaded_title"]]
     if job.get("also_children"):
         cmd.append("--also-children")
+    for k, v in (job.get("env") or {}).items():
+        cmd += ["--env", f"{k}={v}"]
     return helper_json(cmd, timeout=30)
 
 
@@ -1004,7 +1029,7 @@ def parse_args():
     ap.add_argument(
         "--target",
         default="",
-        help="comma-separated subset of: native-gui,egui,iced,tauri,slint,gpui,electron",
+        help="comma-separated subset of: native-gui,\"native-gui software\",egui,iced,tauri,slint,gpui,electron",
     )
     ap.add_argument(
         "--smoke",
@@ -1083,7 +1108,7 @@ def main() -> int:
             )
             continue
         print("  measuring working set")
-        ws = measure_working_set(exe, target["title"], [], False, exe.parent)
+        ws = measure_working_set(exe, target["title"], [], False, exe.parent, target.get("env"))
         if ws is None:
             results.append(
                 {
@@ -1112,12 +1137,16 @@ def main() -> int:
                 "host": host,
             }
         )
+        for extra in ("label", "env"):
+            if target.get(extra):
+                results[-1][extra] = target[extra]
         job = {
             "name": target["name"],
             "exe": exe,
             "args": [],
             "title": target["title"],
             "loaded_title": target.get("loaded_title"),
+            "env": target.get("env"),
             "shown_samples": [],
             "loaded_samples": [],
         }
@@ -1127,7 +1156,7 @@ def main() -> int:
     host["graphics_env"] = {
         k: os.environ[k]
         for k in sorted(os.environ)
-        if k.startswith(("__EGL_", "__GLX_", "VK_DRIVER", "VK_ICD", "GSK_", "MESA_", "LIBGL_", "GDK_DEBUG"))
+        if k.startswith(("__EGL_", "__GLX_", "VK_DRIVER", "VK_ICD", "GSK_", "MESA_", "LIBGL_", "GDK_DEBUG", "GDK_DISABLE", "NATIVE_GUI_GTK_"))
     }
     on_screen = visible_windows()
     host["visible_windows_at_start"] = on_screen

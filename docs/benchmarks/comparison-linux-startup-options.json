@@ -1,0 +1,5379 @@
+{
+ "what": "native-gui GTK startup options vs Tauri, same round-robin run; startup stage profile; scrolling cost of each renderer",
+ "run": "2026-11-30 10:52-10:54 AM PT suite, 10:54-11:02 AM PT profile, 11:02-11:05 AM PT scroll; CPU locked with turbo on (see host.cpu_power)",
+ "nvidia_driver_stall": {
+  "affected_rows": [
+   "native-gui",
+   "egui",
+   "iced",
+   "Slint",
+   "GPUI",
+   "Tauri page loaded"
+  ],
+  "note": "From about 9:27 AM PT every NVIDIA OpenGL/Vulkan context setup on this host stalled in ~100 ms steps (it began when the monitor went into DPMS sleep and survived wake-up, compositor, PowerMizer and mode changes; a reboot was not allowed). Rows that create a GPU context before their window maps are not valid in this run. native-gui software and the Tauri window are not affected: neither touches the GPU driver before its window maps."
+ },
+ "suite": {
+  "rows": [
+   {
+    "name": "native-gui",
+    "status": "measured",
+    "size": 2084192,
+    "ttw": {
+     "median_ms": 176.0,
+     "p10_ms": 164.94,
+     "p90_ms": 248.19,
+     "min_ms": 66.1,
+     "max_ms": 251.7,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      251.7,
+      244.73,
+      169.51,
+      168.01,
+      250.41,
+      248.19,
+      224.3,
+      175.55,
+      164.94,
+      230.26,
+      238.4,
+      248.33,
+      234.16,
+      246.25,
+      177.16,
+      225.21,
+      168.78,
+      66.1,
+      176.73,
+      175.3,
+      178.5,
+      165.34,
+      176.72,
+      167.53,
+      172.73,
+      69.97,
+      163.22,
+      173.75,
+      170.71,
+      176.0,
+      174.36
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 105193472,
+     "peak_working_set_bytes": 105283584,
+     "private_bytes": 18997248,
+     "tree_working_set_bytes": 105193472,
+     "child_count": 0
+    },
+    "note": "gui_widget_window example, gtk-backend feature (GTK4 controls)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "native-gui software",
+    "status": "measured",
+    "size": 2084192,
+    "ttw": {
+     "median_ms": 21.24,
+     "p10_ms": 19.41,
+     "p90_ms": 26.92,
+     "min_ms": 18.71,
+     "max_ms": 28.63,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      20.55,
+      26.0,
+      21.0,
+      19.41,
+      21.24,
+      23.0,
+      23.9,
+      20.98,
+      24.7,
+      28.63,
+      25.79,
+      22.0,
+      27.54,
+      20.95,
+      22.1,
+      20.85,
+      18.71,
+      20.49,
+      19.19,
+      22.07,
+      20.25,
+      19.19,
+      26.21,
+      20.16,
+      24.83,
+      26.92,
+      19.85,
+      23.86,
+      19.91,
+      27.72,
+      20.12
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 35934208,
+     "peak_working_set_bytes": 35934208,
+     "private_bytes": 6983680,
+     "tree_working_set_bytes": 35934208,
+     "child_count": 0
+    },
+    "note": "gui_widget_window example with NATIVE_GUI_GTK_RENDERER=software (GTK cairo renderer, GDK OpenGL/Vulkan off)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    },
+    "label": "native-gui (software)",
+    "env": {
+     "NATIVE_GUI_GTK_RENDERER": "software"
+    }
+   },
+   {
+    "name": "egui",
+    "status": "measured",
+    "size": 7215496,
+    "ttw": {
+     "median_ms": 169.07,
+     "p10_ms": 63.6,
+     "p90_ms": 256.35,
+     "min_ms": 54.79,
+     "max_ms": 268.19,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      162.8,
+      163.24,
+      207.61,
+      211.99,
+      265.52,
+      174.31,
+      256.35,
+      256.26,
+      65.76,
+      252.22,
+      183.34,
+      166.37,
+      248.96,
+      182.43,
+      172.38,
+      263.69,
+      268.19,
+      246.63,
+      163.44,
+      254.43,
+      161.84,
+      59.39,
+      167.05,
+      56.98,
+      63.6,
+      169.07,
+      54.79,
+      164.67,
+      161.64,
+      161.6,
+      166.16
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 80666624,
+     "peak_working_set_bytes": 80666624,
+     "private_bytes": 18763776,
+     "tree_working_set_bytes": 80666624,
+     "child_count": 0
+    },
+    "note": "eframe/egui 0.32 minimal app (glow renderer)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "iced",
+    "status": "measured",
+    "size": 13427784,
+    "ttw": {
+     "median_ms": 953.77,
+     "p10_ms": 195.1,
+     "p90_ms": 1121.74,
+     "min_ms": 181.18,
+     "max_ms": 1124.33,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      1095.04,
+      1073.47,
+      1110.85,
+      202.48,
+      766.05,
+      191.08,
+      1120.34,
+      1124.33,
+      960.58,
+      927.65,
+      1116.41,
+      288.41,
+      1123.48,
+      278.59,
+      280.99,
+      1124.11,
+      1121.74,
+      1037.76,
+      184.62,
+      677.83,
+      958.66,
+      1101.02,
+      287.74,
+      1107.43,
+      181.18,
+      293.05,
+      1100.99,
+      195.1,
+      382.65,
+      953.77,
+      775.93
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 222932992,
+     "peak_working_set_bytes": 222932992,
+     "private_bytes": 39157760,
+     "tree_working_set_bytes": 222932992,
+     "child_count": 0
+    },
+    "note": "iced 0.14 minimal app (wgpu + tiny-skia features, plus the default x11/wayland window features)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "Tauri",
+    "status": "measured",
+    "size": 6742456,
+    "ttw": {
+     "median_ms": 50.28,
+     "p10_ms": 48.33,
+     "p90_ms": 56.67,
+     "min_ms": 47.33,
+     "max_ms": 59.04,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      50.28,
+      48.33,
+      51.23,
+      49.13,
+      53.63,
+      47.33,
+      48.26,
+      49.75,
+      56.11,
+      51.06,
+      58.02,
+      50.23,
+      49.15,
+      50.46,
+      53.27,
+      55.11,
+      48.19,
+      59.04,
+      48.39,
+      48.78,
+      48.49,
+      57.37,
+      50.07,
+      51.5,
+      49.42,
+      53.65,
+      51.62,
+      50.69,
+      48.85,
+      48.38,
+      56.67
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 206012416,
+     "peak_working_set_bytes": 206012416,
+     "private_bytes": 37687296,
+     "tree_working_set_bytes": 495099904,
+     "child_count": 2
+    },
+    "note": "tauri 2 minimal app, static assets embedded (custom-protocol)",
+    "runtime": "WebKitGTK 2.52.6 (system library)",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    },
+    "ttl": {
+     "median_ms": 1140.93,
+     "p10_ms": 1029.24,
+     "p90_ms": 1176.04,
+     "min_ms": 844.04,
+     "max_ms": 1248.82,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      1150.72,
+      1160.63,
+      1056.26,
+      1176.04,
+      1166.38,
+      1248.82,
+      1132.66,
+      1144.36,
+      1158.5,
+      1032.72,
+      1116.05,
+      1151.63,
+      1145.94,
+      1150.67,
+      1158.01,
+      1233.89,
+      950.8,
+      1032.12,
+      1029.24,
+      1133.34,
+      1126.61,
+      1129.36,
+      1162.88,
+      1130.3,
+      1023.06,
+      1238.13,
+      1132.85,
+      844.04,
+      1140.93,
+      1127.56,
+      1143.55
+     ]
+    }
+   },
+   {
+    "name": "Slint",
+    "status": "measured",
+    "size": 21251488,
+    "ttw": {
+     "median_ms": 211.14,
+     "p10_ms": 69.44,
+     "p90_ms": 224.84,
+     "min_ms": 66.69,
+     "max_ms": 270.54,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      114.01,
+      270.54,
+      110.51,
+      114.41,
+      230.76,
+      110.97,
+      70.94,
+      111.32,
+      108.2,
+      219.43,
+      224.61,
+      109.72,
+      223.76,
+      224.27,
+      225.1,
+      218.9,
+      69.44,
+      213.42,
+      224.84,
+      68.81,
+      217.7,
+      71.72,
+      216.27,
+      68.09,
+      71.19,
+      216.21,
+      211.38,
+      211.14,
+      66.69,
+      217.04,
+      210.95
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 81682432,
+     "peak_working_set_bytes": 81682432,
+     "private_bytes": 16318464,
+     "tree_working_set_bytes": 81682432,
+     "child_count": 0
+    },
+    "note": "Slint 1.19 minimal app (default features: winit + FemtoVG renderer)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "GPUI",
+    "status": "measured",
+    "size": 18145392,
+    "ttw": {
+     "median_ms": 357.07,
+     "p10_ms": 161.31,
+     "p90_ms": 855.97,
+     "min_ms": 159.21,
+     "max_ms": 909.53,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      857.95,
+      909.53,
+      761.96,
+      855.97,
+      529.24,
+      159.31,
+      159.67,
+      756.53,
+      166.83,
+      345.22,
+      535.48,
+      159.21,
+      534.09,
+      612.37,
+      249.61,
+      705.6,
+      357.07,
+      161.31,
+      270.51,
+      531.56,
+      163.93,
+      903.28,
+      168.26,
+      734.83,
+      161.56,
+      171.07,
+      381.17,
+      161.83,
+      336.69,
+      166.22,
+      377.73
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 264355840,
+     "peak_working_set_bytes": 264355840,
+     "private_bytes": 66629632,
+     "tree_working_set_bytes": 264355840,
+     "child_count": 0
+    },
+    "note": "GPUI 0.2.2 (Zed, crates.io) minimal app (Blade / Vulkan renderer)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "webview_rows": [
+   {
+    "name": "Electron",
+    "status": "measured",
+    "runtime_bytes": 296303403,
+    "payload_bytes": 1376,
+    "exe_bytes": 228605256,
+    "pe_machine": "x86_64",
+    "ttw": {
+     "median_ms": 105.92,
+     "p10_ms": 102.33,
+     "p90_ms": 111.83,
+     "min_ms": 100.74,
+     "max_ms": 114.79,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      103.9,
+      108.8,
+      102.33,
+      113.24,
+      103.78,
+      103.1,
+      103.42,
+      104.01,
+      105.94,
+      108.63,
+      105.92,
+      106.36,
+      114.79,
+      103.85,
+      101.39,
+      103.14,
+      107.04,
+      105.65,
+      109.99,
+      108.36,
+      109.72,
+      111.83,
+      106.98,
+      101.96,
+      102.86,
+      103.28,
+      108.22,
+      100.74,
+      108.32,
+      104.07,
+      113.29
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 174104576,
+     "peak_working_set_bytes": 174104576,
+     "private_bytes": 30674944,
+     "tree_working_set_bytes": 803262464,
+     "child_count": 7
+    },
+    "note": "electron npm runtime + minimal app (apps/electron-min)",
+    "runtime": "Chromium/Node runtime included in the npm package",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "Tauri package",
+    "status": "not-run (NSIS installer is a Windows package; this lane does not build a .deb or AppImage cell)",
+    "note": "package-level Tauri cell is documented on the Windows lane only",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "source_commit": "08ab49ca",
+     "run_date": "2026-11-30",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 08ab49ca \u00b7 run 2026-11-30",
+     "graphics_env": {},
+     "visible_windows_at_start": [],
+     "cpu_freq_during_run": {
+      "interval_s": 0.25,
+      "groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "samples": 2100,
+        "min_khz": 4321393,
+        "median_khz": 5500000,
+        "max_khz": 5500000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "samples": 6300,
+        "min_khz": 4320980,
+        "median_khz": 5200000,
+        "max_khz": 5295412
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "samples": 4200,
+        "min_khz": 3820833,
+        "median_khz": 4000000,
+        "max_khz": 4173387
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "profile": {
+  "runs": 21,
+  "warmup": 3,
+  "variants": {
+   "default": {
+    "native-gui": {
+     "median_ms": 191.618,
+     "p10_ms": 170.866,
+     "p90_ms": 260.605,
+     "n": 21,
+     "traced_median_ms": 180.133209
+    },
+    "gtk4-floor": {
+     "median_ms": 185.837,
+     "p10_ms": 173.74,
+     "p90_ms": 259.778,
+     "n": 21,
+     "traced_median_ms": 191.020921
+    },
+    "tauri": {
+     "median_ms": 53.872,
+     "p10_ms": 48.94,
+     "p90_ms": 59.446,
+     "n": 21,
+     "traced_median_ms": 53.78034
+    }
+   },
+   "NATIVE_GUI_GTK_RENDERER=software": {
+    "native-gui": {
+     "median_ms": 22.186,
+     "p10_ms": 19.714,
+     "p90_ms": 24.372,
+     "n": 21,
+     "traced_median_ms": 25.956334
+    },
+    "gtk4-floor": {
+     "median_ms": 256.102,
+     "p10_ms": 188.501,
+     "p90_ms": 283.589,
+     "n": 21,
+     "traced_median_ms": 234.266906
+    },
+    "tauri": {
+     "median_ms": 54.809,
+     "p10_ms": 48.239,
+     "p90_ms": 57.446,
+     "n": 21,
+     "traced_median_ms": 54.547774
+    }
+   },
+   "NATIVE_GUI_GTK_KEEP_ENV=1": {
+    "native-gui": {
+     "median_ms": 183.879,
+     "p10_ms": 178.48,
+     "p90_ms": 247.573,
+     "n": 21,
+     "traced_median_ms": 188.12704
+    },
+    "gtk4-floor": {
+     "median_ms": 182.105,
+     "p10_ms": 175.581,
+     "p90_ms": 246.638,
+     "n": 21,
+     "traced_median_ms": 188.02852
+    },
+    "tauri": {
+     "median_ms": 53.548,
+     "p10_ms": 48.661,
+     "p90_ms": 57.626,
+     "n": 21,
+     "traced_median_ms": 56.36841
+    }
+   },
+   "GSK_RENDERER=cairo": {
+    "native-gui": {
+     "median_ms": 52.373,
+     "p10_ms": 47.344,
+     "p90_ms": 57.491,
+     "n": 21,
+     "traced_median_ms": 55.598544
+    },
+    "gtk4-floor": {
+     "median_ms": 52.692,
+     "p10_ms": 47.601,
+     "p90_ms": 59.341,
+     "n": 21,
+     "traced_median_ms": 54.96995
+    },
+    "tauri": {
+     "median_ms": 56.453,
+     "p10_ms": 49.042,
+     "p90_ms": 63.326,
+     "n": 21,
+     "traced_median_ms": 55.966475
+    }
+   },
+   "software + GIO_USE_VFS=local": {
+    "native-gui": {
+     "median_ms": 21.366,
+     "p10_ms": 18.98,
+     "p90_ms": 27.243,
+     "n": 21,
+     "traced_median_ms": 26.116172
+    },
+    "gtk4-floor": {
+     "median_ms": 233.553,
+     "p10_ms": 187.321,
+     "p90_ms": 282.11,
+     "n": 21,
+     "traced_median_ms": 211.788255
+    },
+    "tauri": {
+     "median_ms": 55.847,
+     "p10_ms": 48.604,
+     "p90_ms": 62.612,
+     "n": 21,
+     "traced_median_ms": 55.591816
+    }
+   },
+   "software + GTK_A11Y=none": {
+    "native-gui": {
+     "median_ms": 20.901,
+     "p10_ms": 20.116,
+     "p90_ms": 23.906,
+     "n": 21,
+     "traced_median_ms": 25.522009
+    },
+    "gtk4-floor": {
+     "median_ms": 223.626,
+     "p10_ms": 181.055,
+     "p90_ms": 271.718,
+     "n": 21,
+     "traced_median_ms": 244.90248
+    },
+    "tauri": {
+     "median_ms": 56.449,
+     "p10_ms": 48.841,
+     "p90_ms": 61.554,
+     "n": 21,
+     "traced_median_ms": 57.676266
+    }
+   }
+  },
+  "variant_env": {
+   "default": {},
+   "NATIVE_GUI_GTK_RENDERER=software": {
+    "NATIVE_GUI_GTK_RENDERER": "software"
+   },
+   "NATIVE_GUI_GTK_KEEP_ENV=1": {
+    "NATIVE_GUI_GTK_KEEP_ENV": "1"
+   },
+   "GSK_RENDERER=cairo": {
+    "GSK_RENDERER": "cairo"
+   },
+   "software + GIO_USE_VFS=local": {
+    "NATIVE_GUI_GTK_RENDERER": "software",
+    "GIO_USE_VFS": "local"
+   },
+   "software + GTK_A11Y=none": {
+    "NATIVE_GUI_GTK_RENDERER": "software",
+    "GTK_A11Y": "none"
+   }
+  },
+  "stages": {
+   "default": {
+    "native-gui": {
+     "runs": 21,
+     "total_ms": 180.133209,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 7.042408,
+       "share": 0.03909555622250643,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.06162500000000026,
+       "share": 0.0003421079341344564,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 33.827078,
+       "share": 0.18778923768576178,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 138.40790900000002,
+       "share": 0.7683641998516777,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.5732720000000029,
+       "share": -0.0031824892432799714,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 7.042408,
+      "main": 7.106523,
+      "show_call": 40.97242,
+      "show_return": 180.812768,
+      "XMapWindow": 22.750618,
+      "first_swap_done": 194.879092,
+      "harness_detect": 180.133209
+     },
+     "spans": [
+      {
+       "name": "gtk_window_present",
+       "median_ms": 137.768635,
+       "calls": 1,
+       "first_at_ms": 40.97242
+      },
+      {
+       "name": "eglMakeCurrent",
+       "median_ms": 134.608366,
+       "calls": 2,
+       "first_at_ms": 41.082957
+      },
+      {
+       "name": "gtk_init_check",
+       "median_ms": 23.728744,
+       "calls": 1,
+       "first_at_ms": 7.705366
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 7.605138,
+       "calls": 1,
+       "first_at_ms": 31.573912
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 7.503065,
+       "calls": 2,
+       "first_at_ms": 22.770389
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 5.019949,
+       "calls": 1,
+       "first_at_ms": 7.921975
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.107317,
+       "calls": 2,
+       "first_at_ms": 9.701146
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 3.963908,
+       "calls": 1,
+       "first_at_ms": 18.175509
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.658875,
+       "calls": 1,
+       "first_at_ms": 30.714814
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 0.45974,
+       "calls": 1,
+       "first_at_ms": 39.160161
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.381809,
+       "calls": 1,
+       "first_at_ms": 9.004416
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.333285,
+       "calls": 1,
+       "first_at_ms": 26.894656
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.33072199999999996,
+       "calls": 2,
+       "first_at_ms": 7.458745
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.249746,
+       "calls": 1,
+       "first_at_ms": 8.716155
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.243245,
+       "calls": 1,
+       "first_at_ms": 17.94211
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.236721,
+       "calls": 1,
+       "first_at_ms": 31.980948
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.168047,
+       "calls": 1,
+       "first_at_ms": 9.519118
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.135226,
+       "calls": 2,
+       "first_at_ms": 31.644606
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.127081,
+       "calls": 1,
+       "first_at_ms": 39.40213
+      },
+      {
+       "name": "dlopen libGLX.so.1",
+       "median_ms": 0.117122,
+       "calls": 11,
+       "first_at_ms": 176.289853
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.108372,
+       "calls": 1,
+       "first_at_ms": 17.758639
+      },
+      {
+       "name": "dlopen libGL.so.1",
+       "median_ms": 0.10370099999999999,
+       "calls": 11,
+       "first_at_ms": 176.316508
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.101552,
+       "calls": 1,
+       "first_at_ms": 17.640536
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.085203,
+       "calls": 1,
+       "first_at_ms": 17.451477
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.080965,
+       "calls": 12,
+       "first_at_ms": 7.97616
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.07475,
+       "calls": 3,
+       "first_at_ms": 7.813454
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.052874,
+       "calls": 1,
+       "first_at_ms": 29.563586
+      },
+      {
+       "name": "dlopen libGLESv2.so.2",
+       "median_ms": 0.047178,
+       "calls": 1,
+       "first_at_ms": 176.331454
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.044937,
+       "calls": 1,
+       "first_at_ms": 17.577342
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.041227,
+       "calls": 1,
+       "first_at_ms": 17.976811
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.035112,
+       "calls": 1,
+       "first_at_ms": 18.048712
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.033103,
+       "calls": 1,
+       "first_at_ms": 18.01167
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.02964,
+       "calls": 2,
+       "first_at_ms": 18.075586
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.018379,
+       "calls": 1,
+       "first_at_ms": 18.151202
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.015103,
+       "calls": 3,
+       "first_at_ms": 17.401646
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.011118,
+       "calls": 1,
+       "first_at_ms": 17.947941
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.011036,
+       "calls": 1,
+       "first_at_ms": 13.839201
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010519,
+       "calls": 2,
+       "first_at_ms": 9.420205
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.006867,
+       "calls": 1,
+       "first_at_ms": 31.441031
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.006247,
+       "calls": 1,
+       "first_at_ms": 17.956624
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.004866,
+       "calls": 1,
+       "first_at_ms": 17.967429
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.0047740000000000005,
+       "calls": 3,
+       "first_at_ms": 22.144435
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.003359,
+       "calls": 4,
+       "first_at_ms": 7.761416
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.002857,
+       "calls": 1,
+       "first_at_ms": 39.610289
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.001253,
+       "calls": 2,
+       "first_at_ms": 32.241294
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000449,
+       "calls": 4,
+       "first_at_ms": 22.750618
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000139,
+       "calls": 1,
+       "first_at_ms": 31.641405
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.00012,
+       "calls": 1,
+       "first_at_ms": 39.152607
+      }
+     ]
+    },
+    "gtk4-floor": {
+     "runs": 21,
+     "total_ms": 191.020921,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 6.58842,
+       "share": 0.034490567658816806,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.05617099999999997,
+       "share": 0.0002940567960092705,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 42.779854,
+       "share": 0.2239537626352456,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 145.07976399999998,
+       "share": 0.7594967254921778,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.5136430000000018,
+       "share": -0.002688935836509771,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 6.58842,
+      "main": 6.640921,
+      "show_call": 49.403494,
+      "show_return": 191.480179,
+      "XMapWindow": 32.919389,
+      "first_swap_done": 197.198535,
+      "harness_detect": 191.020921
+     },
+     "spans": [
+      {
+       "name": "gtk_window_present",
+       "median_ms": 144.620506,
+       "calls": 1,
+       "first_at_ms": 49.403494
+      },
+      {
+       "name": "eglMakeCurrent",
+       "median_ms": 141.243973,
+       "calls": 2,
+       "first_at_ms": 49.468204
+      },
+      {
+       "name": "dlopen libEGL_mesa.so.0",
+       "median_ms": 11.089078,
+       "calls": 1,
+       "first_at_ms": 15.943721
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 7.895049,
+       "calls": 1,
+       "first_at_ms": 41.294769
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 7.596470999999999,
+       "calls": 2,
+       "first_at_ms": 32.941221
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 4.998234,
+       "calls": 1,
+       "first_at_ms": 7.908311
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.117427999999999,
+       "calls": 2,
+       "first_at_ms": 9.079788
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 3.717117,
+       "calls": 1,
+       "first_at_ms": 28.545942
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.360087,
+       "calls": 1,
+       "first_at_ms": 8.680231
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.321583,
+       "calls": 1,
+       "first_at_ms": 37.030493
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.241998,
+       "calls": 1,
+       "first_at_ms": 8.472738
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.229849,
+       "calls": 1,
+       "first_at_ms": 41.659433
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.205567,
+       "calls": 1,
+       "first_at_ms": 28.337781
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.197756,
+       "calls": 1,
+       "first_at_ms": 8.047757
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.165878,
+       "calls": 1,
+       "first_at_ms": 8.977372
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.160608,
+       "calls": 1,
+       "first_at_ms": 6.645028
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.139153,
+       "calls": 1,
+       "first_at_ms": 49.101037
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.123659,
+       "calls": 2,
+       "first_at_ms": 41.059645
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.121365,
+       "calls": 1,
+       "first_at_ms": 40.736721
+      },
+      {
+       "name": "dlopen libGLX.so.1",
+       "median_ms": 0.116275,
+       "calls": 11,
+       "first_at_ms": 187.431338
+      },
+      {
+       "name": "dlopen libGL.so.1",
+       "median_ms": 0.10323399999999999,
+       "calls": 11,
+       "first_at_ms": 187.466376
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.102437,
+       "calls": 1,
+       "first_at_ms": 15.6356
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.088973,
+       "calls": 1,
+       "first_at_ms": 15.419754
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.080918,
+       "calls": 1,
+       "first_at_ms": 15.128728
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.064638,
+       "calls": 1,
+       "first_at_ms": 7.812716
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.064279,
+       "calls": 12,
+       "first_at_ms": 7.965274
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.058878,
+       "calls": 1,
+       "first_at_ms": 39.502595
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.052031,
+       "calls": 1,
+       "first_at_ms": 28.382877
+      },
+      {
+       "name": "dlopen libGLESv2.so.2",
+       "median_ms": 0.047755,
+       "calls": 1,
+       "first_at_ms": 187.482732
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.042306,
+       "calls": 1,
+       "first_at_ms": 15.302284
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.020407,
+       "calls": 1,
+       "first_at_ms": 28.518266
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.015609000000000001,
+       "calls": 3,
+       "first_at_ms": 15.080066
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.012029,
+       "calls": 1,
+       "first_at_ms": 12.030583
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.011704,
+       "calls": 1,
+       "first_at_ms": 28.346017
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010492999999999999,
+       "calls": 2,
+       "first_at_ms": 8.93714
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.0075,
+       "calls": 1,
+       "first_at_ms": 28.357898
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.007206,
+       "calls": 1,
+       "first_at_ms": 41.000797
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.006643,
+       "calls": 1,
+       "first_at_ms": 28.435482
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.006039,
+       "calls": 1,
+       "first_at_ms": 28.446266
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.005135,
+       "calls": 1,
+       "first_at_ms": 28.372957
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.004867999999999999,
+       "calls": 3,
+       "first_at_ms": 32.292306
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.003179,
+       "calls": 1,
+       "first_at_ms": 49.389389
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.003165,
+       "calls": 2,
+       "first_at_ms": 28.453194
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.00287,
+       "calls": 4,
+       "first_at_ms": 7.791103
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.0013779999999999999,
+       "calls": 2,
+       "first_at_ms": 41.939387
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000486,
+       "calls": 1,
+       "first_at_ms": 41.055828
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000379,
+       "calls": 4,
+       "first_at_ms": 32.919389
+      }
+     ]
+    },
+    "tauri": {
+     "runs": 21,
+     "total_ms": 53.78034,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 17.22887,
+       "share": 0.3203562863306554,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.07098300000000002,
+       "share": 0.0013198689335173414,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 20.070082,
+       "share": 0.37318622381338606,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 0.9763530000000031,
+       "share": 0.018154459417698048,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": 16.586609000000003,
+       "share": 0.30841398548242727,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 17.22887,
+      "main": 17.297361,
+      "show_call": 35.196168,
+      "show_return": 35.858813,
+      "XMapWindow": 35.330703,
+      "first_swap_done": null,
+      "harness_detect": 53.78034
+     },
+     "spans": [
+      {
+       "name": "gtk_init_check",
+       "median_ms": 4.701399,
+       "calls": 1,
+       "first_at_ms": 17.904824
+      },
+      {
+       "name": "g_vfs_get_default",
+       "median_ms": 1.476843,
+       "calls": 1,
+       "first_at_ms": 20.236682
+      },
+      {
+       "name": "window_set_visible",
+       "median_ms": 0.976353,
+       "calls": 1,
+       "first_at_ms": 35.196168
+      },
+      {
+       "name": "dlopen libxapp-gtk3-module.so",
+       "median_ms": 0.59695,
+       "calls": 1,
+       "first_at_ms": 18.021642
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.570598,
+       "calls": 1,
+       "first_at_ms": 20.629029
+      },
+      {
+       "name": "atk_bridge_adaptor_init",
+       "median_ms": 0.333976,
+       "calls": 1,
+       "first_at_ms": 22.158686
+      },
+      {
+       "name": "g_file_load_contents",
+       "median_ms": 0.27153,
+       "calls": 2,
+       "first_at_ms": 23.384906
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.266517,
+       "calls": 2,
+       "first_at_ms": 18.612738
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.256556,
+       "calls": 1,
+       "first_at_ms": 20.344007
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 0.236468,
+       "calls": 1,
+       "first_at_ms": 22.544183
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.154548,
+       "calls": 2,
+       "first_at_ms": 22.610799
+      },
+      {
+       "name": "window_show_all",
+       "median_ms": 0.057553,
+       "calls": 1,
+       "first_at_ms": 52.076621
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.051603,
+       "calls": 1,
+       "first_at_ms": 22.857349
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.044158,
+       "calls": 1,
+       "first_at_ms": 22.496247
+      },
+      {
+       "name": "dlopen libXi.so.6",
+       "median_ms": 0.02668,
+       "calls": 1,
+       "first_at_ms": 23.079808
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.011211,
+       "calls": 1,
+       "first_at_ms": 35.258942
+      },
+      {
+       "name": "gdk_window_show",
+       "median_ms": 0.005898,
+       "calls": 1,
+       "first_at_ms": 35.830902
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.004431,
+       "calls": 1,
+       "first_at_ms": 35.146022
+      },
+      {
+       "name": "g_dbus_connection_register_object",
+       "median_ms": 0.001087,
+       "calls": 1,
+       "first_at_ms": 22.592978
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000274,
+       "calls": 1,
+       "first_at_ms": 39.875262
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000199,
+       "calls": 2,
+       "first_at_ms": 35.330703
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000133,
+       "calls": 1,
+       "first_at_ms": 22.605398
+      }
+     ]
+    }
+   },
+   "NATIVE_GUI_GTK_RENDERER=software": {
+    "native-gui": {
+     "runs": 21,
+     "total_ms": 25.956334,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 6.976533,
+       "share": 0.26877959730368706,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.05991200000000063,
+       "share": 0.002308184198893443,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 15.645941,
+       "share": 0.602779306199404,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 3.3627370000000028,
+       "share": 0.12955361878145052,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.4758070000000032,
+       "share": -0.018331055533497266,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 6.976533,
+      "main": 7.034122,
+      "show_call": 22.703951,
+      "show_return": 26.38704,
+      "XMapWindow": 9.538861,
+      "first_swap_done": null,
+      "harness_detect": 25.956334
+     },
+     "spans": [
+      {
+       "name": "g_application_register",
+       "median_ms": 9.355067,
+       "calls": 1,
+       "first_at_ms": 11.598013
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 4.868146,
+       "calls": 1,
+       "first_at_ms": 7.546949
+      },
+      {
+       "name": "gtk_init_check",
+       "median_ms": 4.120542,
+       "calls": 1,
+       "first_at_ms": 7.325571
+      },
+      {
+       "name": "gtk_window_present",
+       "median_ms": 2.869782,
+       "calls": 1,
+       "first_at_ms": 22.703951
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.900002,
+       "calls": 1,
+       "first_at_ms": 10.301601
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 0.46327,
+       "calls": 1,
+       "first_at_ms": 20.975271
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.371088,
+       "calls": 1,
+       "first_at_ms": 12.271892
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.207257,
+       "calls": 1,
+       "first_at_ms": 7.767876
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.20677800000000002,
+       "calls": 2,
+       "first_at_ms": 11.695249
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.131044,
+       "calls": 1,
+       "first_at_ms": 21.199378
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.07889199999999999,
+       "calls": 12,
+       "first_at_ms": 7.60133
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.07268299999999998,
+       "calls": 3,
+       "first_at_ms": 7.446181
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.013838,
+       "calls": 1,
+       "first_at_ms": 11.369585
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.00294,
+       "calls": 1,
+       "first_at_ms": 21.411067
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.001763,
+       "calls": 2,
+       "first_at_ms": 12.691935
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.001306,
+       "calls": 1,
+       "first_at_ms": 7.379892
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000512,
+       "calls": 4,
+       "first_at_ms": 9.538861
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000249,
+       "calls": 1,
+       "first_at_ms": 11.68449
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000166,
+       "calls": 1,
+       "first_at_ms": 20.968582
+      }
+     ]
+    },
+    "gtk4-floor": {
+     "runs": 21,
+     "total_ms": 234.266906,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 6.607098,
+       "share": 0.02820329218844082,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.05548299999999973,
+       "share": 0.0002368366960034881,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 44.460466,
+       "share": 0.1897855175497985,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 182.576207,
+       "share": 0.7793512541630614,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.47965100000001826,
+       "share": -0.002047455221865688,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 6.607098,
+      "main": 6.664862,
+      "show_call": 51.146782,
+      "show_return": 234.711668,
+      "XMapWindow": 34.454238,
+      "first_swap_done": 239.823039,
+      "harness_detect": 234.266906
+     },
+     "spans": [
+      {
+       "name": "gtk_window_present",
+       "median_ms": 182.131445,
+       "calls": 1,
+       "first_at_ms": 51.146782
+      },
+      {
+       "name": "eglMakeCurrent",
+       "median_ms": 178.618174,
+       "calls": 2,
+       "first_at_ms": 51.213384
+      },
+      {
+       "name": "dlopen libEGL_mesa.so.0",
+       "median_ms": 11.65272,
+       "calls": 1,
+       "first_at_ms": 17.601794
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 7.840358,
+       "calls": 1,
+       "first_at_ms": 43.324083
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 7.562926999999999,
+       "calls": 2,
+       "first_at_ms": 34.474762
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 5.117004,
+       "calls": 1,
+       "first_at_ms": 7.956407
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.125801,
+       "calls": 2,
+       "first_at_ms": 9.782681
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 3.850501,
+       "calls": 1,
+       "first_at_ms": 29.071608
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.378874,
+       "calls": 1,
+       "first_at_ms": 9.113571
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.318291,
+       "calls": 1,
+       "first_at_ms": 38.63105
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.250816,
+       "calls": 1,
+       "first_at_ms": 8.775226
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.227067,
+       "calls": 1,
+       "first_at_ms": 43.688427
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.218984,
+       "calls": 1,
+       "first_at_ms": 28.857228
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.203301,
+       "calls": 1,
+       "first_at_ms": 8.135555
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.180924,
+       "calls": 1,
+       "first_at_ms": 17.440738
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.166594,
+       "calls": 1,
+       "first_at_ms": 9.595178
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.1632,
+       "calls": 1,
+       "first_at_ms": 6.669082
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.15683,
+       "calls": 1,
+       "first_at_ms": 17.322191
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.136457,
+       "calls": 1,
+       "first_at_ms": 50.91087
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.126209,
+       "calls": 1,
+       "first_at_ms": 17.152227
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.122977,
+       "calls": 2,
+       "first_at_ms": 43.183569
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.121222,
+       "calls": 1,
+       "first_at_ms": 42.914485
+      },
+      {
+       "name": "dlopen libGLX.so.1",
+       "median_ms": 0.116523,
+       "calls": 11,
+       "first_at_ms": 230.53997
+      },
+      {
+       "name": "dlopen libGL.so.1",
+       "median_ms": 0.10255500000000002,
+       "calls": 11,
+       "first_at_ms": 230.5676
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.069992,
+       "calls": 1,
+       "first_at_ms": 17.256666
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.066536,
+       "calls": 1,
+       "first_at_ms": 7.857939
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.06546400000000001,
+       "calls": 12,
+       "first_at_ms": 8.008822
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.056884,
+       "calls": 1,
+       "first_at_ms": 28.903632
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.054963,
+       "calls": 1,
+       "first_at_ms": 41.560806
+      },
+      {
+       "name": "dlopen libGLESv2.so.2",
+       "median_ms": 0.045986,
+       "calls": 1,
+       "first_at_ms": 230.58257
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.020885,
+       "calls": 1,
+       "first_at_ms": 29.043098
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.015686,
+       "calls": 3,
+       "first_at_ms": 17.120495
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.01257,
+       "calls": 1,
+       "first_at_ms": 13.93563
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.012392,
+       "calls": 1,
+       "first_at_ms": 28.86446
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010537000000000001,
+       "calls": 2,
+       "first_at_ms": 9.524497
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.007598,
+       "calls": 1,
+       "first_at_ms": 28.877244
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.007363,
+       "calls": 1,
+       "first_at_ms": 43.124842
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.006731,
+       "calls": 1,
+       "first_at_ms": 28.963891
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.006156,
+       "calls": 1,
+       "first_at_ms": 28.974447
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.00528,
+       "calls": 1,
+       "first_at_ms": 28.893832
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.004869999999999999,
+       "calls": 3,
+       "first_at_ms": 33.789772
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.0031999999999999997,
+       "calls": 2,
+       "first_at_ms": 28.981425
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.003191,
+       "calls": 1,
+       "first_at_ms": 51.134031
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.002934,
+       "calls": 4,
+       "first_at_ms": 7.833774
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.001373,
+       "calls": 2,
+       "first_at_ms": 43.939281
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000446,
+       "calls": 1,
+       "first_at_ms": 43.179723
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000381,
+       "calls": 4,
+       "first_at_ms": 34.454238
+      }
+     ]
+    },
+    "tauri": {
+     "runs": 21,
+     "total_ms": 54.547774,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 16.649543,
+       "share": 0.30522864232736613,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.07214300000000051,
+       "share": 0.0013225654267761781,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 19.309286999999998,
+       "share": 0.35398854222722265,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 0.749728999999995,
+       "share": 0.013744447206956511,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": 16.566323000000004,
+       "share": 0.30370300720245713,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 16.649543,
+      "main": 16.719397,
+      "show_call": 34.447616,
+      "show_return": 35.127772,
+      "XMapWindow": 34.58199,
+      "first_swap_done": null,
+      "harness_detect": 54.547774
+     },
+     "spans": [
+      {
+       "name": "gtk_init_check",
+       "median_ms": 4.941108,
+       "calls": 1,
+       "first_at_ms": 17.30154
+      },
+      {
+       "name": "g_vfs_get_default",
+       "median_ms": 1.462063,
+       "calls": 1,
+       "first_at_ms": 19.60248
+      },
+      {
+       "name": "window_set_visible",
+       "median_ms": 0.749729,
+       "calls": 1,
+       "first_at_ms": 34.447616
+      },
+      {
+       "name": "dlopen libxapp-gtk3-module.so",
+       "median_ms": 0.583326,
+       "calls": 1,
+       "first_at_ms": 17.418522
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.575969,
+       "calls": 1,
+       "first_at_ms": 19.987411
+      },
+      {
+       "name": "atk_bridge_adaptor_init",
+       "median_ms": 0.320661,
+       "calls": 1,
+       "first_at_ms": 21.470021
+      },
+      {
+       "name": "g_file_load_contents",
+       "median_ms": 0.266022,
+       "calls": 2,
+       "first_at_ms": 22.7261
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.256994,
+       "calls": 1,
+       "first_at_ms": 19.702116
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 0.228842,
+       "calls": 1,
+       "first_at_ms": 21.834814
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.216005,
+       "calls": 2,
+       "first_at_ms": 18.012095
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.145926,
+       "calls": 2,
+       "first_at_ms": 21.900074
+      },
+      {
+       "name": "window_show_all",
+       "median_ms": 0.056402,
+       "calls": 1,
+       "first_at_ms": 52.41731
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.04997,
+       "calls": 1,
+       "first_at_ms": 22.134974
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.044943,
+       "calls": 1,
+       "first_at_ms": 21.787594
+      },
+      {
+       "name": "dlopen libXi.so.6",
+       "median_ms": 0.026606,
+       "calls": 1,
+       "first_at_ms": 22.341975
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.008244,
+       "calls": 1,
+       "first_at_ms": 34.51092
+      },
+      {
+       "name": "gdk_window_show",
+       "median_ms": 0.005824,
+       "calls": 1,
+       "first_at_ms": 35.101918
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.004429,
+       "calls": 1,
+       "first_at_ms": 34.399042
+      },
+      {
+       "name": "g_dbus_connection_register_object",
+       "median_ms": 0.001029,
+       "calls": 1,
+       "first_at_ms": 21.883659
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000316,
+       "calls": 1,
+       "first_at_ms": 38.884335
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000198,
+       "calls": 2,
+       "first_at_ms": 34.58199
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000131,
+       "calls": 1,
+       "first_at_ms": 21.894678
+      }
+     ]
+    }
+   },
+   "NATIVE_GUI_GTK_KEEP_ENV=1": {
+    "native-gui": {
+     "runs": 21,
+     "total_ms": 188.12704,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 7.025407,
+       "share": 0.037343951193831576,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.058411999999999686,
+       "share": 0.00031049231412985445,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 44.251901,
+       "share": 0.23522350109798143,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 137.439705,
+       "share": 0.7305685828044709,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.617319000000009,
+       "share": -0.003281394317371969,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 7.025407,
+      "main": 7.082838,
+      "show_call": 51.404588,
+      "show_return": 188.83934,
+      "XMapWindow": 33.090535,
+      "first_swap_done": 201.209778,
+      "harness_detect": 188.12704
+     },
+     "spans": [
+      {
+       "name": "gtk_window_present",
+       "median_ms": 136.993128,
+       "calls": 1,
+       "first_at_ms": 51.404588
+      },
+      {
+       "name": "eglMakeCurrent",
+       "median_ms": 133.91499000000002,
+       "calls": 2,
+       "first_at_ms": 51.516142
+      },
+      {
+       "name": "gtk_init_check",
+       "median_ms": 34.219185,
+       "calls": 1,
+       "first_at_ms": 7.36936
+      },
+      {
+       "name": "dlopen libEGL_mesa.so.0",
+       "median_ms": 11.055568,
+       "calls": 1,
+       "first_at_ms": 17.639419
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 7.610156,
+       "calls": 1,
+       "first_at_ms": 41.770328
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 7.544688,
+       "calls": 2,
+       "first_at_ms": 33.111738
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 5.017088,
+       "calls": 1,
+       "first_at_ms": 7.582368
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.093393,
+       "calls": 2,
+       "first_at_ms": 9.467942
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 3.65778,
+       "calls": 1,
+       "first_at_ms": 28.894709
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.685627,
+       "calls": 1,
+       "first_at_ms": 40.838483
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 0.488246,
+       "calls": 1,
+       "first_at_ms": 49.555207
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.372693,
+       "calls": 1,
+       "first_at_ms": 8.804193
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.342723,
+       "calls": 1,
+       "first_at_ms": 36.904427
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.24715,
+       "calls": 1,
+       "first_at_ms": 8.467365
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.240468,
+       "calls": 1,
+       "first_at_ms": 42.192725
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.223247,
+       "calls": 1,
+       "first_at_ms": 28.676878
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.203882,
+       "calls": 1,
+       "first_at_ms": 7.811352
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.165695,
+       "calls": 1,
+       "first_at_ms": 9.296205
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.145666,
+       "calls": 1,
+       "first_at_ms": 49.786414
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.137249,
+       "calls": 2,
+       "first_at_ms": 41.842519
+      },
+      {
+       "name": "dlopen libGLX.so.1",
+       "median_ms": 0.118655,
+       "calls": 11,
+       "first_at_ms": 184.764517
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.106974,
+       "calls": 1,
+       "first_at_ms": 17.471056
+      },
+      {
+       "name": "dlopen libGL.so.1",
+       "median_ms": 0.103073,
+       "calls": 11,
+       "first_at_ms": 184.799539
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.092359,
+       "calls": 1,
+       "first_at_ms": 17.3535
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.086893,
+       "calls": 1,
+       "first_at_ms": 17.180129
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.07767500000000001,
+       "calls": 12,
+       "first_at_ms": 7.645523
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.072599,
+       "calls": 3,
+       "first_at_ms": 7.471015
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.057926,
+       "calls": 1,
+       "first_at_ms": 39.197024
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.055491,
+       "calls": 1,
+       "first_at_ms": 28.721006
+      },
+      {
+       "name": "dlopen libGLESv2.so.2",
+       "median_ms": 0.047428,
+       "calls": 1,
+       "first_at_ms": 184.81661
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.044833,
+       "calls": 1,
+       "first_at_ms": 17.291053
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.021302,
+       "calls": 1,
+       "first_at_ms": 28.862146
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.016956,
+       "calls": 3,
+       "first_at_ms": 17.145402
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.014338,
+       "calls": 1,
+       "first_at_ms": 28.683266
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.011651,
+       "calls": 1,
+       "first_at_ms": 13.651832
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010107999999999999,
+       "calls": 2,
+       "first_at_ms": 9.22233
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.007547,
+       "calls": 1,
+       "first_at_ms": 28.697042
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.007095,
+       "calls": 1,
+       "first_at_ms": 41.6372
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.006894,
+       "calls": 1,
+       "first_at_ms": 28.774581
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.006214,
+       "calls": 1,
+       "first_at_ms": 28.785412
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.005163,
+       "calls": 1,
+       "first_at_ms": 28.710781
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.004847,
+       "calls": 3,
+       "first_at_ms": 32.462815
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.003417,
+       "calls": 2,
+       "first_at_ms": 28.792429
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.0029179999999999996,
+       "calls": 4,
+       "first_at_ms": 7.419081
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.002844,
+       "calls": 1,
+       "first_at_ms": 50.023211
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.0013310000000000002,
+       "calls": 2,
+       "first_at_ms": 42.453616
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.00040199999999999996,
+       "calls": 4,
+       "first_at_ms": 33.090535
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000138,
+       "calls": 1,
+       "first_at_ms": 41.838958
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000122,
+       "calls": 1,
+       "first_at_ms": 49.547708
+      }
+     ]
+    },
+    "gtk4-floor": {
+     "runs": 21,
+     "total_ms": 188.02852,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 6.599661,
+       "share": 0.03509925515554768,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.055318999999999896,
+       "share": 0.00029420536841964133,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 43.555588,
+       "share": 0.23164351875981368,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 137.206904,
+       "share": 0.729713258392929,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.4451870000000042,
+       "share": -0.002367656778875908,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 6.599661,
+      "main": 6.65689,
+      "show_call": 50.192139,
+      "show_return": 188.469836,
+      "XMapWindow": 33.122483,
+      "first_swap_done": 193.842077,
+      "harness_detect": 188.02852
+     },
+     "spans": [
+      {
+       "name": "gtk_window_present",
+       "median_ms": 136.756303,
+       "calls": 1,
+       "first_at_ms": 50.192139
+      },
+      {
+       "name": "eglMakeCurrent",
+       "median_ms": 133.57737,
+       "calls": 2,
+       "first_at_ms": 50.255418
+      },
+      {
+       "name": "dlopen libEGL_mesa.so.0",
+       "median_ms": 11.236625,
+       "calls": 1,
+       "first_at_ms": 17.44229
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 7.831266,
+       "calls": 1,
+       "first_at_ms": 40.426008
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 7.14901,
+       "calls": 2,
+       "first_at_ms": 33.143754
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 5.156788,
+       "calls": 1,
+       "first_at_ms": 7.937815
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.040196,
+       "calls": 2,
+       "first_at_ms": 9.787956
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 3.662487,
+       "calls": 1,
+       "first_at_ms": 28.91039
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.378713,
+       "calls": 1,
+       "first_at_ms": 9.121697
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.321278,
+       "calls": 1,
+       "first_at_ms": 36.951643
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.246746,
+       "calls": 1,
+       "first_at_ms": 8.773528
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.226542,
+       "calls": 1,
+       "first_at_ms": 40.786641
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.222087,
+       "calls": 1,
+       "first_at_ms": 28.702621
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.203496,
+       "calls": 1,
+       "first_at_ms": 8.12517
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.167818,
+       "calls": 1,
+       "first_at_ms": 9.61235
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.162698,
+       "calls": 1,
+       "first_at_ms": 6.660987
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.147231,
+       "calls": 1,
+       "first_at_ms": 49.951987
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.121776,
+       "calls": 2,
+       "first_at_ms": 40.284819
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.119996,
+       "calls": 1,
+       "first_at_ms": 40.017695
+      },
+      {
+       "name": "dlopen libGLX.so.1",
+       "median_ms": 0.11848399999999999,
+       "calls": 11,
+       "first_at_ms": 184.678209
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.112108,
+       "calls": 1,
+       "first_at_ms": 17.2797
+      },
+      {
+       "name": "dlopen libGL.so.1",
+       "median_ms": 0.102452,
+       "calls": 11,
+       "first_at_ms": 184.704939
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.095642,
+       "calls": 1,
+       "first_at_ms": 17.167893
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.091711,
+       "calls": 1,
+       "first_at_ms": 16.981453
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.070092,
+       "calls": 1,
+       "first_at_ms": 7.836594
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.065649,
+       "calls": 12,
+       "first_at_ms": 7.995856
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.0578,
+       "calls": 1,
+       "first_at_ms": 28.75381
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.052824,
+       "calls": 1,
+       "first_at_ms": 38.809636
+      },
+      {
+       "name": "dlopen libGLESv2.so.2",
+       "median_ms": 0.046754,
+       "calls": 1,
+       "first_at_ms": 184.719689
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.045594,
+       "calls": 1,
+       "first_at_ms": 17.10063
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.020919,
+       "calls": 1,
+       "first_at_ms": 28.88228
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.014699,
+       "calls": 3,
+       "first_at_ms": 16.949325
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.012707,
+       "calls": 1,
+       "first_at_ms": 13.910515
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.01214,
+       "calls": 1,
+       "first_at_ms": 28.717231
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010105,
+       "calls": 2,
+       "first_at_ms": 9.539877
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.007595,
+       "calls": 1,
+       "first_at_ms": 28.730548
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.007209,
+       "calls": 1,
+       "first_at_ms": 40.226412
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.00667,
+       "calls": 1,
+       "first_at_ms": 28.804406
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.0061,
+       "calls": 1,
+       "first_at_ms": 28.815048
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.0052,
+       "calls": 1,
+       "first_at_ms": 28.743808
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.004777999999999999,
+       "calls": 3,
+       "first_at_ms": 32.503723
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.003293,
+       "calls": 2,
+       "first_at_ms": 28.82209
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.003222,
+       "calls": 1,
+       "first_at_ms": 50.179125
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.0028480000000000003,
+       "calls": 4,
+       "first_at_ms": 7.808771
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.001365,
+       "calls": 2,
+       "first_at_ms": 41.14073
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000475,
+       "calls": 1,
+       "first_at_ms": 40.281307
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000356,
+       "calls": 4,
+       "first_at_ms": 33.122483
+      }
+     ]
+    },
+    "tauri": {
+     "runs": 21,
+     "total_ms": 56.36841,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 18.533848,
+       "share": 0.3287984883731863,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.10034800000000033,
+       "share": 0.0017802169690434824,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 19.852925,
+       "share": 0.3521994854919626,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 0.867399000000006,
+       "share": 0.015388033829586574,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": 16.750788999999997,
+       "share": 0.2971662496777894,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 18.533848,
+      "main": 18.639927,
+      "show_call": 38.319099,
+      "show_return": 39.264114,
+      "XMapWindow": 38.489459,
+      "first_swap_done": null,
+      "harness_detect": 56.36841
+     },
+     "spans": [
+      {
+       "name": "gtk_init_check",
+       "median_ms": 5.187006,
+       "calls": 1,
+       "first_at_ms": 19.506043
+      },
+      {
+       "name": "g_vfs_get_default",
+       "median_ms": 1.453337,
+       "calls": 1,
+       "first_at_ms": 22.635881
+      },
+      {
+       "name": "dlopen libxapp-gtk3-module.so",
+       "median_ms": 0.954308,
+       "calls": 1,
+       "first_at_ms": 19.684021
+      },
+      {
+       "name": "window_set_visible",
+       "median_ms": 0.867399,
+       "calls": 1,
+       "first_at_ms": 38.319099
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.56916,
+       "calls": 1,
+       "first_at_ms": 23.037439
+      },
+      {
+       "name": "atk_bridge_adaptor_init",
+       "median_ms": 0.319733,
+       "calls": 1,
+       "first_at_ms": 24.548694
+      },
+      {
+       "name": "g_file_load_contents",
+       "median_ms": 0.282217,
+       "calls": 2,
+       "first_at_ms": 25.81807
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.260987,
+       "calls": 2,
+       "first_at_ms": 20.695852
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.255144,
+       "calls": 1,
+       "first_at_ms": 22.74258
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 0.230418,
+       "calls": 1,
+       "first_at_ms": 24.956929
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.147439,
+       "calls": 2,
+       "first_at_ms": 25.026925
+      },
+      {
+       "name": "window_show_all",
+       "median_ms": 0.056605,
+       "calls": 1,
+       "first_at_ms": 53.988882
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.049534,
+       "calls": 1,
+       "first_at_ms": 25.266997
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.04431,
+       "calls": 1,
+       "first_at_ms": 24.907144
+      },
+      {
+       "name": "dlopen libXi.so.6",
+       "median_ms": 0.026687,
+       "calls": 1,
+       "first_at_ms": 25.499976
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.011161,
+       "calls": 1,
+       "first_at_ms": 38.390668
+      },
+      {
+       "name": "gdk_window_show",
+       "median_ms": 0.00572,
+       "calls": 1,
+       "first_at_ms": 39.238143
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.004473,
+       "calls": 1,
+       "first_at_ms": 38.269286
+      },
+      {
+       "name": "g_dbus_connection_register_object",
+       "median_ms": 0.001091,
+       "calls": 1,
+       "first_at_ms": 25.00826
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000345,
+       "calls": 1,
+       "first_at_ms": 42.728557
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.00020199999999999998,
+       "calls": 2,
+       "first_at_ms": 38.489459
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000133,
+       "calls": 1,
+       "first_at_ms": 25.020579
+      }
+     ]
+    }
+   },
+   "GSK_RENDERER=cairo": {
+    "native-gui": {
+     "runs": 21,
+     "total_ms": 55.598544,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 6.998532,
+       "share": 0.12587617402354997,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.059960000000000235,
+       "share": 0.0010784455074938696,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 45.768836,
+       "share": 0.8232020608309456,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 3.4170760000000016,
+       "share": 0.061459810890011825,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.46780499999999847,
+       "share": -0.008413979330106172,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 6.998532,
+      "main": 7.058371,
+      "show_call": 52.677006,
+      "show_return": 56.057348,
+      "XMapWindow": 34.779327,
+      "first_swap_done": null,
+      "harness_detect": 55.598544
+     },
+     "spans": [
+      {
+       "name": "gtk_init_check",
+       "median_ms": 35.773933,
+       "calls": 1,
+       "first_at_ms": 7.348579
+      },
+      {
+       "name": "dlopen libEGL_mesa.so.0",
+       "median_ms": 11.860676,
+       "calls": 1,
+       "first_at_ms": 18.02462
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 7.607161,
+       "calls": 1,
+       "first_at_ms": 43.232127
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 6.93983,
+       "calls": 1,
+       "first_at_ms": 34.800763
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 5.026293,
+       "calls": 1,
+       "first_at_ms": 7.560229
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.085732,
+       "calls": 2,
+       "first_at_ms": 9.440559
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 3.74241,
+       "calls": 1,
+       "first_at_ms": 30.302088
+      },
+      {
+       "name": "gtk_window_present",
+       "median_ms": 2.937372,
+       "calls": 1,
+       "first_at_ms": 52.677006
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.677926,
+       "calls": 1,
+       "first_at_ms": 42.358696
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 0.472194,
+       "calls": 1,
+       "first_at_ms": 50.830424
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.372807,
+       "calls": 1,
+       "first_at_ms": 8.784356
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.343335,
+       "calls": 1,
+       "first_at_ms": 38.96679
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.24465,
+       "calls": 1,
+       "first_at_ms": 8.45509
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.239397,
+       "calls": 1,
+       "first_at_ms": 43.67188
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.2229,
+       "calls": 1,
+       "first_at_ms": 30.070741
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.207498,
+       "calls": 1,
+       "first_at_ms": 7.788254
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.184103,
+       "calls": 1,
+       "first_at_ms": 17.733137
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.166663,
+       "calls": 1,
+       "first_at_ms": 9.262398
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.156529,
+       "calls": 1,
+       "first_at_ms": 17.514805
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.132127,
+       "calls": 2,
+       "first_at_ms": 43.303207
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.130721,
+       "calls": 1,
+       "first_at_ms": 17.215151
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.127439,
+       "calls": 1,
+       "first_at_ms": 51.069697
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.08048799999999999,
+       "calls": 12,
+       "first_at_ms": 7.61073
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.07240100000000001,
+       "calls": 3,
+       "first_at_ms": 7.449503
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.071762,
+       "calls": 1,
+       "first_at_ms": 17.389113
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.059574,
+       "calls": 1,
+       "first_at_ms": 30.118149
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.053075,
+       "calls": 1,
+       "first_at_ms": 41.200145
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.020636,
+       "calls": 1,
+       "first_at_ms": 30.272981
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.014838,
+       "calls": 3,
+       "first_at_ms": 17.166148
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.014115,
+       "calls": 1,
+       "first_at_ms": 30.078933
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.012122,
+       "calls": 1,
+       "first_at_ms": 13.614252
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010464999999999999,
+       "calls": 2,
+       "first_at_ms": 9.187498
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.00756,
+       "calls": 1,
+       "first_at_ms": 30.094111
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.007258,
+       "calls": 1,
+       "first_at_ms": 43.098935
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.00692,
+       "calls": 1,
+       "first_at_ms": 30.176293
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.006174,
+       "calls": 1,
+       "first_at_ms": 30.187245
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.005237,
+       "calls": 1,
+       "first_at_ms": 30.107666
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.004888,
+       "calls": 3,
+       "first_at_ms": 34.142831
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.003458,
+       "calls": 2,
+       "first_at_ms": 30.194395
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.0030210000000000002,
+       "calls": 4,
+       "first_at_ms": 7.398487
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.002858,
+       "calls": 1,
+       "first_at_ms": 51.283956
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.0013,
+       "calls": 2,
+       "first_at_ms": 43.929668
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000415,
+       "calls": 4,
+       "first_at_ms": 34.779327
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000146,
+       "calls": 1,
+       "first_at_ms": 43.299731
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000117,
+       "calls": 1,
+       "first_at_ms": 50.820834
+      }
+     ]
+    },
+    "gtk4-floor": {
+     "runs": 21,
+     "total_ms": 54.96995,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 6.581345,
+       "share": 0.11972623224143374,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.057014000000000564,
+       "share": 0.0010371848619109272,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 45.432109000000004,
+       "share": 0.8264899094869107,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 3.335087999999999,
+       "share": 0.0606711121258069,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": -0.5377549999999971,
+       "share": -0.009782708552581858,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 6.581345,
+      "main": 6.629286,
+      "show_call": 52.078062,
+      "show_return": 55.557036,
+      "XMapWindow": 34.724894,
+      "first_swap_done": null,
+      "harness_detect": 54.96995
+     },
+     "spans": [
+      {
+       "name": "dlopen libEGL_mesa.so.0",
+       "median_ms": 11.445994,
+       "calls": 1,
+       "first_at_ms": 18.328608
+      },
+      {
+       "name": "eglCreateContext",
+       "median_ms": 9.358372,
+       "calls": 1,
+       "first_at_ms": 34.745022
+      },
+      {
+       "name": "gtk_application_window_new",
+       "median_ms": 7.862959,
+       "calls": 1,
+       "first_at_ms": 43.273017
+      },
+      {
+       "name": "eglInitialize",
+       "median_ms": 6.249056,
+       "calls": 1,
+       "first_at_ms": 30.161648
+      },
+      {
+       "name": "FcInit",
+       "median_ms": 5.14929,
+       "calls": 1,
+       "first_at_ms": 7.922662
+      },
+      {
+       "name": "dlopen libnvidia-eglcore.so.615.71.09",
+       "median_ms": 4.118105,
+       "calls": 2,
+       "first_at_ms": 9.712499
+      },
+      {
+       "name": "gtk_window_present",
+       "median_ms": 2.891888,
+       "calls": 1,
+       "first_at_ms": 52.078062
+      },
+      {
+       "name": "dlopen libEGL_nvidia.so.0",
+       "median_ms": 0.369874,
+       "calls": 1,
+       "first_at_ms": 9.071649
+      },
+      {
+       "name": "dlopen libdbus-1.so.3",
+       "median_ms": 0.318486,
+       "calls": 1,
+       "first_at_ms": 39.497823
+      },
+      {
+       "name": "dlopen libEGL.so.1",
+       "median_ms": 0.249,
+       "calls": 1,
+       "first_at_ms": 8.733087
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.225557,
+       "calls": 1,
+       "first_at_ms": 43.829654
+      },
+      {
+       "name": "eglGetPlatformDisplayEXT",
+       "median_ms": 0.207261,
+       "calls": 1,
+       "first_at_ms": 29.951984
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.203302,
+       "calls": 1,
+       "first_at_ms": 8.085958
+      },
+      {
+       "name": "dlopen libnvidia-egl-xlib.so.1",
+       "median_ms": 0.182409,
+       "calls": 1,
+       "first_at_ms": 18.029106
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland2.so.1",
+       "median_ms": 0.164682,
+       "calls": 1,
+       "first_at_ms": 9.546089
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.161056,
+       "calls": 1,
+       "first_at_ms": 6.633459
+      },
+      {
+       "name": "dlopen libnvidia-egl-xcb.so.1",
+       "median_ms": 0.158326,
+       "calls": 1,
+       "first_at_ms": 17.818088
+      },
+      {
+       "name": "g_dbus_connection_call_sync",
+       "median_ms": 0.136884,
+       "calls": 1,
+       "first_at_ms": 51.809172
+      },
+      {
+       "name": "dlopen libnvidia-egl-wayland.so.1",
+       "median_ms": 0.125467,
+       "calls": 1,
+       "first_at_ms": 17.507496
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.123363,
+       "calls": 2,
+       "first_at_ms": 43.134807
+      },
+      {
+       "name": "g_dbus_proxy_new_for_bus_sync",
+       "median_ms": 0.123045,
+       "calls": 1,
+       "first_at_ms": 42.838568
+      },
+      {
+       "name": "dlopen libnvidia-egl-gbm.so.1",
+       "median_ms": 0.071403,
+       "calls": 1,
+       "first_at_ms": 17.684311
+      },
+      {
+       "name": "pango_cairo_font_map_get_default",
+       "median_ms": 0.06966,
+       "calls": 1,
+       "first_at_ms": 7.829057
+      },
+      {
+       "name": "g_io_modules_scan_all_in_directory_with_scope",
+       "median_ms": 0.065919,
+       "calls": 12,
+       "first_at_ms": 7.962501
+      },
+      {
+       "name": "dlopen libxcb-glx.so.0",
+       "median_ms": 0.054814,
+       "calls": 1,
+       "first_at_ms": 29.998534
+      },
+      {
+       "name": "dlopen libnvidia-allocator.so.1",
+       "median_ms": 0.053198,
+       "calls": 1,
+       "first_at_ms": 41.666227
+      },
+      {
+       "name": "dlopen libnvtegrahv.so",
+       "median_ms": 0.020394,
+       "calls": 1,
+       "first_at_ms": 30.133337
+      },
+      {
+       "name": "dlopen libdrm.so.2",
+       "median_ms": 0.013623,
+       "calls": 3,
+       "first_at_ms": 17.458292
+      },
+      {
+       "name": "dlopen libc.so.6",
+       "median_ms": 0.01275,
+       "calls": 1,
+       "first_at_ms": 13.863802
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.01194,
+       "calls": 1,
+       "first_at_ms": 29.960122
+      },
+      {
+       "name": "dlopen libpthread.so.0",
+       "median_ms": 0.010591,
+       "calls": 2,
+       "first_at_ms": 9.474313
+      },
+      {
+       "name": "dlopen libXext.so.6",
+       "median_ms": 0.007674,
+       "calls": 1,
+       "first_at_ms": 29.973061
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.007474,
+       "calls": 1,
+       "first_at_ms": 43.060023
+      },
+      {
+       "name": "dlopen libxcb-randr.so.0",
+       "median_ms": 0.006737,
+       "calls": 1,
+       "first_at_ms": 30.052271
+      },
+      {
+       "name": "dlopen libxcb-dri3.so.0",
+       "median_ms": 0.006048,
+       "calls": 1,
+       "first_at_ms": 30.062463
+      },
+      {
+       "name": "dlopen libxcb.so.1",
+       "median_ms": 0.005184,
+       "calls": 1,
+       "first_at_ms": 29.988836
+      },
+      {
+       "name": "eglChooseConfig",
+       "median_ms": 0.0049250000000000006,
+       "calls": 3,
+       "first_at_ms": 34.097168
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.003238,
+       "calls": 1,
+       "first_at_ms": 52.063842
+      },
+      {
+       "name": "dlopen libX11-xcb.so.1",
+       "median_ms": 0.003188,
+       "calls": 2,
+       "first_at_ms": 30.069506
+      },
+      {
+       "name": "dlopen (self)",
+       "median_ms": 0.002812,
+       "calls": 4,
+       "first_at_ms": 7.799391
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.001446,
+       "calls": 2,
+       "first_at_ms": 44.173551
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000482,
+       "calls": 1,
+       "first_at_ms": 43.131085
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000353,
+       "calls": 4,
+       "first_at_ms": 34.724894
+      }
+     ]
+    },
+    "tauri": {
+     "runs": 21,
+     "total_ms": 55.966475,
+     "stages": [
+      {
+       "from": "spawn",
+       "to": "shim_ctor",
+       "what": "exec + dynamic loader (map and relocate every shared library)",
+       "median_ms": 18.409243,
+       "share": 0.3289334016480402,
+       "n": 21
+      },
+      {
+       "from": "shim_ctor",
+       "to": "main",
+       "what": "library constructors before main()",
+       "median_ms": 0.07873300000000327,
+       "share": 0.0014067886176501784,
+       "n": 21
+      },
+      {
+       "from": "main",
+       "to": "show_call",
+       "what": "main() until the window is shown: GTK/GDK init, display connection, app setup, widget construction",
+       "median_ms": 19.298781000000005,
+       "share": 0.34482752397752414,
+       "n": 21
+      },
+      {
+       "from": "show_call",
+       "to": "show_return",
+       "what": "the show call: realize (GL context, surface, CSS, layout) and map",
+       "median_ms": 1.3412080000000017,
+       "share": 0.02396448945551782,
+       "n": 21
+      },
+      {
+       "from": "show_return",
+       "to": "harness_detect",
+       "what": "after the show call returns until the harness sees the mapped, titled window",
+       "median_ms": 17.689170000000004,
+       "share": 0.31606725276158637,
+       "n": 21
+      }
+     ],
+     "marks": {
+      "spawn": 0.0,
+      "shim_ctor": 18.409243,
+      "main": 18.484222,
+      "show_call": 36.564209,
+      "show_return": 38.180952,
+      "XMapWindow": 36.745399,
+      "first_swap_done": null,
+      "harness_detect": 55.966475
+     },
+     "spans": [
+      {
+       "name": "gtk_init_check",
+       "median_ms": 4.583344,
+       "calls": 1,
+       "first_at_ms": 19.100699
+      },
+      {
+       "name": "g_vfs_get_default",
+       "median_ms": 1.453326,
+       "calls": 1,
+       "first_at_ms": 21.43301
+      },
+      {
+       "name": "window_set_visible",
+       "median_ms": 1.341208,
+       "calls": 1,
+       "first_at_ms": 36.564209
+      },
+      {
+       "name": "dlopen libxapp-gtk3-module.so",
+       "median_ms": 0.583705,
+       "calls": 1,
+       "first_at_ms": 19.222732
+      },
+      {
+       "name": "g_bus_get_sync",
+       "median_ms": 0.577353,
+       "calls": 1,
+       "first_at_ms": 21.83698
+      },
+      {
+       "name": "atk_bridge_adaptor_init",
+       "median_ms": 0.323407,
+       "calls": 1,
+       "first_at_ms": 23.330492
+      },
+      {
+       "name": "dlopen libgvfsdbus.so",
+       "median_ms": 0.257337,
+       "calls": 1,
+       "first_at_ms": 21.541948
+      },
+      {
+       "name": "g_file_load_contents",
+       "median_ms": 0.24876399999999999,
+       "calls": 2,
+       "first_at_ms": 24.824282
+      },
+      {
+       "name": "XOpenDisplay",
+       "median_ms": 0.23014600000000002,
+       "calls": 2,
+       "first_at_ms": 19.826656
+      },
+      {
+       "name": "g_application_register",
+       "median_ms": 0.226369,
+       "calls": 1,
+       "first_at_ms": 23.712073
+      },
+      {
+       "name": "g_dbus_proxy_new_sync",
+       "median_ms": 0.144648,
+       "calls": 2,
+       "first_at_ms": 23.777642
+      },
+      {
+       "name": "window_show_all",
+       "median_ms": 0.057639,
+       "calls": 1,
+       "first_at_ms": 52.673022
+      },
+      {
+       "name": "dlopen libX11.so.6",
+       "median_ms": 0.050617,
+       "calls": 1,
+       "first_at_ms": 24.014265
+      },
+      {
+       "name": "gtk_application_new",
+       "median_ms": 0.0449,
+       "calls": 1,
+       "first_at_ms": 23.664654
+      },
+      {
+       "name": "dlopen libXi.so.6",
+       "median_ms": 0.026662,
+       "calls": 1,
+       "first_at_ms": 24.258484
+      },
+      {
+       "name": "XSync",
+       "median_ms": 0.011769,
+       "calls": 1,
+       "first_at_ms": 36.636777
+      },
+      {
+       "name": "gdk_window_show",
+       "median_ms": 0.005791,
+       "calls": 1,
+       "first_at_ms": 38.153848
+      },
+      {
+       "name": "g_dbus_connection_export_action_group",
+       "median_ms": 0.00444,
+       "calls": 1,
+       "first_at_ms": 36.514738
+      },
+      {
+       "name": "g_dbus_connection_register_object",
+       "median_ms": 0.001061,
+       "calls": 1,
+       "first_at_ms": 23.761433
+      },
+      {
+       "name": "gtk_settings_get_default",
+       "median_ms": 0.000274,
+       "calls": 1,
+       "first_at_ms": 41.640028
+      },
+      {
+       "name": "XMapWindow",
+       "median_ms": 0.000202,
+       "calls": 2,
+       "first_at_ms": 36.745399
+      },
+      {
+       "name": "g_application_get_dbus_connection",
+       "median_ms": 0.000135,
+       "calls": 1,
+       "first_at_ms": 23.772576
+      }
+     ]
+    }
+   }
+  }
+ },
+ "scroll": {
+  "window": "1600x1000",
+  "frames_per_run": 600,
+  "step_px": 48,
+  "summary": {
+   "grid Gpu": {
+    "runs": 3,
+    "gsk": "GskNglRenderer",
+    "rows": 20000,
+    "paint_ms_median": 3.399,
+    "paint_ms_p99": 5.029,
+    "cpu_ms_per_frame": 3.5,
+    "fps": 60.0,
+    "frames_over_20ms": 0
+   },
+   "grid Software": {
+    "runs": 3,
+    "gsk": "GskCairoRenderer",
+    "rows": 20000,
+    "paint_ms_median": 1.803,
+    "paint_ms_p99": 3.345,
+    "cpu_ms_per_frame": 1.866,
+    "fps": 59.99,
+    "frames_over_20ms": 0
+   },
+   "widgets Gpu": {
+    "runs": 3,
+    "gsk": "GskNglRenderer",
+    "rows": null,
+    "paint_ms_median": 0.321,
+    "paint_ms_p99": 0.738,
+    "cpu_ms_per_frame": 0.305,
+    "fps": 60.0,
+    "frames_over_20ms": 0
+   },
+   "widgets Software": {
+    "runs": 3,
+    "gsk": "GskCairoRenderer",
+    "rows": null,
+    "paint_ms_median": 3.601,
+    "paint_ms_p99": 6.74,
+    "cpu_ms_per_frame": 3.732,
+    "fps": 60.0,
+    "frames_over_20ms": 0
+   }
+  },
+  "runs": [
+   {
+    "scenario": "grid",
+    "renderer": "Gpu",
+    "gsk": "GskNglRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 3.439,
+     "p90": 3.727,
+     "p99": 5.029,
+     "max": 7.078
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 3.5,
+    "wall_ms": 9999.9,
+    "fps": 60.0
+   },
+   {
+    "scenario": "grid",
+    "renderer": "Software",
+    "gsk": "GskCairoRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 1.803,
+     "p90": 2.147,
+     "p99": 3.345,
+     "max": 3.379
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 1.866,
+    "wall_ms": 10000.5,
+    "fps": 60.0
+   },
+   {
+    "scenario": "widgets",
+    "renderer": "Gpu",
+    "gsk": "GskNglRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 0.324,
+     "p90": 0.374,
+     "p99": 0.739,
+     "max": 0.781
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 0.308,
+    "wall_ms": 10000.3,
+    "fps": 60.0
+   },
+   {
+    "scenario": "widgets",
+    "renderer": "Software",
+    "gsk": "GskCairoRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 3.601,
+     "p90": 3.936,
+     "p99": 6.723,
+     "max": 6.923
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 3.724,
+    "wall_ms": 10000.4,
+    "fps": 60.0
+   },
+   {
+    "scenario": "grid",
+    "renderer": "Gpu",
+    "gsk": "GskNglRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 3.382,
+     "p90": 3.537,
+     "p99": 4.765,
+     "max": 7.426
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 3.42,
+    "wall_ms": 10000.6,
+    "fps": 60.0
+   },
+   {
+    "scenario": "grid",
+    "renderer": "Software",
+    "gsk": "GskCairoRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 1.808,
+     "p90": 2.125,
+     "p99": 3.317,
+     "max": 3.369
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 1.885,
+    "wall_ms": 10001.0,
+    "fps": 59.99
+   },
+   {
+    "scenario": "widgets",
+    "renderer": "Gpu",
+    "gsk": "GskNglRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 0.321,
+     "p90": 0.359,
+     "p99": 0.708,
+     "max": 0.796
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 0.299,
+    "wall_ms": 10000.3,
+    "fps": 60.0
+   },
+   {
+    "scenario": "widgets",
+    "renderer": "Software",
+    "gsk": "GskCairoRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 3.611,
+     "p90": 3.973,
+     "p99": 6.743,
+     "max": 6.896
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 3.734,
+    "wall_ms": 9999.7,
+    "fps": 60.0
+   },
+   {
+    "scenario": "grid",
+    "renderer": "Gpu",
+    "gsk": "GskNglRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 3.399,
+     "p90": 3.747,
+     "p99": 6.643,
+     "max": 7.14
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 3.509,
+    "wall_ms": 10000.1,
+    "fps": 60.0
+   },
+   {
+    "scenario": "grid",
+    "renderer": "Software",
+    "gsk": "GskCairoRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 1.798,
+     "p90": 2.086,
+     "p99": 3.351,
+     "max": 3.55
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 1.864,
+    "wall_ms": 10001.1,
+    "fps": 59.99
+   },
+   {
+    "scenario": "widgets",
+    "renderer": "Gpu",
+    "gsk": "GskNglRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 0.319,
+     "p90": 0.428,
+     "p99": 0.738,
+     "max": 0.771
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 0.305,
+    "wall_ms": 10000.5,
+    "fps": 60.0
+   },
+   {
+    "scenario": "widgets",
+    "renderer": "Software",
+    "gsk": "GskCairoRenderer",
+    "frames": 600,
+    "rows": 20000,
+    "step_px": 48,
+    "paint_ms": {
+     "median": 3.596,
+     "p90": 3.945,
+     "p99": 6.74,
+     "max": 6.875
+    },
+    "interval_ms": {
+     "median": 16.667,
+     "p90": 16.667,
+     "p99": 16.667,
+     "over_20ms": 0,
+     "over_33ms": 0
+    },
+    "cpu_ms_per_frame": 3.732,
+    "wall_ms": 10000.4,
+    "fps": 60.0
+   }
+  ]
+ }
+}

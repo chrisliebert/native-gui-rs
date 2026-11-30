@@ -84,6 +84,22 @@ typedef uintptr_t (*fn6)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, 
         return r;                                                                      \
     }
 
+// Same for functions with up to twelve integer/pointer args: the extra ones
+// travel on the stack and are copied through (reading unused slots of the
+// caller's frame is harmless).
+typedef uintptr_t (*fn12)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
+                          uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t);
+#define WRAP12(name)                                                                       \
+    uintptr_t name(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d, uintptr_t e,       \
+                   uintptr_t f, uintptr_t g, uintptr_t h, uintptr_t i, uintptr_t j,       \
+                   uintptr_t k, uintptr_t l) {                                             \
+        static fn12 real;                                                                  \
+        if (!real) real = (fn12)next_sym(#name);                                           \
+        uintptr_t r;                                                                       \
+        SPAN(#name, NULL, r = real(a, b, c, d, e, f, g, h, i, j, k, l));                   \
+        return r;                                                                          \
+    }
+
 // The app's calls into GTK / GIO.
 WRAP(gtk_init)
 WRAP(gtk_init_check)
@@ -110,6 +126,38 @@ WRAP(g_bus_get_sync)
 WRAP(g_dbus_connection_new_for_address_sync)
 // Theme / CSS loading done through GIO resources and files.
 WRAP(gtk_css_provider_load_from_resource)
+// GTK3 + WebKitGTK (the Tauri app): GDK is its own library there, so its
+// display open and window show cross a library boundary too.
+WRAP(gdk_display_open)
+WRAP(gdk_window_show)
+WRAP(gtk_widget_realize)
+WRAP(webkit_web_context_new)
+WRAP(webkit_web_context_new_with_website_data_manager)
+WRAP(webkit_web_context_get_default)
+WRAP(webkit_web_view_new)
+WRAP(webkit_web_view_new_with_context)
+WRAP(webkit_web_view_load_uri)
+WRAP(webkit_web_view_load_html)
+WRAP(webkit_settings_new)
+WRAP(atk_bridge_adaptor_init)
+// GIO work GTK does while starting: D-Bus proxies and calls, GSettings,
+// GIO module scans (gvfs), resource and file loads.
+WRAP12(g_dbus_proxy_new_sync)
+WRAP12(g_dbus_proxy_new_for_bus_sync)
+WRAP12(g_dbus_connection_call_sync)
+WRAP(g_settings_new)
+WRAP(g_settings_new_full)
+WRAP(g_settings_schema_source_get_default)
+WRAP(g_io_modules_scan_all_in_directory_with_scope)
+WRAP(g_io_modules_load_all_in_directory_with_scope)
+WRAP(g_vfs_get_default)
+WRAP(g_file_load_contents)
+WRAP(g_file_read)
+WRAP(g_resources_lookup_data)
+WRAP(g_application_get_dbus_connection)
+WRAP(g_dbus_connection_export_action_group)
+WRAP(g_dbus_connection_export_menu_model)
+WRAP12(g_dbus_connection_register_object)
 
 typedef void *(*ptr_fn)(void *);
 
@@ -166,6 +214,18 @@ void gtk_widget_show(void *w) {
     if (is_window(w)) {
         n_windows++;
         SPAN("window_show", NULL, real(w));
+    } else {
+        real(w);
+    }
+}
+
+// GTK3 apps (tao/Tauri) show their window with gtk_widget_show_all.
+void gtk_widget_show_all(void *w) {
+    static void (*real)(void *);
+    if (!real) real = (void (*)(void *))next_sym("gtk_widget_show_all");
+    if (is_window(w)) {
+        n_windows++;
+        SPAN("window_show_all", NULL, real(w));
     } else {
         real(w);
     }

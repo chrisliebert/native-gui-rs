@@ -246,6 +246,60 @@ setup (and run every frame on the CPU afterwards). GTK4 on llvmpipe loses
 use software rendering and are not the headline comparison. Data:
 [comparison-linux-mesa.json](comparison-linux-mesa.json).
 
+## Beating Tauri's time to window
+
+Tauri's blank window was the one Linux row ahead of native-gui. Tauri's GTK3 window maps before anything touches the GPU driver. GTK4, by contrast, sets up EGL while it opens the display and again when the first window is realized. The GTK backend now has an opt-in **software renderer**: GTK's cairo renderer, with GDK's OpenGL and Vulkan support switched off for the process. With it, the native-gui window shows in **21.2 ms**, against **50.3 ms** for Tauri's blank window in the same round-robin.
+
+| Run 2026-11-30, 10:52–10:54 AM PT (31 launches after 3 warm-ups, round-robin) | Median | P10 / P90 | Working set (main) |
+|---|---|---|---|
+| **native-gui, `NATIVE_GUI_GTK_RENDERER=software`** | **21.24 ms** | 19.41 / 26.92 | 34.27 MiB (6.66 MiB private) |
+| Tauri 2 blank window | 50.28 ms | 48.33 / 56.67 | 196.47 MiB |
+
+The CPU was locked with turbo on: governor and EPP `performance`, min = max = 5.5 / 5.2 / 4.0 GHz, `min_perf_pct` 100, C6/C8/C10 off, POLL and C1E on. The harness read 5.5 / 5.2 / 4.0 GHz medians during the launches, and the settings were restored at 11:05 AM PT. Both rows use the same binaries, helper and detection as the headline; the software row is the same `gui_widget_window` binary started with one environment variable. Data is in [comparison-linux-startup-options.json](comparison-linux-startup-options.json).
+
+**Not a full-suite result.** Since about 9:27 AM PT, every NVIDIA OpenGL/Vulkan context setup on this host has stalled in ~100 ms steps. The stall began when the monitor went into DPMS sleep, and waking the monitor, compositor, PowerMizer and display-mode changes did not clear it; it needs a reboot. In this run, native-gui with the default GPU renderer, egui, iced, Slint, GPUI and Tauri's page-loaded time were inflated by the stall, so they are not reported here. The two rows above never touch the GPU driver before their window maps. The headline table above (9:08 AM PT) predates both the stall and this change. It still needs a rerun with the new build after a reboot.
+
+### Why Tauri's window is early
+
+Traced with the startup-profile shim, same lock, 21 launches per app (medians; the shim adds 3–4 ms):
+
+| Stage | Tauri 2 (GTK3 + WebKitGTK) | native-gui, default GPU renderer | native-gui, software renderer |
+|---|---|---|---|
+| exec + dynamic loader | 17.2 ms (WebKitGTK and its dependencies) | 7.0 ms | 7.0 ms |
+| GTK init (display open) | 4.7 ms, no GL | 23.7 ms: NVIDIA EGL load 4.1, `eglInitialize` 4.0, `eglCreateContext` 7.5 | 4.1 ms, no GL |
+| application registration | 0.2 ms | 7.6 ms (GTK4 loads the theme CSS here) | 9.4 ms (theme CSS) |
+| `main()` to the show call, total | 20.1 ms | 33.8 ms | 15.6 ms |
+| show call (realize, then map) | 1.0 ms (map request queued) | 138.4 ms with the stall, nearly all of it the first `eglMakeCurrent`; 40.2 ms (34.7 in `eglMakeCurrent`) in the 9:03 AM PT profile at locked base clocks, before the stall | 3.4 ms |
+| show call returned until the harness sees the window | 16.6 ms: wry builds the WebKit view before the queued map reaches the X server | 0 | 0 |
+| total (traced) | 53.8 ms | 180.1 ms (stalled) | 26.0 ms |
+
+Tauri skips every EGL stage before its window maps: the shim records no EGL or GLX call in Tauri's process before the harness sees the window. WebKitGTK sets up GL later, in its own processes and after the window is already up. Both also pay fontconfig (`FcInit`, ~5 ms), but Pango runs it on its own thread, overlapped with GTK init, so it is off the critical path. GTK4 pays its theme CSS (~9 ms) during application registration; GTK3 pays it while building the window.
+
+### Each candidate on its own
+
+| Candidate | Measured (same lock) | Shipped |
+|---|---|---|
+| Load only NVIDIA's EGL vendor library (glvnd otherwise also loads and probes Mesa's) | GTK init 34.2 → 23.7 ms (−10.5 ms; same profile, with the new defaults turned off by `NATIVE_GUI_GTK_KEEP_ENV=1`, and the stall falls after GTK init); resident set of `gui_widget_window` 3 s after launch 151.2 → 100.0 MiB, with Mesa's EGL libraries no longer mapped (checked directly, 11:35 AM PT) | **Default** on X11 when every GPU is NVIDIA's and the X server runs NVIDIA's driver (`NV-GLX`) |
+| `GSK_RENDERER=cairo` alone (GL is still set up during display open) | native-gui 52.4 ms, floor 52.7 ms (plain medians; Mesa's EGL is still loaded during GTK init) | No: the software renderer covers it |
+| Software renderer: cairo, with GDK OpenGL and Vulkan off | 22.2 ms (profile), 21.2 ms (suite) | **Opt-in** |
+| Software + `GIO_USE_VFS=local` | 21.4 ms (−0.8 ms, within noise) | No: it would hide gvfs locations (network shares, trash) from file dialogs |
+| Software + `GTK_A11Y=none` | 20.9 ms (−1.3 ms): GTK connects to the accessibility bus after the map | No: screen readers keep working |
+| native-gui's own startup work | With the cairo renderer, native-gui 52.37 ms vs the C floor 52.69 ms | Nothing measurable left to defer |
+| Map the window before renderer setup | GTK4 creates the renderer inside realize, before the map, with no public hook | Not possible from the backend; the software renderer avoids the cost instead |
+
+### What the software renderer costs
+
+Scrolling a 1600×1000 window by 48 px every frame for 600 frames, three runs each under the same lock (`scripts/benchmarks/apps/native-gui-gtk-scroll`, medians):
+
+| Scenario | GPU renderer (`GskNglRenderer`): paint / CPU per frame | Software (`GskCairoRenderer`): paint / CPU per frame | Frame rate (both) |
+|---|---|---|---|
+| `DataGrid`, 20,000 rows × 8 columns | 3.40 / 3.50 ms | **1.80 / 1.87 ms** | 60 fps, no frame over 20 ms |
+| 400 rows of label, button, check box and text input | **0.32 / 0.31 ms** | 3.60 / 3.73 ms | 60 fps, no frame over 20 ms |
+
+The data grid paints with cairo either way, so the software renderer saves the GPU upload and costs half as much. Ordinary GTK widgets cost about 12× more CPU per frame without the GPU, but they still hold 60 fps at this size. Larger windows, 4K screens, heavy CSS effects (shadows, blur) and video would push it further. The GPU renderer also offloads drawing that the cairo renderer does on the main thread. Screenshots of `gui_controls_lab`, `gui_widget_data_grid`, `gui_widget_button` and `gui_widget_window` are pixel-identical between the two renderers apart from a caret. A `DataGrid` with 100,000 rows did not finish its first frames on either renderer; that is a separate grid issue and is not caused by the renderer.
+
+**Default.** The GPU renderer stays the default and the software renderer is opt-in, because the trade-off is a product decision: about 2.5× faster first window versus CPU drawing for every frame. Select it with `native_gui::backend::linux_gtk::set_renderer(GtkRenderer::Software)` before the backend is created, or with `NATIVE_GUI_GTK_RENDERER=software` (`=gpu` forces the default). A user-set `GSK_RENDERER` wins over both, and `NATIVE_GUI_GTK_KEEP_ENV=1` turns every startup tweak off. The switches are applied only while GTK initializes and the environment is restored afterwards, so processes the app starts do not inherit them.
+
 ## Startup breakdown
 
 Measured at the base-clock lock (9:03–9:07 AM PT), before the turbo

@@ -161,7 +161,27 @@ driver kept out of the process (Mesa llvmpipe/lavapipe via glvnd and Vulkan
 loader variables); `--no-trace` times plain launches only. It writes
 `linux-startup-profile.json` (published copy:
 `docs/benchmarks/linux-startup-profile.json`); nothing in the library is
-changed. The older `run_comparison.sh` Linux
+changed. `--apps native-gui,floor,tauri` adds Tauri's blank window
+(GTK3 + WebKitGTK; the shim also stamps GTK3 realize/map and the WebKit
+context and view calls), and the `NATIVE_GUI_GTK_RENDERER=software`,
+`NATIVE_GUI_GTK_KEEP_ENV=1` and software + GVfs/accessibility variants
+measure the backend's startup options. `run_comparison_linux.py` also times
+a `native-gui software` row (the same binary with
+`NATIVE_GUI_GTK_RENDERER=software`).
+
+`apps/native-gui-gtk-scroll` measures what each GTK renderer costs per frame
+while scrolling: it scrolls a `DataGrid` (`SCENARIO=grid`, `ROWS`, default
+20,000) or a page of 400 widget rows (`SCENARIO=widgets`) by 48 px every
+frame for 600 frames and prints one JSON line with GTK's renderer, frame
+intervals, paint-phase time and process CPU time per frame. Run it once per
+renderer (`NATIVE_GUI_GTK_RENDERER=gpu` / `software`) under the same CPU lock:
+
+```sh
+cargo build --release --manifest-path scripts/benchmarks/apps/native-gui-gtk-scroll/Cargo.toml
+NATIVE_GUI_GTK_RENDERER=software SCENARIO=grid scripts/benchmarks/apps/native-gui-gtk-scroll/target/release/native-gui-gtk-scroll
+```
+
+The older `run_comparison.sh` Linux
 lane (five launches, four frameworks, `xdotool` polling) is kept for quick
 checks; published Linux numbers come from `run_comparison_linux.py`.
 
