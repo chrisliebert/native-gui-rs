@@ -1,8 +1,7 @@
 # Calendar Widget Recipe
 
-> Normative specification: [CAP-024 Calendar Widget Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-024-calendar-widget-contract.md)  
+> Normative specification: CAP-024 Calendar Widget Contract  
 > API Reference: [`crate::widgets::CalendarDate`](../../crates/native-gui-core/src/widgets.rs), [`crate::widgets::CalendarSelectionMode`](../../crates/native-gui-core/src/widgets.rs)  
-> Tracking Item: `B-611`
 
 In desktop user interfaces, date entry takes two distinct forms: compact transient popups and embedded persistent month grids. While simple forms (such as date of birth entry) work well with a compact single-line [`DatePicker`](../reference/widget-reference.md#datepicker), productivity applications—such as flight and hotel booking systems, shift schedulers, event organizers, and time-tracking dashboards—require an **in-place 2D month-view calendar grid** (`WidgetKind::Calendar`).
 

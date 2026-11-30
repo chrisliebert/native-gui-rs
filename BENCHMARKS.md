@@ -136,6 +136,77 @@ On Linux, a `native-gui` window (GTK4 controls) shows up **113.7 ms** after laun
 
 <sub>Bare-window comparison on Linux, same launch protocol as the Windows and macOS columns. Full results: [startup (Linux)](docs/benchmarks/comparison-linux.md).</sub>
 
+## Startup profiling (macOS and Linux)
+
+Where the time to first window goes on macOS and on Linux, stage by stage, for `native-gui`'s bare window (`gui_widget_window`) and for each platform's floor app: the smallest program that opens one titled window with that toolkit (a Swift `NSWindow` `Floor.app` on macOS, a plain C `GtkApplicationWindow` on Linux). Neither profile changed any library code. The two machines and toolkits differ, so read each column against its own floor rather than against the other platform.
+
+**Method**
+
+- **macOS** (MacBook Air M4, the machine in the macOS section above): `scripts/benchmarks/macos_startup_profile.py`, 31 launches of each variant, round-robin, after the script's default 3 warm-ups. Every timestamp is `mach_absolute_time`. A small driver stamps the spawn and the `CGWindowList` poll that first sees the window, using the same launch protocol as the published numbers. A probe library loaded with `DYLD_INSERT_LIBRARIES` stamps the AppKit milestones and records main-thread CPU time and IPC waits for each stage. With the probe loaded, the medians were 136.0 ms for native-gui and 127.8 ms for the floor; without it they were 131.7 ms and 126.9 ms. macOS has no user-settable clock lock, and the profile does not record the power state. Data: [macos-startup-profile.json](docs/benchmarks/macos-startup-profile.json).
+- **Linux** (chris-rtx, GTK 4.14 on X11 with the NVIDIA driver): `scripts/benchmarks/linux_startup_profile.py`, 15 launches of each app, round-robin, after 3 warm-ups. An `LD_PRELOAD` shim stamps `CLOCK_MONOTONIC_RAW` at its constructor, at `main()`, around the GTK, GIO, fontconfig, X11, `dlopen` and EGL calls, and at the first buffer swap. With the shim loaded, the medians were 112.1 ms for native-gui and 110.5 ms for the floor; without it they were 114.1 ms and 109.4 ms. **This profile was taken with the CPU locked at its base clock:** turbo off, 3.4 GHz on the P-cores and 2.6 GHz on the E-cores, `performance` governor, and C1E–C10 idle states disabled. Headline Linux numbers measured with turbo on can differ from it. Data: [linux-startup-profile.json](docs/benchmarks/linux-startup-profile.json). The full breakdown is in [comparison-linux.md](docs/benchmarks/comparison-linux.md#startup-breakdown).
+
+Cells give the median in ms, then the share of that app's median time to detection. The stages are not identical on the two systems, so the table lines them up by phase. A row that combines several measured stages is the sum of their medians.
+
+| Phase | Linux native-gui | Linux floor | macOS native-gui | macOS floor |
+|---|---|---|---|---|
+| Spawn, exec and dynamic loading, up to `main` | 7.3 (6.5%) | 7.4 (6.7%) | 10.24 (7.6%) | 8.46 (6.6%) |
+| App code before the toolkit starts | part of native-gui's own ~4 ms below | — | 4.38 (3.2%) | 4.56 (3.6%) |
+| Toolkit init and display/GPU connection | 46.9 (41.8%), `gtk_init` | inside `g_application_run` | 68.33 (50.2%) | 69.84 (54.6%) |
+| ↳ largest single item | Mesa EGL vendor probe, 17.4 (15.5%) | 17.6 (15.9%) | WindowServer connection (`CGSMainConnectionID`), 42.27 (31.1%) | 41.72 (32.6%) |
+| Platform services (GIO, D-Bus) | 13.1 (11.7%) | 13.4 (12.1%) | — | — |
+| Window creation and widgets | about 4 (3–4%) | — | 30.00 (22.1%) | 21.97 (17.1%) |
+| Show and first paint | 40.2 (35.9%), show call; first `eglMakeCurrent` is 34.7 (31.0%) of it | 42.9 (38.8%); 37.0 (33.5%) | 18.80 (13.9%), order front, then first paint and Core Animation commit | 13.10 (10.3%) |
+| Window detected by the harness | 0.8 before the show call returns | — | 3.80 (2.8%) | 9.99 (7.8%) |
+| **Median time to detection, profiled** | **112.1** | **110.5** | **136.0** | **127.8** |
+| Median time to detection, not profiled | 114.1 | 109.4 | 131.7 | 126.9 |
+
+On Linux, `main()` to the show call took 63.8 ms (57.0%) for native-gui and 59.6 ms (53.9%) for the floor. That span includes the toolkit, GIO and window rows above.
+
+macOS stage medians in detail (ms, share of the median total):
+
+| Stage | native-gui | Floor.app |
+|---|---|---|
+| Process spawn (`posix_spawn` in the parent) | 1.02 (0.8%) | 0.91 (0.7%) |
+| Exec and dynamic linker, to the first initializer | 7.87 (5.8%) | 6.28 (4.9%) |
+| Remaining initializers and runtime init, to `main` | 1.35 (1.0%) | 1.27 (1.0%) |
+| App code before the toolkit | 4.38 (3.2%) | 4.56 (3.6%) |
+| `NSApplication.sharedApplication`, excluding the connection | 15.01 (11.0%) | 16.80 (13.1%) |
+| WindowServer connection (`CGSMainConnectionID`) | 42.27 (31.1%) | 41.72 (32.6%) |
+| `setActivationPolicy` and `finishLaunching` | 10.99 (8.1%) | 11.19 (8.8%) |
+| Backend setup after `finishLaunching` | 0.06 (0.0%) | 0.13 (0.1%) |
+| Window creation (`NSWindow` init) | 21.58 (15.9%) | 21.27 (16.6%) |
+| Widget construction and layout | 8.42 (6.2%) | 0.70 (0.5%) |
+| Order front and activate | 1.18 (0.9%) | 1.10 (0.9%) |
+| First paint and Core Animation commit | 17.62 (13.0%) | 12.00 (9.4%) |
+| Compositing and `CGWindowList` detection | 3.80 (2.8%) | 9.99 (7.8%) |
+
+Inside the WindowServer connection, the main thread mostly waits on IPC: 40.74 ms of its 42.27 ms for native-gui, and 40.16 of 41.72 ms for the floor. The longest single waits are the same in both apps: about 14 ms in `CGSGetEventShmem` and about 9–10 ms in a TCC (privacy) check.
+
+**What is inherent and what can move**
+
+- **Inherent on macOS:** process start, the code before AppKit, AppKit init and the WindowServer connection add up to 82.95 ms for native-gui and 82.86 ms for the floor (the first three rows of the phase table). `NSWindow` creation takes about 21 ms in both apps. These are system costs that any AppKit app pays.
+- **Fixable in native-gui on macOS:** native-gui is 8.2 ms behind the floor with the probe loaded, and 4.8 ms behind without it. Widget construction and layout take 7.7 ms longer than in the floor, and the first paint takes 5.6 ms longer. Most of the widget time is a resize: native-gui creates its window, lays it out, and then calls `setContentSize`, which took a median of 6.45 ms (6.21–7.68 ms, 31 runs). The floor creates its window at its final size and makes no such call. Creating native-gui's window at its final size should remove most of that call, but this was not tried as a separate timed run.
+- **Inherent on Linux (GTK4 on NVIDIA/X11):**
+  - GTK's GL renderer spends about 54 ms per launch on EGL setup: `eglMakeCurrent` 34.7 ms, `eglCreateContext` 9.5 ms, `eglInitialize` 4.7 ms, and 4.6 ms to load the NVIDIA EGL core.
+  - Fontconfig takes 6.7 ms, GIO setup about 13 ms, and exec and loading 7.3 ms.
+  - The floor pays all of these too.
+- **Host configuration on Linux:** glvnd probes the Mesa EGL vendor before NVIDIA's. That probe costs about 17 ms, and both apps pay it.
+- **Fixable in native-gui on Linux:** native-gui's own work is about 4 ms. The renderer choice and the GVfs module are the switches that move it. Neither was changed in the library.
+
+Switches measured on Linux, with the same timing helper (`--env`), 21 launches after 3 warm-ups each, round-robin, under the same base-clock lock:
+
+| Switch | native-gui | GTK4 floor |
+|---|---|---|
+| None (default) | 116.1 ms | 107.2 ms |
+| `GIO_USE_VFS=local` (skips the GVfs D-Bus module) | 109.7 ms | 107.7 ms |
+| `__EGL_VENDOR_LIBRARY_FILENAMES` set to the NVIDIA vendor only (no Mesa probe) | 98.8 ms | 93.8 ms |
+| Both of the above | 97.3 ms | 93.5 ms |
+| Both, plus `GSK_RENDERER=cairo` (no GL context on the window) | 64.3 ms | 63.5 ms |
+
+- **NVIDIA-only EGL** saves 17.3 ms for native-gui and 13.4 ms for the floor. It is a system setting, not a library change.
+- **`GIO_USE_VFS=local`** saves 6.4 ms for native-gui and nothing for the floor, which points at native-gui's `g_application_register`.
+- **The cairo renderer** saves another 33.0 ms for native-gui and 30.0 ms for the floor. The trade-off is software rendering.
+
 ## Core engine & other platforms
 
 - **Core engine microbenchmarks & CI budgets:** [Benchmark Results](docs/benchmarks/benchmark-results.md) (Criterion `MockBackend` benchmarks on Windows 11 ARM64 and PRD §8.3 budgets enforced by CI: `< 100 µs` widget-graph mutation on 10,000 nodes, `< 1 ms` event dispatch).

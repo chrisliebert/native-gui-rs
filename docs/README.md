@@ -105,7 +105,7 @@ python scripts/update_screenshot_gallery.py
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
 - [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
 - [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) — DEFENSE-009 Phase 2 evaluation comparing Fluent localization catalogs against the dependency-free Rust catalog.
-- Design decision records and normative contracts (the `CAP-*`, `COCOA-*`, `DRAW-*`, `ST-*` and similar records the guides cite) live in [the-native-contract](https://github.com/chrisliebert/the-native-contract/tree/main/native-gui-docs/decisions), under `native-gui-docs/decisions/`.
+- The design decision records the guides cite by ID (`CAP-*`, `COCOA-*`, `DRAW-*`, `ST-*` and similar) are kept with the maintainers' internal notes and are not part of this repository. Each guide states the behavior it relies on.
 - [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) — Module boundaries, extraction sequence, and the 14,000-line execution trigger for the Win32 lane (B-415; planned, not executed).
 
 ---
@@ -164,7 +164,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 📜 Technical Reviews & Project History
 
-- Technical review records, the defense archive and older planning notes moved to [the-native-contract](https://github.com/chrisliebert/the-native-contract/tree/main/native-gui-docs), under `native-gui-docs/` on 2026-11-30.
+- Technical review records and older planning notes moved out of this repository on 2026-11-30 and are kept with the maintainers' internal notes.
 - [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
 
 ---

@@ -120,8 +120,8 @@ Native GUI delivers a comprehensive foundation for native desktop application de
 
 Maintaining technical credibility requires being explicit about current limitations and active roadmap items:
 
-- **Screen reader automated daemon CI:** Although accessible roles and properties are mapped across all 34 widget kinds and exposed via native OS accessibility trees, automated end-to-end testing with active third-party screen reader daemons (such as JAWS, NVDA, or Orca) in headless CI pipelines remains in active development (tracked under B-332, B-333, and B-721).
-- **Advanced control inline editors:** While the PropertyGrid model features a typed property arena and two-phase transactional editing, the full suite of in-place native editing controls (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is tracked in the backlog under B-074 through B-076.
+- **Screen reader automated daemon CI:** Although accessible roles and properties are mapped across all 34 widget kinds and exposed via native OS accessibility trees, automated end-to-end testing with active third-party screen reader daemons (such as JAWS, NVDA, or Orca) in headless CI pipelines remains in active development.
+- **Advanced control inline editors:** While the PropertyGrid model features a typed property arena and two-phase transactional editing, the full suite of in-place native editing controls (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is on the roadmap.
 - **Rich code editing (StyledText):** A code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
 - **Optional embedded WebView:** An opt-in webview container for hybrid scenarios (such as rendering external HTML documentation or OAuth flows) without forcing the rest of the application into a web runtime.
 

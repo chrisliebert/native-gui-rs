@@ -58,7 +58,7 @@ tweak to make a red run green.
 The algorithm is deterministic and dependency-free, so a red run reproduces
 exactly on any host with any Python 3.10+ interpreter.
 
-Known limitations, stated honestly:
+Known limitations:
 
 - Alpha-channel-only changes are invisible to the RGB luminance hash; captures
   in the covered lanes are opaque, so this has no practical effect today.

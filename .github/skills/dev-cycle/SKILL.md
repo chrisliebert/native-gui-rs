@@ -104,7 +104,7 @@ Never "fix" corruption by editing the stub or deleting the file — that erases 
 
 Load `technical-review` and run its full seven-step workflow on the chosen scope, using the Phase 0 matrix output as the empirical evidence. Required outputs:
 
-- `native-gui-docs/defense/technical-review-<YYYY-MM-DD>.md` in the-native-contract, with the review-panel notice, indexed in [`native-gui-docs/defense/README.md`](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/defense/README.md).
+- `native-gui-docs/defense/technical-review-<YYYY-MM-DD>.md` in the-native-contract, with the review-panel notice, indexed in `native-gui-docs/defense/README.md`.
 - New backlog rows (next free IDs, 8-cell format), each with target files, concrete actions, measurable success criteria, and `Source: technical-review <date>`.
 
 Before filing, query `docs/backlog.md` **and** `docs/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
@@ -258,7 +258,7 @@ actually touched, not another architecture review or screenshot review.
 
 ## Phase 9 — Re-examination (optional)
 
-If the cycle closed P0/P1 review findings, run a short `technical-review` re-examination scoped to those rows (precedent: [`native-gui-docs/defense/defense-reexamination-2026-09-16.md`](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/defense/defense-reexamination-2026-09-16.md)) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
+If the cycle closed P0/P1 review findings, run a short `technical-review` re-examination scoped to those rows (precedent: `native-gui-docs/defense/defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
 
 ## Phase 10 — Fix blockers
 

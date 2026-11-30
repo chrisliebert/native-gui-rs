@@ -138,7 +138,7 @@ The CanvasSurface check builds `gui_drawing_board` under Xvfb and checks an exac
 
 ### GPU surface capability status
 
-`VulkanCanvas` hosts a native Vulkan surface on Win32 and GTK 4; on macOS, `MetalCanvas` provides native Metal rendering. Capability discovery, diagnostic placeholders and the 2D fallback follow the [CAP-026 decision record](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-026-gpu-surface-contract.md). Applications call `Ui::gpu_surface_capabilities(...)` to see which GPU surface kinds a backend offers. See the [Vulkan surface guide](../guides/vulkan-surface.md) for usage.
+`VulkanCanvas` hosts a native Vulkan surface on Win32 and GTK 4; on macOS, `MetalCanvas` provides native Metal rendering. Capability discovery, diagnostic placeholders and the 2D fallback follow the CAP-026 decision record. Applications call `Ui::gpu_surface_capabilities(...)` to see which GPU surface kinds a backend offers. See the [Vulkan surface guide](../guides/vulkan-surface.md) for usage.
 
 ## Screenshots and visual regression
 
@@ -196,7 +196,7 @@ The optional `host` feature of `native-gui-web` adds the browser `AppHost` bridg
 | WebAssembly host build | `cargo check --target wasm32-unknown-unknown -p native-gui-web --features host --example web_host_demo` |
 | JavaScript adapters | `node --test crates/native-gui-web/web/host.test.mjs` |
 
-The design is in the [HOST-001 decision record](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/host-001-app-host-service-seam.md).
+The design is in the HOST-001 decision record.
 
 ## What is checked by hand
 

@@ -346,7 +346,7 @@ E2E scenarios adapt automatically to the active backend specified by the `NATIVE
 In GitHub Actions workflows:
 ```yaml
 # Linux Headless GTK Run
-- name: Run GTK native E2E contract (B-911)
+- name: Run GTK native E2E contract
   if: matrix.backend == 'gtk'
   run: xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture
 
@@ -358,7 +358,7 @@ In GitHub Actions workflows:
 ```
 
   The GTK step above is wired in `.github/workflows/ci.yml` and passed locally on
-  2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb after B-909/B-918 repairs.
+  2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb.
   Its single `gtk_native_contracts` test runs native invariants and the
   `e2e_native_actions_use_signals_and_live_readback` helper on one thread to avoid
   GTK main-context initialization races. The helper prints its named pass result;

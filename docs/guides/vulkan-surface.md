@@ -128,7 +128,7 @@ Because hardware graphics capabilities vary across operating systems and driver 
    - `GpuDegradationPolicy::DiagnosticPlaceholder`: Substitute a diagnostic placeholder where the backend implements one.
    - `GpuDegradationPolicy::Canvas2DFallback`: Substitute a 2D canvas where the backend implements one.
 
-For architectural details, refer to the [GPU surface contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-026-gpu-surface-contract.md).
+For architectural details, refer to the GPU surface contract.
 
 ---
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate high-impact hero showcase images for the Native GUI README.md.
+"""Generate hero showcase images for the Native GUI README.md.
 
 Composites native screenshots from Windows 11 (Win32), macOS (Cocoa), and Linux (GTK4)
 into an eye-catching, modern hero banner that visually conveys the value proposition
@@ -174,7 +174,7 @@ def build_hero_showcase(
     font_bottom_pill = load_font(13, bold=True)
 
     # 2. Top Pill Tag
-    top_badge_text = "ZERO IPC  ·  100% NATIVE OS CONTROLS  ·  HEADLESS CI TESTING"
+    top_badge_text = "NO WEBVIEW  ·  CONTROLS DRAWN BY THE OS  ·  HEADLESS CI TESTING"
     bbox = draw.textbbox((0, 0), top_badge_text, font=font_badge)
     tb_w = bbox[2] - bbox[0] + 24
     tb_h = bbox[3] - bbox[1] + 10
@@ -348,7 +348,7 @@ if __name__ == "__main__":
     build_hero_showcase(
         app_name="gui_todo_board",
         title="ONE RUST CODEBASE. THREE NATIVE OPERATING SYSTEMS.",
-        subtitle="Genuine native controls on Windows (Win32), macOS (Cocoa), and Linux (GTK4) — same code, zero webviews.",
+        subtitle="Genuine native controls on Windows (Win32), macOS (Cocoa), and Linux (GTK4) — same code, no webview.",
         win_path="docs/screenshots/windows/apps/gui_todo_board.png",
         mac_path="docs/screenshots/macos/apps/gui_todo_board.png",
         lin_path="docs/screenshots/linux/apps/gui_todo_board.png",
@@ -369,8 +369,8 @@ if __name__ == "__main__":
     # 3. CSV Workbench showcase: Production complexity
     build_hero_showcase(
         app_name="gui_csv_editor",
-        title="PRODUCTION-GRADE DESKTOP APPLICATIONS",
-        subtitle="Tabular data grids, menus, dialogs, formula engines, and responsive layouts without browser runtime overhead.",
+        title="FULL DESKTOP APPLICATIONS",
+        subtitle="Tabular data grids, menus, dialogs, formula engines, and responsive layouts without a browser runtime.",
         win_path="docs/screenshots/windows/apps/gui_csv_editor.png",
         mac_path="docs/screenshots/macos/apps/gui_csv_editor.png",
         lin_path="docs/screenshots/linux/apps/gui_csv_editor.png",
@@ -421,11 +421,11 @@ if __name__ == "__main__":
         output_path="docs/screenshots/comparisons/showcase_text_inputs.png",
     )
 
-    # 8. High-Performance GPU Canvases showcase
+    # 8. GPU Canvases showcase
     build_hero_showcase(
         app_name="gui_gpu_paint",
         title="HARDWARE-ACCELERATED GPU CANVASES",
-        subtitle="Direct Vulkan surfaces on Windows and Linux, and native Apple Metal layers on macOS with zero IPC overhead.",
+        subtitle="Direct Vulkan surfaces on Windows and Linux, and native Apple Metal layers on macOS, in the same process.",
         win_path="docs/screenshots/windows/demos/gui_gpu_paint.png",
         mac_path="docs/screenshots/macos/demos/gui_gpu_paint.png",
         lin_path="docs/screenshots/linux/demos/gui_gpu_paint.png",

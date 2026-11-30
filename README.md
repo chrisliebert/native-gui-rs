@@ -16,7 +16,7 @@
   <em>Same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with native Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls — browse <a href="docs/screenshot-gallery.md">75+ examples in the Screenshot Gallery</a>.</em>
 </p>
 
-## Fastest to a usable window, smallest in memory
+## Startup, memory and size, measured
 
 <table>
 <tr>
@@ -165,10 +165,10 @@ assert!(clicked);
 ### Add to Your Project
 
 ```bash
-cargo add native-gui@1.0
+cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
 ```
 
-`native-gui` 1.0 is installed from crates.io as shown above; `Cargo.lock` records the resolved version for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
+`native-gui` is not on crates.io yet. Until 1.0 is published there, add it as a git dependency as shown above; `Cargo.lock` pins the exact commit for reproducible builds. Once it is published, `cargo add native-gui@1.0` will work. Enable the matching native backend feature when you are ready to open a window.
 
 Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or `bindings`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
 

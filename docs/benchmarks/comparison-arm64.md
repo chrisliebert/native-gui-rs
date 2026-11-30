@@ -6,7 +6,7 @@ comparators. Every number was produced by
 estimated. Cells that could not be exercised say `not-run` and why.
 
 - **Date:** 2026-11-30 08:59 UTC
-- **Host:** Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 (1 modules) · DisplayLink USB Device, DisplayLink USB Device, Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale, Windows text size 175% · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30
+- **Host:** Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale, Windows text size 175% · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30
 - **Protocol:** release builds; time-to-window = 31 measured launches
   per framework after 3 discarded warm-up launches, run round-robin
   across frameworks. A Stopwatch starts immediately before .NET
@@ -34,7 +34,7 @@ estimated. Cells that could not be exercised say `not-run` and why.
 - **Tauri page loaded:** median 253.5 ms (P10 249.9 / P90 267.6 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebView2 reports the page finished loading, so this is the earliest point its content can be on screen.
 - **Executable architecture (PE header):** native-gui ARM64, egui ARM64, iced ARM64, Tauri ARM64, Slint ARM64, GPUI ARM64, Electron ARM64.
 
-<sub>Measured on: Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 (1 modules) · DisplayLink USB Device, DisplayLink USB Device, Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale, Windows text size 175% · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30</sub>
+<sub>Measured on: Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale, Windows text size 175% · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30</sub>
 
 Interpreting the columns:
 

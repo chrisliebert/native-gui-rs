@@ -205,7 +205,7 @@ The report's *Webview comparator cells* section is produced by the same script:
 - Cells that cannot run are `not-run` with the reason; `-SkipBuild` sizes
   existing artifacts only. Raw cells land in `comparison-webview.json`.
 
-## Honesty rules
+## Reporting rules
 
 - Every cell is **measured or `not-run` with a reason** — never estimated.
 - No cross-framework latency comparison: event/layout numbers are only

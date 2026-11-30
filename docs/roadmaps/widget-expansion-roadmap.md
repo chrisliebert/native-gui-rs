@@ -1669,8 +1669,8 @@ Win32 report their existing native Vulkan host-handle support. Cocoa reports
 no GPU surfaces and returns the typed Vulkan capability error rather than
 `UnsupportedWidget`. No native backend advertises diagnostic placeholder or
 2D fallback rendering yet; `CAMetalLayer` and standardized
-`raw-window-handle` support remain future work. See the [CAP-026 decision
-record](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-026-gpu-surface-contract.md) and
+`raw-window-handle` support remain future work. See the CAP-026 decision
+record and
 [claim ledger](../quality/claim-evidence-ledger.md#ledger).
 
 ## `RichText` styled-text widget (MD-003, epic B-792)

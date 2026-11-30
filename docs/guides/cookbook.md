@@ -297,7 +297,7 @@ assert_eq!(bindings.writes(), before);
 `bindings.clear()` forgets every cached value when you change widgets outside
 the binding set. `rows` owns the whole list (it reloads only when the content
 changed); stable-key row updates are a separate, design-first follow-up
-(DX-009, backlog B-263), so keep list identities in your model for now.
+(DX-009), so keep list identities in your model for now.
 
 ## Dialogs
 
@@ -887,7 +887,7 @@ loop {
   `cancel()`, and let the worker post its final `Finished`.
 - Results posted after teardown are rejected deterministically, so a slow
   worker cannot write into a gone window.
-- On GTK and Cocoa the wake hook is still pending (B-199): a blocked
+- On GTK and Cocoa the wake hook is still pending: a blocked
   `wait_event` drains at the next organic event. Windows and Mock wake
   immediately. If prompt drain matters on those lanes today, poll with
   `dispatch_events` on a timer as `gui_photo_gallery` does for thumbnails.

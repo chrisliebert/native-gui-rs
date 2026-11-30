@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-30T00:05:06.227605+00:00",
+  "last_updated": "2026-11-30T17:33:06.968459+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -643,7 +643,7 @@
       "id": "gui_gpu_paint",
       "title": "GPU Paint Surface",
       "category": "demo",
-      "description": "High-performance GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.",
+      "description": "GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.",
       "widget_doc": "examples-index.md#application-and-api-demonstrations",
       "platforms": {
         "windows": {
@@ -1731,7 +1731,7 @@
       "id": "gui_widget_data_list",
       "title": "DataList",
       "category": "widget",
-      "description": "High-performance structured item list supporting large item counts and fast filtering.",
+      "description": "Structured item list for large item counts, with filtering.",
       "widget_doc": "reference/widget-reference.md#datalist",
       "platforms": {
         "windows": {
@@ -2037,7 +2037,7 @@
       "id": "gui_widget_metal_canvas",
       "title": "MetalCanvas",
       "category": "widget",
-      "description": "Embedded Apple Metal rendering target integrated seamlessly into the native macOS widget tree.",
+      "description": "Embedded Apple Metal rendering target inside the native macOS widget tree.",
       "widget_doc": "reference/widget-reference.md#metalcanvas",
       "platforms": {
         "windows": {
@@ -2513,7 +2513,7 @@
       "id": "gui_widget_vulkan_canvas",
       "title": "VulkanCanvas",
       "category": "widget",
-      "description": "Embedded Vulkan rendering target integrated seamlessly into the native widget tree.",
+      "description": "Embedded Vulkan rendering target inside the native widget tree.",
       "widget_doc": "reference/widget-reference.md#vulkancanvas",
       "platforms": {
         "windows": {

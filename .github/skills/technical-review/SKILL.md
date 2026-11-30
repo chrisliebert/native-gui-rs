@@ -121,7 +121,7 @@ Translate every finding into a concrete remediation plan:
    ```
 3. Save the review record in the-native-contract as `native-gui-docs/defense/technical-review-<YYYY-MM-DD>.md` (or `native-gui-docs/defense/technical-review-reexamination-<YYYY-MM-DD>.md` for follow-up re-examinations). Review records no longer live in this repository.
 4. Ensure the **Adversarial Engineering Review Notice** is displayed prominently at the top of the new document.
-5. Index the new review document in [`native-gui-docs/defense/README.md`](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/defense/README.md).
+5. Index the new review document in `native-gui-docs/defense/README.md`.
 
 ---
 

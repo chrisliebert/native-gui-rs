@@ -1,6 +1,6 @@
 //! Piece table piecewise text and line buffer (backlog B-610, ST-002).
 //!
-//! Normative contract: <https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-002-styledtext-document-core.md>.
+//! Normative contract: the `st-002-styledtext-document-core.md` decision record.
 //!
 //! This module implements a high-performance, memory-safe, pure-Rust Piece Table
 //! with piecewise line indexing, UTF-8 boundary validation, caret and selection tracking,

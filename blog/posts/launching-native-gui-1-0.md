@@ -3,10 +3,13 @@ title: "Launching Native GUI 1.0: Real Native Desktop Controls for Rust"
 date: 2026-10-18
 author: "Chris Liebert"
 tags: [announcement, 1.0, native desktop, architecture]
+status: draft
 summary: "One shared Rust API compiling to real Win32, GTK4, and AppKit controls — with no webview runtime and a deterministic headless Mock backend for CI."
 ---
 
-Today we are excited to launch **Native GUI 1.0.0** on [crates.io](https://crates.io/crates/native-gui) and [GitHub](https://github.com/chrisliebert/native-gui-rs).
+> **Draft.** This post is written for the 1.0.0 release, which has not been published to crates.io yet. Until it is, use Native GUI from [GitHub](https://github.com/chrisliebert/native-gui-rs) as a git dependency.
+
+Native GUI 1.0.0 is ready for release on [crates.io](https://crates.io/crates/native-gui) and [GitHub](https://github.com/chrisliebert/native-gui-rs).
 
 Native GUI gives Rust desktop applications one clean, expressive widget and event API that compiles directly to genuine host operating system controls: **Win32** on Windows, **GTK4** on Linux, and **Cocoa/AppKit** on macOS, alongside **Web** (DOM), **TUI** (terminal cells), and a headless **Mock** backend for deterministic testing.
 
@@ -203,18 +206,20 @@ Native GUI is an open-source, MIT-licensed project built in public:
 
 ## 9. Getting Started
 
-Add Native GUI to your `Cargo.toml`:
+Until 1.0.0 is on crates.io, add Native GUI as a git dependency:
 
 ```bash
-cargo add native-gui
+cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
 ```
 
 Or configure specific backend features:
 
 ```toml
 [dependencies]
-native-gui = { version = "1.0.0", features = ["full"] }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", features = ["full"] }
 ```
+
+After the crates.io release, `cargo add native-gui@1.0` (or `version = "1.0.0"`) works instead.
 
 To explore the codebase and run native demonstrations locally:
 

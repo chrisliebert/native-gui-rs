@@ -7,7 +7,7 @@ roadmap. It changes no code.
 Source: PhD defence critical review 2026-09-24 (Accessibility & HCI Reviewer, Vulnerability 4) —
 "screen readers cannot inspect un-realized rows in virtualized data grids … outline the
 planned `IAccessibleTable2` / AT-SPI Collection roadmap"
-([`native-gui-docs/defense/defense-book-critical-review-2026-09-24.md`](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/defense/defense-book-critical-review-2026-09-24.md)).
+(`native-gui-docs/defense/defense-book-critical-review-2026-09-24.md`).
 Related rows: **B-332** (Win32 UIA upgrade — landed provider root), **B-554** (Win32 UIA
 provider completion — fragment/selection/pattern work in flight, same file), **B-333**
 (empirical screen-reader audit, open), **B-206/B-207** (GTK/Cocoa accessibility bridges per
@@ -204,7 +204,7 @@ Repository (T1, read 2026-09-25): `crates/native-gui-core/src/access.rs` (CAP-00
 (`NativeDataGrid` drawing area, `grid_visible_anchor`, scroll helpers);
 `crates/native-gui-cocoa/src/lib.rs` (collection bridge, `NSTableView`/`NSOutlineView` creation);
 `docs/backlog.md` (B-332 done, B-554 in flight, B-333 open);
-[`native-gui-docs/defense/defense-book-critical-review-2026-09-24.md`](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/defense/defense-book-critical-review-2026-09-24.md) (Vulnerability 4).
+`native-gui-docs/defense/defense-book-critical-review-2026-09-24.md` (Vulnerability 4).
 
 Platform documentation (T3, consulted 2026-09-25):
 

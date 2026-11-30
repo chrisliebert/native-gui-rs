@@ -86,7 +86,7 @@ fn functional_all_widget_kinds_create_attach_show() {
 }
 ```
 
-This canary test explicitly loops over the `ALL_KINDS` array containing all 34 `WidgetKind` variants. If an engineer adds a new variant to `WidgetKind` (such as `Calendar` or `RichText`) without updating the array and implementing creation, attachment, and presentation semantics, the test suite immediately fails. The canary enforces honesty at compile time and CI time.
+This canary test explicitly loops over the `ALL_KINDS` array containing all 34 `WidgetKind` variants. If an engineer adds a new variant to `WidgetKind` (such as `Calendar` or `RichText`) without updating the array and implementing creation, attachment, and presentation semantics, the test suite immediately fails. The canary enforces this at compile time and in CI.
 
 ### L3 — Application Walkthroughs
 

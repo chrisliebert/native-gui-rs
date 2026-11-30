@@ -1,7 +1,6 @@
 # Desktop Packaging and Distribution Recipe
 
 > Quality Audit: [v1.0 Release Readiness Audit](../quality/v1-release-readiness-audit.md)  
-> Tracking Item: `B-612`
 
 Converting a native Rust application into a polished desktop product requires more than running `cargo build --release`. Desktop operating systems require native application manifests, high-resolution multi-size icons, operating-system-specific installer packages or containerized bundles, and cryptographic code signatures with timestamping to satisfy platform gatekeepers (Windows SmartScreen and macOS Gatekeeper).
 

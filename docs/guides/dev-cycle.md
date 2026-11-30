@@ -14,7 +14,7 @@ maintainer should expect from a cycle and how to steer it.
 | Phase | What happens | Owning skill | Output |
 |---|---|---|---|
 | 0. Preflight | Green baseline: `cargo test`, `cargo check --examples` with native features for this host, clippy, and core/backlog/safety/doc checkers | `screenshot-review`, `security-audit-core` | `## Development cycle (date)` section in [`backlog.md`](../backlog.md) |
-| 1. Review | Adversarial technical review of work landed since the last record | `technical-review` | Record in [`defense/`](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/defense/README.md) plus remediation rows |
+| 1. Review | Adversarial technical review of work landed since the last record | `technical-review` | Review record (kept outside this repository) plus remediation rows |
 | 2. Capture | Fresh, **serialized** screenshot run + `inspect_screenshots.py` delta scan for every lane this host can capture | `screenshot-review` | Refreshed PNGs and manifest |
 | 3. Visual triage | Cross-platform 5-lane visual sweep of changed and peer captures | `screenshot-review` | Visual-defect rows |
 | 4. Triage | Classify open rows as dispatchable or gated (needs another OS, CI, or a human) | — | Lane map and gated list |

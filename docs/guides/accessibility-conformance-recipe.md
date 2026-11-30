@@ -1,11 +1,11 @@
 # Accessibility Conformance Recipe: Building Fully Inclusive Desktop Applications in Rust
 
 > **Normative Specifications:**
-> - [CAP-001b GTK Accessible Name/Description Application and AT-SPI Evidence](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-001b-gtk-accessibility-contract.md)
-> - [CAP-001d Cocoa NSAccessibility Mapping, Role Taxonomy, and Verification Protocol](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-001d-cocoa-accessibility-contract.md)
-> - [DRAW-011 Canvas Accessibility Semantics & Retained Display Lists](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/draw-011-canvas-accessibility-semantics.md)
-> - [CAP-002b Native Focus & Tab Traversal Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-002b-native-focus-contract.md)
-> - [CAP-004b System Theme & High Contrast Listener Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-004b-native-theme-contract.md)
+> - CAP-001b GTK Accessible Name/Description Application and AT-SPI Evidence
+> - CAP-001d Cocoa NSAccessibility Mapping, Role Taxonomy, and Verification Protocol
+> - DRAW-011 Canvas Accessibility Semantics & Retained Display Lists
+> - CAP-002b Native Focus & Tab Traversal Contract
+> - CAP-004b System Theme & High Contrast Listener Contract
 >
 > **Core API Reference:**
 > - [`crate::access`](../../crates/native-gui-core/src/access.rs) — [`AccessibleRole`](../../crates/native-gui-core/src/access.rs), [`AccessibleAction`](../../crates/native-gui-core/src/access.rs), [`AccessibilitySpec`](../../crates/native-gui-core/src/access.rs), [`AccessibilityState`](../../crates/native-gui-core/src/access.rs)
@@ -13,8 +13,6 @@
 > - [`crate::theme`](../../crates/native-gui-core/src/theme.rs) — [`Theme`](../../crates/native-gui-core/src/theme.rs), [`ThemeMode`](../../crates/native-gui-core/src/theme.rs), [`ThemeCapabilities`](../../crates/native-gui-core/src/theme.rs), [`HighContrastPreset`](../../crates/native-gui-core/src/theme.rs)
 > - [`crate::ui::Ui`](../../crates/native-gui-core/src/ui.rs) — [`Ui::set_accessible_name`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_accessible_description`](../../crates/native-gui-core/src/ui.rs), [`Ui::accessibility`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_focusable`](../../crates/native-gui-core/src/ui.rs), [`Ui::focus`](../../crates/native-gui-core/src/ui.rs), [`Ui::focus_next`](../../crates/native-gui-core/src/ui.rs)
 > - [`crate::widgets::WidgetSpec`](../../crates/native-gui-core/src/widgets.rs) — [`with_accessible_name`](../../crates/native-gui-core/src/widgets.rs), [`with_accessible_description`](../../crates/native-gui-core/src/widgets.rs), [`with_focusable`](../../crates/native-gui-core/src/widgets.rs)
->
-> **Tracking Backlog Items:** `B-204` (Shared Access Model), `B-205` (GTK AT-SPI), `B-206` (Win32 UIA/MSAA), `B-207` (Cocoa NSAccessibility), `B-208` (Access Example Pair), `B-613` (Accessibility Conformance Recipe)
 
 ---
 
@@ -262,7 +260,7 @@ let outline = colors.border;  // explicit borders replace shadows
 
 Custom-drawn surfaces (`WidgetKind::Canvas`) represent the biggest accessibility risk in modern applications: raw Direct2D, Cairo, or Metal draw calls render pixels directly to a framebuffer without informing the operating system what those pixels represent.
 
-Under [DRAW-011 Canvas Accessibility Semantics](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/draw-011-canvas-accessibility-semantics.md):
+Under DRAW-011 Canvas Accessibility Semantics:
 1. **Canvas Container Semantics**:
    Every canvas widget must carry an accessible name and role describing the overall surface.
    ```rust

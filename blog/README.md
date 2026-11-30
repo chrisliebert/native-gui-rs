@@ -10,7 +10,7 @@ the [Screenshot Gallery](../docs/screenshot-gallery.md), and the
 
 | Date | Title | Tags |
 |---|---|---|
-| 2026-10-18 | [Launching Native GUI 1.0: Real Native Desktop Controls for Rust](posts/launching-native-gui-1-0.md) | announcement, 1.0, native desktop |
+| draft | [Launching Native GUI 1.0: Real Native Desktop Controls for Rust](posts/launching-native-gui-1-0.md) (not published yet; written for the crates.io release) | announcement, 1.0, native desktop |
 | 2026-09-17 | [Introducing Native GUI](posts/introducing-native-gui.md) | announcement, architecture |
 | 2026-09-17 | [The Backend Trait Seam: How One Trait Powers Native Platforms](posts/the-backend-trait-seam.md) | architecture, deep-dive |
 | 2026-09-17 | [Mock-First Testing: A Headless Oracle for Native GUIs](posts/mock-first-testing.md) | testing, deep-dive |

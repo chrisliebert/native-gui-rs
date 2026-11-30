@@ -42,7 +42,7 @@ In Native GUI, your entire application lives in a **single, unified Rust process
 | Background thread / channel | `ui.task_proxy().start_task()` + `UiProxy::post` | Bounded, lossless command channel with automatic UI thread waking. |
 | Web Component / JSX | Builder functions & `Node` / `ui!` | Declarative widget tree generation (`Container::vertical()`, `Label::new()`). |
 | CSS Flexbox (`flex-direction: row`) | `ContainerDirection::Horizontal` | Native container flow orientation. |
-| CSS Flexbox (`flex-wrap: wrap`) | `ContainerWrap::Wrap` / `flow_container()` | Auto-wrapping flow container for tags, chips, and responsive grids (`B-1481`). |
+| CSS Flexbox (`flex-wrap: wrap`) | `ContainerWrap::Wrap` / `flow_container()` | Auto-wrapping flow container for tags, chips, and responsive grids. |
 | CSS Grid Layout | `Container::grid()` / `Grid::new()` | CSS Grid aligned layout engine with fractional tracks and auto-flow. |
 | `useState()` / Svelte store | `Signal<T>` / `Bindings` | Fine-grained reactive state and two-way property binding. |
 | `appWindow.listen('event')` | `App::update(ui, event)` | Centralized, typed event dispatch (`UiEvent::Clicked`, `UiEvent::Task`). |

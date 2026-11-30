@@ -1,8 +1,7 @@
 # Window Geometry Persistence Recipe
 
-> Normative specification: [CAP-025 Window State Persistence Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-025-window-state-persistence-contract.md)  
+> Normative specification: CAP-025 Window State Persistence Contract  
 > API Reference: [`crate::window_state`](../../crates/native-gui-core/src/window_state.rs)  
-> Tracking Item: `B-603`
 
 A polished desktop application remembers where the user put it. When launched, it should return to its previous position, size, and maximized state. Crucially, it must handle external display topology shifts gracefully: if the user disconnects an external monitor while the application is closed, the window must **never open off-screen in an unreachable void**.
 
