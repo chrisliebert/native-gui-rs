@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
 
-**Write once. Ship native. Test anywhere.** A cross-platform Rust desktop GUI toolkit built on genuine OS controls (`Win32`, `macOS Cocoa / AppKit`, and `Linux GTK4`) — zero webviews, plus `Web`, `TUI`, and a headless `Mock` backend for deterministic CI testing.
+**Write once. Ship native. Test anywhere.** A cross-platform Rust desktop GUI toolkit built on genuine OS controls (`Win32`, `macOS Cocoa / AppKit`, and `Linux GTK4`) — plus `Web`, `TUI`, and a headless `Mock` backend for deterministic CI testing.
 
 <p align="center">
   <a href="docs/screenshots/comparisons/showcase_hero.png">
@@ -31,7 +31,7 @@
 </tr>
 </table>
 
-<sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite for bare-window startup; x64 for the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead.</sub>
+<sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite for bare-window startup; x64 for the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead. Benchmark figures measured on: Windows 11 Pro x64 — Intel Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · NVIDIA GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · build 26300.9974 · Rust 1.97.1; Windows 11 Home ARM64 — Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · Micron NVMe · build 26300.9974 · Rust 1.97.1 · run 2026-11-19. Release builds, 31 launches per framework after 3 warm-ups.</sub>
 
 ## Same code, three native systems
 
@@ -65,8 +65,6 @@ If you are building a desktop app in Rust, you should not have to choose between
 - 🚀 **Compact binary & lean footprint:** Single-window apps compile to **~0.9 MB** stripped release binary (tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small), fitting comfortably in lightweight systems utilities or background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
 - 📜 **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
-
-<sub>Benchmark figures measured on: Windows 11 Pro x64 — Intel Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · NVIDIA GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · build 26300.9974 · Rust 1.97.1; Windows 11 Home ARM64 — Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · Micron NVMe · build 26300.9974 · Rust 1.97.1 · run 2026-11-19. Release builds, 31 launches per framework after 3 warm-ups.</sub>
 
 ---
 
