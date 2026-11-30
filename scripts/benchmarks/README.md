@@ -89,6 +89,12 @@ so the Windows `startup-samples.svg` and combined README charts are not
 overwritten. GPUI needs a working `xcrun metal` (Xcode Metal Toolchain). The
 data-grid harness (`run_grid_comparison.ps1`) is Windows-only.
 
+A minimal Swift `NSWindow` floor app (`macos_floor.swift`) times the Cocoa +
+WindowServer launch cost with the same helper. On this host a bundled
+`Floor.app` shows in 128.4 ms (median of 31 after 3 warm-ups), just under
+native-gui's 137.9 ms. See the Cocoa launch floor section in
+`docs/benchmarks/comparison-macos.md`.
+
 ### Charts
 
 `generate_comparison_charts.py` redraws the four comparison charts in

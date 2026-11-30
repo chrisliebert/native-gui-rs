@@ -85,6 +85,65 @@ Caveats:
   sampling as the rows above); its process tree adds the Chromium children and
   is the real runtime floor for judging the webview tax.
 
+
+## Cocoa launch floor
+
+The 137.9–277.7 ms band is not a 130 ms `CGWindowList` poll lag, and it is
+not a first-launch Gatekeeper tax left in the published medians. A 50-line
+Swift AppKit program (`scripts/benchmarks/macos_floor.swift`) that shows a
+titled `NSWindow` and enters the run loop was timed with the same
+`macos_time_launch` helper, same 31-after-3 protocol, on this host
+(2026-11-30, 12:38–12:44 AM PT).
+
+| Floor app | Time-to-window (median) | P10 / P90 | Notes |
+|---|---|---|---|
+| `Floor.app` (ad-hoc signed bundle; inner exe launched like the cargo rows) | 128.4 ms | 121.0 / 130.6 ms (n=31; min 119.4, max 136.6) | Stable band, slightly under native-gui's 137.9 ms |
+| Raw unbundled `floor` executable (linker-signed ad-hoc Mach-O) | ~196–216 ms typical | see notes | `NSApp.run()` first draw lands ~70 ms after `orderFront`. A mid-suite cluster of 11 launches dropped to 129–141 ms but did not reproduce in eight follow-up official-helper launches (175–216 ms) or diagnostic launches (185–188 ms). The cargo rows do not sit in this slower raw-exe band. |
+
+Internal `mach_absolute_time` milestones, converted with `mach_timebase_info`
+and subtracted from the parent's spawn timestamp (warm launches;
+`spctl --status` reported assessments enabled; SIP enabled):
+
+Warm `Floor.app` (typical of three diagnostic launches after the 31-run
+suite): spawn → `main` ~3 ms; `NSApplication.shared` +
+`setActivationPolicy(.regular)` ~63–66 ms; `finishLaunching` ~75–77 ms;
+`NSWindow.init` ~96–100 ms; `makeKeyAndOrderFront` ~97–100 ms;
+`activate(ignoringOtherApps:)` 1–2 ms after `orderFront`;
+`displayIfNeeded` returns ~106–109 ms; first `draw` in the run loop
+~123–127 ms; `CGWindowList` exact titled on-screen layer-0 window
+~131–139 ms (about 8 ms after first draw).
+
+Warm `native-gui` `gui_widget_window` (temporary milestone log, later
+reverted and not in the tree; five launches, first discarded as cold):
+spawn → `example_main` ~4.8–4.9 ms; `NSApplication.shared` ~74–86 ms
+(about 70–81 ms inside that call); `setActivationPolicy` +0.6–0.7 ms;
+`finishLaunching` ~85–98 ms (+10–12 ms); backend construction +0.1 ms;
+widget-example setup from `finishLaunching` to `show` ~29–31 ms;
+`makeKeyAndOrderFront` +1.0–1.2 ms; `activateIgnoringOtherApps` +1.6–1.8 ms;
+`CGWindowList` exact window ~143–160 ms on those launches (about 25–31 ms
+after `show`). That ~30 ms between `finishLaunching` and `show` is the
+example building its widget tree; Cocoa startup code was not changed.
+
+Cold first launch of a newly copied inode of the same ad-hoc
+linker-signed binary reached `main` in 70–123 ms; a second launch of that
+copy reached `main` in ~3.4 ms. The protocol already discards three
+warm-ups, so that first-launch / dyld / assessment cost is not in the
+published medians.
+
+Window match is unchanged: on-screen, layer 0, alpha > 0, width and
+height ≥ 2, non-empty title; exact title preferred. The helper polls
+`CGWindowListCopyWindowInfo` in a tight loop (no sleep). An occasional
+1470×33 off-screen empty-title layer-0 window is correctly ignored.
+After a warm launch the real window appears in the list ~8–10 ms after
+first draw (`Floor.app`) or ~25–31 ms after `orderFront` (`native-gui`).
+That is WindowServer commit latency, not a 130 ms measurement floor.
+
+The published native-gui 137.9 ms is therefore the Cocoa / AppKit +
+WindowServer floor measured by `Floor.app` (128.4 ms) plus the
+widget-example setup above. It is not a unique native-gui tax of 130 ms,
+and it is not comparable with the Windows 12–18 ms path. The harness was
+not changed and the framework suite was not rerun.
+
 ## How to reproduce
 
 ```sh
