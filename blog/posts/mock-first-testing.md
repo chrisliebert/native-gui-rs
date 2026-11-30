@@ -134,7 +134,7 @@ To ensure multi-threaded testing behaves realistically, `MockBackend` includes a
 
 ## What Mock Proves — and What It Doesn't
 
-A credible testing methodology requires an honest assessment of its boundaries. `MockBackend` is an architectural lever, not magic.
+A credible testing methodology requires a clear assessment of its boundaries. `MockBackend` is an architectural lever, not magic.
 
 **What Mock proves:**
 * **Widget tree integrity:** Parent-child associations, widget counts, attachment cycles, and disposal cascades.

@@ -64,7 +64,7 @@ Release exe size of the grid apps: native-gui 1.17 MiB, Tauri 8.22 MiB, iced 10.
 
 ## Windows ARM64
 
-<sub>ARM64 (YogaCL): Snapdragon X Elite X1E78100 · 32 GB LPDDR5-8448 · DisplayLink USB Device, DisplayLink USB Device, Adreno X1-85 GPU · Micron MTFDKCD1T0TGE-1BK1AABLA NVMe · Windows 11 Home 26H2 build 26300.9974 · 100% scale, text size 175% · Rust 1.97.1 · commit f90391d4 · run 2026-11-30 · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses per session; display 59 Hz. Release builds. Data: [grid-comparison-arm64.json](grid-comparison-arm64.json).</sub>
+<sub>ARM64 (YogaCL): Snapdragon X Elite X1E78100 · 32 GB LPDDR5-8448 · Adreno X1-85 GPU · Micron MTFDKCD1T0TGE-1BK1AABLA NVMe · Windows 11 Home 26H2 build 26300.9974 · 100% scale, text size 175% · Rust 1.97.1 · commit f90391d4 · run 2026-11-30 · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses per session; display 59 Hz. Release builds. Data: [grid-comparison-arm64.json](grid-comparison-arm64.json).</sub>
 
 ### 500 rows
 

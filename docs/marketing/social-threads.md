@@ -18,7 +18,7 @@ Try the Example Browser today.
 
 **Post 2:**
 Why it matters:
-- ~16 MB RSS vs 150+ MB for Tauri
+- 11.8 MiB working set for a bare window on Windows x64, vs 330 MiB for Tauri 2 with its WebView2 processes
 - Full E2E tests run in cargo test in <100 ms
 - Authentic platform behavior (no "web page in a costume")
 - ADOPTERS.md now lists real usage (Paint, CSV editor, Builder)
@@ -30,7 +30,7 @@ Building production desktop apps in Rust?
 
 Native GUI Assurance offers scoped engineering help, release guidance, and sponsored development from the maintainer.
 
-DM or email https://github.com/chrisliebert/native-gui-rs/issues to discuss your project.
+Open an issue at https://github.com/chrisliebert/native-gui-rs/issues to discuss your project.
 
 Stars, contributions, and sponsors all accelerate native Rust desktop maturity.
 

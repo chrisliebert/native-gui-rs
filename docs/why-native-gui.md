@@ -13,7 +13,7 @@ Most solutions force a choice:
 ### Key advantages
 - **Authentic native behavior** out of the box (MSAA/UI Automation, AT-SPI, NSAccessibility, system fonts, scrollbars, keyboard navigation).
 - **Deterministic headless testing** — full E2E flows, layout regression, dialog interactions, canvas commands, and state machines run in `cargo test`.
-- **Tiny footprint** (~16 MB RSS vs 150+ MB for webview).
+- **Tiny footprint**: a bare window uses 11.8 MiB of working set on Windows x64, against 330 MiB for a bare Tauri 2 window once its WebView2 processes are counted ([benchmarks](../BENCHMARKS.md)).
 - **No new language** — pure Rust, no HTML/JS or DSL required for most apps.
 - **Commercial-friendly MIT** with optional paid Assurance support.
 
@@ -24,6 +24,6 @@ Most solutions force a choice:
 
 See the [Screenshot Gallery](screenshot-gallery.md), [ADOPTERS.md](../ADOPTERS.md), and [testing matrix](quality/testing-matrix.md).
 
-**Ready to build?** Start with the [tutorial](guides/tutorial.md) or run `cargo run --example gui_example_browser`.
+**Ready to build?** Start with the [tutorial](guides/tutorial.md) or run `cargo run --features <backend-feature> --example gui_example_browser` (`windows-backend`, `cocoa-backend`, or `gtk-backend`).
 
 native-gui is the native contract Rust desktop developers have been waiting for.

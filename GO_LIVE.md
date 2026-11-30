@@ -16,14 +16,14 @@ This document tracks final steps before making the `github.com/chrisliebert/nati
 - [x] Added `scratch/`, `memories/`, `.copilot-tracking/` to `.gitignore`
 - [ ] Remove remaining binary screenshot diffs under `scratch/gallery_diff/` (optional; already gitignored)
 - [ ] Review README for clarity and first-impression quality
-- [ ] Ensure all screenshot links resolve
+- [x] Ensure all screenshot links resolve (checked 2026-11-30: every image and relative link in the README and docs resolves)
 - [ ] Confirm LICENSE is accurate and excludes the commercial book
 - [ ] Verify CONTRIBUTING.md and issue/PR templates are ready
 
 ## After Public
 - [ ] Post launch announcement (r/rust, Hacker News, Discord, Twitter/X)
 - [ ] Monitor first issues and PRs
-- [ ] Consider adding a `CODE_OF_CONDUCT.md`
+- [x] Add a `CODE_OF_CONDUCT.md` (in the repo root)
 - [ ] Track stars/forks as social proof for the upcoming book
 
 ---

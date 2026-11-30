@@ -6,6 +6,8 @@ tags: [announcement, architecture]
 summary: "A Rust library that compiles a shared widget model to genuine Win32, GTK4, and Cocoa controls — and proves it works with a headless test oracle."
 ---
 
+> **Note (2026-11-30):** the benchmark figures in this post come from the September 2026 harness and are kept as they were published. Current numbers are in [BENCHMARKS.md](../../BENCHMARKS.md): a bare window shows its real controls 12.5 ms after launch on Windows x64 (14.1 ms on ARM64) with an 11.78 MiB working set and a 1.19 MiB exe.
+
 ## The Problem
 
 In 2026, building a desktop graphical user interface in Rust presents an uncomfortable architectural dilemma. Rust itself has matured into an established systems programming language for operating systems, compilers, distributed databases, and high-throughput networking services, offering memory safety without garbage collection and explicit control over runtime overhead. Yet when developers attempt to attach a desktop interface to Rust business logic, the ecosystem channels them toward two architectural extremes, both of which require compromises that undermine the reasons for choosing Rust in the first place.
@@ -84,7 +86,7 @@ fn main() -> GuiResult<()> {
 
 In this architecture, `App::build` defines the layout hierarchy once, returning the root window identifier to the runner. `app::run` automatically selects the active platform backend at compile time, manages native event loop registration, dispatches system signals, and invokes `App::update` whenever relevant user interactions occur. When compiled without a platform backend flag, `app::run` safely defaults to the headless test backend, allowing the same entry point to verify widget assembly in automated test pipelines without opening a window.
 
-## The Honesty Commitment
+## No Silent Gaps
 
 What distinguishes `native-gui` from previous cross-platform native initiatives is not the scope of its ambition, but the rigor of its boundaries. Historically, libraries attempting to wrap native controls have suffered from vague semantic compromises: features that work on Windows quietly fail on Linux, or methods silently execute as empty no-ops when an operating system lacks a direct API counterpart. In `native-gui`, silent omission is treated as a compiler-grade defect. When an application requests an operation that the underlying backend does not implement or cannot faithfully represent, the library returns an explicit, typed error: `GuiError::UnsupportedCapability(String)`. Application code can inspect the capability name programmatically and degrade cleanly, ensuring that platform divergences are handled intentionally rather than discovered as silent UI bugs in production. A claim without a boundary is marketing.
 
@@ -114,7 +116,7 @@ Native GUI delivers a comprehensive foundation for native desktop application de
 - **Automated visual regression testing:** `scripts/visual_regression.py` running 64-bit pHash-DCT and dimension gates in CI against committed baselines.
 - **Strict safety posture:** Zero `unsafe` blocks in core library code, isolated FFI boundaries in backend crates, and typed `GuiResult<T>` error propagation.
 
-## Honest Boundaries & Roadmap
+## Known Boundaries & Roadmap
 
 Maintaining technical credibility requires being explicit about current limitations and active roadmap items:
 

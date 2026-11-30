@@ -3,7 +3,7 @@ title: "The Backend Trait Seam: How One Trait Powers Native Platforms"
 date: 2026-09-17
 author: "Chris Liebert"
 tags: [architecture, deep-dive]
-summary: "A 160-item trait, platform implementations, and the design decisions that keep them honest."
+summary: "A 160-item trait, platform implementations, and the design decisions that keep them truthful."
 ---
 
 In cross-platform GUI architecture, the hardest problem is rarely rendering pixels or dispatching events. The hardest problem is deciding where the platform stops and the application begins. Draw the line too low, and application code is littered with platform-specific conditional compilation, leaky handle types, and subtle lifecycle mismatches. Draw the line too high, and the abstractions become heavy, emulated facsimiles that look foreign on every desktop and perform poorly.
@@ -80,7 +80,7 @@ In `native-gui`, default implementations are subject to a strict architectural p
 | Archetype | Semantics | When Used | Representative Examples |
 |---|---|---|---|
 | **Delegate / Benign No-op** | Inherits a working, shared fallback behavior that cannot compromise correctness. | When an algebraic decomposition exists, or `Ui` mirrors the state. | `reparent` defaults to `add_child`; clipboard defaults to `Ui` memory mirror; `wake_handle` defaults to `None`. |
-| **Capability Query** | Answers an honest question with an honest negative response. | When the method queries optional platform features. | `theme_capabilities()` returns `none()`; `display_capabilities()` returns `none()`; `system_theme_mode()` returns `None`. |
+| **Capability Query** | Answers a direct question with an explicit negative response. | When the method queries optional platform features. | `theme_capabilities()` returns `none()`; `display_capabilities()` returns `none()`; `system_theme_mode()` returns `None`. |
 | **Refusing Setter** | Fails fast with a typed error (`UnsupportedCapability` or `UnsupportedWidget`). | When the requested action is visible to the user and cannot be honored. | `set_focus`, `set_theme`, `set_accessible_name`, `set_image_fit`, `set_close_guard`. |
 
 The governing rule is simple: **Never a silent success.** If a method requests a state change that the platform cannot satisfy, returning `Ok(())` is a falsehood. It must return `Err(GuiError::UnsupportedCapability("<feature>".into()))`.
@@ -107,7 +107,7 @@ pub trait Backend: TextMeasure {
         None
     }
 
-    // 3. Capability Query: Answers an honest "no"
+    // 3. Capability Query: Answers an explicit "no"
     fn theme_capabilities(&self) -> ThemeCapabilities {
         ThemeCapabilities::none()
     }
@@ -255,6 +255,6 @@ If an invalid pointer or memory corruption occurs due to a Win32 subclassing bug
 
 ## Conclusion
 
-The `Backend` trait is not just an interface; it is an architectural contract. By keeping the vocabulary strictly platform-agnostic, enforcing honest error responses over silent default successes, centralizing kind guards in an exhaustive 59 × 34 applicability matrix, and quarantining all unsafe FFI below the seam, `native-gui` achieves something rare in cross-platform GUI toolkits:
+The `Backend` trait is not just an interface; it is an architectural contract. By keeping the vocabulary strictly platform-agnostic, enforcing explicit error responses over silent default successes, centralizing kind guards in an exhaustive 59 × 34 applicability matrix, and quarantining all unsafe FFI below the seam, `native-gui` achieves something rare in cross-platform GUI toolkits:
 
 A system that gives you real native controls on Win32, GTK4, and Cocoa, while keeping your application logic 100% safe, testable in headless CI via `MockBackend`, and free from platform-specific compromise.

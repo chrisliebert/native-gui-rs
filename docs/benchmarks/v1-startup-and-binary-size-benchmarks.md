@@ -14,8 +14,9 @@
 > the 2026-09-25 Windows 11 ARM64 run of the old harness. The fixed harness has
 > since been run on Windows 11 ARM64 ([comparison-arm64.md](comparison-arm64.md):
 > native-gui 1.03 MiB exe, 14.1 ms median to first window, 16.16 MiB working set)
-> and on Windows 11 x64 ([comparison.md](comparison.md)). Use those for current
-> numbers; the charts in section 2 already show the ARM64 run.
+> and on Windows 11 x64 ([comparison.md](comparison.md): 1.19 MiB exe, 12.5 ms,
+> 11.78 MiB). Use those for current numbers; the charts in section 2 already show
+> the ARM64 run, and [BENCHMARKS.md](../../BENCHMARKS.md) has the summary.
 
 ---
 

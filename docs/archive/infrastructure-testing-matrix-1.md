@@ -334,5 +334,5 @@ path = "junit.xml"
 - [docs/quality/test-plan.md](../docs/quality/test-plan.md)
 - [docs/platforms/macos.md](../docs/platforms/macos.md) (Test Plan section)
 - [README.md CI coverage](../README.md)
-- [cargo-nextest JUnit documentation](https://nexte.st/docs/configuration/junit/)
+- [cargo-nextest JUnit documentation](https://nexte.st/docs/machine-readable/junit/)
 - [dorny/test-reporter](https://github.com/dorny/test-reporter)

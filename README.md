@@ -26,7 +26,7 @@
 </td>
 <td width="50%" valign="top">
 <a href="BENCHMARKS.md"><img src="docs/visualizations/grid-render-time.svg" alt="Time until a populated 500 or 5,000-row data grid is on screen on Windows 11 x64: native-gui 88.2 and 88.7 ms, the others 194.9 to 675.2 ms" width="100%"></a>
-<br>Load a 5,000-row data grid on x64 and <code>native-gui</code> has it on screen in <b>88.7 ms</b> using <b>16.1 MiB</b>. The next fastest, Slint, needs 205.4 ms, and the next leanest, GPUI, uses 61.5 MiB. On ARM64 it takes 78.4 ms and 20.7 MiB. The release exe is 1.19 MiB on x64 (1.03 MiB on ARM64).
+<br>Load a 5,000-row data grid on x64 and <code>native-gui</code> has it on screen in <b>88.7 ms</b> using <b>16.1 MiB</b>. The next fastest, Slint, needs 205.4 ms, and the next leanest, GPUI, uses 61.5 MiB. On ARM64 it takes 78.4 ms and 20.7 MiB, and scrolls at 60 fps with no dropped frames. The release exe is 1.19 MiB on x64 (1.03 MiB on ARM64).
 </td>
 </tr>
 </table>
@@ -62,7 +62,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 - 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
 - 🔍 **Sharp on high-DPI screens:** Windows, layout, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
-- 🚀 **Compact binary & lean footprint:** Single-window apps compile to **~0.9 MB** stripped release binary (tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small), fitting comfortably in lightweight systems utilities or background tools.
+- 🚀 **Compact binary & lean footprint:** The bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64), and about **0.9 MB** with the size-optimized `release-small` profile (Linux GTK4, tools/size-probe 2026-10-03 baseline). That is small enough for lightweight system utilities and background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
 - 📜 **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
@@ -598,9 +598,9 @@ Sources for the GPUI and Slint cells:
 
 ### Lean & Embeddable
 
-Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
+Embedding a GUI into a systems tool, CLI utility, or background daemon should not require shipping a browser engine. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
-- **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2 MB` budget that `scripts/measure_binary_size.sh` checks.
+- **Compact binary footprint:** The bare-window exe is **1.19 MiB** with the default release profile on Windows x64, and single-window binaries come to about **0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2 MB` budget that `scripts/measure_binary_size.sh` checks.
 - **Low runtime overhead:** Measured at **11.8 MiB working set** and **12.5 ms** median from launch to first window on x64 (**16.2 MiB** and **14.1 ms** on ARM64; [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md)), and **16.1 MiB** with a 5,000-row grid on screen on x64 ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 

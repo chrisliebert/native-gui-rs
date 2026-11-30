@@ -114,6 +114,14 @@ def row(rows: list[dict], name: str) -> dict | None:
     return next((r for r in rows if r.get("name") == name), None)
 
 
+def gpu_name(host: dict) -> str:
+    """The host's GPU list without USB display adapters (DisplayLink), which
+    Windows lists as display devices but which do no rendering."""
+    gpus = [g.strip() for g in (host.get("gpu") or "").split(",")]
+    kept = [g for g in gpus if g and "DisplayLink" not in g]
+    return ", ".join(kept or [g for g in gpus if g])
+
+
 def fine_print_lines(host: dict, runs: int | None, warmup: int | None) -> list[str]:
     """Readable host spec, split over two lines: hardware, then software."""
     cpu = host["cpu"].replace("(R)", "").replace("(TM)", "").replace("12th Gen ", "").replace(" - ", " ")
@@ -124,7 +132,7 @@ def fine_print_lines(host: dict, runs: int | None, warmup: int | None) -> list[s
         ram += f" {host['ram_type']}-{host['ram_mts']}"
     hw.append(ram)
     if host.get("gpu"):
-        hw.append(host["gpu"].replace("NVIDIA ", "").replace("(R)", "").replace("(TM)", ""))
+        hw.append(gpu_name(host).replace("NVIDIA ", "").replace("(R)", "").replace("(TM)", ""))
     disk = host.get("os_disk")
     if disk:
         kind = "NVMe" if disk.get("bus") == "NVMe" else (disk.get("media") or disk.get("bus"))
@@ -145,7 +153,9 @@ def fine_print_lines(host: dict, runs: int | None, warmup: int | None) -> list[s
     else:
         sw = [f"{os_name} {host['os_display_version']}, build {host['os_build']}"]
     if host.get("power_plan") and not host.get("kernel"):
-        power = f"{host['power_plan']} power plan"
+        plan = host["power_plan"]
+        # macOS reports "Low Power Mode off/on", which is not a power plan name.
+        power = plan if "Low Power Mode" in plan else f"{plan} power plan"
         if host.get("power_mode"):
             power += f", {host['power_mode']} mode"
         if host.get("power_source") == "AC":
@@ -484,7 +494,7 @@ def short_host(host: dict) -> str:
         ram += f" {host['ram_type']}-{host['ram_mts']}"
     parts.append(ram)
     if host.get("gpu"):
-        parts.append(host["gpu"].replace("NVIDIA ", "").replace("(R)", "").replace("(TM)", "").replace("Qualcomm ", ""))
+        parts.append(gpu_name(host).replace("NVIDIA ", "").replace("(R)", "").replace("(TM)", "").replace("Qualcomm ", ""))
     disk = host.get("os_disk")
     if disk:
         parts.append(disk["model"].removeprefix("NVMe ") + (" NVMe" if disk.get("bus") == "NVMe" else ""))

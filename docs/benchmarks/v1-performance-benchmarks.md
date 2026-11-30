@@ -9,11 +9,13 @@
 
 ---
 
-> **Newer measurements (2026-11-19):** the process-footprint and cross-framework
+> **Newer measurements (2026-11-30):** the process-footprint and cross-framework
 > figures in this audit (0.66–0.67 MiB, 16.3 MiB working set, 443.5 ms) are the
-> 2026-09 Windows 11 ARM64 runs of the old harness. Current numbers from the fixed
-> harness are in [comparison-arm64.md](comparison-arm64.md) (Windows 11 ARM64) and
-> [comparison.md](comparison.md) (Windows 11 x64).
+> 2026-09 Windows 11 ARM64 runs of the old harness. The fixed harness now measures
+> a bare `native-gui` window at 12.5 ms to first window, 11.78 MiB working set and a
+> 1.19 MiB exe on Windows 11 x64 ([comparison.md](comparison.md)), and 14.1 ms,
+> 16.16 MiB and 1.03 MiB on Windows 11 ARM64 ([comparison-arm64.md](comparison-arm64.md)).
+> Use those for current numbers; [BENCHMARKS.md](../../BENCHMARKS.md) has the summary.
 
 ## 1. Executive Summary & Performance Verdict
 

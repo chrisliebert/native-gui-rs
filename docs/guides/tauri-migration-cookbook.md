@@ -27,9 +27,9 @@ In Native GUI, your entire application lives in a **single, unified Rust process
 ```
 
 ### Key Gains
-- **Memory Footprint (RSS):** Drops from ~120–180 MiB (browser rendering engine) to **~12–25 MiB** (native OS widgets).
-- **Startup Latency:** Launches in **< 30 ms** cold start compared to ~350–800 ms webview bootstrap.
-- **Headless CI Testing:** Test entire end-to-end user workflows in **0 ms** with `MockBackend`—no WebDriver, Chromium, or display server required.
+- **Memory Footprint:** A bare Tauri 2 window uses **330 MiB** on Windows 11 x64 once its WebView2 processes are counted (342 MiB on ARM64). A bare `native-gui` window uses **11.8 MiB** (16.2 MiB on ARM64). See the [x64](../benchmarks/comparison.md) and [ARM64](../benchmarks/comparison-arm64.md) comparisons.
+- **Startup Latency:** A `native-gui` window shows its real controls **12.5 ms** after launch on x64 (14.1 ms on ARM64). Tauri's window appears at 18.2 ms but stays blank until its page loads at **204.7 ms** (253.5 ms on ARM64).
+- **Headless CI Testing:** Test entire end-to-end user workflows in milliseconds with `MockBackend`—no WebDriver, Chromium, or display server required.
 - **Dependency Elimination:** No runtime dependency on Microsoft Edge WebView2 (Windows) or WebKit2GTK (Linux).
 
 ---

@@ -85,7 +85,7 @@ between-wave gates, wave cap, and stall limit remain effective.
   - Between checks, the coordinator does lane-safe work: drafting the next
     wave's briefs, gating rows that are already done, and reviewing finished
     diffs.
-- **Claims stay honest.** Gated rows are listed with the host or CI lane that
+- **Claims stay accurate.** Gated rows are listed with the host or CI lane that
   can close them. Capability status in docs and the book never runs ahead of the
   [claim-evidence ledger](../quality/claim-evidence-ledger.md).
 

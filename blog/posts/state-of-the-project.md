@@ -3,7 +3,7 @@ title: "State of the Project: What Ships, What Doesn't, What's Next"
 date: 2026-09-17
 author: "Chris Liebert"
 tags: [progress, roadmap]
-summary: "An honest accounting of where Native GUI stands — measured in tests, benchmarks, and gaps."
+summary: "A plain accounting of where Native GUI stands — measured in tests, benchmarks, and gaps."
 ---
 
 Most cross-platform GUI libraries begin with an audacious promise: *"write once, run anywhere."* They claim a single abstraction will render identical, native, fast interfaces across desktop platforms without compromise.
@@ -17,6 +17,8 @@ Today marks a major milestone for `native-gui`. We are publishing an unvarnished
 ---
 
 ## By the Numbers
+
+> **Note (2026-11-30):** the benchmark figures in this post come from the September 2026 harness and are kept as they were published. Current numbers are in [BENCHMARKS.md](../../BENCHMARKS.md): a bare window shows its real controls 12.5 ms after launch on Windows x64 (14.1 ms on ARM64) with an 11.78 MiB working set and a 1.19 MiB exe.
 
 Every claim in this report is anchored in checked-in code, automated tests, and reproducible benchmarks:
 
@@ -105,9 +107,9 @@ Through extensive codebase expansion, our safety boundary has held firm:
 
 ---
 
-## What Doesn't Work Yet: Honest Boundaries
+## What Doesn't Work Yet: Known Boundaries
 
-An honest accounting requires stating where the library has deliberate boundaries and active roadmap work:
+A useful accounting has to state where the library has deliberate boundaries and active roadmap work:
 
 ### 1. Assistive Technology Daemon CI Verification (B-332, B-333, B-721)
 Compile-time accessibility mapping is complete: all 34 `WidgetKind` variants map to an `AccessibleRole` in `crates/native-gui-core/src/access.rs`, bridged to Win32 COM `IAccessible` / UI Automation, GTK AT-SPI2, and macOS NSAccessibility. However, **automated end-to-end testing with active third-party screen reader daemons (NVDA on Windows, Orca on Linux, VoiceOver on macOS) inside headless CI runners remains in active development.** Real assistive technology verification remains tracked under B-332, B-333, and B-721.

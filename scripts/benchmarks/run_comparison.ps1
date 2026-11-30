@@ -606,10 +606,10 @@ if ($finePrint) { $host_info = $finePrint }
 $date = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC'
 
 $doc = @'
-# Framework Comparison (BIZ-003)
+# Framework Comparison
 
 Measured comparison evidence for `native-gui` against framework
-comparators (backlog **B-194**). Every number was produced by
+comparators. Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
 
@@ -658,7 +658,7 @@ Interpreting the columns:
   graphs are identical (empty windows), so this is the framework floor, not an
   application budget.
 
-## Webview comparator cells (B-357)
+## Webview comparator cells
 
 Electron and the package-level Tauri cell use the same protocol pieces
 (time-to-window = median of __RUNS__ launches after __WARMUP__ warm-ups; working set sampled 3 s
@@ -709,9 +709,9 @@ matching the per-lane evidence rules in `docs/benchmarks/benchmark-results.md`.
 ## What this does *not* claim
 
 - No cross-framework **latency** comparison: event-dispatch and layout numbers
-  are only meaningful inside each framework's own event model. The Native GUI side lives in `docs/benchmarks/benchmark-results.md` (B-326).
-- Electron runtime + minimal app are measured in the section above (B-357,
-  landed 2026-09-25). Electron packaging beyond npm (electron-builder/forge
+  are only meaningful inside each framework's own event model. The Native GUI side lives in `docs/benchmarks/benchmark-results.md`.
+- Electron runtime + minimal app are measured in the section above (added
+  2026-09-25). Electron packaging beyond npm (electron-builder/forge
   installers, install-time memory) and the Tauri MSI (WiX) bundle stay
   unmeasured; the Tauri package cell covers the NSIS installer.
 - One host, one run: these are engineering numbers for this machine, not a

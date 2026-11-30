@@ -18,7 +18,7 @@ the [Screenshot Gallery](../docs/screenshot-gallery.md), and the
 
 ## About This Blog
 
-These posts are plain Markdown files in `blog/posts/`. They follow the same honesty conventions as the rest of the project: no claim without evidence, no capability without a test level, and no promise without a boundary.
+These posts are plain Markdown files in `blog/posts/`. They follow the same evidence conventions as the rest of the project: no claim without evidence, no capability without a test level, and no promise without a boundary.
 
 The blog is for announcements, release updates, and focused deep-dives.
 

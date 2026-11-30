@@ -32,3 +32,7 @@ MCP is a service provider here, never a `Backend` implementation. The
 protocol is JSON strings (`args` and response), which keeps the Rust side free
 of transport/auth dependencies and lets the host page choose local, BFF, or MCP
 without recompiling the app.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
