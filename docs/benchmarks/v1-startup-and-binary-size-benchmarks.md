@@ -10,10 +10,10 @@
 > Architectural Whitepaper: [The Webview Tax Audit](../audits/the-webview-tax.md)  
 > Target Budgets: [PRD §8.3 Scalability & Performance](../prds/prd-core.md#83-scalability--performance)
 
-> **Newer measurements (2026-11-29 ARM64, 2026-11-19 x64):** the tables and verdicts in this audit are
+> **Newer measurements (2026-11-30, ARM64 and x64):** the tables and verdicts in this audit are
 > the 2026-09-25 Windows 11 ARM64 run of the old harness. The fixed harness has
 > since been run on Windows 11 ARM64 ([comparison-arm64.md](comparison-arm64.md):
-> native-gui 1.02 MiB exe, 17.8 ms median to first window, 18.04 MiB working set)
+> native-gui 1.03 MiB exe, 14.1 ms median to first window, 16.16 MiB working set)
 > and on Windows 11 x64 ([comparison.md](comparison.md)). Use those for current
 > numbers; the charts in section 2 already show the ARM64 run.
 
@@ -64,7 +64,7 @@ Every metric in this report is derived from reproducible, automated instrumentat
 ### Reading the recorded measurements visually
 
 The two charts below are drawn by `scripts/benchmarks/generate_comparison_charts.py`
-from [comparison-arm64.json](comparison-arm64.json), the **2026-11-29 Windows 11 ARM64
+from [comparison-arm64.json](comparison-arm64.json), the **2026-11-30 Windows 11 ARM64
 run** of the fixed harness (31 timed launches per framework after 3 warm-ups,
 round-robin). They no longer show the 2026-09-25 run that the tables in this audit
 describe. Read them with the
@@ -72,13 +72,13 @@ describe. Read them with the
 The executable chart excludes runtime prerequisites; the launch chart stops at the
 first visible window, which for Tauri is still a blank shell.
 
-![Release executables on Windows 11 ARM64, 2026-11-29: native-gui 1.02 MiB, egui 3.67 MiB, Tauri 6.66 MiB, GPUI 8.60 MiB, iced 8.91 MiB, and Slint 10.17 MiB.](../visualizations/release-executable-size.svg)
+![Release executables on Windows 11 ARM64, 2026-11-30: native-gui 1.03 MiB, egui 3.67 MiB, Tauri 6.66 MiB, GPUI 8.60 MiB, iced 8.91 MiB, and Slint 10.17 MiB.](../visualizations/release-executable-size.svg)
 *Figure 1: Single-executable size, zero-based linear MiB scale. These are not installer sizes or total deployment footprints; Tauri's WebView2 prerequisite is excluded.*
 
-![All 31 timed launches per framework on Windows 11 ARM64, 2026-11-29, with medians: native-gui 17.8 ms, Tauri window 32.9 ms, Tauri page loaded 389.0 ms, egui 134.6 ms, GPUI 149.8 ms, Slint 330.2 ms, iced 364.8 ms, and Electron 115.1 ms.](../visualizations/startup-samples.svg)
+![All 31 timed launches per framework on Windows 11 ARM64, 2026-11-30, with medians: native-gui 14.1 ms, Tauri window 22.6 ms, Tauri page loaded 253.5 ms, egui 115.0 ms, GPUI 136.6 ms, Slint 286.6 ms, iced 348.1 ms, and Electron 93.7 ms.](../visualizations/startup-samples.svg)
 *Figure 2: Every timed launch per row on a log scale, with the median tick and the P10 to P90 band. The vertical jitter only separates dots.*
 
-<sub>Measured on: Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB) · Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale · Rust 1.97.1 · built from commit 2b79e3a3 · run 2026-11-29. Every benchmarked exe is native ARM64 (PE header), launched from native ARM64 PowerShell.</sub>
+<sub>Measured on: Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB) · Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30. Every benchmarked exe is native ARM64 (PE header), launched from native ARM64 PowerShell at Normal priority, as from Explorer.</sub>
 
 The 2026-09-25 spreads quoted in the rest of this audit (iced **960.5–7064 ms**,
 egui **1148.4–3933.1 ms**) came from the old harness on a loaded host. On the

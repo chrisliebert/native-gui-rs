@@ -34,7 +34,7 @@ These trade-offs are not aesthetic abstractions; they are quantifiable in memory
 | Slint 1.19 | 11.35 MiB | 148.3 ms | 62.89 MiB |
 | GPUI 0.2.2 | 10.16 MiB | 335.2 ms | 49.32 MiB |
 
-At **1.19 MiB** release binary (`1.02 MiB` on ARM64 Windows) and **11.78 MiB** working set with real controls ready at **12.5 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 278.30 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
+At **1.19 MiB** release binary (`1.03 MiB` on ARM64 Windows) and **11.78 MiB** working set with real controls ready at **12.5 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 278.30 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
 
 ---
 
