@@ -88,6 +88,21 @@ class TutorialTests(unittest.TestCase):
         issues = check_dx_metrics.scan_tutorial("# Tutorial\n\nNo samples here.\n")
         self.assertTrue(any("no ```rust sample" in issue for issue in issues), issues)
 
+    def test_first_sample_accepts_rust_info_string(self) -> None:
+        short = "\n".join(f"let line_{i} = {i};" for i in range(29))
+        long = "\n".join(f"let other_{i} = {i};" for i in range(31))
+        markdown = (
+            f"# Tutorial\n\n```rust,no_run\n{short}\n```\n\n"
+            f"```rust\n{long}\n```\n"
+        )
+        self.assertEqual(check_dx_metrics.scan_tutorial(markdown), [])
+
+    def test_rust_no_run_sample_over_budget_is_flagged(self) -> None:
+        sample = "\n".join(f"let line_{i} = {i};" for i in range(31))
+        markdown = f"# Tutorial\n\n```rust,no_run\n{sample}\n```\n"
+        issues = check_dx_metrics.scan_tutorial(markdown)
+        self.assertTrue(any("code lines" in issue for issue in issues), issues)
+
 
 class SurfaceTests(unittest.TestCase):
     def test_complete_surfaces_pass(self) -> None:

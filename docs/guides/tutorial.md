@@ -82,8 +82,9 @@ moving parts:
   `Msg::Quit` instead of matching every `UiEvent` variant and comparing
   widget ids.
 
-Run the checked-in copy of this listing (`apps/native-gui-examples/examples/first_app.rs`, identical
-apart from a headless guard in `main`):
+Run the checked-in copy at `apps/native-gui-examples/examples/first_app.rs`. It is the same
+app, with a vertical container so the label and button don't overlap, and a headless
+guard in `main` so the Mock lane can build the tree and exit:
 
 ```bash
 cargo run --features windows-backend --example first_app  # Windows
@@ -133,35 +134,39 @@ use `Routes`. The library's normal defaults select `full`, including both.
 Rendering on every event is wasteful: setting a widget to the value it
 already has still costs a native call (and can disturb focus, selection, or
 scroll state). `Bindings` remembers the last value written per widget and
-skips unchanged writes:
+skips unchanged writes.
+
+This example builds a small model and the widgets it drives, then binds
+each widget to the model. `Bindings` writes only when a value has changed:
 
 ```rust
-# use native_gui::prelude::*;
-# struct Model;
-# impl Model {
-#     fn status_line(&self) -> String { "ready".into() }
-#     fn percent(&self) -> i32 { 40 }
-#     fn is_dirty(&self) -> bool { true }
-# }
-# fn main() -> GuiResult<()> {
-# let model = Model;
-# let mut mock_ui = Ui::new(MockBackend::default());
-# let ui = &mut mock_ui;
-# let status = ui.create(WidgetKind::Label, None)?;
-# let progress = ui.create(WidgetKind::ProgressBar, None)?;
-# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
 use native_gui::prelude::*;
 
-let mut bindings = Bindings::new();
+struct Model;
 
-// In your render/sync step, called as often as you like:
-bindings.text(ui, status, &model.status_line())?;   // writes only on change
-bindings.value(ui, progress, model.percent())?;
-bindings.enabled(ui, save_button, model.is_dirty())?;
-assert_eq!(bindings.writes(), 3);
-assert_eq!(bindings.skipped(), 0);
-# Ok(())
-# }
+impl Model {
+    fn status_line(&self) -> String { "ready".into() }
+    fn percent(&self) -> i32 { 40 }
+    fn is_dirty(&self) -> bool { true }
+}
+
+fn main() -> GuiResult<()> {
+    let model = Model;
+    let mut ui = Ui::new(MockBackend::default());
+    let status = ui.create(WidgetKind::Label, None)?;
+    let progress = ui.create(WidgetKind::ProgressBar, None)?;
+    let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+
+    let mut bindings = Bindings::new();
+
+    // In your render/sync step, called as often as you like:
+    bindings.text(&mut ui, status, &model.status_line())?;   // writes only on change
+    bindings.value(&mut ui, progress, model.percent())?;
+    bindings.enabled(&mut ui, save_button, model.is_dirty())?;
+    assert_eq!(bindings.writes(), 3);
+    assert_eq!(bindings.skipped(), 0);
+    Ok(())
+}
 ```
 
 On an idle pass the same calls return `false` and perform zero widget
@@ -176,19 +181,18 @@ after changing widgets outside the binding set.
 directly:
 
 ```rust
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
 use native_gui::prelude::*;
 
-let mut ui = Ui::new(MockBackend::default());
+fn main() -> GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
 
-let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-let root = ui.create(WidgetKind::Container, None)?;
-ui.set_container_direction(root, ContainerDirection::Vertical)?;
-ui.attach(window, root)?;
-ui.show(window)?;
-# Ok(())
-# }
+    let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+    let root = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(root, ContainerDirection::Vertical)?;
+    ui.attach(window, root)?;
+    ui.show(window)?;
+    Ok(())
+}
 ```
 
 The shared native example shows the same tree in a real window:
@@ -203,43 +207,34 @@ cargo run --features windows-backend --example gui_multi_widget
 Create a window and root container, then split content into a vertical and a horizontal section.
 
 ```rust
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let backend = MockBackend::default();
 use native_gui::prelude::*;
 
-let mut ui = Ui::new(backend);
+fn main() -> GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
 
-let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-let root = ui.create(WidgetKind::Container, None)?;
-ui.set_container_direction(root, ContainerDirection::Vertical)?;
+    let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+    let root = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(root, ContainerDirection::Vertical)?;
 
-let top_row = ui.create(WidgetKind::Container, None)?;
-ui.set_container_direction(top_row, ContainerDirection::Horizontal)?;
+    let top_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(top_row, ContainerDirection::Horizontal)?;
 
-let content = ui.create(WidgetKind::Container, None)?;
-ui.set_container_direction(content, ContainerDirection::Vertical)?;
+    let content = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(content, ContainerDirection::Vertical)?;
 
-ui.attach(window, root)?;
-ui.attach(root, top_row)?;
-ui.attach(root, content)?;
-# Ok(())
-# }
+    ui.attach(window, root)?;
+    ui.attach(root, top_row)?;
+    ui.attach(root, content)?;
+    Ok(())
+}
 ```
 
 ## Step 3: Add controls
 
-```rust
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let mut ui = Ui::new(MockBackend::default());
-# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-# let root = ui.create(WidgetKind::Container, None)?;
-# let top_row = ui.create(WidgetKind::Container, None)?;
-# let content = ui.create(WidgetKind::Container, None)?;
-# ui.attach(window, root)?;
-# ui.attach(root, top_row)?;
-# ui.attach(root, content)?;
+Add a title, a text area, a checkbox, a button, and a status label to the
+layout from Step 2:
+
+```rust,ignore
 let title = ui.create(WidgetKind::Label, Some("native-gui tutorial"))?;
 let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
 let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
@@ -252,8 +247,6 @@ ui.attach(top_row, input)?;
 ui.attach(content, enabled)?;
 ui.attach(content, run_button)?;
 ui.attach(content, status)?;
-# Ok(())
-# }
 ```
 
 ### Text input choices
@@ -265,41 +258,22 @@ ui.attach(content, status)?;
 
 ## Step 4: Add a native menu
 
-```rust
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let mut ui = Ui::new(MockBackend::default());
-# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-# let root = ui.create(WidgetKind::Container, None)?;
-# let top_row = ui.create(WidgetKind::Container, None)?;
-# let content = ui.create(WidgetKind::Container, None)?;
-# ui.attach(window, root)?;
-# ui.attach(root, top_row)?;
-# ui.attach(root, content)?;
+Add a File menu with a Quit item, and attach it to the window from Step 2:
+
+```rust,ignore
 let file_menu = ui.create_menu()?;
 let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
 ui.attach_menu_to_window(window, file_menu)?;
-# Ok(())
-# }
 ```
 
 Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 
 ## Step 5: Add native dialogs
 
-```rust
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let mut ui = Ui::new(MockBackend::default());
-# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-# let root = ui.create(WidgetKind::Container, None)?;
-# let top_row = ui.create(WidgetKind::Container, None)?;
-# let content = ui.create(WidgetKind::Container, None)?;
-# ui.attach(window, root)?;
-# ui.attach(root, top_row)?;
-# ui.attach(root, content)?;
-use native_gui::AlertLevel;
+Create file-chooser and alert dialogs, set each alert's severity, and attach
+them to the content column from Step 2:
 
+```rust,ignore
 let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
 let info_alert = ui.create(WidgetKind::AlertDialog, Some("Operation completed"))?;
 let warning_alert = ui.create(WidgetKind::AlertDialog, Some("Check your input"))?;
@@ -313,26 +287,11 @@ ui.attach(content, file_picker)?;
 ui.attach(content, info_alert)?;
 ui.attach(content, warning_alert)?;
 ui.attach(content, error_alert)?;
-# Ok(())
-# }
 ```
 
 In your event routing, handle file chooser results by widget id:
 
-```rust,no_run
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let mut ui = Ui::new(MockBackend::default());
-# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-# let root = ui.create(WidgetKind::Container, None)?;
-# let top_row = ui.create(WidgetKind::Container, None)?;
-# let content = ui.create(WidgetKind::Container, None)?;
-# ui.attach(window, root)?;
-# ui.attach(root, top_row)?;
-# ui.attach(root, content)?;
-# let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
-# let status = ui.create(WidgetKind::Label, Some("Status: idle"))?;
-// `status` is another label created earlier in this tree.
+```rust,ignore
 let mut routes = Routes::new();
 routes.on_event(file_picker, |event| match event {
     UiEvent::SelectionChanged { selected, .. } => Some(match selected {
@@ -347,8 +306,6 @@ ui.run_routed(&routes, |ui, message| {
     println!("{message}");
     Ok(LoopFlow::Continue)
 })?;
-# Ok(())
-# }
 ```
 
 `AlertDialog` uses system-native info/warning/error icons on GTK and Win32.
@@ -362,19 +319,10 @@ ui.run_routed(&routes, |ui, message| {
 
 ## Step 6: Register callbacks
 
-```rust
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let mut ui = Ui::new(MockBackend::default());
-# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-# let root = ui.create(WidgetKind::Container, None)?;
-# let top_row = ui.create(WidgetKind::Container, None)?;
-# let content = ui.create(WidgetKind::Container, None)?;
-# ui.attach(window, root)?;
-# ui.attach(root, top_row)?;
-# ui.attach(root, content)?;
-# let file_menu = ui.create_menu()?;
-# let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
+Register close, resize, and menu callbacks on the window and Quit item from
+the earlier steps:
+
+```rust,ignore
 ui.on_window_close(window, || {
     println!("window closed");
 })?;
@@ -386,23 +334,13 @@ ui.on_window_resize(window, |w, h| {
 ui.on_menu_item_selected(quit_item, || {
     println!("quit menu item selected");
 })?;
-# Ok(())
-# }
 ```
 
 ## Step 7: Show the window and run the loop
 
-```rust,no_run
-# use native_gui::prelude::*;
-# fn main() -> GuiResult<()> {
-# let mut ui = Ui::new(MockBackend::default());
-# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
-# let root = ui.create(WidgetKind::Container, None)?;
-# let top_row = ui.create(WidgetKind::Container, None)?;
-# let content = ui.create(WidgetKind::Container, None)?;
-# ui.attach(window, root)?;
-# ui.attach(root, top_row)?;
-# ui.attach(root, content)?;
+Show the window and park the backend until it closes:
+
+```rust,ignore
 ui.show(window)?;
 
 ui.run_until_closed_with(|_ui, event| {
@@ -411,8 +349,6 @@ ui.run_until_closed_with(|_ui, event| {
     }
     Ok(LoopFlow::Continue)
 })?;
-# Ok(())
-# }
 ```
 
 `run_until_closed_with` parks the backend until an event arrives (no 16 ms
@@ -421,6 +357,93 @@ the handler `&mut Ui`. `run_until_closed` is the event-only variant,
 `dispatch_events`/`dispatch_events_with` drain what is queued without
 blocking, and `run_routed`/`dispatch_routed` add `Routes` translation.
 Application code normally never writes this loop itself: `app::run` owns it.
+
+Putting the steps together, this is the full program. It uses `run_routed` so
+the file chooser from Step 5 can update the status label; for a loop that
+only watches raw events, use `run_until_closed_with` as shown above.
+
+```rust,no_run
+use native_gui::prelude::*;
+
+fn main() -> GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
+
+    let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+    let root = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(root, ContainerDirection::Vertical)?;
+
+    let top_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(top_row, ContainerDirection::Horizontal)?;
+
+    let content = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(content, ContainerDirection::Vertical)?;
+
+    ui.attach(window, root)?;
+    ui.attach(root, top_row)?;
+    ui.attach(root, content)?;
+
+    let title = ui.create(WidgetKind::Label, Some("native-gui tutorial"))?;
+    let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
+    let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
+    let run_button = ui.create(WidgetKind::Button, Some("Run"))?;
+    let status = ui.create(WidgetKind::Label, Some("Status: idle"))?;
+
+    ui.attach(top_row, title)?;
+    ui.attach(top_row, input)?;
+    ui.attach(content, enabled)?;
+    ui.attach(content, run_button)?;
+    ui.attach(content, status)?;
+
+    let file_menu = ui.create_menu()?;
+    let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
+    ui.attach_menu_to_window(window, file_menu)?;
+
+    let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
+    let info_alert = ui.create(WidgetKind::AlertDialog, Some("Operation completed"))?;
+    let warning_alert = ui.create(WidgetKind::AlertDialog, Some("Check your input"))?;
+    let error_alert = ui.create(WidgetKind::AlertDialog, Some("Operation failed"))?;
+
+    ui.set_alert_level(info_alert, AlertLevel::Info)?;
+    ui.set_alert_level(warning_alert, AlertLevel::Warning)?;
+    ui.set_alert_level(error_alert, AlertLevel::Error)?;
+
+    ui.attach(content, file_picker)?;
+    ui.attach(content, info_alert)?;
+    ui.attach(content, warning_alert)?;
+    ui.attach(content, error_alert)?;
+
+    ui.on_window_close(window, || {
+        println!("window closed");
+    })?;
+
+    ui.on_window_resize(window, |w, h| {
+        println!("window resized: {w}x{h}");
+    })?;
+
+    ui.on_menu_item_selected(quit_item, || {
+        println!("quit menu item selected");
+    })?;
+
+    let mut routes = Routes::new();
+    routes.on_event(file_picker, |event| match event {
+        UiEvent::SelectionChanged { selected, .. } => Some(match selected {
+            Some(path) => format!("selected file: {path}"),
+            None => "file chooser canceled".to_owned(),
+        }),
+        _ => None,
+    });
+
+    ui.show(window)?;
+
+    ui.run_routed(&routes, |ui, message| {
+        ui.set_text(status, &message)?;
+        println!("{message}");
+        Ok(LoopFlow::Continue)
+    })?;
+
+    Ok(())
+}
+```
 
 ## Workflow examples
 
@@ -482,11 +505,11 @@ with `NATIVE_GUI_GALLERY_FOLDER=<dir>`.
 ### Loading WYSIWYG design documents
 
 Designs saved by the WYSIWYG editor use a versioned `.native-gui-design.json` schema.
-Any app can load one through the backend-agnostic editor core:
+Any app can load one through the backend-agnostic editor core. Depend on that
+core with `native-gui-builder = { path = "../native-gui-builder" }` and use its
+`wysiwyg` module:
 
 ```rust,ignore
-//! The editor core is the reusable `native-gui-builder` workspace library; depend on
-//! it (`native-gui-builder = { path = "../native-gui-builder" }`) and use its `wysiwyg` module.
 use native_gui_builder::wysiwyg::json;
 
 fn load_design(path: &std::path::Path) {
@@ -542,13 +565,6 @@ cargo run --features windows-backend --example gui_widget_alert_dialog
 
 If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)` to get backend-native surface data.
 
-## Next steps
-
-- [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
-- [Widget reference](../reference/widget-reference.md) — every widget, setter, and event with backend notes.
-- [Examples index](../examples-index.md) — runnable app, API, and widget examples, with their headless twins.
-- [Testing matrix](../quality/testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
-
 - `VulkanCanvasHandle::Win32 { hwnd, hinstance }`: use `vk::Win32SurfaceCreateInfoKHR`.
 - `VulkanCanvasHandle::Wayland { surface, display }`: use `vk::WaylandSurfaceCreateInfoKHR`.
 - `VulkanCanvasHandle::X11 { window, display }`: use `vk::XlibSurfaceCreateInfoKHR`.
@@ -565,6 +581,10 @@ The `gui_widget_vulkan_canvas` example includes a full Vulkan render path under 
 
 ## Next steps
 
+- [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
+- [Widget reference](../reference/widget-reference.md) — every widget, setter, and event with backend notes.
+- [Examples index](../examples-index.md) — runnable app, API, and widget examples, with their headless twins.
+- [Testing matrix](../quality/testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
 - Add app-specific event handlers in your dispatch closure.
 - Keep UI tree creation shared; backend selection stays platform-gated.
 - Add CI checks for your own examples with `cargo check --examples`.

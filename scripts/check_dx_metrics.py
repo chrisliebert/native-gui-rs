@@ -103,8 +103,12 @@ def scan_entry_point(text: str) -> list[str]:
 
 
 def first_rust_sample(markdown: str) -> str | None:
-    """Return the first ```rust fenced block, or None when it is missing."""
-    match = re.search(r"```rust\n(.*?)\n```", markdown, re.DOTALL)
+    """Return the first ```rust fenced block, or None when it is missing.
+
+    Info strings such as ``rust,no_run`` count; the tutorial's first sample
+    uses that tag so doctests compile the app without opening a window.
+    """
+    match = re.search(r"```rust[^\n]*\n(.*?)\n```", markdown, re.DOTALL)
     return match.group(1) if match else None
 
 
