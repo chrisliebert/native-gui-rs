@@ -74,7 +74,7 @@ def backlog_ids(path: Path) -> set[str]:
     if path.is_file():
         text = path.read_text(encoding="utf-8")
         ids.update(re.findall(r"^\|\s*(B-\d{3,})\s*\|", text, re.MULTILINE))
-    archive_path = path.parent / "archive" / "backlog-archive.md"
+    archive_path = path.parent / "backlog-archive.md"
     if archive_path.is_file():
         archive_text = archive_path.read_text(encoding="utf-8")
         ids.update(re.findall(r"^\|\s*(B-\d{3,})\s*\|", archive_text, re.MULTILINE))

@@ -32,7 +32,7 @@
 | Harness/QA implementer (B-762-B-766) | Acceptance and failure conditions | Waits, capture and security boundaries |
 | Maintainer/adoption author (B-767) | Outcome and scope | Open tensions, assumptions and roadmap |
 
-Companion records: [ADR](../decisions/e2e-001-in-process-driver-contract.md),
+Companion records: ADR,
 [M19 roadmap](../roadmaps/product-improvements-roadmap.md#m19-native-end-to-end-automation),
 and [live backlog](../backlog.md).
 
@@ -171,7 +171,7 @@ required for the documented capability gates.
 | [GTK backend](../../crates/native-gui-gtk/src/lib.rs) | Poll drives GLib context; confirm uses async AlertDialog `choose`; wake hook exists | General automation and owned dialog capture unverified; B-756/B-758/B-761 |
 | [Win32 backend](../../crates/native-gui-win32/src/lib.rs) | Confirm calls blocking MessageBoxW; `capture_client_rgba` is a private test helper with assertions | Must not expose test helper unchanged as a production capture API; B-759/B-761 |
 | [Cocoa backend](../../crates/native-gui-cocoa/src/lib.rs) | Poll pumps native events; confirm uses blocking NSAlert `runModal`; wake hook exists | Main-thread modal progress and generalized native capture need Mac evidence; B-760/B-761 |
-| [Existing screen-capture ADR](../decisions/cap-026-screen-capture-contract.md) | CAP-026 defines a broader proposed capture design | Not implemented evidence; desktop targets and an `InvalidParameter` variant cannot be assumed here; B-757 reconciliation |
+| Existing screen-capture ADR | CAP-026 defines a broader proposed capture design | Not implemented evidence; desktop targets and an `InvalidParameter` variant cannot be assumed here; B-757 reconciliation |
 
 ### Dependencies
 

@@ -1,12 +1,11 @@
 # Code Editor and Syntax Highlighting Recipe
 
-> Normative Specifications: [ST-002 Decision: StyledText Document Core](../decisions/st-002-styledtext-document-core.md) · [ST-003 Decision: StyledText Presentation and Lexing](../decisions/st-003-styledtext-presentation-lexing.md) · [ST-004 Decision: StyledText Diagnostics and Structure](../decisions/st-004-styledtext-diagnostics-structure.md)  
+> Normative Specifications: ST-002 Decision: StyledText Document Core · ST-003 Decision: StyledText Presentation and Lexing · ST-004 Decision: StyledText Diagnostics and Structure  
 > Reference Implementation: [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) · [`apps/native-gui-examples/examples/common/code_editor/mod.rs`](../../apps/native-gui-examples/examples/common/code_editor/mod.rs)  
-> Tracking Item: `B-623`
 
-Modern code editors—from lightweight script runners and config inspectors to full-fledged IDE text panes—demand architectural capabilities far beyond standard multi-line text boxes. A production-grade editor must deliver instant keystroke responsiveness on large files, preserve multi-step undo transactions, guarantee strict UTF-8 Unicode character boundary safety, render an interactive line numbering gutter, and colorize code syntax without stalling the UI thread.
+Modern code editors—from lightweight script runners and config inspectors to full-fledged IDE text panes—demand architectural capabilities far beyond standard multi-line text boxes. An editor needs fast keystroke response on large files, preserve multi-step undo transactions, guarantee strict UTF-8 Unicode character boundary safety, render an interactive line numbering gutter, and colorize code syntax without stalling the UI thread.
 
-This recipe provides an end-to-end blueprint for engineering a high-performance native code editor in Rust using `Native GUI` (`native-gui`). It explores the mathematical foundation of the **Piece Table** text buffer, details an **incremental syntax lexer** with line-level caching, demonstrates how to construct a synchronized **line numbering gutter and active line highlight**, and presents a **full runnable code editor application** with headless verification suites.
+This recipe provides an end-to-end blueprint for building a native code editor in Rust using `Native GUI` (`native-gui`). It explores the mathematical foundation of the **Piece Table** text buffer, details an **incremental syntax lexer** with line-level caching, demonstrates how to construct a synchronized **line numbering gutter and active line highlight**, and presents a **full runnable code editor application** with headless verification suites.
 
 ---
 
@@ -81,7 +80,7 @@ The Piece Table architecture chosen for `native-gui`'s code editor core provides
 
 ## 2. The Piece Table Buffer Core (`PieceTableBuffer`)
 
-The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](../decisions/st-002-styledtext-document-core.md).
+The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the ST-002 Document Core Contract.
 
 ### The Invariant Model: Original and Add Buffers
 
@@ -1321,7 +1320,7 @@ Once the foundational triad (Piece Table buffer, incremental lexer, and visual g
 
 ### 1. Language Server Protocol (LSP) Diagnostics
 
-Language servers emit line and column diagnostic spans with severities (`Error`, `Warning`, `Information`, `Hint`). Per the [ST-004 Diagnostics Specification](../decisions/st-004-styledtext-diagnostics-structure.md):
+Language servers emit line and column diagnostic spans with severities (`Error`, `Warning`, `Information`, `Hint`). Per the ST-004 Diagnostics Specification:
 - **Gutter Indicators:** Render warning triangles or red error glyphs at `(gutter_margin_x, line_y)`.
 - **Inline Squiggles:** Render wavy sinusoidal or zigzag underline primitives beneath diagnostic token ranges.
 

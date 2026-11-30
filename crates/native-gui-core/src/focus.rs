@@ -7,7 +7,7 @@
 //! spatial candidate scoring, and focus ring styling metrics conforming to
 //! platform guidelines and WCAG 2.4.7 / 2.4.11 / 2.4.13 requirements.
 //!
-//! See `docs/decisions/cap-002b-native-focus-contract.md` for the normative contract.
+//! See the `cap-002b-native-focus-contract.md` decision record for the normative contract.
 #![allow(unexpected_cfgs)]
 
 #[cfg(all(test, not(test_standalone)))]

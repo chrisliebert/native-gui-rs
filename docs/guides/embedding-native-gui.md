@@ -203,7 +203,7 @@ Because `native-gui` links host GUI frameworks (`libgtk-4.so`, `user32.dll`/`gdi
 | **Owned Layout Engine (`native-gui-core/src/layout`) & `native-gui` Core / FFI** | Flexbox/grid layout solver, widget model, `Ui` management, and OS signal bridges |
 | **Other / Runtime** | C runtime glue and entrypoints |
 
-Exact section percentages vary by enabled backend, `widgets-*` feature slice, and optimization profile. See [Lean Integration Release Plan](../roadmaps/lean-integration-release-plan.md) for historical pre-cutover `cargo bloat` probes (prior to removing the legacy layout dependency in `B-1100`/`B-1119`) and isolated `B-1022` module-slicing measurements.
+Exact section percentages vary by enabled backend, `widgets-*` feature slice, and optimization profile. See [Lean Integration Release Plan](../roadmaps/lean-integration-release-plan.md) for historical pre-cutover `cargo bloat` probes (taken before the legacy layout dependency was removed) and isolated module-slicing measurements.
 
 ### Why Native Controls are Smaller
 

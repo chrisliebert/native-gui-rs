@@ -106,23 +106,23 @@ Native GUI delivers a comprehensive foundation for native desktop application de
 
 - **34 widget kinds:** Fully specified in `ALL_KINDS`, spanning basic controls (`Window`, `Container`, `Label`, `Button`, `TextInput`, `TextArea`, `Checkbox`, `ComboBox`, `ProgressBar`, `RadioButton`, `Slider`, `SpinBox`), structural & grouping primitives (`GroupBox`, `Tabs`, `SplitPane`, `Separator`), rich data views (`DataList`, `DataGrid`, `ListView`, `TreeView`), native pickers & dialogs (`DatePicker`, `Calendar`, `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog`), command surfaces (`Toolbar`, `LinkLabel`, `Image`, `RichText`, `MultiSelect`), and hardware/custom graphics surfaces (`Canvas`, `VulkanCanvas`, `MetalCanvas`).
 - **160-item Backend trait:** Defining the complete contract for widget lifecycle, container nesting, layout flow, property updates, menu hierarchies, clipboard operations, focus transitions, theming, system tray, drag-and-drop, GPU surface handles, and platform event dispatch across 17 functional subsystems.
-- **Production backend parity across platforms:** Production-grade native backends for Windows 10/11 (`windows-rs`), Linux (`gtk4-rs`), and macOS (Cocoa / AppKit via modern `objc2` with Apple Silicon live runtime verification and MetalCanvas), alongside Web (HTML5 DOM) and TUI (terminal cell-grid) backends.
-- **MockBackend headless test oracle:** A zero-dependency reference backend executing in microseconds, enabling fast UI unit and integration testing without display servers or GPU drivers.
+- **Native backends on three desktop platforms:** Backends for Windows 10/11 (`windows-rs`), Linux (`gtk4-rs`), and macOS (Cocoa / AppKit via modern `objc2` with Apple Silicon live runtime verification and MetalCanvas), alongside Web (HTML5 DOM) and TUI (terminal cell-grid) backends.
+- **MockBackend headless test oracle:** An in-memory reference backend for UI unit and integration testing without display servers or GPU drivers.
 - **Comprehensive test suite:** Deterministic headless unit tests, property-matrix contract tests, and example-embedded integration walkthroughs executed across CI lanes on every commit.
 - **150+ runnable examples:** In `apps/native-gui-examples/examples/`, covering single-widget primitives, multi-pane layouts, full desktop applications (text editor, photo gallery, CSV workbench, paint, file manager, calculator, TODO board), and headless twins.
 - **Comprehensive documentation:** Architecture invariants, widget contracts, tutorials, and cookbook guides in `docs/`.
 - **Criterion benchmark suite:** Automated microbenchmarks tracking widget creation throughput, layout computation time, event dispatch latency (60 to 93 ns), and property mutations (26 to 103 ns) against strict PRD budgets.
 - **Accessibility architecture:** All 34 widget kinds mapped to standardized accessible roles (`AccessibleRole`, `AccessibilitySpec`), with active bindings to Windows UI Automation, GTK AT-SPI, and macOS NSAccessibility.
 - **Automated visual regression testing:** `scripts/visual_regression.py` running 64-bit pHash-DCT and dimension gates in CI against committed baselines.
-- **Strict safety posture:** Zero `unsafe` blocks in core library code, isolated FFI boundaries in backend crates, and typed `GuiResult<T>` error propagation.
+- **Strict safety posture:** Two bounded `unsafe` blocks in core library code (raw-window-handle interop in `window_handle.rs`), isolated FFI boundaries in backend crates, and typed `GuiResult<T>` error propagation.
 
 ## Known Boundaries & Roadmap
 
 Maintaining technical credibility requires being explicit about current limitations and active roadmap items:
 
-- **Screen reader automated daemon CI:** Although accessible roles and properties are mapped across all 34 widget kinds and exposed via native OS accessibility trees, automated end-to-end testing with active third-party screen reader daemons (such as JAWS, NVDA, or Orca) in headless CI pipelines remains in active development (tracked under B-332, B-333, and B-721).
-- **Advanced control inline editors:** While the PropertyGrid model features a typed property arena and two-phase transactional editing, the full suite of in-place native editing controls (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is tracked in the backlog under B-074 through B-076.
-- **Rich code editing (StyledText):** A high-performance code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
+- **Screen reader automated daemon CI:** Although accessible roles and properties are mapped across all 34 widget kinds and exposed via native OS accessibility trees, automated end-to-end testing with active third-party screen reader daemons (such as JAWS, NVDA, or Orca) in headless CI pipelines remains in active development.
+- **Advanced control inline editors:** While the PropertyGrid model features a typed property arena and two-phase transactional editing, the full suite of in-place native editing controls (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is on the roadmap.
+- **Rich code editing (StyledText):** A code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
 - **Optional embedded WebView:** An opt-in webview container for hybrid scenarios (such as rendering external HTML documentation or OAuth flows) without forcing the rest of the application into a web runtime.
 
 ## Getting Started

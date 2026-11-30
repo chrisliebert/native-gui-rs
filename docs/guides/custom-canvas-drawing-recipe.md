@@ -1,8 +1,7 @@
 # Custom Canvas Drawing and Animation Recipe
 
 > Architectural Contract: [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
-> Decision Specifications: [DRAW-004 Retained Display-List Core](../decisions/draw-004-canvas-recorder-core.md) · [DRAW-009 Canvas Damage Scheduling](../decisions/draw-009-canvas-damage-scheduling.md)  
-> Tracking Item: `B-614`
+> Decision Specifications: DRAW-004 Retained Display-List Core · DRAW-009 Canvas Damage Scheduling  
 
 While standard native widgets (buttons, text inputs, splitters, tree views) provide the shell of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
@@ -367,7 +366,7 @@ impl DiagramEditor {
 
 ---
 
-## 6. Recipe 3: High-Performance 60 FPS Animation Loops
+## 6. Recipe 3: 60 FPS Animation Loops
 
 Interactive charts, particle systems, audio visualizers, and simulated physics viewports require continuous scene updates at a stable 60 frames per second (16.66 ms per frame) or 120 frames per second (8.33 ms per frame).
 
@@ -595,7 +594,7 @@ The project roadmap establishes two major design contracts that advance Canvas c
 
 ### DRAW-004: Retained Display-List Core
 
-Specified in [`docs/decisions/draw-004-canvas-recorder-core.md`](../decisions/draw-004-canvas-recorder-core.md), DRAW-004 provides:
+Specified in `native-gui-docs/decisions/draw-004-canvas-recorder-core.md`, DRAW-004 provides:
 - **Owned `f32` Geometry:** Native `Point`, `Size`, `Rect`, `RoundedRect`, `Ellipse`, and `Affine` transform matrices.
 - **Arbitrary Vector Paths:** Bezier curves (`MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `Close`) with non-zero and even-odd fill rules.
 - **Affine Matrix State Stack:** Transform nesting with statically-balanced `with_save(|draw| ...)` scopes.
@@ -603,7 +602,7 @@ Specified in [`docs/decisions/draw-004-canvas-recorder-core.md`](../decisions/dr
 
 ### DRAW-009: Canvas Damage Scheduling
 
-Specified in [`docs/decisions/draw-009-canvas-damage-scheduling.md`](../decisions/draw-009-canvas-damage-scheduling.md), DRAW-009 introduces dirty-rect scheduling:
+Specified in `native-gui-docs/decisions/draw-009-canvas-damage-scheduling.md`, DRAW-009 introduces dirty-rect scheduling:
 - **`CanvasDamage::Rect(Rect)`:** When only a cursor, dragging handle, or single chart point moves, applications invalidate a localized bounding box instead of the full surface.
 - **Damage Coalescing:** The backend merges adjacent damage rectangles within a single frame tick, reducing rasterization overhead on complex vector diagrams by up to 10×.
 

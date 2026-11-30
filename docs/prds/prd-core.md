@@ -8,7 +8,7 @@
 - Version: 1.2
 - Date: 2026-11-25
 - Predecessor: PRD v1.1 (2026-09-07)
-- Review: `docs/defense/prd-critical-analysis.md` (defense review of v1.1 with remediation plan)
+- Review: `native-gui-docs/defense/prd-critical-analysis.md` (defense review of v1.1 with remediation plan)
 - User story IDs continue in feature-level PRDs (`docs/prds/prd-file-manager.md` `GH-020`–`GH-034`, `docs/prds/prd-photo-gallery.md` `GH-036`–`GH-049`, `docs/prds/prd-paint-app.md` `GH-050`–`GH-061`, and `docs/prds/prd-markdown-editor.md` `GH-073`–`GH-080`); stories in this core document cover foundational capabilities `GH-001`–`GH-019`, `GH-035` (WYSIWYG visual designer), and platform/architecture additions `GH-081`–`GH-090`.
 
 ### 1.2 Product summary

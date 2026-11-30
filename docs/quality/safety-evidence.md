@@ -3,7 +3,7 @@
 Formal tool evidence over the library's safety boundary — the confirmation
 defense's Mandatory Revision 2 (backlog **B-462**, supersedes the Mock-only
 B-335). `scripts/safety_evidence.sh` defines and runs the lanes; this document
-records the results, the exact commands, and the honest exclusions.
+records the results, the exact commands, and what is excluded.
 
 ## The safety boundary
 

@@ -1,7 +1,6 @@
 # Custom Composite Widget Authoring Recipe
 
 > Architectural Contract: [Widget Expansion Roadmap](../roadmaps/widget-expansion-roadmap.md) · [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
-> Tracking Item: `B-624`
 
 In modern desktop applications, complex user interface elements rarely exist as monolithic, single-purpose controls. Instead, real-world interfaces demand sophisticated compound components: numeric steppers with increment and decrement buttons, search fields with clear buttons and filter chips, audio rotary dials with value readouts and reset buttons, color pickers combining palettes and sliders, and interactive chart panels with navigation controls.
 
@@ -13,7 +12,7 @@ By composing native primitives—[`WidgetKind::Container`](../../crates/native-g
 3. **Headless Testability**: Complete functional and unit verification running headlessly on [`MockBackend`](../../crates/native-gui-mock/src/lib.rs) without a display server or window manager.
 4. **Strong Encapsulation**: Private child widget hierarchies exposing only clean, high-level semantic domain events and properties to host applications.
 
-This recipe provides a complete architectural guide and reference implementations for building production-grade composite widgets using both **Container Composition** and **Canvas Composition**.
+This recipe provides a complete architectural guide and reference implementations for building composite widgets using both **Container Composition** and **Canvas Composition**.
 
 ---
 
@@ -318,7 +317,7 @@ impl MyCompositeWidget {
 
 ## 7. Comprehensive Tutorial 1: Building a `NumericStepper` (Container Composition)
 
-We will now build a production-grade `NumericStepper` composite widget. It consists of:
+We will now build a `NumericStepper` composite widget. It consists of:
 - A horizontal container with a decrement (`−`) button, a center editable text input, and an increment (`+`) button.
 - Bounds clamping (`min..=max`) and configurable `step` increments.
 - Two-way interaction: button clicking, direct numeric text editing, and keyboard Up/Down arrow key stepping.

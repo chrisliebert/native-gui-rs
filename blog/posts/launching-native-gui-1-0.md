@@ -3,10 +3,13 @@ title: "Launching Native GUI 1.0: Real Native Desktop Controls for Rust"
 date: 2026-10-18
 author: "Chris Liebert"
 tags: [announcement, 1.0, native desktop, architecture]
-summary: "One shared Rust API compiling to real Win32, GTK4, and AppKit controls — with zero webview tax and a deterministic headless Mock backend for CI."
+status: draft
+summary: "One shared Rust API compiling to real Win32, GTK4, and AppKit controls — with no webview runtime and a deterministic headless Mock backend for CI."
 ---
 
-Today we are excited to launch **Native GUI 1.0.0** on [crates.io](https://crates.io/crates/native-gui) and [GitHub](https://github.com/chrisliebert/native-gui-rs).
+> **Draft.** This post is written for the 1.0.0 release, which has not been published to crates.io yet. Until it is, use Native GUI from [GitHub](https://github.com/chrisliebert/native-gui-rs) as a git dependency.
+
+Native GUI 1.0.0 is ready for release on [crates.io](https://crates.io/crates/native-gui) and [GitHub](https://github.com/chrisliebert/native-gui-rs).
 
 Native GUI gives Rust desktop applications one clean, expressive widget and event API that compiles directly to genuine host operating system controls: **Win32** on Windows, **GTK4** on Linux, and **Cocoa/AppKit** on macOS, alongside **Web** (DOM), **TUI** (terminal cells), and a headless **Mock** backend for deterministic testing.
 
@@ -167,11 +170,11 @@ Operating systems strictly mandate that UI widgets must only be mutated from the
 
 ## 6. What's in 1.0.0
 
-The 1.0.0 release provides an evidenced, production-grade foundation:
+The 1.0.0 release includes:
 
 - **34 Widget Kinds:** `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`, and `MultiSelect`.
-- **Production Backend Parity:** Full production backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 71/73 window-scoped examples), alongside Web (DOM) and TUI (terminal cells).
-- **Headless Mock Oracle:** Microsecond-fast in-memory test runner executing without a display server.
+- **Native Desktop Backends:** Backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 71/73 window-scoped examples), alongside Web (DOM) and TUI (terminal cells).
+- **Headless Mock Oracle:** An in-memory test backend that runs without a display server.
 - **Strict Safety Boundary:** Zero `unsafe` blocks in core widget/event/layout/state architecture (only two bounded, SAFETY-commented raw-window-handle interop calls in `window_handle.rs`). All platform FFI is quarantined in dedicated backend crates (`native-gui-win32`, `native-gui-gtk`, `native-gui-cocoa`).
 - **Explicit Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 59 × 34 matrix (2,006 cells).
 - **Microbenchmarked Performance:** Widget property mutations execute in 26–103 ns. Event dispatch takes 60–93 ns.
@@ -185,7 +188,7 @@ The 1.0.0 release provides an evidenced, production-grade foundation:
 Native GUI 1.0 establishes the core foundation. Our public roadmap is focused on expanding developer capabilities:
 
 1. **PropertyGrid Native Inline Editors:** Full suite of in-place editing controls (embedded text inputs, color swatches, dropdowns, modal triggers) built on our two-phase transactional editing engine.
-2. **StyledText & Syntax Highlighting:** High-performance code editing with line numbers, gutter annotations, and syntax highlighting hooks.
+2. **StyledText & Syntax Highlighting:** Code editing with line numbers, gutter annotations, and syntax highlighting hooks.
 3. **Optional WebView Integration:** An opt-in webview container for hybrid scenarios (such as rendering HTML documentation or OAuth flows) without forcing the rest of the application into a web runtime.
 4. **WYSIWYG Visual Designer (`apps/native-gui-builder`):** A drag-and-drop UI designer with live code generation and `.native-gui-design.json` schema support, built using Native GUI itself.
 

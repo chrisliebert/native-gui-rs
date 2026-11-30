@@ -241,7 +241,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     "gui_gpu_paint": {
         "title": "GPU Paint Surface",
         "category": "demo",
-        "description": "High-performance GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.",
+        "description": "GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.",
         "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_background_tasks": {
@@ -460,7 +460,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     "gui_widget_data_list": {
         "title": "DataList",
         "category": "widget",
-        "description": "High-performance structured item list supporting large item counts and fast filtering.",
+        "description": "Structured item list for large item counts, with filtering.",
         "widget_doc": "reference/widget-reference.md#datalist",
     },
     "gui_widget_data_grid": {
@@ -538,13 +538,13 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     "gui_widget_vulkan_canvas": {
         "title": "VulkanCanvas",
         "category": "widget",
-        "description": "Embedded Vulkan rendering target integrated seamlessly into the native widget tree.",
+        "description": "Embedded Vulkan rendering target inside the native widget tree.",
         "widget_doc": "reference/widget-reference.md#vulkancanvas",
     },
     "gui_widget_metal_canvas": {
         "title": "MetalCanvas",
         "category": "widget",
-        "description": "Embedded Apple Metal rendering target integrated seamlessly into the native macOS widget tree.",
+        "description": "Embedded Apple Metal rendering target inside the native macOS widget tree.",
         "widget_doc": "reference/widget-reference.md#metalcanvas",
     },
 }

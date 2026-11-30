@@ -1,6 +1,6 @@
 # python-mcp-server
 
-A production-ready [Model Context Protocol](https://modelcontextprotocol.io) server
+A [Model Context Protocol](https://modelcontextprotocol.io) server
 written in Python and built on **FastMCP** (`mcp.server.fastmcp`). It exposes a
 small, **sandboxed** toolkit for local code and text work and returns
 **structured (Pydantic) output** for every tool.

@@ -54,7 +54,7 @@ pub struct Ui<B: Backend> {
 Today, **all 34 of our widget kinds are fully implemented** across our primary desktop platforms:
 - **Windows (Win32):** Real Win32 controls instantiated via `windows-rs` (`HWND` styled by `uxtheme.dll`).
 - **Linux (GTK4):** Real GTK4 controls managed via `gtk4-rs` (`GtkWidget` styled by system CSS).
-- **macOS (Cocoa):** Real AppKit controls via modern `objc2` (`NSWindow`, `NSButton`, `NSTextField`, `NSView`) with Apple Silicon runtime verification (B-645) and native contract suites (`crates/native-gui/tests/cocoa_contracts.rs`).
+- **macOS (Cocoa):** Real AppKit controls via modern `objc2` (`NSWindow`, `NSButton`, `NSTextField`, `NSView`) with Apple Silicon runtime verification and native contract suites (`crates/native-gui/tests/cocoa_contracts.rs`).
 - **Web & TUI:** WebAssembly DOM elements via `native-gui-web` and terminal ANSI cell grids via `native-gui-tui`.
 - **Mock:** Zero-dependency headless testing oracle via `native-gui-mock`.
 
@@ -92,7 +92,7 @@ GUI code is notoriously fragile in CI. `native-gui` relies on a **Mock-First** a
 Key testing policies:
 1. **Example tests in CI:** CI lanes run `cargo test -p native-gui-examples --examples` across example walkthrough targets, ensuring full scenario coverage is continuously verified.
 2. **Win32 test serialization:** To eliminate window station collisions during parallel test execution, native Win32 tests acquire a module-wide synchronization guard (`native_test_guard`), allowing headless tests to run in parallel while Win32 native tests run deterministically.
-3. **Automated visual regression diffing:** Visual regression baselines and CI enforcement (B-429 / B-329) are active. `scripts/visual_regression.py` enforces 64-bit pHash-DCT and exact dimension baselines in CI against committed PNG baselines.
+3. **Automated visual regression diffing:** Visual regression baselines and CI enforcement are active. `scripts/visual_regression.py` enforces 64-bit pHash-DCT and exact dimension baselines in CI against committed PNG baselines.
 
 ### The Architectural Documentation
 
@@ -111,14 +111,14 @@ Through extensive codebase expansion, our safety boundary has held firm:
 
 A useful accounting has to state where the library has deliberate boundaries and active roadmap work:
 
-### 1. Assistive Technology Daemon CI Verification (B-332, B-333, B-721)
-Compile-time accessibility mapping is complete: all 34 `WidgetKind` variants map to an `AccessibleRole` in `crates/native-gui-core/src/access.rs`, bridged to Win32 COM `IAccessible` / UI Automation, GTK AT-SPI2, and macOS NSAccessibility. However, **automated end-to-end testing with active third-party screen reader daemons (NVDA on Windows, Orca on Linux, VoiceOver on macOS) inside headless CI runners remains in active development.** Real assistive technology verification remains tracked under B-332, B-333, and B-721.
+### 1. Assistive Technology Daemon CI Verification
+Compile-time accessibility mapping is complete: all 34 `WidgetKind` variants map to an `AccessibleRole` in `crates/native-gui-core/src/access.rs`, bridged to Win32 COM `IAccessible` / UI Automation, GTK AT-SPI2, and macOS NSAccessibility. However, **automated end-to-end testing with active third-party screen reader daemons (NVDA on Windows, Orca on Linux, VoiceOver on macOS) inside headless CI runners remains in active development.** Real assistive technology verification is still open.
 
-### 2. PropertyGrid Native Inline Editors (B-074–B-076)
-Our advanced-controls program introduced `crates/native-gui-core/src/properties.rs`, providing a typed property arena, two-phase transactional editing, validation rules, and hosting substrates. The complete suite of **in-place native editing controls** (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is tracked in the backlog under B-074 through B-076.
+### 2. PropertyGrid Native Inline Editors
+Our advanced-controls program introduced `crates/native-gui-core/src/properties.rs`, providing a typed property arena, two-phase transactional editing, validation rules, and hosting substrates. The complete suite of **in-place native editing controls** (embedded text inputs, color swatches, dropdowns, and modal triggers inside cells) is on the roadmap.
 
 ### 3. StyledText & Syntax Highlighting
-A high-performance code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
+A code editor control with line numbers, gutter annotations, and syntax highlighting hooks is planned as part of the advanced-controls roadmap.
 
 ### 4. Optional Embedded WebView Integration
 An opt-in webview container for hybrid scenarios (such as rendering external HTML documentation or OAuth login flows) without forcing the rest of the application into a web runtime.

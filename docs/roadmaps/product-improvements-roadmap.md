@@ -63,7 +63,7 @@ advantage is required; correctness, reproducibility and losses remain visible.
 ### Status legend and evidence (reviewed 2026-10-02)
 
 `docs/backlog.md` is the live source of active task state, while
-`docs/archive/backlog-archive.md` records completed history; the statuses above
+`docs/backlog-archive.md` records completed history; the statuses above
 summarize both. **Shipped** means the milestone core landed and was verified;
 **In progress** means implementation or evidence is partial; **Planned** means no
 implementation row has started.
@@ -76,7 +76,7 @@ implementation row has started.
   captures pending; B-696). Captures establish rendering, not interaction
   coverage. This
   milestone does not mean every shared capability maps to Cocoa: for example,
-  `VulkanCanvas` remains unsupported pending the [CAP-026 cross-platform GPU bridge degradation contract](../decisions/cap-026-gpu-surface-contract.md)
+  `VulkanCanvas` remains unsupported pending the CAP-026 cross-platform GPU bridge degradation contract
   (capability discovery via `ui.supports_capability("vulkan_surface")`, typed `GuiError::UnsupportedCapability`,
   diagnostic placeholders, and forward-looking `CAMetalLayer` bridging), and the current platform matrix remains
   authoritative for capability status.
@@ -113,7 +113,7 @@ implementation row has started.
 - **M13 — Shipped:** in-app row drag/drop and OS file drops
   (B-047/B-153); extended MIME payloads and drag previews open (B-162).
 - **M14 — Shipped:** window state and geometry persistence (the
-  [CAP-025 window-state contract](../decisions/cap-025-window-state-persistence-contract.md),
+  CAP-025 window-state contract,
   B-269) implemented in `crates/native-gui-core/src/window_state.rs` with `WindowGeometry`,
   `RectGeometry`, `WindowShowState`, multi-monitor display clamping, atomic
   JSON persistence, and unit/functional tests.
@@ -134,8 +134,8 @@ implementation row has started.
   panes eliminating Ready/Redo overlap in `gui_wysiwyg_editor`).
 - **M17 — Planned:** embedded GPU surface capability discovery, graceful
   degradation semantics, diagnostic fallback rendering, and native Apple Metal
-  (`CAMetalLayer`) bridging under [CAP-022](../decisions/cap-022-gpu-acceleration-contract.md)
-  and [CAP-026](../decisions/cap-026-gpu-surface-contract.md) (B-175, B-664).
+  (`CAMetalLayer`) bridging under CAP-022
+  and CAP-026 (B-175, B-664).
 
 ### PRD and Backlog story mapping
 
@@ -267,7 +267,7 @@ Acceptance criteria:
 
 The CAP-026 APIs and automatic fallback behaviors below are **proposed (CAP-026,
 not implemented)**; they are not callable in the current source. See the
-[decision record](../decisions/cap-026-gpu-surface-contract.md).
+decision record.
 
 Deliverables:
 
@@ -299,7 +299,7 @@ actions/readiness auto-wait (B-822), captures, dialogs, harness isolation,
 and cross-backend parity remain open; this is not a complete E2E framework.
 Epic B-753 and gate B-754 define native-gui-e2e. The
 [design contract](../design/e2e-testing-framework.md) and
-[E2E-001 ADR](../decisions/e2e-001-in-process-driver-contract.md) specify Driver,
+E2E-001 ADR specify Driver,
 Locator, Element and Capture, owned surface boundaries, per-operation
 capabilities and explicit GuiError refusals. The proposed `e2e` feature now
 exists as an opt-in Cargo feature. M10 snapshot tooling is not this automation

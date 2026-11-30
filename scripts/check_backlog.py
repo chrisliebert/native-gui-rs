@@ -17,7 +17,7 @@ Checks (exit 1 when any fail):
    prose line between the first and last row (one blank line splits the table in
    two and drops the header row from the second half).
 6. (``--check-archive``, and always for the archive next to the checked backlog)
-   every row in ``docs/archive/backlog-archive.md`` is either ``done`` or carries
+   every row in ``docs/backlog-archive.md`` is either ``done`` or carries
    the explicit gate marker ``gated`` with a ``closing lane`` named in its Notes
    cell (B-985). The archive is completed history, so a parked row must name the
    lane that can close it instead of looking like claimable work; a row that is
@@ -77,7 +77,7 @@ CELL_NAMES = (
     "Plan",
     "Notes / Result",
 )
-# Archive invariant (B-985). docs/archive/backlog-archive.md holds completed
+# Archive invariant (B-985). docs/backlog-archive.md holds completed
 # history: a row is there because it is closed, or because it is parked behind a
 # host/contract gate that no lane on the current host can clear. A parked row
 # uses the single explicit gate marker `gated` and names its closing lane in
@@ -99,8 +99,8 @@ def repo_root() -> Path:
 
 
 def archive_path_for(path: Path) -> Path:
-    """The archive that belongs to a backlog file (``docs/archive/`` sibling)."""
-    return path.parent / "archive" / "backlog-archive.md"
+    """The archive that belongs to a backlog file (``backlog-archive.md`` beside it)."""
+    return path.parent / "backlog-archive.md"
 
 
 def load_archived_ids(path: Path) -> set[str]:
@@ -509,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check-archive",
         action="store_true",
-        help="check only the archived rows (docs/archive/backlog-archive.md next to "
+        help="check only the archived rows (docs/backlog-archive.md next to "
         "--file): every row must be `done` or the explicit gate marker `gated`",
     )
     args = parser.parse_args(argv)

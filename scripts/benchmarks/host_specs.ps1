@@ -11,7 +11,7 @@ function Get-HostSpecs {
     $ramSpeed = ($dimms | Select-Object -First 1).ConfiguredClockSpeed
     $ramTypeCode = ($dimms | Select-Object -First 1).SMBIOSMemoryType
     $ramType = switch ($ramTypeCode) { 26 { 'DDR4' } 34 { 'DDR5' } 35 { 'LPDDR5' } 30 { 'LPDDR4' } 24 { 'DDR3' } default { $null } }
-    $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta' } | ForEach-Object { $_.Name })
+    $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta|DisplayLink' } | ForEach-Object { $_.Name } | Select-Object -Unique)
     $video = Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentHorizontalResolution } | Select-Object -First 1
     $disk = $null
     try {
@@ -125,7 +125,11 @@ function Format-HostFinePrint {
     $parts = @()
     $parts += ('{0} ({1} cores / {2} threads)' -f $HostSpecs.cpu, $HostSpecs.cores, $HostSpecs.threads)
     $ram = '{0} GB' -f [Math]::Round($HostSpecs.ram_bytes / 1GB)
-    if ($HostSpecs.ram_type -and $HostSpecs.ram_mts) { $ram += (' {0}-{1} ({2} modules)' -f $HostSpecs.ram_type, $HostSpecs.ram_mts, $HostSpecs.ram_modules) }
+    if ($HostSpecs.ram_type -and $HostSpecs.ram_mts) {
+        $ram += (' {0}-{1}' -f $HostSpecs.ram_type, $HostSpecs.ram_mts)
+        # One reported module is usually soldered LPDDR, where a count says nothing.
+        if ($HostSpecs.ram_modules -gt 1) { $ram += (' ({0} modules)' -f $HostSpecs.ram_modules) }
+    }
     $parts += $ram
     if ($HostSpecs.gpu) { $parts += $HostSpecs.gpu }
     if ($HostSpecs.os_disk) {

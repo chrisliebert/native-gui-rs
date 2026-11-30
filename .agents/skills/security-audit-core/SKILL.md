@@ -63,7 +63,7 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 
 7. **File remediation rows**
    - Every gap becomes a new row in `docs/backlog.md` (P0 for red CI/hygiene, P1 for missing evidence or SAFETY, P2 for documentation drift).
-   - Use the same shape as earlier security-audit rows (search `docs/backlog.md` and `docs/archive/backlog-archive.md` for "security audit").
+   - Use the same shape as earlier security-audit rows (search `docs/backlog.md` and `docs/backlog-archive.md` for "security audit").
 
 8. **Close the audit**
    - Re-run `python scripts/check_all.py` and the three SAFETY invocations.

@@ -48,7 +48,7 @@ coherent example pairs instead of seven tiny demos:
 | `gui_calendar_planner` / `mock_calendar_planner` | B-148 | `calendar` | Date selection driving an appointment list and detail form, demonstrating `DateChanged`, list identity, validation, and persistence without claiming a full month-grid control. |
 
 The highest-leverage **API first** cluster is not another widget. A UI-thread
-command proxy and task runner would unlock honest versions of `thread`, `exec`,
+command proxy and task runner would unlock faithful versions of `thread`, `exec`,
 `fswatcher`, `sockets`, and `webrequest` without blocking the event loop or
 letting worker threads touch `Ui` directly. B-149 records that prerequisite and
 its first background-work example pair.

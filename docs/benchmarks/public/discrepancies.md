@@ -27,5 +27,5 @@ Rules:
 - **contradicted** — the same cell, on a comparable host, falls outside the
   published interval or exact value. Attach the raw artifact.
 - **not-comparable** — the host, quiescence, or component versions differ too
-  much for the rerun to speak to the claim. This is the honest result for the
+  much for the rerun to speak to the claim. This is the correct result for the
   first entry above: the published bundle was measured on Windows ARM64.

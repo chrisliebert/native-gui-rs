@@ -16,7 +16,7 @@
   <em>Same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with native Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls — browse <a href="docs/screenshot-gallery.md">75+ examples in the Screenshot Gallery</a>.</em>
 </p>
 
-## Fastest to a usable window, smallest in memory
+## Startup, memory and size, measured
 
 <table>
 <tr>
@@ -59,12 +59,12 @@ If you are building a desktop app in Rust, you should not have to choose between
 ### What is Native GUI? (in 10 seconds)
 
 - ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, for real OS look-and-feel and a small memory footprint. A bare window uses an 11.8 MiB working set and shows up 12.5 ms after launch on x64 (**14.1 ms** and 16.2 MiB on ARM64), against 24.5 MiB (330.4 MiB with its WebView2 processes) and 18.2 ms for a bare Tauri 2 window on x64, whose page loads at 204.7 ms (253.5 ms on ARM64) ([x64 comparison](docs/benchmarks/comparison.md), [ARM64 comparison](docs/benchmarks/comparison-arm64.md)). On macOS the same protocol shows a usable window in 137.9 ms with a 16.11 MiB footprint, at the measured Cocoa / AppKit launch floor (a minimal Swift `NSWindow` `Floor.app` is 128.4 ms on the same helper) ([macOS comparison](docs/benchmarks/comparison-macos.md)). On Linux (GTK4 on X11, same x64 machine, CPU locked at its 3.4 GHz base clock) it shows in 113.7 ms, at the measured GTK4 launch floor (a plain C GTK4 window is 109.1 ms on the same helper), against a blank Tauri window at 85.9 ms whose page loads at 923.0 ms ([Linux comparison](docs/benchmarks/comparison-linux.md)). In a 5,000-row grid on x64 an F2 edit shows on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
-- 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
+- 🎨 **Genuine OS controls:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
 - 🔍 **Sharp on high-DPI screens:** Windows, layout, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
-- 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
+- 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs.
 - 🚀 **Compact binary & lean footprint:** The bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64), and about **0.9 MB** with the size-optimized `release-small` profile (Linux GTK4, tools/size-probe 2026-10-03 baseline). That is small enough for lightweight system utilities and background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
-- 📜 **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
+- 📜 **MIT Licensed:** No dual licensing and no commercial-use restrictions.
 
 ---
 
@@ -87,7 +87,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 ### Quick Code Preview
 
-Build a native desktop application in just a few lines of clean, idiomatic Rust:
+A minimal native desktop application:
 
 ```rust,no_run
 use native_gui::prelude::*;
@@ -168,7 +168,9 @@ assert!(clicked);
 cargo add native-gui@1.0
 ```
 
-`native-gui` 1.0 is installed from crates.io as shown above; `Cargo.lock` records the resolved version for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
+> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, add the git dependency instead: `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
+
+`Cargo.lock` records the resolved version (or, for the git dependency, the commit) for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
 
 Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or `bindings`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
 
@@ -439,7 +441,7 @@ flowchart TB
 
 ## Native Controls & Capabilities
 
-- **Deterministic headless Mock backend:** Built-in headless backend enabling 100% deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
+- **Deterministic headless Mock backend:** Built-in headless backend for deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
 - Shared widget model (34 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `MultiSelect`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
@@ -459,7 +461,7 @@ flowchart TB
 - Test complete UI workflows headlessly in CI without a display server (no Xvfb, Wayland compositor, or virtual screen required).
 - The `MockBackend` records widget creation, property mutations, layout allocations, and event dispatches entirely in memory.
 - Drive user interactions programmatically (`ui.dispatch_events(...)`, synthetic events, background tasks) and assert widget state synchronously in pure Rust unit tests.
-- Instant test runs on every operating system — Windows, Linux, and macOS — ensuring reliable, non-flaky test passes in standard CI pipelines.
+- The same tests run unchanged on Windows, Linux, and macOS in ordinary CI runners.
 
 ### Dialog and Picker Widgets
 
@@ -527,7 +529,7 @@ ui.set_toolbar_items(toolbar, vec![
 - Use `RichText` for styled documents with inline formatting runs (`TextRun`), links, and in-flow images.
 - All are updated with `Ui::set_text(...)` and emit `UiEvent::TextChanged`.
 
-### High-Performance Graphics: Vulkan and Metal Canvases
+### GPU Graphics: Vulkan and Metal Canvases
 
 <p align="center">
   <a href="docs/screenshots/comparisons/showcase_gpu_canvas.png">
@@ -537,13 +539,13 @@ ui.set_toolbar_items(toolbar, vec![
   <em>Embedded GPU surfaces rendering 3D viewports natively (Vulkan on Windows/Linux, Metal on macOS) inside standard application windows.</em>
 </p>
 
-Native GUI supports high-performance GPU viewports directly inside native window layouts:
+Native GUI can host GPU viewports inside native window layouts:
 
 - **`VulkanCanvas`**: Provides a host surface for Vulkan rendering on supported Win32 and GTK4 platforms. Sized with `Ui::set_size(...)` and attached to normal containers or windows.
   - Native host handle information is retrieved via `Ui::vulkan_canvas_handle(widget_id)`.
   - For Ash surface setup, Wayland/X11/Win32 surface creation, and graceful degradation architecture, see the dedicated [Vulkan Surface Integration Guide](docs/guides/vulkan-surface.md).
   - An animated Vulkan 3D cube demo is available in `apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs` (run with `--features <backend-feature>,vulkan-demo`).
-  - Cocoa does not provide a native Vulkan surface; creating a `VulkanCanvas` on macOS returns `GuiError::UnsupportedCapability("vulkan_surface")`. Applications can discover capabilities dynamically via `Ui::gpu_surface_capabilities()` and configure fallback behavior as described in the [GPU surface contract](docs/decisions/cap-026-gpu-surface-contract.md).
+  - Cocoa does not provide a native Vulkan surface; creating a `VulkanCanvas` on macOS returns `GuiError::UnsupportedCapability("vulkan_surface")`. Applications can discover capabilities dynamically via `Ui::gpu_surface_capabilities()` and configure fallback behavior as described in the [Vulkan surface guide](docs/guides/vulkan-surface.md).
 - **`MetalCanvas` (macOS)**: Provides a native Apple Metal (`CAMetalLayer`) host area on macOS (`cocoa` backend).
   - Retrieve native Metal handles with `Ui::metal_canvas_handle(widget_id)` returning `MetalCanvasHandle { ns_view, ca_metal_layer, mtl_device }`.
   - See `apps/native-gui-examples/examples/gui_widget_metal_canvas.rs` and `apps/native-gui-examples/examples/gui_gpu_paint.rs` for real-time 3D Metal rendering.

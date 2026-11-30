@@ -1,10 +1,9 @@
 # Cross-Platform Drag-and-Drop Recipe
 
-> Normative specification: [CAP-009 Drag-and-Drop Completion Contract](../decisions/cap-009-drag-mime-preview-contract.md), [Widget Reference](../reference/widget-reference.md)  
+> Normative specification: CAP-009 Drag-and-Drop Completion Contract, [Widget Reference](../reference/widget-reference.md)  
 > API Reference: [`Ui::set_file_drop_target`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/native-gui-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/native-gui-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/native-gui-core/src/events.rs), [`UiEvent::Dropped`](../../crates/native-gui-core/src/events.rs)  
-> Tracking Item: `B-626`
 
-Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to seamlessly transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
+Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
 
 In `native-gui`, drag-and-drop is modeled through a lightweight, platform-agnostic, and deterministic event-driven API. Rather than forcing developers into fragile, platform-specific OLE COM objects or low-level X11/Wayland protocols, `native-gui` exposes two clean high-level capabilities:
 
@@ -173,7 +172,7 @@ let list_spec = WidgetSpec::new(WidgetKind::ListView)
 
 ### The Drag Activation Threshold & Double-Click Preservation
 
-A common flaw in desktop GUI libraries is confusing a mouse click with a drag gesture. In `native-gui`, backends enforce system-level drag hysteresis (FS-311 / B-485):
+A common flaw in desktop GUI libraries is confusing a mouse click with a drag gesture. In `native-gui`, backends enforce system-level drag hysteresis (FS-311):
 
 - A mouse button press records the anchor coordinate.
 - The drag session (`UiEvent::DragStarted`) is **only** armed once the cursor moves beyond the OS drag threshold:
@@ -820,6 +819,6 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 ### macOS (Cocoa / AppKit)
 
 - **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.native-gui.table-row"` pasteboard type.
-- **File Drop Target Status**: External file drop target bridging on macOS is tracked under [CAP-009](../decisions/cap-009-drag-mime-preview-contract.md) / `B-162`; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
+- **File Drop Target Status**: External file drop target bridging on macOS is tracked under CAP-009; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
 - **App Sandbox Entitlements**: If running inside an App Sandbox, dropped files grant temporary security-scoped access bookmarks. When writing files back or storing references, ensure standard sandbox bookmarks are created.
 - **Target Selection**: In AppKit, dragging onto an empty table area passes row `-1`. The `native-gui` Cocoa bridge automatically maps negative row indices to `table.numberOfRows`, converting empty-area drops into append operations.

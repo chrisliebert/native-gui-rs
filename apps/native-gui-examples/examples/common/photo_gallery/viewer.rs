@@ -3,7 +3,7 @@
 //! Connects the pure layout zoom/pan coordinate engine to pointer wheel zoom,
 //! drag pan gestures, 1:1 and fit toggles, keyboard shortcuts, typed canvas image
 //! resource lifecycles, and damage region invalidation per
-//! `docs/decisions/pg-117-viewer-zoom-pan-contract.md`.
+//! the `pg-117-viewer-zoom-pan-contract.md` decision record.
 //!
 //! Keeping this interactive bridge backend-agnostic makes the entire viewer gesture
 //! and state machine testable headlessly without native window dependencies.
