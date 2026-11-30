@@ -7,6 +7,17 @@ use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
+use lazy_dll::{
+    AccessibleObjectFromWindow, CoCreateInstance, CoInitializeEx, CoUninitialize,
+    CreateStdAccessibleObject, DragAcceptFiles, DragFinish, DragQueryFileW, DwmGetWindowAttribute,
+    DwmSetWindowAttribute, GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage,
+    GdipGetImageHeight, GdipGetImageWidth, GdiplusStartup, LresultFromObject, SHGetStockIconInfo,
+    UiaClientsAreListening, UiaDisconnectProvider, UiaHostProviderFromHwnd,
+    UiaRaiseAutomationEvent, UiaRaiseAutomationPropertyChangedEvent, UiaRaiseNotificationEvent,
+    UiaReturnRawElementProvider,
+};
+#[cfg(feature = "widgets-pickers")]
+use lazy_dll::{ChooseColorW, ChooseFontW, GetOpenFileNameW, GetSaveFileNameW};
 use windows::core::{s, w, IUnknown, IUnknownImpl, Interface, BSTR, PCWSTR, PWSTR};
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::Foundation::SYSTEMTIME;
@@ -15,10 +26,7 @@ use windows::Win32::Foundation::{
     HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, S_FALSE,
     S_OK, VARIANT_FALSE, VARIANT_TRUE, WIN32_ERROR, WPARAM,
 };
-use windows::Win32::Graphics::Dwm::{
-    DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS,
-    DWMWA_USE_IMMERSIVE_DARK_MODE,
-};
+use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_USE_IMMERSIVE_DARK_MODE};
 #[allow(unused_imports)]
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC,
@@ -35,14 +43,11 @@ use windows::Win32::Graphics::Gdi::{
     HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
     OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
-use windows::Win32::Graphics::GdiPlus::{
-    GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
-    GdipGetImageWidth, GdiplusStartup, GdiplusStartupInput, GpBitmap, GpImage,
-};
+use windows::Win32::Graphics::GdiPlus::{GdiplusStartupInput, GpBitmap, GpImage};
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoTaskMemAlloc, CoTaskMemFree, CoUninitialize, IDispatch,
-    IDispatch_Impl, IEnumString, IEnumString_Impl, ITypeInfo, CLSCTX_INPROC_SERVER,
-    COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, SAFEARRAY,
+    CoTaskMemAlloc, CoTaskMemFree, IDispatch, IDispatch_Impl, IEnumString, IEnumString_Impl,
+    ITypeInfo, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPPARAMS,
+    EXCEPINFO, SAFEARRAY,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
@@ -58,22 +63,21 @@ use windows::Win32::System::Variant::{
     VariantClear, VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4, VT_UNKNOWN,
 };
 use windows::Win32::UI::Accessibility::{
-    AccessibleObjectFromWindow, CreateStdAccessibleObject, IAccessible, IAccessible_Impl,
-    IRawElementProviderSimple, IRawElementProviderSimple_Impl, LresultFromObject, ProviderOptions,
-    ProviderOptions_ServerSideProvider, ProviderOptions_UseComThreading, UIA_ButtonControlTypeId,
-    UIA_CalendarControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId,
-    UIA_ControlTypePropertyId, UIA_DataGridControlTypeId, UIA_DocumentControlTypeId,
-    UIA_EditControlTypeId, UIA_FrameworkIdPropertyId, UIA_FullDescriptionPropertyId,
-    UIA_GroupControlTypeId, UIA_HasKeyboardFocusPropertyId, UIA_HelpTextPropertyId,
-    UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId, UIA_IsContentElementPropertyId,
-    UIA_IsControlElementPropertyId, UIA_IsEnabledPropertyId, UIA_IsKeyboardFocusablePropertyId,
-    UIA_IsOffscreenPropertyId, UIA_ListControlTypeId, UIA_NamePropertyId, UIA_PaneControlTypeId,
-    UIA_ProgressBarControlTypeId, UIA_RadioButtonControlTypeId, UIA_SeparatorControlTypeId,
-    UIA_SliderControlTypeId, UIA_SpinnerControlTypeId, UIA_TabControlTypeId, UIA_TextControlTypeId,
-    UIA_ToolBarControlTypeId, UIA_TreeControlTypeId, UIA_WindowControlTypeId,
-    UiaHostProviderFromHwnd, UiaReturnRawElementProvider, UiaRootObjectId, NAVDIR_DOWN,
-    NAVDIR_FIRSTCHILD, NAVDIR_LASTCHILD, NAVDIR_LEFT, NAVDIR_NEXT, NAVDIR_PREVIOUS, NAVDIR_RIGHT,
-    NAVDIR_UP, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON, ROLE_SYSTEM_COMBOBOX,
+    IAccessible, IAccessible_Impl, IRawElementProviderSimple, IRawElementProviderSimple_Impl,
+    ProviderOptions, ProviderOptions_ServerSideProvider, ProviderOptions_UseComThreading,
+    UIA_ButtonControlTypeId, UIA_CalendarControlTypeId, UIA_CheckBoxControlTypeId,
+    UIA_ComboBoxControlTypeId, UIA_ControlTypePropertyId, UIA_DataGridControlTypeId,
+    UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_FrameworkIdPropertyId,
+    UIA_FullDescriptionPropertyId, UIA_GroupControlTypeId, UIA_HasKeyboardFocusPropertyId,
+    UIA_HelpTextPropertyId, UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId,
+    UIA_IsContentElementPropertyId, UIA_IsControlElementPropertyId, UIA_IsEnabledPropertyId,
+    UIA_IsKeyboardFocusablePropertyId, UIA_IsOffscreenPropertyId, UIA_ListControlTypeId,
+    UIA_NamePropertyId, UIA_PaneControlTypeId, UIA_ProgressBarControlTypeId,
+    UIA_RadioButtonControlTypeId, UIA_SeparatorControlTypeId, UIA_SliderControlTypeId,
+    UIA_SpinnerControlTypeId, UIA_TabControlTypeId, UIA_TextControlTypeId,
+    UIA_ToolBarControlTypeId, UIA_TreeControlTypeId, UIA_WindowControlTypeId, UiaRootObjectId,
+    NAVDIR_DOWN, NAVDIR_FIRSTCHILD, NAVDIR_LASTCHILD, NAVDIR_LEFT, NAVDIR_NEXT, NAVDIR_PREVIOUS,
+    NAVDIR_RIGHT, NAVDIR_UP, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON, ROLE_SYSTEM_COMBOBOX,
     ROLE_SYSTEM_DIALOG, ROLE_SYSTEM_DROPLIST, ROLE_SYSTEM_GRAPHIC, ROLE_SYSTEM_GROUPING,
     ROLE_SYSTEM_LINK, ROLE_SYSTEM_LIST, ROLE_SYSTEM_OUTLINE, ROLE_SYSTEM_PAGETABLIST,
     ROLE_SYSTEM_PANE, ROLE_SYSTEM_PROGRESSBAR, ROLE_SYSTEM_PUSHBUTTON, ROLE_SYSTEM_RADIOBUTTON,
@@ -94,15 +98,13 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsSelectionPatternAvailablePropertyId, UIA_LiveRegionChangedEventId,
     UIA_RangeValuePatternId, UIA_RangeValueValuePropertyId, UIA_ScrollItemPatternId,
     UIA_SelectionItemIsSelectedPropertyId, UIA_SelectionItemPatternId, UIA_SelectionPatternId,
-    UIA_TogglePatternId, UIA_ValueValuePropertyId, UiaAppendRuntimeId, UiaClientsAreListening,
-    UiaDisconnectProvider, UiaRaiseAutomationEvent, UiaRaiseAutomationPropertyChangedEvent,
-    UiaRaiseNotificationEvent, UiaRect, UIA_EVENT_ID,
+    UIA_TogglePatternId, UIA_ValueValuePropertyId, UiaAppendRuntimeId, UiaRect, UIA_EVENT_ID,
 };
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::UI::Controls::Dialogs::{
-    ChooseColorW, ChooseFontW, GetOpenFileNameW, GetSaveFileNameW, CC_FULLOPEN, CC_RGBINIT,
-    CF_EFFECTS, CF_INITTOLOGFONTSTRUCT, CF_SCREENFONTS, CHOOSECOLORW, CHOOSEFONTW, OFN_EXPLORER,
-    OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    CC_FULLOPEN, CC_RGBINIT, CF_EFFECTS, CF_INITTOLOGFONTSTRUCT, CF_SCREENFONTS, CHOOSECOLORW,
+    CHOOSEFONTW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST,
+    OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
     BCM_GETIMAGELIST, BCM_SETIMAGELIST, BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN,
@@ -161,11 +163,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     SetCapture, SetFocus,
 };
 use windows::Win32::UI::Shell::{
-    CLSID_AutoComplete, DragAcceptFiles, DragFinish, DragQueryFileW, IAutoComplete2,
-    IAutoCompleteDropDown, SHGetStockIconInfo, ACO_AUTOSUGGEST, HDROP, SHGSI_ICON, SHGSI_LARGEICON,
-    SHGSI_SMALLICON, SHSTOCKICONID, SHSTOCKICONINFO, SIID_APPLICATION, SIID_DELETE,
-    SIID_DOCNOASSOC, SIID_ERROR, SIID_FIND, SIID_FOLDER, SIID_HELP, SIID_INFO, SIID_SETTINGS,
-    SIID_WARNING,
+    CLSID_AutoComplete, IAutoComplete2, IAutoCompleteDropDown, ACO_AUTOSUGGEST, HDROP, SHGSI_ICON,
+    SHGSI_LARGEICON, SHGSI_SMALLICON, SHSTOCKICONID, SHSTOCKICONINFO, SIID_APPLICATION,
+    SIID_DELETE, SIID_DOCNOASSOC, SIID_ERROR, SIID_FIND, SIID_FOLDER, SIID_HELP, SIID_INFO,
+    SIID_SETTINGS, SIID_WARNING,
 };
 #[cfg(feature = "widgets-range")]
 use windows::Win32::UI::WindowsAndMessaging::ES_NUMBER;
@@ -230,6 +231,7 @@ use native_gui_core::{FontEffects, Rgba};
 
 mod comctl;
 mod dark;
+mod lazy_dll;
 mod scroll;
 mod timer;
 mod tray;
@@ -15801,7 +15803,7 @@ unsafe fn load_shell_stock_icon(
             // renditions and resample the first one that has artwork.
             for source_extent in [extent, 48, 64, 256, 16, 24] {
                 let mut large = HICON::default();
-                let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
+                let extracted = lazy_dll::SHDefExtractIconW(
                     PCWSTR(location.szPath.as_ptr()),
                     location.iIcon,
                     0,
@@ -15830,7 +15832,7 @@ unsafe fn load_shell_stock_icon(
             // black square, B-1568); shell32.dll keeps a gear at -16826.
             let extent = size.pixels();
             let mut gear = HICON::default();
-            let extracted = windows::Win32::UI::Shell::SHDefExtractIconW(
+            let extracted = lazy_dll::SHDefExtractIconW(
                 w!("shell32.dll"),
                 -16826,
                 0,
@@ -17224,7 +17226,8 @@ fn windows_error_from(context: &'static str, error: &windows::core::Error) -> Gu
 /// value is missing or unreadable, so callers report "unknown" instead of
 /// guessing.
 fn read_apps_use_light_theme() -> Option<ThemeMode> {
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    use crate::lazy_dll::RegGetValueW;
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 
     let mut value: u32 = 0;
     let mut size = size_of::<u32>() as u32;
@@ -22768,12 +22771,9 @@ unsafe fn choose_open_file(owner_hint: HWND) -> Option<String> {
 unsafe fn choose_folder(owner_hint: HWND) -> Option<String> {
     // SAFETY: The dialog owner is null or a live HWND and OPENFILENAMEW/text buffers stay allocated until the synchronous dialog returns.
     unsafe {
+        use crate::lazy_dll::{OleInitialize, SHBrowseForFolderW, SHGetPathFromIDListW};
         use windows::Win32::System::Com::CoTaskMemFree;
-        use windows::Win32::System::Ole::OleInitialize;
-        use windows::Win32::UI::Shell::{
-            SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS,
-            BROWSEINFOW,
-        };
+        use windows::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW};
 
         let owner = top_level_window(owner_hint);
         let com_initialized = OleInitialize(None).is_ok();
