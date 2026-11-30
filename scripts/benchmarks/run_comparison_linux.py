@@ -38,6 +38,7 @@ import json
 import math
 import os
 import platform
+import re
 import shutil
 import statistics
 import subprocess
@@ -200,6 +201,156 @@ def read_text(path: str) -> str:
         return ""
 
 
+def ghz(khz: int) -> str:
+    return f"{khz / 1e6:.1f} GHz"
+
+
+def cpu_power_state() -> dict:
+    """Governor, EPP, turbo, frequency limits and idle states, per core type.
+
+    Cores are grouped by cpuinfo_max_freq (on hybrid Intel parts that splits
+    performance and efficiency cores).
+    """
+    base_dir = Path("/sys/devices/system/cpu")
+    cores = []
+    for d in sorted(base_dir.glob("cpu[0-9]*"), key=lambda p: int(p.name[3:])):
+        f = d / "cpufreq"
+        if not f.is_dir():
+            continue
+        idle = []
+        for st in sorted((d / "cpuidle").glob("state[0-9]*")):
+            idle.append(
+                {
+                    "name": read_text(str(st / "name")),
+                    "disabled": read_text(str(st / "disable")) == "1",
+                }
+            )
+        cores.append(
+            {
+                "cpu": d.name,
+                "governor": read_text(str(f / "scaling_governor")),
+                "epp": read_text(str(f / "energy_performance_preference")),
+                "min_khz": int(read_text(str(f / "scaling_min_freq")) or 0),
+                "max_khz": int(read_text(str(f / "scaling_max_freq")) or 0),
+                "cpuinfo_max_khz": int(read_text(str(f / "cpuinfo_max_freq")) or 0),
+                "base_khz": int(read_text(str(f / "base_frequency")) or 0),
+                "idle": idle,
+            }
+        )
+    no_turbo = read_text(str(base_dir / "intel_pstate" / "no_turbo"))
+    boost = read_text(str(base_dir / "cpufreq" / "boost"))
+    turbo = None
+    if no_turbo in ("0", "1"):
+        turbo = no_turbo == "0"
+    elif boost in ("0", "1"):
+        turbo = boost == "1"
+    groups: dict[int, list[dict]] = {}
+    for c in cores:
+        groups.setdefault(c["cpuinfo_max_khz"], []).append(c)
+    group_info = []
+    for top, members in sorted(groups.items(), reverse=True):
+        mins = sorted({c["min_khz"] for c in members})
+        maxs = sorted({c["max_khz"] for c in members})
+        group_info.append(
+            {
+                "cpuinfo_max_khz": top,
+                "count": len(members),
+                "scaling_min_khz": mins,
+                "scaling_max_khz": maxs,
+                "base_khz": members[0]["base_khz"],
+            }
+        )
+    governors = sorted({c["governor"] for c in cores})
+    epps = sorted({c["epp"] for c in cores if c["epp"]})
+    idle_names = [i["name"] for i in cores[0]["idle"]] if cores else []
+    disabled = sorted(
+        {i["name"] for c in cores for i in c["idle"] if i["disabled"]},
+        key=lambda n: idle_names.index(n) if n in idle_names else 99,
+    )
+    locked = all(len(g["scaling_min_khz"]) == 1 and g["scaling_min_khz"] == g["scaling_max_khz"] for g in group_info)
+    parts = [f"CPU governor {'/'.join(governors)}"]
+    if epps:
+        parts.append(f"EPP {'/'.join(epps)}")
+    if turbo is not None:
+        parts.append("turbo on" if turbo else "turbo off")
+    if locked:
+        parts.append(
+            "frequency locked at "
+            + " / ".join(f"{ghz(g['scaling_max_khz'][0])} ({g['count']} threads)" for g in group_info)
+        )
+    else:
+        parts.append(
+            "frequency range "
+            + " / ".join(
+                f"{ghz(min(g['scaling_min_khz']))}–{ghz(max(g['scaling_max_khz']))} ({g['count']} threads)"
+                for g in group_info
+            )
+        )
+    if disabled:
+        parts.append(f"idle states {', '.join(disabled)} disabled")
+    else:
+        parts.append("all idle states enabled")
+    return {
+        "governors": governors,
+        "epp": epps,
+        "turbo": turbo,
+        "frequency_locked": locked,
+        "core_groups": group_info,
+        "idle_states": idle_names,
+        "idle_states_disabled": disabled,
+        "summary": ", ".join(parts),
+    }
+
+
+class FreqSampler:
+    """Samples every core's scaling_cur_freq while the timed launches run."""
+
+    def __init__(self, interval: float = 0.25) -> None:
+        import threading
+
+        self.interval = interval
+        self.samples: dict[str, list[int]] = {}
+        self.top: dict[str, int] = {}
+        for d in Path("/sys/devices/system/cpu").glob("cpu[0-9]*"):
+            if (d / "cpufreq").is_dir():
+                self.samples[d.name] = []
+                self.top[d.name] = int(read_text(str(d / "cpufreq" / "cpuinfo_max_freq")) or 0)
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            for cpu in self.samples:
+                v = read_text(f"/sys/devices/system/cpu/{cpu}/cpufreq/scaling_cur_freq")
+                if v.isdigit():
+                    self.samples[cpu].append(int(v))
+            self._stop.wait(self.interval)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> dict:
+        self._stop.set()
+        self._thread.join()
+        groups: dict[int, list[int]] = {}
+        for cpu, vals in self.samples.items():
+            groups.setdefault(self.top[cpu], []).extend(vals)
+        out = []
+        for top, vals in sorted(groups.items(), reverse=True):
+            if not vals:
+                continue
+            out.append(
+                {
+                    "cpuinfo_max_khz": top,
+                    "samples": len(vals),
+                    "min_khz": min(vals),
+                    "median_khz": int(statistics.median(vals)),
+                    "max_khz": max(vals),
+                }
+            )
+        return {"interval_s": self.interval, "groups": out}
+
+
 def os_release() -> dict:
     info = {}
     for line in read_text("/etc/os-release").splitlines():
@@ -264,9 +415,8 @@ def collect_host(commit: str, launch_priority: str) -> dict:
     )
     kernel = platform.release()
     rustc = capture(["rustc", "--version"])
-    governor = read_text("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor") or "unknown"
-    epp = read_text("/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference")
-    power_plan = f"CPU governor {governor}" + (f" (EPP {epp})" if epp else "")
+    cpu_power = cpu_power_state()
+    power_plan = cpu_power["summary"]
     ac = None
     for p in Path("/sys/class/power_supply").glob("*"):
         if read_text(str(p / "type")) == "Mains":
@@ -345,6 +495,7 @@ def collect_host(commit: str, launch_priority: str) -> dict:
         "desktop": desktop_note,
         "power_source": power_source,
         "power_plan": power_plan,
+        "cpu_power": cpu_power,
         "display": display,
         "display_scale_percent": scale_pct,
         "rustc": rustc,
@@ -353,6 +504,27 @@ def collect_host(commit: str, launch_priority: str) -> dict:
         "launch_priority": launch_priority,
         "fine_print": fine,
     }
+
+
+def visible_windows() -> list[str]:
+    """Other apps' top-level windows that are on screen (not minimized).
+
+    A visible window that keeps repainting (a browser, an Electron app)
+    competes with the timed apps for the GPU and the compositor; on the
+    NVIDIA host one such window roughly doubled every time-to-window cell,
+    so the run records what was on screen when it started.
+    """
+    out = []
+    root = capture(["xprop", "-root", "_NET_CLIENT_LIST"])
+    for wid in re.findall(r"0x[0-9a-f]+", root):
+        props = capture(["xprop", "-id", wid, "_NET_WM_STATE", "_NET_WM_WINDOW_TYPE", "WM_CLASS"])
+        if "_NET_WM_STATE_HIDDEN" in props:
+            continue
+        if re.search(r"_NET_WM_WINDOW_TYPE_(DOCK|DESKTOP)", props):
+            continue
+        m = re.search(r'WM_CLASS\(STRING\) = "[^"]*", "([^"]*)"', props)
+        out.append(m.group(1) if m else wid)
+    return out
 
 
 def git_commit() -> str:
@@ -606,6 +778,24 @@ def ensure_electron(skip_build: bool) -> Path | None:
     return exe if exe.exists() else None
 
 
+def freq_line(host: dict) -> str:
+    run = host.get("cpu_freq_during_run") or {}
+    groups = run.get("groups") or []
+    if not groups:
+        return "not sampled"
+    parts = []
+    for g in groups:
+        parts.append(
+            f"cores with a {ghz(g['cpuinfo_max_khz'])} top clock read "
+            f"{ghz(g['min_khz'])}–{ghz(g['max_khz'])} (median {ghz(g['median_khz'])})"
+        )
+    return (
+        "; ".join(parts)
+        + f" across {sum(g['samples'] for g in groups)} `scaling_cur_freq` reads, "
+        f"every {run.get('interval_s', 0.25)} s on every core during the timed launches"
+    )
+
+
 def write_markdown(path: Path, rows: list[dict], web_rows: list[dict], host: dict, runs: int, warmup: int) -> None:
     def row_line(r: dict) -> str:
         if r.get("status") != "measured":
@@ -667,6 +857,10 @@ def write_markdown(path: Path, rows: list[dict], web_rows: list[dict], host: dic
         f"- **Date:** {date_utc}",
         f"- **Host:** {host['fine_print']}",
         f"- **Launch condition:** {launch}",
+        f"- **CPU power:** {host.get('power_plan', '')}",
+        f"- **Measured core clock:** {freq_line(host)}",
+        "- **Other windows on screen at start:** "
+        + (", ".join(host.get("visible_windows_at_start") or []) or "none (everything else minimized or closed)"),
         f"- **Protocol:** release builds; time-to-window = {runs} measured launches",
         f"  per framework after {warmup} discarded warm-up launches, run round-robin",
         "  across frameworks. A clock starts immediately before the process is",
@@ -777,9 +971,16 @@ def write_markdown(path: Path, rows: list[dict], web_rows: list[dict], host: dic
         "",
         "# re-measure without rebuilding",
         "python3 scripts/benchmarks/run_comparison_linux.py --skip-build",
+        "",
+        "# startup breakdown for native-gui and the GTK4 floor app",
+        "python3 scripts/benchmarks/linux_startup_profile.py --out target/bench-linux/profile",
         "```",
         "",
-        "Run it from a logged-in X11 desktop session (or XWayland) at normal priority.",
+        "Run it from a logged-in X11 desktop session (or XWayland) at normal priority,",
+        "with other app windows minimized or closed: a window that keeps repainting",
+        "competes for the GPU and the compositor. The report records the CPU governor,",
+        "EPP, turbo and idle-state settings and samples every core's clock during the",
+        "timed launches; it does not change them.",
         "The helper `scripts/benchmarks/linux_time_launch.c` is compiled on demand",
         "(`apt install build-essential libx11-dev libxres-dev`). Tauri needs",
         "`libwebkit2gtk-4.1-dev`; GPUI needs the xkbcommon, X11-xcb, fontconfig,",
@@ -919,6 +1120,12 @@ def main() -> int:
         }
         timing_jobs.append(job)
 
+    on_screen = visible_windows()
+    host["visible_windows_at_start"] = on_screen
+    if on_screen:
+        print(f"warning: other windows are on screen and may repaint during the run: {', '.join(on_screen)}")
+    sampler = FreqSampler()
+    sampler.start()
     print(f"== time-to-window: {warmup} warm-up + {runs} measured rounds, round-robin ==")
     for rnd in range(warmup + runs):
         kind = " (warm-up, discarded)" if rnd < warmup else ""
@@ -1069,6 +1276,7 @@ def main() -> int:
         }
     )
 
+    host["cpu_freq_during_run"] = sampler.stop()
     out_dir: Path = args.output_dir
     if not out_dir.is_absolute():
         out_dir = ROOT / out_dir
