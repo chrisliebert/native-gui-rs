@@ -5,8 +5,8 @@ comparators (backlog **B-194**). Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
 
-- **Date:** 2026-11-19 23:47 UTC
-- **Host:** Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 (1 modules) · Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale · Rust 1.97.1 · run 2026-11-19
+- **Date:** 2026-11-30 01:53 UTC
+- **Host:** Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 (1 modules) · DisplayLink USB Device, DisplayLink USB Device, Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale, Windows text size 175% · Rust 1.97.1 · built from commit 2b79e3a3 · run 2026-11-29
 - **Protocol:** release builds; time-to-window = 31 measured launches
   per framework after 3 discarded warm-up launches, run round-robin
   across frameworks. A Stopwatch starts immediately before .NET
@@ -21,15 +21,17 @@ estimated. Cells that could not be exercised say `not-run` and why.
 
 | Framework | Release exe | Time-to-window (median) | P10 / P90 | Working set | Peak working set | Comparator app |
 |---|---|---|---|---|---|---|
-| native-gui | 0.89 MiB | 14.7 ms | 13.5 / 19.1 ms (n=31) | 20.43 MiB | 20.45 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
-| egui | 3.67 MiB | 120.8 ms | 113.3 / 134.1 ms (n=31) | 66.25 MiB | 70.48 MiB | eframe/egui 0.32 minimal app (glow renderer) |
-| iced | 8.81 MiB | 360.0 ms | 344.8 / 364.1 ms (n=31) | 129.48 MiB | 135.72 MiB | iced 0.13 minimal app (wgpu + tiny-skia features) |
-| Tauri | 6.66 MiB | 21.6 ms | 19.8 / 24.4 ms (n=31) | 30.00 MiB | 30.08 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
+| native-gui | 1.02 MiB | 17.8 ms | 15.5 / 31.2 ms (n=31) | 18.04 MiB | 18.04 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
+| egui | 3.67 MiB | 134.6 ms | 132.2 / 150.6 ms (n=31) | 71.14 MiB | 75.42 MiB | eframe/egui 0.32 minimal app (glow renderer) |
+| iced | 8.91 MiB | 364.8 ms | 348.3 / 376.1 ms (n=31) | 121.06 MiB | 126.41 MiB | iced 0.14 minimal app (wgpu + tiny-skia features) |
+| Tauri | 6.66 MiB | 32.9 ms | 30.9 / 35.4 ms (n=31) | 27.44 MiB | 27.63 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
+| Slint | 10.17 MiB | 330.2 ms | 315.3 / 349.6 ms (n=31) | 89.38 MiB | 96.56 MiB | Slint 1.19 minimal app (default features: winit + FemtoVG renderer) |
+| GPUI | 8.60 MiB | 149.8 ms | 145.7 / 151.6 ms (n=31) | 46.14 MiB | 53.86 MiB | GPUI 0.2.2 (Zed, crates.io) minimal app (DirectX 11 renderer) |
 
-- **Tauri page loaded:** median 283.1 ms (P10 278.6 / P90 290.4 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebView2 reports the page finished loading, so this is the earliest point its content can be on screen.
-- **Executable architecture (PE header):** native-gui ARM64, egui ARM64, iced ARM64, Tauri ARM64, Electron ARM64.
+- **Tauri page loaded:** median 389.0 ms (P10 381.8 / P90 404.1 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebView2 reports the page finished loading, so this is the earliest point its content can be on screen.
+- **Executable architecture (PE header):** native-gui ARM64, egui ARM64, iced ARM64, Tauri ARM64, Slint ARM64, GPUI ARM64, Electron ARM64.
 
-<sub>Measured on: Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 (1 modules) · Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale · Rust 1.97.1 · run 2026-11-19</sub>
+<sub>Measured on: Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB LPDDR5-8448 (1 modules) · DisplayLink USB Device, DisplayLink USB Device, Qualcomm(R) Adreno(TM) X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Microsoft Windows 11 Home ARM64 26H2 (build 26300.9974) · Balanced power plan, Best performance power mode, on AC power · 2944x1840 @ 59 Hz, 100% scale, Windows text size 175% · Rust 1.97.1 · built from commit 2b79e3a3 · run 2026-11-29</sub>
 
 Interpreting the columns:
 
@@ -63,9 +65,9 @@ cell is the produced installer.
 | Electron runtime (unpacked, npm) | 366.16 MiB | electron npm runtime + minimal app (apps/electron-min) |
 | Electron app payload | 1425 bytes | `main.js` + `index.html` + `package.json` |
 | Electron launcher exe | 216.08 MiB | `electron.exe` alone (the process the protocol launches) |
-| Electron time-to-window (median of 31) | 94.7 ms | P10 93.7 / P90 99.4 ms; same window-title protocol as the rows above |
-| Electron working set (main process) | 104.58 MiB | protocol parity with the cargo rows; peak 104.84 MiB |
-| Electron working set (process tree) | 315.09 MiB | main process + 3 Chromium children - the real runtime floor |
+| Electron time-to-window (median of 31) | 115.1 ms | P10 111.3 / P90 115.9 ms; same window-title protocol as the rows above |
+| Electron working set (main process) | 99.45 MiB | protocol parity with the cargo rows; peak 99.51 MiB |
+| Electron working set (process tree) | 290.15 MiB | main process + 3 Chromium children - the real runtime floor |
 | Tauri NSIS installer | 1.51 MiB | NSIS installer tauri-min_0.1.0_arm64-setup.exe (excludes the WebView2 system prerequisite) |
 
 Caveats:

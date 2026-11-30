@@ -7,7 +7,7 @@ built by `scripts/benchmarks/apps/grid_dataset.rs` and a JS copy for Tauri) in a
 24 px rows, 120 px columns and 12 px Segoe UI. Each app puts the row count and a digest of the data
 in its title once the grid is built, and the harness checks the digest.
 
-Measured on Windows x64.
+Measured on Windows x64 and Windows ARM64.
 
 | Framework | How the grid is built |
 | --- | --- |
@@ -62,6 +62,32 @@ and a frame counted by screen reading can't be faster than the display refresh.
 
 Release exe size of the grid apps: native-gui 1.06 MiB, Tauri 8.22 MiB, iced 10.51 MiB, Slint 14.13 MiB, GPUI 10.42 MiB.
 
+## Windows ARM64
+
+<sub>ARM64 (YogaCL): Snapdragon X Elite X1E78100 · 32 GB LPDDR5-8448 · DisplayLink USB Device, DisplayLink USB Device, Adreno X1-85 GPU · Micron MTFDKCD1T0TGE-1BK1AABLA NVMe · Windows 11 Home 26H2 build 26300.9974 · 100% scale, text size 175% · Rust 1.97.1 · commit 2b79e3a3 · run 2026-11-29 · 31 launches per app and row count after 3 warm-ups, round-robin; 5 interaction sessions after 1 warm-up, 7 clicks and 7 F2 presses per session; display 59 Hz. Release builds. Data: [grid-comparison-arm64.json](grid-comparison-arm64.json).</sub>
+
+### 500 rows
+
+| Framework | Render (ms) | First window (ms) | Memory, main (MiB) | Memory, tree (MiB) | Click (ms) | F2 edit (ms) | Scroll FPS | Jank frames | Scrolled for | Rows visible | Row height (px) | Misses |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| native-gui | 119.1 (113.1–122.6) | 17.3 (15.9–20.0) | 20.8 (20.8–20.8) | 20.8 (20.8–20.8) | 16.5 (15.6–32.7) | 16.6 (15.4–29.2) | 60.0 (60.0–60.0) | 0 of 1145 | 3.8 s | 25 | 24 | 0 |
+| Tauri | 596.0 (581.1–606.1) | 28.9 (27.1–31.6) | 29.6 (29.6–29.7) | 446.5 (446.3–450.8) | 17.3 (16.4–49.8) | 17.4 (16.7–97.7) | 60.0 (60.0–60.1) | 0 of 275 | 0.9 s | 15 | 40 | 0 |
+| iced | 599.3 (584.9–621.4) | 396.4 (392.1–412.5) | 143.6 (143.5–143.6) | 143.6 (143.5–143.6) | 17.0 (11.7–33.4) | 17.3 (16.5–33.2) | 60.0 (60.0–60.0) | 0 of 498 | 1.6 s | 24 | 25 | 0 |
+| Slint | 504.0 (496.2–542.8) | 341.4 (328.9–375.8) | 151.7 (151.7–151.9) | 151.7 (151.7–151.9) | 18.2 (16.7–33.7) | 33.4 (28.8–34.2) | 59.9 (59.9–60.0) | 0 of 466 | 1.5–1.6 s | 25 | 24 | 0 |
+| GPUI | 221.0 (215.8–254.0) | 145.9 (142.9–148.2) | 197.6 (197.6–197.7) | 197.6 (197.6–197.7) | 33.3 (32.6–49.3) | 32.9 (32.4–33.5) | 60.0 (60.0–60.0) | 0 of 480 | 1.6 s | 25 | 24 | 0 |
+
+### 5,000 rows
+
+| Framework | Render (ms) | First window (ms) | Memory, main (MiB) | Memory, tree (MiB) | Click (ms) | F2 edit (ms) | Scroll FPS | Jank frames | Scrolled for | Rows visible | Row height (px) | Misses |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| native-gui | 115.7 (113.0–119.7) | 19.9 (19.1–22.6) | 22.3 (22.3–22.4) | 22.3 (22.3–22.4) | 16.2 (11.2–32.5) | 16.4 (15.4–33.4) | 60.0 (60.0–60.0) | 0 of 3604 | 12.0 s | 25 | 24 | 0 |
+| Tauri | 1,013.9 (995.0–1,028.6) | 28.7 (26.6–29.9) | 29.6 (29.6–29.7) | 753.9 (753.0–758.7) | 50.1 (34.0–100.0) | 67.9 (66.3–150.4) | 27.3 (25.3–31.5) | 167 of 1307 | 9.2–9.3 s | 15 | 40 | 0 |
+| iced | 719.6 (715.3–747.5) | 514.5 (511.5–526.3) | 292.9 (292.6–293.2) | 292.9 (292.6–293.2) | 50.5 (49.8–66.6) | 51.8 (49.8–67.5) | 60.0 (60.0–60.0) | 0 of 3598 | 12.0 s | 24 | 25 | 0 |
+| Slint | 501.8 (485.7–516.0) | 332.1 (328.6–348.2) | 154.8 (154.5–154.9) | 154.8 (154.5–154.9) | 17.6 (16.4–33.1) | 33.7 (24.0–34.7) | 60.0 (60.0–60.0) | 0 of 3600 | 12.0 s | 25 | 24 | 0 |
+| GPUI | 247.7 (216.9–251.0) | 147.5 (145.6–151.2) | 200.5 (199.6–200.6) | 200.5 (199.6–200.6) | 33.2 (32.3–49.5) | 33.0 (31.9–33.6) | 60.0 (60.0–60.0) | 0 of 3599 | 12.0 s | 25 | 24 | 0 |
+
+Release exe size of the grid apps: native-gui 1.00 MiB, Tauri 6.93 MiB, iced 9.09 MiB, Slint 12.50 MiB, GPUI 8.80 MiB.
+
 ## Limits
 
 - Tauri's table is plain HTML with no virtualization. A web app could add a virtual-scrolling library;
@@ -80,8 +106,6 @@ Release exe size of the grid apps: native-gui 1.06 MiB, Tauri 8.22 MiB, iced 10.
   row selected by the previous trial, nothing changes on screen; that trial counts as a miss and is left out.
 - Windows "Text size" (Settings > Accessibility) above 100% enlarges WebView2 text on top of the display
   scale, so on such a machine the Tauri rows grow and fewer fit. The native apps ignore that setting here.
-- ARM64 data-grid runs with recorded busy checks are not yet published; bare-window Windows 11 ARM64
-  startup results are in [comparison-arm64.md](comparison-arm64.md).
 
 Re-run with `powershell -File scripts/benchmarks/run_grid_comparison.ps1` (add `-Label arm64` on ARM64),
 then `python scripts/benchmarks/generate_grid_report.py`.

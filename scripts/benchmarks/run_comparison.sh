@@ -328,7 +328,7 @@ target_note() {
     case "$1" in
         native-gui) printf '%s' 'gui_widget_window example, gtk-backend feature (GTK4 controls)' ;;
         egui) printf '%s' 'eframe/egui 0.32 minimal app (glow renderer)' ;;
-        iced) printf '%s' 'iced 0.13 minimal app (wgpu + tiny-skia features)' ;;
+        iced) printf '%s' 'iced 0.14 minimal app (wgpu + tiny-skia features)' ;;
         tauri) printf '%s' 'tauri 2 minimal app, static assets embedded (custom-protocol)' ;;
         *) return 1 ;;
     esac
