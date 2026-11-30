@@ -84,8 +84,34 @@ What the grid numbers say (medians; full breakdown in the [report](docs/benchmar
 - **Click, F2 edit, and scroll smoothness:** At 5,000 rows on x64, GPUI (16.7 ms click, 16.7 ms F2) and Slint (17.4 / 16.7 ms) respond within one 59 Hz display refresh. `native-gui` opens its F2 editor in 16.4 ms but shows a row click one refresh later (33.2 ms; 32.5 ms at 500 rows), level with Tauri (33.0 / 49.8 ms) and iced (34.0 / 49.8 ms). On wheel scrolling, `native-gui` runs at 60.0 fps (2 jank frames of 3,598), iced 59.9 fps (0 of 3,600), GPUI 59.9 fps (4 of 3,591), Slint 59.6 fps (23 of 3,577), and unvirtualized Tauri drops to 21.1 fps (897 of 966).
 - **On ARM64 (YogaCL):** `native-gui` shows the grid in 119.1 ms at 500 rows and 115.7 ms at 5,000, ahead of GPUI (221.0 / 247.7 ms), Slint (504.0 / 501.8 ms), Tauri at 500 rows (596.0 ms), and iced (599.3 / 719.6 ms); Tauri needs 1,013.9 ms at 5,000 rows. Memory is 20.8 / 22.3 MiB, against iced 143.6 / 292.9, Slint 151.7 / 154.8, GPUI 197.6 / 200.5, and Tauri 446.5 / 753.9 MiB with WebView2; the grid exe is 1.00 MiB against 6.93 to 12.50 MiB. At 5,000 rows a click shows in 16.2 ms and an F2 edit in 16.4 ms, then Slint (17.6 / 33.7 ms), GPUI (33.2 / 33.0 ms), Tauri (50.1 / 67.9 ms), and iced (50.5 / 51.8 ms). Every app except Tauri scrolls at 60.0 fps with 0 jank frames; Tauri runs at 27.3 fps (167 of 1,307 jank). This laptop's Windows text size is 175%, which enlarges WebView2 text, so Tauri's rows are 40 px tall and 15 fit on screen against 24–25 for the others.
 
+## macOS (MacBook Air M4)
+
+First published bare-window comparison on macOS, run **2026-11-30** from 12:27–12:33 AM PT with the same protocol as the Windows columns: release builds, median of 31 launches after 3 warm-ups, round-robin, timed from process start to the first visible titled window. These cells are **not comparable** with the Windows figures: the display path, scheduler, and memory metric differ (macOS working set is the kernel physical footprint, the number Activity Monitor labels Memory). There was no earlier published time-to-window or data-grid run on this Mac to compare against. The data-grid harness is Windows-only and was not ported for this pass.
+
+On this Mac, a `native-gui` window (Cocoa / AppKit controls) shows up **137.9 ms** after launch (`1.35 MiB` release executable, `16.11 MiB` working set). iced is close behind at **143.2 ms** (`7.90 MiB` / `64.70 MiB`); the P10–P90 bands almost touch (`native-gui` 132.0–140.5 ms, iced 139.1–147.4 ms). egui takes **166.7 ms** (`4.05 MiB` / `103.88 MiB`), Tauri's window appears at **187.6 ms** and stays blank until its page loads at **223.1 ms** (`6.00 MiB` / `25.03 MiB`, system WebKit), Electron at **243.6 ms** (`38.45 MiB` main process, `101.88 MiB` with 3 Chromium children), and Slint at **277.7 ms** (`10.52 MiB` / `67.83 MiB`). GPUI did not build: `xcrun metal` is not in Command Line Tools, and the Xcode.app Metal Toolchain component is not installed.
+
+| Framework | Exe size | Time to first window | Working set (main / tree) |
+|---|---|---|---|
+| **native-gui** | **1.35 MiB** | **137.9 ms** | **16.11 / 16.11 MiB** |
+| iced 0.14 | 7.90 MiB | 143.2 ms | 64.70 / 64.70 MiB |
+| egui 0.32 | 4.05 MiB | 166.7 ms | 103.88 / 103.88 MiB |
+| **Tauri 2** (blank window) | 6.00 MiB *(excl. system WebKit)* | 187.6 ms *(blank)* | 25.03 / 25.03 MiB |
+| **Tauri 2** (page loaded) | 6.00 MiB *(excl. system WebKit)* | 223.1 ms | 25.03 / 25.03 MiB |
+| **Electron** | runtime 500.61 MiB unpacked | 243.6 ms | 38.45 / 101.88 MiB |
+| Slint 1.19 | 10.52 MiB | 277.7 ms | 67.83 / 67.83 MiB |
+| GPUI 0.2.2 | not-run | not-run (Metal toolchain missing) | not-run |
+
+<p align="center">
+  <a href="docs/visualizations/startup-samples-macos.svg"><img src="docs/visualizations/startup-samples-macos.svg" alt="Time-to-first-window sample spreads on macOS for native-gui, iced, egui, Tauri, Electron, and Slint" width="100%"></a>
+  <br>
+  <sub>Time to first window on macOS: 31 launches after 3 warm-ups, round-robin. MacBook Air (M4, 10 cores / 10 threads) · 16 GB LPDDR5 · Apple M4 GPU · APPLE SSD AP0512Z (Apple Fabric SSD, 500 GB) · macOS 27.2.1 (build 26B131) · Low Power Mode off, on AC power · 2940×1912 (Looks like 1470×956 at 2×), 200% scale · Rust 1.100.1 · built from commit 2a181d8e · run 2026-11-30, 12:27–12:33 AM PT. Data: <a href="docs/benchmarks/comparison-macos.json">comparison-macos.json</a> + <a href="docs/benchmarks/comparison-webview-macos.json">webview</a>, report <a href="docs/benchmarks/comparison-macos.md">comparison-macos.md</a>.</sub>
+</p>
+
+<sub>Bare-window comparison on macOS, same launch protocol as the Windows columns. Full results: [startup (macOS)](docs/benchmarks/comparison-macos.md).</sub>
+
 ## Core engine & other platforms
 
 - **Core engine microbenchmarks & CI budgets:** [Benchmark Results](docs/benchmarks/benchmark-results.md) (Criterion `MockBackend` benchmarks on Windows 11 ARM64 and PRD §8.3 budgets enforced by CI: `< 100 µs` widget-graph mutation on 10,000 nodes, `< 1 ms` event dispatch).
+- **macOS bare-window comparison:** [comparison-macos.md](docs/benchmarks/comparison-macos.md) (MacBook Air M4, 2026-11-30; not comparable with the Windows columns).
 - **Per-OS stripped binary footprint:** [v1.0 Startup & Binary Size Audit](docs/benchmarks/v1-startup-and-binary-size-benchmarks.md) (Win32 `0.53 MiB`, macOS Cocoa `0.72 MiB`, Linux GTK4 `0.87 MiB` stripped single-window release binaries).
 - **Audited public claim bundles:** [Public Benchmark Claims](docs/benchmarks/public/benchmarks.md) (SHA-256-pinned artifacts and reproduction checks).

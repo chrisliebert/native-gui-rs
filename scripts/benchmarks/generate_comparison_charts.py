@@ -241,12 +241,13 @@ def bar_panel(y0, title, subtitle, items, unit, fmt, x0=170, x1=580, note_x=668)
     return out, rows_h + 64
 
 
-def footer(y, lines, source):
+def footer(y, lines, source, written_by=None):
     out = []
     for i, line in enumerate(lines):
         out.append(text(24, y + 14 * i, line, 10.5, None, MUTED))
     out.append(text(24, y + 14 * len(lines) + 2, f"Source: {source}", 10.5, None, MUTED))
-    out.append(text(24, y + 14 * len(lines) + 16, "Written by scripts/benchmarks/run_comparison.ps1. One machine, one run.", 10.5, None, MUTED))
+    written_by = written_by or "Written by scripts/benchmarks/run_comparison.ps1. One machine, one run."
+    out.append(text(24, y + 14 * len(lines) + 16, written_by, 10.5, None, MUTED))
     return out, 14 * len(lines) + 24
 
 
@@ -262,8 +263,36 @@ def build(label: str) -> dict[str, str]:
     host = native["host"]
     fp = fine_print_lines(host, native["ttw"]["runs"], native["ttw"].get("warmup_runs"))
     arch = host.get("os_arch") or host.get("arch")
-    machine = "Windows 11 ARM64" if arch == "ARM64" else "Windows 11 x64"
+    os_name = host.get("os") or ""
+    os_ver = host.get("os_display_version") or ""
+    if "macOS" in os_name or "Mac OS" in os_name:
+        machine = " ".join(part for part in (os_name, os_ver, arch) if part)
+    elif "Linux" in os_name:
+        machine = " ".join(part for part in (os_name, arch) if part)
+    else:
+        machine = "Windows 11 ARM64" if arch == "ARM64" else "Windows 11 x64"
     run_date = host["run_date"]
+    is_macos = "macOS" in os_name or "Mac OS" in os_name
+    written_by = (
+        "Written by scripts/benchmarks/run_comparison_macos.py. One machine, one run."
+        if is_macos else
+        "Written by scripts/benchmarks/run_comparison.ps1. One machine, one run."
+    )
+    size_caption = (
+        "target/release exe only; runtime prerequisites such as system WebKit are not included"
+        if is_macos else
+        "target/release exe only; runtime prerequisites such as WebView2 are not included"
+    )
+    size_caption_matrix = (
+        "single exe in target/release; excludes system WebKit and other system runtimes"
+        if is_macos else
+        "single exe in target/release; excludes WebView2 and other system runtimes"
+    )
+    ws_caption_matrix = (
+        "whole process; Tauri uses in-process WKWebView on macOS"
+        if is_macos else
+        "whole process; Tauri's WebView2 processes are not counted"
+    )
     present = [r for r in ordered(rows) if r.get("status", "measured") == "measured" and r.get("ttw")]
     web_rows = [w for w in web if w.get("ttw") and w.get("ttw", {}).get("median_ms") is not None]
     electron = web_rows[0] if web_rows else None  # per-run charts draw the first measured webview-package row
@@ -279,9 +308,9 @@ def build(label: str) -> dict[str, str]:
         items.append((label_of(r), v, NATIVE if r is native else OTHER, note, r is native, None))
     body = [text(24, 34, "Bare-window release executable size", 20, "700"),
             text(24, 54, f"{machine} | {run_date} | single release exe, not a full install", 13, None, MUTED)]
-    panel, h = bar_panel(68, "RELEASE EXECUTABLE (lower is better)", "target/release exe only; runtime prerequisites such as WebView2 are not included", items, "MiB", lambda v: f"{v:.2f} MiB")
+    panel, h = bar_panel(68, "RELEASE EXECUTABLE (lower is better)", size_caption, items, "MiB", lambda v: f"{v:.2f} MiB")
     body += panel
-    f, fh = footer(68 + h + 22, fp, rows_source)
+    f, fh = footer(68 + h + 22, fp, rows_source, written_by)
     body += f
     desc = f"{machine}, {run_date}. " + "; ".join(f"{l}: {v:.2f} MiB" for l, v, *_ in items) + f". {fp_desc}"
     charts["release-executable-size.svg"] = svg(68 + h + 22 + fh + 8, "Bare-window release executable size", desc, body)
@@ -305,7 +334,7 @@ def build(label: str) -> dict[str, str]:
             text(24, 54, f"{machine} | {run_date} | working set sampled 3 s after the window shows", 13, None, MUTED)]
     panel, h = bar_panel(68, "WORKING SET (lower is better)", "wide bar: whole-process working set; thin dark bar: private commit (memory committed for this process alone)", items, "MiB", lambda v: f"{v:.2f} MiB", x1=540, note_x=650)
     body += panel
-    f, fh = footer(68 + h + 22, fp, source)
+    f, fh = footer(68 + h + 22, fp, source, written_by)
     body += f
     desc = f"{machine}, {run_date}. Working set 3 s after the window appears. " + "; ".join(
         f"{l}: {v:.2f} MiB" + (f" ({o:.2f} MiB private)" if o is not None else "") for l, v, _, _, _, o in items) + f". {fp_desc}"
@@ -355,7 +384,7 @@ def build(label: str) -> dict[str, str]:
         body.append(text(660, cy + 4, f"{s['median_ms']:,.1f} ms ({s['p10_ms']:,.1f}\u2013{s['p90_ms']:,.1f})", 12, "700" if bold else "600", "#1d4ed8" if bold else "#334155"))
     y = gy1 + 58
     body.append(text(24, y, "Webview apps show an empty window before their web page has loaded; the native-gui window already holds its real controls.", 10.5, None, MUTED))
-    f, fh = footer(y + 16, fp, source)
+    f, fh = footer(y + 16, fp, source, written_by)
     body += f
     desc = f"{machine}, {run_date}. Time from process start to the first visible window. " + "; ".join(
         f"{lab}: median {s['median_ms']:.1f} ms, P10 {s['p10_ms']:.1f}, P90 {s['p90_ms']:.1f}, n={s['runs']}" for lab, s, _, _ in series) + f". {fp_desc}"
@@ -367,14 +396,14 @@ def build(label: str) -> dict[str, str]:
     y = 68
     size_items = [(label_of(r), r["size"] / MIB, NATIVE if r is native else OTHER,
                    "baseline" if r is native else f"{ratio(r['size'], native['size'])} larger", r is native, None) for r in present]
-    p, h = bar_panel(y, "1. RELEASE EXECUTABLE", "single exe in target/release; excludes WebView2 and other system runtimes", size_items, "MiB", lambda v: f"{v:.2f} MiB")
+    p, h = bar_panel(y, "1. RELEASE EXECUTABLE", size_caption_matrix, size_items, "MiB", lambda v: f"{v:.2f} MiB")
     body += p
     y += h + 12
     nws = native["ws"]["working_set_bytes"]
     ws_items = [(label_of(r), r["ws"]["working_set_bytes"] / MIB, NATIVE if r is native else OTHER,
                  "baseline" if r is native else (f"{ratio(r['ws']['working_set_bytes'], nws)} more" if r["ws"]["working_set_bytes"] >= nws else f"{ratio(nws, r['ws']['working_set_bytes'])} less"),
                  r is native, None) for r in present]
-    p, h = bar_panel(y, "2. WORKING SET 3 s AFTER THE WINDOW SHOWS", "whole process; Tauri's WebView2 processes are not counted", ws_items, "MiB", lambda v: f"{v:.2f} MiB")
+    p, h = bar_panel(y, "2. WORKING SET 3 s AFTER THE WINDOW SHOWS", ws_caption_matrix, ws_items, "MiB", lambda v: f"{v:.2f} MiB")
     body += p
     y += h + 12
     nt = native["ttw"]["median_ms"]
@@ -388,7 +417,7 @@ def build(label: str) -> dict[str, str]:
     p, h = bar_panel(y, "3. TIME TO FIRST WINDOW (MEDIAN)", f"{native['ttw']['runs']} launches each; see startup-samples.svg for the spread", t_items, "ms", lambda v: f"{v:,.1f} ms")
     body += p
     y += h + 22
-    f, fh = footer(y, fp, rows_source)
+    f, fh = footer(y, fp, rows_source, written_by)
     body += f
     desc = (f"{machine}, {run_date}. Release exe: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in size_items)
             + ". Working set: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in ws_items)

@@ -19,9 +19,8 @@
 #
 # The Linux lane requires an X11-capable display and `xdotool` (preferred) or
 # `wmctrl`; use `xvfb-run -a` for an unattended/headless verification run.
-# The macOS lane is documented as host-gated: this script refuses to claim a
-# macOS measurement until a dedicated Mac lane supplies a Cocoa/Quartz window
-# observer and the lane is verified there.
+# The macOS lane is scripts/benchmarks/run_comparison_macos.py, invoked from
+# this script on Darwin with a Cocoa/Quartz (CGWindowList) window observer.
 #
 # Usage:
 #   bash scripts/benchmarks/run_comparison.sh [options]
@@ -138,14 +137,20 @@ case "$OS_NAME" in
         LANE_DEFAULT="linux-gtk"
         ;;
     Darwin*)
-        cat >&2 <<'EOF'
-macOS lane (macos-cocoa) is documented but host-gated: this runner was
-developed and verified on Linux GTK4/Xvfb only, and no macOS measurement is
-attempted or claimed here. A macOS lane must run on a dedicated Mac with the
-cocoa-backend and a Cocoa/Quartz window observer (xdotool is X11-only); see
-docs/benchmarks/quiesced-runner-profile.md.
-EOF
-        exit 2
+        # Cocoa / AppKit lane. Defaults (31 launches, 3 warm-ups) live in
+        # run_comparison_macos.py so this script's Linux default of 5 runs is
+        # not forwarded. --skip-build, --target, and --output-dir are.
+        py_cmd=(python3 "$ROOT_DIR/scripts/benchmarks/run_comparison_macos.py")
+        if ((SKIP_BUILD)); then
+            py_cmd+=(--skip-build)
+        fi
+        if [[ -n "$TARGET_FILTER" ]]; then
+            py_cmd+=(--target "$TARGET_FILTER")
+        fi
+        if [[ -n "$OUTPUT_DIR" ]]; then
+            py_cmd+=(--output-dir "$OUTPUT_DIR")
+        fi
+        exec "${py_cmd[@]}"
         ;;
     MINGW* | MSYS* | CYGWIN*)
         echo "Windows hosts use scripts/benchmarks/run_comparison.ps1 (the existing Windows lane)." >&2

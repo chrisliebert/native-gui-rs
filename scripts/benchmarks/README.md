@@ -68,6 +68,27 @@ shows that each binary ran natively. Run it from a native ARM64 PowerShell:
 an x64 PowerShell on ARM64 is emulated, and so is the harness's window poll.
 One way is a scheduled task, which starts `powershell.exe` natively.
 
+### macOS
+
+`run_comparison_macos.py` is the Cocoa / AppKit lane (also started by
+`run_comparison.sh` on Darwin). It writes `docs/benchmarks/comparison-macos.md`,
+`comparison-macos.json`, and `comparison-webview-macos.json`, using
+`macos_time_launch.swift` to time process start to the first visible titled
+window. The protocol matches the Windows lane: release builds, median of 31
+launches after 3 warm-ups, round-robin, working set 3 s after the window
+appears (kernel physical footprint). macOS cells are not comparable with
+Windows or Linux cells.
+
+```sh
+python3 scripts/benchmarks/run_comparison_macos.py
+python3 scripts/benchmarks/generate_comparison_charts.py --label macos --no-combined --out /tmp/macos-charts
+```
+
+The `--label macos` charts should be copied to `docs/visualizations/*-macos.svg`
+so the Windows `startup-samples.svg` and combined README charts are not
+overwritten. GPUI needs a working `xcrun metal` (Xcode Metal Toolchain). The
+data-grid harness (`run_grid_comparison.ps1`) is Windows-only.
+
 ### Charts
 
 `generate_comparison_charts.py` redraws the four comparison charts in

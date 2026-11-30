@@ -48,6 +48,7 @@ differ.
 
 ## macOS
 
-The macOS lane is host-gated. `run_comparison.sh` refuses to claim a macOS
-measurement until a dedicated Mac lane supplies a Cocoa/Quartz window observer
-and the lane is verified there. Do not infer a macOS cell from a Linux run.
+The macOS lane is `scripts/benchmarks/run_comparison_macos.py`, also started
+by `run_comparison.sh` on Darwin. It uses a Cocoa/Quartz (`CGWindowList`)
+window observer on a logged-in Mac. Do not infer a macOS cell from a Linux
+or Windows run.
