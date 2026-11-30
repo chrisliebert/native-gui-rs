@@ -170,6 +170,15 @@ public class NgrsBenchWin32 {
 '@
 }
 
+# Every app starts at the scheduling an interactive launch gets, whatever
+# started this script (see LaunchPriority.cs).
+$launchCondition = 'not-run (non-Windows host)'
+if ($isWindowsHost) {
+    Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'LaunchPriority.cs')))
+    $launchCondition = [NgrsLaunchPriority]::Normalize()
+    Write-Host "launch condition: $launchCondition"
+}
+
 function Get-Percentile {
     # Linear interpolation between closest ranks (numpy's default method).
     param([double[]]$Sorted, [double]$Fraction)
@@ -436,6 +445,7 @@ $hostSpecs = $null
 if ($isWindowsHost) {
     $hostSpecs = Get-HostSpecs
     $hostSpecs | Add-Member -NotePropertyName fine_print -NotePropertyValue (Format-HostFinePrint $hostSpecs) -Force
+    $hostSpecs | Add-Member -NotePropertyName launch_priority -NotePropertyValue $launchCondition -Force
 }
 foreach ($r in $results) { $r | Add-Member -NotePropertyName host -NotePropertyValue $hostSpecs -Force }
 
@@ -612,6 +622,9 @@ estimated. Cells that could not be exercised say `not-run` and why.
   appears; the window poll sleeps 1 ms with a 1 ms timer period. Working set
   sampled 3 s after the window is up (same delay as
   `scripts/measure_memory.sh`).
+- **Launch condition:** every app starts as a child of the harness at
+  __LAUNCH__, the same as an app opened from Explorer; the harness
+  sets this on itself before the first launch and checks it on a child.
 - **Scope:** bare windows only (no widgets beyond a default window) so the
   comparison isolates framework + runtime cost, not application work.
 
@@ -742,7 +755,7 @@ $peParts = @($results | Where-Object { $_.pe_machine } | ForEach-Object { '{0} {
 if ($null -ne $electronRow -and $electronRow.pe_machine) { $peParts += ('Electron {0}' -f $electronRow.pe_machine) }
 $peLine = if ($peParts.Count -gt 0) { '- **Executable architecture (PE header):** ' + ($peParts -join ', ') + '.' } else { '' }
 $doc = $doc.Replace('__PE_LINE__', $peLine).Replace('__PAGE_LOADED__', $pageLoadedLine).Replace('__WARMUP__', [string]$WarmupRuns)
-$doc = $doc.Replace('__DATE__', $date).Replace('__HOST__', $host_info).Replace('__RUNS__', [string]$Runs).Replace('__ROWS__', ($rows -join "`n")).Replace('__WEBVIEW_ROWS__', ($webviewRows -join "`n")).Replace('__ELECTRON_VERSION__', $electronVersion).Replace('__PROCESSOR_ARCH__', $electronArch)
+$doc = $doc.Replace('__LAUNCH__', $launchCondition).Replace('__DATE__', $date).Replace('__HOST__', $host_info).Replace('__RUNS__', [string]$Runs).Replace('__ROWS__', ($rows -join "`n")).Replace('__WEBVIEW_ROWS__', ($webviewRows -join "`n")).Replace('__ELECTRON_VERSION__', $electronVersion).Replace('__PROCESSOR_ARCH__', $electronArch)
 
 $docPath = Join-Path $OutputDir ('comparison{0}.md' -f $fileSuffix)
 $utf8 = New-Object System.Text.UTF8Encoding($false)

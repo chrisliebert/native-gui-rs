@@ -62,6 +62,11 @@ Set-Location $root
 . (Join-Path $PSScriptRoot 'host_specs.ps1')
 
 Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'GridBench.cs'))) -ReferencedAssemblies System.Windows.Forms, System.Drawing
+# Every app starts at the scheduling an interactive launch gets, whatever
+# started this script (see LaunchPriority.cs).
+Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'LaunchPriority.cs')))
+$launchCondition = [NgrsLaunchPriority]::Normalize()
+Write-Host "launch condition: $launchCondition"
 
 $dpiMode = [GridBench]::MakeDpiAware()
 $expectedDigest = @{ 500 = '63ed9964'; 5000 = 'b1ba2dec' }
@@ -146,6 +151,7 @@ foreach ($app in $apps) {
 $live = @($apps | Where-Object { $_.status -eq 'measured' })
 
 $hostSpecs = Get-HostSpecs
+$hostSpecs | Add-Member -NotePropertyName launch_priority -NotePropertyValue $launchCondition -Force
 $refresh = [double]((Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentRefreshRate } | Select-Object -First 1).CurrentRefreshRate)
 if (-not $refresh) { $refresh = 60 }
 $frameMs = 1000.0 / $refresh
