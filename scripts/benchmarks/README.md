@@ -134,7 +134,8 @@ the CPU governor, EPP, turbo, frequency limits and idle states
 (`host.cpu_power`), every core's `scaling_cur_freq` sampled every 0.25 s
 during the timed launches (`host.cpu_freq_during_run`), and which other
 windows were on screen when the run started (`host.visible_windows_at_start`;
-the script warns if any are). It does not change CPU settings itself. Linux
+the script warns if any are), plus any graphics-stack overrides in its
+environment (`host.graphics_env`, for example the Mesa variables). It does not change CPU settings itself. Linux
 cells are not comparable with Windows or macOS cells.
 
 ```sh
@@ -155,7 +156,9 @@ window show call, the first buffer swap, and around GTK, GIO, fontconfig,
 X11, `dlopen` and EGL/GLX/Vulkan calls; the helper's `--env NAME=VALUE`
 option and its `start_raw_ns` / `shown_raw_ns` fields put spawn and
 detection on the same clock. Variants rerun both apps with GTK renderer,
-accessibility, GVfs and EGL-vendor switches. It writes
+accessibility, GVfs and EGL-vendor switches, and with the NVIDIA user-space
+driver kept out of the process (Mesa llvmpipe/lavapipe via glvnd and Vulkan
+loader variables); `--no-trace` times plain launches only. It writes
 `linux-startup-profile.json` (published copy:
 `docs/benchmarks/linux-startup-profile.json`); nothing in the library is
 changed. The older `run_comparison.sh` Linux

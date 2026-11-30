@@ -275,8 +275,11 @@ def cpu_power_state() -> dict:
         parts.append("turbo on" if turbo else "turbo off")
     if locked:
         parts.append(
-            "frequency locked at "
-            + " / ".join(f"{ghz(g['scaling_max_khz'][0])} ({g['count']} threads)" for g in group_info)
+            "locked at "
+            + " / ".join(ghz(g["scaling_max_khz"][0]).replace(" GHz", "") for g in group_info)
+            + " GHz ("
+            + " / ".join(str(g["count"]) for g in group_info)
+            + " threads)"
         )
     else:
         parts.append(
@@ -287,7 +290,7 @@ def cpu_power_state() -> dict:
             )
         )
     if disabled:
-        parts.append(f"idle states {', '.join(disabled)} disabled")
+        parts.append(f"idle states {'/'.join(disabled)} off")
     else:
         parts.append("all idle states enabled")
     return {
@@ -1120,6 +1123,12 @@ def main() -> int:
         }
         timing_jobs.append(job)
 
+    # Graphics-stack overrides inherited by every app (empty for a stock run).
+    host["graphics_env"] = {
+        k: os.environ[k]
+        for k in sorted(os.environ)
+        if k.startswith(("__EGL_", "__GLX_", "VK_DRIVER", "VK_ICD", "GSK_", "MESA_", "LIBGL_", "GDK_DEBUG"))
+    }
     on_screen = visible_windows()
     host["visible_windows_at_start"] = on_screen
     if on_screen:

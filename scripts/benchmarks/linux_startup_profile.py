@@ -60,6 +60,12 @@ APPS = {
     },
 }
 
+MESA = {
+    "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+    "__GLX_VENDOR_LIBRARY_NAME": "mesa",
+    "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/lvp_icd.json",
+}
+
 VARIANTS = {
     "default": {},
     "GSK_RENDERER=cairo": {"GSK_RENDERER": "cairo"},
@@ -71,6 +77,22 @@ VARIANTS = {
     # let glvnd load only the NVIDIA EGL vendor instead of probing Mesa too.
     "GIO_USE_VFS=local": {"GIO_USE_VFS": "local"},
     "NVIDIA EGL vendor only": {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/10_nvidia.json"},
+    # NVIDIA driver off for user space (the kernel module stays loaded): glvnd
+    # loads Mesa for EGL and GLX and the Vulkan loader only sees lavapipe. On
+    # this X11 setup Mesa has no hardware driver for the NVIDIA GPU, so EGL
+    # falls back to llvmpipe (software GL on the CPU).
+    "Mesa llvmpipe ngl": dict(MESA),
+    "Mesa llvmpipe ngl + LIBGL_ALWAYS_SOFTWARE=1": {**MESA, "LIBGL_ALWAYS_SOFTWARE": "1"},
+    "Mesa llvmpipe gl": {**MESA, "GSK_RENDERER": "gl"},
+    "Mesa lavapipe vulkan": {**MESA, "GSK_RENDERER": "vulkan"},
+    "Mesa cairo": {**MESA, "GSK_RENDERER": "cairo"},
+    # Mesa's GL on top of NVIDIA's Vulkan driver (zink): the NVIDIA GL/EGL
+    # libraries stay out, the NVIDIA Vulkan driver does the GPU work.
+    "Mesa zink on NVIDIA Vulkan ngl": {
+        "__EGL_VENDOR_LIBRARY_FILENAMES": MESA["__EGL_VENDOR_LIBRARY_FILENAMES"],
+        "__GLX_VENDOR_LIBRARY_NAME": "mesa",
+        "MESA_LOADER_DRIVER_OVERRIDE": "zink",
+    },
     "NVIDIA EGL vendor only + GIO_USE_VFS=local + cairo": {
         "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
         "GIO_USE_VFS": "local",
@@ -263,6 +285,8 @@ def main() -> int:
     ap.add_argument("--warmup", type=int, default=3)
     ap.add_argument("--variants", default=",".join(VARIANTS))
     ap.add_argument("--out", type=Path, default=ROOT / "target" / "bench-linux" / "profile")
+    ap.add_argument("--no-trace", action="store_true",
+                    help="plain timed launches only (no shim runs, no breakdown)")
     args = ap.parse_args()
     if not os.environ.get("DISPLAY"):
         raise SystemExit("DISPLAY is unset; run from an X11 session")
@@ -271,9 +295,10 @@ def main() -> int:
     build()
     shim = BIN / "linux_startup_profile_shim.so"
     wanted = [v.strip() for v in args.variants.split(",") if v.strip()]
-    result: dict = {"runs": args.runs, "warmup": args.warmup, "variants": {}, "profile": {}}
+    result: dict = {"runs": args.runs, "warmup": args.warmup, "variants": {}, "variant_env": {}, "profile": {}}
     for variant in wanted:
         env = VARIANTS[variant]
+        result["variant_env"][variant] = env
         plain: dict[str, list[float]] = {a: [] for a in APPS}
         traced: dict[str, list[dict]] = {a: [] for a in APPS}
         print(f"== {variant}")
@@ -282,7 +307,7 @@ def main() -> int:
                 info, _ = launch(app, env, None)
                 if rnd >= args.warmup and info.get("shown_ms") is not None:
                     plain[name].append(info["shown_ms"])
-                if variant == "default" or rnd >= args.warmup:
+                if not args.no_trace and (variant == "default" or rnd >= args.warmup):
                     info, events = launch(app, env, shim)
                     tl = timeline(info, events)
                     if tl and rnd >= args.warmup:
@@ -297,7 +322,10 @@ def main() -> int:
                 "n": len(s),
                 "traced_median_ms": statistics.median([t["total_ms"] for t in traced[name]]) if traced[name] else None,
             }
-            print(f"  {name}: {vrow[name]['median_ms']:.2f} ms (P10 {vrow[name]['p10_ms']:.2f} / P90 {vrow[name]['p90_ms']:.2f}); with shim {vrow[name]['traced_median_ms']}")
+            if s:
+                print(f"  {name}: {vrow[name]['median_ms']:.2f} ms (P10 {vrow[name]['p10_ms']:.2f} / P90 {vrow[name]['p90_ms']:.2f}, n={len(s)}); with shim {vrow[name]['traced_median_ms']}")
+            else:
+                print(f"  {name}: window never shown")
             result["profile"].setdefault(variant, {})[name] = summarize(traced[name]) if traced[name] else None
         result["variants"][variant] = vrow
     result["ld_statistics"] = {name: ld_statistics(app) for name, app in APPS.items()}

@@ -6,12 +6,12 @@ comparators on Linux. Every number was produced by
 estimated. Cells that could not be exercised say `not-run` and why.
 These cells are not comparable with the Windows or macOS lanes.
 
-- **Date:** 2026-11-30 17:03 UTC
-- **Host:** 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB RAM · NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) · OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) · Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) · XFCE on X11 (xfwm4, compositing on) · CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled · 2560x1440 @ 60 Hz, 100% scale · Rust 1.97.1 · built from commit 33d0d0b9 · run 2026-11-30
+- **Date:** 2026-11-30 17:10 UTC
+- **Host:** 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB RAM · NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) · OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) · Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) · XFCE on X11 (xfwm4, compositing on) · CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C1E/C6/C8/C10 off · 2560x1440 @ 60 Hz, 100% scale · Rust 1.97.1 · built from commit 33d0d0b9 · run 2026-11-30
 - **Launch condition:** SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)
-- **CPU power:** CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled
-- **Other windows on screen at start:** none (every other app window minimized or closed)
-- **Measured core clock:** cores with a 3.4 GHz top clock read 3.2 GHz–3.4 GHz (median 3.4 GHz); cores with a 2.6 GHz top clock read 2.6 GHz–2.6 GHz (median 2.6 GHz) across 10752 `scaling_cur_freq` reads, every 0.25 s on every core during the timed launches
+- **CPU power:** CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C1E/C6/C8/C10 off
+- **Measured core clock:** cores with a 5.5 GHz top clock read 4.9 GHz–5.2 GHz (median 5.2 GHz); cores with a 5.2 GHz top clock read 4.9 GHz–5.2 GHz (median 5.2 GHz); cores with a 4.0 GHz top clock read 4.0 GHz–4.0 GHz (median 4.0 GHz) across 8616 `scaling_cur_freq` reads, every 0.25 s on every core during the timed launches
+- **Other windows on screen at start:** none (everything else minimized or closed)
 - **Protocol:** release builds; time-to-window = 31 measured launches
   per framework after 3 discarded warm-up launches, run round-robin
   across frameworks. A clock starts immediately before the process is
@@ -30,17 +30,17 @@ These cells are not comparable with the Windows or macOS lanes.
 
 | Framework | Release exe | Time-to-window (median) | P10 / P90 | Working set | Peak working set | Private (anonymous) | Comparator app |
 |---|---|---|---|---|---|---|---|
-| native-gui | 1.93 MiB | 113.7 ms | 108.1 / 123.2 ms (n=31) | 151.38 MiB | 151.64 MiB | 27.20 MiB | gui_widget_window example, gtk-backend feature (GTK4 controls) |
-| egui | 6.88 MiB | 166.9 ms | 121.6 / 171.5 ms (n=31) | 77.00 MiB | 77.00 MiB | 17.89 MiB | eframe/egui 0.32 minimal app (glow renderer) |
-| iced | 12.81 MiB | 251.8 ms | 247.7 / 259.9 ms (n=31) | 212.30 MiB | 212.30 MiB | 37.27 MiB | iced 0.14 minimal app (wgpu + tiny-skia features, plus the default x11/wayland window features) |
-| Tauri | 6.43 MiB | 85.9 ms | 77.1 / 93.6 ms (n=31) | 196.13 MiB | 196.13 MiB | 35.98 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
-| Slint | 20.27 MiB | 124.0 ms | 118.8 / 129.4 ms (n=31) | 78.22 MiB | 78.22 MiB | 15.58 MiB | Slint 1.19 minimal app (default features: winit + FemtoVG renderer) |
-| GPUI | 17.30 MiB | 235.3 ms | 234.3 / 239.0 ms (n=31) | 251.80 MiB | 251.80 MiB | 63.68 MiB | GPUI 0.2.2 (Zed, crates.io) minimal app (Blade / Vulkan renderer) |
+| native-gui | 1.93 MiB | 102.4 ms | 89.3 / 103.8 ms (n=31) | 151.46 MiB | 151.70 MiB | 27.21 MiB | gui_widget_window example, gtk-backend feature (GTK4 controls) |
+| egui | 6.88 MiB | 156.6 ms | 152.0 / 158.1 ms (n=31) | 77.06 MiB | 77.06 MiB | 17.89 MiB | eframe/egui 0.32 minimal app (glow renderer) |
+| iced | 12.81 MiB | 217.8 ms | 214.4 / 223.7 ms (n=31) | 212.40 MiB | 212.40 MiB | 37.27 MiB | iced 0.14 minimal app (wgpu + tiny-skia features, plus the default x11/wayland window features) |
+| Tauri | 6.43 MiB | 68.1 ms | 59.9 / 70.8 ms (n=31) | 196.62 MiB | 196.62 MiB | 35.98 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
+| Slint | 20.27 MiB | 120.4 ms | 108.2 / 161.3 ms (n=31) | 77.85 MiB | 77.85 MiB | 15.58 MiB | Slint 1.19 minimal app (default features: winit + FemtoVG renderer) |
+| GPUI | 17.30 MiB | 197.1 ms | 196.2 / 199.8 ms (n=31) | 251.84 MiB | 251.84 MiB | 63.71 MiB | GPUI 0.2.2 (Zed, crates.io) minimal app (Blade / Vulkan renderer) |
 
-- **Tauri page loaded:** median 923.0 ms (P10 912.0 / P90 930.0 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebKitGTK reports the page finished loading, so this is the earliest point its content can be on screen.
+- **Tauri page loaded:** median 857.7 ms (P10 841.0 / P90 874.5 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebKitGTK reports the page finished loading, so this is the earliest point its content can be on screen.
 - **Executable architecture (ELF):** native-gui x86_64, egui x86_64, iced x86_64, Tauri x86_64, Slint x86_64, GPUI x86_64, Electron x86_64.
 
-<sub>Measured on: 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB RAM · NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) · OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) · Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) · XFCE on X11 (xfwm4, compositing on) · CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled · 2560x1440 @ 60 Hz, 100% scale · Rust 1.97.1 · built from commit 33d0d0b9 · run 2026-11-30</sub>
+<sub>Measured on: 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB RAM · NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) · OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) · Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) · XFCE on X11 (xfwm4, compositing on) · CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C1E/C6/C8/C10 off · 2560x1440 @ 60 Hz, 100% scale · Rust 1.97.1 · built from commit 33d0d0b9 · run 2026-11-30</sub>
 
 Interpreting the columns:
 
@@ -75,9 +75,9 @@ package cell on Windows is an NSIS installer, which this Linux lane does not pro
 | Electron runtime (unpacked, npm) | 282.58 MiB | electron npm runtime + minimal app (apps/electron-min) |
 | Electron app payload | 1376 bytes | `main.js` + `index.html` + `package.json` |
 | Electron launcher exe | 218.01 MiB | `electron` binary alone (the process the protocol launches) |
-| Electron time-to-window (median of 31) | 181.7 ms | P10 174.6 / P90 188.3 ms; same window-title protocol as the rows above |
-| Electron working set (main process) | 166.56 MiB | protocol parity with the cargo rows; peak 166.56 MiB |
-| Electron working set (process tree) | 760.98 MiB | main process + 7 Chromium children - the real runtime floor |
+| Electron time-to-window (median of 31) | 132.4 ms | P10 123.9 / P90 140.5 ms; same window-title protocol as the rows above |
+| Electron working set (main process) | 166.61 MiB | protocol parity with the cargo rows; peak 166.61 MiB |
+| Electron working set (process tree) | 752.83 MiB | main process + 7 Chromium children - the real runtime floor |
 | Tauri package | not-run (NSIS installer is a Windows package; this lane does not build a .deb or AppImage cell) | package-level Tauri cell is documented on the Windows lane only |
 
 Caveats:
@@ -95,90 +95,164 @@ Caveats:
 
 ## CPU lock
 
-This run pins the CPU so that clock changes cannot move the numbers. The
-original settings were saved first and restored after the run
-(`intel_pstate` driver in active mode; no `platform_profile` on this host):
+The headline run above pins every core at its top turbo clock, so clock
+ramps cannot move the numbers. The original settings were saved first and
+restored after the run (`intel_pstate` driver in active mode; no
+`platform_profile` on this host):
 
-| Setting | During the run | Before and after (restored, checked core by core) |
-|---|---|---|
-| Governor (all 24 threads) | `performance` | `powersave` |
-| EPP (all 24 threads) | `performance` | `balance_performance` |
-| `scaling_min_freq` = `scaling_max_freq` | P-cores 3.4 GHz (16 threads), E-cores 2.6 GHz (8 threads) | min 800 MHz; max 5.2 GHz (12 threads), 5.5 GHz (4 threads), 4.0 GHz (8 E-core threads) |
-| Turbo (`intel_pstate/no_turbo`) | off (`1`) | on (`0`) |
-| `intel_pstate` min / max perf | 100% / 100% | 16% / 100% (`hwp_dynamic_boost` 0 throughout) |
-| Idle states (`intel_idle`) | C1E, C6, C8 and C10 disabled on every thread; only POLL left | all enabled |
-
-With turbo off, the locked maximum is the base clock: **3.4 GHz on the
-P-cores and 2.6 GHz on the E-cores**. Verification: `cpupower -c 0
-frequency-info` reported limits 800 MHz–3.40 GHz, policy "within 3.40 GHz
-and 3.40 GHz", governor `performance`, boost "Active: no"; `cpupower -c 16`
-reported the same with 2.60 GHz; `cpupower idle-info` listed C1E, C6, C8 and
-C10 as DISABLED. Under load on all 24 threads, five `scaling_cur_freq`
-samples read 3.399–3.400 GHz on every P-core thread and 2.600 GHz on every
-E-core thread. During the timed launches the harness read
-`scaling_cur_freq` on every core every 0.25 s (10,752 reads): P-cores
-3.2–3.4 GHz (median 3.4 GHz), E-cores 2.6 GHz.
-
-**Turbo-locked check.** Right after the profiling runs, the same suite ran
-again with turbo on and each core pinned to its maximum turbo clock
-(`scaling_min_freq` = `scaling_max_freq` = 5.2 GHz on 12 P-core threads,
-5.5 GHz on 4, 4.0 GHz on the E-cores; idle states still disabled). These
-numbers are for context only; the table above is the base-clock run.
-
-| Framework | Base clock locked (this report) | Turbo locked | Earlier run (8:22 AM PT, `powersave`, turbo on, not locked) |
+| Setting | Headline run (turbo locked) | Base-clock run (9:01 AM PT) | Stock (restored afterwards, checked core by core) |
 |---|---|---|---|
-| native-gui | 113.7 ms (108.1 / 123.2) | 102.4 ms (89.3 / 103.8) | 91.0 ms (85.5 / 108.9) |
-| GTK4 floor (`linux_floor`) | 109.1 ms (105.9 / 114.6) | 93.0 ms (90.9 / 96.1) | 93.7 ms (89.9 / 101.0) |
-| Tauri (blank window) | 85.9 ms (77.1 / 93.6) | 68.1 ms (59.9 / 70.8) | 67.7 ms (51.3 / 92.4) |
-| Tauri (page loaded) | 923.0 ms (912.0 / 930.0) | 857.7 ms (841.0 / 874.5) | 866.7 ms (778.2 / 897.6) |
-| Slint | 124.0 ms (118.8 / 129.4) | 120.4 ms (108.2 / 161.3) | 117.8 ms (100.8 / 159.4) |
-| egui | 166.9 ms (121.6 / 171.5) | 156.6 ms (152.0 / 158.1) | 156.5 ms (125.0 / 174.8) |
-| Electron | 181.7 ms (174.6 / 188.3) | 132.4 ms (123.9 / 140.5) | 135.8 ms (113.1 / 151.3) |
-| GPUI | 235.3 ms (234.3 / 239.0) | 197.1 ms (196.2 / 199.8) | 183.7 ms (179.2 / 197.9) |
-| iced | 251.8 ms (247.7 / 259.9) | 217.8 ms (214.5 / 223.7) | 220.4 ms (214.3 / 232.9) |
+| Governor (all 24 threads) | `performance` | `performance` | `powersave` |
+| EPP (all 24 threads) | `performance` | `performance` | `balance_performance` |
+| Turbo (`intel_pstate/no_turbo`) | on (`0`) | off (`1`) | on (`0`) |
+| `scaling_min_freq` / `scaling_max_freq` | both at `cpuinfo_max_freq`: 5.5 GHz (4 threads), 5.2 GHz (12 threads), 4.0 GHz (8 E-core threads) | both at the base clock: 3.4 GHz (16 P-core threads), 2.6 GHz (8 E-core threads) | min 800 MHz; max 5.5 / 5.2 / 4.0 GHz |
+| `intel_pstate` min / max perf | 100% / 100% | 100% / 100% | 16% / 100% (`hwp_dynamic_boost` 0 throughout) |
+| Idle states (`intel_idle`) | C1E, C6, C8, C10 disabled; only POLL left | C1E, C6, C8, C10 disabled | all enabled |
 
-Medians with P10 / P90, 31 launches after 3 warm-ups each. Locking at the
-base clock costs native-gui 22.7 ms (+25%) against the earlier run, and the
-floor 15.4 ms (+16%). At the base clock native-gui is 4.6 ms (4%) above the
-floor, inside the floor's own P10–P90 spread.
+**Verified clocks (headline run).** `cpupower -c 0 frequency-info`
+reported policy "within 5.20 GHz and 5.20 GHz", governor `performance`,
+boost "Active: yes"; `cpupower -c 16` reported 4.00 GHz the same way, and
+every thread read `scaling_min_freq` = `scaling_max_freq` =
+`cpuinfo_max_freq`. During the timed launches the harness read
+`scaling_cur_freq` on every core every 0.25 s (8,616 reads): the 5.5 GHz
+and 5.2 GHz threads both read 4.9–5.2 GHz (median 5.2 GHz), the E-cores
+4.0 GHz. So the four 5.5 GHz threads did not hold 5.5 GHz with every core
+pinned; the P-cores ran at 5.2 GHz. A load check of the same lock with C1E
+left on (9:27 AM PT) read 5.1–5.2 GHz on every P-core thread and 4.0 GHz on
+the E-cores with all 24 threads busy, then 3.8–3.9 / 3.1–3.2 GHz after
+about 4 s as the package power limit kicked in; single launches do not run
+long enough to hit that limit.
 
-**A first locked attempt was thrown away.** It ran at 8:40 AM PT while the
-Grok Bot desktop window (an Electron app) was on screen and repainting.
-Every cell came out roughly 1.8× slower (native-gui 166.8 ms, floor
-176.1 ms), and the same slowdown showed with the CPU settings restored, so
-it was not the lock. Twelve floor launches read 136–247 ms with that window
-visible and 85–136 ms with it minimized. The run in this report had every
-other window minimized, and `run_comparison_linux.py` now records which
-windows are on screen when a run starts and warns if any are.
+| Framework | Turbo locked (headline, 9:08 AM PT) | Base clock locked (9:01 AM PT) | Stock settings (8:22 AM PT: `powersave`, turbo on, not locked) |
+|---|---|---|---|
+| native-gui | 102.4 ms (89.3 / 103.8) | 113.7 ms (108.1 / 123.2) | 91.0 ms (85.5 / 108.9) |
+| GTK4 floor (`linux_floor`) | 93.0 ms (90.9 / 96.1) | 109.1 ms (105.9 / 114.6) | 93.7 ms (89.9 / 101.0) |
+| Tauri (blank window) | 68.1 ms (59.9 / 70.8) | 85.9 ms (77.1 / 93.6) | 67.7 ms (51.3 / 92.4) |
+| Tauri (page loaded) | 857.7 ms (841.0 / 874.5) | 923.0 ms (912.0 / 930.0) | 866.7 ms (778.2 / 897.6) |
+| Slint | 120.4 ms (108.2 / 161.3) | 124.0 ms (118.8 / 129.4) | 117.8 ms (100.8 / 159.4) |
+| Electron | 132.4 ms (123.9 / 140.5) | 181.7 ms (174.6 / 188.3) | 135.8 ms (113.1 / 151.3) |
+| egui | 156.6 ms (152.0 / 158.1) | 166.9 ms (121.6 / 171.5) | 156.5 ms (125.0 / 174.8) |
+| GPUI | 197.1 ms (196.2 / 199.8) | 235.3 ms (234.3 / 239.0) | 183.7 ms (179.2 / 197.9) |
+| iced | 217.8 ms (214.5 / 223.7) | 251.8 ms (247.7 / 259.9) | 220.4 ms (214.3 / 232.9) |
+
+Medians with P10 / P90, 31 launches after 3 warm-ups each, every other
+window minimized. The turbo lock takes native-gui from 113.7 ms at the base
+clock to 102.4 ms; it is 9.4 ms (10%) above the floor. Its samples split
+into two groups, 85.6–93.6 ms (7 launches) and 101.0–106.0 ms (24
+launches). The stock-settings run was slightly faster than the turbo lock
+for native-gui (91.0 ms), with a wider spread.
+
+**Runs that were thrown away.**
+
+- 8:40 AM PT, base clock: the Grok Bot desktop window (an Electron app) was
+  on screen and repainting. Every cell came out roughly 1.8× slower
+  (native-gui 166.8 ms, floor 176.1 ms), and the same slowdown showed with
+  the CPU settings restored. Twelve floor launches read 136–247 ms with that
+  window visible and 85–136 ms with it minimized. `run_comparison_linux.py`
+  now records which windows are on screen when a run starts and warns if
+  any are.
+- 9:27 AM PT, turbo locked with C1E left on: from about 9:27 every launch
+  that used the NVIDIA GL or Vulkan driver stalled in 100 ms steps (floor
+  launches at about 75, 180 and 280 ms; `eglMakeCurrent` up to 171 ms in the
+  shim trace). The stalls were the same with the stock CPU settings, the
+  base-clock lock and both turbo locks; with NVIDIA's PowerMizer at
+  maximum performance; with compositing toggled; and after waking the
+  display, which X reported as DPMS off at the time (an hour after the last
+  input). Launches that did not touch the NVIDIA user-space driver (GTK's
+  cairo renderer, Mesa) stayed steady. That run (native-gui 244.9 ms, floor
+  174.2 ms, iced 1,093.7 ms) is not published. The 9:08 run above was taken
+  before the stalls began.
 
 ## GTK4 launch floor
 
 A short C program (`scripts/benchmarks/linux_floor.c`) that opens one
 titled `GtkApplicationWindow` and enters the GTK main loop was timed with
 the same `linux_time_launch` helper and the same 31-after-3 protocol, on
-this host right after the suite, with the same CPU lock (2026-11-30,
-9:03 AM PT).
+this host right after the headline suite, with the same turbo lock
+(2026-11-30, 9:10 AM PT).
 
 | Floor app | Time-to-window (median) | P10 / P90 | Working set | Private (anonymous) |
 |---|---|---|---|---|
-| `linux_floor` (GTK 4.14, plain C, no widgets) | 109.1 ms | 105.9 / 114.6 ms (n=31; min 101.9, max 121.3) | 126.5–144.1 MiB | 26.1–38.2 MiB |
+| `linux_floor` (GTK 4.14, plain C, no widgets) | 93.0 ms | 90.9 / 96.1 ms (n=31; min 85.2, max 101.9) | 126.5–144.1 MiB | 26.1–38.2 MiB |
 
 The floor app's working set and private memory are two samples taken 3 s
 after the window appeared, in the 8:24 AM PT run; the CPU lock does not
 change what a process maps.
 
-native-gui's 113.7 ms (P10 108.1 / P90 123.2 ms) and 151.38 MiB working set
-sit on this floor: the startup breakdown below puts native-gui's own work at
-about 4 ms. Most of the GTK4 working set is the GPU driver's GL libraries
-that GTK's default `ngl` renderer maps (27.20 MiB of native-gui's
-151.38 MiB is private). Every app that opens a GL or Vulkan surface maps
+native-gui's 102.4 ms (P10 89.3 / P90 103.8 ms) and 151.46 MiB working set
+sit close to this floor: the startup breakdown below puts native-gui's own
+work at about 4 ms. Most of the GTK4 working set is the GPU driver's GL
+libraries that GTK's default `ngl` renderer maps (27.21 MiB of native-gui's
+151.46 MiB is private). Every app that opens a GL or Vulkan surface maps
 the same kind of driver libraries, which is why the working-set column is
 much higher on this lane than on Windows.
 
+## NVIDIA driver off (Mesa)
+
+These runs keep the NVIDIA user-space GL, EGL and Vulkan drivers out of the
+app process without uninstalling anything or rebooting: glvnd loads Mesa
+(`__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json`,
+`__GLX_VENDOR_LIBRARY_NAME=mesa`) and the Vulkan loader sees only lavapipe
+(`VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json`). The NVIDIA kernel
+module, the X server and the compositor still run on the NVIDIA card. Mesa
+25.2.8 has no hardware driver for this GPU under the NVIDIA kernel module,
+so its GL falls back to llvmpipe and its Vulkan to lavapipe: all rendering
+runs on the CPU. `eglinfo` and GTK's Vulkan debug output both reported
+`llvmpipe (LLVM 20.1.2, 256 bits)` as the device. These runs were made from 9:39–9:43
+AM PT with turbo locked and C1E left on (C6, C8 and C10 disabled), during
+the NVIDIA stalls described above. None of them load the NVIDIA user-space
+driver, and all stayed steady.
+
+GTK variants, `scripts/benchmarks/linux_startup_profile.py --no-trace`,
+31 launches after 3 warm-ups, native-gui and the floor round-robin:
+
+| Variant (GSK renderer, GL/Vulkan driver) | native-gui | GTK4 floor | Trade-off |
+|---|---|---|---|
+| Default: `ngl` on NVIDIA (headline run, 9:08 AM PT) | 102.4 ms (89.3 / 103.8) | 93.0 ms (90.9 / 96.1) | GPU rendering; pays NVIDIA's EGL setup and first `eglMakeCurrent` |
+| `ngl` on Mesa llvmpipe | 129.5 ms (123.9 / 135.6) | 126.6 ms (122.0 / 132.2) | CPU GL; Mesa first tries a hardware screen for the NVIDIA card, fails, then falls back |
+| `ngl` on Mesa llvmpipe, `LIBGL_ALWAYS_SOFTWARE=1` | 102.3 ms (98.8 / 109.8) | 102.2 ms (97.7 / 107.0) | Same CPU GL without the failed hardware probe (about 27 ms less) |
+| `gl` (older GL renderer) on Mesa llvmpipe | 128.6 ms (124.4 / 137.0) | 128.2 ms (123.2 / 132.8) | Same as `ngl` on llvmpipe; no gain |
+| `vulkan` on Mesa lavapipe | 83.8 ms (79.2 / 92.0) | 83.1 ms (76.2 / 87.5) | CPU Vulkan; no GL setup at all |
+| `cairo` with Mesa | 76.6 ms (75.1 / 92.1) | 76.3 ms (73.5 / 88.3) | **Fastest.** No GPU rendering: GTK draws in software with cairo. Fine for static forms, costly for large, animated or GL-heavy windows |
+| `cairo` with NVIDIA (`GSK_RENDERER=cairo` only) | 76.7 ms (68.0 / 81.4) | 73.5 ms (65.5 / 81.0) | Same software drawing; GDK still sets up NVIDIA EGL at init |
+
+The fastest variant is the cairo renderer, with or without NVIDIA:
+76.6 ms for native-gui, 25.8 ms (25%) under the headline default. Lavapipe
+Vulkan comes next at 83.8 ms. Every Mesa variant moves all drawing onto the
+CPU. Mesa GL through zink on NVIDIA's Vulkan driver was also tried, but it
+uses the NVIDIA user-space driver and stalled like the default path, so it
+is not reported.
+
+Full suite with the NVIDIA user-space driver off (`run_comparison_linux.py`
+with the three variables above; every app on llvmpipe or lavapipe;
+`host.graphics_env` records them), 31 launches after 3 warm-ups,
+round-robin, same lock:
+
+| Framework | NVIDIA off (Mesa, 9:41 AM PT) | Headline (NVIDIA, 9:08 AM PT) |
+|---|---|---|
+| GPUI (lavapipe) | 63.8 ms (61.0 / 65.8) | 197.1 ms (196.2 / 199.8) |
+| Tauri (blank window) | 79.6 ms (72.8 / 84.4) | 68.1 ms (59.9 / 70.8) |
+| iced (lavapipe) | 84.9 ms (79.9 / 92.1) | 217.8 ms (214.5 / 223.7) |
+| Electron | 119.6 ms (109.5 / 138.3) | 132.4 ms (123.9 / 140.5) |
+| Slint | 123.6 ms (113.4 / 153.6) | 120.4 ms (108.2 / 161.3) |
+| GTK4 floor (llvmpipe, sequential like the headline floor) | 130.9 ms (122.7 / 135.8) | 93.0 ms (90.9 / 96.1) |
+| native-gui (llvmpipe) | 134.4 ms (130.5 / 143.9) | 102.4 ms (89.3 / 103.8) |
+| egui (llvmpipe) | 155.0 ms (149.1 / 166.9) | 156.6 ms (152.0 / 158.1) |
+| Tauri (page loaded) | 690.0 ms (677.7 / 701.3) | 857.7 ms (841.0 / 874.5) |
+
+The Vulkan apps gain the most: iced and GPUI skip NVIDIA's Vulkan device
+setup (and run every frame on the CPU afterwards). GTK4 on llvmpipe loses
+32–38 ms, mostly to the failed hardware probe and software GL setup. These cells
+use software rendering and are not the headline comparison. Data:
+[comparison-linux-mesa.json](comparison-linux-mesa.json).
+
 ## Startup breakdown
 
+Measured at the base-clock lock (9:03–9:07 AM PT), before the turbo
+headline run; the stage shares are what matter here.
+
 `scripts/benchmarks/linux_startup_profile.py` timed 15 launches of each
-app after 3 warm-ups, round-robin, with the CPU locked as above, through an
+app after 3 warm-ups, round-robin, with the CPU locked at the base clock, through an
 `LD_PRELOAD` shim (`linux_startup_profile_shim.c`) that stamps
 `CLOCK_MONOTONIC_RAW` at the shim's constructor, at `main()`, around the
 GTK, GIO, fontconfig, X11, `dlopen` and EGL calls that cross a library
@@ -217,7 +291,7 @@ thread waiting on the driver and the X server.
 
 **What can move.** Neither app was changed. Each switch was timed with the
 same helper (`--env`), 21 launches after 3 warm-ups, round-robin, under
-the same CPU lock:
+the same base-clock lock:
 
 | Switch | native-gui | GTK4 floor |
 |---|---|---|
@@ -266,8 +340,8 @@ Full per-span data: [linux-startup-profile.json](linux-startup-profile.json).
   1.2.4. The committed lock was left unchanged.
 - Electron ran with its sandbox on: this kernel allows unprivileged user
   namespaces, so no `--no-sandbox` flag was needed.
-- The 9:01 AM PT run reused the release binaries built for the 8:22 AM PT
-  run (`--skip-build`). The commits between them changed only docs and
+- The 9:01, 9:08 and 9:39–9:43 AM PT runs reused the release binaries
+  built for the 8:22 AM PT run (`--skip-build`). The commits between them changed only docs and
   benchmark scripts, so the binaries match commit 33d0d0b9.
 - The data-grid harness (`run_grid_comparison.ps1`, `GridBench.cs`) reads the
   screen through GDI and drives the apps through Win32 input, so it is
