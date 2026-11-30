@@ -30,19 +30,19 @@ edition = "2021"
 
 [dependencies]
 # Headless core without native dependencies:
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+native-gui = { version = "1.0", default-features = false }
 
 # Linux: real GTK4 controls via gtk4-rs
 [target.'cfg(target_os = "linux")'.dependencies]
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["gtk-backend"] }
+native-gui = { version = "1.0", default-features = false, features = ["gtk-backend"] }
 
 # Windows: real Win32 controls via windows-rs
 [target.'cfg(target_os = "windows")'.dependencies]
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["windows-backend"] }
+native-gui = { version = "1.0", default-features = false, features = ["windows-backend"] }
 
 # macOS: native Cocoa controls via objc2 / AppKit
 [target.'cfg(target_os = "macos")'.dependencies]
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["cocoa-backend"] }
+native-gui = { version = "1.0", default-features = false, features = ["cocoa-backend"] }
 ```
 
 ### Local Checkout or Monorepo Embedding
@@ -79,7 +79,7 @@ Add `native-gui` with `default-features = false` to your `[dev-dependencies]`:
 
 ```toml
 [dev-dependencies]
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+native-gui = { version = "1.0", default-features = false }
 ```
 
 ### Writing Headless UI Tests

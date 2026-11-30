@@ -95,13 +95,12 @@ cargo run --example first_app   # Mock lane: builds the graph and exits
 
 ### Wire the same app into your own crate
 
-For a new crate, use the Git dependency below and expose backend features in
-your own manifest. Install from GitHub as shown below; `Cargo.lock` records
-the resolved Git revision:
+For a new crate, use the crates.io dependency below and expose backend features
+in your own manifest. `Cargo.lock` records the resolved 1.0 version:
 
 ```toml
 [dependencies]
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
+native-gui = { version = "1.0", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
@@ -121,7 +120,7 @@ and scaffolding, already using the `native-gui` package and
 `native_gui::prelude::*`; retarget its forwarded backend features as shown above
 if you need a different backend selection.
 Within this checkout, `native-gui = { path = "../crates/native-gui", default-features = false, features = ["mock", "routes"] }` replaces
-the Git dependency when the new crate is a direct child of the repository.
+the crates.io dependency when the new crate is a direct child of the repository.
 Use the appropriate relative path if you place it elsewhere.
 
 The starter intentionally keeps Mock available on native builds because its

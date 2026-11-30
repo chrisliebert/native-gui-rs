@@ -23,10 +23,9 @@ description = "A native GUI application built with Native GUI"
 [workspace]
 
 [dependencies]
-# native-gui is not yet published on crates.io; Cargo.lock pins the Git revision.
 # The cfg-free entry point uses both Routes and the headless Mock fallback.
-# Inside a direct child of the checkout, replace git with path = "../crates/native-gui".
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
+# Inside a direct child of the checkout, replace version with path = "../crates/native-gui".
+native-gui = { version = "1.0", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []

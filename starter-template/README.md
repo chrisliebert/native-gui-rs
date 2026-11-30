@@ -16,14 +16,14 @@ cargo generate --path path/to/native-gui/starter-template
 ```
 
 Or manually: copy this directory, replace `{{project-name}}` with your
-package name in `Cargo.toml` and `src/main.rs`. The template uses the GitHub
-dependency below because `native-gui` is not yet published on crates.io:
+package name in `Cargo.toml` and `src/main.rs`. The template depends on
+`native-gui` 1.0 from crates.io:
 
 ```toml
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+native-gui = { version = "1.0", default-features = false, features = ["mock", "routes"] }
 ```
 
-Cargo.lock records the resolved Git revision. While developing against a local
+`Cargo.lock` records the resolved version. While developing against a local
 checkout, point the dependency at the facade crate inside the workspace
 (`crates/native-gui`, not the repository root, which is a virtual workspace):
 

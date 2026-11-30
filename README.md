@@ -165,10 +165,10 @@ assert!(clicked);
 ### Add to Your Project
 
 ```bash
-cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
+cargo add native-gui@1.0
 ```
 
-`native-gui` is installed from GitHub as shown above; `Cargo.lock` records the resolved Git revision for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
+`native-gui` 1.0 is installed from crates.io as shown above; `Cargo.lock` records the resolved version for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
 
 Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or `bindings`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
 

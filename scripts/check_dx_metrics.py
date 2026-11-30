@@ -11,9 +11,9 @@ check:
 3. The tutorial's first sample stays within the ~30-line budget (blank
    separator lines excluded, matching the tutorial's own counting) and carries
    no platform ``#[cfg]``.
-4. ``starter-template/`` declares the GitHub dependency (not an unpublished
-   crates.io version), then renders (project placeholder + path dependency to this
-   checkout for deterministic local verification),
+4. ``starter-template/`` declares the crates.io ``1.0`` dependency, then renders
+   (project placeholder + path dependency to this checkout for deterministic
+   local verification),
    builds with default features, and — with ``--run`` — executes the headless
    Mock path and prints its banner.
 
@@ -62,6 +62,7 @@ EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
 MAIN_RS = Path("starter-template/src/main.rs")
 MANIFEST = Path("starter-template/Cargo.toml")
 NATIVE_GUI_GIT_URL = "https://github.com/chrisliebert/native-gui-rs"
+NATIVE_GUI_VERSIONS = frozenset({"1.0", "1.0.0"})
 TUTORIAL = Path("docs/guides/tutorial.md")
 COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
@@ -155,20 +156,27 @@ def scan_manifest(text: str) -> list[str]:
     dep = manifest.get("dependencies", {}).get("native-gui") or manifest.get(
         "dependencies", {}
     ).get("native-gui-rs")
-    if not isinstance(dep, dict):
-        return [f"{MANIFEST}: native-gui must use the GitHub dependency, not a crates.io version"]
     issues: list[str] = []
-    if "version" in dep or "registry" in dep:
-        issues.append(f"{MANIFEST}: native-gui is unpublished; remove the crates.io version/registry requirement")
-    if dep.get("git") != NATIVE_GUI_GIT_URL or "path" in dep:
-        issues.append(f"{MANIFEST}: native-gui must use git = \"{NATIVE_GUI_GIT_URL}\"")
+    if isinstance(dep, str):
+        if dep not in NATIVE_GUI_VERSIONS:
+            issues.append(f"{MANIFEST}: native-gui must use version = \"1.0\"")
+        issues.append(f"{MANIFEST}: native-gui must set default-features = false")
+        return issues
+    if not isinstance(dep, dict):
+        return [f"{MANIFEST}: native-gui must use version = \"1.0\" from crates.io"]
+    if dep.get("version") not in NATIVE_GUI_VERSIONS:
+        issues.append(f"{MANIFEST}: native-gui must use version = \"1.0\"")
+    if "git" in dep or "path" in dep:
+        issues.append(f"{MANIFEST}: native-gui must use the crates.io version, not a git or path source")
+    if "registry" in dep:
+        issues.append(f"{MANIFEST}: native-gui must use the default crates.io registry")
     if dep.get("default-features") is not False:
         issues.append(f"{MANIFEST}: native-gui must set default-features = false")
     return issues
 
 
 def render_manifest(text: str, repo_root: Path) -> str:
-    """Substitute the project placeholder and point the Git source at this checkout."""
+    """Substitute the project placeholder and point the crates.io dependency at this checkout."""
     try:
         parsed_toml = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
