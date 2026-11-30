@@ -1,6 +1,6 @@
 # Window Geometry Persistence Recipe
 
-> Normative specification: [CAP-025 Window State Persistence Contract](../decisions/cap-025-window-state-persistence-contract.md)  
+> Normative specification: [CAP-025 Window State Persistence Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-025-window-state-persistence-contract.md)  
 > API Reference: [`crate::window_state`](../../crates/native-gui-core/src/window_state.rs)  
 > Tracking Item: `B-603`
 

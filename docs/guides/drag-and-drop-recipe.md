@@ -1,6 +1,6 @@
 # Cross-Platform Drag-and-Drop Recipe
 
-> Normative specification: [CAP-009 Drag-and-Drop Completion Contract](../decisions/cap-009-drag-mime-preview-contract.md), [Widget Reference](../reference/widget-reference.md)  
+> Normative specification: [CAP-009 Drag-and-Drop Completion Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-009-drag-mime-preview-contract.md), [Widget Reference](../reference/widget-reference.md)  
 > API Reference: [`Ui::set_file_drop_target`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/native-gui-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/native-gui-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/native-gui-core/src/events.rs), [`UiEvent::Dropped`](../../crates/native-gui-core/src/events.rs)  
 > Tracking Item: `B-626`
 
@@ -820,6 +820,6 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 ### macOS (Cocoa / AppKit)
 
 - **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.native-gui.table-row"` pasteboard type.
-- **File Drop Target Status**: External file drop target bridging on macOS is tracked under [CAP-009](../decisions/cap-009-drag-mime-preview-contract.md) / `B-162`; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
+- **File Drop Target Status**: External file drop target bridging on macOS is tracked under [CAP-009](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-009-drag-mime-preview-contract.md) / `B-162`; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
 - **App Sandbox Entitlements**: If running inside an App Sandbox, dropped files grant temporary security-scoped access bookmarks. When writing files back or storing references, ensure standard sandbox bookmarks are created.
 - **Target Selection**: In AppKit, dragging onto an empty table area passes row `-1`. The `native-gui` Cocoa bridge automatically maps negative row indices to `table.numberOfRows`, converting empty-area drops into append operations.

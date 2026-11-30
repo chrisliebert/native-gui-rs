@@ -543,7 +543,7 @@ Native GUI supports high-performance GPU viewports directly inside native window
   - Native host handle information is retrieved via `Ui::vulkan_canvas_handle(widget_id)`.
   - For Ash surface setup, Wayland/X11/Win32 surface creation, and graceful degradation architecture, see the dedicated [Vulkan Surface Integration Guide](docs/guides/vulkan-surface.md).
   - An animated Vulkan 3D cube demo is available in `apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs` (run with `--features <backend-feature>,vulkan-demo`).
-  - Cocoa does not provide a native Vulkan surface; creating a `VulkanCanvas` on macOS returns `GuiError::UnsupportedCapability("vulkan_surface")`. Applications can discover capabilities dynamically via `Ui::gpu_surface_capabilities()` and configure fallback behavior as described in the [GPU surface contract](docs/decisions/cap-026-gpu-surface-contract.md).
+  - Cocoa does not provide a native Vulkan surface; creating a `VulkanCanvas` on macOS returns `GuiError::UnsupportedCapability("vulkan_surface")`. Applications can discover capabilities dynamically via `Ui::gpu_surface_capabilities()` and configure fallback behavior as described in the [Vulkan surface guide](docs/guides/vulkan-surface.md).
 - **`MetalCanvas` (macOS)**: Provides a native Apple Metal (`CAMetalLayer`) host area on macOS (`cocoa` backend).
   - Retrieve native Metal handles with `Ui::metal_canvas_handle(widget_id)` returning `MetalCanvasHandle { ns_view, ca_metal_layer, mtl_device }`.
   - See `apps/native-gui-examples/examples/gui_widget_metal_canvas.rs` and `apps/native-gui-examples/examples/gui_gpu_paint.rs` for real-time 3D Metal rendering.

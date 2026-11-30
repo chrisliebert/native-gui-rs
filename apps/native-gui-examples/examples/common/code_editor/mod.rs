@@ -1,6 +1,6 @@
 //! Backend-agnostic piecewise line buffer and code editor core (backlog B-610).
 //!
-//! Pure-Rust document buffer (`buffer`) per `docs/decisions/st-002-styledtext-document-core.md`.
+//! Pure-Rust document buffer (`buffer`) per <https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-002-styledtext-document-core.md>.
 //! Implements a piece table with piecewise line indexing, UTF-8 boundary validation,
 //! caret/selection management, undo/redo delta transactions, and save-point tracking.
 

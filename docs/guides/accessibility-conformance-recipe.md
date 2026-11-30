@@ -1,11 +1,11 @@
 # Accessibility Conformance Recipe: Building Fully Inclusive Desktop Applications in Rust
 
 > **Normative Specifications:**
-> - [CAP-001b GTK Accessible Name/Description Application and AT-SPI Evidence](../decisions/cap-001b-gtk-accessibility-contract.md)
-> - [CAP-001d Cocoa NSAccessibility Mapping, Role Taxonomy, and Verification Protocol](../decisions/cap-001d-cocoa-accessibility-contract.md)
-> - [DRAW-011 Canvas Accessibility Semantics & Retained Display Lists](../decisions/draw-011-canvas-accessibility-semantics.md)
-> - [CAP-002b Native Focus & Tab Traversal Contract](../decisions/cap-002b-native-focus-contract.md)
-> - [CAP-004b System Theme & High Contrast Listener Contract](../decisions/cap-004b-native-theme-contract.md)
+> - [CAP-001b GTK Accessible Name/Description Application and AT-SPI Evidence](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-001b-gtk-accessibility-contract.md)
+> - [CAP-001d Cocoa NSAccessibility Mapping, Role Taxonomy, and Verification Protocol](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-001d-cocoa-accessibility-contract.md)
+> - [DRAW-011 Canvas Accessibility Semantics & Retained Display Lists](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/draw-011-canvas-accessibility-semantics.md)
+> - [CAP-002b Native Focus & Tab Traversal Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-002b-native-focus-contract.md)
+> - [CAP-004b System Theme & High Contrast Listener Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-004b-native-theme-contract.md)
 >
 > **Core API Reference:**
 > - [`crate::access`](../../crates/native-gui-core/src/access.rs) — [`AccessibleRole`](../../crates/native-gui-core/src/access.rs), [`AccessibleAction`](../../crates/native-gui-core/src/access.rs), [`AccessibilitySpec`](../../crates/native-gui-core/src/access.rs), [`AccessibilityState`](../../crates/native-gui-core/src/access.rs)
@@ -262,7 +262,7 @@ let outline = colors.border;  // explicit borders replace shadows
 
 Custom-drawn surfaces (`WidgetKind::Canvas`) represent the biggest accessibility risk in modern applications: raw Direct2D, Cairo, or Metal draw calls render pixels directly to a framebuffer without informing the operating system what those pixels represent.
 
-Under [DRAW-011 Canvas Accessibility Semantics](../decisions/draw-011-canvas-accessibility-semantics.md):
+Under [DRAW-011 Canvas Accessibility Semantics](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/draw-011-canvas-accessibility-semantics.md):
 1. **Canvas Container Semantics**:
    Every canvas widget must carry an accessible name and role describing the overall surface.
    ```rust

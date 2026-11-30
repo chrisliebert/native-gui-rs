@@ -1,6 +1,6 @@
 # Calendar Widget Recipe
 
-> Normative specification: [CAP-024 Calendar Widget Contract](../decisions/cap-024-calendar-widget-contract.md)  
+> Normative specification: [CAP-024 Calendar Widget Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-024-calendar-widget-contract.md)  
 > API Reference: [`crate::widgets::CalendarDate`](../../crates/native-gui-core/src/widgets.rs), [`crate::widgets::CalendarSelectionMode`](../../crates/native-gui-core/src/widgets.rs)  
 > Tracking Item: `B-611`
 

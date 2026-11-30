@@ -1,6 +1,6 @@
 # Code Editor and Syntax Highlighting Recipe
 
-> Normative Specifications: [ST-002 Decision: StyledText Document Core](../decisions/st-002-styledtext-document-core.md) · [ST-003 Decision: StyledText Presentation and Lexing](../decisions/st-003-styledtext-presentation-lexing.md) · [ST-004 Decision: StyledText Diagnostics and Structure](../decisions/st-004-styledtext-diagnostics-structure.md)  
+> Normative Specifications: [ST-002 Decision: StyledText Document Core](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-002-styledtext-document-core.md) · [ST-003 Decision: StyledText Presentation and Lexing](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-003-styledtext-presentation-lexing.md) · [ST-004 Decision: StyledText Diagnostics and Structure](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-004-styledtext-diagnostics-structure.md)  
 > Reference Implementation: [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) · [`apps/native-gui-examples/examples/common/code_editor/mod.rs`](../../apps/native-gui-examples/examples/common/code_editor/mod.rs)  
 > Tracking Item: `B-623`
 
@@ -81,7 +81,7 @@ The Piece Table architecture chosen for `native-gui`'s code editor core provides
 
 ## 2. The Piece Table Buffer Core (`PieceTableBuffer`)
 
-The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](../decisions/st-002-styledtext-document-core.md).
+The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-002-styledtext-document-core.md).
 
 ### The Invariant Model: Original and Add Buffers
 
@@ -1321,7 +1321,7 @@ Once the foundational triad (Piece Table buffer, incremental lexer, and visual g
 
 ### 1. Language Server Protocol (LSP) Diagnostics
 
-Language servers emit line and column diagnostic spans with severities (`Error`, `Warning`, `Information`, `Hint`). Per the [ST-004 Diagnostics Specification](../decisions/st-004-styledtext-diagnostics-structure.md):
+Language servers emit line and column diagnostic spans with severities (`Error`, `Warning`, `Information`, `Hint`). Per the [ST-004 Diagnostics Specification](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-004-styledtext-diagnostics-structure.md):
 - **Gutter Indicators:** Render warning triangles or red error glyphs at `(gutter_margin_x, line_y)`.
 - **Inline Squiggles:** Render wavy sinusoidal or zigzag underline primitives beneath diagnostic token ranges.
 

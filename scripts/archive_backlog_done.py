@@ -8,7 +8,7 @@ cells grow without limit. With ~240 completed rows in the active table the file
 passed 600 KB / 1,100 lines and individual rows reached 4.5 KB, so every edit
 rewrote multi-kilobyte lines: a diff editor spun on it indefinitely, and the
 file became a favourite target for truncating writes. Moving the completed tail
-into `docs/archive/backlog-archive.md` keeps the active table small without
+into `docs/backlog-archive.md` keeps the active table small without
 losing a single row - the archive is still scanned for ids by
 `check_backlog.py`, so references to archived rows keep resolving.
 
@@ -45,7 +45,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BACKLOG = Path("docs/backlog.md")
-ARCHIVE = Path("docs/archive/backlog-archive.md")
+ARCHIVE = Path("docs/backlog-archive.md")
 HEADER_RE = re.compile(r"^\|\s*ID\s*\|\s*Priority\s*\|")
 SEPARATOR_RE = re.compile(r"^\|[\s:-]+\|")
 ROW_RE = re.compile(r"^\|\s*(B-\d{3,})\s*\|")
@@ -154,7 +154,7 @@ def run(root: Path, keep_recent: int, dry_run: bool) -> int:
 def run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "docs" / "archive").mkdir(parents=True)
+        (root / "docs").mkdir(parents=True)
         rows = [
             f"| B-{n:03d} | P2 | item {n} | src | done | agent | plan | result {n} |"
             for n in range(10, 22)

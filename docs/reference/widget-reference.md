@@ -1049,7 +1049,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
   native backends currently advertise no automatic fallback renderer and
   refuse those policies with `UnsupportedCapability("gpu_degradation_fallback")`.
   A Mock 2D fallback accepts `Ui::set_canvas_scene(...)`; it does not imply a
-  native fallback is shipped. See the [decision record](../decisions/cap-026-gpu-surface-contract.md)
+  native fallback is shipped. See the [decision record](https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/cap-026-gpu-surface-contract.md)
   for the capability boundary and remaining native work.
 - Events: none canvas-specific.
 - Example: [gui_widget_vulkan_canvas.rs](../../apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs)

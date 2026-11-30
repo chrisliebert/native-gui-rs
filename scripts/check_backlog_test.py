@@ -239,12 +239,12 @@ class CheckBacklogTests(unittest.TestCase):
         )
 
     def _write_tree(self, tmp: str, archive_text: str) -> Path:
-        """Write docs/backlog.md + docs/archive/backlog-archive.md under tmp."""
+        """Write docs/backlog.md + docs/backlog-archive.md under tmp."""
         docs = Path(tmp) / "docs"
-        (docs / "archive").mkdir(parents=True)
+        docs.mkdir(parents=True)
         backlog = docs / "backlog.md"
         backlog.write_text(HEADER + row("B-001") + "\n", encoding="utf-8")
-        (docs / "archive" / "backlog-archive.md").write_text(archive_text, encoding="utf-8")
+        (docs / "backlog-archive.md").write_text(archive_text, encoding="utf-8")
         return backlog
 
     def test_check_archive_flag_rejects_an_unclosed_archived_row(self) -> None:

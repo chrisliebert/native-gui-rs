@@ -497,7 +497,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 
 - [PRD](../prds/prd-core.md): GH-035 acceptance criteria, Phase 3 sequencing, capacity note, non-goals - T1 internal source, reviewed 2026-09-13.
 - [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md): architecture, interaction contract, JSON schema, testing strategy, v2 open questions - T1 baseline, reviewed 2026-09-13.
-- [Backlog](../backlog.md) and [backlog archive](../archive/backlog-archive.md): active work remains in the backlog; completed B-056, B-118-B-131, and B-252-B-254 history is in the archive. The 2026-10-02 review found no active builder-specific row for those completed items.
+- [Backlog](../backlog.md) and [backlog archive](../backlog-archive.md): active work remains in the backlog; completed B-056, B-118-B-131, and B-252-B-254 history is in the archive. The 2026-10-02 review found no active builder-specific row for those completed items.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md): PropertyGrid migration gate, capability manifests, capacity conventions - T1 companion strategy, reviewed 2026-09-13.
 - [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md): W4 adopter lane, file ownership, sprint shape - T1 execution model, reviewed 2026-09-13.
 - [Product Improvements Roadmap](product-improvements-roadmap.md): M8-M16 milestone context and Phase 3 execution order - T1, reviewed 2026-10-02.

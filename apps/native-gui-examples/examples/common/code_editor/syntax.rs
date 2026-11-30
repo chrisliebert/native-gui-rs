@@ -1,6 +1,6 @@
 //! Syntax highlighting lexer core and incremental token cache (backlog B-622, ST-003).
 //!
-//! Normative contract: `docs/decisions/st-003-styledtext-editing-presentation-and-lexing.md`.
+//! Normative contract: <https://github.com/chrisliebert/the-native-contract/blob/main/native-gui-docs/decisions/st-003-styledtext-editing-presentation-and-lexing.md>.
 //!
 //! This module implements a high-performance, memory-safe, pure-Rust syntax lexer
 //! for code editors. It provides:
