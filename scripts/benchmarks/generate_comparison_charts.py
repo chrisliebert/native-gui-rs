@@ -7,6 +7,7 @@ the JSON; nothing is typed in by hand. Re-run after a new comparison run:
 
     python scripts/benchmarks/generate_comparison_charts.py            # ARM64 run
     python scripts/benchmarks/generate_comparison_charts.py --label "" # x64 files
+    python3 scripts/benchmarks/generate_comparison_charts.py --label linux --no-combined --out /tmp/linux-charts
 
 Charts written (overwritten in place):
     release-executable-size.svg, process-memory-breakdown.svg,
@@ -78,7 +79,12 @@ def label_of(r: dict) -> str:
 
 
 def runtime_short(r: dict) -> str:
-    return (r.get("runtime") or "runtime").split(" (")[0].split("/")[0]
+    short = (r.get("runtime") or "runtime").split(" (")[0].split("/")[0]
+    words = short.split()
+    # "WebKitGTK 2.52.6" -> "WebKitGTK": the version lives in the JSON.
+    if len(words) > 1 and words[-1][:1].isdigit():
+        short = " ".join(words[:-1])
+    return short
 
 
 def ordered(rows: list[dict]) -> list[dict]:
@@ -128,8 +134,17 @@ def fine_print_lines(host: dict, runs: int | None, warmup: int | None) -> list[s
     arch = host.get("os_arch")
     if arch and arch != "AMD64":
         os_name += f" {arch}"
-    sw = [f"{os_name} {host['os_display_version']}, build {host['os_build']}"]
-    if host.get("power_plan"):
+    if host.get("kernel"):
+        # Linux lane: distribution, its Ubuntu base when there is one, kernel.
+        base = f" ({host['os_base']} base)" if host.get("os_base") else ""
+        sw = [f"{host['os']} {host['os_display_version']}{base}, kernel {host['kernel']}"]
+        if host.get("desktop"):
+            sw.append(host["desktop"])
+        if host.get("power_plan"):
+            sw.append(host["power_plan"])
+    else:
+        sw = [f"{os_name} {host['os_display_version']}, build {host['os_build']}"]
+    if host.get("power_plan") and not host.get("kernel"):
         power = f"{host['power_plan']} power plan"
         if host.get("power_mode"):
             power += f", {host['power_mode']} mode"
@@ -273,24 +288,33 @@ def build(label: str) -> dict[str, str]:
         machine = "Windows 11 ARM64" if arch == "ARM64" else "Windows 11 x64"
     run_date = host["run_date"]
     is_macos = "macOS" in os_name or "Mac OS" in os_name
+    is_linux = bool(host.get("kernel"))
     written_by = (
         "Written by scripts/benchmarks/run_comparison_macos.py. One machine, one run."
         if is_macos else
+        "Written by scripts/benchmarks/run_comparison_linux.py. One machine, one run."
+        if is_linux else
         "Written by scripts/benchmarks/run_comparison.ps1. One machine, one run."
     )
     size_caption = (
         "target/release exe only; runtime prerequisites such as system WebKit are not included"
         if is_macos else
+        "target/release exe only; runtime prerequisites such as system WebKitGTK are not included"
+        if is_linux else
         "target/release exe only; runtime prerequisites such as WebView2 are not included"
     )
     size_caption_matrix = (
         "single exe in target/release; excludes system WebKit and other system runtimes"
         if is_macos else
+        "single exe in target/release; excludes system WebKitGTK and other system libraries"
+        if is_linux else
         "single exe in target/release; excludes WebView2 and other system runtimes"
     )
     ws_caption_matrix = (
         "whole process; Tauri uses in-process WKWebView on macOS"
         if is_macos else
+        "whole process (resident set); Tauri's WebKitGTK processes are not counted"
+        if is_linux else
         "whole process; Tauri's WebView2 processes are not counted"
     )
     present = [r for r in ordered(rows) if r.get("status", "measured") == "measured" and r.get("ttw")]
@@ -332,7 +356,12 @@ def build(label: str) -> dict[str, str]:
             items.append((f"{label_of(electron)} (tree)", ews["tree_working_set_bytes"] / MIB, WEBVIEW, f"main + {ews['child_count']} child processes", False, None))
     body = [text(24, 34, "Bare-window memory after the window appears", 20, "700"),
             text(24, 54, f"{machine} | {run_date} | working set sampled 3 s after the window shows", 13, None, MUTED)]
-    panel, h = bar_panel(68, "WORKING SET (lower is better)", "wide bar: whole-process working set; thin dark bar: private commit (memory committed for this process alone)", items, "MiB", lambda v: f"{v:.2f} MiB", x1=540, note_x=650)
+    priv_caption = (
+        "wide bar: whole-process resident set; thin dark bar: private (anonymous) memory, not shared with any other process"
+        if is_linux else
+        "wide bar: whole-process working set; thin dark bar: private commit (memory committed for this process alone)"
+    )
+    panel, h = bar_panel(68, "WORKING SET (lower is better)", priv_caption, items, "MiB", lambda v: f"{v:.2f} MiB", x1=540, note_x=650)
     body += panel
     f, fh = footer(68 + h + 22, fp, source, written_by)
     body += f

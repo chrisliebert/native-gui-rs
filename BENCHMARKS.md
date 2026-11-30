@@ -111,9 +111,35 @@ Those times sit at a measured Cocoa / AppKit launch floor, not a 130 ms harness 
 
 <sub>Bare-window comparison on macOS, same launch protocol as the Windows columns. Full results: [startup (macOS)](docs/benchmarks/comparison-macos.md).</sub>
 
+## Linux (chris-rtx, GTK4 on X11)
+
+First published bare-window comparison on Linux, run **2026-11-30** from 8:22–8:25 AM PT on the same Core i9-12900KS / RTX 3090 Ti machine as the Windows x64 columns, booted into Linux Mint 22.3 (Ubuntu 24.04 base, XFCE on X11). Same protocol: release builds, median of 31 launches after 3 warm-ups, round-robin, timed from process start until the app's own titled window is mapped on screen. Every app ran at the default launch condition (`SCHED_OTHER`, nice 0, I/O best-effort level 4), with background apps closed. These cells are **not comparable** with the Windows or macOS figures: the display path differs, and Linux working set is the resident set, which counts the GPU driver libraries each GL or Vulkan app maps. Before this run the only published Linux figure was the 0.87 MiB stripped binary size below; there was no earlier Linux time-to-window run to compare against. The data-grid harness is Windows-only and was not ported for this pass.
+
+On Linux, a `native-gui` window (GTK4 controls) shows up **91.0 ms** after launch (P10–P90 85.5–108.9 ms; `1.93 MiB` release executable, `144.06 MiB` working set, of which `27.18 MiB` is private). That is the GTK4 launch floor: a plain C program that opens one titled GTK4 window, timed with the same helper, has a median of **93.7 ms** (P10 89.9 / P90 101.0 ms) and a 126.5–144.1 MiB working set. Tauri's window appears first at **67.7 ms** but stays blank until its page loads at **866.7 ms** (WebKitGTK 2.52.6; `189.25 MiB` main process, `457.31 MiB` with its 2 WebKit processes). Slint takes **117.8 ms**, Electron **135.8 ms** (`166.34 MiB` main process, `758.76 MiB` with 7 Chromium children), egui **156.5 ms**, GPUI **183.7 ms**, and iced **220.4 ms**. egui and Slint use the least memory (`75.64` / `76.89 MiB`); `native-gui` has the smallest executable, 3.3× to 10.5× smaller than the others. Build notes and the floor app are in [comparison-linux.md](docs/benchmarks/comparison-linux.md#gtk4-launch-floor).
+
+| Framework | Exe size | Time to first window | Working set (main / tree) |
+|---|---|---|---|
+| **Tauri 2** (blank window) | 6.43 MiB *(excl. system WebKitGTK)* | 67.7 ms *(blank)* | 189.25 / 457.31 MiB |
+| **native-gui** | **1.93 MiB** | **91.0 ms** | **144.06 / 144.06 MiB** |
+| Slint 1.19 | 20.27 MiB | 117.8 ms | 76.89 / 76.89 MiB |
+| **Electron** | runtime 282.58 MiB unpacked | 135.8 ms | 166.34 / 758.76 MiB |
+| egui 0.32 | 6.88 MiB | 156.5 ms | 75.64 / 75.64 MiB |
+| GPUI 0.2.2 | 17.30 MiB | 183.7 ms | 244.57 / 244.57 MiB |
+| iced 0.14 | 12.81 MiB | 220.4 ms | 205.16 / 205.16 MiB |
+| **Tauri 2** (page loaded) | 6.43 MiB *(excl. system WebKitGTK)* | 866.7 ms | 189.25 / 457.31 MiB |
+
+<p align="center">
+  <a href="docs/visualizations/startup-samples-linux.svg"><img src="docs/visualizations/startup-samples-linux.svg" alt="Time-to-first-window sample spreads on Linux for native-gui, egui, iced, Tauri, Slint, GPUI, and Electron" width="100%"></a>
+  <br>
+  <sub>Time to first window on Linux: 31 launches after 3 warm-ups, round-robin. Core i9-12900KS (16 cores / 24 threads) · 32 GB · GeForce RTX 3090 Ti (driver 615.71.09) · Samsung SSD 970 EVO Plus 500GB (NVMe) · Linux Mint 22.3 (Ubuntu 24.04 base), kernel 7.0.0-44-generic · XFCE on X11 (xfwm4, compositing on) · CPU governor powersave (EPP balance_performance) · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 4f31923f · run 2026-11-30, 8:22–8:25 AM PT. Data: <a href="docs/benchmarks/comparison-linux.json">comparison-linux.json</a> + <a href="docs/benchmarks/comparison-webview-linux.json">webview</a>, report <a href="docs/benchmarks/comparison-linux.md">comparison-linux.md</a>.</sub>
+</p>
+
+<sub>Bare-window comparison on Linux, same launch protocol as the Windows and macOS columns. Full results: [startup (Linux)](docs/benchmarks/comparison-linux.md).</sub>
+
 ## Core engine & other platforms
 
 - **Core engine microbenchmarks & CI budgets:** [Benchmark Results](docs/benchmarks/benchmark-results.md) (Criterion `MockBackend` benchmarks on Windows 11 ARM64 and PRD §8.3 budgets enforced by CI: `< 100 µs` widget-graph mutation on 10,000 nodes, `< 1 ms` event dispatch).
 - **macOS bare-window comparison:** [comparison-macos.md](docs/benchmarks/comparison-macos.md) (MacBook Air M4, 2026-11-30; not comparable with the Windows columns).
+- **Linux bare-window comparison:** [comparison-linux.md](docs/benchmarks/comparison-linux.md) (Core i9-12900KS, Linux Mint 22.3 on X11, 2026-11-30; not comparable with the Windows or macOS columns).
 - **Per-OS stripped binary footprint:** [v1.0 Startup & Binary Size Audit](docs/benchmarks/v1-startup-and-binary-size-benchmarks.md) (Win32 `0.53 MiB`, macOS Cocoa `0.72 MiB`, Linux GTK4 `0.87 MiB` stripped single-window release binaries).
 - **Audited public claim bundles:** [Public Benchmark Claims](docs/benchmarks/public/benchmarks.md) (SHA-256-pinned artifacts and reproduction checks).

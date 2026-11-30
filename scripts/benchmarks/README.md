@@ -101,6 +101,37 @@ WindowServer launch cost with the same helper. On this host a bundled
 native-gui's 137.9 ms. See the Cocoa launch floor section in
 `docs/benchmarks/comparison-macos.md`.
 
+### Linux
+
+`run_comparison_linux.py` is the GTK4 lane. It writes
+`docs/benchmarks/comparison-linux.md`, `comparison-linux.json`, and
+`comparison-webview-linux.json`, using `linux_time_launch.c` (compiled on
+demand; needs `libx11-dev` and `libxres-dev`) to time process start until the
+app's own titled top-level window is mapped. The helper waits on X events and
+rechecks at least every 1 ms, and finds the window's owner through
+`_NET_WM_PID` or the X-Resource extension. Every app runs on X11
+(`GDK_BACKEND=x11`, `WINIT_UNIX_BACKEND=x11`). Before each spawn the helper
+resets itself to `SCHED_OTHER`, nice 0, and I/O best-effort level 4, the
+default for a desktop app, and every app inherits that; the condition is
+recorded as `host.launch_priority`, and the script refuses to run from a
+reniced shell. The protocol matches the other lanes: release builds, median
+of 31 launches after 3 warm-ups, round-robin, working set (`VmRSS`) 3 s after
+the window appears, plus private memory (`RssAnon`). Linux cells are not
+comparable with Windows or macOS cells.
+
+```sh
+python3 scripts/benchmarks/run_comparison_linux.py
+python3 scripts/benchmarks/generate_comparison_charts.py --label linux --no-combined --out /tmp/linux-charts
+```
+
+Copy the `--label linux` charts to `docs/visualizations/*-linux.svg`. Tauri
+needs `libwebkit2gtk-4.1-dev`; GPUI needs the xkbcommon, X11-xcb, fontconfig,
+and Vulkan headers. `linux_floor.c` is a one-window GTK4 floor app timed with
+the same helper (see the GTK4 launch floor section in
+`docs/benchmarks/comparison-linux.md`). The older `run_comparison.sh` Linux
+lane (five launches, four frameworks, `xdotool` polling) is kept for quick
+checks; published Linux numbers come from `run_comparison_linux.py`.
+
 ### Charts
 
 `generate_comparison_charts.py` redraws the four comparison charts in
