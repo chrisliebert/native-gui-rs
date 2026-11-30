@@ -23,18 +23,18 @@ For years, building a graphical desktop application in Rust has forced developer
 1. **The Webview Wrapper (Tauri, Electron):** Applications embed a browser engine to render HTML, CSS, and JavaScript, bridging UI interactions back to Rust over an asynchronous inter-process communication (IPC) channel. While host-webview systems like Tauri 2 eliminate the burden of bundling Chromium, the browser architecture remains. Every state update must undergo JSON serialization, transit across IPC boundaries, and incur DOM allocations and garbage-collection pressure. More fundamentally, an embedded browser does not behave like a native desktop app: native window menus, OS accessibility trees, system font rasterization, high-DPI scaling policies, and low-latency input handling require endless workarounds.
 2. **The Custom GPU Renderer (egui, iced):** Applications bypass browser engines by rasterizing custom geometric primitives directly to the GPU using OpenGL, Vulkan, or WebGPU. While this keeps application logic inside Rust, it introduces the uncanny valley of desktop interfaces. When a library rasterizes its own push buttons, text inputs, menus, and scrollbars from raw triangles, it must independently recreate the entire visual, behavioral, and accessibility contract of each host operating system. In practice, platform integration features that users depend on—such as complex Input Method Editors (IME) for East Asian typography, native spellchecking, bidirectional text shaping, screen reader integration via operating system accessibility trees (UI Automation on Windows, AT-SPI on Linux, NSAccessibility on macOS), and native system dialogs—are either missing, fragile, or require years of parallel reinvention.
 
-These trade-offs are not aesthetic abstractions; they are quantifiable in memory footprint, launch latency, and binary size. Measured in bare-window release benchmarks on a Windows 11 x64 reference host (`BENCHMARKS.md`, 2026-11-29):
+These trade-offs are not aesthetic abstractions; they are quantifiable in memory footprint, launch latency, and binary size. Measured in bare-window release benchmarks on a Windows 11 x64 reference host (`BENCHMARKS.md`, 2026-11-30):
 
 | Framework | Release Binary | Time-to-Window (median) | Working Set (own process) |
 |---|---|---|---|
-| **Native GUI (Win32)** | **1.18 MiB** | **22.6 ms** (P10/P90 18.6 / 28.7 ms) | **13.23 MiB** |
-| Tauri 2 (WebView2) | 7.88 MiB (+ WebView2 runtime) | 28.8 ms (page loaded: 232.1 ms) | 24.54 MiB (main process; child WebView2 processes separate) |
-| egui 0.32 (glow) | 4.02 MiB | 147.4 ms | 62.88 MiB |
-| iced 0.14 (wgpu) | 10.30 MiB | 573.0 ms | 150.28 MiB |
-| Slint 1.19 | 11.35 MiB | 163.3 ms | 62.88 MiB |
-| GPUI 0.2.2 | 10.16 MiB | 495.2 ms | 49.14 MiB |
+| **Native GUI (Win32)** | **1.19 MiB** | **12.5 ms** (P10/P90 9.9 / 14.2 ms) | **11.78 MiB** |
+| Tauri 2 (WebView2) | 7.88 MiB (+ WebView2 runtime) | 18.2 ms (page loaded: 204.7 ms) | 24.52 MiB (main process; child WebView2 processes separate) |
+| egui 0.32 (glow) | 4.02 MiB | 137.1 ms | 62.91 MiB |
+| iced 0.14 (wgpu) | 10.30 MiB | 473.6 ms | 150.93 MiB |
+| Slint 1.19 | 11.35 MiB | 148.3 ms | 62.89 MiB |
+| GPUI 0.2.2 | 10.16 MiB | 335.2 ms | 49.32 MiB |
 
-At **1.18 MiB** release binary (`1.02 MiB` on ARM64 Windows) and **13.23 MiB** working set with real controls ready at **22.6 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 276.47 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
+At **1.19 MiB** release binary (`1.02 MiB` on ARM64 Windows) and **11.78 MiB** working set with real controls ready at **12.5 ms**, Native GUI delivers native desktop performance without embedding Chromium/WebView2 or bundling a custom triangle rasterizer (for reference, an unpacked Electron 44 payload measured 367.40 MiB on disk and 278.30 MiB process-tree working set on the same host). See [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) for the full bare-window and 5,000-row DataGrid methodology.
 
 ---
 

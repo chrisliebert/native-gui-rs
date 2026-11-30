@@ -5,8 +5,8 @@ comparators (backlog **B-194**). Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
 
-- **Date:** 2026-11-30 06:16 UTC
-- **Host:** 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 modules) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe SSD, 2,000 GB) · Microsoft Windows 11 Pro 26H2 (build 26300.10075) · Ultimate Performance power plan, Best performance power mode · 2560x1440 @ 59 Hz, 100% scale · Rust 1.97.1 · built from commit e436494b · run 2026-11-29
+- **Date:** 2026-11-30 08:10 UTC
+- **Host:** 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 modules) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe SSD, 2,000 GB) · Microsoft Windows 11 Pro 26H2 (build 26300.10075) · Ultimate Performance power plan, Best performance power mode · 2560x1440 @ 59 Hz, 100% scale · Rust 1.97.1 · built from commit 2a181d8e · run 2026-11-30
 - **Protocol:** release builds; time-to-window = 31 measured launches
   per framework after 3 discarded warm-up launches, run round-robin
   across frameworks. A Stopwatch starts immediately before .NET
@@ -14,6 +14,9 @@ estimated. Cells that could not be exercised say `not-run` and why.
   appears; the window poll sleeps 1 ms with a 1 ms timer period. Working set
   sampled 3 s after the window is up (same delay as
   `scripts/measure_memory.sh`).
+- **Launch condition:** every app starts as a child of the harness at
+  Normal priority class, memory priority 5, I/O priority Normal, the same as an app opened from Explorer; the harness
+  sets this on itself before the first launch and checks it on a child.
 - **Scope:** bare windows only (no widgets beyond a default window) so the
   comparison isolates framework + runtime cost, not application work.
 
@@ -21,17 +24,17 @@ estimated. Cells that could not be exercised say `not-run` and why.
 
 | Framework | Release exe | Time-to-window (median) | P10 / P90 | Working set | Peak working set | Comparator app |
 |---|---|---|---|---|---|---|
-| native-gui | 1.18 MiB | 22.6 ms | 18.6 / 28.7 ms (n=31) | 13.23 MiB | 13.23 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
-| egui | 4.02 MiB | 147.4 ms | 142.0 / 155.4 ms (n=31) | 62.88 MiB | 63.84 MiB | eframe/egui 0.32 minimal app (glow renderer) |
-| iced | 10.30 MiB | 573.0 ms | 501.6 / 730.6 ms (n=31) | 150.28 MiB | 150.28 MiB | iced 0.14 minimal app (wgpu + tiny-skia features) |
-| Tauri | 7.88 MiB | 28.8 ms | 23.4 / 33.7 ms (n=31) | 24.54 MiB | 24.54 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
-| Slint | 11.35 MiB | 163.3 ms | 157.6 / 171.5 ms (n=31) | 62.88 MiB | 62.88 MiB | Slint 1.19 minimal app (default features: winit + FemtoVG renderer) |
-| GPUI | 10.16 MiB | 495.2 ms | 417.3 / 678.9 ms (n=31) | 49.14 MiB | 49.14 MiB | GPUI 0.2.2 (Zed, crates.io) minimal app (DirectX 11 renderer) |
+| native-gui | 1.19 MiB | 12.5 ms | 9.9 / 14.2 ms (n=31) | 11.78 MiB | 11.78 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
+| egui | 4.02 MiB | 137.1 ms | 134.3 / 141.2 ms (n=31) | 62.91 MiB | 63.86 MiB | eframe/egui 0.32 minimal app (glow renderer) |
+| iced | 10.30 MiB | 473.6 ms | 468.9 / 481.3 ms (n=31) | 150.93 MiB | 150.93 MiB | iced 0.14 minimal app (wgpu + tiny-skia features) |
+| Tauri | 7.88 MiB | 18.2 ms | 16.2 / 21.5 ms (n=31) | 24.52 MiB | 24.52 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
+| Slint | 11.35 MiB | 148.3 ms | 146.5 / 156.4 ms (n=31) | 62.89 MiB | 62.89 MiB | Slint 1.19 minimal app (default features: winit + FemtoVG renderer) |
+| GPUI | 10.16 MiB | 335.2 ms | 331.5 / 337.0 ms (n=31) | 49.32 MiB | 49.32 MiB | GPUI 0.2.2 (Zed, crates.io) minimal app (DirectX 11 renderer) |
 
-- **Tauri page loaded:** median 232.1 ms (P10 212.7 / P90 339.2 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebView2 reports the page finished loading, so this is the earliest point its content can be on screen.
+- **Tauri page loaded:** median 204.7 ms (P10 201.8 / P90 208.2 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebView2 reports the page finished loading, so this is the earliest point its content can be on screen.
 - **Executable architecture (PE header):** native-gui x64, egui x64, iced x64, Tauri x64, Slint x64, GPUI x64, Electron x64.
 
-<sub>Measured on: 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 modules) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe SSD, 2,000 GB) · Microsoft Windows 11 Pro 26H2 (build 26300.10075) · Ultimate Performance power plan, Best performance power mode · 2560x1440 @ 59 Hz, 100% scale · Rust 1.97.1 · built from commit e436494b · run 2026-11-29</sub>
+<sub>Measured on: 12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 (2 modules) · NVIDIA GeForce RTX 3090 Ti · OS drive Samsung SSD 980 PRO 2TB (NVMe SSD, 2,000 GB) · Microsoft Windows 11 Pro 26H2 (build 26300.10075) · Ultimate Performance power plan, Best performance power mode · 2560x1440 @ 59 Hz, 100% scale · Rust 1.97.1 · built from commit 2a181d8e · run 2026-11-30</sub>
 
 Interpreting the columns:
 
@@ -65,9 +68,9 @@ cell is the produced installer.
 | Electron runtime (unpacked, npm) | 367.40 MiB | electron npm runtime + minimal app (apps/electron-min) |
 | Electron app payload | 1425 bytes | `main.js` + `index.html` + `package.json` |
 | Electron launcher exe | 234.64 MiB | `electron.exe` alone (the process the protocol launches) |
-| Electron time-to-window (median of 31) | 143.0 ms | P10 107.7 / P90 164.3 ms; same window-title protocol as the rows above |
-| Electron working set (main process) | 89.86 MiB | protocol parity with the cargo rows; peak 89.89 MiB |
-| Electron working set (process tree) | 276.47 MiB | main process + 3 Chromium children - the real runtime floor |
+| Electron time-to-window (median of 31) | 90.4 ms | P10 85.7 / P90 93.7 ms; same window-title protocol as the rows above |
+| Electron working set (main process) | 89.83 MiB | protocol parity with the cargo rows; peak 89.97 MiB |
+| Electron working set (process tree) | 278.30 MiB | main process + 3 Chromium children - the real runtime floor |
 | Tauri NSIS installer | 1.70 MiB | NSIS installer tauri-min_0.1.0_x64-setup.exe (excludes the WebView2 system prerequisite) |
 
 Caveats:

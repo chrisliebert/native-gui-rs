@@ -16,6 +16,12 @@ than application work:
    15.6 ms ticks, so results fell into 31 ms buckets. For Tauri the same launch
    also records when WebView2 finished loading the page, because its first
    window is still a blank shell.
+   Every app starts at the scheduling an app opened from Explorer gets
+   (Normal priority class, memory priority 5, normal I/O priority):
+   `LaunchPriority.cs` sets this on the harness before the first launch and
+   checks it on a child, because apps inherit the harness's priority and a
+   harness started from Task Scheduler runs lowered. The grid harness does the
+   same. The condition is recorded as `host.launch_priority` and in the report.
 3. **Post-show working set** — current and peak, sampled 3 s after the window
    appears (the same delay as `scripts/measure_memory.sh`).
 
