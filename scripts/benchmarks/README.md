@@ -129,8 +129,13 @@ default for a desktop app, and every app inherits that; the condition is
 recorded as `host.launch_priority`, and the script refuses to run from a
 reniced shell. The protocol matches the other lanes: release builds, median
 of 31 launches after 3 warm-ups, round-robin, working set (`VmRSS`) 3 s after
-the window appears, plus private memory (`RssAnon`). Linux cells are not
-comparable with Windows or macOS cells.
+the window appears, plus private memory (`RssAnon`). The report also records
+the CPU governor, EPP, turbo, frequency limits and idle states
+(`host.cpu_power`), every core's `scaling_cur_freq` sampled every 0.25 s
+during the timed launches (`host.cpu_freq_during_run`), and which other
+windows were on screen when the run started (`host.visible_windows_at_start`;
+the script warns if any are). It does not change CPU settings itself. Linux
+cells are not comparable with Windows or macOS cells.
 
 ```sh
 python3 scripts/benchmarks/run_comparison_linux.py
@@ -141,7 +146,19 @@ Copy the `--label linux` charts to `docs/visualizations/*-linux.svg`. Tauri
 needs `libwebkit2gtk-4.1-dev`; GPUI needs the xkbcommon, X11-xcb, fontconfig,
 and Vulkan headers. `linux_floor.c` is a one-window GTK4 floor app timed with
 the same helper (see the GTK4 launch floor section in
-`docs/benchmarks/comparison-linux.md`). The older `run_comparison.sh` Linux
+`docs/benchmarks/comparison-linux.md`).
+
+`linux_startup_profile.py` breaks a launch down for native-gui and the floor
+app. It reruns both with an `LD_PRELOAD` shim (`linux_startup_profile_shim.c`)
+that stamps `CLOCK_MONOTONIC_RAW` at the shim's constructor, `main()`, the
+window show call, the first buffer swap, and around GTK, GIO, fontconfig,
+X11, `dlopen` and EGL/GLX/Vulkan calls; the helper's `--env NAME=VALUE`
+option and its `start_raw_ns` / `shown_raw_ns` fields put spawn and
+detection on the same clock. Variants rerun both apps with GTK renderer,
+accessibility, GVfs and EGL-vendor switches. It writes
+`linux-startup-profile.json` (published copy:
+`docs/benchmarks/linux-startup-profile.json`); nothing in the library is
+changed. The older `run_comparison.sh` Linux
 lane (five launches, four frameworks, `xdotool` polling) is kept for quick
 checks; published Linux numbers come from `run_comparison_linux.py`.
 

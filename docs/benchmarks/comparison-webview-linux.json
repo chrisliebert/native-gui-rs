@@ -7,52 +7,52 @@
     "exe_bytes": 228605256,
     "pe_machine": "x86_64",
     "ttw": {
-      "median_ms": 135.78,
-      "p10_ms": 113.08,
-      "p90_ms": 151.26,
-      "min_ms": 103.81,
-      "max_ms": 164.76,
+      "median_ms": 181.72,
+      "p10_ms": 174.62,
+      "p90_ms": 188.29,
+      "min_ms": 170.18,
+      "max_ms": 192.17,
       "runs": 31,
       "warmup_runs": 3,
       "samples_ms": [
-        113.08,
-        139.79,
-        126.34,
-        120.99,
-        112.41,
-        134.42,
-        118.26,
-        160.46,
-        144.75,
-        138.1,
-        130.65,
-        135.78,
-        132.72,
-        118.34,
-        164.76,
-        110.23,
-        142.5,
-        129.71,
-        133.93,
-        145.28,
-        142.9,
-        146.09,
-        138.01,
-        103.81,
-        127.21,
-        146.5,
-        123.74,
-        138.18,
-        136.51,
-        151.26,
-        159.84
+        177.45,
+        188.29,
+        185.26,
+        174.56,
+        183.13,
+        182.75,
+        181.72,
+        175.92,
+        173.47,
+        190.32,
+        174.62,
+        178.35,
+        186.4,
+        185.41,
+        179.98,
+        182.96,
+        181.75,
+        170.18,
+        180.19,
+        177.82,
+        179.55,
+        185.06,
+        192.17,
+        187.74,
+        179.36,
+        181.54,
+        188.34,
+        179.8,
+        178.68,
+        182.98,
+        187.43
       ]
     },
     "ws": {
-      "working_set_bytes": 174415872,
-      "peak_working_set_bytes": 174415872,
-      "private_bytes": 31096832,
-      "tree_working_set_bytes": 795615232,
+      "working_set_bytes": 174653440,
+      "peak_working_set_bytes": 174653440,
+      "private_bytes": 31195136,
+      "tree_working_set_bytes": 797941760,
       "child_count": 7
     },
     "note": "electron npm runtime + minimal app (apps/electron-min)",
@@ -78,14 +78,82 @@
       "os_arch": "x86_64",
       "desktop": "XFCE on X11 (xfwm4, compositing on)",
       "power_source": null,
-      "power_plan": "CPU governor powersave (EPP balance_performance)",
+      "power_plan": "CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled",
+      "cpu_power": {
+        "governors": [
+          "performance"
+        ],
+        "epp": [
+          "performance"
+        ],
+        "turbo": false,
+        "frequency_locked": true,
+        "core_groups": [
+          {
+            "cpuinfo_max_khz": 3400000,
+            "count": 16,
+            "scaling_min_khz": [
+              3400000
+            ],
+            "scaling_max_khz": [
+              3400000
+            ],
+            "base_khz": 3400000
+          },
+          {
+            "cpuinfo_max_khz": 2600000,
+            "count": 8,
+            "scaling_min_khz": [
+              2600000
+            ],
+            "scaling_max_khz": [
+              2600000
+            ],
+            "base_khz": 2600000
+          }
+        ],
+        "idle_states": [
+          "POLL",
+          "C1E",
+          "C6",
+          "C8",
+          "C10"
+        ],
+        "idle_states_disabled": [
+          "C1E",
+          "C6",
+          "C8",
+          "C10"
+        ],
+        "summary": "CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled"
+      },
       "display": "2560x1440 @ 60 Hz",
       "display_scale_percent": 100,
       "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
-      "source_commit": "4f31923f",
+      "source_commit": "33d0d0b9",
       "run_date": "2026-11-30",
       "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
-      "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor powersave (EPP balance_performance) \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 4f31923f \u00b7 run 2026-11-30"
+      "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB RAM · NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) · OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) · Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) · XFCE on X11 (xfwm4, compositing on) · CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled · 2560x1440 @ 60 Hz, 100% scale · Rust 1.97.1 · built from commit 33d0d0b9 · run 2026-11-30",
+      "cpu_freq_during_run": {
+        "interval_s": 0.25,
+        "groups": [
+          {
+            "cpuinfo_max_khz": 3400000,
+            "samples": 7168,
+            "min_khz": 3209438,
+            "median_khz": 3400000,
+            "max_khz": 3400068
+          },
+          {
+            "cpuinfo_max_khz": 2600000,
+            "samples": 3584,
+            "min_khz": 2599877,
+            "median_khz": 2600000,
+            "max_khz": 2600101
+          }
+        ]
+      },
+      "visible_windows_at_start": []
     }
   },
   {
@@ -113,14 +181,82 @@
       "os_arch": "x86_64",
       "desktop": "XFCE on X11 (xfwm4, compositing on)",
       "power_source": null,
-      "power_plan": "CPU governor powersave (EPP balance_performance)",
+      "power_plan": "CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled",
+      "cpu_power": {
+        "governors": [
+          "performance"
+        ],
+        "epp": [
+          "performance"
+        ],
+        "turbo": false,
+        "frequency_locked": true,
+        "core_groups": [
+          {
+            "cpuinfo_max_khz": 3400000,
+            "count": 16,
+            "scaling_min_khz": [
+              3400000
+            ],
+            "scaling_max_khz": [
+              3400000
+            ],
+            "base_khz": 3400000
+          },
+          {
+            "cpuinfo_max_khz": 2600000,
+            "count": 8,
+            "scaling_min_khz": [
+              2600000
+            ],
+            "scaling_max_khz": [
+              2600000
+            ],
+            "base_khz": 2600000
+          }
+        ],
+        "idle_states": [
+          "POLL",
+          "C1E",
+          "C6",
+          "C8",
+          "C10"
+        ],
+        "idle_states_disabled": [
+          "C1E",
+          "C6",
+          "C8",
+          "C10"
+        ],
+        "summary": "CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled"
+      },
       "display": "2560x1440 @ 60 Hz",
       "display_scale_percent": 100,
       "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
-      "source_commit": "4f31923f",
+      "source_commit": "33d0d0b9",
       "run_date": "2026-11-30",
       "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
-      "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) \u00b7 32 GB RAM \u00b7 NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) \u00b7 OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) \u00b7 Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor powersave (EPP balance_performance) \u00b7 2560x1440 @ 60 Hz, 100% scale \u00b7 Rust 1.97.1 \u00b7 built from commit 4f31923f \u00b7 run 2026-11-30"
+      "fine_print": "12th Gen Intel(R) Core(TM) i9-12900KS (16 cores / 24 threads) · 32 GB RAM · NVIDIA GeForce RTX 3090 Ti (driver 615.71.09) · OS drive Samsung SSD 970 EVO Plus 500GB (NVMe SSD, 500 GB) · Linux Mint 22.3 (Zena) (Ubuntu 24.04 base), kernel 7.0.0-44-generic (x86_64) · XFCE on X11 (xfwm4, compositing on) · CPU governor performance, EPP performance, turbo off, frequency locked at 3.4 GHz (16 threads) / 2.6 GHz (8 threads), idle states C1E, C6, C8, C10 disabled · 2560x1440 @ 60 Hz, 100% scale · Rust 1.97.1 · built from commit 33d0d0b9 · run 2026-11-30",
+      "cpu_freq_during_run": {
+        "interval_s": 0.25,
+        "groups": [
+          {
+            "cpuinfo_max_khz": 3400000,
+            "samples": 7168,
+            "min_khz": 3209438,
+            "median_khz": 3400000,
+            "max_khz": 3400068
+          },
+          {
+            "cpuinfo_max_khz": 2600000,
+            "samples": 3584,
+            "min_khz": 2599877,
+            "median_khz": 2600000,
+            "max_khz": 2600101
+          }
+        ]
+      },
+      "visible_windows_at_start": []
     }
   }
 ]

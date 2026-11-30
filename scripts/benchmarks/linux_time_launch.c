@@ -19,8 +19,12 @@
 // Usage:
 //   linux_time_launch launch --exe PATH [--arg A ...] --title TITLE
 //       [--loaded-title TITLE] [--timeout-ms 20000] [--workdir DIR]
-//       [--keep-alive] [--also-children]
+//       [--keep-alive] [--also-children] [--env NAME=VALUE ...]
 //   linux_time_launch priority
+//
+// --env sets a variable for the launched app only (the profiling script uses
+// it for LD_PRELOAD). start_raw_ns / shown_raw_ns are CLOCK_MONOTONIC_RAW
+// stamps of the spawn and of the detection, for lining up app-side traces.
 //
 // launch prints one JSON object to stdout and, unless --keep-alive, stops the
 // process group before exiting.
@@ -55,6 +59,12 @@ extern char **environ;
 #define IOPRIO_WHO_PROCESS 1
 #define MAX_CAND 4096
 #define MAX_PIDS 512
+
+static unsigned long long raw_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
 
 static double now_ms(void) {
     struct timespec ts;
@@ -297,7 +307,11 @@ static int run_launch(int argc, char **argv) {
     posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
     posix_spawnattr_setpgroup(&at, 0);
 
+    for (int i = 0; i + 1 < argc; i++)
+        if (!strcmp(argv[i], "--env")) putenv(argv[++i]);
+
     pid_t pid;
+    unsigned long long start_raw = raw_ns(), shown_raw = 0;
     double start = now_ms();
     if (posix_spawn(&pid, exe, &fa, &at, cargv, environ) != 0) die("failed to start process");
 
@@ -368,6 +382,7 @@ static int run_launch(int argc, char **argv) {
                 }
             }
             if (fallback) {
+                shown_raw = raw_ns();
                 shown = now_ms() - start;
                 shown_win = fallback;
                 snprintf(shown_title, sizeof shown_title, "%s", fb_title);
@@ -395,6 +410,7 @@ static int run_launch(int argc, char **argv) {
     if (loaded >= 0) printf("\"loaded_ms\":%.3f,", loaded); else printf("\"loaded_ms\":null,");
     printf("\"exited_early\":%s,\"shown_title\":", exited_early ? "true" : "false");
     json_str(stdout, shown_title);
+    printf(",\"start_raw_ns\":%llu,\"shown_raw_ns\":%llu", start_raw, shown_raw);
     printf(",\"exact_title\":%s,\"helper_priority\":%s,\"child_priority\":%s,\"keep_alive\":%s}\n",
            exact ? "true" : "false", self_prio, child_prio, keep_alive ? "true" : "false");
     return 0;
