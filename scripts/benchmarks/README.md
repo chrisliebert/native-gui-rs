@@ -101,6 +101,19 @@ WindowServer launch cost with the same helper. On this host a bundled
 native-gui's 137.9 ms. See the Cocoa launch floor section in
 `docs/benchmarks/comparison-macos.md`.
 
+`macos_startup_profile.py` splits that launch into stages (spawn, dynamic
+linker, AppKit init, WindowServer connection, window creation, widget setup,
+first paint, window detected) for native-gui and the floor app. It injects
+`macos_startup_probe.m` with `DYLD_INSERT_LIBRARIES` and launches through
+`macos_startup_driver.swift`, so every stamp is on the `mach_absolute_time`
+clock and no library code changes. It also records main-thread CPU time and
+time blocked in IPC per stage, and names the call stacks behind waits over
+1 ms. Output goes to `target/startup-profile/`.
+
+```sh
+python3 scripts/benchmarks/macos_startup_profile.py --runs 31 --warmups 3
+```
+
 ### Linux
 
 `run_comparison_linux.py` is the GTK4 lane. It writes
