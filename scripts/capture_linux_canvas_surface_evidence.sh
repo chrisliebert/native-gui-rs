@@ -54,7 +54,10 @@ EXE="${TARGET_DIR}/debug/examples/gui_drawing_board"
 ) >"${OUTPUT_DIR}/gui_drawing_board.log" 2>&1 &
 APP_PID=$!
 cleanup() {
+  # Background jobs of a non-interactive shell start with SIGINT ignored, so
+  # follow up with TERM instead of waiting for the autoclose timer.
   kill -INT "${APP_PID}" >/dev/null 2>&1 || true
+  kill -TERM "${APP_PID}" >/dev/null 2>&1 || true
   wait "${APP_PID}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -150,8 +153,9 @@ awk -v pre="${PRE_RED}" 'BEGIN { if (pre > 0.001) exit 1 }' || {
 # than a hard-coded toolbar coordinate: the toolbar now leads with
 # New/Save/Undo/Redo/Clear, so the old (25,40) click hit "New" and wiped the
 # canvas instead of selecting Pencil.
-xdotool windowactivate --sync "${WINDOW}" >/dev/null 2>&1 \
-  || xdotool windowfocus --sync "${WINDOW}" >/dev/null 2>&1 || true
+# `--sync` waits for a window-manager reply; Xvfb runs without one, so bound it.
+timeout 10 xdotool windowactivate --sync "${WINDOW}" >/dev/null 2>&1 \
+  || timeout 10 xdotool windowfocus --sync "${WINDOW}" >/dev/null 2>&1 || true
 sleep 0.3
 # No --window: XSendEvent-synthesised keys are ignored by GTK; send via XTEST
 # to the focused window instead.

@@ -3127,6 +3127,69 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
 
     while ui.poll_event().ok().flatten().is_some() {}
 
+    // AppKit clamps a window that is taller or wider than the screen's visible
+    // frame (menu bar and Dock excluded, plus the title bar and expanded
+    // toolbar chrome) the moment it is ordered front. That is a genuine
+    // resize the backend must report, so a contract window larger than a small
+    // display (a hosted CI runner) would see `WindowResized` for reasons that
+    // have nothing to do with the toolbar. Request the usual 960x600 content
+    // size, shrunk only as far as this display needs; the checks below hold
+    // for whatever size is requested.
+    const CHROME_HEADROOM: i32 = 160;
+    let (win_w, win_h) = {
+        use objc2::runtime::AnyObject;
+        #[repr(C)]
+        #[derive(Copy, Clone)]
+        struct CGPoint {
+            x: f64,
+            y: f64,
+        }
+        #[repr(C)]
+        #[derive(Copy, Clone)]
+        struct CGSize {
+            width: f64,
+            height: f64,
+        }
+        #[repr(C)]
+        #[derive(Copy, Clone)]
+        struct CGRect {
+            origin: CGPoint,
+            size: CGSize,
+        }
+        // SAFETY: Matches Apple's 64-bit CGPoint ObjC encoding `{CGPoint=dd}`.
+        unsafe impl objc2::Encode for CGPoint {
+            const ENCODING: objc2::Encoding = objc2::Encoding::Struct(
+                "CGPoint",
+                &[objc2::Encoding::Double, objc2::Encoding::Double],
+            );
+        }
+        // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding `{CGSize=dd}`.
+        unsafe impl objc2::Encode for CGSize {
+            const ENCODING: objc2::Encoding = objc2::Encoding::Struct(
+                "CGSize",
+                &[objc2::Encoding::Double, objc2::Encoding::Double],
+            );
+        }
+        // SAFETY: Matches Apple's 64-bit CGRect ObjC encoding `{CGRect={CGPoint=dd}{CGSize=dd}}`.
+        unsafe impl objc2::Encode for CGRect {
+            const ENCODING: objc2::Encoding =
+                objc2::Encoding::Struct("CGRect", &[CGPoint::ENCODING, CGSize::ENCODING]);
+        }
+        // SAFETY: AppKit stays on the main thread; `mainScreen` is a live
+        // NSScreen (or nil on a headless session) and `visibleFrame` returns a CGRect.
+        let visible = unsafe {
+            let screen: *mut AnyObject = msg_send![objc2::class!(NSScreen), mainScreen];
+            if screen.is_null() {
+                None
+            } else {
+                let frame: CGRect = msg_send![screen, visibleFrame];
+                Some((frame.size.width as i32, frame.size.height as i32))
+            }
+        };
+        let (max_w, max_h) = visible.unwrap_or((960, 600 + CHROME_HEADROOM));
+        (960.min(max_w), 600.min(max_h - CHROME_HEADROOM))
+    };
+
     let window = ui
         .create(WidgetKind::Window, Some("B-1695 Toolbar Content Size"))
         .expect("window");
@@ -3193,7 +3256,7 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
     ui.attach(column, status).unwrap();
 
     ui.set_layout_root(window).unwrap();
-    ui.set_size(window, 960, 600).unwrap();
+    ui.set_size(window, win_w, win_h).unwrap();
 
     let run_layout = |ui: &mut Ui<MacosBackend>, w: i32, h: i32| {
         let tabs_h = ui
@@ -3256,12 +3319,12 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
         ui.compute_layout(window, w as f32, h as f32).unwrap();
     };
 
-    run_layout(ui, 960, 600);
+    run_layout(ui, win_w, win_h);
     let menu = ui.create_menu().unwrap();
     let file = ui.add_submenu(menu, "File").unwrap();
     let _ = ui.add_menu_item(file, "New").unwrap();
     ui.attach_menu_to_window(window, menu).unwrap();
-    ui.set_size(window, 960, 600).unwrap();
+    ui.set_size(window, win_w, win_h).unwrap();
     ui.show(window).unwrap();
 
     for _ in 0..3 {
@@ -3282,8 +3345,8 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
 
     assert_eq!(
         ui.backend().native_window_content_size(window),
-        Some((960, 600)),
-        "attached NSToolbar window must keep requested 960x600 content size"
+        Some((win_w, win_h)),
+        "attached NSToolbar window must keep requested {win_w}x{win_h} content size"
     );
     // SAFETY: AppKit stays on the main thread; NSApplication and windows live for the test scope.
     let (has_toolbar, toolbar_visible, toolbar_style) = unsafe {
@@ -3311,14 +3374,20 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
     assert!(has_toolbar && toolbar_visible, "NSToolbar remains visible");
     assert_eq!(toolbar_style, 1, "expanded toolbar style preserved");
 
-    assert_eq!(ui.backend().native_frame(column), Some((0, 0, 960, 600)));
-    assert_eq!(ui.backend().native_frame(tabs), Some((0, 0, 960, 30)));
-    assert_eq!(ui.backend().native_frame(split), Some((0, 36, 960, 534)));
+    assert_eq!(
+        ui.backend().native_frame(column),
+        Some((0, 0, win_w, win_h))
+    );
+    assert_eq!(ui.backend().native_frame(tabs), Some((0, 0, win_w, 30)));
+    assert_eq!(
+        ui.backend().native_frame(split),
+        Some((0, 36, win_w, win_h - 66))
+    );
     let (sx, sy, sw, sh) = ui.backend().native_frame(status).expect("status frame");
-    assert_eq!((sx, sw), (0, 960), "status bar spans full width");
+    assert_eq!((sx, sw), (0, win_w), "status bar spans full width");
     assert!(
-        sy >= 576 && sh > 0 && sy + sh <= 600,
-        "status bar ({sx}, {sy}, {sw}, {sh}) must stay visible inside 600pt content height"
+        sy >= win_h - 24 && sh > 0 && sy + sh <= win_h,
+        "status bar ({sx}, {sy}, {sw}, {sh}) must stay visible inside {win_h}pt content height"
     );
 
     ui.remove(window).unwrap();

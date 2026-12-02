@@ -27426,6 +27426,36 @@ mod tests {
     fn core_resized_rows_replan_their_children() {
         use native_gui_core::declarative::{Container, DeclarativeUi, Label, Window};
         let _guard = native_test_guard();
+        // The backend never opens a window larger than the monitor work area,
+        // and the shared layout then shrinks every row to fit. CI runners
+        // report a small (1024x768) desktop, so fit the nominal 1220x800 shell
+        // to the work area here: the contract is that rows the core resizes
+        // keep a full text line, not that the display is big enough.
+        let (shell_w, shell_h) = {
+            use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTOPRIMARY};
+            // Title bar, frame and some breathing room around the client area.
+            const FRAME_HEADROOM: i32 = 120;
+            // SAFETY: both calls take plain scalars and return handles/values.
+            let (monitor, dpi) = unsafe {
+                (
+                    MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY),
+                    windows::Win32::UI::HiDpi::GetDpiForSystem(),
+                )
+            };
+            let sys_scale = if dpi == 0 { 1.0 } else { f64::from(dpi) / 96.0 };
+            match display_info_for_monitor(monitor) {
+                Some(display) => {
+                    let work_w = device_to_logical(display.work_area.width, sys_scale);
+                    let work_h = device_to_logical(display.work_area.height, sys_scale);
+                    (
+                        1220.min(work_w - FRAME_HEADROOM).max(640),
+                        800.min(work_h - FRAME_HEADROOM).max(400),
+                    )
+                }
+                None => (1220, 800),
+            }
+        };
+        let (shell_wf, shell_hf) = (shell_w as f32, shell_h as f32);
         let backend = Win32Backend::new("NativeGuiRowReplanProbe").expect("backend");
         let mut ui = Ui::new(backend);
         let mut window = WidgetId(0);
@@ -27434,14 +27464,14 @@ mod tests {
         let mut status_row = WidgetId(0);
         let mut status = WidgetId(0);
         let mut tree = Window::new("Probe")
-            .size(1220.0, 800.0)
+            .size(shell_wf, shell_hf)
             .bind_id(&mut window)
             .child(
                 Container::vertical()
                     .percent_size(1.0, 1.0)
                     .child(
                         Container::horizontal()
-                            .size(1220.0, 88.0)
+                            .size(shell_wf, 88.0)
                             .padding(14.0)
                             .gap(14.0, 0.0)
                             .bind_id(&mut header)
@@ -27454,15 +27484,19 @@ mod tests {
                             )
                             .child(Label::new("Badge").size(190.0, 34.0)),
                     )
-                    .child(Container::horizontal().size(1220.0, 676.0).flex_grow(1.0))
                     .child(
                         Container::horizontal()
-                            .size(1220.0, 36.0)
+                            .size(shell_wf, shell_hf - 124.0)
+                            .flex_grow(1.0),
+                    )
+                    .child(
+                        Container::horizontal()
+                            .size(shell_wf, 36.0)
                             .padding(6.0)
                             .bind_id(&mut status_row)
                             .child(
                                 Label::new("Select an example to read about it.")
-                                    .size(1196.0, 26.0)
+                                    .size(shell_wf - 24.0, 26.0)
                                     .flex_grow(1.0)
                                     .bind_id(&mut status),
                             ),
@@ -27478,8 +27512,9 @@ mod tests {
         // is shown before its first resize goes through.
         ui.compute_layout(window, 640.0, 480.0)
             .expect("small layout");
-        ui.set_size(window, 1220, 800).expect("size");
-        ui.compute_layout(window, 1220.0, 800.0).expect("layout");
+        ui.set_size(window, shell_w, shell_h).expect("size");
+        ui.compute_layout(window, shell_wf, shell_hf)
+            .expect("layout");
         ui.set_layout_root(window).expect("layout root");
         ui.show(window).expect("show");
 

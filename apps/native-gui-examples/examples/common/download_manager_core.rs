@@ -722,6 +722,25 @@ fn is_reserved_windows_name(name: &str) -> bool {
     )
 }
 
+/// Renames `from` to `to`, retrying briefly on failure. On Windows a virus
+/// scanner or the search indexer can hold a just-written file for a few
+/// milliseconds, which makes the first rename fail with a sharing violation
+/// even though the file is fine.
+fn rename_with_retry(from: &Path, to: &Path) -> io::Result<()> {
+    const ATTEMPTS: u32 = 6;
+    let mut attempt = 1;
+    loop {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(error) if attempt >= ATTEMPTS => return Err(error),
+            Err(_) => {
+                thread::sleep(Duration::from_millis(25 * u64::from(attempt)));
+                attempt += 1;
+            }
+        }
+    }
+}
+
 /// Picks a non-clashing name in `dir` (`a.bin`, `a-1.bin`, …).
 pub fn unique_name(dir: &Path, base: &str) -> String {
     if !dir.join(base).exists() {
@@ -872,7 +891,7 @@ impl CompletedLog {
         }
         let tmp = file.with_extension("json.tmp");
         fs::write(&tmp, json)?;
-        fs::rename(&tmp, file)
+        rename_with_retry(&tmp, file)
     }
 }
 
@@ -1146,7 +1165,7 @@ pub fn run_download_with(
 
     match end {
         LoopEnd::Completed => {
-            if let Err(error) = fs::rename(&part, &destination) {
+            if let Err(error) = rename_with_retry(&part, &destination) {
                 let message = format!("could not finalize {}: {error}", destination.display());
                 let _ = fs::remove_file(&part);
                 post_outcome(
