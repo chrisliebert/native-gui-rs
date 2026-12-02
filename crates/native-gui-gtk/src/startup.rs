@@ -91,7 +91,7 @@ fn renderer_from(env_value: Option<&str>, requested: u8) -> GtkRenderer {
     }
 }
 
-/// Applies the startup settings described in the [module docs](self) and
+/// Applies the startup settings described in this module's documentation and
 /// initializes GTK. Safe to call more than once; when GTK is already
 /// initialized it does nothing and returns `Ok`.
 pub fn init() -> Result<(), gtk::glib::BoolError> {

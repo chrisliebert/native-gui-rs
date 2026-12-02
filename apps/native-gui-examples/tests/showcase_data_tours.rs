@@ -538,7 +538,10 @@ fn pm_confirm(ui: &mut MockUi, app: &mut ProcessMonitorApp, confirmed: bool) {
 
 #[test]
 fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
-    use showcase_data_apps::process_monitor::{out, scripted_job_tree, ProcessPlan, ScriptedStep};
+    use showcase_data_apps::process_monitor::{
+        out, scripted_job_tree, ProcessPlan, ScriptedJobPids, ScriptedStep,
+    };
+    let p = ScriptedJobPids::current();
 
     let mut ui = Ui::new(MockBackend::default());
     let mut app = ProcessMonitorApp::fresh(&mut ui).expect("fresh");
@@ -559,7 +562,10 @@ fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
     )
     .expect("start");
     pm_pump(&mut ui, &mut app, |ui, app| pm_rows(ui, app).len() == 5);
-    assert_eq!(pm_rows(&ui, &app)[4], "  4104  tail  (ppid 4100)");
+    assert_eq!(
+        pm_rows(&ui, &app)[4],
+        format!("  {}  tail  (ppid {})", p.tail, p.root)
+    );
 
     // Select `tail` (row 4) and Kill it — declined first, then confirmed.
     let tree_list = app.tree_list.expect("tree list");
@@ -572,7 +578,7 @@ fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
         },
     )
     .expect("select");
-    assert_eq!(app.selected_pid, Some(4104));
+    assert_eq!(app.selected_pid, Some(p.tail));
     let kill = app.kill_button.expect("kill");
     app.handle_event(&mut ui, &UiEvent::Clicked { widget_id: kill })
         .expect("kill");
@@ -606,7 +612,7 @@ fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
         "do not replace a pending confirmation"
     );
     assert!(
-        message.contains("PID 4104 (tail)"),
+        message.contains(&format!("PID {} (tail)", p.tail)),
         "dialog names the process: {message}"
     );
     pm_confirm(&mut ui, &mut app, false);
@@ -618,7 +624,10 @@ fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
     pm_confirm(&mut ui, &mut app, true);
     assert_eq!(
         text_of(&ui, status),
-        "killed PID 4104 (tail) via scripted kill — 1 process(es) signaled"
+        format!(
+            "killed PID {} (tail) via scripted kill — 1 process(es) signaled",
+            p.tail
+        )
     );
     assert_eq!(pm_rows(&ui, &app).len(), 4);
 
@@ -638,7 +647,7 @@ fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
         .expect("confirm shown");
     assert_eq!(title, "Kill process tree");
     assert!(
-        message.contains("PID 4100 (sh) and its 3 descendant"),
+        message.contains(&format!("PID {} (sh) and its 3 descendant", p.root)),
         "{message}"
     );
     pm_confirm(&mut ui, &mut app, true);
@@ -647,13 +656,19 @@ fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
     assert!(pm_rows(&ui, &app).is_empty(), "no processes remain");
     assert_eq!(
         text_of(&ui, status),
-        "killed tree of PID 4100 (sh) via scripted kill — 4 process(es) signaled — 1 line(s)"
+        format!(
+            "killed tree of PID {} (sh) via scripted kill — 4 process(es) signaled — 1 line(s)",
+            p.root
+        )
     );
 }
 
 #[test]
 fn process_monitor_selection_uses_displayed_rows_and_never_falls_back_to_root() {
-    use showcase_data_apps::process_monitor::{scripted_job_tree, ProcessPlan, ScriptedStep};
+    use showcase_data_apps::process_monitor::{
+        scripted_job_tree, ProcessPlan, ScriptedJobPids, ScriptedStep,
+    };
+    let p = ScriptedJobPids::current();
     let mut ui = Ui::new(MockBackend::default());
     let mut app = ProcessMonitorApp::fresh(&mut ui).expect("fresh");
     app.plan_override = Some(ProcessPlan::ScriptedTree {
@@ -667,7 +682,7 @@ fn process_monitor_selection_uses_displayed_rows_and_never_falls_back_to_root() 
     pm_pump(&mut ui, &mut app, |ui, app| pm_rows(ui, app).len() == 5);
     let control = app.running.as_ref().unwrap().control.clone().unwrap();
     // The worker cache advances before the UI consumes its queued refresh.
-    control.kill(4102).unwrap();
+    control.kill(p.rustc_a).unwrap();
     control.refresh();
     app.handle_event(
         &mut ui,
@@ -680,10 +695,10 @@ fn process_monitor_selection_uses_displayed_rows_and_never_falls_back_to_root() 
     .unwrap();
     assert_eq!(
         app.selected_pid,
-        Some(4103),
+        Some(p.rustc_b),
         "displayed row 3, not newer cached row 3"
     );
-    control.kill(4103).unwrap();
+    control.kill(p.rustc_b).unwrap();
     control.refresh();
     let kill = app.kill_button.unwrap();
     let requests = ui.backend().confirm_requests.len();
@@ -694,6 +709,6 @@ fn process_monitor_selection_uses_displayed_rows_and_never_falls_back_to_root() 
         requests,
         "an expired selection must not silently retarget the root"
     );
-    assert!(control.refresh().iter().any(|row| row.pid == 4100));
+    assert!(control.refresh().iter().any(|row| row.pid == p.root));
     app.cleanup();
 }

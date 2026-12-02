@@ -15,7 +15,7 @@ use native_gui::{TaskEvent, Ui, UiEvent, WidgetKind};
 use process_monitor::{
     demo_command, demo_command_line, err, final_line, out, run_process, sample_command,
     scripted_job_tree, shell_command, spawn_run, start_run, CommandSpec, KillRefusal, ProcessPlan,
-    ProcessTargets, RunEnd, RunningProcess, ScriptedStep, CANCEL_POLL, LOG_LINES,
+    ProcessTargets, RunEnd, RunningProcess, ScriptedJobPids, ScriptedStep, CANCEL_POLL, LOG_LINES,
 };
 use std::time::{Duration, Instant};
 
@@ -423,31 +423,38 @@ fn main() {
         .widget(tree_list)
         .map(|spec| spec.data_list_items.clone())
         .unwrap_or_default();
+    let p = ScriptedJobPids::current();
     harness.check(
-        rows.len() == 5 && rows[0] == "4100  sh  (ppid 4000)" && rows[2].starts_with("    4102"),
+        rows.len() == 5
+            && rows[0] == format!("{}  sh  (ppid {})", p.root, p.launcher)
+            && rows[2].starts_with(&format!("    {}", p.rustc_a)),
         "the live job tree is posted with indentation",
     );
     harness.check(
-        control.kill(777) == Err(KillRefusal::NotInJob(777)) && control.kill(1).is_err(),
+        control.kill(p.unrelated) == Err(KillRefusal::NotInJob(p.unrelated))
+            && control.kill(1).is_err(),
         "kills outside the launched job (or of PID 1) are refused",
     );
-    let killed = control.kill(4104).expect("tail is in the job");
+    let killed = control.kill(p.tail).expect("tail is in the job");
     let remaining: Vec<u32> = control.refresh().iter().map(|row| row.pid).collect();
     harness.check(
-        killed.signaled == 1 && remaining == vec![4100, 4101, 4102, 4103],
+        killed.signaled == 1 && remaining == vec![p.root, p.cargo, p.rustc_a, p.rustc_b],
         "Kill removes exactly the selected child",
     );
-    let tree_kill = control.kill_tree(4100).expect("root is in the job");
+    let tree_kill = control.kill_tree(p.root).expect("root is in the job");
     harness.check(
         tree_kill.signaled == 4 && control.refresh().is_empty(),
         "Kill tree removes the root and every descendant",
     );
     let end = running.join();
     fixture.ui.drain_task_commands();
+    let expected_status = format!(
+        "killed tree of PID {} (sh) via scripted kill — 4 process(es) signaled — 1 line(s)",
+        p.root
+    );
     harness.check(
         matches!(&end, RunEnd::Killed(report) if report.tree)
-            && fixture.status_text().as_deref()
-                == Some("killed tree of PID 4100 (sh) via scripted kill — 4 process(es) signaled — 1 line(s)"),
+            && fixture.status_text().as_deref() == Some(expected_status.as_str()),
         "the run ends as a tree kill with the signaled count on the status line",
     );
     harness.check(

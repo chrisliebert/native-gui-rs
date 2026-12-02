@@ -962,7 +962,27 @@ mod tests {
 
     #[test]
     fn backlog_query_filters_rows_without_asserting_volatile_state() {
-        let server = server();
+        // Drive a fixture table so this does not depend on how many rows
+        // currently sit in the live docs/backlog.md (which may be empty
+        // after a completed-item archive).
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-mcp-query-filter-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs").join("backlog.md"),
+            concat!(
+                "# Backlog\n\n",
+                "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes |\n",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |\n",
+                "| B-001 | P1 | alpha | src | open | | | |\n",
+                "| B-002 | P2 | beta | src | done | | | |\n",
+                "| B-003 | P3 | gamma | src | claimed | agent | | |\n",
+            ),
+        )
+        .unwrap();
+        let server = Server::new(&root);
 
         let (is_error, limited) = tool_call(&server, "backlog_query", json!({ "limit": 3 }));
         assert!(!is_error, "query must succeed: {limited}");
@@ -982,6 +1002,7 @@ mod tests {
         let (_, by_id) = tool_call(&server, "backlog_query", json!({ "id": known_id }));
         assert_eq!(by_id["matched"], 1);
         assert_eq!(by_id["rows"][0]["id"], known_id);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

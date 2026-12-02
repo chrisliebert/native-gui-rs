@@ -6,7 +6,7 @@ tags: [announcement, architecture]
 summary: "A Rust library that compiles a shared widget model to genuine Win32, GTK4, and Cocoa controls — and proves it works with a headless test oracle."
 ---
 
-> **Note (2026-11-30):** the benchmark figures in this post come from the September 2026 harness and are kept as they were published. Current numbers are in [BENCHMARKS.md](../../BENCHMARKS.md): a bare window shows its real controls 12.5 ms after launch on Windows x64 (14.1 ms on ARM64) with an 11.78 MiB working set and a 1.19 MiB exe.
+> **Note (2026-11-30):** the benchmark figures in this post come from the September 2026 harness and are kept as they were published. Current numbers are in [BENCHMARKS.md](../../BENCHMARKS.md): a bare window shows its real controls 12.5 ms after launch on Windows x64 (14.1 ms on ARM64) with an 11.78 MiB working set and a 1.19 MiB exe. On macOS the same measurement is 137.9 ms, against a Floor.app floor of 128.4 ms (126.9 ms for the plain floor without the profile probe). On Linux, native-gui is 102.4 ms and Tauri's blank window is 68.1 ms; with `NATIVE_GUI_GTK_RENDERER=software` (a runtime choice, not a build flag; the GPU renderer stays the default) native-gui is 21.2 ms.
 
 ## The Problem
 
@@ -105,7 +105,7 @@ If a feature has only reached L1 verification, it is documented as such. We do n
 Native GUI delivers a comprehensive foundation for native desktop application development in Rust:
 
 - **34 widget kinds:** Fully specified in `ALL_KINDS`, spanning basic controls (`Window`, `Container`, `Label`, `Button`, `TextInput`, `TextArea`, `Checkbox`, `ComboBox`, `ProgressBar`, `RadioButton`, `Slider`, `SpinBox`), structural & grouping primitives (`GroupBox`, `Tabs`, `SplitPane`, `Separator`), rich data views (`DataList`, `DataGrid`, `ListView`, `TreeView`), native pickers & dialogs (`DatePicker`, `Calendar`, `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog`), command surfaces (`Toolbar`, `LinkLabel`, `Image`, `RichText`, `MultiSelect`), and hardware/custom graphics surfaces (`Canvas`, `VulkanCanvas`, `MetalCanvas`).
-- **160-item Backend trait:** Defining the complete contract for widget lifecycle, container nesting, layout flow, property updates, menu hierarchies, clipboard operations, focus transitions, theming, system tray, drag-and-drop, GPU surface handles, and platform event dispatch across 17 functional subsystems.
+- **162-item Backend trait:** Defining the complete contract for widget lifecycle, container nesting, layout flow, property updates, menu hierarchies, clipboard operations, focus transitions, theming, system tray, drag-and-drop, GPU surface handles, and platform event dispatch across 17 functional subsystems (160 methods, plus one inherited supertrait method and one associated type).
 - **Native backends on three desktop platforms:** Backends for Windows 10/11 (`windows-rs`), Linux (`gtk4-rs`), and macOS (Cocoa / AppKit via modern `objc2` with Apple Silicon live runtime verification and MetalCanvas), alongside Web (HTML5 DOM) and TUI (terminal cell-grid) backends.
 - **MockBackend headless test oracle:** An in-memory reference backend for UI unit and integration testing without display servers or GPU drivers.
 - **Comprehensive test suite:** Deterministic headless unit tests, property-matrix contract tests, and example-embedded integration walkthroughs executed across CI lanes on every commit.

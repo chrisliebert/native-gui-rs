@@ -24,6 +24,11 @@ use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
+#[cfg(test)]
+thread_local! {
+    static TEST_REPO_ROOT: std::cell::RefCell<Option<PathBuf>> = std::cell::RefCell::new(None);
+}
+
 use serde_json::{json, Value};
 
 /// Pinned MCP revision for the prototype. The production server should
@@ -33,6 +38,10 @@ const SERVER_NAME: &str = "native-gui-mcp-prototype";
 const DEFAULT_QUERY_LIMIT: usize = 50;
 
 fn repo_root() -> PathBuf {
+    #[cfg(test)]
+    if let Some(root) = TEST_REPO_ROOT.with(|slot| slot.borrow().clone()) {
+        return root;
+    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest
         .ancestors()
@@ -469,6 +478,26 @@ mod tests {
 
     #[test]
     fn backlog_query_filters_by_status_id_and_limit() {
+        // Drive a fixture table so this does not depend on how many rows
+        // currently sit in the live docs/backlog.md (which may be empty
+        // after a completed-item archive).
+        let root =
+            std::env::temp_dir().join(format!("native-gui-mcp-stdio-query-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs").join("backlog.md"),
+            concat!(
+                "# Backlog\n\n",
+                "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes |\n",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |\n",
+                "| B-001 | P1 | alpha | src | open | | | |\n",
+                "| B-002 | P2 | beta | src | done | | | |\n",
+                "| B-003 | P3 | gamma | src | claimed | agent | | |\n",
+            ),
+        )
+        .unwrap();
+        TEST_REPO_ROOT.with(|slot| *slot.borrow_mut() = Some(root.clone()));
+
         let (is_error, open) = tool_call("backlog_query", json!({ "status": "open" }));
         assert!(!is_error, "open query must succeed: {open}");
         assert!(
@@ -495,6 +524,8 @@ mod tests {
 
         let (_, limited) = tool_call("backlog_query", json!({ "limit": 3 }));
         assert_eq!(limited["returned"], 3);
+        TEST_REPO_ROOT.with(|slot| *slot.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

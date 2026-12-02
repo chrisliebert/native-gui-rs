@@ -16,7 +16,6 @@
 - `.agents`
 - `.cargo`
 - `.config`
-- `.env.example`
 - `.github`
 - `.gitignore`
 - `.vscode`

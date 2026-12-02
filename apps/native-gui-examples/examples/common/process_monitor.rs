@@ -19,7 +19,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -740,15 +740,75 @@ impl ProcessTable for ScriptedTable {
     }
 }
 
+/// PIDs for [`scripted_job_tree`]. `JobControl` refuses to signal PID 0, PID 1,
+/// or the current process, so the defaults (4100-4104, launcher 4000, and the
+/// unrelated 777 used by tests) shift when they would collide with
+/// `std::process::id()`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScriptedJobPids {
+    pub launcher: u32,
+    pub root: u32,
+    pub cargo: u32,
+    pub rustc_a: u32,
+    pub rustc_b: u32,
+    pub tail: u32,
+    pub unrelated: u32,
+}
+
+impl ScriptedJobPids {
+    /// Process-wide fixture PIDs for this run.
+    pub fn current() -> Self {
+        static PIDS: OnceLock<ScriptedJobPids> = OnceLock::new();
+        *PIDS.get_or_init(|| Self::for_process(std::process::id()))
+    }
+
+    /// Choose fixture PIDs that do not include `self_pid`.
+    pub fn for_process(self_pid: u32) -> Self {
+        const DEFAULT: ScriptedJobPids = ScriptedJobPids {
+            launcher: 4000,
+            root: 4100,
+            cargo: 4101,
+            rustc_a: 4102,
+            rustc_b: 4103,
+            tail: 4104,
+            unrelated: 777,
+        };
+        if DEFAULT.contains(self_pid) {
+            ScriptedJobPids {
+                launcher: 54000,
+                root: 54100,
+                cargo: 54101,
+                rustc_a: 54102,
+                rustc_b: 54103,
+                tail: 54104,
+                unrelated: 50777,
+            }
+        } else {
+            DEFAULT
+        }
+    }
+
+    fn contains(self, pid: u32) -> bool {
+        pid == self.launcher
+            || pid == self.root
+            || pid == self.cargo
+            || pid == self.rustc_a
+            || pid == self.rustc_b
+            || pid == self.tail
+            || pid == self.unrelated
+    }
+}
+
 /// The scripted multi-process job the walkthroughs kill: a shell running a
 /// build with two compiler children plus a log tail.
 pub fn scripted_job_tree() -> Vec<ProcNode> {
+    let p = ScriptedJobPids::current();
     vec![
-        ProcNode::new(4100, 4000, "sh"),
-        ProcNode::new(4101, 4100, "cargo"),
-        ProcNode::new(4102, 4101, "rustc"),
-        ProcNode::new(4103, 4101, "rustc"),
-        ProcNode::new(4104, 4100, "tail"),
+        ProcNode::new(p.root, p.launcher, "sh"),
+        ProcNode::new(p.cargo, p.root, "cargo"),
+        ProcNode::new(p.rustc_a, p.cargo, "rustc"),
+        ProcNode::new(p.rustc_b, p.cargo, "rustc"),
+        ProcNode::new(p.tail, p.root, "tail"),
     ]
 }
 
@@ -2084,29 +2144,47 @@ mod tests {
         scripted_job_tree()
     }
 
+    fn pids() -> ScriptedJobPids {
+        ScriptedJobPids::current()
+    }
+
     fn scripted_control(deny: Vec<u32>) -> Arc<JobControl> {
+        let p = pids();
         let mut table = job();
         // Unrelated system processes in the same snapshot.
         table.push(ProcNode::new(1, 0, "init"));
-        table.push(ProcNode::new(4000, 1, "launcher"));
-        table.push(ProcNode::new(777, 1, "unrelated"));
-        JobControl::new(4100, Box::new(ScriptedTable::new(table, deny)))
+        table.push(ProcNode::new(p.launcher, 1, "launcher"));
+        table.push(ProcNode::new(p.unrelated, 1, "unrelated"));
+        JobControl::new(p.root, Box::new(ScriptedTable::new(table, deny)))
+    }
+
+    #[test]
+    fn scripted_job_pids_avoid_the_protected_current_process() {
+        let shifted = ScriptedJobPids::for_process(4100);
+        assert_ne!(shifted.root, 4100);
+        assert!(!shifted.contains(4100));
+        assert!(!shifted.contains(777));
+        let defaults = ScriptedJobPids::for_process(12);
+        assert_eq!(defaults.root, 4100);
+        assert_eq!(defaults.unrelated, 777);
+        assert_eq!(shifted, ScriptedJobPids::for_process(777));
     }
 
     #[test]
     fn tree_building_orders_and_indents_the_job() {
+        let p = pids();
         let mut table = job();
-        table.push(ProcNode::new(777, 1, "unrelated"));
-        let rows = build_tree(&table, 4100);
+        table.push(ProcNode::new(p.unrelated, 1, "unrelated"));
+        let rows = build_tree(&table, p.root);
         let rendered: Vec<String> = rows.iter().map(TreeRow::render).collect();
         assert_eq!(
             rendered,
             vec![
-                "4100  sh  (ppid 4000)",
-                "  4101  cargo  (ppid 4100)",
-                "    4102  rustc  (ppid 4101)",
-                "    4103  rustc  (ppid 4101)",
-                "  4104  tail  (ppid 4100)",
+                format!("{}  sh  (ppid {})", p.root, p.launcher),
+                format!("  {}  cargo  (ppid {})", p.cargo, p.root),
+                format!("    {}  rustc  (ppid {})", p.rustc_a, p.cargo),
+                format!("    {}  rustc  (ppid {})", p.rustc_b, p.cargo),
+                format!("  {}  tail  (ppid {})", p.tail, p.root),
             ]
         );
         assert!(build_tree(&table, 9999).is_empty(), "missing root, no tree");
@@ -2117,18 +2195,29 @@ mod tests {
 
     #[test]
     fn subtree_lists_children_before_parents() {
-        assert_eq!(subtree_pids(&job(), 4101), vec![4103, 4102, 4101]);
-        assert_eq!(subtree_pids(&job(), 4104), vec![4104]);
-        let all = subtree_pids(&job(), 4100);
+        let p = pids();
+        assert_eq!(
+            subtree_pids(&job(), p.cargo),
+            vec![p.rustc_b, p.rustc_a, p.cargo]
+        );
+        assert_eq!(subtree_pids(&job(), p.tail), vec![p.tail]);
+        let all = subtree_pids(&job(), p.root);
         assert_eq!(all.len(), 5);
-        assert_eq!(all.last(), Some(&4100));
+        assert_eq!(all.last(), Some(&p.root));
     }
 
     #[test]
     fn kills_outside_the_job_or_protected_pids_are_refused() {
         let control = scripted_control(vec![]);
-        assert_eq!(control.kill(777), Err(KillRefusal::NotInJob(777)));
-        assert_eq!(control.kill_tree(4000), Err(KillRefusal::NotInJob(4000)));
+        let p = pids();
+        assert_eq!(
+            control.kill(p.unrelated),
+            Err(KillRefusal::NotInJob(p.unrelated))
+        );
+        assert_eq!(
+            control.kill_tree(p.launcher),
+            Err(KillRefusal::NotInJob(p.launcher))
+        );
         assert_eq!(control.kill(1), Err(KillRefusal::Protected(1)));
         assert_eq!(control.kill(0), Err(KillRefusal::Protected(0)));
         assert_eq!(
@@ -2143,36 +2232,47 @@ mod tests {
     #[test]
     fn mock_kill_removes_one_node_and_kill_tree_removes_descendants() {
         let control = scripted_control(vec![]);
-        let report = control.kill(4102).expect("in job");
+        let p = pids();
+        let report = control.kill(p.rustc_a).expect("in job");
         assert_eq!((report.signaled, report.tree), (1, false));
         assert_eq!(
             report.summary(),
-            "killed PID 4102 (rustc) via scripted kill — 1 process(es) signaled"
+            format!(
+                "killed PID {} (rustc) via scripted kill — 1 process(es) signaled",
+                p.rustc_a
+            )
         );
-        let pids: Vec<u32> = control.refresh().iter().map(|r| r.pid).collect();
-        assert_eq!(pids, vec![4100, 4101, 4103, 4104]);
+        let remaining: Vec<u32> = control.refresh().iter().map(|r| r.pid).collect();
+        assert_eq!(remaining, vec![p.root, p.cargo, p.rustc_b, p.tail]);
         assert!(control.root_kill().is_none(), "root still alive");
 
-        let report = control.kill_tree(4101).expect("in job");
+        let report = control.kill_tree(p.cargo).expect("in job");
         assert_eq!((report.signaled, report.tree), (2, true));
-        let pids: Vec<u32> = control.refresh().iter().map(|r| r.pid).collect();
-        assert_eq!(pids, vec![4100, 4104]);
+        let remaining: Vec<u32> = control.refresh().iter().map(|r| r.pid).collect();
+        assert_eq!(remaining, vec![p.root, p.tail]);
 
-        let report = control.kill_tree(4100).expect("root");
+        let report = control.kill_tree(p.root).expect("root");
         assert_eq!(report.signaled, 2);
         assert!(control.refresh().is_empty());
         assert_eq!(control.root_kill(), Some(report));
         // Unrelated processes survive.
-        assert_eq!(control.kill(777), Err(KillRefusal::NotInJob(777)));
+        assert_eq!(
+            control.kill(p.unrelated),
+            Err(KillRefusal::NotInJob(p.unrelated))
+        );
     }
 
     #[test]
     fn access_denied_is_reported() {
-        let control = scripted_control(vec![4103]);
-        let report = control.kill(4103).expect("in job");
+        let p = pids();
+        let control = scripted_control(vec![p.rustc_b]);
+        let report = control.kill(p.rustc_b).expect("in job");
         assert_eq!((report.signaled, report.denied), (0, 1));
-        assert_eq!(report.summary(), "access denied killing PID 4103 (rustc)");
-        let report = control.kill_tree(4101).expect("in job");
+        assert_eq!(
+            report.summary(),
+            format!("access denied killing PID {} (rustc)", p.rustc_b)
+        );
+        let report = control.kill_tree(p.cargo).expect("in job");
         assert_eq!((report.signaled, report.denied), (2, 1));
         assert!(report
             .summary()
@@ -2199,8 +2299,9 @@ mod tests {
         while control.rows().len() != 5 && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(5));
         }
-        control.kill(4103).expect("child kill");
-        let report = control.kill_tree(4100).expect("tree kill");
+        let p = pids();
+        control.kill(p.rustc_b).expect("child kill");
+        let report = control.kill_tree(p.root).expect("tree kill");
         assert_eq!(report.signaled, 4);
         let started = Instant::now();
         match running.join() {
@@ -2215,7 +2316,10 @@ mod tests {
         let status = fixture.status_text().expect("status");
         assert_eq!(
             status,
-            "killed tree of PID 4100 (sh) via scripted kill — 4 process(es) signaled — 1 line(s)"
+            format!(
+                "killed tree of PID {} (sh) via scripted kill — 4 process(es) signaled — 1 line(s)",
+                p.root
+            )
         );
     }
 
@@ -2370,14 +2474,15 @@ mod tests {
         }
         let generation = Arc::new(Mutex::new("original start time".into()));
         let signals = Arc::new(Mutex::new(Vec::new()));
+        let p = pids();
         let control = JobControl::new(
-            4100,
+            p.root,
             Box::new(Table {
                 generation: generation.clone(),
                 signals: signals.clone(),
             }),
         );
-        control.kill_tree(4101).expect("subtree");
+        control.kill_tree(p.cargo).expect("subtree");
         *lock(&generation) = "different start time".into();
         thread::sleep(KILL_GRACE + Duration::from_millis(100));
         {
@@ -2387,7 +2492,9 @@ mod tests {
         }
         // This time identities stay unchanged: every subtree member receives
         // the hard follow-up after the grace period.
-        control.kill_tree(4101).expect("same-incarnation subtree");
+        control
+            .kill_tree(p.cargo)
+            .expect("same-incarnation subtree");
         thread::sleep(KILL_GRACE + Duration::from_millis(100));
         let signals = lock(&signals);
         assert_eq!(signals.len(), 9);
@@ -2396,20 +2503,21 @@ mod tests {
     }
     #[test]
     fn reparented_job_members_keep_an_exited_root_anchor() {
+        let p = pids();
         let members = vec![
-            ProcNode::new(4102, 1, "rustc"),
-            ProcNode::new(4103, 4102, "helper"),
+            ProcNode::new(p.rustc_a, 1, "rustc"),
+            ProcNode::new(p.rustc_b, p.rustc_a, "helper"),
         ];
-        let anchored = anchor_job_members(members, 4100);
-        let rows = build_tree(&anchored, 4100);
+        let anchored = anchor_job_members(members, p.root);
+        let rows = build_tree(&anchored, p.root);
         assert_eq!(
             rows.iter()
                 .map(|row| (row.pid, row.depth))
                 .collect::<Vec<_>>(),
-            vec![(4100, 0), (4102, 1), (4103, 2)]
+            vec![(p.root, 0), (p.rustc_a, 1), (p.rustc_b, 2)]
         );
         assert_eq!(rows[0].name, "exited job root");
-        assert!(anchor_job_members(Vec::new(), 4100).is_empty());
+        assert!(anchor_job_members(Vec::new(), p.root).is_empty());
     }
 
     #[cfg(target_os = "linux")]

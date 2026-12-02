@@ -6,7 +6,7 @@ set -euo pipefail
 matches=$(git grep -n -I -E 'native-gui-rs|native_gui_rs|nativegui_rs|native_gui-rs' -- \
   ':!scripts/check_legacy_branding.sh' \
   ':!CHANGELOG.md' ':!Cargo.lock' \
-  ':!docs/backlog.md' ':!docs/archive/**' ':!docs/defense/**' ':!docs/roadmaps/**' \
+  ':!docs/backlog.md' ':!docs/backlog-archive.md' ':!docs/archive/**' ':!docs/defense/**' ':!docs/roadmaps/**' \
   ':!.agents/skills/**' ':!.github/skills/**' \
   ':!scripts/archive/**' ':!.copilot-tracking/research/**' \
   ':!book/meta/defense-*' ':!book/appendices/ap-f-book-maintenance.md' \
