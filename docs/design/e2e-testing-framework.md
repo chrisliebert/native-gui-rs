@@ -815,7 +815,6 @@ No assumption grants support; failure leaves the specific capability unsupported
 
 ## Appendix
 
-Evidence references are local source links in section 4. For later evidence
-publication, use the [testing matrix](../quality/testing-matrix.md) and
-[test plan](../quality/test-plan.md); they are not updated by B-754 and do not
-currently certify the proposed E2E API.
+Evidence references are local source links in section 4. For what CI runs
+today, see the [testing matrix](../quality/testing-matrix.md) and the
+[test plan](../quality/test-plan.md).

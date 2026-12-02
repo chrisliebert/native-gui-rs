@@ -28,7 +28,7 @@ checkout, point the dependency at the facade crate inside the workspace
 (`crates/native-gui`, not the repository root, which is a virtual workspace):
 
 ```toml
-native-gui = { path = "path/to/native-gui-rs/crates/native-gui", default-features = false }
+native-gui = { path = "path/to/native-gui-rs/crates/native-gui", default-features = false, features = ["mock", "routes"] }
 ```
 
 ## Run it

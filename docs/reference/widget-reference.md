@@ -185,7 +185,7 @@ Most widgets can use these shared APIs:
 - `Ui::set_text(widget_id, text)`
 
 Widget lifecycle APIs (all widgets, all backends):
-- `Ui::hide(widget_id)` — hides a widget without removing it (`Ui::show(...)` shows it again)
+- `Ui::hide(widget_id)` — hides a widget without removing it (`Ui::show(...)` shows it again). `Ui::set_visible(widget_id, visible)` is the same pair as a boolean; `Ui::is_visible(widget_id)` is false when the widget or an ancestor is hidden
 - `Ui::remove(widget_id)` — removes a widget and, recursively, its descendants
 - `Ui::set_enabled(widget_id, enabled)` — enables/disables interaction (`WidgetSpec::enabled` records the state)
 - `Ui::app_data_dir()` — platform app-data directory (XDG data home / `%APPDATA%` / temp dir on Mock) for persisting app state
@@ -194,11 +194,11 @@ Widget-family-specific APIs:
 - Checkable: `Ui::set_checked(...)`
 - Numeric/range: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`
 - Selection: `Ui::set_selected_index(...)`
-- Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`
-- Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK and Win32 route through the OS clipboard (Win32 `CF_UNICODETEXT` via `OpenClipboard`/`GlobalAlloc`, B-053), with an in-memory `Ui` mirror fallback
-- Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`, `Ui::set_container_gap(...)`, `Ui::set_container_padding(...)`
+- Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`, `Ui::set_row_icons(...)` (row icons on `DataList`/`ListView`; an empty slice clears them)
+- Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK, Win32, and Cocoa route through the OS clipboard (Win32 `CF_UNICODETEXT` via `OpenClipboard`/`GlobalAlloc`, B-053; Cocoa `NSPasteboard`), with an in-memory `Ui` mirror fallback when a lane has no platform clipboard
+- Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`, `Ui::set_container_gap(...)`, `Ui::set_container_padding(...)`, `Ui::set_container_wrap(...)` (`ContainerWrap::{NoWrap, Wrap, WrapReverse}` on `Container`/`GroupBox`/`SplitPane`)
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
-- Tooltips: `Ui::set_tooltip(...)` (Mock/GTK/Win32 paint natively; Win32 uses per-widget `TOOLTIPS_CLASSW` controls, B-051 — compile-verified on Windows CI)
+- Tooltips: `Ui::set_tooltip(...)` (Mock, GTK, Win32, and Cocoa paint natively; Win32 uses per-widget `TOOLTIPS_CLASSW` controls, B-051 — compile-verified on Windows CI; Cocoa uses `setToolTip:`). The Web lane sets the element's `title` attribute; TUI stores the string on the widget spec
 - Accessibility: `Ui::set_accessible_name(...)`, `Ui::set_accessible_description(...)`, `Ui::accessibility(...)` — see [Accessibility metadata](#accessibility-metadata) (CAP-001a)
 
 Event surface (`UiEvent`) relevant to widgets:
@@ -213,6 +213,7 @@ Event surface (`UiEvent`) relevant to widgets:
 - `DateChanged`
 - `LinkActivated`
 - `ProgressChanged`
+- `CloseRequested` — a window with `Ui::set_close_guard` enabled received an OS close request (the title-bar close button, Alt+F4, or the system menu); the window stays open until the app approves the close, typically after `Ui::show_confirm_dialog`
 - `PointerDown`, `PointerMove`, `PointerUp` — Canvas pointer input. On return from
   `Ui`, `x` and `y` are widget-local logical pixels at the 96-DPI baseline: the
   shared event path divides backend coordinates by
@@ -509,14 +510,16 @@ does not imply every backend supports every option.
   - `Ui::on_window_close(window_id, callback)`
   - `Ui::on_window_resize(window_id, callback)`
   - `Ui::attach_menu_to_window(window_id, menu_id)`
-  - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
+  - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32/Cocoa); selections emit `UiEvent::MenuItemSelected`
   - `Ui::set_menu_item_enabled(item_id, enabled)` — enables/disables a menu item so state-dependent commands (Undo/Redo/Clear) grey out; Mock/GTK/Win32/Cocoa mappings, typed `UnsupportedCapability` elsewhere
   - `Ui::set_menu_item_text(item_id, text)`, `Ui::insert_menu_item(menu_id, index, text)`, `Ui::insert_menu_item_with_shortcut(...)`, `Ui::remove_menu_item(item_id)`, and `Ui::remove_submenu(menu_id)` — mutable menu rows for session-driven lists; Mock and Win32 implement the full contract (B-395), GTK updates its live `gio::Menu` models in place (B-542: a relabel is a remove + insert at the same slot with the row's action and accelerator kept, an insert lands at the requested index with a past-the-end append, a remove drops the row plus its action, and `remove_submenu` detaches the subtree and its actions), and Cocoa updates its live `NSMenu` items and subtrees in place (B-466; validated by `dynamic_menu_smoke`)
   - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`. A drag starts on press plus pointer movement past the system drag threshold, so double-click stays a pure activation (`UiEvent::Activated`) on every backend (FS-311/B-485); the Win32 release resolves the drop target under the pointer, so rows drag across controls (grid → tree/places). On GTK4, the drag carries the row under the pointer, selecting it first. Drops onto a row report that row's index, and drops below the last row or onto an empty list report the row count, which appends (B-811)
   - `Ui::set_file_drop_target(widget_id, enabled)` — enables external file drops on Mock/GTK/Win32/Cocoa; drops emit `UiEvent::FilesDropped { widget_id, paths }`. On Cocoa the window delegate receives Finder drags and routes each one to the innermost registered widget under the pointer (or to the window when the window itself is registered); disabling unregisters the target.
   - `Ui::show_confirm_dialog(title, message) -> token` — modal Yes/No dialog; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`
+  - `Ui::set_close_guard(window_id, guarded)` — intercepts the OS close request on Mock, GTK, Win32, and Cocoa (other lanes return `UnsupportedCapability`); a guarded window emits `UiEvent::CloseRequested` instead of closing, and the app approves a close by clearing the guard and calling `Ui::remove`
   - `Ui::reparent(widget_id, new_parent)` — moves a widget under another parent without destroying it (self- and cycle-parenting are rejected)
 - Events:
+  - `UiEvent::CloseRequested`
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`
   - `UiEvent::FilesDropped { widget_id, paths }`
@@ -541,6 +544,7 @@ does not imply every backend supports every option.
   - `Ui::set_container_scroll(...)`
   - `Ui::set_container_gap(...)` (uniform spacing between flow children)
   - `Ui::set_container_padding(...)` (uniform inset between the edges and the flow children)
+  - `Ui::set_container_wrap(...)` (`ContainerWrap::{NoWrap, Wrap, WrapReverse}`)
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
 - Layout mapping (DX-006b): the model keeps the layout tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
@@ -549,7 +553,7 @@ does not imply every backend supports every option.
   retains its native policy. Manual unsized containers keep natural sizing.
   `WindowResized` samples the content allocation below the native menu bar,
   including when an unpositioned flow root needs no fixed layer.
-- Example: [gui_widget_container.rs](../../apps/native-gui-examples/examples/gui_widget_container.rs)
+- Example: [gui_widget_container.rs](../../apps/native-gui-examples/examples/gui_widget_container.rs). Related: [gui_widget_container_directions.rs](../../apps/native-gui-examples/examples/gui_widget_container_directions.rs), [gui_widget_container_scroll.rs](../../apps/native-gui-examples/examples/gui_widget_container_scroll.rs)
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -564,12 +568,13 @@ does not imply every backend supports every option.
 - Key options: `text`, `size`, `position`, `background_color`,
   `label_alignment` (`LabelAlignment::{Left, Center, Right}`, default `Left`),
   and `label_wrap` (`LabelWrap::{None, Word, Char, WordChar}`, default `None`).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_label_alignment(...)`, and
-  `Ui::set_label_wrap(...)`.
+- Common APIs: `Ui::set_text(...)`, `Ui::set_label_alignment(...)`,
+  `Ui::set_label_wrap(...)`, `Ui::set_monospace(...)`, and `Ui::set_font(...)`.
 - Wrapping: GTK4 uses Pango's word/character modes; Win32 retains the original
   text and recomputes measured GDI line breaks when text or width changes.
-  Mock stores the requested values. Cocoa currently reports the typed
-  `UnsupportedCapability` error for these setters.
+  Mock stores the requested values. Cocoa applies `setAlignment:` and the cell's
+  `setWraps:` / `setLineBreakMode:` (`None` clips; `Word` and `WordChar` wrap at
+  word boundaries; `Char` wraps at character boundaries).
 - Events: none label-specific.
 - Example: [gui_widget_label.rs](../../apps/native-gui-examples/examples/gui_widget_label.rs)
 
@@ -808,6 +813,7 @@ does not imply every backend supports every option.
   - `selected_index`, `selected_indices` (multi-select)
 - Common APIs:
   - `Ui::set_data_list_items(...)`
+  - `Ui::set_row_icons(...)` — per-row `IconRole` images (an empty slice clears them)
   - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (B-737 follow-tail check: whether the last row is inside the viewport)
   - `Ui::set_list_columns(...)`, `Ui::set_list_rows(...)`
@@ -985,8 +991,10 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Key options: `text`, `text_selection` (a `(start, end)` character range), `completion_items` (the static suggestion list, INPUT-001).
 - Common APIs:
   - `Ui::set_text(...)`
-  - `Ui::set_text_selection(input, start, end)` — selects a character range (start inclusive, end exclusive) in the control's current text (FS-312, B-486); offsets count characters, so non-BMP text stays aligned with the shared contract (the Win32 lane converts to UTF-16 units internally). A `start > end` range is rejected, and non-text kinds report the typed `UnsupportedWidget("set_text_selection")`. Win32/GTK apply the range natively (`EM_SETSEL`, `select_region`); GTK/Win32/Mock are covered by runtime tests, while the Cocoa lane returns the typed `UnsupportedWidget` until its mapping lands.
-  - `Ui::set_text_completion_items(input, items)` — sets the static completion/suggestion list (INPUT-001, B-267). The shared model stores the full list; the lane filters it for the current text (case-insensitive prefix by default) and owns its popup, so keystroke latency stays in the native control. An empty list turns completion off. Only `TextInput` accepts the call (other kinds report the typed `UnsupportedWidget("set_text_completion_items")`), and the setter is transactional: a lane without a completion mapping reports `UnsupportedCapability("text_completion")` and the model keeps its previous list. Win32 is live (INPUT-001b, B-533): the edit binds a shell `IAutoComplete` (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`) over an `IEnumString` of the stored list, so the popup, filtering, and Up/Down/Enter/Escape handling belong to the shell; since that control reports neither a commit nor a dismissal, the lane derives exactly one event per popup session from `IAutoCompleteDropDown::GetDropDownStatus` plus the edit text — the edit holding the shell's reported item counts as `SuggestionSelected`, anything else as `SuggestionDismissed` — and never double-reports the keys the shell consumes. A dismissal that leaves the edit equal to the reported item (the text was typed out in full before clicking away) reports `SuggestionSelected`; the accepted text is identical, so the app's `Ui::set_text` writes nothing. While an IME composition is active the bridge stays silent (the popup is frozen with the composition). GTK is live (INPUT-001a, B-532): the entry carries a `GtkEntryCompletion` over a one-column `GtkListStore` with inline completion off (the popup is the only surface), the lane filters the stored list with the shared rule (case-insensitive prefix on the trimmed query), a commit suppresses GTK's own text replacement and reports `SuggestionSelected` so the application applies the text, and Escape, a focus leave, or a text change that empties the match set report `SuggestionDismissed` exactly once per session; while an IME preedit is active the popup is switched off (`popup-completion` false) so no completion key handling competes with the composition. Cocoa stays the per-lane follow-up (B-534).
+  - `Ui::set_placeholder_text(...)` — placeholder shown when the field is empty (TextInput only)
+  - `Ui::set_monospace(...)`, `Ui::set_font(...)`
+  - `Ui::set_text_selection(input, start, end)` — selects a character range (start inclusive, end exclusive) in the control's current text (FS-312, B-486); offsets count characters, so non-BMP text stays aligned with the shared contract (the Win32 lane converts to UTF-16 units internally). A `start > end` range is rejected, and non-text kinds report the typed `UnsupportedWidget("set_text_selection")`. Win32/GTK apply the range natively (`EM_SETSEL`, `select_region`); GTK, Win32, Mock, and Cocoa apply the range natively. Cocoa uses the field editor (`setSelectedRange:`), making the field first responder when no editor exists yet; a field that is not in a window returns a backend error because AppKit has no field editor to hold the selection.
+  - `Ui::set_text_completion_items(input, items)` — sets the static completion/suggestion list (INPUT-001, B-267). The shared model stores the full list; the lane filters it for the current text (case-insensitive prefix by default) and owns its popup, so keystroke latency stays in the native control. An empty list turns completion off. Only `TextInput` accepts the call (other kinds report the typed `UnsupportedWidget("set_text_completion_items")`), and the setter is transactional: a lane without a completion mapping reports `UnsupportedCapability("text_completion")` and the model keeps its previous list. Win32 is live (INPUT-001b, B-533): the edit binds a shell `IAutoComplete` (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`) over an `IEnumString` of the stored list, so the popup, filtering, and Up/Down/Enter/Escape handling belong to the shell; since that control reports neither a commit nor a dismissal, the lane derives exactly one event per popup session from `IAutoCompleteDropDown::GetDropDownStatus` plus the edit text — the edit holding the shell's reported item counts as `SuggestionSelected`, anything else as `SuggestionDismissed` — and never double-reports the keys the shell consumes. A dismissal that leaves the edit equal to the reported item (the text was typed out in full before clicking away) reports `SuggestionSelected`; the accepted text is identical, so the app's `Ui::set_text` writes nothing. While an IME composition is active the bridge stays silent (the popup is frozen with the composition). GTK is live (INPUT-001a, B-532): the entry carries a `GtkEntryCompletion` over a one-column `GtkListStore` with inline completion off (the popup is the only surface), the lane filters the stored list with the shared rule (case-insensitive prefix on the trimmed query), a commit suppresses GTK's own text replacement and reports `SuggestionSelected` so the application applies the text, and Escape, a focus leave, or a text change that empties the match set report `SuggestionDismissed` exactly once per session; while an IME preedit is active the popup is switched off (`popup-completion` false) so no completion key handling competes with the composition. Cocoa is live (INPUT-001c): the field's delegate answers `control:textView:completions:forPartialWordRange:indexOfSelectedItem:` from the shared list, filtered with the same case-insensitive prefix rule as GTK, and a popup session reports exactly one of `SuggestionSelected` / `SuggestionDismissed`. Up/Down/Enter and click belong to AppKit's field-editor popup. While the field editor holds marked (IME preedit) text, no candidates are offered, and an open session is dismissed when the composition takes over.
 - Events: `UiEvent::TextChanged` (user typing and editing; programmatic `Ui::set_text` is silent, B-585), `UiEvent::TextSubmitted { text }` (Enter commits the field; GTK reports it through the entry's `activate`), plus the completion pair `UiEvent::SuggestionSelected { text }` (the user committed a suggestion — at most once per popup session; the app applies the accepted text with `Ui::set_text`) and `UiEvent::SuggestionDismissed` (the popup closed without acceptance; never follows a selection for the same session). Mock fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` script both events.
 - Example: [gui_widget_text_input.rs](../../apps/native-gui-examples/examples/gui_widget_text_input.rs)
 
@@ -1002,7 +1010,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Kind: `WidgetKind::TextArea`
 - Purpose: multiline text editing/display.
 - Key options: `text`, `text_selection` (a `(start, end)` character range).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text), `Ui::set_monospace(...)`, `Ui::set_font(...)`, and `Ui::set_spell_check(...)` (built-in checker on Cocoa `NSTextView`, Win32 RichEdit `IMF_SPELLCHECKING`, and Mock; GTK4, Web, and TUI return `UnsupportedCapability` — no dictionary engine is bundled).
 - Backend coverage: Mock stores text and tracks selections; Win32 hosts a multiline `EDIT` control; GTK wraps a `GtkTextView` in a `GtkScrolledWindow`; Cocoa hosts an `NSTextView` inside an `NSScrollView` configured with native `NSBezelBorder` border framing (B-654), ensuring multiline editor surfaces maintain distinct visual edges and do not bleed or clip invisibly into the white macOS window background.
 - Events: `UiEvent::TextChanged` (user typing and editing; programmatic `Ui::set_text` is silent, B-585).
 - Example: [gui_widget_text_area.rs](../../apps/native-gui-examples/examples/gui_widget_text_area.rs)
@@ -1018,7 +1026,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Kind: `WidgetKind::RichText`
 - Purpose: styled, rich-text presentation and interactive document editing with font variations, weights, links, background highlights, and in-flow inline images.
 - Key options: `text`, `rich_text_runs` (a collection of `TextRun` styling spans with `TextStyle`), `rich_text_images` (in-flow inline images).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`.
+- Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`, `Ui::set_monospace(...)`, and `Ui::set_spell_check(...)` (same checker contract as TextArea; Cocoa, Win32, and Mock only).
 - Backend coverage: Mock stores text, runs, and inline image anchors; GTK4 uses `GtkTextView` + `GtkTextBuffer` with named text tags and `GtkTextChildAnchor` + `GtkPicture` for inline images; Win32 uses Microsoft RichEdit 4.1 (`MSFTEDIT_CLASS`) with `EM_SETCHARFORMAT` and OLE picture insertion; Cocoa uses `NSTextView` with `NSAttributedString` and `NSTextAttachment`.
 - Events: `UiEvent::TextChanged`, `UiEvent::UrlsDropped`, `UiEvent::TextDropped`, `UiEvent::FilesDropped`.
 - Example: [gui_markdown_editor.rs](../../apps/native-gui-examples/examples/gui_markdown_editor.rs)
@@ -1163,6 +1171,7 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Key options: `data_list_items`, `selected_index`.
 - Common APIs:
   - `Ui::set_data_list_items(...)`
+  - `Ui::set_row_icons(...)` — per-row `IconRole` images (an empty slice clears them)
   - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (B-737 follow-tail check: whether the last row is inside the viewport)
   - `Ui::set_selected_index(...)`

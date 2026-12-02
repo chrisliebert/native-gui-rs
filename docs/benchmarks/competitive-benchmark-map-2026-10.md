@@ -1,4 +1,4 @@
-# Competitive War Map: Desktop GUI Benchmark Credibility (October 2026)
+# Competitive Benchmark Map: Desktop GUI Benchmark Credibility (October 2026)
 
 > **Date:** 2026-10-17 | **Confidence band:** M (competitor intent is inferred from public artifacts; Native GUI internals are T1) | **Staleness window:** 2027-01-17
 
@@ -67,12 +67,12 @@ No desktop GUI project publishes a neutral, reproducible, cross-framework benchm
 
 | Question | Answer | Consequence |
 |---|---|---|
-| Is the core problem external (competitive) or internal (activation)? | External: benchmark credibility and positioning. There is also an internal readiness defect (unrun campaign, Mock-only form adapter). | Proceed as a war map, with an explicit internal-readiness section. |
+| Is the core problem external (competitive) or internal (activation)? | External: benchmark credibility and positioning. There is also an internal readiness defect (unrun campaign, Mock-only form adapter). | Proceed with a benchmark-credibility map, with an explicit internal-readiness section. |
 | Do we have T1–T2 behavioral data? | For Native GUI, yes (repo, CI, raw JSON). For competitors, only public T1 artifacts and T3 synthesis. | Competitor intent claims are capped at M; Native GUI claims can reach H. |
 | Is distribution through user choice or IT provisioning? | Developer choice; procurement constrains enterprise adoption. | Benchmark evidence must serve both a 5-minute developer read and a procurement appendix. |
 | Is the product standalone or a feature of a larger platform? | Standalone library; the benchmark program is an evidence asset attached to it. | The benchmark can win independently of framework adoption, which is the strategic opening. |
 
-**Context verdict:** A Competitive War Map is the right artifact. The market is external, the competitive set is identifiable, and the evidence gap is structural rather than a feature deficit.
+**Context verdict:** A competitive benchmark map is the right artifact. The market is external, the competitive set is identifiable, and the evidence gap is structural rather than a feature deficit.
 
 ---
 
@@ -95,7 +95,7 @@ Applying all nine frameworks would dilute the signal. The four primary framework
 | **Non-obvious / paradigm** | Elanis `web-to-desktop-framework-comparison`, Kalbertodt's 2023 blog, `js-framework-benchmark`, `PtCookie/rust-gui-benchmark`, Flutter's Skia dashboards | These are the artifacts developers actually cite when they distrust vendors. |
 | **Non-consumption** | "Do nothing / trust the README" | Most developers never run a benchmark; they read a claim and move on. The biggest competitor is indifference. |
 
-**Decision point:** The relevant battle is not "whose framework is faster" but "whose evidence gets cited." Tauri is the only incumbent with a recurring cross-framework pipeline; the community harnesses are the only neutral artifacts; Native GUI has neither a citation base nor a published campaign yet.
+**Decision point:** The relevant question is not "whose framework is faster" but "whose evidence gets cited." Tauri is the only incumbent with a recurring cross-framework pipeline; the community harnesses are the only neutral artifacts; Native GUI has neither a citation base nor a published campaign yet.
 
 ---
 
@@ -175,7 +175,7 @@ Switching-cost decomposition for *adopting a benchmark as evidence* (1–10; hig
 |---|---|---|---|
 | **Tauri** | "Tiny, blazingly fast binaries" (T5) | Recurring CI benchmark, raw JSON, but no regression gate and a 2023 Electron baseline (T1) | The benchmark is a smoke/regression tool and marketing artifact, not neutral evidence. |
 | **egui** | "Simple, fast"; "1–2 ms per frame" (T5) | Criterion microbenchmarks for demo UI and tessellation; no CI, no published numbers (T1) | Performance is an engineering side quest, not a credibility program. |
-| **iced** | No headline performance claim (T1) | Criterion renderer microbenchmarks; no CI, no published numbers (T1) | Deliberate restraint; no evidence to attack or cite. |
+| **iced** | No headline performance claim (T1) | Criterion renderer microbenchmarks; no CI, no published numbers (T1) | Deliberate restraint; no evidence to challenge or cite. |
 | **Slint** | "Lightweight, minimal resources" (T5) | Compiler/MCU benchmarks; no desktop comparison (T1) | Embedded credibility does not transfer to desktop. |
 | **Flutter** | "Predictable performance" (T5) | Physical DeviceLab, perf dashboards, sheriffs (T1) | Strong regression program, zero cross-framework comparison. |
 | **Elanis** | Neutral web-framework comparison (T1) | CI + raw JSON + source apps; only web wrappers (T1) | The most credible neutral artifact, but outside native Rust. |
@@ -304,7 +304,7 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 
 **Recommendation 1: Make the native form adapter actually native.** *(Implemented as B-1234, 2026-10-18.)*
 - **Observation** [T1]: `scripts/benchmarks/apps/native-gui-form/Cargo.toml` enabled `mock`, and `src/main.rs` hardcoded `MockBackend`; competitor form adapters use real toolkits.
-- **Implication:** A W1 comparison would measure Native GUI's headless model against competitors' real UI stacks — an invalid, reputation-destroying result.
+- **Implication:** A W1 comparison would measure Native GUI's headless model against competitors' real UI stacks — an invalid result that would undermine credibility.
 - **Response:** Genericize `run()` over `Backend`, select `GtkBackend` on Linux when a display exists, keep `MockBackend` only for synthetic fixture mode, and add a CI assertion that the native-adapter build links a native backend.
 - **Confidence:** H — assumes the GTK adapter can drive the same 40-field form (the table/log adapters already do).
 - **Watch:** `cargo tree -p native-gui-form --features native-adapter` includes `native-gui-gtk`; a non-synthetic run emits a real `presentation` marker only from GTK.
@@ -410,7 +410,7 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 
 ---
 
-## Adversarial Self-Critique
+## Self-critique
 
 **Weakness 1: "Neutral evidence" is not a moat.**
 The analysis assumes that publishing raw data creates a durable position. In practice, benchmarks are commodities: anyone can copy the harness and rerun it. If Tauri refreshes its baseline and adds a gate, its distribution advantage may overwhelm Native GUI's first-mover evidence. The recommendation to publish first is necessary but not sufficient; the durable asset is the *contract and reviewer network*, not the first report. **Watch:** Tauri ships a current Electron baseline plus a regression gate; if that happens before Native GUI publishes, the window narrows to M/L.

@@ -36,7 +36,7 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
 
 ## Cocoa (macOS)
 
-Cocoa is an active first-class `objc2` backend alongside Mock, GTK4, and Win32 (`crates/native-gui-cocoa/src/lib.rs`, AppKit mapping and contributor runbook in `docs/platforms/macos.md`, shared FFI rules in `docs/guides/backend-development.md`, and live/cross-target checks in `screenshot-review`).
+Cocoa is an active first-class `objc2` backend alongside Mock, GTK4, and Win32 (`crates/native-gui-cocoa/src/lib.rs`, AppKit mapping and contributor runbook in `docs/guides/macos-cocoa.md`, shared FFI rules in `docs/guides/backend-development.md`, and live/cross-target checks in `screenshot-review`).
 
 ## Validate
 

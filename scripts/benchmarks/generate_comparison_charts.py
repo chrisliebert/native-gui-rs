@@ -49,6 +49,16 @@ WIDTH = 840
 #   "chart_color_alt": bar colour for the ARM64 bar
 # Rows whose "runtime" names a webview/browser engine are drawn in amber and
 # get the "window shown, still blank" caveat.
+# Caption under the Linux startup chart when the software-renderer row is drawn.
+SOFTWARE_NOTE = (
+    "By default native-gui's GTK4 window asks the NVIDIA driver for its first OpenGL context before the window can appear; "
+    "in the startup profile that single call (eglMakeCurrent) took about 35 ms of a 112 ms launch. "
+    "Tauri's window appears before its web content renders, so it does not pay that cost before the window shows. "
+    "With NATIVE_GUI_GTK_RENDERER=software, GTK4 skips OpenGL and draws with Cairo on the CPU, so the GPU driver is not touched at all. "
+    "In that separate run ({run}) the software window showed after {sw:.1f} ms. "
+    "Trade-off: every frame after launch is drawn on the CPU, and it is an opt-in setting at runtime. The GPU renderer stays the Linux default. "
+    "The rest of that run is left out: its GPU rows were inflated by an NVIDIA driver stall that morning, and Tauri's window is shown once, from the run above."
+)
 WEB_ENGINES = ("webview", "chromium", "webkit", "gecko")
 
 
@@ -108,6 +118,26 @@ def load(label: str) -> tuple[list[dict], list[dict], str]:
     if web:
         sources.append(f"docs/benchmarks/{web_path.name}")
     return rows, web, " + ".join(sources)
+
+
+def separate_software_run(label: str) -> dict | None:
+    """Software-renderer launches from the Linux startup-options run.
+
+    The software renderer did not exist in the main comparison run, so its
+    31 launches come from docs/benchmarks/comparison-<label>-startup-options.json
+    (one round-robin run). Returns None when that file or the row is missing,
+    and the chart is drawn without it.
+    """
+    path = BENCH / f"comparison-{label}-startup-options.json" if label else None
+    if not path or not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    suite = data.get("suite", {}).get("rows", [])
+    sw = row(suite, "native-gui software")
+    if not (sw and sw.get("ttw")):
+        return None
+    return {"file": f"docs/benchmarks/{path.name}", "run": data.get("run", "").split(" suite")[0],
+            "software": sw["ttw"]}
 
 
 def row(rows: list[dict], name: str) -> dict | None:
@@ -387,8 +417,16 @@ def build(label: str) -> dict[str, str]:
             series.append((f"{label_of(r)} page loaded", r["ttl"], WEBVIEW, False))
     if electron:
         series.append((f"{label_of(electron)} window", electron["ttw"], WEBVIEW, False))
-    lo = min(min(s["samples_ms"]) for _, s, _, _ in series)
-    hi = max(max(s["samples_ms"]) for _, s, _, _ in series)
+    # The software-renderer row comes from a separate run, so it is drawn under
+    # a divider and never read as part of the main run.
+    sep = separate_software_run(label) if is_linux else None
+    extra = []
+    if sep:
+        extra = [("native-gui, software", sep["software"], "#16a34a", True, "separate run, see note")]
+    gap = 34 if extra else 0
+    everything = series + [e[:4] for e in extra]
+    lo = min(min(s["samples_ms"]) for _, s, _, _ in everything)
+    hi = max(max(s["samples_ms"]) for _, s, _, _ in everything)
     steps = [m * 10 ** e for e in range(-1, 6) for m in (1, 2, 5)]
     lmin = max(v for v in steps if v <= lo)
     lmax = min(v for v in steps if v >= hi)
@@ -398,7 +436,7 @@ def build(label: str) -> dict[str, str]:
     body = [text(24, 34, "Time to first window: every timed launch", 20, "700"),
             text(24, 54, f"{machine} | {run_date} | {native['ttw']['runs']} launches per row after {native['ttw'].get('warmup_runs')} warm-ups, round-robin", 13, None, MUTED)]
     top = 72
-    rows_h = 40 * len(series)
+    rows_h = 40 * len(everything) + gap
     body.append(f'<rect x="20" y="{top}" width="800" height="{rows_h + 70}" rx="8" fill="#f8fafc" stroke="{GRID}" stroke-width="1"/>')
     body.append(text(34, top + 22, "dots: single launches | bar: P10 to P90 | tick: median | log scale", 12, None, MUTED))
     body.append(text(660, top + 22, "median (P10\u2013P90)", 12, "600", "#334155"))
@@ -411,22 +449,40 @@ def build(label: str) -> dict[str, str]:
             x = lx(v)
             body.append(f'<line x1="{x:.1f}" y1="{gy0}" x2="{x:.1f}" y2="{gy1}" stroke="{GRID}" stroke-dasharray="{"" if m == 1 else "2 2"}"/>')
             body.append(text(x, gy1 + 14, f"{v:,.0f}" + (" ms" if abs(v - lmax) < 1e-9 else ""), 10, None, "#94a3b8", "middle"))
-    for i, (lab, s, color, bold) in enumerate(series):
-        cy = gy0 + 20 + 40 * i
-        body.append(text(34, cy + 4, lab, 13, "600" if bold else "500", "#1d4ed8" if bold else "#334155"))
+    if extra:
+        dy = gy0 + 40 * len(series) + gap / 2
+        body.append(f'<line x1="26" y1="{dy:.0f}" x2="814" y2="{dy:.0f}" stroke="#94a3b8" stroke-dasharray="4 3"/>')
+        body.append(text(34, dy - 4, f"Separate run, {sep['run']}: same 31-launch round-robin; the software option was not in the run above", 10.5, "600", "#475569"))
+    subs = {len(series) + k: e[4] for k, e in enumerate(extra)}
+    for i, (lab, s, color, bold) in enumerate(everything):
+        cy = gy0 + 20 + 40 * i + (gap if i >= len(series) else 0)
+        lab_color = "#15803d" if color == "#16a34a" else "#1d4ed8" if bold else "#334155"
+        body.append(text(34, cy + (0 if i in subs else 4), lab, 13, "600" if bold else "500", lab_color))
+        if i in subs:
+            body.append(text(34, cy + 13, subs[i], 10, None, MUTED))
         body.append(f'<rect x="{lx(s["p10_ms"]):.2f}" y="{cy - 7}" width="{max(lx(s["p90_ms"]) - lx(s["p10_ms"]), 1.5):.2f}" height="14" rx="3" fill="{color}" fill-opacity="0.25"/>')
         for k, v in enumerate(s["samples_ms"]):
             jitter = ((k * 7) % 5 - 2) * 2.2
             body.append(f'<circle cx="{lx(v):.2f}" cy="{cy + jitter:.1f}" r="2.6" fill="{color}" fill-opacity="0.75" data-ms="{v}"/>')
         mx = lx(s["median_ms"])
         body.append(f'<path d="M{mx:.2f} {cy - 11}V{cy + 11}" stroke="{INK}" stroke-width="2.5" data-median-ms="{s["median_ms"]}"/>')
-        body.append(text(660, cy + 4, f"{s['median_ms']:,.1f} ms ({s['p10_ms']:,.1f}\u2013{s['p90_ms']:,.1f})", 12, "700" if bold else "600", "#1d4ed8" if bold else "#334155"))
+        body.append(text(660, cy + 4, f"{s['median_ms']:,.1f} ms ({s['p10_ms']:,.1f}\u2013{s['p90_ms']:,.1f})", 12, "700" if bold else "600", lab_color))
     y = gy1 + 58
     body.append(text(24, y, "Webview apps show an empty window before their web page has loaded; the native-gui window already holds its real controls.", 10.5, None, MUTED))
+    if sep:
+        y += 24
+        body.append(text(24, y, "Why the software-renderer row is shorter", 12, "700", "#334155"))
+        for ln in textwrap.wrap(SOFTWARE_NOTE.format(sw=sep["software"]["median_ms"], run=sep["run"]), 138):
+            y += 15
+            body.append(text(24, y, ln, 10.5, None, "#334155"))
+        y += 6
+        source = f"{source} + {sep['file']}"
+        written_by = written_by.replace("One machine, one run.", "One machine; the row under the divider comes from a second run.")
     f, fh = footer(y + 16, fp, source, written_by)
     body += f
     desc = f"{machine}, {run_date}. Time from process start to the first visible window. " + "; ".join(
-        f"{lab}: median {s['median_ms']:.1f} ms, P10 {s['p10_ms']:.1f}, P90 {s['p90_ms']:.1f}, n={s['runs']}" for lab, s, _, _ in series) + f". {fp_desc}"
+        f"{lab}: median {s['median_ms']:.1f} ms, P10 {s['p10_ms']:.1f}, P90 {s['p90_ms']:.1f}, n={s['runs']}" + (" (separate run)" if k >= len(series) else "")
+        for k, (lab, s, _, _) in enumerate(everything)) + f". {fp_desc}"
     charts["startup-samples.svg"] = svg(y + 16 + fh + 8, "Time to first window, every timed launch", desc, body)
 
     # 4. Matrix: three panels.

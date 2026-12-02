@@ -150,7 +150,7 @@ Native capture requires a logged-in graphical session and macOS's built-in
 `screencapture` and `osascript` tools. Grant Screen Recording permission to the
 terminal/editor running capture when prompted; the System Events fallback may
 also require Accessibility permission. ImageMagick and Xvfb are not required
-for Cocoa captures. Follow the [macOS host setup and runbook](docs/platforms/macos.md#contributor-runbook)
+for Cocoa captures. Follow the [macOS host setup and runbook](docs/guides/macos-cocoa.md#contributor-runbook)
 for lane-specific verification and permissions.
 
 For all three platforms, serialize screenshot runs with other contributors and

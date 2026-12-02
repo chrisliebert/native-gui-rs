@@ -18,7 +18,7 @@ Today marks a major milestone for `native-gui`. We are publishing an unvarnished
 
 ## By the Numbers
 
-> **Note (2026-11-30):** the benchmark figures in this post come from the September 2026 harness and are kept as they were published. Current numbers are in [BENCHMARKS.md](../../BENCHMARKS.md): a bare window shows its real controls 12.5 ms after launch on Windows x64 (14.1 ms on ARM64) with an 11.78 MiB working set and a 1.19 MiB exe.
+> **Note (2026-11-30):** the benchmark figures in this post come from the September 2026 harness and are kept as they were published. Current numbers are in [BENCHMARKS.md](../../BENCHMARKS.md): a bare window shows its real controls 12.5 ms after launch on Windows x64 (14.1 ms on ARM64) with an 11.78 MiB working set and a 1.19 MiB exe. On macOS the same measurement is 137.9 ms, against a Floor.app floor of 128.4 ms (126.9 ms for the plain floor without the profile probe). On Linux, native-gui is 102.4 ms and Tauri's blank window is 68.1 ms; with `NATIVE_GUI_GTK_RENDERER=software` (a runtime choice, not a build flag; the GPU renderer stays the default) native-gui is 21.2 ms.
 
 Every claim in this report is anchored in checked-in code, automated tests, and reproducible benchmarks:
 
@@ -26,8 +26,8 @@ Every claim in this report is anchored in checked-in code, automated tests, and 
 |---|---|---|
 | **Source Code** | ~170,000 lines of Rust | Across production crates in `crates/` (over 300,000 across workspace) |
 | **Widgets** | 34 `WidgetKind` variants | Complete enum in `crates/native-gui-core/src/widgets.rs` |
-| **Backend Trait** | 160 items, 17 subsystems | 158 methods + 1 supertrait fn + 1 assoc type in `crates/native-gui-core/src/ui.rs` |
-| **Events** | 63 `UiEvent` variants | Normalized event stream with typed payloads in `crates/native-gui-core/src/events.rs` |
+| **Backend Trait** | 162 items, 17 subsystems | 160 methods + 1 supertrait fn + 1 assoc type in `crates/native-gui-core/src/ui.rs` |
+| **Events** | 62 `UiEvent` variants | Normalized event stream with typed payloads in `crates/native-gui-core/src/events.rs` |
 | **Examples** | 153 runnable `.rs` files | In `apps/native-gui-examples/examples/` (widgets, patterns, and full apps) |
 | **Documentation** | Guides & API contracts | `docs/reference/` architecture invariants, widget reference, and recipes |
 | **Backlog** | 1,400+ tracked items | 1,393+ completed in archive, actively triaged in `docs/backlog.md` |
@@ -51,7 +51,7 @@ pub struct Ui<B: Backend> {
 }
 ```
 
-Today, **all 34 of our widget kinds are fully implemented** across our primary desktop platforms:
+Today, **all 34 widget kinds** are in the shared model and mapped on the primary desktop backends (with documented capability gaps: Cocoa has no Vulkan surface, and Win32 and GTK have no Metal surface):
 - **Windows (Win32):** Real Win32 controls instantiated via `windows-rs` (`HWND` styled by `uxtheme.dll`).
 - **Linux (GTK4):** Real GTK4 controls managed via `gtk4-rs` (`GtkWidget` styled by system CSS).
 - **macOS (Cocoa):** Real AppKit controls via modern `objc2` (`NSWindow`, `NSButton`, `NSTextField`, `NSView`) with Apple Silicon runtime verification and native contract suites (`crates/native-gui/tests/cocoa_contracts.rs`).
@@ -87,7 +87,7 @@ We maintain a Criterion benchmark suite (`benches/`) and an automated cross-fram
 
 GUI code is notoriously fragile in CI. `native-gui` relies on a **Mock-First** architecture centered on `MockBackend`.
 
-`MockBackend` is the project's **semantic oracle**. Implementing all 160 items of the `Backend` contract, it maintains an in-memory widget hierarchy, records layout reflows, and provides deterministic event injection. Developers test complex multi-window workflows, tab cycling, focus traversal, and background tasks in headless unit tests running in milliseconds without a display server.
+`MockBackend` is the project's **semantic oracle**. Implementing all 162 items of the `Backend` contract, it maintains an in-memory widget hierarchy, records layout reflows, and provides deterministic event injection. Developers test complex multi-window workflows, tab cycling, focus traversal, and background tasks in headless unit tests running in milliseconds without a display server.
 
 Key testing policies:
 1. **Example tests in CI:** CI lanes run `cargo test -p native-gui-examples --examples` across example walkthrough targets, ensuring full scenario coverage is continuously verified.

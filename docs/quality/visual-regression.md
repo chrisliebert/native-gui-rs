@@ -99,7 +99,7 @@ scratch runs; CI never passes it.
    produce new pixels.
 2. **Inspect the new capture.** Open the changed PNG and sweep it for the
    screenshot-review defect classes (blank, clipped, contaminated, wrong window).
-   Re-blessing without a human actually looking at the image defeats the gate.
+   Re-blessing without a human actually looking at the image would make the gate ineffective.
 3. **Regenerate the gallery/manifests** (`python
    scripts/update_screenshot_gallery.py`) and verify
    (`bash scripts/verify_screenshot_manifest.sh`, `python

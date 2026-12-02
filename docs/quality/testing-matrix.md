@@ -1,6 +1,6 @@
 # Testing Matrix
 
-This page shows what `native-gui` tests on each platform and backend: which kinds of test run, the commands to run them yourself, what CI runs on its own, and what still has to be checked by hand. The live definition is [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); when this page and the workflow disagree, the workflow is right and this page needs fixing.
+This page shows what `native-gui` tests on each platform and backend: which kinds of test run, the commands to run them yourself, what CI runs on its own, and what still has to be checked by hand. The jobs themselves are defined in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
 Screenshots are not embedded here. Every capture across the desktop, web and terminal lanes is in the [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. For how tests are planned and written, see the [Test Plan](test-plan.md); for which product claims are backed by which evidence, see the [claim-to-evidence ledger](claim-evidence-ledger.md).
 

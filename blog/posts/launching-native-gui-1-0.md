@@ -64,7 +64,7 @@ Desktop UI tests have historically faced an impossible choice: either maintain a
 
 Native GUI provides an architectural solution: the **Mock backend** (`native-gui-mock`).
 
-The Mock backend is not a stub or an afterthought; it is a full, zero-dependency implementation of the entire 160-item `Backend` trait (158 methods across 17 functional subsystems). It maintains an in-memory widget tree, records layout passes, tracks visibility and focus states, and enables deterministic event injection:
+The Mock backend is not a stub or an afterthought; it is a full, zero-dependency implementation of the entire 162-item `Backend` trait (160 methods across 17 functional subsystems, plus one inherited supertrait method and one associated type). It maintains an in-memory widget tree, records layout passes, tracks visibility and focus states, and enables deterministic event injection:
 
 ```bash
 # Run headless core tests in seconds — no display server required
@@ -176,7 +176,7 @@ The 1.0.0 release includes:
 - **Native Desktop Backends:** Backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 71/73 window-scoped examples), alongside Web (DOM) and TUI (terminal cells).
 - **Headless Mock Oracle:** An in-memory test backend that runs without a display server.
 - **Strict Safety Boundary:** Zero `unsafe` blocks in core widget/event/layout/state architecture (only two bounded, SAFETY-commented raw-window-handle interop calls in `window_handle.rs`). All platform FFI is quarantined in dedicated backend crates (`native-gui-win32`, `native-gui-gtk`, `native-gui-cocoa`).
-- **Explicit Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 59 × 34 matrix (2,006 cells).
+- **Explicit Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 61 × 34 matrix (2,074 cells).
 - **Microbenchmarked Performance:** Widget property mutations execute in 26–103 ns. Event dispatch takes 60–93 ns.
 - **Accessibility:** All 34 widget kinds map to standardized `AccessibleRole` definitions, with active bindings to Windows UI Automation and GTK AT-SPI.
 - **Comprehensive Documentation:** Architecture invariants ([`docs/reference/architecture.md`](../../docs/reference/architecture.md)), the full widget contract reference ([`docs/reference/widget-reference.md`](../../docs/reference/widget-reference.md)), plus tutorials, cookbook recipes, and migration guides.

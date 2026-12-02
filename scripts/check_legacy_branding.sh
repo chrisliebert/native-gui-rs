@@ -32,7 +32,6 @@ doc_exceptions = {
     "starter-template/Cargo.toml",
     "starter-template/README.md",
     "tools/mcp/README.md",
-    "tools/python-mcp-server/README.md",
     "docs/guides/embedding-native-gui.md",
 }
 

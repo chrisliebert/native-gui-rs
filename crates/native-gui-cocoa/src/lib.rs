@@ -17727,7 +17727,7 @@ mod tests {
     /// Setter kind-guards answer exactly the shared `WidgetProperty`
     /// applicability matrix: supported pairs pass, every other pair is
     /// refused with the typed `UnsupportedWidget(operation)` error, and no
-    /// pair panics (`docs/platforms/macos.md` "Trait Implementation" contract).
+    /// pair panics (`docs/guides/macos-cocoa.md` "Trait Implementation" contract).
     #[test]
     fn setter_guards_match_the_shared_applicability_matrix() {
         for &property in WidgetProperty::ALL {

@@ -5,7 +5,7 @@ comparators (backlog **B-194**). Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
 
-> **Benchmark program strategy:** see the [Competitive Benchmark War Map](../../../competitive-benchmark-war-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to extend these comparisons to task workloads and additional platforms.
+> **Benchmark program strategy:** see the [Competitive Benchmark Map](../../../competitive-benchmark-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to extend these comparisons to task workloads and additional platforms.
 
 - **Date:** 2026-09-25 01:54 UTC
 - **Host:** ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors

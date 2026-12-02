@@ -271,14 +271,11 @@ When dragging data between separate applications or specialized controls, operat
 
 ### Custom Application Identifiers
 
-For internal cross-control drags (such as table rows), `native-gui` and its backends use standardized namespace conventions:
+For drags between collection rows, each backend carries the dragged rows like this:
 
-- **Linux / GTK4 MIME Type**: `application/x-native-gui-row`
-  - Carries serialized row indices (e.g. `0,2,3` encoded as UTF-8 text).
-- **macOS / Cocoa UTI**: `rs.native-gui.table-row`
-  - Registered with `NSPasteboard` to prevent collision with other applications while allowing clean inter-table transfers.
-- **Windows Clipboard Format**: `RegisterClipboardFormatW("NATIVE_GUI_ROW_PAYLOAD")`
-  - Ensures private memory payloads are only interpreted by compatible `native-gui` windows.
+- **Linux / GTK4**: a plain string of the selected row indices joined by commas (e.g. `0,2,3`), offered through GTK's drag source.
+- **macOS / Cocoa**: the private pasteboard type `rs.native-gui.table-row`, so other applications do not pick the rows up as ordinary text.
+- **Windows / Win32**: no clipboard format. The backend starts the drag itself once the pointer passes the system drag threshold and reports it as `DragStarted` with the current selection; the rows never leave the process.
 
 ### Serializing Custom Domain Payloads
 

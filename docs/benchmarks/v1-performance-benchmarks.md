@@ -21,7 +21,7 @@
 
 This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` (`native-gui`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
 
-**Scope and limitations.** The Criterion suites run on `MockBackend`; they measure the shared widget graph, event queue, and layout engine, not native control paint, compositor presentation, or input-to-photon latency. Timing figures were captured on a host that also ran concurrent development workloads (see [Benchmark Results](benchmark-results.md#reproducibility)); no quiesced single-median pass exists yet (`B-551`), and no native end-to-end task campaign has been published (`B-769`/BENCH). Read every figure below as engine-budget evidence, not as a native application-performance claim. See the [Competitive Benchmark War Map](competitive-benchmark-war-map-2026-10.md) for the credibility analysis and the prioritized remediation plan.
+**Scope and limitations.** The Criterion suites run on `MockBackend`; they measure the shared widget graph, event queue, and layout engine, not native control paint, compositor presentation, or input-to-photon latency. Timing figures were captured on a host that also ran concurrent development workloads (see [Benchmark Results](benchmark-results.md#reproducibility)); no quiesced single-median pass exists yet (`B-551`), and no native end-to-end task campaign has been published (`B-769`/BENCH). Read every figure below as engine-budget evidence, not as a native application-performance claim. See the [Competitive Benchmark Map](competitive-benchmark-map-2026-10.md) for the credibility analysis and the prioritized remediation plan.
 
 ### Summary Verdict: **MOCK-ENGINE BUDGETS MET — NATIVE END-TO-END EVIDENCE PENDING**
 
@@ -66,13 +66,13 @@ This guarantees that benchmark results reflect genuine engine algorithmic comple
 Performance data is captured across three complementary measurement systems:
 
 1. **Criterion Statistical Profiler (`criterion 0.8.2`)**:
-   - Source: `benches/widget_creation.rs`, `benches/layout_computation.rs`, `benches/event_dispatch.rs`.
+   - Source: `crates/native-gui/benches/widget_creation.rs`, `crates/native-gui/benches/layout_computation.rs`, `crates/native-gui/benches/event_dispatch.rs`.
    - Feature gate: `bench` (B-452), keeping default test dependencies lightweight.
    - Measures iteration medians with 95% confidence intervals, statistical outlier detection, and warm-up cycles.
    - Automated parser verification: `scripts/benchmarks/check_bench_budgets.sh --self-test` verifies criterion format parsing across positive, negative, and threshold failure fixtures.
 
 2. **Deterministic Counting Global Allocator**:
-   - Source: `benches/memory_footprint.rs`.
+   - Source: `crates/native-gui/benches/memory_footprint.rs`.
    - Custom `GlobalAlloc` wrapper tracking live allocated heap bytes via atomic counters (`AtomicUsize`).
    - Captures the exact marginal heap byte delta while widget trees are held in memory, eliminating sampling noise and GC artifacts.
 
@@ -143,7 +143,7 @@ The figures in this section were captured before the 2026-10-10 cutover to the r
 The same benchmarks run against the current engine, but their results are only comparable after a fresh post-cutover capture.
 
 ### 4.2 Layout Computation Latency Across Topologies
-Layout recalculation was benchmarked across flat, deeply nested, and widely branching tree structures (`benches/layout_computation.rs`):
+Layout recalculation was benchmarked across flat, deeply nested, and widely branching tree structures (`crates/native-gui/benches/layout_computation.rs`):
 
 | Topology Description | Total Widgets | Layout Latency (Median) | Engine Time vs 60 FPS Budget | Engine Time vs 120 FPS Budget |
 |---|---|---|:---:|:---:|
@@ -186,7 +186,7 @@ In real applications, user input triggers property mutations followed by layout 
 Both runs complete well within the 16.67 ms frame deadline, proving that dynamic UI updates (e.g., streaming status updates, table filtering, or accordion expansions) do not introduce UI stutter even on massive un-virtualized graphs.
 
 ### 4.5 Layout Cache Behavior (PERF-008 / B-1242)
-The post-cutover engine caches the root layout keyed by available space and style/measurement revisions. `Ui::compute_layout` now value-guards its Window normalization and skips the geometry write-back when the solve was a root cache hit, so re-running layout on an unchanged tree costs a hash lookup instead of a full pass. `benches/layout_computation.rs` pins both behaviors with a setup assertion (`cache_hits` must advance on the second identical pass):
+The post-cutover engine caches the root layout keyed by available space and style/measurement revisions. `Ui::compute_layout` now value-guards its Window normalization and skips the geometry write-back when the solve was a root cache hit, so re-running layout on an unchanged tree costs a hash lookup instead of a full pass. `crates/native-gui/benches/layout_computation.rs` pins both behaviors with a setup assertion (`cache_hits` must advance on the second identical pass):
 
 | Lane | What it measures | Measured (Mock, 10,002 nodes) |
 |---|---|---|
@@ -247,7 +247,7 @@ The dispatch loop demonstrates perfect linear scaling ($O(N)$ with asymptotic sl
 ## 6. Memory Scaling Up to 10,000 Nodes & Resource Footprint
 
 ### 6.1 Widget Graph Heap Scaling (Counting Allocator)
-Measured via the deterministic counting allocator harness (`benches/memory_footprint.rs`), tracking exact heap bytes allocated and held while the tree exists:
+Measured via the deterministic counting allocator harness (`crates/native-gui/benches/memory_footprint.rs`), tracking exact heap bytes allocated and held while the tree exists:
 
 ```
         Widget Graph Heap Memory vs. Node Count

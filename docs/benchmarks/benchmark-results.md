@@ -4,7 +4,7 @@ Measured performance evidence for `native-gui` (backlog **B-326 / DEFENSE-001**)
 Every number here comes from a checked-in benchmark or measurement script; nothing
 in this document is estimated.
 
-> **Benchmark program strategy:** see the [Competitive Benchmark War Map](competitive-benchmark-war-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to make these benchmarks the neutral reference.
+> **Benchmark program strategy:** see the [Competitive Benchmark Map](competitive-benchmark-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to make these benchmarks the neutral reference.
 
 - **Date:** 2026-09-13 (full suite); 2026-09-25 (scoped budget re-measurement)
 - **Host:** Windows 11 on ARM64, `rustc 1.94.1`, release/bench profile
@@ -120,7 +120,7 @@ Single mutations on an existing **10,000-node** tree:
 | `set_background_color` | 26 ns | 41 ns |
 | mutate + full `compute_layout` | 1.28 ms | 3.47 ms |
 
-Creation throughput is dominated by per-widget allocation and map insertion;
+Creation throughput comes mostly from per-widget allocation and map insertion;
 the mutation budget in `docs/prds/prd-core.md` §8.3 is met with three orders of magnitude to
 spare, and relayout of a 10,000-node tree costs 1.2–3.5 ms.
 
@@ -141,7 +141,7 @@ with a ~10,000× margin.
 ## Layout computation (Mock)
 
 `compute_layout` full pass per tree. Depth/breadth trees are nested containers
-with label leaves (`nested_tree` in `benches/common/mod.rs`).
+with label leaves (`nested_tree` in `crates/native-gui/benches/common/mod.rs`).
 
 | Tree | Widgets | Median |
 |---|---|---|
@@ -231,11 +231,11 @@ the GTK/Cocoa lanes.
 
 | Path | Purpose |
 |---|---|
-| `benches/common/mod.rs` | shared Mock tree builders (flat/nested) |
-| `benches/widget_creation.rs` | creation + mutation + mutate-and-relayout |
-| `benches/event_dispatch.rs` | poll/wait latency and batched dispatch |
-| `benches/layout_computation.rs` | layout across depth/breadth/flat shapes |
-| `benches/memory_footprint.rs` | counting-allocator live-byte table |
+| `crates/native-gui/benches/common/mod.rs` | shared Mock tree builders (flat/nested) |
+| `crates/native-gui/benches/widget_creation.rs` | creation + mutation + mutate-and-relayout |
+| `crates/native-gui/benches/event_dispatch.rs` | poll/wait latency and batched dispatch |
+| `crates/native-gui/benches/layout_computation.rs` | layout across depth/breadth/flat shapes |
+| `crates/native-gui/benches/memory_footprint.rs` | counting-allocator live-byte table |
 | `scripts/benchmarks/check_bench_budgets.sh` | PRD §8.3 budget enforcement (CI `bench-budgets`) |
 | `scripts/measure_binary_size.sh` | release artifact sizes per OS backend |
 | `scripts/measure_memory.sh` | graph + process memory per OS |

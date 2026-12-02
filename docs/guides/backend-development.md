@@ -8,7 +8,7 @@ bite in practice, and the verification lanes you can run from any host.
 Related reading: [contribution workflow](../../CONTRIBUTING.md),
 [test plan](../quality/test-plan.md), [platform matrix](../quality/testing-matrix.md),
 [widget-porting workflow](../../.github/skills/add-widget/SKILL.md),
-[Cocoa platform guide](../platforms/macos.md),
+[Cocoa platform guide](macos-cocoa.md),
 [platform matrix and visual checks](../../.github/skills/screenshot-review/SKILL.md), and
 [drawing model](../design/canvas-api-rfc.md).
 

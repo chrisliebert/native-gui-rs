@@ -151,7 +151,7 @@ While the dispatchable set is non-empty and no stop condition fires:
 
 1. Load `dispatch-wave` with explicit **`single-batch` mode** and run one bounded wave over the current dispatchable set. Standalone `dispatch-wave` defaults to a rolling drain; this caller deliberately retains its wave cap, stall accounting, and repo-wide gate between batches. Its preconditions, disjoint-scope lane design, per-lane briefs, and claim-verified dispatch still apply. Route rows to the specialist skill and reference inside each lane brief:
    - new widget or widget parity → `add-widget`
-   - Cocoa/AppKit backend → `docs/platforms/macos.md`, `docs/guides/backend-development.md`, and `screenshot-review` Part A (`cocoa-backend` runtime on macOS or cross-target `cargo check` off-Mac)
+   - Cocoa/AppKit backend → `docs/guides/macos-cocoa.md`, `docs/guides/backend-development.md`, and `screenshot-review` Part A (`cocoa-backend` runtime on macOS or cross-target `cargo check` off-Mac)
    - capture, matrix checks, or visual re-verification → `screenshot-review` conventions; captures stay serialized across lanes
    - `unsafe`, FFI, core surface, dependencies, or claims changes → `security-audit-core` gates (`check_safety_comments.py`, `check_claims.py`)
    - launch-readiness or crate packaging changes → `go-live` offline readiness checks (never triggering external visibility or publish actions)
