@@ -43,17 +43,22 @@ const PRIORITIES: [&str; 4] = ["P0", "P1", "P2", "P3"];
 
 /// Directory holding the planning docs (`backlog.md`, `backlog-archive.md`).
 ///
-/// `NATIVE_GUI_PLANNING_DIR` wins. Otherwise a `docs/backlog.md` inside
-/// `repo_root` is used when present (test fixtures). The native-gui-rs
-/// checkout itself keeps no backlog: it lives in the `the-native-contract`
-/// repository, expected as a sibling checkout.
+/// A `docs/backlog.md` inside `repo_root` always wins, and a root that is not
+/// a native-gui-rs checkout (no `tools/mcp`, such as a scratch fixture) never
+/// uses the environment override, so tests cannot touch the real backlog. For
+/// a checkout, `NATIVE_GUI_PLANNING_DIR` applies, then the sibling
+/// `the-native-contract` checkout that holds the planning docs.
 pub fn planning_dir(repo_root: &Path) -> PathBuf {
-    if let Some(dir) = std::env::var_os("NATIVE_GUI_PLANNING_DIR") {
-        return PathBuf::from(dir);
-    }
+    planning_dir_with(repo_root, std::env::var_os("NATIVE_GUI_PLANNING_DIR"))
+}
+
+fn planning_dir_with(repo_root: &Path, override_dir: Option<std::ffi::OsString>) -> PathBuf {
     let local = repo_root.join("docs");
     if local.join("backlog.md").exists() || !repo_root.join("tools").join("mcp").exists() {
         return local;
+    }
+    if let Some(dir) = override_dir {
+        return PathBuf::from(dir);
     }
     repo_root
         .parent()
@@ -277,9 +282,19 @@ fn validate_table(text: &str) -> (usize, Vec<String>, Vec<String>) {
 // Advisory lock
 // ---------------------------------------------------------------------------
 
-/// FNV-1a over the canonical repository root identifies the lock file.
+/// FNV-1a over the canonical backlog path identifies the lock file, so every
+/// checkout that shares one planning backlog also shares its lock.
 fn lock_path(repo_root: &Path) -> PathBuf {
-    let canonical = fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
+    lock_path_for(&backlog_path(repo_root))
+}
+
+fn lock_path_for(backlog: &Path) -> PathBuf {
+    let canonical = fs::canonicalize(backlog).unwrap_or_else(|_| {
+        match (backlog.parent().map(fs::canonicalize), backlog.file_name()) {
+            (Some(Ok(parent)), Some(name)) => parent.join(name),
+            _ => backlog.to_path_buf(),
+        }
+    });
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in canonical.to_string_lossy().as_bytes() {
         hash ^= u64::from(*byte);
@@ -875,6 +890,40 @@ pub fn append(repo_root: &Path, arguments: &Value) -> ToolResult {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn planning_override_never_applies_to_fixture_roots() {
+        let base = std::env::temp_dir().join(format!("native-gui-mcp-plan-{}", std::process::id()));
+        let fixture = base.join("fixture");
+        let checkout = base.join("checkout");
+        fs::create_dir_all(fixture.join("docs")).unwrap();
+        fs::create_dir_all(checkout.join("tools").join("mcp")).unwrap();
+        let over = Some(std::ffi::OsString::from("/planning"));
+        assert_eq!(
+            planning_dir_with(&fixture, over.clone()),
+            fixture.join("docs")
+        );
+        assert_eq!(
+            planning_dir_with(&checkout, over),
+            PathBuf::from("/planning")
+        );
+        fs::write(fixture.join("docs").join("backlog.md"), "").unwrap();
+        fs::create_dir_all(fixture.join("tools").join("mcp")).unwrap();
+        let over = Some(std::ffi::OsString::from("/planning"));
+        assert_eq!(planning_dir_with(&fixture, over), fixture.join("docs"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn lock_identity_follows_the_backlog_not_the_checkout() {
+        let base = std::env::temp_dir().join(format!("native-gui-mcp-lock-{}", std::process::id()));
+        let plan = base.join("plan");
+        fs::create_dir_all(plan.join("sub")).unwrap();
+        let direct = plan.join("backlog.md");
+        let indirect = plan.join("sub").join("..").join("backlog.md");
+        assert_eq!(lock_path_for(&direct), lock_path_for(&indirect));
+        let _ = fs::remove_dir_all(&base);
+    }
+
     use super::*;
 
     fn fixture(tag: &str, body: &str) -> PathBuf {
