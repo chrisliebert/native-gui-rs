@@ -485,6 +485,37 @@ fn main() -> GuiResult<()> {
 mod polish_tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
+
+    /// `NATIVE_GUI_SCREENSHOT_MODE` is process-wide, and the app, the demo
+    /// server and the worker all read it. Tests run on parallel threads, so
+    /// every test that builds the app or runs a download holds this lock;
+    /// otherwise the screenshot test's variable leaks into a real download,
+    /// which then holds at 25% or seeds a fake history row.
+    static SCREENSHOT_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn screenshot_env_lock() -> std::sync::MutexGuard<'static, ()> {
+        SCREENSHOT_ENV
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Sets `NATIVE_GUI_SCREENSHOT_MODE` and clears it on drop, even when the
+    /// test panics.
+    struct ScreenshotModeVar;
+
+    impl ScreenshotModeVar {
+        fn set() -> Self {
+            std::env::set_var("NATIVE_GUI_SCREENSHOT_MODE", "1");
+            Self
+        }
+    }
+
+    impl Drop for ScreenshotModeVar {
+        fn drop(&mut self) {
+            std::env::remove_var("NATIVE_GUI_SCREENSHOT_MODE");
+        }
+    }
+
     fn wait(app: &mut DownloadManagerApp, ui: &mut Ui<MockBackend>) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while app.running.is_some() {
@@ -502,6 +533,7 @@ mod polish_tests {
     }
     #[test]
     fn paste_retry_failure_and_completed_open_reveal_targets() {
+        let _env = screenshot_env_lock();
         let root = std::env::temp_dir().join(format!("suite-download-{}", std::process::id()));
         let mut ui = Ui::new(MockBackend::default());
         let mut app = DownloadManagerApp::new();
@@ -587,6 +619,7 @@ mod polish_tests {
 
     #[test]
     fn label_wrapping_prevents_window_growth() {
+        let _env = screenshot_env_lock();
         let mut ui = Ui::new(MockBackend::default());
         let mut app = DownloadManagerApp::new();
         let root = app.build(&mut ui).unwrap();
@@ -670,7 +703,8 @@ mod polish_tests {
 
     #[test]
     fn screenshot_mode_starts_download_and_seeds_history() {
-        std::env::set_var("NATIVE_GUI_SCREENSHOT_MODE", "1");
+        let _env = screenshot_env_lock();
+        let _var = ScreenshotModeVar::set();
         let mut ui = Ui::new(MockBackend::default());
         let mut app = DownloadManagerApp::new();
         let _ = app.build(&mut ui).unwrap();
@@ -682,7 +716,6 @@ mod polish_tests {
         assert_eq!(ui.widget(ids.cancel).unwrap().enabled, Some(true));
 
         App::<MockBackend>::finish(&mut app);
-        std::env::remove_var("NATIVE_GUI_SCREENSHOT_MODE");
     }
 
     #[test]

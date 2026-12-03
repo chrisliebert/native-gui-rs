@@ -92,7 +92,7 @@ Risk gates: [R-01, R-03, R-05, R-07, R-12](../../../docs/roadmaps/go-live/risk-a
    - `LICENSE` (MIT), `GOVERNANCE.md`, `SECURITY.md`,
      `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`.
 2. Confirm packaging readiness across all 10 publishable crates:
-   - Every crate has `README.md`, `LICENSE`, `repository`, `homepage`, `keywords`, `categories`.
+   - Every crate has `README.md`, `LICENSE`, `repository`, `keywords`, `categories` (no separate `homepage` while it would repeat `repository`; cargo warns about that).
    - Embedded demo/showcase assets stay self-contained inside their crate directory.
    - `python3 scripts/check_package_allowlist.py` and `cargo package --allow-dirty` succeed.
 3. Confirm [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) uncomments `push:` and

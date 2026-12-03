@@ -27,7 +27,16 @@ pub(crate) const WM_BRIDGED_POPUP_DISMISSED: u32 = 0x8033;
 /// If `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS=1` is set in the environment, returns `none()`
 /// to enable deterministic testing of capability-gating refusal paths.
 pub fn window_capabilities() -> WindowCapabilities {
-    if std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").is_ok_and(|val| val == "1") {
+    window_capabilities_for(
+        std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").is_ok_and(|val| val == "1"),
+    )
+}
+
+/// The capability set with the `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS` override
+/// passed in, so tests can check the refusal set without changing the
+/// process environment under other tests running in parallel.
+fn window_capabilities_for(disabled: bool) -> WindowCapabilities {
+    if disabled {
         return WindowCapabilities::none();
     }
     WindowCapabilities {
@@ -317,10 +326,11 @@ mod tests {
         assert!(!caps.shape_region);
         assert!(!caps.show_slide);
 
-        // Env override forces typed refusal
-        std::env::set_var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS", "1");
-        assert_eq!(window_capabilities(), WindowCapabilities::none());
-        std::env::remove_var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS");
+        // The env override forces typed refusal. Check it through the pure
+        // helper: setting the variable here would leak into the other window
+        // tests running on parallel threads.
+        assert_eq!(window_capabilities_for(true), WindowCapabilities::none());
+        assert_eq!(window_capabilities_for(false), caps);
     }
 
     #[test]

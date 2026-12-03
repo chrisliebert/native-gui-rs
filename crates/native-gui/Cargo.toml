@@ -6,7 +6,6 @@ rust-version.workspace = true
 description = "Native cross-platform Rust GUI framework using real Win32, GTK4, Cocoa/AppKit, Web/DOM, and TUI backends."
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 include = [

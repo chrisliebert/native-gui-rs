@@ -46,10 +46,11 @@ EXE="${TARGET_DIR}/debug/examples/gui_drawing_board"
 
 (
   cd "${ROOT_DIR}"
-  export NATIVE_GUI_SKETCHPAD_SELF_DEMO="${ASSET}"
   export NATIVE_GUI_PAINT_SELF_DEMO="${ASSET}"
-  export NATIVE_GUI_SKETCHPAD_AUTOCLOSE_MS=30000
-  export NATIVE_GUI_PAINT_AUTOCLOSE_MS=30000
+  # The autoclose variable follows the example's crate name
+  # (NATIVE_GUI_<APP>_AUTOCLOSE_MS), so gui_drawing_board reads
+  # NATIVE_GUI_DRAWING_BOARD_AUTOCLOSE_MS. Without it the app never exits.
+  export NATIVE_GUI_DRAWING_BOARD_AUTOCLOSE_MS=30000
   exec "${EXE}"
 ) >"${OUTPUT_DIR}/gui_drawing_board.log" 2>&1 &
 APP_PID=$!
@@ -173,8 +174,15 @@ import -window "${WIN_ID}" "${POST_FILE}"
 convert "${POST_FILE}" -crop "24x24+$((CLICK_WX - 12))+$((CLICK_WY - 12))" +repage \
   "${OUTPUT_DIR}/probe_click_post.png"
 POST_RED="$(red_fraction "${OUTPUT_DIR}/probe_click_post.png")"
-awk -v post="${POST_RED}" 'BEGIN { if (post < 0.003) exit 1 }' || {
-  echo "pointer click did not paint image (${CLICK_SX},${CLICK_SY}) (red fraction=${POST_RED})" >&2
+# The default brush is 1 px, so one click paints a single pixel: 1/576 of the
+# 24x24 probe (~0.0017). Require at least that, and require it on the clicked
+# pixel itself (a 3x3 window allows for rounding) so the mapping stays checked.
+convert "${POST_FILE}" -crop "3x3+$((CLICK_WX - 1))+$((CLICK_WY - 1))" +repage \
+  "${OUTPUT_DIR}/probe_click_center.png"
+CENTER_RED="$(red_fraction "${OUTPUT_DIR}/probe_click_center.png")"
+awk -v post="${POST_RED}" -v center="${CENTER_RED}" \
+  'BEGIN { if (post < 0.0015 || center <= 0) exit 1 }' || {
+  echo "pointer click did not paint image (${CLICK_SX},${CLICK_SY}) (red fraction=${POST_RED}, at the pixel=${CENTER_RED})" >&2
   exit 1
 }
 
@@ -191,7 +199,9 @@ convert "${OUTPUT_FILE}" \
 convert "${ASSET}" -crop "120x40+180+10" +repage "${OUTPUT_DIR}/probe_asset.png"
 AE="$(compare -metric AE "${OUTPUT_DIR}/probe_capture.png" "${OUTPUT_DIR}/probe_asset.png" \
   "${OUTPUT_DIR}/probe_diff.png" 2>&1 || true)"
-[[ "${AE}" =~ ^[0-9]+$ ]] || { echo "asset comparison failed: ${AE}" >&2; exit 1; }
+# ImageMagick 6 prints "12"; ImageMagick 7 prints "12 (0.000183)". Keep the count.
+AE="${AE%% *}"
+[[ "${AE}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "asset comparison failed: ${AE}" >&2; exit 1; }
 awk -v ae="${AE}" 'BEGIN { if (ae > 8) exit 1 }' || {
   echo "rendered canvas deviates from the source asset (AE=${AE} differing pixels)" >&2
   exit 1

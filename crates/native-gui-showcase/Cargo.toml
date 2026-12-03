@@ -6,7 +6,6 @@ rust-version.workspace = true
 description = "Backend-generic example scene builders shared by the desktop, Web, and TUI lanes"
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 include = [

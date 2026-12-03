@@ -8,20 +8,24 @@ publish = false
 
 [dependencies]
 native-gui = { workspace = true, features = ["property-grid", "styled-text", "serde"] }
-native-gui-builder = { path = "../native-gui-builder" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-csv = "1.4.0"
 csv-core = "0.1.13"
+# The TUI backend is dependency-free and builds on every host, so every
+# `gui_*` example can select it with `--features tui-backend` (B-1186).
+native-gui-tui = { path = "../../crates/native-gui-tui", optional = true }
+ureq = { version = "2", default-features = false }
+
+# Used only by the examples and test targets, not by the library, so they are
+# dev-dependencies (cargo's `unused_dependencies` lint).
+[dev-dependencies]
+native-gui-builder = { path = "../native-gui-builder" }
+csv = "1.4.0"
 pretty_assertions = "1.4"
 # `dirs` compiles on wasm32 (its unsupported-platform arms return None), and
 # the photo-gallery/file-manager builders are captured on the Web/TUI lanes,
 # so it stays available on every target.
 dirs = "6.0"
-# The TUI backend is dependency-free and builds on every host, so every
-# `gui_*` example can select it with `--features tui-backend` (B-1186).
-native-gui-tui = { path = "../../crates/native-gui-tui", optional = true }
-ureq = { version = "2", default-features = false }
 image = { version = "0.25", default-features = false, features = [
   "png",
   "jpeg",
@@ -30,8 +34,6 @@ image = { version = "0.25", default-features = false, features = [
   "webp",
 ] }
 pulldown-cmark = { version = "0.13.4", default-features = false }
-
-[dev-dependencies]
 # The shared Web/TUI scene builders, so a parity test can hold the SQLite
 # scene to the desktop showcase dataset (r6b review).
 native-gui-showcase = { path = "../../crates/native-gui-showcase", features = [
@@ -51,9 +53,11 @@ windows = { workspace = true }
 # Desktop helpers: these crates spawn a host application, so they have no
 # wasm32 build. Examples that use them are native-gated; scoping the
 # dependencies keeps the Web/TUI lanes buildable (B-1186).
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 open = "5"
 trash = "5"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The vulkan renderer examples use `ash` directly; it must be a direct
 # dependency of this package (Rust 2018 extern prelude) and stays optional so
 # default builds are dependency-light (B-1127). The renderer is a desktop

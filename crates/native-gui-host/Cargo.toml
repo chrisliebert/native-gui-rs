@@ -6,7 +6,6 @@ rust-version.workspace = true
 description = "Backend-agnostic application host services (local, mock, or remote/MCP-backed) for Native GUI apps"
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 include = [

@@ -12,7 +12,7 @@
 //! Smoke self-demo (used by verification and CI):
 //! - `NATIVE_GUI_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.
 //! - `NATIVE_GUI_PAINT_SELF_SAVE=<out.(png|jpg)>` saves the edited document.
-//! - `NATIVE_GUI_PAINT_AUTOCLOSE_MS=<ms>` closes the window automatically; the
+//! - `NATIVE_GUI_DRAWING_BOARD_AUTOCLOSE_MS=<ms>` closes the window automatically; the
 //!   shared `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback works too (B-442).
 
 #![cfg_attr(
