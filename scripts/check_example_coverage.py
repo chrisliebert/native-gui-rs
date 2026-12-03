@@ -13,26 +13,32 @@ against it would be a false positive).
 
 Rows that are deliberately excluded contain a documented reason in
 ``INTENTIONAL_EXCLUSIONS``; known gaps that still need work are listed in
-``TRACKED_GAPS`` with a backlog reference. Both are reported as warnings instead
+``TRACKED_GAPS`` with a backlog reference and are reported as warnings instead
 of failures.
 
-``gui_*`` / ``mock_*`` pairs beyond the ``widget_`` family are reported as
-warnings (app pairs may legitimately differ).
+``gui_*`` / ``mock_*`` pairs beyond the ``widget_`` family (app pairs may
+legitimately differ) and ``INTENTIONAL_EXCLUSIONS`` are reported as
+informational ``notes`` so CI hygiene logs distinguish expected asymmetries
+from actionable ``TRACKED_GAPS`` warnings and ``ERROR`` failures.
 
 Usage::
 
     python scripts/check_example_coverage.py
     python scripts/check_example_coverage.py --json
     python scripts/check_example_coverage.py --repo-root path/to/fixture
+    python scripts/check_example_coverage.py --self-test
 
-Exit codes: 0 clean (warnings allowed), 1 coverage gaps, 2 usage or I/O error.
+Exit codes: 0 clean (notes and warnings allowed), 1 coverage gaps, 2 usage or I/O error.
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
+import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 NATIVE_RUNNERS = (
@@ -101,10 +107,11 @@ def check(repo: Path) -> dict:
 
     issues: list[str] = []
     warnings: list[str] = []
+    notes: list[str] = []
 
     def note_or_gap(stem: str, message: str) -> None:
         if stem in INTENTIONAL_EXCLUSIONS:
-            warnings.append(f"{stem}: {INTENTIONAL_EXCLUSIONS[stem]}")
+            notes.append(f"{stem}: {INTENTIONAL_EXCLUSIONS[stem]}")
         elif stem in TRACKED_GAPS:
             warnings.append(f"{stem}: {TRACKED_GAPS[stem]}")
         else:
@@ -118,13 +125,13 @@ def check(repo: Path) -> dict:
     for twin in sorted(mock_widget_twins - gui_widget_twins):
         note_or_gap(f"mock_{twin}", f"missing gui twin for mock_{twin}")
 
-    # app-pair parity is a warning only
+    # app-pair parity is informational only (app pairs may legitimately differ)
     gui_app = {stem[len("gui_"):] for stem in gui if not stem.startswith("gui_widget_")}
     mock_app = {stem[len("mock_"):] for stem in mock if not stem.startswith("mock_widget_")}
     for twin in sorted(gui_app - mock_app):
-        warnings.append(f"gui-only example pair: gui_{twin} (no mock_{twin})")
+        notes.append(f"gui-only example pair: gui_{twin} (no mock_{twin})")
     for twin in sorted(mock_app - gui_app):
-        warnings.append(f"mock-only example pair: mock_{twin} (no gui_{twin})")
+        notes.append(f"mock-only example pair: mock_{twin} (no gui_{twin})")
 
     # 2. mock runner coverage
     mock_runners = read_texts(scripts, MOCK_RUNNERS)
@@ -144,7 +151,85 @@ def check(repo: Path) -> dict:
         "examples": {"gui": len(gui), "mock": len(mock), "gui_widget": len(gui_widget)},
         "issues": issues,
         "warnings": warnings,
+        "notes": notes,
     }
+
+
+def _make_fixture(root: Path, example_files: list[str], native_text: str, mock_text: str) -> Path:
+    examples_dir = root / "apps" / "native-gui-examples" / "examples"
+    scripts_dir = root / "scripts"
+    examples_dir.mkdir(parents=True, exist_ok=True)
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    for name in example_files:
+        (examples_dir / f"{name}.rs").write_text("fn main() {}\n", encoding="utf-8")
+    (scripts_dir / NATIVE_RUNNERS[0]).write_text(native_text, encoding="utf-8")
+    (scripts_dir / MOCK_RUNNERS[0]).write_text(mock_text, encoding="utf-8")
+    return root
+
+
+def self_test() -> int:
+    """Exercise clean notes, tracked warnings, missing-pair/runner errors, and JSON output."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+
+        # 1. Clean repo fixture with app-pair asymmetry and intentional exclusion -> notes only.
+        clean_repo = _make_fixture(
+            tmp_path / "clean",
+            ["gui_widget_button", "mock_widget_button", "gui_gpu_paint", "mock_i18n"],
+            native_text="gui_widget_button\n",
+            mock_text="mock_widget_button mock_i18n\n",
+        )
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(["--repo-root", str(clean_repo)])
+        assert rc == 0, f"expected clean exit 0, got {rc}: {buf.getvalue()}"
+        out = buf.getvalue()
+        assert "0 issue(s), 0 warning(s), 3 note(s)" in out, out
+        assert "  warning:" not in out, out
+        assert "  note: gui-only example pair: gui_gpu_paint (no mock_gpu_paint)" in out, out
+        assert "  note: mock-only example pair: mock_i18n (no gui_i18n)" in out, out
+        assert "  note: gui_gpu_paint: GPU rendering demo" in out, out
+
+        json_buf = io.StringIO()
+        with redirect_stdout(json_buf):
+            rc_json = main(["--repo-root", str(clean_repo), "--json"])
+        assert rc_json == 0
+        payload = json.loads(json_buf.getvalue())
+        assert payload["examples"] == {"gui": 2, "mock": 2, "gui_widget": 1}
+        assert payload["issues"] == []
+        assert payload["warnings"] == []
+        assert len(payload["notes"]) == 3
+        assert payload["repo_root"] == str(clean_repo)
+
+        # 2. Unpaired widget example & unwired mock example -> ERROR + exit 1.
+        broken_repo = _make_fixture(
+            tmp_path / "broken",
+            ["gui_widget_orphan", "mock_unwired"],
+            native_text="gui_widget_orphan\n",
+            mock_text="",
+        )
+        err_buf = io.StringIO()
+        with redirect_stdout(err_buf):
+            rc_err = main(["--repo-root", str(broken_repo)])
+        assert rc_err == 1, f"expected exit 1, got {rc_err}"
+        err_out = err_buf.getvalue()
+        assert "  ERROR: missing mock twin for gui_widget_orphan" in err_out, err_out
+        assert "  ERROR: mock_unwired is not wired into" in err_out, err_out
+
+        # 3. TRACKED_GAPS stays a real warning (not downgraded to note).
+        TRACKED_GAPS["gui_widget_orphan"] = "B-9999 pending twin"
+        try:
+            gap_buf = io.StringIO()
+            with redirect_stdout(gap_buf):
+                rc_gap = main(["--repo-root", str(broken_repo)])
+            assert rc_gap == 1  # mock_unwired still errors
+            gap_out = gap_buf.getvalue()
+            assert "  warning: gui_widget_orphan: B-9999 pending twin" in gap_out, gap_out
+        finally:
+            TRACKED_GAPS.pop("gui_widget_orphan", None)
+
+    print("check_example_coverage self-test: passed (3 fixture suites)")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -156,7 +241,15 @@ def main(argv: list[str] | None = None) -> int:
         help="repository root to check (default: parent of this script's directory)",
     )
     parser.add_argument("--json", action="store_true", help="print a JSON report")
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run fixture self-tests for notes, tracked warnings, errors, and JSON schema",
+    )
     args = parser.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
 
     repo = args.repo_root or repo_root()
     try:
@@ -173,12 +266,15 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"example coverage: {counts['gui']} gui, {counts['mock']} mock, "
             f"{counts['gui_widget']} widget examples; "
-            f"{len(report['issues'])} issue(s), {len(report['warnings'])} warning(s)"
+            f"{len(report['issues'])} issue(s), {len(report['warnings'])} warning(s), "
+            f"{len(report['notes'])} note(s)"
         )
         for issue in report["issues"]:
             print(f"  ERROR: {issue}")
         for warning in report["warnings"]:
             print(f"  warning: {warning}")
+        for note in report["notes"]:
+            print(f"  note: {note}")
 
     return 1 if report["issues"] else 0
 

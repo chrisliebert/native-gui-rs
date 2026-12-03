@@ -3,8 +3,9 @@ mod design_export;
 
 use native_gui_builder::wysiwyg::{json, preview, shell};
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use design_export::{preview_project, preview_rust, write, write_with, ExportFs, ExportKind};
@@ -417,6 +418,53 @@ fn save_reopen_generate_and_mock_preview_preserve_tree_and_properties() {
     assert!(ui.backend().shown.contains(&ids[&root]));
 }
 
+/// Returns true when `cargo --offline` failed because a dependency or index
+/// entry is missing, yanked, or uncached locally rather than due to a Rust
+/// compile, test, or manifest error.
+fn is_offline_resolution_error(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    [
+        "failed to select a version",
+        "no matching package named",
+        "offline mode",
+        "can't update registry",
+        "--offline was specified",
+        "retry without `--offline`",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+/// Runs `cargo <subcommand> --offline <args...>` first to keep the offline fast
+/// path and air-gapped compatibility, retrying once without `--offline` only
+/// when Cargo fails because an uncached dependency or index entry is unavailable
+/// offline (for example a Linux-only transitive dependency on a macOS runner).
+fn run_cargo_offline_with_fallback(
+    cargo: &OsStr,
+    subcommand: &str,
+    args: &[&str],
+    context: &str,
+) -> Output {
+    let offline = Command::new(cargo)
+        .arg(subcommand)
+        .arg("--offline")
+        .args(args)
+        .output()
+        .unwrap_or_else(|err| panic!("{context} (offline): {err}"));
+    if offline.status.success() {
+        return offline;
+    }
+    let stderr = String::from_utf8_lossy(&offline.stderr);
+    if !is_offline_resolution_error(&stderr) {
+        return offline;
+    }
+    Command::new(cargo)
+        .arg(subcommand)
+        .args(args)
+        .output()
+        .unwrap_or_else(|err| panic!("{context} (online fallback): {err}"))
+}
+
 #[test]
 fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
     let dir = temp_dir("generated-run");
@@ -490,34 +538,28 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
     write(&export).expect("write project files without replacing anything");
     let target_dir = dir.join("cargo-target");
     let cargo = std::env::var_os("CARGO").expect("cargo test provides its cargo executable");
-    let check = Command::new(&cargo)
-        .args([
-            "check",
-            "--offline",
-            "--manifest-path",
-            project.join("Cargo.toml").to_str().unwrap(),
-            "--target-dir",
-            target_dir.to_str().unwrap(),
-        ])
-        .output()
-        .expect("run generated project's cargo check");
+    let manifest_path = project.join("Cargo.toml");
+    let manifest_arg = manifest_path.to_str().unwrap();
+    let target_arg = target_dir.to_str().unwrap();
+
+    let check = run_cargo_offline_with_fallback(
+        &cargo,
+        "check",
+        &["--manifest-path", manifest_arg, "--target-dir", target_arg],
+        "run generated project's cargo check",
+    );
     assert!(
         check.status.success(),
         "generated project cargo check failed:\n{}",
         String::from_utf8_lossy(&check.stderr)
     );
 
-    let run = Command::new(&cargo)
-        .args([
-            "run",
-            "--offline",
-            "--manifest-path",
-            project.join("Cargo.toml").to_str().unwrap(),
-            "--target-dir",
-            target_dir.to_str().unwrap(),
-        ])
-        .output()
-        .expect("run generated project's Mock application");
+    let run = run_cargo_offline_with_fallback(
+        &cargo,
+        "run",
+        &["--manifest-path", manifest_arg, "--target-dir", target_arg],
+        "run generated project's Mock application",
+    );
     assert!(
         run.status.success(),
         "generated project Mock run failed:\n{}",
@@ -525,20 +567,20 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
     );
     assert!(String::from_utf8_lossy(&run.stdout).contains("Built on Mock (16 widgets)"));
 
-    let native_tree = Command::new(&cargo)
-        .args([
-            "tree",
-            "--offline",
+    let native_tree = run_cargo_offline_with_fallback(
+        &cargo,
+        "tree",
+        &[
             "--manifest-path",
-            project.join("Cargo.toml").to_str().unwrap(),
+            manifest_arg,
             "--no-default-features",
             "--features",
             "cocoa-backend",
             "-e",
             "normal",
-        ])
-        .output()
-        .expect("inspect generated project's native dependency tree");
+        ],
+        "inspect generated project's native dependency tree",
+    );
     assert!(
         native_tree.status.success(),
         "generated project's Cocoa dependency tree failed:\n{}",
@@ -549,20 +591,20 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         "native-only generated dependency tree includes native-gui-mock"
     );
 
-    let native_check = Command::new(&cargo)
-        .args([
-            "check",
-            "--offline",
+    let native_check = run_cargo_offline_with_fallback(
+        &cargo,
+        "check",
+        &[
             "--manifest-path",
-            project.join("Cargo.toml").to_str().unwrap(),
+            manifest_arg,
             "--no-default-features",
             "--features",
             "cocoa-backend",
             "--target-dir",
-            target_dir.to_str().unwrap(),
-        ])
-        .output()
-        .expect("check generated project's native-only profile");
+            target_arg,
+        ],
+        "check generated project's native-only profile",
+    );
     assert!(
         native_check.status.success(),
         "generated project's native-only cargo check failed:\n{}",
@@ -779,4 +821,52 @@ fn export_failure_reports_original_and_cleanup_errors_with_residual_paths() {
     assert!(!error.contains("residual"));
     assert!(project.join("keep").exists());
     cleanup(&dir);
+}
+
+// B-1781 regression: fallback runs only for Cargo offline dependency/index
+// failures (such as mock-macos missing or yanked Linux-only transitive crates),
+// never masking ordinary Rust compiler, manifest, or runtime errors.
+#[test]
+fn offline_fallback_predicate_matches_resolution_errors_only() {
+    let macos_ci_pin_project_lite = "\
+error: failed to select a version for the requirement `pin-project-lite = \"^0.2\"`
+  version 0.2.17 is yanked
+location searched: crates.io index
+required by package `gio v0.22.10`
+    ... which satisfies dependency `gio = \"^0.22.0\"` of package `gtk4 v0.11.5`
+note: offline mode (via `--offline`) can sometimes cause surprising resolution failures
+help: if this error is too confusing you may wish to retry without `--offline`";
+    assert!(is_offline_resolution_error(macos_ci_pin_project_lite));
+
+    let missing_index_entry = "\
+error: no matching package named `pin-project-lite` found
+location searched: crates.io index
+required by package `futures-util v0.3.34`
+As a reminder, you're using offline mode (--offline) which can sometimes cause surprising resolution failures, if this error is too confusing you may wish to retry without `--offline`.";
+    assert!(is_offline_resolution_error(missing_index_entry));
+
+    let missing_cached_crate = "\
+error: failed to download `pin-project-lite v0.2.17`
+
+Caused by:
+  attempting to make an HTTP request, but --offline was specified";
+    assert!(is_offline_resolution_error(missing_cached_crate));
+
+    assert!(is_offline_resolution_error(
+        "error: can't update registry `crates-io`: offline"
+    ));
+
+    for non_offline_error in [
+        "",
+        "error[E0433]: failed to resolve: use of unresolved module or unlinked crate `missing_mod`\n --> src/main.rs:1:5",
+        "error[E0308]: mismatched types\n --> src/main.rs:4:12",
+        "error: could not compile `generated_app` (bin \"generated_app\") due to 1 previous error",
+        "error: failed to parse manifest at `Cargo.toml`",
+        "thread 'main' panicked at src/main.rs:10:5:\nassertion failed",
+    ] {
+        assert!(
+            !is_offline_resolution_error(non_offline_error),
+            "ordinary error must not trigger online retry:\n{non_offline_error}"
+        );
+    }
 }

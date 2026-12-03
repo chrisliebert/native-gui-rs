@@ -98,6 +98,9 @@ if [[ "${OSTYPE:-}" == linux* ]]; then
   if [[ -z "${GTK_THEME:-}" ]]; then
     export GTK_THEME="Adwaita"
   fi
+  # Keep software GL active under headless Xvfb so Mesa/libEGL avoids DRI3
+  # probe warnings without forcing GSK_RENDERER=cairo (B-1785).
+  export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
 else
   echo "This runner targets the Linux GTK backend (CI gtk cell)." >&2
   exit 1

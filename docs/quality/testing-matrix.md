@@ -111,7 +111,7 @@ cargo check --example gui_<app> --features gtk-backend   # or windows-backend / 
 cargo run --example mock_<app>
 ```
 
-A few native demos have no walkthrough because each shows a single feature already covered elsewhere; the coverage checker reports them as warnings rather than errors.
+A few native demos have no walkthrough because each shows a single feature already covered elsewhere; the coverage checker reports them as notes rather than errors.
 
 ### Action showcase
 
