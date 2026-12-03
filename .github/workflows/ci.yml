@@ -80,7 +80,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -362,7 +362,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-results-${{ matrix.name }}
           path: target/nextest/ci/junit.xml
@@ -370,7 +370,7 @@ jobs:
 
       - name: Upload GUI screenshots
         if: matrix.backend == 'gtk' && always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: gui-widget-screenshots
           path: |
@@ -381,7 +381,7 @@ jobs:
 
       - name: Publish test results
         if: always() && hashFiles('target/nextest/ci/junit.xml') != ''
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         with:
           name: ${{ matrix.name }} results
           path: target/nextest/ci/junit.xml
@@ -392,7 +392,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Check formatting
@@ -407,7 +407,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install nightly with Miri
         run: |
           rustup toolchain install nightly --component miri
@@ -428,7 +428,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo artifacts
@@ -439,7 +439,7 @@ jobs:
         run: bash scripts/benchmarks/check_bench_budgets.sh
       - name: Upload budget capture
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: bench-budget-capture
           path: target/bench-budget/last-run.txt
@@ -458,14 +458,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Checker self-test (fixtures + policy pin)
         run: python3 scripts/visual_regression.py --self-test
       - name: Compare captures against blessed baselines
         run: python3 scripts/visual_regression.py
       - name: Upload visual regression report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: visual-regression-report
           path: target/visual-regression/
@@ -492,7 +492,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install Rust toolchain (wasm32 target)
         uses: dtolnay/rust-toolchain@stable
@@ -511,7 +511,7 @@ jobs:
       # The Web capture helper drives WebDriver BiDi from Node's global
       # WebSocket, which requires Node 22 or newer.
       - name: Install Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -606,7 +606,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           # B-888: the content-mass shrink guard walks `git log --numstat`, so a
           # default depth-1 clone (a synthetic merge commit on PRs) would make
@@ -678,7 +678,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo artifacts
@@ -714,7 +714,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo artifacts
@@ -726,7 +726,7 @@ jobs:
       - name: Measure coverage (Mock backend)
         run: cargo llvm-cov --lcov --output-path lcov.info
       - name: Upload coverage report
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v5
         with:
           files: lcov.info
 
@@ -735,7 +735,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install MSRV toolchain
         uses: dtolnay/rust-toolchain@1.92
       - name: Check with MSRV (default features)

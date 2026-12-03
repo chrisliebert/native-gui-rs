@@ -34,6 +34,11 @@
 //! [`app::run_with`] with a consumer-supplied implementation.
 
 #![deny(rustdoc::broken_intra_doc_links)]
+// `criterion` is optional and only used by the benches behind the `bench`
+// feature; naming it here keeps cargo's unused-dependency check accurate
+// without moving it to a non-optional dev-dependency.
+#[cfg(feature = "bench")]
+use criterion as _;
 pub use native_gui_core::*;
 
 pub mod app;

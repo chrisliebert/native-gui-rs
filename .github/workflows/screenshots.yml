@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install GTK and capture dependencies
@@ -116,7 +116,7 @@ jobs:
           exit 0
       - name: Upload Linux captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshots-linux
           path: target/screenshot-candidates/
@@ -129,7 +129,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Raise the desktop to 1920x1080
@@ -218,7 +218,7 @@ jobs:
           exit 0
       - name: Upload Windows captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshots-windows
           path: target/screenshot-candidates/
@@ -232,7 +232,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Capture Cocoa lane
@@ -254,7 +254,7 @@ jobs:
           exit 0
       - name: Upload macOS captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshots-macos
           path: target/screenshot-candidates/
@@ -267,7 +267,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -276,7 +276,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen@0.2.129
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
       - uses: browser-actions/setup-firefox@v1
@@ -299,7 +299,7 @@ jobs:
           exit 0
       - name: Upload Web and TUI captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshots-web-tui
           path: target/screenshot-candidates/
@@ -315,11 +315,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Download captures
         # Tolerate a run where every capture lane was disabled or failed early.
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: screenshots-*
           path: target/screenshot-candidates
@@ -341,14 +341,14 @@ jobs:
             --mode "$MODE" --run-url "$RUN_URL" --ref "$REF" "${extra[@]}"
           cat target/screenshot-report/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Upload report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshot-report
           path: target/screenshot-report/
           retention-days: 14
       - name: Upload baseline update
         if: inputs.mode == 'update-baselines'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshot-baseline-update
           path: target/screenshot-baseline-update/
