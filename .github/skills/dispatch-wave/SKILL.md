@@ -107,8 +107,8 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - Sibling sessions must respect scope ownership, not just row ownership. Only the confirmed owner may edit a lane's reserved files. A collaborator requests an explicit ownership transfer after the previous owner stops; it must not take the next row while the same scope is still active.
 - Status sweep (all in-flight lane claims at a glance):
   ```bash
-  python -X utf8 -c "import re
-  for l in open('$NATIVE_GUI_PLANNING_DIR/backlog.md',encoding='utf-8'):
+  python -X utf8 -c "import re,sys; sys.path.insert(0,'scripts'); from planning_dir import backlog_path
+  for l in open(backlog_path(),encoding='utf-8'):
       m=re.match(r'^\| (B-\d+) \|',l)
       if m:
           c=[x.strip() for x in l.strip().strip('|').split('|')]
