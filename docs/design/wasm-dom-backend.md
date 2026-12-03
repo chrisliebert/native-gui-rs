@@ -4,7 +4,7 @@
 > **Date:** 2026-10-16 UTC. **Author:** Antigravity.  
 > **Decision owner:** Native GUI maintainer.  
 > **Status:** Planned Epic B-1166 (`WASM-001`–`WASM-005`); design baseline established.  
-> **Companions:** [Active Backlog](../backlog.md), [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).
+> **Companions:** Active Backlog, [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).
 
 ---
 

@@ -7,7 +7,7 @@
 > Raw Benchmark Datasets: [comparison.json](comparison.json) & [comparison-webview.json](comparison-webview.json) (B-357)  
 > Core Engine Benchmarks: [Benchmark Results](benchmark-results.md) (B-326, DEFENSE-001)  
 > Performance Audit Reference: [v1.0 Performance Benchmarks](v1-performance-benchmarks.md) (B-616)  
-> Architectural Whitepaper: [The Webview Tax Audit](../audits/the-webview-tax.md)  
+> Architectural Whitepaper: The Webview Tax Audit  
 > Target Budgets: [PRD §8.3 Scalability & Performance](../prds/prd-core.md#83-scalability--performance)
 
 > **Newer measurements (2026-11-30, ARM64 and x64):** the tables and verdicts in this audit are
@@ -326,7 +326,7 @@ Visualizing steady-state idle memory consumption 3.0 seconds post-display:
 ```
 
 ### 5.4 The Webview Tax Audit: Structural Inefficiencies
-The empirical findings substantiate the critique articulated in [The Webview Tax Audit](../audits/the-webview-tax.md):
+The empirical findings substantiate the critique articulated in The Webview Tax Audit:
 
 1. **The Packaging Tax**:
    - Distributing a basic desktop utility using Electron forces the end user to download over **100 MB compressed** and extract **366.16 MiB** of runtime dependencies onto their local disk.

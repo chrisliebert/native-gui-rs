@@ -5,7 +5,7 @@ Native GUI repository knowledge, coordinate through the shared backlog,
 route/run verification lanes, and generate authoring snippets over
 newline-delimited JSON-RPC 2.0 on stdio — the MCP stdio transport — without
 shelling out to ad-hoc commands. Knowledge tools are read-only; the backlog
-coordination tools write to `docs/backlog.md` under an advisory lock with
+coordination tools write to the internal backlog under an advisory lock with
 verify-after-write semantics; the verification tools are exec-class with a
 fixed command allowlist; the authoring tools (MCP-004) are pure generators
 and validators that return text for the caller to apply.
@@ -13,7 +13,7 @@ and validators that return text for the caller to apply.
 Backlog items: **B-281 (MCP-001)** protocol core, **B-282 (MCP-002)**
 serialized backlog coordination, **B-283 (MCP-003)** verification routing
 and execution, and **B-284 (MCP-004)** authoring and scaffolding, from
-`docs/spikes/mcp-development-acceleration.md`. The protocol core was proven
+the internal `mcp-development-acceleration` doc. The protocol core was proven
 by the `apps/native-gui-examples/examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
 production home.
 
@@ -217,7 +217,7 @@ and `examples/mock_*` add the coverage checker and, for `mock_*`, their own
 runnable lane. Shared example cores and facade/app integration tests also
 add `check_tests_win32`. Retired repository-root `src/`, `examples/` and
 `tests/` paths do not dispatch crate/app lanes or act as fallback resources.
-`docs/backlog.md` adds
+the internal backlog adds
 `backlog_check`; `docs/screenshots/` adds `gallery_verify`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
 stdio smoke test); the skill trees
 (`.agents/skills/`, `.github/skills/`) add the `script_test:check_skill_parity`
@@ -249,7 +249,7 @@ messages only; diagnostics go to stderr.
 
 ## Backlog coordination: markdown stays the source of truth (MCP-002)
 
-Decision: `docs/backlog.md` remains the single shared medium instead of a JSON
+Decision: the internal backlog remains the single shared medium instead of a JSON
 index with generated markdown. Humans and concurrent agents already review and
 diff the file in PRs; the tools add serialization and schema checks around it.
 The kill criterion (fall back to JSON index plus generated markdown) applies
@@ -288,7 +288,7 @@ malformed row appears.
 ## Security and consent model (MCP-005, B-285)
 
 Three tool classes, each with enforced defaults (design source:
-`docs/spikes/mcp-development-acceleration.md` section 5):
+the internal `mcp-development-acceleration` doc section 5):
 
 1. **Read tools** - `widget_catalog`, `example_parity`, `backlog_query`,
    `verification_plan`, `e2e_scenarios`: no side effects, always enabled, every
@@ -297,7 +297,7 @@ Three tool classes, each with enforced defaults (design source:
    `new_example_pair`) belong to the same class: pure generators and
    read-only validators that return text and never write files.
 2. **Mutate tools** - `backlog_claim`, `backlog_update`, `backlog_append`:
-   confined to `docs/backlog.md`, serialized under an advisory lock (re-read
+   confined to the internal backlog, serialized under an advisory lock (re-read
    under the lock, verify-after-write, never delete), and every write returns
    the row's diff. `backlog_validate` is the read-only view of the same rules.
 3. **Exec tools** - `run_lane`, `gallery_verify`, `example_run`,

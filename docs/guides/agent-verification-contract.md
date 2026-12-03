@@ -8,7 +8,7 @@ It exists because rounds r6b–r9 of the book screenshot review kept finding the
 - code fixes reported as visual fixes;
 - a CSS change that shrank the whole printed book.
 
-The [r9 intake in `docs/backlog.md`](../backlog.md) holds the evidence. Following this contract makes each of those failures visible before a row is closed. It does not guarantee that no regressions happen.
+The r9 intake in the internal backlog holds the evidence. Following this contract makes each of those failures visible before a row is closed. It does not guarantee that no regressions happen.
 
 ## 1. Inventory before you edit
 

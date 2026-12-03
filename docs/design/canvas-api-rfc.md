@@ -1,7 +1,7 @@
 # Canvas API RFC (frozen decisions for DRAW-002 / B-120)
 
 Status: **frozen 2026-09-12** (backlog-dev, B-120). Derived from
-`docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md`
+the internal `architecture-drawing-api-wxwidgets-migration-spike` doc
 ("Recommended Public Model"). Implementation rows B-121–B-131 consume these
 decisions; changing one requires a new backlog record and a superseding note
 here.

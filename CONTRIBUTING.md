@@ -161,7 +161,7 @@ stored evidence.
 ## Development workflow
 
 1. Open or reference an issue describing scope and expected behavior.
-2. If introducing a widget or cross-platform API, update the [widget expansion roadmap](docs/roadmaps/widget-expansion-roadmap.md) first.
+2. If introducing a widget or cross-platform API, agree the shared API surface in an issue first.
 3. Implement behavior in at least Mock plus one native backend, then complete parity.
 4. Add or update examples under apps/native-gui-examples/examples/.
 5. Add tests under tests/ and run cargo test.
@@ -180,7 +180,7 @@ a widget does not break that assumption; bypassing the model does.
 - **Adding a widget is a model change, not a per-backend patch.** Add the variant and
   its metadata first (`WidgetSpec`, the `WidgetProperty` applicability rows, and the
   `ALL_KINDS` entry), then implement Mock and the native lanes — see
-  `docs/roadmaps/widget-expansion-roadmap.md` and the `add-widget` skill. The property table
+  the `add-widget` skill. The property table
   tests and the `functional_all_widget_kinds_create_attach_show` Mock sweep walk
   `ALL_KINDS`, so a kind added there is immediately covered instead of silently stale.
   New APIs also need the `gui_widget_*`/`mock_widget_*` example pair that

@@ -7,7 +7,7 @@ review step in `docs/quality/release-checklist.md` (IRB-001 / B-427). It enforce
   * seven data cells per ledger row, unique `CL-nnn` ids;
   * the evidence-level and status vocabularies documented in the ledger;
   * every backticked path in a row exists on disk (files and directories);
-  * every `B-nnn` reference resolves to a row in `docs/backlog.md`;
+  * every `B-nnn` reference resolves to a row in the planning repo's `backlog.md` (skipped when it is not checked out);
   * policy: a `supported` row uses a runtime-backed evidence level and lists
     no open items.
 
@@ -24,9 +24,11 @@ import re
 import sys
 from pathlib import Path
 
+from planning_dir import backlog_path
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LEDGER_PATH = REPO_ROOT / "docs" / "quality" / "claim-evidence-ledger.md"
-BACKLOG_PATH = REPO_ROOT / "docs" / "backlog.md"
+BACKLOG_PATH = backlog_path()
 
 EVIDENCE_LEVELS = {
     "mock-test",
@@ -107,7 +109,7 @@ def parse_rows(text: str) -> list[list[str]]:
     return rows
 
 
-def validate(text: str, root: Path, known_ids: set[str]) -> list[str]:
+def validate(text: str, root: Path, known_ids: set[str] | None) -> list[str]:
     issues: list[str] = []
     rows = parse_rows(text)
     if not rows:
@@ -170,7 +172,7 @@ def validate(text: str, root: Path, known_ids: set[str]) -> list[str]:
                     issues.append(f"{claim_id}: {column} path does not exist: {token}")
 
         for backlog_id in BACKLOG_ID_RE.findall(" | ".join(cells)):
-            if backlog_id not in known_ids:
+            if known_ids is not None and backlog_id not in known_ids:
                 issues.append(
                     f"{claim_id}: references {backlog_id}, which is not a backlog row"
                 )
@@ -235,7 +237,7 @@ def self_test() -> int:
         ),
     ]
 
-    known_ids = backlog_ids(BACKLOG_PATH)
+    known_ids = {"B-150"}
     failures = 0
     for name, fixture, expected in cases:
         issues = validate(fixture, REPO_ROOT, known_ids)
@@ -270,7 +272,9 @@ def main() -> int:
         return 1
 
     text = args.file.read_text(encoding="utf-8")
-    issues = validate(text, REPO_ROOT, backlog_ids(BACKLOG_PATH))
+    issues = validate(
+        text, REPO_ROOT, backlog_ids(BACKLOG_PATH) if BACKLOG_PATH.is_file() else None
+    )
     if issues:
         for issue in issues:
             print(f"ERROR: {args.file.name}: {issue}", file=sys.stderr)

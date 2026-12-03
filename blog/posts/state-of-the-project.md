@@ -30,7 +30,7 @@ Every claim in this report is anchored in checked-in code, automated tests, and 
 | **Events** | 62 `UiEvent` variants | Normalized event stream with typed payloads in `crates/native-gui-core/src/events.rs` |
 | **Examples** | 153 runnable `.rs` files | In `apps/native-gui-examples/examples/` (widgets, patterns, and full apps) |
 | **Documentation** | Guides & API contracts | `docs/reference/` architecture invariants, widget reference, and recipes |
-| **Backlog** | 1,400+ tracked items | 1,393+ completed in archive, actively triaged in `docs/backlog.md` |
+| **Backlog** | 1,400+ tracked items | 1,393+ completed in archive, actively triaged in the internal backlog |
 | **CI Matrix** | 6-lane core matrix | Windows (Win32), Linux (GTK4), macOS (Cocoa) × Mock/Native + Web & TUI |
 
 These figures reflect a desktop foundation where architectural growth is strictly anchored in verification.

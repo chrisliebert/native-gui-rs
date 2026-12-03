@@ -122,7 +122,7 @@ scratch runs; CI never passes it.
    - *Intended visual change* -> follow the update review flow above.
    - *Unintended regression* -> fix the backend/example in its owning lane,
      re-capture through the normal capture scripts, then follow the update
-     review flow with the corrected pixels. File a `docs/backlog.md` row if
+     review flow with the corrected pixels. File a the internal backlog row if
      the fix is deferred.
    - *Capture-harness noise* (window manager difference, theme drift) ->
      treat as a capture-lane defect first: pin or report the environment
@@ -237,4 +237,4 @@ CI always uses the policy table above.
 - `docs/screenshot-gallery.md` - the single generated visual gallery.
 - `docs/quality/release-checklist.md` - release gating; run this checker before
   tagging so a stale lane cannot ship as "current".
-- `docs/backlog.md` - B-329, B-429, B-441, B-447 for the open capture work.
+- the internal backlog - B-329, B-429, B-441, B-447 for the open capture work.

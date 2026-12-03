@@ -43,9 +43,11 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from planning_dir import planning_dir
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
-BACKLOG = Path("docs/backlog.md")
-ARCHIVE = Path("docs/backlog-archive.md")
+BACKLOG = Path("backlog.md")
+ARCHIVE = Path("backlog-archive.md")
 HEADER_RE = re.compile(r"^\|\s*ID\s*\|\s*Priority\s*\|")
 SEPARATOR_RE = re.compile(r"^\|[\s:-]+\|")
 ROW_RE = re.compile(r"^\|\s*(B-\d{3,})\s*\|")
@@ -204,7 +206,7 @@ def run_self_test() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--repo", type=Path, default=None, help="repository root")
+    parser.add_argument("--repo", type=Path, default=None, help="planning docs directory (default: planning_dir.py)")
     parser.add_argument("--keep-recent", type=int, default=DEFAULT_KEEP_RECENT,
                         help=f"completed rows to leave active (default {DEFAULT_KEEP_RECENT})")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
@@ -213,7 +215,7 @@ def main() -> int:
 
     if args.self_test:
         return run_self_test()
-    return run((args.repo or REPO_ROOT).resolve(), args.keep_recent, args.dry_run)
+    return run((args.repo or planning_dir()).resolve(), args.keep_recent, args.dry_run)
 
 
 if __name__ == "__main__":

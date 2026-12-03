@@ -93,11 +93,11 @@ Cross-framework comparator numbers (bare windows, release builds, one protocol) 
 |---|---|---|---|
 | `docs/prds/prd-core.md` §8.3 | widget graph mutation < 100 µs on 10,000 nodes (Mock) | `set_text` 77–103 ns, `set_background_color` 26–41 ns | **PASS** (~1,000× margin) |
 | `docs/prds/prd-core.md` §8.3 | `poll_event` dispatch < 1 ms | 60–93 ns single poll, ~64 ns/event batched | **PASS** (~10,000× margin) |
-| `docs/audits/the-webview-tax.md` | < 2 MB binary | 0.66 MiB single-window release example | **PASS** |
-| `docs/audits/the-webview-tax.md` | < 5 MB RAM | 2.44 MiB private commit; 16.31 MiB working set | **REVISED** — claim now states the metric; see below |
+| the internal `the-webview-tax` doc | < 2 MB binary | 0.66 MiB single-window release example | **PASS** |
+| the internal `the-webview-tax` doc | < 5 MB RAM | 2.44 MiB private commit; 16.31 MiB working set | **REVISED** — claim now states the metric; see below |
 
 The `< 5 MB RAM` marketing claim was replaced with measured, metric-labelled
-values (private commit vs working set) in `docs/audits/the-webview-tax.md` and
+values (private commit vs working set) in the internal `the-webview-tax` doc and
 commercial research documentation, because working-set RSS — the metric
 used for the Electron/Tauri comparisons — is ~16 MiB, not < 5 MB.
 

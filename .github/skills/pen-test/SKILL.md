@@ -152,5 +152,5 @@ When filing findings from a penetration testing session:
   - `P1`: Denial of service via image/decompression bomb, unhandled IPC panic, memory leak on repeated interaction.
   - `P2`: Minor information disclosure, lack of sanitization on non-critical clipboard formats.
 - **Reproduction**: Exact command, input payload, or script to reproduce the defect.
-- **Remediation**: File a structured row in `docs/backlog.md` with targeted fixes in the affected backend or core crate.
+- **Remediation**: File a structured row in `$NATIVE_GUI_PLANNING_DIR/backlog.md` with targeted fixes in the affected backend or core crate.
 

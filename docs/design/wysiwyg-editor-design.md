@@ -1,8 +1,8 @@
 # WYSIWYG Editor Detailed Design
 
-Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in `docs/roadmaps/widget-expansion-roadmap.md` with Mock + GTK + Win32 parity before example code consumes them.
+Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in the internal `widget-expansion-roadmap` doc with Mock + GTK + Win32 parity before example code consumes them.
 
-> **Long-range planning:** this file remains the v1 design baseline. The 2026-2031 improvement strategy (feature ingestion, UI/UX quality program, code export, templates, capacity) lives in [WYSIWYG Builder Five-Year Plan](../roadmaps/wysiwyg-builder-five-year-plan.md).
+> **Long-range planning:** this file remains the v1 design baseline. The 2026-2031 improvement strategy (feature ingestion, UI/UX quality program, code export, templates, capacity) lives in WYSIWYG Builder Five-Year Plan.
 
 ## Design revisions
 
@@ -36,7 +36,7 @@ Non-goals for v1:
 1. Platform work lives in the library. Drawing surfaces and pointer/keyboard input are library capabilities with Mock + GTK + Win32 parity, never example-local workarounds.
 2. The editor example may only use the shared `Ui`/`Backend` API and the backend-agnostic core in `apps/native-gui-examples/examples/common/`.
 3. The design model is the single source of truth; the scene, the preview, and the JSON file are projections of it.
-4. Doc-first: each library addition is specified in `docs/roadmaps/widget-expansion-roadmap.md` before implementation, with paired `gui_`/`mock_` examples.
+4. Doc-first: each library addition is specified in the internal `widget-expansion-roadmap` doc before implementation, with paired `gui_`/`mock_` examples.
 5. Headless-first: every editing operation is a pure function of `(DesignDocument, Command) -> DesignDocument` and must be unit-testable without a display.
 
 ## 3. User experience

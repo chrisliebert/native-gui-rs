@@ -226,7 +226,7 @@ jobs:
         run: cargo check --examples
 
       # Backlog B-262 / DX-008: the starter template must keep meeting the
-      # acceptance metrics from docs/spikes/app-authoring-dx-research.md —
+      # acceptance metrics from the app-authoring DX research spike (the-native-contract repo) —
       # platform-free entry point, tutorial sample budget, and a headless Mock
       # run of the rendered template.
       - name: Check DX acceptance metrics (DX-008)
@@ -697,7 +697,17 @@ jobs:
       - name: Validate the shared backlog through the MCP tool
         run: |
           python3 - <<'PY'
-          import json, subprocess, sys
+          import json, os, subprocess, sys
+          from pathlib import Path
+
+          # The backlog lives in the private the-native-contract repository.
+          # Skip when it is not checked out next to this repository.
+          planning = os.environ.get("NATIVE_GUI_PLANNING_DIR") or str(
+              Path.cwd().parent / "the-native-contract" / "native-gui-docs"
+          )
+          if not (Path(planning) / "backlog.md").is_file():
+              print("skipped: planning docs not available")
+              sys.exit(0)
 
           result = subprocess.run(
               ["cargo", "run", "--quiet", "-p", "native-gui-mcp", "--", "--tool", "backlog_validate"],

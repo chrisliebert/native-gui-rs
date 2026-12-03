@@ -31,7 +31,7 @@
 </tr>
 </table>
 
-<sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite, for bare-window startup and the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead. Benchmark figures measured on: Windows 11 Pro x64 — Intel Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · NVIDIA GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · build 26300.10075 · Rust 1.97.1 · run 2026-11-30; Windows 11 Home ARM64 — Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · Micron NVMe · build 26300.9974 · Rust 1.97.1 · run 2026-11-30. Release builds, 31 launches per framework after 3 warm-ups. The same bare-window protocol was also run on macOS 27 (MacBook Air M4) on 2026-11-30; see <a href="BENCHMARKS.md">BENCHMARKS.md</a> and <a href="docs/benchmarks/comparison-macos.md">comparison-macos.md</a>. Those cells are not comparable with the Windows figures.</sub>
+<sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite, for bare-window startup and the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead. Hardware, builds and run dates are listed there too. The same bare-window protocol was also run on macOS 27 (MacBook Air M4) on 2026-11-30; see <a href="BENCHMARKS.md">BENCHMARKS.md</a> and <a href="docs/benchmarks/comparison-macos.md">comparison-macos.md</a>. Those cells are not comparable with the Windows figures.</sub>
 
 ## Same code, three native systems
 
@@ -60,7 +60,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 - ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, for real OS look-and-feel and a small memory footprint. A bare window uses an 11.8 MiB working set and shows up 12.5 ms after launch on x64 (**14.1 ms** and 16.2 MiB on ARM64), against 24.5 MiB (330.4 MiB with its WebView2 processes) and 18.2 ms for a bare Tauri 2 window on x64, whose page loads at 204.7 ms (253.5 ms on ARM64) ([x64 comparison](docs/benchmarks/comparison.md), [ARM64 comparison](docs/benchmarks/comparison-arm64.md)). On macOS the same protocol shows a usable window in 137.9 ms with a 16.11 MiB footprint, at the measured Cocoa / AppKit launch floor (a minimal Swift `NSWindow` `Floor.app` is 128.4 ms on the same helper) ([macOS comparison](docs/benchmarks/comparison-macos.md)). On Linux (GTK4 on X11, same x64 machine, CPU locked at its top turbo clocks) it shows in 102.4 ms, near the measured GTK4 launch floor (a plain C GTK4 window is 93.0 ms on the same helper), against a blank Tauri window at 68.1 ms whose page loads at 857.7 ms; with the opt-in software renderer it shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)). In a 5,000-row grid on x64 an F2 edit shows on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
 - 🎨 **Genuine OS controls:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
-- 🔍 **Sharp on high-DPI screens:** Windows, layout, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
+- 🔍 **Sharp on high-DPI screens:** Window layouts, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs.
 - 🚀 **Compact binary & lean footprint:** The bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64), and about **0.9 MB** with the size-optimized `release-small` profile (Linux GTK4, tools/size-probe 2026-10-03 baseline). That is small enough for lightweight system utilities and background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
@@ -171,6 +171,8 @@ cargo add native-gui@1.0
 > **Not on crates.io yet.** The 1.0 release has not been published. Until it is, add the git dependency instead: `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
 
 `Cargo.lock` records the resolved version (or, for the git dependency, the commit) for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
+
+Both spellings work for backend features (`gtk` / `gtk-backend`, `win32` / `windows-backend`, `cocoa` / `cocoa-backend`); the examples use the `-backend` form.
 
 Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or `bindings`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
 
@@ -577,7 +579,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 | **GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa, WebGL on Web) | ✅ | ✅ | WGPU textures (unstable) or OpenGL under the UI [S6][S7] | ✅ (web) | `canvas` element for custom painting [G3]; raw GPU surface not verified |
 | **Binary footprint (measured)** | **1.19 MiB** | 10.30 MiB | 4.02 MiB | 11.35 MiB | 7.88 MiB + WebView2 | 10.16 MiB |
 
-<sub>Binary footprint: the bare-window release exe on x64 (CyberRTX), from <a href="docs/benchmarks/comparison.json">comparison.json</a>; system runtimes (WebView2) not included. x64 (CyberRTX): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.10075 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 2a181d8e · run 2026-11-30, 12:06–12:10 AM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin, every app launched at Normal priority, as from Explorer. GPUI and Slint cells come from their docs (links below); "not verified" means we could not confirm it there.</sub>
+<sub>Binary footprint: the bare-window release exe on x64, from <a href="docs/benchmarks/comparison.json">comparison.json</a>; system runtimes (WebView2) not included. Machine, build and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>. GPUI and Slint cells come from their docs (links below); "not verified" means we could not confirm it there.</sub>
 
 Sources for the GPUI and Slint cells:
 
@@ -606,7 +608,7 @@ Embedding a GUI into a systems tool, CLI utility, or background daemon should no
 - **Low runtime overhead:** Measured at **11.8 MiB working set** and **12.5 ms** median from launch to first window on x64 (**16.2 MiB** and **14.1 ms** on ARM64; [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md)), and **16.1 MiB** with a 5,000-row grid on screen on x64 ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
-<sub>Measured on CyberRTX (x64): Core i9-12900KS (16 cores / 24 threads) · 32 GB DDR5-4800 · GeForce RTX 3090 Ti · Samsung SSD 980 PRO 2TB (NVMe) · Windows 11 Pro 26H2, build 26300.10075 · Ultimate Performance power plan · 2560×1440 at 100% scale · Rust 1.97.1 · built from commit 2a181d8e · run 2026-11-30, 12:06–12:10 AM PT · release builds, 31 launches per framework after 3 warm-ups, round-robin, every app launched at Normal priority, as from Explorer (grid run: 12:10–12:38 AM PT, same machine and build). ARM64 (YogaCL): Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · Micron NVMe · Windows 11 Home ARM64 26H2, build 26300.9974 · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30, 12:55–12:59 AM PT, every app launched at Normal priority, as from Explorer (grid run: 12:59–1:28 AM PT).</sub>
+<sub>Release builds on Windows 11 (x64 and ARM64), medians of 31 launches after 3 warm-ups, run 2026-11-30. Machines, builds and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>.</sub>
 
 See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
 
@@ -839,9 +841,7 @@ cargo test --features cocoa-backend --lib
 
 ## Contributing
 
-`native-gui` is built in the open, and contributions are welcome. Good first steps:
-
-Start here:
+`native-gui` is built in the open, and contributions are welcome. Start here:
 - `CONTRIBUTING.md` for workflow and validation checks.
 - `docs/reference/widget-reference.md` for the shared widget API.
 - `docs/guides/custom-widget-authoring-recipe.md` for composing custom controls from existing primitives.
@@ -872,7 +872,7 @@ Need help evaluating Native GUI, preparing a release, investigating an integrati
 - **Release:** scoped validation, migration review, and maintenance assessment.
 - **Sponsored Engineering:** separately quoted work with milestones and acceptance evidence.
 
-[Discuss your project on GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues) to discuss your application, target platforms, and timeline. Pricing is quote-based; availability, coverage, and any response commitments require agreement. No blanket parity, certification, guaranteed fixes, or 24/7 coverage is implied.
+[Open a GitHub issue](https://github.com/chrisliebert/native-gui-rs/issues) describing your application, target platforms, and timeline. Pricing is quote-based; availability, coverage, and any response commitments require agreement. No blanket parity, certification, guaranteed fixes, or 24/7 coverage is implied.
 
 **You pay for assistance, not permission:** the MIT core remains available for commercial use whether or not you buy Assurance.
 
@@ -892,7 +892,7 @@ MIT © `native-gui` contributors.
 
 - [Chris Liebert](https://github.com/chrisliebert)
 
-Other contributions are welcome! Contributions of all kinds—bug fixes, new widgets, tests, and documentation—are warmly welcomed. Please see [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+Contributions of all kinds—bug fixes, new widgets, tests, and documentation—are welcome. Please see [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
 ---
 

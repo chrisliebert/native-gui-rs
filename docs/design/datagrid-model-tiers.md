@@ -30,12 +30,12 @@ In scope:
 Out of scope (explicit non-goals):
 
 - No laziness for row-list widgets. Only `DataGridModel` is virtual today
-  (`docs/roadmaps/widget-expansion-roadmap.md`, the "Virtualization" gap
+  (the internal `widget-expansion-roadmap` doc, the "Virtualization" gap
   bullet: "only `DataGridModel` is virtual"); `DataList`/`ListView`/
   `TreeView` keep eager rows.
 - No `TreeGrid`, hierarchy, sorting, or filtering model — the CAP-013
   composition contract owns those and its revisit gate is unchanged
-  (`docs/roadmaps/widget-expansion-roadmap.md`, "Tree-grid data widget
+  (the internal `widget-expansion-roadmap` doc, "Tree-grid data widget
   (CAP-013)" and its normative "Composition contract" gate).
 - No change to the per-cell formatting/editing hooks beyond what laziness
   forces.
@@ -61,7 +61,7 @@ after every line number this table originally carried had drifted.
 | GTK | `crates/native-gui-gtk/src/lib.rs` — `NativeDataGrid`; the `WidgetKind::DataGrid` arm's `DrawingArea::set_draw_func` closure; `data_grid_content_extent`; `Backend::set_data_grid_rows`/`set_data_grid_model` | `NativeDataGrid` is a custom-painted `gtk::DrawingArea`; the draw func is clip-culled (only visible cells call `value_at`), and both setters clone rows into a `SimpleDataGridModel` for the legacy path. |
 | Win32 | `crates/native-gui-win32/src/lib.rs` — `DataGridState` (`GWLP_USERDATA`); `data_grid_window_proc`'s `WM_PAINT` cell pass; `partition_point`; `GridMetrics` and `data_grid_prefix_tops` | `DataGridState` holds the model in `GWLP_USERDATA`; the `WM_PAINT` loop culls with `partition_point` over `GridMetrics` prefix sums, so only visible cells call `value_at`; `GridMetrics` rebuilds `row_heights`/`row_tops`/`col_tops` as full `Vec<i32>`. |
 | Cocoa | `crates/native-gui-cocoa/src/lib.rs` — `NativeGuiTableBridge`, `table_number_of_rows`, `table_object_value` | `NSTableView` is driven by the `NativeGuiTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
-| Thread contract | `crates/native-gui-core/src/async_ui.rs` — `UiProxy`, `TaskCommand`; `docs/roadmaps/product-improvements-roadmap.md` — "M15 — Shipped" | `Ui<B>` is `!Send`/`!Sync`; workers are `Send` and post `TaskCommand`s through the `Send + Sync` `UiProxy`, applied only when the UI thread drains the queue. |
+| Thread contract | `crates/native-gui-core/src/async_ui.rs` — `UiProxy`, `TaskCommand`; the internal `product-improvements-roadmap` doc — "M15 — Shipped" | `Ui<B>` is `!Send`/`!Sync`; workers are `Send` and post `TaskCommand`s through the `Send + Sync` `UiProxy`, applied only when the UI thread drains the queue. |
 
 Conclusions that constrain everything below:
 
@@ -508,7 +508,7 @@ apply-through-handle drain path.
 - `crates/native-gui-cocoa/src/lib.rs` — `NativeGuiTableBridge` data source.
 - `docs/prds/competitive-task-benchmarks/contract-v1.md` §7 — W2-L rules and
   the source audit this record extends.
-- `docs/roadmaps/widget-expansion-roadmap.md` — DataGrid/TreeGrid boundaries.
-- `docs/backlog.md` B-866 (parent), B-870 (shared rows), B-871 (Mock
+- the internal `widget-expansion-roadmap` doc — DataGrid/TreeGrid boundaries.
+- the internal backlog B-866 (parent), B-870 (shared rows), B-871 (Mock
   retention), B-872 (Win32 metric cache), B-873 (GTK extent guards),
   B-874 (Cocoa formatting/editing).

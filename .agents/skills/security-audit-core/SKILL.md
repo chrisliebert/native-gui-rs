@@ -1,6 +1,6 @@
 ---
 name: security-audit-core
-description: 'Perform a focused security, hygiene, and integrity audit of the Native GUI core library and backends: enforce SAFETY comments on all unsafe blocks/impls, run the full hygiene matrix (check_all.py), verify claims/evidence, corruption/shrink guards, FFI boundaries, and absence of secrets/network in core; produce remediation rows in docs/backlog.md.'
+description: 'Perform a focused security, hygiene, and integrity audit of the Native GUI core library and backends: enforce SAFETY comments on all unsafe blocks/impls, run the full hygiene matrix (check_all.py), verify claims/evidence, corruption/shrink guards, FFI boundaries, and absence of secrets/network in core; produce remediation rows in $NATIVE_GUI_PLANNING_DIR/backlog.md.'
 argument-hint: '[scope, e.g. "full core + backends", "win32 unsafe sweep", "post-FFI change"]'
 ---
 
@@ -62,8 +62,8 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
    - Rebuild with the exact CI feature sets that the hygiene job uses.
 
 7. **File remediation rows**
-   - Every gap becomes a new row in `docs/backlog.md` (P0 for red CI/hygiene, P1 for missing evidence or SAFETY, P2 for documentation drift).
-   - Use the same shape as earlier security-audit rows (search `docs/backlog.md` and `docs/backlog-archive.md` for "security audit").
+   - Every gap becomes a new row in `$NATIVE_GUI_PLANNING_DIR/backlog.md` (P0 for red CI/hygiene, P1 for missing evidence or SAFETY, P2 for documentation drift).
+   - Use the same shape as earlier security-audit rows (search `$NATIVE_GUI_PLANNING_DIR/backlog.md` and `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` for "security audit").
 
 8. **Close the audit**
    - Re-run `python scripts/check_all.py` and the three SAFETY invocations.

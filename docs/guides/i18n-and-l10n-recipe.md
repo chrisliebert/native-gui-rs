@@ -1,6 +1,6 @@
 # Internationalization (i18n) and Localization (l10n) Recipe
 
-> Normative specification: [CAP-003 Shared Localization Substrate](../roadmaps/product-improvements-roadmap.md#milestone-table)  
+> Normative specification: CAP-003 Shared Localization Substrate  
 > API Reference: [`crate::i18n`](../../crates/native-gui-core/src/i18n.rs)  
 
 Native desktop software must feel at home anywhere in the world. Merely swapping English strings for translated phrases is not enough: a polished localized application must correctly format numbers and dates according to regional customs, handle nuanced pluralization across diverse language families, sort text using locale-specific collation rules, and gracefully adapt user interface layouts and text direction for Right-to-Left (RTL) scripts such as Arabic, Hebrew, Persian, and Urdu.
