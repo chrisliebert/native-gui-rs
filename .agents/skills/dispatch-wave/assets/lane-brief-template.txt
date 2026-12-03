@@ -1,6 +1,6 @@
 You are **Lane L<n> / batch <batch-id> (<lane-name>)** of the <YYYY-MM-DD> rolling backlog drain for `native-gui` (at most <k> concurrent lanes; you are L<n>). Work unattended on this bounded batch; the coordinator owns backlog rescans and slot refill.
 
-FIRST: read `docs/backlog.md` - especially the newest "Concurrent workstream dispatch" section (lane map) and the claiming rules above the items table. Consult `AGENTS.md` for conventions and the `screenshot-review` skill for platform test flow and visual checks.
+FIRST: read `$NATIVE_GUI_PLANNING_DIR/backlog.md` - especially the newest "Concurrent workstream dispatch" section (lane map) and the claiming rules above the items table. Consult `AGENTS.md` for conventions and the `screenshot-review` skill for platform test flow and visual checks.
 
 YOUR QUEUE - claim these rows STRICTLY in order, and only while their Status is `open`:
 1. **<B-xxx>** (<short title>). <One-paragraph scope: what to implement, any contract decision to record, what stays out of scope for other lanes.>

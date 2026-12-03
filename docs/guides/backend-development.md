@@ -36,7 +36,7 @@ Inspect each method's default semantics before extending a backend; an
 additive API does not automatically imply native support.
 
 To add a widget kind or an accessor, start with
-`docs/roadmaps/widget-expansion-roadmap.md` (doc-first), then implement **Mock + at
+the internal `widget-expansion-roadmap` doc (doc-first), then implement **Mock + at
 least one native backend** with a `gui_*` example and Mock tests. The
 `add-widget` skill lists the exact steps.
 
@@ -261,11 +261,11 @@ lint workaround is no longer part of the current dependency setup.
   (`CONTRIBUTING.md`).
 - **No platform workarounds in examples.** If an example needs behavior the
   shared API lacks, build it into the library (with parity), then consume it.
-- **Doc-first for new surface.** Update `docs/roadmaps/widget-expansion-roadmap.md` /
+- **Doc-first for new surface.** Update the internal `widget-expansion-roadmap` doc /
   the relevant design doc before code, and keep the README matrix accurate about
   support levels.
 - **Backlog-driven coordination.** Claim exactly one item in
-  `docs/backlog.md`, plan it in the row, verify, and record evidence before
+  the internal backlog, plan it in the row, verify, and record evidence before
   claiming the next.
 
 ## 10. Backend trait expansion governance

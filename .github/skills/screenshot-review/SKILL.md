@@ -11,7 +11,7 @@ Combines Native GUI's platform verification matrix (`L0`–`L4` across Mock, GTK
 All status, visual-evidence, and closing claims follow [`docs/guides/agent-verification-contract.md`](../../../docs/guides/agent-verification-contract.md). Never treat `--verify` exit `0`, `visual_regression.py` pass counts, or an unpainted placeholder box as visual proof — open changed frames at actual size across peer lanes.
 
 > [!IMPORTANT]
-> **Do not ask the user questions during matrix detection or visual sweeps.** Auto-detect the host platform and installed tooling, run all runnable verification cells and capture checks locally, flag non-host cells as `ci-only` / `compile-only` / `not run (<reason>)`, and file concrete findings in `docs/backlog.md`.
+> **Do not ask the user questions during matrix detection or visual sweeps.** Auto-detect the host platform and installed tooling, run all runnable verification cells and capture checks locally, flag non-host cells as `ci-only` / `compile-only` / `not run (<reason>)`, and file concrete findings in `$NATIVE_GUI_PLANNING_DIR/backlog.md`.
 
 ---
 
@@ -246,8 +246,8 @@ Compare fresh scratch frame vs. committed asset (`HEAD`):
 
 ## Part D — Filing Backlog Findings, Gallery Sync & Unified Report
 
-1. **Backlog hygiene (`docs/backlog.md`):**
-   - Check `docs/backlog.md` **and** `docs/backlog-archive.md` to avoid duplicates (never claim or reopen archived IDs; claim only `open` rows in `docs/backlog.md` using the next free `B-xxx` ID).
+1. **Backlog hygiene (`$NATIVE_GUI_PLANNING_DIR/backlog.md`):**
+   - Check `$NATIVE_GUI_PLANNING_DIR/backlog.md` **and** `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` to avoid duplicates (never claim or reopen archived IDs; claim only `open` rows in `$NATIVE_GUI_PLANNING_DIR/backlog.md` using the next free `B-xxx` ID).
    - Group related defects by root cause (`B-209`/`B-210…B-218`/`B-230`/`B-252` Win32; `B-227`/`B-254` GTK4; `B-446…B-448` Cocoa; `B-1213` Web; `B-1192` TUI; `B-1448` dialog wrap/clipping; `B-1319` single-option examples).
    - Mark host-unverifiable findings as `lane-pending (<closing OS/CI lane>)`, never as confirmed runtime passes.
    - Before closing a `done` visual row, confirm the committed capture post-dates the fix commit and was inspected at actual size (`docs/guides/agent-verification-contract.md` §4 & §8).

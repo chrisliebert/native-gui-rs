@@ -445,7 +445,7 @@ Most developers choose frameworks on ecosystem, docs, and vibes, not benchmarks.
 - `docs/benchmarks/benchmark-results.md`, `docs/benchmarks/comparison.md`, `docs/benchmarks/comparison.json`, `docs/benchmarks/v1-performance-benchmarks.md`.
 - `scripts/benchmarks/run_comparison.ps1`, `scripts/benchmarks/check_bench_budgets.sh`, `scripts/measure_memory.sh`, `scripts/measure_binary_size.sh`.
 - `scripts/benchmarks/apps/native-gui-form/`, `native-gui-table/`, `native-gui-log/`.
-- `docs/backlog.md` B-769–B-785, B-551 (archived, gated).
+- the internal backlog B-769–B-785, B-551 (archived, gated).
 
 **Competitor primary artifacts (T1)**
 - Tauri benchmark harness and results: <https://github.com/tauri-apps/tauri/tree/dev/bench>, <https://github.com/tauri-apps/benchmark_results> (Tauri data 2026-10-15; Electron data 2023-09-24).

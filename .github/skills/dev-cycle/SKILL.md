@@ -62,11 +62,11 @@ When `Iterations = N > 1`, run `N` complete cycles **sequentially**, one Phase 0
 - **Advance only after a clean stop.** Begin iteration `k+1` only when iteration `k`'s wave loop terminated normally (dispatchable set empty, or only gated rows remain) and no lane is still running. If iteration `k` stopped for a human decision (stall, wave cap, unrestorable baseline), stop the whole run and report — do not silently continue.
 - **Stop early when there is nothing to do.** If an iteration finds an empty dispatchable set and files no new findings, report "no further work" and stop the run rather than spinning empty iterations.
 
-**Record.** Keep one `## Development cycle (YYYY-MM-DD)` section in `docs/backlog.md`, with a `### Iteration k of N` bullet block per iteration (stop reason, waves, rows closed/filed) — never a table.
+**Record.** Keep one `## Development cycle (YYYY-MM-DD)` section in `$NATIVE_GUI_PLANNING_DIR/backlog.md`, with a `### Iteration k of N` bullet block per iteration (stop reason, waves, rows closed/filed) — never a table.
 
 ## Cycle record
 
-The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, bug-hunt findings/fixes and their verification, the Phase 10 blocker audit (each blocker, its class, what was fixed and the residue with its closing lane), and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
+The cycle's durable state lives in `$NATIVE_GUI_PLANNING_DIR/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, bug-hunt findings/fixes and their verification, the Phase 10 blocker audit (each blocker, its class, what was fixed and the residue with its closing lane), and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
 
 ## Phase 0 — Preflight and baseline
 
@@ -107,7 +107,7 @@ Load `technical-review` and run its full seven-step workflow on the chosen scope
 - `native-gui-docs/defense/technical-review-<YYYY-MM-DD>.md` in the-native-contract, with the review-panel notice, indexed in `native-gui-docs/defense/README.md`.
 - New backlog rows (next free IDs, 8-cell format), each with target files, concrete actions, measurable success criteria, and `Source: technical-review <date>`.
 
-Before filing, query `docs/backlog.md` **and** `docs/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
+Before filing, query `$NATIVE_GUI_PLANNING_DIR/backlog.md` **and** `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
 
 ## Phase 2 — Screenshot collection & regression filtering (`screenshot-review`)
 
@@ -130,7 +130,7 @@ Rules:
 
 Load `screenshot-review` (Parts C–D) and run the 5-lane visual sweep over freshly captured and peer lanes. For every example captured on this host, inspect it at actual size alongside stored captures from peer platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, `docs/screenshots/macos/`, `docs/screenshots/web/`, `docs/screenshots/tui/`). Apply the discriminator from `screenshot-review`:
 - **True Platform Differences** (native HIG conventions, system font metrics, OS window decorations, native control affordances like macOS pill buttons or Win32 classic dropdowns) are verified and preserved for native fidelity.
-- **Layout Glitches / Parity Bugs** (container collapse, clipped text/descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets, placeholder cop-outs) are classified as bugs and filed as evidence-backed rows in `docs/backlog.md` with screenshot paths and root causes.
+- **Layout Glitches / Parity Bugs** (container collapse, clipped text/descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets, placeholder cop-outs) are classified as bugs and filed as evidence-backed rows in `$NATIVE_GUI_PLANNING_DIR/backlog.md` with screenshot paths and root causes.
 
 Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding). Dispatchable layout glitches on this host are routed directly into the Phase 4/5 wave loop so they are fixed and re-verified.
 
@@ -238,7 +238,7 @@ actually touched, not another architecture review or screenshot review.
 5. **Security audit & penetration testing.** Run both security skills scoped to
    the surfaces this cycle changed:
    - Load **`security-audit-core`**: verify `check_all.py`, all `check_safety_comments.py` backend lanes, `check_claims.py`, FFI/unsafe invariants, and absence of secrets or unintended network calls in core crates.
-   - Load **`pen-test`**: run adversarial checks (asset ingestion, IPC/message handling, clipboard/DnD, resource exhaustion, MCP tooling), run the named adversarial tests where present, audit changed backend code, and file findings as `docs/backlog.md` rows using the pentest format (category, severity, repro, remediation). Fix actionable P0/P1 findings in this pass with a regression test each; leave host-gated findings open with their closing host/CI lane. If skipped, record why.
+   - Load **`pen-test`**: run adversarial checks (asset ingestion, IPC/message handling, clipboard/DnD, resource exhaustion, MCP tooling), run the named adversarial tests where present, audit changed backend code, and file findings as `$NATIVE_GUI_PLANNING_DIR/backlog.md` rows using the pentest format (category, severity, repro, remediation). Fix actionable P0/P1 findings in this pass with a regression test each; leave host-gated findings open with their closing host/CI lane. If skipped, record why.
 6. Finish with the relevant verification gate for all paths changed by this
    phase, `git diff --check`, and a clean backlog check. Record the inspected
    scope, findings filed/fixed or gated, commands and results in the cycle
@@ -252,7 +252,7 @@ actually touched, not another architecture review or screenshot review.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
 5. **Release notes.** Add `CHANGELOG.md` `[Unreleased]` entries for meaningful work; review `README.md` messaging for accuracy.
 6. **Launch-readiness gate (`go-live` offline checks).** Load `go-live` and run its read-only readiness verification without executing external or git-mutating actions: `python scripts/go_live_status.py --offline --verbose`, `python scripts/check_package_allowlist.py`, `python scripts/check_doc_drift.py`, and confirm public-launch blockers are either fixed cleanly or recorded as open rows. (Interactive visibility flips and `cargo publish` always remain operator-confirmed inside `/go-live`.)
-7. **Backlog & skill hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `docs/backlog.md` if the done tail is being archived. Ensure `.agents/skills/` and `.github/skills/` parity (`python scripts/check_skill_parity.py`) and `python scripts/check_backlog.py` clean.
+7. **Backlog & skill hygiene.** All cycle rows are `done` with dated verification evidence or are explicitly gated/open with a blocker note; follow the archive convention noted at the top of `$NATIVE_GUI_PLANNING_DIR/backlog.md` if the done tail is being archived. Ensure `.agents/skills/` and `.github/skills/` parity (`python scripts/check_skill_parity.py`) and `python scripts/check_backlog.py` clean.
 8. **No commits.** The cycle never commits or runs any destructive git command (see *Git discipline*). Leave the work as a reviewable diff and hand off to the operator, who commits.
 9. **Clean handoff.** `git status` shows only the cycle's intended changes — no broken fragments, scratch files, or dirty editor buffers. Do not commit, reset, or clean to tidy up; report anything that would need it.
 
@@ -264,7 +264,7 @@ If the cycle closed P0/P1 review findings, run a short `technical-review` re-exa
 
 The last working phase. A cycle that ends by *listing* blockers it could have resolved has under-delivered: spend this pass on the blockers themselves, then report the residue. This phase never overrides *Git discipline* and never edits a row another live session holds.
 
-1. **Enumerate.** Sweep `docs/backlog.md` for every row whose `Plan` or `Notes` cell records a blocker — "Blocked", "Depends on B-nnn", "pending verification", "needs <tool>" — plus every row this run marked gated, and every blocker named in the cycle record. Capture the asserted cause **verbatim**: blockers are frequently stale.
+1. **Enumerate.** Sweep `$NATIVE_GUI_PLANNING_DIR/backlog.md` for every row whose `Plan` or `Notes` cell records a blocker — "Blocked", "Depends on B-nnn", "pending verification", "needs <tool>" — plus every row this run marked gated, and every blocker named in the cycle record. Capture the asserted cause **verbatim**: blockers are frequently stale.
 2. **Classify each one** into exactly one of four buckets:
    - **Resolvable now** — the cause is a missing fact, a missing tool, or a missing check. Fixing it is this phase's job.
    - **Stale** — the cited dependency no longer exists (closed, archived, renumbered, or superseded). Clear the reference and record what actually remains.

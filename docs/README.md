@@ -2,9 +2,8 @@
 
 Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. CAP-026's shared degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide, macOS Cocoa runbook), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (historical backlog archive and completed implementation plans), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, and `defense/` (technical reviews and historical defense archive).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide, macOS Cocoa runbook), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `screenshots/` (capture assets), and `benchmarks/`.
 
-**Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
 ---
 
@@ -29,8 +28,7 @@ Linux runs require GTK4 development libraries, Windows runs use native Win32 con
   A screenshot or successful compile alone does not establish runtime parity.
 - **Contribute:** read [CONTRIBUTING.md](../CONTRIBUTING.md) and the
   [backend development guide](guides/backend-development.md). Claim work only
-  from the [active backlog](backlog.md); the [archive](backlog-archive.md)
-  is historical evidence, not an active queue.
+  from the issue tracker or an open discussion.
 - **Read the architecture in depth:** consult
   [Architecture Invariants](reference/architecture.md) and the [Widget Reference](reference/widget-reference.md).
 
@@ -89,24 +87,11 @@ python scripts/update_screenshot_gallery.py
   WebAssembly substrate (Epic B-1166): semantic HTML5 DOM mapping, non-blocking rAF event loop,
   owned flexbox layout integration, 2D Canvas, and browser test harness.
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
-- [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) — Design record for lazy and file-backed `DataGridModel` tiers, eviction, the `!Send` threading contract, and per-backend feasibility (B-875). Design only — no performance claim.
-- [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
-- [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
-- [Lean Integration Release Plan](roadmaps/lean-integration-release-plan.md) — Pre-publish plan to keep embedding apps small in one repository: multi-crate workspace (facade + core + per-backend crates, unpublished apps/tools), measured size profiles, taffy trim, widget-family and module features, embedding guide, and CI size/package/dependency guardrails (B-823–B-827, B-829–B-831).
-- [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, and advanced controls.
-- [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
-- [Go-Live Package](roadmaps/go-live/README.md) — Consolidated single-repo launch plan, risk register, legal review package, release announcement, and five-year outlook for making `github.com/chrisliebert/native-gui-rs` public and publishing `1.0.0` to crates.io.
-- [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) — RFC detailing control lifecycle and cross-platform contracts for advanced widgets (ADV-002).
-- [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) — Canvas lifecycle audit, API options, migration contracts, and renderer conformance strategy.
-- [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
-- [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
-- [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) — DEFENSE-009 Phase 2 evaluation comparing Fluent localization catalogs against the dependency-free Rust catalog.
 - The design decision records the guides cite by ID (`CAP-*`, `COCOA-*`, `DRAW-*`, `ST-*` and similar) are kept with the maintainers' internal notes and are not part of this repository. Each guide states the behavior it relies on.
-- [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) — Module boundaries, extraction sequence, and the 14,000-line execution trigger for the Win32 lane (B-415; planned, not executed).
 
 ---
 
@@ -145,10 +130,6 @@ python scripts/update_screenshot_gallery.py
 - [Competitive Benchmark Map (2026-10)](benchmarks/competitive-benchmark-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, with a prioritized plan to make Native GUI's benchmarks the neutral reference.
 - [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
 - [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
-- [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
-- [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
-- [Qt Sample Audit](audits/qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
-- [GTK Sample Audit](audits/gtk-sample-audit.md) — gtk4-demo, gtk-rs, and GNOME application sample audit and disposition analysis.
 
 ---
 
@@ -165,15 +146,12 @@ python scripts/update_screenshot_gallery.py
 ## 📜 Technical Reviews & Project History
 
 - Technical review records and older planning notes moved out of this repository on 2026-11-30 and are kept with the maintainers' internal notes.
-- [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
 
 ---
 
 ## ⚡ Active Coordination & Roadmaps
 
-- [Backlog](backlog.md) — Single shared coordination log for all active and completed engineering tasks across all agents.
 - [User Stories](prds/user-stories.md) — Personas, user stories, and acceptance criteria.
-- [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) — Milestone sequencing and PRD story tracking.
 
 ---
 
@@ -192,52 +170,34 @@ python scripts/update_screenshot_gallery.py
 
 | Document | Category | Summary |
 |---|---|---|
-| [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) | Spikes / RFC | Contract specification for PropertyGrid, StyledText, and WebView |
-| [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
 | [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
-| [App-Authoring DX Research](spikes/app-authoring-dx-research.md) | Spikes / RFC | Developer experience audit and high-level authoring roadmap |
 | [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants |
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
-| [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Competitive Benchmark Map](benchmarks/competitive-benchmark-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
-| [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Core Platform PRD](prds/prd-core.md) | PRDs | Core Native GUI v1.0 product requirements and milestones |
 | [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility (B-875) |
 | [Development Cycle (`/dev-cycle`)](guides/dev-cycle.md) | Guides | Composite review → capture → gallery review → dispatch-wave workflow |
-| [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
-| [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and advanced controls |
-| [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
 | [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for Native GUI vs egui, iced, and Tauri |
-| [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
 | [High-DPI Displays](guides/high-dpi.md) | Guides | Display scaling per backend, what apps need to do, and how to test it |
 | [macOS (Cocoa) Backend](guides/macos-cocoa.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
-| [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
-| [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [MarkPad PRD](prds/prd-markdown-editor.md) | PRDs | Live Markdown word processor product requirements |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
 | Book Screenshot Integration Spec | PRDs | Historical PRD for visual grounding across *The Native Contract* |
-| [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) | Coordination | Milestone sequencing and feature backlog map |
-| [Project Timeline](roadmaps/project-timeline.md) | Reviews | Historical timeline of delivered milestones |
-| [Qt Sample Audit](audits/qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
 | [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
 | [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
 | [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 3-lane desktop comparison matrix (generated) |
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
-| [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
-| [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
 | [Widget Reference](reference/widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
-| [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
-| [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
 | [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
 | [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
 

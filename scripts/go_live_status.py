@@ -62,7 +62,10 @@ INTERNAL_PREFIXES = (
     "docs/archive/",
     "docs/defense/",
     "docs/marketing/",
-    "docs/roadmaps/go-live/",
+    "docs/roadmaps/",
+    "docs/spikes/",
+    "docs/audits/",
+    "docs/backlog-archive.md",
     "scripts/go_live_status.py",
 )
 

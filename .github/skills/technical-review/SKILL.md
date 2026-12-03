@@ -1,6 +1,6 @@
 ---
 name: technical-review
-description: 'Conduct an adversarial technical review and architecture audit using multi-discipline engineering review lenses to stress-test native-gui architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
+description: 'Conduct an adversarial technical review and architecture audit using multi-discipline engineering review lenses to stress-test native-gui architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in $NATIVE_GUI_PLANNING_DIR/backlog.md.'
 argument-hint: '[scope or milestone, e.g. "Wave 5 Cocoa audit", "milestone-15 layout", "book monograph"]'
 ---
 
@@ -17,7 +17,7 @@ Conducts an in-depth, adversarial technical review of `native-gui` architecture,
 > The specialist review lenses used in this workflow (Systems & OS Runtimes, Concurrency & Formal Invariants, HCI & Accessibility, and Native Platform Engineering) are **structured AI engineering review perspectives**.
 >
 > - **Engineering Framing:** Critique is organized by technical domain rather than academic titles or degrees.
-> - **Purpose:** Subject systems software to adversarial multi-disciplinary critique, eliminate optimism or marketing bias, stress-test invariant proofs against reproducible evidence, and systematically derive prioritized remediation items for `docs/backlog.md`.
+> - **Purpose:** Subject systems software to adversarial multi-disciplinary critique, eliminate optimism or marketing bias, stress-test invariant proofs against reproducible evidence, and systematically derive prioritized remediation items for `$NATIVE_GUI_PLANNING_DIR/backlog.md`.
 
 ---
 
@@ -30,7 +30,7 @@ Why structure engineering critique as a multi-discipline adversarial technical r
    - *Concurrency, Formal Methods & Invariants:* Bisimulation relations, layout invariant calculus, bounded backpressure, affine ownership models (`!Send Ui`, `MainThreadMarker`).
    - *HCI, Typography & Accessibility:* Subpixel rendering, native typographic metrics, accessibility trees (MSAA/IAccessible/UIA, NSAccessibility, AT-SPI), platform affordances.
    - *Native Platform Engineering:* Compound control assembly, window frame management, direct GPU/Vulkan/Metal isolation.
-3. **Structured Backlog Remediation:** Critique is only useful if it results in verifiable engineering work. Every panel finding must map to an explicit work order and a new or updated row in `docs/backlog.md`.
+3. **Structured Backlog Remediation:** Critique is only useful if it results in verifiable engineering work. Every panel finding must map to an explicit work order and a new or updated row in `$NATIVE_GUI_PLANNING_DIR/backlog.md`.
 
 ---
 
@@ -105,7 +105,7 @@ Translate every finding into a concrete remediation plan:
    - Specify concrete code actions (e.g. override `isFlipped`, recurse `apply_frame`, set `clipView.bounds`, adjust intrinsic height for font descenders).
    - Reference exact screenshot paths for evidence and peer comparison.
    - Define unambiguous, measurable success criteria.
-3. **File Rows in `docs/backlog.md`:**
+3. **File Rows in `$NATIVE_GUI_PLANNING_DIR/backlog.md`:**
    - Follow the 8-cell table format strictly:
      `| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |`
    - Assign next available sequential IDs (e.g. `B-650..B-655`) and set `Source: technical-review <YYYY-MM-DD>`.

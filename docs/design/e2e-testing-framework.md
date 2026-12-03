@@ -33,8 +33,8 @@
 | Maintainer/adoption author (B-767) | Outcome and scope | Open tensions, assumptions and roadmap |
 
 Companion records: ADR,
-[M19 roadmap](../roadmaps/product-improvements-roadmap.md#m19-native-end-to-end-automation),
-and [live backlog](../backlog.md).
+M19 roadmap,
+and live backlog.
 
 ## Notation Key
 
@@ -176,7 +176,7 @@ required for the documented capability gates.
 ### Dependencies
 
 All E2E implementation children are gated by B-754; the
-[roadmap](../roadmaps/product-improvements-roadmap.md#m19-native-end-to-end-automation)
+roadmap
 records their additional order. Native-host/display/permission dependencies
 block native acceptance, not this document. Owners are the respective child
 claimants, with maintainers resolving contract deviations.

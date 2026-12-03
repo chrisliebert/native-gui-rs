@@ -54,6 +54,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from planning_dir import backlog_path
+
 ROW_RE = re.compile(r"^\|\s*(B-\d{3,})\s*\|")
 ID_RE = re.compile(r"B-\d{3,}")
 CLAIMED_AT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?")
@@ -492,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
         "--file",
         type=Path,
         default=None,
-        help="backlog file to check (default: docs/backlog.md next to this script)",
+        help="backlog file to check (default: backlog.md in the planning docs, see planning_dir.py)",
     )
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     parser.add_argument(
@@ -514,7 +516,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    path = args.file or (repo_root() / "docs" / "backlog.md")
+    path = args.file or backlog_path()
+    if args.file is None and not path.is_file():
+        print(f"skipped: {path} not found (clone the-native-contract next to this repo or set NATIVE_GUI_PLANNING_DIR)")
+        return 0
     archive_path = archive_path_for(path)
     if args.check_archive:
         try:

@@ -963,7 +963,7 @@ mod tests {
     #[test]
     fn backlog_query_filters_rows_without_asserting_volatile_state() {
         // Drive a fixture table so this does not depend on how many rows
-        // currently sit in the live docs/backlog.md (which may be empty
+        // currently sit in the live backlog (which may be empty
         // after a completed-item archive).
         let root = std::env::temp_dir().join(format!(
             "native-gui-mcp-query-filter-{}",
@@ -1104,6 +1104,6 @@ mod tests {
             "default root should be the checkout: {}",
             root.display()
         );
-        assert!(root.join("docs").join("backlog.md").is_file());
+        assert!(root.join("tools").join("mcp").is_dir());
     }
 }

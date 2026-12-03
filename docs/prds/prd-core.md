@@ -45,7 +45,7 @@ In addition to core desktop rendering, Native GUI v1.0 includes an application h
 ### 2.3 Non-goals
 
 - No software-drawn widget imitation or canvas-blob rendering on desktop: Native GUI creates genuine Win32, GTK4, and AppKit controls.
-- No heavy webview or Electron shells for desktop applications: core controls are genuinely native (an optional `WebView` family under `advanced-controls` remains deferred per `docs/spikes/wv-001-webview-entry-gate-spike.md`).
+- No heavy webview or Electron shells for desktop applications: core controls are genuinely native (an optional `WebView` family under `advanced-controls` remains deferred per the internal `wv-001-webview-entry-gate-spike` doc).
 - No web canvas blobs: `native-gui-web` generates authentic semantic HTML5 DOM nodes (`<button>`, `<input>`, `<dialog>`, etc.) that interact naturally with browser accessibility trees and CSS.
 - No cloud-hosted visual designer: `native-gui-builder` is distributed as a standalone local desktop application built on Native GUI itself.
 - No non-Rust language bindings in core (e.g. C FFI, Python, JavaScript): Native GUI is engineered natively for the Rust ecosystem.
@@ -279,7 +279,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 - The public API freezes at `1.0.0`: breaking changes require a `2.0.0` major release, and deprecated APIs carry deprecation notices before removal.
 - All public items have clean `rustdoc` coverage (`RUSTDOCFLAGS="-D warnings"`) and guide snippets compile under `guide_doctests`.
 - `scripts/check_all.py` (27/27) and `scripts/check_claims.py` pass without discrepancies between public claims and `docs/quality/testing-matrix.md`.
-- `ADOPTERS.md` and `docs/quality/release-checklist.md` / `docs/roadmaps/go-live/go-live-plan.md` release gates are satisfied before crates.io publication.
+- `ADOPTERS.md` and `docs/quality/release-checklist.md` / the internal `go-live-plan` doc release gates are satisfied before crates.io publication.
 
 ## 8. Technical considerations
 

@@ -84,7 +84,7 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
 - Coordinates: each widget stores its desired top-left frame relative to its
   parent; the backend converts with `y_bottom = parent_height - y - height`.
 - Not-yet-mapped operations return structured errors (`GuiError::Backend` with a
-  `docs/backlog.md` pointer, or `GuiError::UnsupportedWidget` for kind guards)
+  the internal backlog pointer, or `GuiError::UnsupportedWidget` for kind guards)
   instead of silently no-op'ing.
 - The backend is opt-in behind the `cocoa-backend` feature, matching the
   GTK/Win32 gating model (`crates/native-gui/src/lib.rs`).

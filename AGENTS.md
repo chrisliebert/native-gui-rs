@@ -53,7 +53,7 @@
 - **Distinguish platform differences from bugs**:
   - *True Platform Difference*: Native OS design language, HIG compliance, system font baselines (San Francisco vs Segoe UI vs Cantarell), window decorations (traffic lights vs caption buttons, global menu bar vs in-window menu bar), and native control affordances (macOS pill buttons, Win32 flat borders, GTK Adwaita curves). Preserve native fidelity.
   - *Layout Glitch / Parity Bug*: Flexbox/container collapse, clipped descenders, missing native affordances (no dropdown arrow, missing radio dot), 0px element collapse, coordinate flips, unpainted gutters.
-- **Action**: Log any layout glitch or parity bug as an evidence-backed row in `docs/backlog.md` with screenshot paths and root causes; implement and fix when dispatchable on the active host.
+- **Action**: Log any layout glitch or parity bug as an evidence-backed row in the internal backlog with screenshot paths and root causes; implement and fix when dispatchable on the active host.
 - Gallery `--verify`, `visual_regression.py` PASS, and audit zeros are coverage metadata, not visual proof. Open the changed frames at actual size, before and after.
 
 ## Verification contract (read before marking anything done)
@@ -95,3 +95,7 @@ Full rules, commands and rationale: [`docs/guides/agent-verification-contract.md
 - Verify or install MCP prerequisites on any PC with `python scripts/setup_mcp.py` (`--install` to install missing components).
 
 See `.xgrok/BEST_PRACTICES.md` and `.xgrok/SECURITY.md`.
+
+## Planning docs
+
+The backlog, roadmaps, spikes and audits live in the private `the-native-contract` repository under `native-gui-docs/`. Clone it next to this repo as `the-native-contract`, or set `NATIVE_GUI_PLANNING_DIR` to that directory. `scripts/check_backlog.py`, `scripts/check_claims.py`, `scripts/archive_backlog_done.py` and the MCP `backlog_*` tools read it from there; the backlog checks skip when it is absent. Skills and agents refer to those files as `$NATIVE_GUI_PLANNING_DIR/...`.

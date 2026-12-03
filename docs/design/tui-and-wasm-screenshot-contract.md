@@ -11,7 +11,7 @@
 > [testing matrix](../quality/testing-matrix.md),
 > [screenshot gallery](../screenshot-gallery.md),
 > [screenshot manifest](../screenshots/manifest.json), and
-> [active backlog](../backlog.md).
+> active backlog.
 
 ## 1. Purpose and scope
 

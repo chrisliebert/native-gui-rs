@@ -551,5 +551,5 @@ than rewriting methodology to improve a score.
   standalone comparator layout and reproduction protocol.
 - [Testing matrix](../../quality/testing-matrix.md): host/runtime evidence
   boundaries; cross-compilation alone cannot validate native benchmark cells.
-- [Active backlog](../../backlog.md): authoritative ownership, dependencies,
+- Active backlog: authoritative ownership, dependencies,
   capacity gates and implementation state.

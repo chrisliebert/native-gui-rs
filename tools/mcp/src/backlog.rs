@@ -41,17 +41,34 @@ const LOCK_POLL_INTERVAL: Duration = Duration::from_millis(25);
 const STATUSES: [&str; 3] = ["open", "claimed", "done"];
 const PRIORITIES: [&str; 4] = ["P0", "P1", "P2", "P3"];
 
-/// Path of the shared backlog inside `repo_root`.
-pub fn backlog_path(repo_root: &Path) -> PathBuf {
-    repo_root.join("docs").join("backlog.md")
+/// Directory holding the planning docs (`backlog.md`, `backlog-archive.md`).
+///
+/// `NATIVE_GUI_PLANNING_DIR` wins. Otherwise a `docs/backlog.md` inside
+/// `repo_root` is used when present (test fixtures). The native-gui-rs
+/// checkout itself keeps no backlog: it lives in the `the-native-contract`
+/// repository, expected as a sibling checkout.
+pub fn planning_dir(repo_root: &Path) -> PathBuf {
+    if let Some(dir) = std::env::var_os("NATIVE_GUI_PLANNING_DIR") {
+        return PathBuf::from(dir);
+    }
+    let local = repo_root.join("docs");
+    if local.join("backlog.md").exists() || !repo_root.join("tools").join("mcp").exists() {
+        return local;
+    }
+    repo_root
+        .parent()
+        .map(|parent| parent.join("the-native-contract").join("native-gui-docs"))
+        .unwrap_or(local)
 }
 
-/// Path of the archived backlog inside `repo_root`.
+/// Path of the shared backlog.
+pub fn backlog_path(repo_root: &Path) -> PathBuf {
+    planning_dir(repo_root).join("backlog.md")
+}
+
+/// Path of the archived backlog.
 pub fn archive_backlog_path(repo_root: &Path) -> PathBuf {
-    repo_root
-        .join("docs")
-        .join("archive")
-        .join("backlog-archive.md")
+    planning_dir(repo_root).join("backlog-archive.md")
 }
 
 // ---------------------------------------------------------------------------
@@ -1155,8 +1172,7 @@ mod tests {
             "append-empty",
             "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes |\n|---|---|---|---|---|---|---|---|\n",
         );
-        let archive_dir = root.join("docs").join("archive");
-        fs::create_dir_all(&archive_dir).unwrap();
+        let archive_dir = root.join("docs");
         fs::write(
             archive_dir.join("backlog-archive.md"),
             "| B-628 | P2 | item | src | done | | | note |\n",

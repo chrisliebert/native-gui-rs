@@ -7,7 +7,7 @@
 - PRD: native-gui paint application
 - Version: 1.0
 - Date: 2026-09-12
-- Epic design for backlog rows `B-247` (epic) and `PA-100`–`PA-103`; see `docs/backlog.md`.
+- Epic design for backlog rows `B-247` (epic) and `PA-100`–`PA-103`; see the internal backlog.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), the WYSIWYG editor (`GH-035`), and the photo gallery PRD (`GH-036`–`GH-049`); this epic starts at `GH-050`.
 

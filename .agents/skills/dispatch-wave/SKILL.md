@@ -22,7 +22,7 @@ Drains the live backlog through at most N conflict-free concurrent lanes. As a l
    - **CLI-only approval prerequisites** (fallback path only; keep them in `.vscode/settings.json` so future waves inherit them): `"chat.permissions.default": "autopilot"` is the critical one — `code chat`-spawned sessions never inherit the parent chat's permission picker and there is no CLI flag to override it; `"chat.defaultConfiguration": { "approvals": "allowAll" }` covers delegated/background sessions; `"chat.agent.maxRequests": 400` stops the default (50) truncating multi-item lanes.
    - **Probe the CLI pipeline before the real wave** (three disposable prompts, each verified in the session record): session creation; a terminal command (`git rev-parse --short HEAD`); a file write to `target/dispatch/`. The probes prove the pipeline but not the permission level — confirm the spawned request's level is `autopilot`, because `git log` and tiny writes pass even at Default.
    - **Hard-won CLI mechanics**: keep the bootstrap prompt short and single-line; invoke `code chat` directly from the terminal (wrapping it in a `.ps1` silently no-ops); `-m agent` and `-m backlog-dev` both work; never use `-n` (it opens an empty window with no workspace files). Verify liveness by the lane's first row turning `claimed`, never by session or transcript metadata.
-2. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id. `docs/backlog.md` is the only claimable source; `docs/backlog-archive.md` contains completed history only. Never queue or claim archived rows. If the archive is missing/empty despite the active backlog saying history was moved, stop and report the mismatch; do not recreate historical rows.
+2. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id. `$NATIVE_GUI_PLANNING_DIR/backlog.md` is the only claimable source; `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` contains completed history only. Never queue or claim archived rows. If the archive is missing/empty despite the active backlog saying history was moved, stop and report the mismatch; do not recreate historical rows.
 3. **Concurrent lane limit**: default ~5 on a 12-core/32 GB host, or the user's requested limit. Count launching, running, stopping, and verifying lanes against it. Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it.
 4. **Terminal / pty host alive (CLI fallback only)**: If using `code chat`, `run_in_terminal` must actually execute a command — verify with a side-effect probe (write a scratch file, read it back). If every command returns "Command produced no output" and probe files are never created, the window's **pty host is dead**; see the section below. Do not use the CLI path on a dead terminal. Host session tools do not depend on the terminal pty.
 5. **Clean working tree**: `git status` must be clean before starting a wave. Never launch concurrent lanes when the workspace has uncommitted or dirty files; uncommitted local changes risk agent clashes and leave the user's editor with unsaved buffers prompting "Do you want to save...".
@@ -55,7 +55,7 @@ Rules:
 - **Cross-cutting rows need the union of their file scopes** (e.g. a new widget touching every backend). Keep them pending until those scopes are free, then dispatch a dedicated lane, or an exclusive single-lane batch if isolation requires it. Stop refilling conflicting scopes when such a ready row is waiting so it cannot starve.
 - Maintain an explicit **gated list** of rows that cannot run on this host (macOS runtime evidence, AT tooling, benchmark hardware) so nobody claims them.
 - Pick the **next free `B-xxx` id** for anything you split; re-read the file's max id immediately before filing.
-- Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: mode and concurrency limit; lane/batch IDs, session owners, reserved scopes and queues; pending cross-cutting work; gated/dependency-blocked rows with reasons; confirmed claims; verification and refill history; stop reason. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
+- Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `$NATIVE_GUI_PLANNING_DIR/backlog.md`: mode and concurrency limit; lane/batch IDs, session owners, reserved scopes and queues; pending cross-cutting work; gated/dependency-blocked rows with reasons; confirmed claims; verification and refill history; stop reason. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
 - Reserve the full edit scope, including tests, examples, documentation, and generated files, before launch. Coordinator edits must also stay outside reserved scopes. Backlog row operations are the sole shared-write exception: use the lock-backed `backlog_claim`, `backlog_update`, and `backlog_append` tools when available; never rewrite the whole backlog to change a claim. A row claim alone does not protect files used by another row.
 
 ## Step 2 — Prepare lane briefs
@@ -65,7 +65,7 @@ For host session/subagent tools, embed the full brief directly in the prompt and
 Prepare self-contained lane briefs using the structure from [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt):
 - Lane identifier and role name
 - Queue of rows (`B-xxx`) with clear scope and pointers
-- Claim and completion protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result in `docs/backlog.md`)
+- Claim and completion protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result in `$NATIVE_GUI_PLANNING_DIR/backlog.md`)
 - Explicit **file scope + DO-NOT-TOUCH list**
 - Verification expectations and house rules (never run git write commands; re-read files before editing; ignore cross-lane noise)
 
@@ -108,14 +108,14 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - Status sweep (all in-flight lane claims at a glance):
   ```bash
   python -X utf8 -c "import re
-  for l in open('docs/backlog.md',encoding='utf-8'):
+  for l in open('$NATIVE_GUI_PLANNING_DIR/backlog.md',encoding='utf-8'):
       m=re.match(r'^\| (B-\d+) \|',l)
       if m:
           c=[x.strip() for x in l.strip().strip('|').split('|')]
           if c[4]!='done' and 'dispatch' in c[5]: print(m.group(1),'->',c[4],'|',c[5][:60])"
   ```
 - **Never run two screenshot-capture runs concurrently** — the subjects' windows can overlap and cross-contaminate frames.
-- Large concurrent edits to `docs/backlog.md` can drop your dispatch section. If it vanishes, re-add it (per-row claims are the durable coordination record) and note the loss in your report.
+- Large concurrent edits to `$NATIVE_GUI_PLANNING_DIR/backlog.md` can drop your dispatch section. If it vanishes, re-add it (per-row claims are the durable coordination record) and note the loss in your report.
 - Close items exactly as the briefs say: `done` + dated one-line result + real verification output. Split off any half that needs another lane's files into a new row (next free id) instead of stretching scope.
 
 ## Step 5 — Verify before declaring the drain done

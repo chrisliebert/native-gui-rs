@@ -17,8 +17,8 @@
 | Maintainer | Scope, decisions, open tensions, assumptions | Milestones and self-critique |
 | Documentation / migration author | Compatibility decisions and final cutover | Roadmap, book and claim-evidence ledger |
 
-Companions: [active backlog](../backlog.md),
-[product roadmap](../roadmaps/product-improvements-roadmap.md),
+Companions: active backlog,
+product roadmap,
 [testing matrix](../quality/testing-matrix.md), and
 [Architecture Invariants](../reference/architecture.md).
 

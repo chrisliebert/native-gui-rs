@@ -16,13 +16,13 @@ no multi-repo split into `native-gui-apps` / `native-gui-tools` / `native-gui-te
 no submodule cutover, and no export-map relocation is performed.
 
 Authoritative references:
-- [Go-Live Package](../../../docs/roadmaps/go-live/README.md) — strategy & locked single-repo decisions
-- [Consolidated Plan](../../../docs/roadmaps/go-live/go-live-plan.md) — phase scope & cross-cutting gates
+- Go-Live Package (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/README.md`) — strategy & locked single-repo decisions
+- Consolidated Plan (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/go-live-plan.md`) — phase scope & cross-cutting gates
 - [`scripts/go_live_status.py`](../../../scripts/go_live_status.py) — live state detector
-- [Risk Assessment](../../../docs/roadmaps/go-live/risk-assessment.md) — R-01..R-14 mitigations
-- [Legal Review Package](../../../docs/roadmaps/go-live/legal-review-package.md) — MIT license, CLA/DCO, disclosure & trademark gates
-- [Release Announcement Plan](../../../docs/roadmaps/go-live/release-announcement.md) — blog post, press copy, social sequencing
-- [Five-Year Outlook](../../../docs/roadmaps/go-live/five-year-outlook.md) — post-launch adoption horizon
+- Risk Assessment (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/risk-assessment.md`) — R-01..R-14 mitigations
+- Legal Review Package (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/legal-review-package.md`) — MIT license, CLA/DCO, disclosure & trademark gates
+- Release Announcement Plan (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/release-announcement.md`) — blog post, press copy, social sequencing
+- Five-Year Outlook (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/five-year-outlook.md`) — post-launch adoption horizon
 
 ## Decisions
 
@@ -85,8 +85,8 @@ Authoritative references:
 
 ### Phase 1 — Launch Readiness (`readiness`)
 
-Plan: [Phase 1](../../../docs/roadmaps/go-live/go-live-plan.md#phase-1--launch-readiness-readiness).
-Risk gates: [R-01, R-03, R-05, R-07, R-12](../../../docs/roadmaps/go-live/risk-assessment.md).
+Plan: Phase 1 (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/go-live-plan.md`).
+Risk gates: R-01, R-03, R-05, R-07, R-12 (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/risk-assessment.md`).
 
 1. Confirm root governance & community health files exist and match counsel/maintainer decisions:
    - `LICENSE` (MIT), `GOVERNANCE.md`, `SECURITY.md`,
@@ -104,8 +104,8 @@ Risk gates: [R-01, R-03, R-05, R-07, R-12](../../../docs/roadmaps/go-live/risk-a
 
 ### Phase 2 — Final Review and Public Flip (`public`)
 
-Plan: [Phase 2](../../../docs/roadmaps/go-live/go-live-plan.md#phase-2--final-review-and-public-github-flip-public).
-Risk gates: [R-01, R-07, R-11](../../../docs/roadmaps/go-live/risk-assessment.md).
+Plan: Phase 2 (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/go-live-plan.md`).
+Risk gates: R-01, R-07, R-11 (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/risk-assessment.md`).
 
 1. Run a clean final verification pass:
    - `python3 scripts/check_all.py`
@@ -119,8 +119,8 @@ Risk gates: [R-01, R-07, R-11](../../../docs/roadmaps/go-live/risk-assessment.md
 
 ### Phase 3 — Publish Crates & Announce (`publish`)
 
-Plan: [Phase 3](../../../docs/roadmaps/go-live/go-live-plan.md#phase-3--cratesio-100-publication--launch-announcement-publish).
-Risk gate: [R-02, R-09, R-14](../../../docs/roadmaps/go-live/risk-assessment.md).
+Plan: Phase 3 (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/go-live-plan.md`).
+Risk gate: R-02, R-09, R-14 (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/risk-assessment.md`).
 
 1. Run `cargo publish --dry-run` on workspace crates first to verify registry resolution.
 2. After explicit confirmation (`cargo login` already completed by maintainer), publish
@@ -135,7 +135,7 @@ Risk gate: [R-02, R-09, R-14](../../../docs/roadmaps/go-live/risk-assessment.md)
    to `native-gui = { version = "1.0", default-features = false, features = ["mock", "routes"] }`,
    verify `python3 scripts/check_dx_metrics.py --run`, then run:
    `python3 scripts/go_live_status.py --mark template-on-crates-io`
-5. Publish release announcement assets following [release-announcement.md](../../../docs/roadmaps/go-live/release-announcement.md).
+5. Publish release announcement assets following release-announcement.md (`$NATIVE_GUI_PLANNING_DIR/roadmaps/go-live/release-announcement.md`).
 
 ## Output Format
 
