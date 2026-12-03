@@ -19,6 +19,8 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+#[cfg(test)]
+use std::sync::Condvar;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -492,6 +494,21 @@ pub struct JobControl {
     root_kill: Mutex<Option<KillReport>>,
     cancel_signaled: Mutex<Option<usize>>,
     actions: Mutex<()>,
+    #[cfg(test)]
+    pending_escalations: (Mutex<usize>, Condvar),
+}
+
+#[cfg(test)]
+struct EscalationGuard<'a>(&'a JobControl);
+
+#[cfg(test)]
+impl Drop for EscalationGuard<'_> {
+    fn drop(&mut self) {
+        let (mutex, cvar) = &self.0.pending_escalations;
+        let mut pending = lock(mutex);
+        *pending = pending.saturating_sub(1);
+        cvar.notify_all();
+    }
 }
 
 impl std::fmt::Debug for JobControl {
@@ -516,6 +533,8 @@ impl JobControl {
             root_kill: Mutex::new(None),
             cancel_signaled: Mutex::new(None),
             actions: Mutex::new(()),
+            #[cfg(test)]
+            pending_escalations: (Mutex::new(0), Condvar::new()),
         })
     }
 
@@ -627,9 +646,15 @@ impl JobControl {
         }
         self.record(&report);
         if graceful {
+            #[cfg(test)]
+            {
+                *lock(&self.pending_escalations.0) += 1;
+            }
             let control = Arc::clone(self);
             let whole_job = pid == self.root;
             thread::spawn(move || {
+                #[cfg(test)]
+                let _guard = EscalationGuard(&control);
                 thread::sleep(KILL_GRACE);
                 if whole_job {
                     let _ = control.table.terminate_job(false);
@@ -645,6 +670,15 @@ impl JobControl {
             });
         }
         report
+    }
+
+    #[cfg(test)]
+    fn wait_for_escalations(&self, timeout: Duration) -> bool {
+        let (mutex, cvar) = &self.pending_escalations;
+        let (pending, _) = cvar
+            .wait_timeout_while(lock(mutex), timeout, |pending| *pending > 0)
+            .unwrap_or_else(|poison| poison.into_inner());
+        *pending == 0
     }
 
     /// Cancel path: kills the whole job tree once and memoizes how many
@@ -2355,14 +2389,16 @@ mod tests {
 
     #[cfg(unix)]
     fn wait_for(mut condition: impl FnMut() -> bool) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < deadline {
+        let deadline = Instant::now() + WORKER_TIMEOUT;
+        loop {
             if condition() {
                 return true;
             }
+            if Instant::now() >= deadline {
+                return false;
+            }
             thread::sleep(Duration::from_millis(20));
         }
-        false
     }
 
     /// Real processes: `sh -c` with two `sleep` grandchildren. Cancel must
@@ -2445,48 +2481,159 @@ mod tests {
         );
     }
 
+    struct EscalationGate {
+        generation: String,
+        gate_open: bool,
+        worker_entered: bool,
+        worker_identity_checks: usize,
+    }
+
+    /// Shared synchronization state for escalation worker tests: synchronous
+    /// `kill_tree` setup runs on `test_thread`, while the background escalation
+    /// worker's `identity()` checks run off-thread and can be deterministically
+    /// gated without modifying `KILL_GRACE`.
+    struct EscalationShared {
+        test_thread: thread::ThreadId,
+        gate: Mutex<EscalationGate>,
+        cvar: Condvar,
+        signals: Mutex<Vec<(u32, bool)>>,
+    }
+
+    impl EscalationShared {
+        fn new(generation: &str) -> Arc<Self> {
+            Arc::new(Self {
+                test_thread: thread::current().id(),
+                gate: Mutex::new(EscalationGate {
+                    generation: generation.to_owned(),
+                    gate_open: true,
+                    worker_entered: false,
+                    worker_identity_checks: 0,
+                }),
+                cvar: Condvar::new(),
+                signals: Mutex::new(Vec::new()),
+            })
+        }
+
+        fn hold_workers(&self) {
+            let mut gate = lock(&self.gate);
+            gate.gate_open = false;
+            gate.worker_entered = false;
+        }
+
+        fn release_workers(&self) {
+            let mut gate = lock(&self.gate);
+            gate.gate_open = true;
+            self.cvar.notify_all();
+        }
+
+        fn set_generation(&self, generation: &str) {
+            let mut gate = lock(&self.gate);
+            gate.generation = generation.to_owned();
+        }
+
+        fn wait_for_worker_entry(&self, timeout: Duration) -> bool {
+            let (gate, _) = self
+                .cvar
+                .wait_timeout_while(lock(&self.gate), timeout, |g| !g.worker_entered)
+                .unwrap_or_else(|poison| poison.into_inner());
+            gate.worker_entered
+        }
+
+        fn wait_past_grace_window(&self, started: Instant) {
+            assert!(
+                self.wait_for_worker_entry(WORKER_TIMEOUT),
+                "escalation worker should reach incarnation recheck"
+            );
+            let past_legacy_window = KILL_GRACE + Duration::from_millis(150);
+            if let Some(remaining) = past_legacy_window.checked_sub(started.elapsed()) {
+                thread::sleep(remaining);
+            }
+            assert!(
+                started.elapsed() > KILL_GRACE + Duration::from_millis(100),
+                "worker should be held past the legacy KILL_GRACE + 100ms window"
+            );
+        }
+
+        fn worker_identity_checks(&self) -> usize {
+            lock(&self.gate).worker_identity_checks
+        }
+
+        fn signals(&self) -> Vec<(u32, bool)> {
+            lock(&self.signals).clone()
+        }
+    }
+
+    struct EscalationTable {
+        shared: Arc<EscalationShared>,
+    }
+
+    impl ProcessTable for EscalationTable {
+        fn snapshot(&self) -> Vec<ProcNode> {
+            scripted_job_tree()
+        }
+
+        fn identity(&self, _pid: u32) -> Option<String> {
+            if thread::current().id() == self.shared.test_thread {
+                return Some(lock(&self.shared.gate).generation.clone());
+            }
+            let mut gate = lock(&self.shared.gate);
+            gate.worker_entered = true;
+            self.shared.cvar.notify_all();
+            let (mut gate, _) = self
+                .shared
+                .cvar
+                .wait_timeout_while(gate, WORKER_TIMEOUT, |g| !g.gate_open)
+                .unwrap_or_else(|poison| poison.into_inner());
+            gate.worker_identity_checks += 1;
+            Some(gate.generation.clone())
+        }
+
+        fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome {
+            lock(&self.shared.signals).push((pid, graceful));
+            SignalOutcome::Signaled
+        }
+
+        fn terminate_job(&self, _graceful: bool) -> Option<SignalOutcome> {
+            None
+        }
+
+        fn escalates(&self) -> bool {
+            true
+        }
+
+        fn method(&self, _tree: bool) -> &'static str {
+            "test escalation"
+        }
+    }
+
     #[test]
     fn escalation_only_signals_unchanged_process_incarnations() {
-        struct Table {
-            generation: Arc<Mutex<String>>,
-            signals: Arc<Mutex<Vec<(u32, bool)>>>,
-        }
-        impl ProcessTable for Table {
-            fn snapshot(&self) -> Vec<ProcNode> {
-                scripted_job_tree()
-            }
-            fn identity(&self, _pid: u32) -> Option<String> {
-                Some(lock(&self.generation).clone())
-            }
-            fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome {
-                lock(&self.signals).push((pid, graceful));
-                SignalOutcome::Signaled
-            }
-            fn terminate_job(&self, _graceful: bool) -> Option<SignalOutcome> {
-                None
-            }
-            fn escalates(&self) -> bool {
-                true
-            }
-            fn method(&self, _tree: bool) -> &'static str {
-                "test escalation"
-            }
-        }
-        let generation = Arc::new(Mutex::new("original start time".into()));
-        let signals = Arc::new(Mutex::new(Vec::new()));
+        let shared = EscalationShared::new("original start time");
         let p = pids();
         let control = JobControl::new(
             p.root,
-            Box::new(Table {
-                generation: generation.clone(),
-                signals: signals.clone(),
+            Box::new(EscalationTable {
+                shared: Arc::clone(&shared),
             }),
         );
+        // Gate Phase 1's worker until the generation update completes, then
+        // wait deterministically for the worker to finish its rechecks before
+        // Phase 2 runs.
+        shared.hold_workers();
         control.kill_tree(p.cargo).expect("subtree");
-        *lock(&generation) = "different start time".into();
-        thread::sleep(KILL_GRACE + Duration::from_millis(100));
+        shared.set_generation("different start time");
+        shared.release_workers();
+        assert!(
+            control.wait_for_escalations(WORKER_TIMEOUT),
+            "changed-incarnation escalation worker should finish"
+        );
+        assert_eq!(
+            shared.worker_identity_checks(),
+            3,
+            "first escalation worker should recheck every subtree member"
+        );
         {
-            let signals = lock(&signals);
+            let signals = shared.signals();
             assert_eq!(signals.len(), 3);
             assert!(signals.iter().all(|(_, graceful)| *graceful));
         }
@@ -2495,8 +2642,64 @@ mod tests {
         control
             .kill_tree(p.cargo)
             .expect("same-incarnation subtree");
-        thread::sleep(KILL_GRACE + Duration::from_millis(100));
-        let signals = lock(&signals);
+        assert!(
+            control.wait_for_escalations(WORKER_TIMEOUT),
+            "same-incarnation escalation worker should finish"
+        );
+        assert_eq!(
+            shared.worker_identity_checks(),
+            6,
+            "second escalation worker should recheck every subtree member"
+        );
+        let signals = shared.signals();
+        assert_eq!(signals.len(), 9);
+        assert!(signals[3..6].iter().all(|(_, graceful)| *graceful));
+        assert!(signals[6..].iter().all(|(_, graceful)| !*graceful));
+    }
+
+    #[test]
+    fn escalation_wait_tolerates_scheduler_jitter_past_grace_window() {
+        let shared = EscalationShared::new("original start time");
+        let p = pids();
+        let control = JobControl::new(
+            p.root,
+            Box::new(EscalationTable {
+                shared: Arc::clone(&shared),
+            }),
+        );
+
+        // Phase 1: delay worker past KILL_GRACE + 100ms before releasing.
+        shared.hold_workers();
+        let phase1_started = Instant::now();
+        control.kill_tree(p.cargo).expect("subtree");
+        shared.set_generation("different start time");
+        shared.wait_past_grace_window(phase1_started);
+        assert_eq!(shared.signals().len(), 3);
+        shared.release_workers();
+        assert!(
+            control.wait_for_escalations(WORKER_TIMEOUT),
+            "delayed phase 1 escalation worker should finish"
+        );
+        assert_eq!(shared.worker_identity_checks(), 3);
+        assert_eq!(shared.signals().len(), 3);
+
+        // Phase 2: delay worker past KILL_GRACE + 100ms; before release the
+        // signal count is still 6 (the CI race state), and after release
+        // wait_for_escalations observes all 9 signals.
+        shared.hold_workers();
+        let phase2_started = Instant::now();
+        control
+            .kill_tree(p.cargo)
+            .expect("same-incarnation subtree");
+        shared.wait_past_grace_window(phase2_started);
+        assert_eq!(shared.signals().len(), 6);
+        shared.release_workers();
+        assert!(
+            control.wait_for_escalations(WORKER_TIMEOUT),
+            "delayed phase 2 escalation worker should finish"
+        );
+        assert_eq!(shared.worker_identity_checks(), 6);
+        let signals = shared.signals();
         assert_eq!(signals.len(), 9);
         assert!(signals[3..6].iter().all(|(_, graceful)| *graceful));
         assert!(signals[6..].iter().all(|(_, graceful)| !*graceful));
