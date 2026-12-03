@@ -5493,6 +5493,11 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
 |----|----------|------|--------|--------|------------|------|----------------|
+| B-1781 | P1 | Check CI run 47020919700 on `e2611684` and fix any job that still fails (win32-windows, mock-windows, mock-macos, gtk-ubuntu were the targets). | CI run 46931743445 | open | | | |
+| B-1782 | P1 | Verify the win32 window-capability test fix (`window_capabilities_for` helper; the test no longer sets `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS`) on a Windows machine. | CI run 46931743445 | open | | | Not run on Windows yet. |
+| B-1783 | P2 | Add an ARM64 Linux startup section to `BENCHMARKS.md` from the YogaCL run at `529e11e6` (raw files in `~/bench-linux/results/full/` on YogaCL). Take every number from the raw files. | YogaCL suite 2026-12-02 | open | | | |
+| B-1784 | P2 | Verify the ARM host detection in `scripts/benchmarks/run_comparison_linux.py` (CPU, GPU, AC power) on YogaCL. | YogaCL suite 2026-12-02 | open | | | |
+| B-1785 | P3 | Review the remaining CI log warnings: libEGL DRI3 messages, update-alternatives output, install-action retries and example pairing notes. Fix the ones that come from the repo. | CI run 46931743445 | open | | | |
 
 ## Concurrent workstream dispatch (2026-11-22, Wave 217) — Win32 Capture Settling & Visual Defect Drain
 
