@@ -117,7 +117,7 @@ use windows::Win32::UI::Controls::{
     TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON,
     TB_DELETEBUTTON, TB_GETBUTTON, TB_GETEXTENDEDSTYLE, TB_HITTEST, TB_SETEXTENDEDSTYLE,
     TB_SETIMAGELIST, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE,
-    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    TTM_ADDTOOLW, TTM_DELTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
 };
 #[cfg(feature = "widgets-pickers")]
 use windows::Win32::UI::Controls::{
@@ -187,10 +187,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     LR_SHARED, MB_ICONQUESTION, MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT,
     PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED,
     SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSENDCHANGING, SWP_NOSIZE,
-    SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
-    WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_HSCROLL,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM,
+    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
+    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, IsChild, IsWindow, GA_ROOT};
 #[cfg(feature = "widgets-containers")]
@@ -1964,6 +1964,12 @@ pub struct Win32Backend {
     /// shipped `LISTBOX` path.
     columned_list_views: HashSet<WidgetId>,
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
+    /// Cached index of the last visible child in `child_order[parent]` for
+    /// `O(1)` trailing-visibility checks during bulk `hide()` bursts (B-1786).
+    last_visible_child_pos: HashMap<WidgetId, Option<usize>>,
+    /// Incremental cursor/extent state for fixed-outer scrolling flow containers
+    /// so tail `add_child`/`show` operations run in `O(1)` instead of `O(N^2)` (B-1786).
+    scrolling_flow_states: HashMap<WidgetId, ScrollingFlowState>,
     /// Widgets hidden with `Ui::hide` (GALLERY-014, B-364). Hidden children
     /// are skipped by `layout_plan`, so their slot is freed for siblings
     /// (GTK box parity), and `hide`/`show` reflow the tree.
@@ -2022,7 +2028,8 @@ pub struct Win32Backend {
     link_urls: HashMap<WidgetId, String>,
     link_texts: HashMap<WidgetId, String>,
     tooltips: HashMap<WidgetId, String>,
-    tooltip_controls: HashMap<WidgetId, HWND>,
+    shared_tooltip: Option<HWND>,
+    tooltip_registered: HashSet<WidgetId>,
     spin_buddies: HashMap<WidgetId, HWND>,
     tab_pages: HashMap<WidgetId, Vec<WidgetId>>,
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
@@ -2139,6 +2146,10 @@ pub struct Win32Backend {
     /// start-of-text resync after layout returns (B-1623).
     #[cfg(feature = "widgets-text")]
     pending_edit_start_resync: Vec<HWND>,
+    /// Deferred `(content_px, view_px)` scroll-range updates for containers whose
+    /// scroll offset did not clamp during bulk `add_child`/`hide`/`show` bursts,
+    /// coalesced into one `SetScrollInfo(..., true)` before the next event pump or capture (B-1786).
+    pending_scrollbar_updates: HashMap<(WidgetId, bool), (i32, i32)>,
 }
 
 /// Single-row controls whose height never shrinks in a column: squeezing
@@ -2185,6 +2196,17 @@ struct NativeLabelState {
     width: i32,
     alignment: LabelAlignment,
     wrap: LabelWrap,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ScrollingFlowState {
+    direction: ContainerDirection,
+    gap: i32,
+    padding: i32,
+    last_visible_pos: usize,
+    next_main_cursor: i32,
+    max_content_right: i32,
+    max_content_bottom: i32,
 }
 
 impl Win32Backend {
@@ -2291,6 +2313,8 @@ impl Win32Backend {
                 list_view_rows: HashMap::new(),
                 columned_list_views: HashSet::new(),
                 child_order: HashMap::new(),
+                last_visible_child_pos: HashMap::new(),
+                scrolling_flow_states: HashMap::new(),
                 hidden_widgets: HashSet::new(),
                 widget_parents: HashMap::new(),
                 explicit_sizes: HashMap::new(),
@@ -2320,7 +2344,8 @@ impl Win32Backend {
                 link_urls: HashMap::new(),
                 link_texts: HashMap::new(),
                 tooltips: HashMap::new(),
-                tooltip_controls: HashMap::new(),
+                shared_tooltip: None,
+                tooltip_registered: HashSet::new(),
                 spin_buddies: HashMap::new(),
                 tab_pages: HashMap::new(),
                 tab_items: HashMap::new(),
@@ -2378,6 +2403,7 @@ impl Win32Backend {
                 laid_out_containers: HashSet::new(),
                 #[cfg(feature = "widgets-text")]
                 pending_edit_start_resync: Vec::new(),
+                pending_scrollbar_updates: HashMap::new(),
             })
         }
     }
@@ -3005,6 +3031,7 @@ impl Win32Backend {
             .collect();
         for id in nested {
             self.container_scrolls.remove(&id);
+            self.scrolling_flow_states.remove(&id);
             let Some(hwnd) = self.widgets.get(&id).map(|widget| widget.hwnd) else {
                 continue;
             };
@@ -3231,8 +3258,8 @@ impl Win32Backend {
         let children = self
             .child_order
             .get(&parent_id)
-            .cloned()
-            .unwrap_or_default();
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         let parent_kind = self.widgets.get(&parent_id).map(|widget| widget.kind);
         #[cfg(feature = "widgets-containers")]
         let default_direction = if parent_kind == Some(WidgetKind::SplitPane) {
@@ -3334,7 +3361,7 @@ impl Win32Backend {
         }
 
         let mut planned: Vec<Planned> = Vec::with_capacity(children.len());
-        for child_id in children {
+        for &child_id in children {
             let Some(widget) = self.widgets.get(&child_id) else {
                 continue;
             };
@@ -3493,6 +3520,9 @@ impl Win32Backend {
         // at x=240 or a 160px default Checkbox covering the next toggle). Clamp
         // down toward each widget's `set_min_size` floor only where bounded by
         // container edges or sibling starts; unconstrained widgets keep natural size.
+        if planned
+            .iter()
+            .any(|child| child.anchored.is_some() && !child.explicit_size)
         {
             let snapshot_h: Vec<(Option<(i32, i32)>, i32, i32)> = planned
                 .iter()
@@ -3584,7 +3614,7 @@ impl Win32Backend {
         // before the fit stage keeps one pass self-consistent; clamping only
         // at placement made the container record a smaller content size, and
         // the next pass' fit then shrank an explicit-sized sibling.
-        {
+        if planned.iter().any(|child| child.anchored.is_some()) {
             let mut cursor_main = padding;
             #[cfg(feature = "widgets-containers")]
             if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
@@ -4022,11 +4052,260 @@ impl Win32Backend {
         self.preferred_size_constrained(widget_id, parent_box)
     }
 
+    fn invalidate_flow_caches(&mut self, widget_id: WidgetId) {
+        self.scrolling_flow_states.remove(&widget_id);
+        self.last_visible_child_pos.remove(&widget_id);
+        if let Some(&parent) = self.widget_parents.get(&widget_id) {
+            self.scrolling_flow_states.remove(&parent);
+            self.last_visible_child_pos.remove(&parent);
+        }
+    }
+
+    fn place_child_in_parent(
+        &self,
+        parent_hwnd: HWND,
+        child_id: WidgetId,
+        place_x: i32,
+        place_y: i32,
+        place_w: i32,
+        place_h: i32,
+    ) -> Option<bool> {
+        let child = self.widgets.get(&child_id)?;
+        let mut current_rect = RECT::default();
+        // SAFETY: `child.hwnd` and `parent_hwnd` are live HWNDs on the UI thread.
+        let (pos_changed, size_changed) = unsafe {
+            let _ = GetWindowRect(child.hwnd, &mut current_rect);
+            let current_width = current_rect.right - current_rect.left;
+            let current_height = current_rect.bottom - current_rect.top;
+            let mut origin = POINT {
+                x: current_rect.left,
+                y: current_rect.top,
+            };
+            let _ = ScreenToClient(parent_hwnd, &mut origin);
+            (
+                origin.x != place_x || origin.y != place_y,
+                current_width != place_w || current_height != place_h,
+            )
+        };
+        if pos_changed || size_changed {
+            // SAFETY: `child.hwnd` is live on the UI thread; flags preserve z-order and activation.
+            unsafe {
+                let _ = SetWindowPos(
+                    child.hwnd,
+                    Some(HWND(null_mut())),
+                    place_x,
+                    place_y,
+                    place_w,
+                    place_h,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+        }
+        Some(
+            Self::is_layout_container(child.kind)
+                && (size_changed || !self.laid_out_containers.contains(&child_id)),
+        )
+    }
+
+    fn try_place_tail_child(&mut self, parent_id: WidgetId, child_id: WidgetId) -> GuiResult<bool> {
+        let Some(state) = self.scrolling_flow_states.get(&parent_id).copied() else {
+            return Ok(false);
+        };
+        let Some(parent) = self.widgets.get(&parent_id) else {
+            return Ok(false);
+        };
+        if parent.kind != WidgetKind::Container || !self.laid_out_containers.contains(&parent_id) {
+            return Ok(false);
+        }
+        let parent_hwnd = parent.hwnd;
+        let Some(child) = self.widgets.get(&child_id) else {
+            return Ok(false);
+        };
+        #[cfg_attr(
+            not(any(
+                feature = "widgets-text",
+                feature = "widgets-range",
+                feature = "widgets-containers"
+            )),
+            allow(unused_variables)
+        )]
+        let child_kind = child.kind;
+        #[cfg(feature = "widgets-text")]
+        if child_kind == WidgetKind::TextInput {
+            return Ok(false);
+        }
+        #[cfg(feature = "widgets-range")]
+        if child_kind == WidgetKind::Slider {
+            return Ok(false);
+        }
+        #[cfg(feature = "widgets-containers")]
+        if child_kind == WidgetKind::Tabs {
+            return Ok(false);
+        }
+        if self.flex_sizes.contains_key(&child_id)
+            || self.spin_buddies.contains_key(&child_id)
+            || self
+                .explicit_positions
+                .get(&child_id)
+                .is_some_and(|&(x, y)| x != 0 || y != 0)
+        {
+            return Ok(false);
+        }
+        let Some(&(ew, eh)) = self.explicit_sizes.get(&child_id) else {
+            return Ok(false);
+        };
+        if ew <= 0 || eh <= 0 {
+            return Ok(false);
+        }
+        let Some(children) = self.child_order.get(&parent_id) else {
+            return Ok(false);
+        };
+        let candidate_pos = if state.last_visible_pos == usize::MAX {
+            0
+        } else {
+            state.last_visible_pos + 1
+        };
+        let pos = if children.get(candidate_pos) == Some(&child_id) {
+            candidate_pos
+        } else if let Some(found) = children.iter().rposition(|&id| id == child_id) {
+            if state.last_visible_pos == usize::MAX || found > state.last_visible_pos {
+                found
+            } else {
+                return Ok(false);
+            }
+        } else {
+            return Ok(false);
+        };
+        let (min_w, min_h) = self
+            .min_sizes
+            .get(&child_id)
+            .copied()
+            .map(|(w, h)| (w.max(0), h.max(0)))
+            .unwrap_or((0, 0));
+        let available = self.client_size(parent_hwnd)?;
+        let Some(&(vertical, horiz_scroll)) = self.container_scrolls.get(&parent_id) else {
+            return Ok(false);
+        };
+        let inner_w = (available.0 - 2 * state.padding).max(1);
+        let inner_h = (available.1 - 2 * state.padding).max(1);
+        let horizontal = state.direction == ContainerDirection::Horizontal;
+        let (place_w, place_h) = if horizontal {
+            (
+                ew.max(min_w).max(1),
+                eh.min(inner_h).max(1).max(min_h).max(1),
+            )
+        } else {
+            (
+                ew.min(inner_w).max(1).max(min_w).max(1),
+                eh.max(min_h).max(1),
+            )
+        };
+
+        let (x_unscrolled, y_unscrolled, next_main_cursor) = if horizontal {
+            (
+                state.next_main_cursor,
+                state.padding,
+                state.next_main_cursor + place_w + state.gap,
+            )
+        } else {
+            (
+                state.padding,
+                state.next_main_cursor,
+                state.next_main_cursor + place_h + state.gap,
+            )
+        };
+        let max_content_right = state.max_content_right.max(x_unscrolled + place_w);
+        let max_content_bottom = state.max_content_bottom.max(y_unscrolled + place_h);
+        let content_width = max_content_right + state.padding;
+        let content_height = max_content_bottom + state.padding;
+
+        let prev_content_w = state.max_content_right + state.padding;
+        let prev_content_h = state.max_content_bottom + state.padding;
+        let scrollbar_flipped = (horiz_scroll
+            && (prev_content_w <= available.0) != (content_width <= available.0))
+            || (vertical && (prev_content_h <= available.1) != (content_height <= available.1));
+        if scrollbar_flipped {
+            self.pending_scrollbar_updates.remove(&(parent_id, false));
+            self.pending_scrollbar_updates.remove(&(parent_id, true));
+            self.scrolling_flow_states.remove(&parent_id);
+            return Ok(false);
+        }
+        // SAFETY: `parent_hwnd` is a live scrolling container HWND on the UI thread.
+        let (old_x, old_y, offset_x, offset_y) = unsafe {
+            let old_x = if horiz_scroll {
+                scroll::position(parent_hwnd, false)
+            } else {
+                0
+            };
+            let old_y = if vertical {
+                scroll::position(parent_hwnd, true)
+            } else {
+                0
+            };
+            let new_x = if horiz_scroll {
+                scroll::clamp_offset(old_x, content_width, available.0)
+            } else {
+                0
+            };
+            let new_y = if vertical {
+                scroll::clamp_offset(old_y, content_height, available.1)
+            } else {
+                0
+            };
+            (old_x, old_y, new_x, new_y)
+        };
+        if (offset_x, offset_y) != (old_x, old_y) {
+            self.pending_scrollbar_updates.remove(&(parent_id, false));
+            self.pending_scrollbar_updates.remove(&(parent_id, true));
+            self.scrolling_flow_states.remove(&parent_id);
+            return Ok(false);
+        }
+        if horiz_scroll {
+            self.pending_scrollbar_updates
+                .insert((parent_id, false), (content_width, available.0));
+        }
+        if vertical {
+            self.pending_scrollbar_updates
+                .insert((parent_id, true), (content_height, available.1));
+        }
+
+        if self
+            .place_child_in_parent(
+                parent_hwnd,
+                child_id,
+                x_unscrolled - offset_x,
+                y_unscrolled - offset_y,
+                place_w,
+                place_h,
+            )
+            .unwrap_or(false)
+        {
+            self.reflow_children(child_id)?;
+        }
+
+        self.scrolling_flow_states.insert(
+            parent_id,
+            ScrollingFlowState {
+                direction: state.direction,
+                gap: state.gap,
+                padding: state.padding,
+                last_visible_pos: pos,
+                next_main_cursor,
+                max_content_right,
+                max_content_bottom,
+            },
+        );
+        self.last_visible_child_pos.insert(parent_id, Some(pos));
+        self.laid_out_containers.insert(parent_id);
+        Ok(true)
+    }
+
     /// Applies automatic layout to `parent_id` and all nested containers:
     /// plans the children inside the parent's current box, assigns their
     /// rects, then lays out nested containers inside the sizes they were just
     /// given. Anchored children keep their explicit positions and sizes.
     fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
+        self.scrolling_flow_states.remove(&parent_id);
         // The shared layout already sized every child of this row: the
         // native pass does not stretch row children on the cross axis, so it
         // squeezed them and the shared layout, seeing no change in its own
@@ -4093,26 +4372,137 @@ impl Win32Backend {
         let available = self.client_size(parent.hwnd)?;
         let parent_hwnd = parent.hwnd;
 
-        let (mut placements, (content_width, content_height)) =
+        let (mut placements, (mut content_width, mut content_height)) =
             self.layout_plan(parent_id, Some(available))?;
         self.laid_out_containers.insert(parent_id);
 
-        if let Some(&(vertical, horizontal)) = self.container_scrolls.get(&parent_id) {
-            // SAFETY: live container HWND; scroll-bar updates are synchronous.
-            let (offset_x, offset_y) = unsafe {
-                (
-                    if horizontal {
-                        scroll::update_range(parent_hwnd, false, content_width, available.0)
-                    } else {
-                        0
-                    },
-                    if vertical {
-                        scroll::update_range(parent_hwnd, true, content_height, available.1)
-                    } else {
-                        0
-                    },
-                )
+        let scroll_offsets = if let Some(&(vertical, horizontal)) =
+            self.container_scrolls.get(&parent_id)
+        {
+            if horizontal {
+                self.pending_scrollbar_updates.remove(&(parent_id, false));
+            }
+            if vertical {
+                self.pending_scrollbar_updates.remove(&(parent_id, true));
+            }
+            let apply_scroll_ranges = |cw: i32, ch: i32, avail: (i32, i32)| -> (i32, i32) {
+                // SAFETY: `parent_hwnd` is a live container HWND on the UI thread; scroll-bar updates are synchronous.
+                unsafe {
+                    (
+                        if horizontal {
+                            scroll::update_range(parent_hwnd, false, cw, avail.0)
+                        } else {
+                            0
+                        },
+                        if vertical {
+                            scroll::update_range(parent_hwnd, true, ch, avail.1)
+                        } else {
+                            0
+                        },
+                    )
+                }
             };
+            let mut offsets = apply_scroll_ranges(content_width, content_height, available);
+            let post_scroll_available = self.client_size(parent_hwnd)?;
+            if post_scroll_available != available {
+                // Toggling `WS_VSCROLL`/`WS_HSCROLL` changes client bounds; re-plan once
+                // so cross-axis clamped children and `ScrollingFlowState` match the visible bar.
+                (placements, (content_width, content_height)) =
+                    self.layout_plan(parent_id, Some(post_scroll_available))?;
+                offsets = apply_scroll_ranges(content_width, content_height, post_scroll_available);
+            }
+            Some(offsets)
+        } else {
+            None
+        };
+
+        let can_cache_scrolling_flow = parent.kind == WidgetKind::Container
+            && self
+                .explicit_sizes
+                .get(&parent_id)
+                .is_some_and(|&(w, h)| w > 0 && h > 0)
+            && !self.flex_sizes.contains_key(&parent_id)
+            && !self.core_sizes.contains_key(&parent_id)
+            && self
+                .container_wraps
+                .get(&parent_id)
+                .copied()
+                .unwrap_or(ContainerWrap::NoWrap)
+                == ContainerWrap::NoWrap;
+        if can_cache_scrolling_flow {
+            let direction = self
+                .container_directions
+                .get(&parent_id)
+                .copied()
+                .unwrap_or(ContainerDirection::Vertical);
+            let horizontal = direction == ContainerDirection::Horizontal;
+            if self
+                .container_scrolls
+                .get(&parent_id)
+                .is_some_and(|&(v, h)| if horizontal { h } else { v })
+            {
+                let children = self
+                    .child_order
+                    .get(&parent_id)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let has_flex_or_anchor = children.iter().any(|cid| {
+                    self.flex_sizes.contains_key(cid)
+                        || (!self.hidden_widgets.contains(cid)
+                            && self
+                                .explicit_positions
+                                .get(cid)
+                                .is_some_and(|&(x, y)| x != 0 || y != 0))
+                });
+                if !has_flex_or_anchor {
+                    let layout_scale = hwnd_layout_scale(parent_hwnd);
+                    let gap = logical_to_device(
+                        self.container_gaps
+                            .get(&parent_id)
+                            .copied()
+                            .unwrap_or(AUTO_LAYOUT_GAP)
+                            .max(0),
+                        layout_scale,
+                    );
+                    let padding = logical_to_device(
+                        self.container_paddings
+                            .get(&parent_id)
+                            .copied()
+                            .unwrap_or(0)
+                            .max(0),
+                        layout_scale,
+                    );
+                    let next_main_cursor = match placements.last() {
+                        Some((_, (x, y, w, h))) => {
+                            if horizontal {
+                                *x + *w + gap
+                            } else {
+                                *y + *h + gap
+                            }
+                        }
+                        None => padding,
+                    };
+                    let last_visible_pos = children
+                        .iter()
+                        .rposition(|id| !self.hidden_widgets.contains(id))
+                        .unwrap_or(usize::MAX);
+                    self.scrolling_flow_states.insert(
+                        parent_id,
+                        ScrollingFlowState {
+                            direction,
+                            gap,
+                            padding,
+                            last_visible_pos,
+                            next_main_cursor,
+                            max_content_right: (content_width - padding).max(0),
+                            max_content_bottom: (content_height - padding).max(0),
+                        },
+                    );
+                }
+            }
+        }
+
+        if let Some((offset_x, offset_y)) = scroll_offsets {
             for (_, (x, y, _, _)) in placements.iter_mut() {
                 *x -= offset_x;
                 *y -= offset_y;
@@ -4121,6 +4511,7 @@ impl Win32Backend {
 
         let mut needs_reflow: HashSet<WidgetId> = HashSet::new();
         for (child_id, (x, y, width, height)) in &placements {
+            #[cfg_attr(not(feature = "widgets-range"), allow(unused_variables))]
             let Some(child) = self.widgets.get(child_id) else {
                 continue;
             };
@@ -4142,40 +4533,9 @@ impl Win32Backend {
                 (place_y, place_h)
             };
 
-            let mut current_rect = RECT::default();
-            // SAFETY: child.hwnd is live on the UI thread.
-            let (pos_changed, size_changed) = unsafe {
-                let _ = GetWindowRect(child.hwnd, &mut current_rect);
-                let current_width = current_rect.right - current_rect.left;
-                let current_height = current_rect.bottom - current_rect.top;
-                let mut origin = POINT {
-                    x: current_rect.left,
-                    y: current_rect.top,
-                };
-                let _ = ScreenToClient(parent_hwnd, &mut origin);
-                (
-                    origin.x != place_x || origin.y != place_y,
-                    current_width != place_w || current_height != place_h,
-                )
-            };
-
-            if pos_changed || size_changed {
-                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-                unsafe {
-                    let _ = SetWindowPos(
-                        child.hwnd,
-                        Some(HWND(null_mut())),
-                        place_x,
-                        place_y,
-                        place_w,
-                        place_h,
-                        SWP_NOZORDER | SWP_NOACTIVATE,
-                    );
-                }
-            }
-
-            if Self::is_layout_container(child.kind)
-                && (size_changed || !self.laid_out_containers.contains(child_id))
+            if self
+                .place_child_in_parent(parent_hwnd, *child_id, place_x, place_y, place_w, place_h)
+                .unwrap_or(false)
             {
                 needs_reflow.insert(*child_id);
             }
@@ -4247,23 +4607,35 @@ impl Win32Backend {
         }
 
         let is_scrolling_container = self.container_scrolls.contains_key(&parent_id);
-        // Nested containers need their own children laid out inside the size
-        // they were just given.
-        for (child_id, _) in &placements {
-            let child_kind = self.widgets.get(child_id).map(|widget| widget.kind);
+        let has_tab_children = {
             #[cfg(feature = "widgets-containers")]
-            if child_kind == Some(WidgetKind::Tabs) {
-                let _ = self.layout_tab_pages(*child_id);
-            } else if child_kind.is_some_and(Self::is_layout_container)
-                && (!is_scrolling_container || needs_reflow.contains(child_id))
             {
-                self.reflow_children(*child_id)?;
+                !self.tab_pages.is_empty()
             }
             #[cfg(not(feature = "widgets-containers"))]
-            if child_kind.is_some_and(Self::is_layout_container)
-                && (!is_scrolling_container || needs_reflow.contains(child_id))
             {
-                self.reflow_children(*child_id)?;
+                false
+            }
+        };
+        // Nested containers need their own children laid out inside the size
+        // they were just given.
+        if !is_scrolling_container || !needs_reflow.is_empty() || has_tab_children {
+            for (child_id, _) in &placements {
+                let child_kind = self.widgets.get(child_id).map(|widget| widget.kind);
+                #[cfg(feature = "widgets-containers")]
+                if child_kind == Some(WidgetKind::Tabs) {
+                    let _ = self.layout_tab_pages(*child_id);
+                } else if child_kind.is_some_and(Self::is_layout_container)
+                    && (!is_scrolling_container || needs_reflow.contains(child_id))
+                {
+                    self.reflow_children(*child_id)?;
+                }
+                #[cfg(not(feature = "widgets-containers"))]
+                if child_kind.is_some_and(Self::is_layout_container)
+                    && (!is_scrolling_container || needs_reflow.contains(child_id))
+                {
+                    self.reflow_children(*child_id)?;
+                }
             }
         }
 
@@ -5578,6 +5950,20 @@ unsafe fn drop_a11y_snapshot(hwnd: HWND) {
     }
 }
 
+/// Returns whether `hwnd` has an explicit accessible name recorded in its
+/// `NATIVE_GUI_A11Y` snapshot without cloning the snapshot heap fields.
+unsafe fn has_a11y_explicit_name(hwnd: HWND) -> bool {
+    // SAFETY: NATIVE_GUI_A11Y is a private property on the live HWND managed by write_a11y_snapshot / remove_a11y_snapshot on the UI thread.
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NATIVE_GUI_A11Y"));
+        if prop.0.is_null() {
+            false
+        } else {
+            (*(prop.0 as *const A11ySnapshot)).name.is_some()
+        }
+    }
+}
+
 /// Clones the accessibility snapshot stored on `hwnd`, when present.
 unsafe fn read_a11y_snapshot(hwnd: HWND) -> Option<A11ySnapshot> {
     // SAFETY: NATIVE_GUI_A11Y is a private property on the live HWND; its Box is installed, borrowed, removed and reconstructed only through the paired ownership helpers.
@@ -6334,6 +6720,46 @@ fn sibling_window(hwnd: HWND, cmd: GET_WINDOW_CMD) -> Option<HWND> {
 fn is_visible_window(hwnd: HWND) -> bool {
     // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
     unsafe { IsWindowVisible(hwnd).as_bool() }
+}
+
+/// Returns `hwnd`'s client-relative rectangle within `parent` when `parent` is
+/// visible and the two rectangles intersect; `None` for hidden parents or
+/// off-viewport children in scrolling containers.
+unsafe fn child_overlaps_visible_parent(hwnd: HWND, parent: HWND) -> Option<RECT> {
+    // SAFETY: `hwnd` and `parent` are live HWNDs on the UI thread; output structs are stack-owned.
+    unsafe {
+        if !IsWindowVisible(parent).as_bool() {
+            return None;
+        }
+        let mut child_rect = RECT::default();
+        let mut client_rect = RECT::default();
+        if GetWindowRect(hwnd, &mut child_rect).is_err()
+            || GetClientRect(parent, &mut client_rect).is_err()
+        {
+            return None;
+        }
+        let mut top_left = POINT {
+            x: child_rect.left,
+            y: child_rect.top,
+        };
+        let mut bottom_right = POINT {
+            x: child_rect.right,
+            y: child_rect.bottom,
+        };
+        let _ = ScreenToClient(parent, &mut top_left);
+        let _ = ScreenToClient(parent, &mut bottom_right);
+        let local = RECT {
+            left: top_left.x,
+            top: top_left.y,
+            right: bottom_right.x,
+            bottom: bottom_right.y,
+        };
+        (local.right > client_rect.left
+            && local.left < client_rect.right
+            && local.bottom > client_rect.top
+            && local.top < client_rect.bottom)
+            .then_some(local)
+    }
 }
 
 /// Length of the overlap between two 1-D intervals (negative when apart).
@@ -8468,6 +8894,12 @@ impl Drop for Win32Backend {
         // icon and the host window dies before any later teardown touches the
         // class it was created from.
         self.shutdown_tray();
+        if let Some(tooltip_hwnd) = self.shared_tooltip.take() {
+            // SAFETY: `tooltip_hwnd` is the backend-owned shared tooltip control on the UI thread.
+            unsafe {
+                let _ = DestroyWindow(tooltip_hwnd);
+            }
+        }
         if self.com_initialized {
             self.com_initialized = false;
 
@@ -8766,6 +9198,25 @@ impl Win32Backend {
             for hwnd in hwnds {
                 // SAFETY: each hwnd was recorded from a live TextInput on this UI thread after its SetWindowPos returned.
                 unsafe { resync_unfocused_single_line_edit(hwnd) };
+            }
+        }
+    }
+
+    fn flush_pending_scrollbar_updates(&mut self) {
+        if self.pending_scrollbar_updates.is_empty() {
+            return;
+        }
+        let pending: Vec<((WidgetId, bool), (i32, i32))> =
+            self.pending_scrollbar_updates.drain().collect();
+        for ((id, vertical), (content, view)) in pending {
+            if !self.container_scrolls.contains_key(&id) {
+                continue;
+            }
+            if let Some(widget) = self.widgets.get(&id) {
+                // SAFETY: `widget.hwnd` is a live scrolling container HWND owned by this backend on the UI thread.
+                unsafe {
+                    let _ = scroll::update_range(widget.hwnd, vertical, content, view);
+                }
             }
         }
     }
@@ -10546,8 +10997,31 @@ impl Backend for Win32Backend {
             ) {
                 raise_edit_text_limit(hwnd, kind);
             }
-            mark_edit_change_silent(hwnd, || SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())))
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
+            let is_edit_control = {
+                #[cfg_attr(
+                    not(any(feature = "widgets-text", feature = "widgets-range")),
+                    allow(unused_mut)
+                )]
+                let mut is_edit = false;
+                #[cfg(feature = "widgets-text")]
+                {
+                    is_edit |= matches!(
+                        kind,
+                        WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                    );
+                }
+                #[cfg(feature = "widgets-range")]
+                {
+                    is_edit |= kind == WidgetKind::SpinBox;
+                }
+                is_edit
+            };
+            if is_edit_control {
+                mark_edit_change_silent(hwnd, || SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr())))
+            } else {
+                SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
+            }
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
             #[cfg(feature = "widgets-text")]
             if kind == WidgetKind::TextInput {
                 resync_unfocused_single_line_edit(hwnd);
@@ -10585,27 +11059,29 @@ impl Backend for Win32Backend {
                 let _ = self.set_tooltip(widget_id, &standin);
             }
             let has_name =
-            // SAFETY: the UIA snapshot is read from the live control.
-            unsafe { read_a11y_snapshot(hwnd).and_then(|s| s.name).is_some() };
+            // SAFETY: the UIA snapshot is inspected on the UI thread without cloning.
+            unsafe { has_a11y_explicit_name(hwnd) };
             if !has_name {
                 let _ = self.set_accessible_name(widget_id, &standin);
             }
         }
         let has_explicit_name =
-        // SAFETY: The VARIANT is initialized or COM-owned; its VARTYPE is checked before accessing the matching union member, and BSTR/interface payload ownership is preserved.
-        unsafe {
-            read_a11y_snapshot(hwnd)
-                .and_then(|s| s.name)
-                .is_some()
-        };
+        // SAFETY: the UIA snapshot is inspected on the UI thread without cloning.
+        unsafe { has_a11y_explicit_name(hwnd) };
         if !has_explicit_name && old_text != text {
-            let old_var = variant_bstr(&old_text);
-            let new_var = variant_bstr(&text);
-            uia_notify_property_changed(hwnd, UIA_NamePropertyId, old_var, new_var);
+            // SAFETY: `UiaClientsAreListening` avoids BSTR COM allocations when no UIA client is attached.
+            if unsafe { UiaClientsAreListening().as_bool() } {
+                let old_var = variant_bstr(&old_text);
+                let new_var = variant_bstr(&text);
+                uia_notify_property_changed(hwnd, UIA_NamePropertyId, old_var, new_var);
+            }
         }
         if old_text != text {
             notify_win_event(EVENT_OBJECT_VALUECHANGE, hwnd, OBJID_CLIENT.0, 0);
-            uia_notify_text_changed(hwnd, &text);
+            // SAFETY: `UiaClientsAreListening` avoids BSTR COM allocations when no UIA client is attached.
+            if unsafe { UiaClientsAreListening().as_bool() } {
+                uia_notify_text_changed(hwnd, &text);
+            }
         }
         Ok(())
     }
@@ -11846,6 +12322,7 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
         }
+        self.invalidate_flow_caches(widget_id);
         self.reflow_from(widget_id)?;
         #[cfg(feature = "widgets-text")]
         if self
@@ -11918,6 +12395,7 @@ impl Backend for Win32Backend {
                 }
             }
             if changed {
+                self.invalidate_flow_caches(widget_id);
                 if let Some(&parent) = self.widget_parents.get(&widget_id) {
                     self.reflow_children(parent)?;
                 }
@@ -12002,6 +12480,7 @@ impl Backend for Win32Backend {
             self.core_sizes
                 .insert(widget_id, (applied_width, applied_height));
         }
+        let invalidate_caches = widget.kind != WidgetKind::Window;
 
         let edit_hwnd = {
             #[cfg(feature = "widgets-text")]
@@ -12058,6 +12537,9 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
         }
+        if invalidate_caches {
+            self.invalidate_flow_caches(widget_id);
+        }
 
         // The shared layout leaves a scrolling container's or SplitPane's
         // children to the native flow, so place them whenever its box
@@ -12111,6 +12593,7 @@ impl Backend for Win32Backend {
             self.min_sizes
                 .insert(widget_id, (width.max(0), height.max(0)));
         }
+        self.invalidate_flow_caches(widget_id);
         self.reflow_from(widget_id)?;
         Ok(())
     }
@@ -13102,6 +13585,7 @@ impl Backend for Win32Backend {
         } else {
             self.explicit_positions.remove(&widget_id);
         }
+        self.invalidate_flow_caches(widget_id);
         self.reflow_from(widget_id)?;
         Ok(())
     }
@@ -13687,6 +14171,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
         self.container_directions.insert(widget_id, direction);
+        self.invalidate_flow_caches(widget_id);
         self.reflow_container_contents(widget_id)?;
 
         Ok(())
@@ -13699,6 +14184,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerWrap)?;
 
         self.container_wraps.insert(widget_id, wrap);
+        self.invalidate_flow_caches(widget_id);
         self.reflow_container_contents(widget_id)?;
 
         Ok(())
@@ -13778,6 +14264,7 @@ impl Backend for Win32Backend {
             }
         }
         self.demote_nested_scrolls();
+        self.invalidate_flow_caches(widget_id);
         self.reflow_from(widget_id)?;
         Ok(())
     }
@@ -13789,6 +14276,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerGap)?;
 
         self.container_gaps.insert(widget_id, gap.max(0));
+        self.invalidate_flow_caches(widget_id);
         self.reflow_container_contents(widget_id)?;
 
         Ok(())
@@ -13801,6 +14289,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerPadding)?;
 
         self.container_paddings.insert(widget_id, padding.max(0));
+        self.invalidate_flow_caches(widget_id);
         self.reflow_container_contents(widget_id)?;
 
         Ok(())
@@ -13916,16 +14405,24 @@ impl Backend for Win32Backend {
         }
 
         self.widget_parents.insert(child, parent);
-        self.child_order
-            .entry(parent)
-            .or_default()
-            .retain(|id| *id != child);
+        let order = self.child_order.entry(parent).or_default();
+        let prev_len = order.len();
+        order.retain(|id| *id != child);
+        if order.len() != prev_len {
+            self.invalidate_flow_caches(parent);
+        }
         if !self.container_scrolls.is_empty() && !self.scroll_requests.is_empty() {
             self.demote_nested_scrolls();
         }
         self.child_order.entry(parent).or_default().push(child);
-        self.laid_out_containers.remove(&parent);
-        self.reflow_container_contents(parent)?;
+        if parent_is_tabs
+            || self.hidden_widgets.contains(&child)
+            || !self.try_place_tail_child(parent, child)?
+        {
+            self.invalidate_flow_caches(parent);
+            self.laid_out_containers.remove(&parent);
+            self.reflow_container_contents(parent)?;
+        }
 
         if parent_is_tabs {
             self.register_tab_page(parent, child)?;
@@ -14100,6 +14597,9 @@ impl Backend for Win32Backend {
                 .entry(old_parent)
                 .or_default()
                 .retain(|id| *id != widget_id);
+            self.scrolling_flow_states.remove(&old_parent);
+            self.last_visible_child_pos.remove(&old_parent);
+            self.laid_out_containers.remove(&old_parent);
         }
         self.add_child(new_parent, widget_id)
     }
@@ -14110,13 +14610,97 @@ impl Backend for Win32Backend {
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
 
-        // SAFETY: The target HWND is live on the UI thread; ShowWindow(SW_SHOW) displays it.
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOW);
+        let parent_id = self.widget_parents.get(&widget_id).copied();
+        if kind != WidgetKind::Window
+            && !self.hidden_widgets.contains(&widget_id)
+            && !self.is_tab_page(widget_id)
+            && parent_id.is_some_and(|pid| self.laid_out_containers.contains(&pid))
+        {
+            let visible_style =
+                // SAFETY: `hwnd` is live on the UI thread; reading its style bits has no side effects.
+                unsafe { (GetWindowLongW(hwnd, GWL_STYLE) as u32) & WS_VISIBLE.0 != 0 };
+            let needs_datepicker_sync = {
+                #[cfg(feature = "widgets-pickers")]
+                {
+                    self.has_date_picker
+                        && (Self::is_layout_container(kind) || kind == WidgetKind::DatePicker)
+                }
+                #[cfg(not(feature = "widgets-pickers"))]
+                {
+                    false
+                }
+            };
+            let needs_progress_sync = {
+                #[cfg(feature = "widgets-range")]
+                {
+                    !self.widget_values.is_empty()
+                        && (Self::is_layout_container(kind) || kind == WidgetKind::ProgressBar)
+                }
+                #[cfg(not(feature = "widgets-range"))]
+                {
+                    false
+                }
+            };
+            if visible_style
+                && !needs_datepicker_sync
+                && !needs_progress_sync
+                && self.tab_pages.is_empty()
+            {
+                return Ok(());
+            }
+        }
+        if kind == WidgetKind::Window {
+            // SAFETY: The target HWND is live on the UI thread; ShowWindow(SW_SHOW) displays it.
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_SHOW);
+            }
+        } else {
+            let overlaps_visible_parent = parent_id
+                .and_then(|pid| self.widgets.get(&pid))
+                .map(|w| w.hwnd)
+                .is_some_and(|parent| {
+                    // SAFETY: `hwnd` and `parent` are live HWNDs on the UI thread.
+                    unsafe { child_overlaps_visible_parent(hwnd, parent).is_some() }
+                });
+            // SAFETY: `hwnd` is live on the UI thread; `SetWindowPos(SWP_SHOWWINDOW | SWP_NOREDRAW)` avoids synchronous per-row DWM/redraw churn when toggling bulk child rows (B-1786).
+            unsafe {
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_SHOWWINDOW
+                        | SWP_NOREDRAW
+                        | SWP_NOSENDCHANGING
+                        | SWP_NOZORDER
+                        | SWP_NOACTIVATE
+                        | SWP_NOMOVE
+                        | SWP_NOSIZE,
+                );
+                if overlaps_visible_parent {
+                    let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                        Some(hwnd),
+                        None,
+                        None,
+                        windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                            | windows::Win32::Graphics::Gdi::RDW_ERASE
+                            | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN,
+                    );
+                }
+            }
         }
         self.hidden_widgets.remove(&widget_id);
-
-        self.reflow_from(widget_id)?;
+        if let Some(pid) = parent_id {
+            if !self.try_place_tail_child(pid, widget_id)? {
+                self.invalidate_flow_caches(pid);
+                self.reflow_container_contents(pid)?;
+            }
+        } else {
+            self.invalidate_flow_caches(widget_id);
+            self.reflow_from(widget_id)?;
+        }
 
         // Date pickers must receive DTM_SETFORMAT after they are visible;
         // applying it only at create time still space-pads single-digit days
@@ -14242,37 +14826,7 @@ impl Backend for Win32Backend {
             // SAFETY: `hwnd` and `parent_hwnd` are live HWNDs on the UI thread; hiding via `SetWindowPos` avoids synchronous per-row DWM/redraw churn and only invalidates visible parent overlaps (B-1742).
             unsafe {
                 let invalidate_rect = parent_hwnd.and_then(|parent| {
-                    if !IsWindowVisible(parent).as_bool() {
-                        return None;
-                    }
-                    let mut child_rect = RECT::default();
-                    let mut client_rect = RECT::default();
-                    if GetWindowRect(hwnd, &mut child_rect).is_err()
-                        || GetClientRect(parent, &mut client_rect).is_err()
-                    {
-                        return None;
-                    }
-                    let mut top_left = POINT {
-                        x: child_rect.left,
-                        y: child_rect.top,
-                    };
-                    let mut bottom_right = POINT {
-                        x: child_rect.right,
-                        y: child_rect.bottom,
-                    };
-                    let _ = ScreenToClient(parent, &mut top_left);
-                    let _ = ScreenToClient(parent, &mut bottom_right);
-                    let local = RECT {
-                        left: top_left.x,
-                        top: top_left.y,
-                        right: bottom_right.x,
-                        bottom: bottom_right.y,
-                    };
-                    (local.right > client_rect.left
-                        && local.left < client_rect.right
-                        && local.bottom > client_rect.top
-                        && local.top < client_rect.bottom)
-                        .then_some((parent, local))
+                    child_overlaps_visible_parent(hwnd, parent).map(|local| (parent, local))
                 });
                 let _ = SetWindowPos(
                     hwnd,
@@ -14297,33 +14851,163 @@ impl Backend for Win32Backend {
         self.hidden_widgets.insert(widget_id);
         // Reflow so the freed slot is reclaimed (GALLERY-014, B-364).
         // If the widget has a parent with fixed explicit size and there are no
-        // visible siblings after it in the parent's flow, no layout geometry
-        // changes, so we can skip the reflow pass.
+        // visible siblings after it in the parent's flow, no sibling layout
+        // geometry changes, so we can skip the O(N) reflow pass (amortized O(1)
+        // via `last_visible_child_pos` + `scrolling_flow_states`, B-1786).
         let can_skip_reflow = if let Some(&parent_id) = self.widget_parents.get(&widget_id) {
-            if let Some(&(w, h)) = self.explicit_sizes.get(&parent_id) {
+            let tail_after_hide = if let Some(&(w, h)) = self.explicit_sizes.get(&parent_id) {
                 if w > 0 && h > 0 && !self.flex_sizes.contains_key(&parent_id) {
                     if let Some(children) = self.child_order.get(&parent_id) {
-                        if let Some(pos) = children.iter().rposition(|&id| id == widget_id) {
-                            children[pos + 1..]
-                                .iter()
-                                .all(|id| self.hidden_widgets.contains(id))
-                        } else {
-                            false
+                        match self.last_visible_child_pos.get(&parent_id).copied() {
+                            Some(Some(last)) if children.get(last) == Some(&widget_id) => {
+                                let next_last = (0..last)
+                                    .rev()
+                                    .find(|&idx| !self.hidden_widgets.contains(&children[idx]));
+                                Some((true, next_last))
+                            }
+                            Some(Some(last))
+                                if children
+                                    .get(last)
+                                    .is_some_and(|id| !self.hidden_widgets.contains(id)) =>
+                            {
+                                Some((false, Some(last)))
+                            }
+                            _ => {
+                                let last_vis = children
+                                    .iter()
+                                    .rposition(|id| !self.hidden_widgets.contains(id));
+                                let skipped = match last_vis {
+                                    None => true,
+                                    Some(last) => children
+                                        .iter()
+                                        .rposition(|&id| id == widget_id)
+                                        .is_some_and(|pos| pos > last),
+                                };
+                                Some((skipped, last_vis))
+                            }
                         }
                     } else {
-                        false
+                        None
                     }
                 } else {
-                    false
+                    None
                 }
             } else {
-                false
+                None
+            };
+            match tail_after_hide {
+                Some((true, next_last)) => {
+                    if let Some(&(vertical, horiz_scroll)) = self.container_scrolls.get(&parent_id)
+                    {
+                        let updated_scroll = if vertical && !horiz_scroll {
+                            if let (Some(state), Some(parent_w)) = (
+                                self.scrolling_flow_states.get(&parent_id).copied(),
+                                self.widgets.get(&parent_id),
+                            ) {
+                                if state.direction == ContainerDirection::Vertical {
+                                    let parent_hwnd = parent_w.hwnd;
+                                    if let Ok(available) = self.client_size(parent_hwnd) {
+                                        // SAFETY: `parent_hwnd` is live on the UI thread; reading scroll position and updating range follow Win32 ABI.
+                                        let old_y = unsafe { scroll::position(parent_hwnd, true) };
+                                        let max_bottom = match next_last {
+                                            Some(nl) => self
+                                                .child_order
+                                                .get(&parent_id)
+                                                .and_then(|c| c.get(nl))
+                                                .and_then(|id| self.widgets.get(id))
+                                                .map(|child_w| {
+                                                    let mut r = RECT::default();
+                                                    // SAFETY: `child_w.hwnd` and `parent_hwnd` are live HWNDs on the UI thread.
+                                                    unsafe {
+                                                        let _ = GetWindowRect(child_w.hwnd, &mut r);
+                                                        let mut origin = POINT {
+                                                            x: r.left,
+                                                            y: r.top,
+                                                        };
+                                                        let _ = ScreenToClient(
+                                                            parent_hwnd,
+                                                            &mut origin,
+                                                        );
+                                                        (origin.y + (r.bottom - r.top) + old_y)
+                                                            .max(0)
+                                                    }
+                                                }),
+                                            None => Some(0),
+                                        };
+                                        if let Some(max_content_bottom) = max_bottom {
+                                            let content_height = max_content_bottom + state.padding;
+                                            let prev_content_height =
+                                                state.max_content_bottom + state.padding;
+                                            let scrollbar_flipped = (prev_content_height
+                                                <= available.1)
+                                                != (content_height <= available.1);
+                                            let next_main_cursor = match next_last {
+                                                Some(_) => max_content_bottom + state.gap,
+                                                None => state.padding,
+                                            };
+                                            let new_y = scroll::clamp_offset(
+                                                old_y,
+                                                content_height,
+                                                available.1,
+                                            );
+                                            if !scrollbar_flipped && new_y == old_y {
+                                                self.pending_scrollbar_updates.insert(
+                                                    (parent_id, true),
+                                                    (content_height, available.1),
+                                                );
+                                                self.scrolling_flow_states.insert(
+                                                    parent_id,
+                                                    ScrollingFlowState {
+                                                        last_visible_pos: next_last
+                                                            .unwrap_or(usize::MAX),
+                                                        next_main_cursor,
+                                                        max_content_bottom,
+                                                        ..state
+                                                    },
+                                                );
+                                                self.last_visible_child_pos
+                                                    .insert(parent_id, next_last);
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        } else {
+                                            false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                } else {
+                                    false
+                                }
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        };
+                        if !updated_scroll {
+                            self.scrolling_flow_states.remove(&parent_id);
+                        }
+                        updated_scroll
+                    } else {
+                        self.last_visible_child_pos.insert(parent_id, next_last);
+                        self.scrolling_flow_states.remove(&parent_id);
+                        true
+                    }
+                }
+                Some((false, next_last)) => {
+                    self.last_visible_child_pos.insert(parent_id, next_last);
+                    false
+                }
+                None => false,
             }
         } else {
             false
         };
 
         if !can_skip_reflow {
+            self.invalidate_flow_caches(widget_id);
             self.reflow_from(widget_id)?;
         }
 
@@ -14453,6 +15137,22 @@ impl Backend for Win32Backend {
                 let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
             }
             drop_uia_provider(hwnd);
+            if self.tooltip_registered.remove(&widget_id) {
+                if let Some(tip) = self.shared_tooltip {
+                    let tool = TTTOOLINFOW {
+                        cbSize: size_of::<TTTOOLINFOW>() as u32,
+                        hwnd,
+                        uId: hwnd.0 as usize,
+                        ..Default::default()
+                    };
+                    let _ = SendMessageW(
+                        tip,
+                        TTM_DELTOOLW,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
+                    );
+                }
+            }
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_SOURCE"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DROP_TARGET"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_NATIVE_DRAG_PRESS"));
@@ -14520,7 +15220,14 @@ impl Backend for Win32Backend {
         self.split_ratios.remove(&widget_id);
         self.split_last_positions.remove(&widget_id);
         self.widgets.remove(&widget_id);
-        self.widget_parents.remove(&widget_id);
+        self.pending_scrollbar_updates.remove(&(widget_id, true));
+        self.pending_scrollbar_updates.remove(&(widget_id, false));
+        self.scrolling_flow_states.remove(&widget_id);
+        if let Some(old_parent) = self.widget_parents.remove(&widget_id) {
+            self.last_visible_child_pos.remove(&old_parent);
+            self.scrolling_flow_states.remove(&old_parent);
+        }
+        self.last_visible_child_pos.remove(&widget_id);
         self.child_order.remove(&widget_id);
         for children in self.child_order.values_mut() {
             children.retain(|&id| id != widget_id);
@@ -14530,7 +15237,6 @@ impl Backend for Win32Backend {
         self.canvas_scenes.remove(&widget_id);
         self.canvas_surfaces.remove(&widget_id);
         self.tooltips.remove(&widget_id);
-        self.tooltip_controls.remove(&widget_id);
         self.link_urls.remove(&widget_id);
         self.link_texts.remove(&widget_id);
         if let Some(buddy) = self.spin_buddies.remove(&widget_id) {
@@ -15065,57 +15771,38 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         reject_embedded_nul(text)?;
-        if self.tooltip_controls.contains_key(&widget_id)
+        if self.tooltip_registered.contains(&widget_id)
             && self.tooltips.get(&widget_id).map(String::as_str) == Some(text)
         {
             return Ok(());
         }
         let hwnd = widget.hwnd;
+        let kind = widget.kind;
         let wide = to_wide(text);
 
-        // SAFETY: The target HWND is live on its owning UI thread; SetFocus consumes the handle and returns only the previous focus HWND.
+        // SAFETY: `hwnd` and `control` are live UI-thread HWNDs; `TTTOOLINFOW` and `wide` stay alive through the synchronous SendMessageW call.
         unsafe {
-            // Re-use an existing per-widget tooltip control when possible; the
-            // control is a child of the tool window, so it dies with it.
-            let control = match self.tooltip_controls.get(&widget_id) {
-                Some(&control) => {
-                    let tool = TTTOOLINFOW {
-                        cbSize: size_of::<TTTOOLINFOW>() as u32,
-                        uFlags: TTF_IDISHWND | TTF_SUBCLASS,
-                        hwnd,
-                        uId: hwnd.0 as usize,
-                        lpszText: PWSTR(wide.as_ptr() as *mut u16),
-                        ..Default::default()
-                    };
-                    let _ = SendMessageW(
-                        control,
-                        TTM_SETTOOLINFOW,
-                        Some(WPARAM(0)),
-                        Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
-                    );
-                    control
-                }
+            // Share one backend-owned TOOLTIPS_CLASSW window across tools so
+            // rows with tooltips do not multiply WS_POPUP HWNDs in win32k (B-1786).
+            let control = match self.shared_tooltip {
+                Some(control) => control,
                 None => {
-                    let control = {
-                        seed_creation_sentinel();
-                        CreateWindowExW(
-                            WINDOW_EX_STYLE(0),
-                            TOOLTIPS_CLASSW,
-                            None,
-                            WS_POPUP | WINDOW_STYLE(TTS_ALWAYSTIP),
-                            0,
-                            0,
-                            0,
-                            0,
-                            Some(hwnd),
-                            None,
-                            Some(self.hinstance),
-                            None,
-                        )
-                        .map_err(|_| {
-                            creation_failure("CreateWindowExW (tooltip)", GetLastError().0)
-                        })?
-                    };
+                    seed_creation_sentinel();
+                    let control = CreateWindowExW(
+                        WINDOW_EX_STYLE(0),
+                        TOOLTIPS_CLASSW,
+                        None,
+                        WS_POPUP | WINDOW_STYLE(TTS_ALWAYSTIP),
+                        0,
+                        0,
+                        0,
+                        0,
+                        None,
+                        None,
+                        Some(self.hinstance),
+                        None,
+                    )
+                    .map_err(|_| creation_failure("CreateWindowExW (tooltip)", GetLastError().0))?;
                     let _ = SendMessageW(control, TTM_ACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
                     let _ = SendMessageW(
                         control,
@@ -15123,28 +15810,33 @@ impl Backend for Win32Backend {
                         Some(WPARAM(0)),
                         Some(LPARAM(300)),
                     );
-                    let tool = TTTOOLINFOW {
-                        cbSize: size_of::<TTTOOLINFOW>() as u32,
-                        uFlags: TTF_IDISHWND | TTF_SUBCLASS,
-                        hwnd,
-                        uId: hwnd.0 as usize,
-                        lpszText: PWSTR(wide.as_ptr() as *mut u16),
-                        ..Default::default()
-                    };
-                    let _ = SendMessageW(
-                        control,
-                        TTM_ADDTOOLW,
-                        Some(WPARAM(0)),
-                        Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
-                    );
+                    self.shared_tooltip = Some(control);
                     control
                 }
             };
-            self.tooltip_controls.insert(widget_id, control);
+            let tool = TTTOOLINFOW {
+                cbSize: size_of::<TTTOOLINFOW>() as u32,
+                uFlags: TTF_IDISHWND | TTF_SUBCLASS,
+                hwnd,
+                uId: hwnd.0 as usize,
+                lpszText: PWSTR(wide.as_ptr() as *mut u16),
+                ..Default::default()
+            };
+            let msg = if self.tooltip_registered.contains(&widget_id) {
+                TTM_SETTOOLINFOW
+            } else {
+                TTM_ADDTOOLW
+            };
+            let _ = SendMessageW(
+                control,
+                msg,
+                Some(WPARAM(0)),
+                Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
+            );
+            self.tooltip_registered.insert(widget_id);
         }
 
         self.tooltips.insert(widget_id, text.to_owned());
-        let kind = widget.kind;
         let tooltip = (!text.is_empty()).then(|| text.to_owned());
         // SAFETY: The widget HWND is live on the UI thread; the snapshot property is replaced through its ownership helpers.
         unsafe {
@@ -15181,6 +15873,8 @@ impl Backend for Win32Backend {
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        self.flush_pending_edit_start_resync();
+        self.flush_pending_scrollbar_updates();
         self.service_due_timers()?;
         if let Some(event) = self.pending_events.pop_front() {
             return Ok(event);
@@ -15303,6 +15997,7 @@ impl Backend for Win32Backend {
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.flush_pending_edit_start_resync();
+        self.flush_pending_scrollbar_updates();
         self.service_due_timers()?;
         // Queued responses (e.g. from modal confirm dialogs or timer events) come first.
         if let Some(event) = self.pending_events.pop_front() {
@@ -18396,6 +19091,22 @@ impl Win32Backend {
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
             clear_list_row_icons_prop(old_hwnd);
+            if self.tooltip_registered.remove(&widget_id) {
+                if let Some(tip) = self.shared_tooltip {
+                    let tool = TTTOOLINFOW {
+                        cbSize: size_of::<TTTOOLINFOW>() as u32,
+                        hwnd: old_hwnd,
+                        uId: old_hwnd.0 as usize,
+                        ..Default::default()
+                    };
+                    let _ = SendMessageW(
+                        tip,
+                        TTM_DELTOOLW,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
+                    );
+                }
+            }
             let _ = DestroyWindow(old_hwnd);
             new_hwnd
         };
@@ -19046,6 +19757,8 @@ impl Win32Backend {
             };
             let rescale_coord = |value: i32| -> i32 { (f64::from(value) * ratio).round() as i32 };
             for (id, _) in &members {
+                self.scrolling_flow_states.remove(id);
+                self.last_visible_child_pos.remove(id);
                 if let Some(size) = self.explicit_sizes.get_mut(id) {
                     *size = (rescale(size.0), rescale(size.1));
                 }
@@ -21152,6 +21865,16 @@ impl Win32Backend {
         };
         if widget.kind != WidgetKind::Window {
             return Err(GuiError::UnsupportedWidget("capture_window"));
+        }
+        for (&(id, vertical), &(content, view)) in &self.pending_scrollbar_updates {
+            if self.container_scrolls.contains_key(&id) {
+                if let Some(scroll_w) = self.widgets.get(&id) {
+                    // SAFETY: `scroll_w.hwnd` is a live scrolling container HWND owned by this backend.
+                    unsafe {
+                        let _ = scroll::update_range(scroll_w.hwnd, vertical, content, view);
+                    }
+                }
+            }
         }
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe { capture_hwnd_rgba(widget.hwnd, frame_inclusive) }
@@ -36963,6 +37686,320 @@ mod tests {
             .0
         };
         assert_eq!(cleared_img_list, 0);
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn shared_tooltip_reuses_single_hwnd_updates_recreated_lists_and_cleans_up() {
+        #[allow(unused_imports)]
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        #[allow(unused_imports)]
+        use windows::Win32::UI::Controls::{TTF_IDISHWND, TTTOOLINFOW};
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+        const TTM_GETTOOLCOUNT: u32 = 0x040D;
+        const TTM_GETTEXTW: u32 = 0x0438;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSharedTooltip").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Shared tooltip"))
+            .expect("window");
+        let btn_a = ui.create(WidgetKind::Button, Some("Alpha")).expect("btn_a");
+        let btn_b = ui.create(WidgetKind::Button, Some("Beta")).expect("btn_b");
+        ui.attach(window, btn_a).expect("attach a");
+        ui.attach(window, btn_b).expect("attach b");
+        ui.show(window).expect("show");
+
+        ui.set_tooltip(btn_a, "First tip").expect("tip a");
+        let tip_hwnd = ui.backend().shared_tooltip.expect("shared tooltip hwnd");
+        let tool_count = || -> isize {
+            // SAFETY: `tip_hwnd` is the live backend-owned TOOLTIPS_CLASSW HWND on the UI thread.
+            unsafe { SendMessageW(tip_hwnd, TTM_GETTOOLCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 }
+        };
+        let tool_text = |hwnd: HWND| -> String {
+            let mut buf = vec![0u16; 128];
+            let mut info = TTTOOLINFOW {
+                cbSize: std::mem::size_of::<TTTOOLINFOW>() as u32,
+                uFlags: TTF_IDISHWND,
+                hwnd,
+                uId: hwnd.0 as usize,
+                lpszText: windows::core::PWSTR(buf.as_mut_ptr()),
+                ..Default::default()
+            };
+            // SAFETY: `tip_hwnd` and `hwnd` are live UI-thread HWNDs and `buf` outlives `TTM_GETTEXTW`.
+            unsafe {
+                let _ = SendMessageW(
+                    tip_hwnd,
+                    TTM_GETTEXTW,
+                    Some(WPARAM(buf.len())),
+                    Some(LPARAM(&mut info as *mut TTTOOLINFOW as isize)),
+                );
+            }
+            let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+            String::from_utf16_lossy(&buf[..len])
+        };
+
+        assert_eq!(tool_count(), 1);
+        ui.set_tooltip(btn_b, "Second tip").expect("tip b");
+        assert_eq!(
+            ui.backend().shared_tooltip,
+            Some(tip_hwnd),
+            "all widgets share one TOOLTIPS_CLASSW HWND"
+        );
+        assert_eq!(tool_count(), 2);
+
+        ui.set_tooltip(btn_a, "First updated")
+            .expect("update tip a");
+        assert_eq!(tool_count(), 2);
+        let hwnd_a = ui.backend().widgets.get(&btn_a).expect("btn_a").hwnd;
+        assert_eq!(tool_text(hwnd_a), "First updated");
+
+        #[cfg(feature = "widgets-data")]
+        {
+            let list = ui.create(WidgetKind::ListView, None).expect("list view");
+            ui.attach(window, list).expect("attach list");
+            ui.set_tooltip(list, "List tip").expect("tip list");
+            assert_eq!(tool_count(), 3);
+            let old_list_hwnd = ui.backend().widgets.get(&list).expect("list old").hwnd;
+
+            ui.set_list_columns(list, &[ColumnSpec::new("Col").with_width(120)])
+                .expect("recreate columned list view");
+            let new_list_hwnd = ui.backend().widgets.get(&list).expect("list new").hwnd;
+            assert_ne!(new_list_hwnd, old_list_hwnd);
+            assert_eq!(
+                tool_count(),
+                3,
+                "ListView recreation must delete old tool and register new HWND"
+            );
+            assert_eq!(tool_text(new_list_hwnd), "List tip");
+
+            ui.remove(list).expect("remove list");
+            assert_eq!(tool_count(), 2);
+            assert!(!ui.backend().tooltip_registered.contains(&list));
+        }
+
+        ui.remove(btn_a).expect("remove btn_a");
+        assert_eq!(tool_count(), 1);
+        assert!(!ui.backend().tooltip_registered.contains(&btn_a));
+
+        ui.remove(window).ok();
+    }
+
+    fn assert_scrolling_flow_matches_full_reflow(
+        ui: &mut Ui<Win32Backend>,
+        scroll: WidgetId,
+        rows: &[WidgetId],
+        phase: &str,
+    ) {
+        #[allow(unused_imports)]
+        use windows::Win32::Foundation::RECT;
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, GetWindowRect, SB_VERT, SCROLLINFO, SIF_ALL,
+        };
+
+        let snapshot_state = |ui: &mut Ui<Win32Backend>| {
+            let _ = ui.poll_event();
+            let scroll_hwnd = ui.backend().widgets.get(&scroll).expect("scroll").hwnd;
+            let mut si = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_ALL,
+                ..Default::default()
+            };
+            // SAFETY: `scroll_hwnd` is live on the UI thread; `SCROLLINFO` is stack-owned.
+            unsafe {
+                let _ = GetScrollInfo(scroll_hwnd, SB_VERT, &mut si);
+            }
+            let rects: Vec<_> = rows
+                .iter()
+                .map(|id| {
+                    ui.backend().widgets.get(id).map(|w| {
+                        let mut r = RECT::default();
+                        // SAFETY: `w.hwnd` is live on the UI thread; `r` is stack-owned.
+                        unsafe {
+                            let _ = GetWindowRect(w.hwnd, &mut r);
+                        }
+                        let hidden = ui.backend().hidden_widgets.contains(id);
+                        (r.left, r.top, r.right, r.bottom, hidden)
+                    })
+                })
+                .collect();
+            (si.nMin, si.nMax, si.nPage, si.nPos, rects)
+        };
+
+        let cached = snapshot_state(ui);
+        ui.backend_mut()
+            .reflow_children(scroll)
+            .expect("full reflow");
+        let uncached = snapshot_state(ui);
+        assert_eq!(
+            cached, uncached,
+            "phase '{phase}': incremental scrolling flow diverged from full reflow"
+        );
+    }
+
+    #[test]
+    fn scrolling_flow_caches_match_uncached_layout_across_tail_and_non_tail_ops() {
+        #[allow(unused_imports)]
+        use windows::Win32::UI::Controls::SetScrollInfo;
+        #[allow(unused_imports)]
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
+        };
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiScrollingFlowCache").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Scrolling flow cache"))
+            .expect("window");
+        ui.set_size(window, 320, 220).expect("window size");
+
+        let scroll = ui.create(WidgetKind::Container, None).expect("scroll");
+        ui.set_size(scroll, 260, 120).expect("scroll size");
+        ui.set_container_scroll(scroll, true, false)
+            .expect("scroll flags");
+        ui.set_container_padding(scroll, 6).expect("padding");
+        ui.set_container_gap(scroll, 4).expect("gap");
+        ui.attach(window, scroll).expect("attach scroll");
+
+        let spare = ui.create(WidgetKind::Container, None).expect("spare");
+        ui.set_size(spare, 260, 40).expect("spare size");
+        ui.attach(window, spare).expect("attach spare");
+
+        let mut rows = Vec::with_capacity(16);
+        for idx in 0..16 {
+            let row = ui.create(WidgetKind::Container, None).expect("row");
+            ui.set_size(row, 220, 28).expect("row size");
+            let label = ui
+                .create(WidgetKind::Label, Some(&format!("Row {idx}")))
+                .expect("label");
+            ui.set_size(label, 200, 20).expect("label size");
+            ui.attach(row, label).expect("attach label");
+            ui.attach(scroll, row).expect("attach row");
+            rows.push(row);
+        }
+        ui.show(window).expect("show window");
+
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows,
+            "initial 16 tail appends",
+        );
+
+        for &row in rows[4..].iter().rev() {
+            ui.hide(row).expect("reverse tail hide");
+        }
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows,
+            "reverse tail hide 15..=4",
+        );
+
+        ui.hide(rows[1]).expect("non-tail hide");
+        assert_scrolling_flow_matches_full_reflow(&mut ui, scroll, &rows, "non-tail hide 1");
+
+        ui.show(rows[1]).expect("restore non-tail row 1");
+        for &row in &rows[4..] {
+            ui.show(row).expect("tail show 4..=15");
+        }
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows,
+            "mixed restore + tail show 4..=15",
+        );
+
+        let scroll_hwnd = ui.backend().widgets.get(&scroll).expect("scroll").hwnd;
+        // SAFETY: `scroll_hwnd` is live on the UI thread; scroll to the bottom range before hiding.
+        unsafe {
+            let mut si = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_ALL,
+                ..Default::default()
+            };
+            let _ = GetScrollInfo(scroll_hwnd, SB_VERT, &mut si);
+            let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
+            si.fMask = SIF_POS;
+            si.nPos = max_pos;
+            SetScrollInfo(scroll_hwnd, SB_VERT, &si, true);
+        }
+        ui.backend_mut()
+            .reflow_children(scroll)
+            .expect("scroll down reflow");
+        for &row in rows[4..].iter().rev() {
+            ui.hide(row).expect("scrolled reverse tail hide");
+        }
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows,
+            "scrolled reverse tail hide clamping offset",
+        );
+
+        ui.remove(rows[15]).expect("remove tail row");
+        ui.backend_mut()
+            .reparent(rows[14], spare)
+            .expect("reparent row");
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows[..14],
+            "after remove + reparent",
+        );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn scrolling_flow_caches_match_uncached_layout_across_scrollbar_threshold_and_cross_clamp() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiScrollingScrollbarThreshold").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Scrolling threshold"))
+            .expect("window");
+        ui.set_size(window, 300, 180).expect("window size");
+
+        let scroll = ui.create(WidgetKind::Container, None).expect("scroll");
+        ui.set_size(scroll, 260, 120).expect("scroll size");
+        ui.set_container_scroll(scroll, true, false)
+            .expect("scroll flags");
+        ui.set_container_padding(scroll, 6).expect("padding");
+        ui.set_container_gap(scroll, 4).expect("gap");
+        ui.attach(window, scroll).expect("attach scroll");
+        ui.show(window).expect("show window");
+
+        let mut rows = Vec::new();
+        for _ in 0..6 {
+            let row = ui.create(WidgetKind::Container, None).expect("row");
+            // Intentionally wider than viewport-minus-scrollbar so cross-axis clamping
+            // must match `layout_plan` across the scrollbar-visibility threshold.
+            ui.set_size(row, 252, 28).expect("row size");
+            ui.attach(scroll, row).expect("attach row");
+            rows.push(row);
+        }
+
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows,
+            "crossing scrollbar appearance with wide rows",
+        );
+        for &row in rows[2..].iter().rev() {
+            ui.hide(row).expect("hide across scrollbar disappearance");
+        }
+        assert_scrolling_flow_matches_full_reflow(
+            &mut ui,
+            scroll,
+            &rows,
+            "crossing scrollbar disappearance with wide rows",
+        );
 
         ui.remove(window).ok();
     }

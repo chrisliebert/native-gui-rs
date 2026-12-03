@@ -685,6 +685,76 @@ mod win32_evidence {
 
         ui.remove(window).ok();
     }
+
+    /// B-1786 regression: narrowing and clearing a 256-row burst filter on Win32
+    /// must keep both hide-tail (`TextChanged "ERROR"`) and restore-rows (`TextChanged ""`)
+    /// responsive under `FEEDBACK_BUDGET`, including after repeating the cycle.
+    #[test]
+    fn test_b1786_log_viewer_filter_burst_and_restore_win32() {
+        const FEEDBACK_BUDGET: Duration = Duration::from_millis(100);
+        let backend = Win32Backend::new("native_gui.test.b1786_log_burst").expect("win32 backend");
+        let mut ui = Ui::new(backend);
+
+        let mut app = LogViewerApp::default();
+        let window = app.build(&mut ui).expect("build LogViewerApp on Win32");
+        ui.show(window).expect("show window");
+        let controls = app.controls.expect("controls built");
+
+        for i in 0..RING_ENTRIES {
+            let prefix = match i % 10 {
+                0 => "ERROR",
+                1 | 2 => "WARN",
+                _ => "INFO",
+            };
+            app.model.apply(Envelope {
+                generation: app.generation,
+                sequence: i as u64,
+                frame: Frame::Line {
+                    epoch: 0,
+                    text: format!("{prefix} [worker-{}] b1786 entry {:04}", i % 4, i),
+                },
+            });
+        }
+        app.refresh_views(&mut ui).expect("initial refresh");
+
+        let t_narrow = Instant::now();
+        app.update(
+            &mut ui,
+            UiEvent::TextChanged {
+                widget_id: controls.filter_input,
+                text: "ERROR".into(),
+            },
+        )
+        .expect("narrow filter");
+        let narrow_elapsed = t_narrow.elapsed();
+
+        let t_restore = Instant::now();
+        app.update(
+            &mut ui,
+            UiEvent::TextChanged {
+                widget_id: controls.filter_input,
+                text: String::new(),
+            },
+        )
+        .expect("restore filter");
+        let restore_elapsed = t_restore.elapsed();
+
+        println!(
+            "B-1786 narrow={:?}, restore={:?}",
+            narrow_elapsed, restore_elapsed
+        );
+        assert!(
+            narrow_elapsed < FEEDBACK_BUDGET,
+            "narrow filter must stay under {FEEDBACK_BUDGET:?}, was {narrow_elapsed:?}"
+        );
+        assert!(
+            restore_elapsed < FEEDBACK_BUDGET,
+            "restore filter must stay under {FEEDBACK_BUDGET:?}, was {restore_elapsed:?}"
+        );
+        assert_eq!(app.model.visible_ids().len(), RING_ENTRIES);
+
+        ui.remove(window).ok();
+    }
 }
 
 #[cfg(not(all(target_os = "windows", feature = "windows-backend")))]

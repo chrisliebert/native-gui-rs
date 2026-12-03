@@ -46,6 +46,7 @@ pub struct LogViewerApp {
     pub filter_severity: Option<Severity>,
     row_widgets: Vec<RowWidget>,
     last_detail: Option<String>,
+    last_status: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -74,6 +75,7 @@ impl Default for LogViewerApp {
             filter_severity: None,
             row_widgets: Vec::new(),
             last_detail: None,
+            last_status: None,
         }
     }
 }
@@ -125,6 +127,16 @@ fn severity_label(severity: Severity) -> &'static str {
     }
 }
 
+fn format_row_button_text(entry: &super::Entry) -> (&'static str, String) {
+    let label = severity_label(entry.severity);
+    let first_line = entry.text.lines().next().unwrap_or("");
+    let message = first_line
+        .strip_prefix(label)
+        .unwrap_or(first_line)
+        .trim_start();
+    (label, format!("#{:04}  {:<7} {message}", entry.id, label))
+}
+
 impl LogViewerApp {
     pub fn with_file(path: Option<PathBuf>) -> Self {
         Self {
@@ -146,20 +158,32 @@ impl LogViewerApp {
             .map(|p| p.parent().unwrap_or(p).to_path_buf())
     }
 
-    fn reveal_with<B: Backend>(
-        &self,
-        ui: &mut Ui<B>,
-        opener: fn(&std::path::Path) -> std::io::Result<()>,
-    ) -> GuiResult<()> {
+    fn set_status_text<B: Backend>(&mut self, ui: &mut Ui<B>, text: &str) -> GuiResult<()> {
         let Some(c) = self.controls else {
             return Ok(());
         };
+        if self.last_status.as_deref() == Some(text) {
+            return Ok(());
+        }
+        ui.set_text(c.status, text)?;
+        self.last_status = Some(text.to_owned());
+        Ok(())
+    }
+
+    fn reveal_with<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        opener: fn(&std::path::Path) -> std::io::Result<()>,
+    ) -> GuiResult<()> {
+        if self.controls.is_none() {
+            return Ok(());
+        }
         if let Some(path) = self.reveal_path() {
             if let Err(e) = opener(&path) {
-                ui.set_text(c.status, &e.to_string())?;
+                self.set_status_text(ui, &e.to_string())?;
             }
         } else {
-            ui.set_text(c.status, "Open a log file before revealing it")?;
+            self.set_status_text(ui, "Open a log file before revealing it")?;
         }
         Ok(())
     }
@@ -180,15 +204,12 @@ impl LogViewerApp {
                 if let Some(c) = self.controls {
                     ui.set_text(c.pause_btn, "Pause")?;
                     ui.set_icon(c.pause_btn, Some(IconRole::Stop))?;
-                    ui.set_text(c.status, &format!("Tailing {}", path.display()))?;
+                    self.set_status_text(ui, &format!("Tailing {}", path.display()))?;
                 }
             }
             Err(err) => {
-                if let Some(c) = self.controls {
-                    ui.set_text(
-                        c.status,
-                        &format!("Failed to open {}: {err}", path.display()),
-                    )?;
+                if self.controls.is_some() {
+                    self.set_status_text(ui, &format!("Failed to open {}: {err}", path.display()))?;
                 }
             }
         }
@@ -240,34 +261,30 @@ impl LogViewerApp {
         }
         let mut display_errors = 0usize;
         for (i, entry) in entries.iter().enumerate() {
-            let label = severity_label(entry.severity);
-            let first_line = entry.text.lines().next().unwrap_or("");
-            let message = first_line
-                .strip_prefix(label)
-                .unwrap_or(first_line)
-                .trim_start();
-            let button_text = format!("#{:04}  {:<7} {message}", entry.id, label);
-
             if i < self.row_widgets.len() {
                 let row_item = &mut self.row_widgets[i];
-                row_item.id = entry.id;
-                if row_item.rendered_text != button_text {
-                    if ui.set_text(row_item.button, &button_text).is_err() {
-                        display_errors += 1;
-                        let fallback = format!("#{:04}  {:<7} [Display error]", entry.id, label);
-                        let _ = ui.set_text(row_item.button, &fallback);
-                        row_item.rendered_text = fallback;
-                    } else {
-                        row_item.rendered_text.clear();
-                        row_item.rendered_text.push_str(&button_text);
+                if row_item.id != entry.id {
+                    let (label, button_text) = format_row_button_text(entry);
+                    row_item.id = entry.id;
+                    if row_item.rendered_text != button_text {
+                        if ui.set_text(row_item.button, &button_text).is_err() {
+                            display_errors += 1;
+                            let fallback =
+                                format!("#{:04}  {:<7} [Display error]", entry.id, label);
+                            let _ = ui.set_text(row_item.button, &fallback);
+                            row_item.rendered_text = fallback;
+                        } else {
+                            row_item.rendered_text.clear();
+                            row_item.rendered_text.push_str(&button_text);
+                        }
                     }
-                }
-                if row_item.rendered_severity != entry.severity {
-                    ui.set_background_color(
-                        row_item.severity_indicator,
-                        severity_color(entry.severity),
-                    )?;
-                    row_item.rendered_severity = entry.severity;
+                    if row_item.rendered_severity != entry.severity {
+                        ui.set_background_color(
+                            row_item.severity_indicator,
+                            severity_color(entry.severity),
+                        )?;
+                        row_item.rendered_severity = entry.severity;
+                    }
                 }
                 if row_item.rendered_tooltip != entry.text {
                     if ui.set_tooltip(row_item.button, &entry.text).is_err() {
@@ -283,6 +300,7 @@ impl LogViewerApp {
                     row_item.visible = true;
                 }
             } else {
+                let (label, button_text) = format_row_button_text(entry);
                 // Build and populate the row before attaching it to `c.rows` so
                 // native backends do not re-layout the entire scroll list for
                 // every child property setup (B-1742).
@@ -391,8 +409,8 @@ impl LogViewerApp {
                 " | {display_errors} line(s) could not be displayed"
             ));
         }
-        if ui.set_text(c.status, &status_str).is_err() {
-            let _ = ui.set_text(c.status, "Status: file details displayed with warnings");
+        if self.set_status_text(ui, &status_str).is_err() {
+            let _ = self.set_status_text(ui, "Status: file details displayed with warnings");
         }
 
         Ok(())
@@ -560,7 +578,7 @@ impl<B: Backend> App<B> for LogViewerApp {
                 if paths.len() == 1 && std::path::Path::new(&paths[0]).is_file() {
                     self.open_file(ui, PathBuf::from(&paths[0]))?;
                 } else {
-                    ui.set_text(c.status, "Drop one existing log file")?;
+                    self.set_status_text(ui, "Drop one existing log file")?;
                 }
                 Ok(AppFlow::Continue)
             }
@@ -609,7 +627,7 @@ impl<B: Backend> App<B> for LogViewerApp {
             }
             UiEvent::Clicked { widget_id } if widget_id == c.copy_btn => {
                 ui.copy_to_clipboard(c.detail)?;
-                ui.set_text(c.status, "Copied entry details to clipboard")?;
+                self.set_status_text(ui, "Copied entry details to clipboard")?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.sev_all => {
@@ -809,6 +827,89 @@ mod polish_tests {
             status.contains("not supported in the browser"),
             "unexpected reveal status: {status}"
         );
+
+        if let Some(worker) = app.worker.take() {
+            worker.cancel();
+        }
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn status_bar_cache_resyncs_after_copy_and_refresh() {
+        let root = std::env::temp_dir().join(format!("suite-log-status-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("status_test.log");
+        std::fs::write(&path, "INFO boot\nWARN slow disk\nERROR failed socket\n").unwrap();
+
+        let mut app = LogViewerApp::with_file(Some(path.clone()));
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let c = app.controls.unwrap();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while app.model.rows().len() < 3 && std::time::Instant::now() < deadline {
+            app.poll_incoming(&mut ui).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(app.model.rows().len(), 3);
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: c.sev_all,
+            },
+        )
+        .unwrap();
+
+        let initial_status = ui
+            .widget(c.status)
+            .unwrap()
+            .text
+            .as_deref()
+            .unwrap()
+            .to_owned();
+        assert!(
+            initial_status.contains("3 entries"),
+            "unexpected initial status: {initial_status}"
+        );
+        assert_eq!(app.last_status.as_deref(), Some(initial_status.as_str()));
+
+        // Clicking Copy updates status outside `refresh_views` via `set_status_text`.
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: c.copy_btn,
+            },
+        )
+        .unwrap();
+        let after_copy = ui
+            .widget(c.status)
+            .unwrap()
+            .text
+            .as_deref()
+            .unwrap()
+            .to_owned();
+        assert_ne!(after_copy, initial_status);
+        assert_eq!(app.last_status.as_deref(), Some(after_copy.as_str()));
+
+        // Clicking All produces the exact same summary text as `initial_status`;
+        // `refresh_views` must still rewrite `c.status` rather than skipping on a stale cache.
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: c.sev_all,
+            },
+        )
+        .unwrap();
+        let after_refresh = ui
+            .widget(c.status)
+            .unwrap()
+            .text
+            .as_deref()
+            .unwrap()
+            .to_owned();
+        assert_eq!(after_refresh, initial_status);
+        assert_eq!(app.last_status.as_deref(), Some(initial_status.as_str()));
 
         if let Some(worker) = app.worker.take() {
             worker.cancel();

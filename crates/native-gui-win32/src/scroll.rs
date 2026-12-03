@@ -43,6 +43,14 @@ pub(crate) unsafe fn position(hwnd: HWND, vertical: bool) -> i32 {
     }
 }
 
+/// Returns `old_pos` clamped to the valid scroll range for `content` over a `view`-pixel viewport.
+#[inline]
+pub(crate) fn clamp_offset(old_pos: i32, content: i32, view: i32) -> i32 {
+    let view = view.max(1);
+    let max_pos = (content - view).max(0);
+    old_pos.clamp(0, max_pos)
+}
+
 /// Sizes the scroll bar to `content` over a `view`-pixel viewport and
 /// returns the clamped offset to lay the children out at.
 ///
@@ -51,10 +59,9 @@ pub(crate) unsafe fn position(hwnd: HWND, vertical: bool) -> i32 {
 pub(crate) unsafe fn update_range(hwnd: HWND, vertical: bool, content: i32, view: i32) -> i32 {
     let bar = if vertical { SB_VERT } else { SB_HORZ };
     let view = view.max(1);
-    let max_pos = (content - view).max(0);
     // SAFETY: live HWND; SCROLLINFO is a local.
     unsafe {
-        let pos = position(hwnd, vertical).clamp(0, max_pos);
+        let pos = clamp_offset(position(hwnd, vertical), content, view);
         let info = SCROLLINFO {
             cbSize: size_of::<SCROLLINFO>() as u32,
             fMask: SIF_RANGE | SIF_PAGE | SIF_POS,
