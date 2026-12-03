@@ -210,40 +210,55 @@ def ghz(khz: int) -> str:
     return f"{khz / 1e6:.1f} GHz"
 
 
-def cpu_power_state() -> dict:
+def _read_int(path: Path) -> int:
+    val = read_text(str(path))
+    try:
+        return int(val)
+    except ValueError:
+        return 0
+
+
+def cpu_power_state(sys_cpu: Path = Path("/sys/devices/system/cpu")) -> dict:
     """Governor, EPP, turbo, frequency limits and idle states, per core type.
 
     Cores are grouped by cpuinfo_max_freq (on hybrid Intel parts that splits
-    performance and efficiency cores).
+    performance and efficiency cores). Read cpuidle independently so ARM
+    hosts without sysfs cpufreq still report idle states cleanly.
     """
-    base_dir = Path("/sys/devices/system/cpu")
     cores = []
-    for d in sorted(base_dir.glob("cpu[0-9]*"), key=lambda p: int(p.name[3:])):
+    all_idle = []
+    for d in sorted(sys_cpu.glob("cpu[0-9]*"), key=lambda p: int(p.name[3:])):
+        idle = []
+        cpuidle_dir = d / "cpuidle"
+        if cpuidle_dir.is_dir():
+            for st in sorted(cpuidle_dir.glob("state[0-9]*"), key=lambda p: int(p.name[5:])):
+                name = read_text(str(st / "name"))
+                if name:
+                    idle.append(
+                        {
+                            "name": name,
+                            "disabled": read_text(str(st / "disable")) == "1",
+                        }
+                    )
+        if idle:
+            all_idle.append(idle)
         f = d / "cpufreq"
         if not f.is_dir():
             continue
-        idle = []
-        for st in sorted((d / "cpuidle").glob("state[0-9]*")):
-            idle.append(
-                {
-                    "name": read_text(str(st / "name")),
-                    "disabled": read_text(str(st / "disable")) == "1",
-                }
-            )
         cores.append(
             {
                 "cpu": d.name,
                 "governor": read_text(str(f / "scaling_governor")),
                 "epp": read_text(str(f / "energy_performance_preference")),
-                "min_khz": int(read_text(str(f / "scaling_min_freq")) or 0),
-                "max_khz": int(read_text(str(f / "scaling_max_freq")) or 0),
-                "cpuinfo_max_khz": int(read_text(str(f / "cpuinfo_max_freq")) or 0),
-                "base_khz": int(read_text(str(f / "base_frequency")) or 0),
+                "min_khz": _read_int(f / "scaling_min_freq"),
+                "max_khz": _read_int(f / "scaling_max_freq"),
+                "cpuinfo_max_khz": _read_int(f / "cpuinfo_max_freq"),
+                "base_khz": _read_int(f / "base_frequency"),
                 "idle": idle,
             }
         )
-    no_turbo = read_text(str(base_dir / "intel_pstate" / "no_turbo"))
-    boost = read_text(str(base_dir / "cpufreq" / "boost"))
+    no_turbo = read_text(str(sys_cpu / "intel_pstate" / "no_turbo"))
+    boost = read_text(str(sys_cpu / "cpufreq" / "boost"))
     turbo = None
     if no_turbo in ("0", "1"):
         turbo = no_turbo == "0"
@@ -265,38 +280,44 @@ def cpu_power_state() -> dict:
                 "base_khz": members[0]["base_khz"],
             }
         )
-    governors = sorted({c["governor"] for c in cores})
+    governors = sorted({c["governor"] for c in cores if c["governor"]})
     epps = sorted({c["epp"] for c in cores if c["epp"]})
-    idle_names = [i["name"] for i in cores[0]["idle"]] if cores else []
+    idle_names = [i["name"] for i in all_idle[0]] if all_idle else []
     disabled = sorted(
-        {i["name"] for c in cores for i in c["idle"] if i["disabled"]},
+        {i["name"] for cpu_idle in all_idle for i in cpu_idle if i["disabled"]},
         key=lambda n: idle_names.index(n) if n in idle_names else 99,
     )
-    locked = all(len(g["scaling_min_khz"]) == 1 and g["scaling_min_khz"] == g["scaling_max_khz"] for g in group_info)
-    parts = [f"CPU governor {'/'.join(governors)}"]
+    locked = bool(group_info) and all(
+        len(g["scaling_min_khz"]) == 1
+        and g["scaling_min_khz"] == g["scaling_max_khz"]
+        and g["scaling_max_khz"][0] > 0
+        for g in group_info
+    )
+    parts = [f"CPU governor {'/'.join(governors)}"] if governors else ["cpufreq unavailable"]
     if epps:
         parts.append(f"EPP {'/'.join(epps)}")
     if turbo is not None:
         parts.append("turbo on" if turbo else "turbo off")
-    if locked:
-        parts.append(
-            "locked at "
-            + " / ".join(ghz(g["scaling_max_khz"][0]).replace(" GHz", "") for g in group_info)
-            + " GHz ("
-            + " / ".join(str(g["count"]) for g in group_info)
-            + " threads)"
-        )
-    else:
-        parts.append(
-            "frequency range "
-            + " / ".join(
-                f"{ghz(min(g['scaling_min_khz']))}–{ghz(max(g['scaling_max_khz']))} ({g['count']} threads)"
-                for g in group_info
+    if group_info:
+        if locked:
+            parts.append(
+                "locked at "
+                + " / ".join(ghz(g["scaling_max_khz"][0]).replace(" GHz", "") for g in group_info)
+                + " GHz ("
+                + " / ".join(str(g["count"]) for g in group_info)
+                + " threads)"
             )
-        )
+        else:
+            parts.append(
+                "frequency range "
+                + " / ".join(
+                    f"{ghz(min(g['scaling_min_khz']))}–{ghz(max(g['scaling_max_khz']))} ({g['count']} threads)"
+                    for g in group_info
+                )
+            )
     if disabled:
         parts.append(f"idle states {'/'.join(disabled)} off")
-    else:
+    elif idle_names:
         parts.append("all idle states enabled")
     return {
         "governors": governors,
@@ -368,10 +389,43 @@ def os_release() -> dict:
     return info
 
 
-def collect_host(commit: str, launch_priority: str) -> dict:
-    # Do not record serial numbers, hardware UUIDs, or personal names.
+_SW_RENDERER_PREFIXES = ("llvmpipe", "softpipe", "swrast")
+_SYSFS_GPU_DRIVERS = (
+    "adreno",
+    "panfrost",
+    "panthor",
+    "lima",
+    "etnaviv",
+    "v3d",
+    "vc4",
+    "amdgpu",
+    "radeon",
+    "i915",
+    "xe",
+    "nouveau",
+    "nvidia",
+    "pvrsrvkm",
+    "mali",
+    "asahi",
+)
+
+
+def _is_software_renderer(name: str) -> bool:
+    return name.strip().lower().startswith(_SW_RENDERER_PREFIXES)
+
+
+def detect_cpu(
+    cpuinfo_text: str,
+    lscpu_text: str,
+    soc_machine: str,
+    soc_id: str,
+    dt_model: str = "",
+    threads: int | None = None,
+    sys_cpu: Path = Path("/sys/devices/system/cpu"),
+) -> tuple[str, int, int]:
+    """Return (cpu_name, physical_cores, logical_threads) across x86 and ARM."""
     cpu = "unknown CPU"
-    for line in read_text("/proc/cpuinfo").splitlines():
+    for line in cpuinfo_text.splitlines():
         if line.startswith("model name"):
             cpu = line.split(":", 1)[1].strip()
             break
@@ -380,20 +434,22 @@ def collect_host(commit: str, launch_priority: str) -> dict:
         # name from the CPU ID registers or firmware, and the SoC driver
         # exposes the marketing name under /sys/devices/soc0.
         lscpu = {}
-        for line in capture(["lscpu"]).splitlines():
+        for line in lscpu_text.splitlines():
             if ":" in line:
                 k, v = line.split(":", 1)
                 lscpu.setdefault(k.strip(), v.strip())
         core_name = lscpu.get("Model name", "")
-        soc = read_text("/sys/devices/soc0/machine") or read_text("/sys/devices/soc0/soc_id")
-        if soc and core_name:
+        soc = soc_machine or dt_model or soc_id
+        if soc and core_name and core_name not in soc and soc not in core_name:
             cpu = f"{soc} ({core_name})"
         else:
             cpu = soc or core_name or cpu
-    threads = os.cpu_count() or 0
+
+    if threads is None:
+        threads = os.cpu_count() or 0
     cores_set = set()
     phys = core = None
-    for line in read_text("/proc/cpuinfo").splitlines() + [""]:
+    for line in cpuinfo_text.splitlines() + [""]:
         if line.startswith("physical id"):
             phys = line.split(":", 1)[1].strip()
         elif line.startswith("core id"):
@@ -402,35 +458,175 @@ def collect_host(commit: str, launch_priority: str) -> dict:
             if core is not None:
                 cores_set.add((phys, core))
             phys = core = None
-    cores = len(cores_set) or threads
+    if cores_set:
+        cores = len(cores_set)
+    else:
+        # Arm /proc/cpuinfo lacks physical id / core id; sysfs core_cpus_list
+        # or thread_siblings_list uniquely identifies each physical core even
+        # when per-cluster core_id values repeat (e.g. Oryon clusters 0..2).
+        topo_cores = set()
+        for d in sorted(sys_cpu.glob("cpu[0-9]*"), key=lambda p: int(p.name[3:])):
+            topo = d / "topology"
+            if not topo.is_dir():
+                continue
+            siblings = read_text(str(topo / "core_cpus_list")) or read_text(str(topo / "thread_siblings_list"))
+            if siblings:
+                topo_cores.add(siblings)
+        cores = len(topo_cores) or threads
+    return cpu, cores, threads
+
+
+def parse_gl_renderer(text: str, keys: tuple[str, ...]) -> tuple[str, str]:
+    """Extract (hardware_renderer, software_renderer) from eglinfo/glxinfo output."""
+    hw = sw = ""
+    for line in text.splitlines():
+        s = line.strip()
+        for key in keys:
+            if s.startswith(key):
+                val = s.split(":", 1)[1].strip()
+                if not val:
+                    continue
+                if _is_software_renderer(val):
+                    sw = sw or val
+                else:
+                    hw = hw or val
+                break
+    return hw, sw
+
+
+def parse_vulkan_gpu(text: str) -> tuple[str, str]:
+    """Extract (hardware_gpu, software_gpu) from `vulkaninfo --summary` output."""
+    devices: list[dict[str, str]] = []
+    cur: dict[str, str] | None = None
+    for line in text.splitlines():
+        s = line.strip()
+        if re.match(r"^GPU\d+:\s*$", s):
+            cur = {}
+            devices.append(cur)
+        elif cur is not None and "=" in s:
+            k, _, v = s.partition("=")
+            cur[k.strip()] = v.strip()
+    hw = sw = ""
+    for dev in devices:
+        name = dev.get("deviceName", "")
+        if not name:
+            continue
+        drv = dev.get("driverInfo", "") or dev.get("driverName", "")
+        label = f"{name} ({drv})" if drv and drv not in name else name
+        dtype = dev.get("deviceType", "")
+        if dtype == "PHYSICAL_DEVICE_TYPE_CPU" or _is_software_renderer(name):
+            sw = sw or label
+        else:
+            hw = hw or label
+    return hw, sw
+
+
+def detect_gpu_from_sysfs(sys_class: Path = Path("/sys/class")) -> str:
+    """Fall back to DRM/devfreq uevent metadata on PCI-less SoCs without GL/Vulkan CLI tools."""
+    candidates = sorted((sys_class / "devfreq").glob("*/device/uevent")) + sorted(
+        (sys_class / "drm").glob("card*/device/uevent")
+    )
+    for uevent in candidates:
+        kv = {}
+        for line in read_text(str(uevent)).splitlines():
+            if "=" in line:
+                k, _, v = line.partition("=")
+                kv[k.strip()] = v.strip()
+        drv = kv.get("DRIVER", "")
+        if drv.lower() in _SYSFS_GPU_DRIVERS:
+            compat = kv.get("OF_COMPATIBLE_0", "")
+            return f"{compat} ({drv})" if compat else drv
+    return ""
+
+
+def detect_gpu(sys_class: Path = Path("/sys/class")) -> str:
+    """Detect GPU model and driver across nvidia-smi, lspci, EGL/GLX, Vulkan, and sysfs."""
+    smi = (
+        capture(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])
+        if shutil.which("nvidia-smi")
+        else ""
+    )
+    if smi:
+        name, _, drv = smi.splitlines()[0].partition(",")
+        return f"{name.strip()} (driver {drv.strip()})" if drv.strip() else name.strip()
+    for line in capture(["lspci"]).splitlines():
+        if "VGA" in line or "3D controller" in line:
+            return line.split(":", 2)[-1].strip()
+    # No PCI display device on many Arm laptops, so lspci finds nothing.
+    # Ask EGL/GLX/Vulkan for the active GPU and prefer hardware over llvmpipe.
+    sw_fallback = ""
+    for cmd, keys in (
+        (
+            ["eglinfo", "-B"],
+            (
+                "OpenGL ES profile renderer:",
+                "OpenGL core profile renderer:",
+                "OpenGL compatibility profile renderer:",
+            ),
+        ),
+        (["glxinfo", "-B"], ("OpenGL renderer string:",)),
+    ):
+        if shutil.which(cmd[0]):
+            hw, sw = parse_gl_renderer(capture(cmd), keys)
+            if hw:
+                return hw
+            sw_fallback = sw_fallback or sw
+    if shutil.which("vulkaninfo"):
+        hw, sw = parse_vulkan_gpu(capture(["vulkaninfo", "--summary"]))
+        if hw:
+            return hw
+        sw_fallback = sw_fallback or sw
+    sysfs_gpu = detect_gpu_from_sysfs(sys_class)
+    if sysfs_gpu:
+        return sysfs_gpu
+    return sw_fallback or "unknown GPU"
+
+
+def detect_power_source(power_dir: Path = Path("/sys/class/power_supply")) -> str | None:
+    """Return 'AC', 'battery', or None (desktop / unknown), ignoring device-scoped peripherals."""
+    ac: bool | None = None
+    entries = sorted(power_dir.glob("*")) if power_dir.is_dir() else []
+    for p in entries:
+        if read_text(str(p / "scope")) == "Device":
+            continue
+        # x86 laptops expose a "Mains" supply. Qualcomm laptops expose the
+        # USB-C port (type "USB") with `online`; any non-battery system supply
+        # that reports online counts as external power.
+        ptype = read_text(str(p / "type"))
+        online = read_text(str(p / "online"))
+        if ptype != "Battery" and online in ("0", "1"):
+            ac = bool(ac) or online == "1"
+    if ac is None or ac is False:
+        # Fall back to the battery state when no supply reported online.
+        for p in entries:
+            if read_text(str(p / "scope")) == "Device":
+                continue
+            if read_text(str(p / "type")) == "Battery":
+                status = read_text(str(p / "status"))
+                if status in ("Charging", "Full", "Not charging"):
+                    ac = True
+                elif status == "Discharging" and ac is None:
+                    ac = False
+    return None if ac is None else ("AC" if ac else "battery")
+
+
+def collect_host(commit: str, launch_priority: str) -> dict:
+    # Do not record serial numbers, hardware UUIDs, or personal names.
+    cpuinfo_text = read_text("/proc/cpuinfo")
+    lscpu_env = {**os.environ, "LC_ALL": "C"}
+    lscpu_text = "" if "model name" in cpuinfo_text else capture(["lscpu"], env=lscpu_env)
+    cpu, cores, threads = detect_cpu(
+        cpuinfo_text,
+        lscpu_text,
+        read_text("/sys/devices/soc0/machine"),
+        read_text("/sys/devices/soc0/soc_id"),
+        read_text("/proc/device-tree/model").rstrip("\x00"),
+    )
     ram_bytes = 0
     for line in read_text("/proc/meminfo").splitlines():
         if line.startswith("MemTotal:"):
             ram_bytes = int(line.split()[1]) * 1024
-    gpu = ""
-    smi = capture(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]) if shutil.which("nvidia-smi") else ""
-    if smi:
-        name, _, drv = smi.splitlines()[0].partition(",")
-        gpu = f"{name.strip()} (driver {drv.strip()})" if drv.strip() else name.strip()
-    if not gpu:
-        for line in capture(["lspci"]).splitlines():
-            if "VGA" in line or "3D controller" in line:
-                gpu = line.split(":", 2)[-1].strip()
-                break
-    if not gpu:
-        # No PCI bus on many Arm laptops, so lspci finds nothing. Ask the
-        # GL/Vulkan stack for the renderer name instead.
-        for cmd, key in (
-            (["eglinfo", "-B"], "OpenGL ES profile renderer:"),
-            (["glxinfo", "-B"], "OpenGL renderer string:"),
-        ):
-            if shutil.which(cmd[0]):
-                for line in capture(cmd).splitlines():
-                    if line.strip().startswith(key):
-                        gpu = line.split(":", 1)[1].strip()
-                        break
-            if gpu:
-                break
+    gpu = detect_gpu()
     # OS drive: the block device under /
     disk_model, disk_bus, disk_media, disk_size = "unknown", "unknown", "SSD", 0
     src = capture(["findmnt", "-n", "-o", "SOURCE", "/"])
@@ -454,24 +650,7 @@ def collect_host(commit: str, launch_priority: str) -> dict:
     rustc = capture(["rustc", "--version"])
     cpu_power = cpu_power_state()
     power_plan = cpu_power["summary"]
-    ac = None
-    for p in Path("/sys/class/power_supply").glob("*"):
-        # x86 laptops expose a "Mains" supply. Qualcomm laptops expose the
-        # USB-C port (type "USB") with `online`; any non-battery supply that
-        # reports online counts as external power.
-        ptype = read_text(str(p / "type"))
-        if ptype != "Battery" and read_text(str(p / "online")) in ("0", "1"):
-            ac = bool(ac) or read_text(str(p / "online")) == "1"
-    if ac is None or ac is False:
-        # Fall back to the battery state when no supply reported online.
-        for p in Path("/sys/class/power_supply").glob("*"):
-            if read_text(str(p / "type")) == "Battery":
-                status = read_text(str(p / "status"))
-                if status in ("Charging", "Full", "Not charging"):
-                    ac = True
-                elif status == "Discharging" and ac is None:
-                    ac = False
-    power_source = None if ac is None else ("AC" if ac else "battery")
+    power_source = detect_power_source()
 
     display = ""
     for line in capture(["xrandr", "--current"]).splitlines():
@@ -1067,6 +1246,154 @@ def write_markdown(path: Path, rows: list[dict], web_rows: list[dict], host: dic
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
+def run_self_tests() -> int:
+    """Exercise host-detection helpers with synthetic x86 and ARM fixtures."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+
+        # 1. ARM CPU + repeating per-cluster core_id with unique core_cpus_list
+        arm_sys_cpu = root / "arm_cpu"
+        for idx in range(12):
+            topo = arm_sys_cpu / f"cpu{idx}" / "topology"
+            topo.mkdir(parents=True)
+            (topo / "core_id").write_text(str(idx % 4), encoding="utf-8")
+            (topo / "core_cpus_list").write_text(str(idx), encoding="utf-8")
+            idle0 = arm_sys_cpu / f"cpu{idx}" / "cpuidle" / "state0"
+            idle1 = arm_sys_cpu / f"cpu{idx}" / "cpuidle" / "state1"
+            idle0.mkdir(parents=True)
+            idle1.mkdir(parents=True)
+            (idle0 / "name").write_text("WFI", encoding="utf-8")
+            (idle0 / "disable").write_text("0", encoding="utf-8")
+            (idle1 / "name").write_text("cpu-sleep-0", encoding="utf-8")
+            (idle1 / "disable").write_text("0", encoding="utf-8")
+
+        arm_cpuinfo = "\n".join(f"processor\t: {i}\nCPU part\t: 0x001\n" for i in range(12))
+        arm_lscpu = "Architecture: aarch64\nVendor ID: Qualcomm\nModel name: Oryon\n"
+        cpu, cores, threads = detect_cpu(
+            arm_cpuinfo, arm_lscpu, "X1E80100", "555", "Lenovo Yoga Slim 7x", threads=12, sys_cpu=arm_sys_cpu
+        )
+        assert cpu == "X1E80100 (Oryon)", cpu
+        assert (cores, threads) == (12, 12), (cores, threads)
+
+        # ARM SMT: 4 threads sharing 2 core_cpus_list entries
+        arm_smt = root / "arm_smt"
+        for idx, sib in enumerate(("0,1", "0,1", "2,3", "2,3")):
+            topo = arm_smt / f"cpu{idx}" / "topology"
+            topo.mkdir(parents=True)
+            (topo / "thread_siblings_list").write_text(sib, encoding="utf-8")
+        _, smt_cores, smt_threads = detect_cpu("", "", "Neoverse-N2", "", threads=4, sys_cpu=arm_smt)
+        assert (smt_cores, smt_threads) == (2, 4), (smt_cores, smt_threads)
+
+        # x86 /proc/cpuinfo with physical id + core id
+        x86_cpuinfo = (
+            "processor\t: 0\nmodel name\t: Test x86\nphysical id\t: 0\ncore id\t: 0\n\n"
+            "processor\t: 1\nmodel name\t: Test x86\nphysical id\t: 0\ncore id\t: 0\n\n"
+            "processor\t: 2\nmodel name\t: Test x86\nphysical id\t: 0\ncore id\t: 1\n\n"
+            "processor\t: 3\nmodel name\t: Test x86\nphysical id\t: 0\ncore id\t: 1\n\n"
+        )
+        x_cpu, x_cores, x_threads = detect_cpu(x86_cpuinfo, "", "", "", threads=4, sys_cpu=root / "none")
+        assert x_cpu == "Test x86" and (x_cores, x_threads) == (2, 4), (x_cpu, x_cores, x_threads)
+
+        # 2. cpu_power_state without cpufreq (ARM YogaCL case)
+        arm_pwr = cpu_power_state(arm_sys_cpu)
+        assert arm_pwr["frequency_locked"] is False, arm_pwr
+        assert arm_pwr["governors"] == [], arm_pwr
+        assert arm_pwr["idle_states"] == ["WFI", "cpu-sleep-0"], arm_pwr
+        assert arm_pwr["summary"] == "cpufreq unavailable, all idle states enabled", arm_pwr
+
+        # cpu_power_state with cpufreq + disabled idle state
+        x86_sys_cpu = root / "x86_cpu"
+        for idx in range(2):
+            freq = x86_sys_cpu / f"cpu{idx}" / "cpufreq"
+            freq.mkdir(parents=True)
+            (freq / "scaling_governor").write_text("performance", encoding="utf-8")
+            (freq / "energy_performance_preference").write_text("performance", encoding="utf-8")
+            (freq / "scaling_min_freq").write_text("4000000", encoding="utf-8")
+            (freq / "scaling_max_freq").write_text("4000000", encoding="utf-8")
+            (freq / "cpuinfo_max_freq").write_text("4000000", encoding="utf-8")
+            (freq / "base_frequency").write_text("3000000", encoding="utf-8")
+            st0 = x86_sys_cpu / f"cpu{idx}" / "cpuidle" / "state0"
+            st1 = x86_sys_cpu / f"cpu{idx}" / "cpuidle" / "state1"
+            st0.mkdir(parents=True)
+            st1.mkdir(parents=True)
+            (st0 / "name").write_text("POLL", encoding="utf-8")
+            (st0 / "disable").write_text("0", encoding="utf-8")
+            (st1 / "name").write_text("C6", encoding="utf-8")
+            (st1 / "disable").write_text("1", encoding="utf-8")
+        pstate = x86_sys_cpu / "intel_pstate"
+        pstate.mkdir()
+        (pstate / "no_turbo").write_text("0", encoding="utf-8")
+        x86_pwr = cpu_power_state(x86_sys_cpu)
+        assert x86_pwr["frequency_locked"] is True, x86_pwr
+        assert x86_pwr["summary"] == (
+            "CPU governor performance, EPP performance, turbo on, "
+            "locked at 4.0 GHz (2 threads), idle states C6 off"
+        ), x86_pwr
+
+        # 3. GPU parsing (EGL/GLX software vs hardware, Vulkan summary, sysfs)
+        hw, sw = parse_gl_renderer(
+            "OpenGL ES profile renderer: llvmpipe (LLVM 21.1)\n"
+            "OpenGL ES profile renderer: Adreno X1-85\n",
+            ("OpenGL ES profile renderer:",),
+        )
+        assert (hw, sw) == ("Adreno X1-85", "llvmpipe (LLVM 21.1)"), (hw, sw)
+
+        vhw, vsw = parse_vulkan_gpu(
+            "Devices:\n========\n"
+            "GPU0:\n\tdeviceType = PHYSICAL_DEVICE_TYPE_CPU\n\tdeviceName = llvmpipe\n\tdriverInfo = Mesa 26.0.8\n"
+            "GPU1:\n\tdeviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n\tdeviceName = Adreno X1-85\n\tdriverInfo = Mesa 26.0.8-1ubuntu0.3\n"
+        )
+        assert vhw == "Adreno X1-85 (Mesa 26.0.8-1ubuntu0.3)", (vhw, vsw)
+        assert vsw == "llvmpipe (Mesa 26.0.8)", (vhw, vsw)
+
+        sys_class = root / "sys_class"
+        dpu = sys_class / "drm" / "card1" / "device"
+        dpu.mkdir(parents=True)
+        (dpu / "uevent").write_text("DRIVER=msm_dpu\nOF_COMPATIBLE_0=qcom,x1e80100-dpu\n", encoding="utf-8")
+        gpu_dev = sys_class / "devfreq" / "3d00000.gpu" / "device"
+        gpu_dev.mkdir(parents=True)
+        (gpu_dev / "uevent").write_text("DRIVER=adreno\nOF_COMPATIBLE_0=qcom,adreno-43050c01\n", encoding="utf-8")
+        assert detect_gpu_from_sysfs(sys_class) == "qcom,adreno-43050c01 (adreno)"
+
+        # 4. AC power detection (Qualcomm USB-C AC, battery, and peripheral scope=Device)
+        psu_ac = root / "psu_ac"
+        for name, fields in (
+            ("qcom-battmgr-ac", {"type": "Mains", "online": "0"}),
+            ("qcom-battmgr-usb", {"type": "USB", "online": "1"}),
+            ("qcom-battmgr-bat", {"type": "Battery", "status": "Not charging"}),
+        ):
+            d = psu_ac / name
+            d.mkdir(parents=True)
+            for k, v in fields.items():
+                (d / k).write_text(v, encoding="utf-8")
+        assert detect_power_source(psu_ac) == "AC"
+
+        psu_bat = root / "psu_bat"
+        for name, fields in (
+            ("qcom-battmgr-ac", {"type": "Mains", "online": "0"}),
+            ("qcom-battmgr-usb", {"type": "USB", "online": "0"}),
+            ("qcom-battmgr-bat", {"type": "Battery", "status": "Discharging"}),
+        ):
+            d = psu_bat / name
+            d.mkdir(parents=True)
+            for k, v in fields.items():
+                (d / k).write_text(v, encoding="utf-8")
+        assert detect_power_source(psu_bat) == "battery"
+
+        psu_dev = root / "psu_dev"
+        d = psu_dev / "hid-mouse-battery"
+        d.mkdir(parents=True)
+        (d / "type").write_text("Battery", encoding="utf-8")
+        (d / "scope").write_text("Device", encoding="utf-8")
+        (d / "status").write_text("Charging", encoding="utf-8")
+        assert detect_power_source(psu_dev) is None
+
+    print("run_comparison_linux self-test: OK")
+    return 0
+
+
 def parse_args():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--runs", type=int, default=31)
@@ -1083,10 +1410,18 @@ def parse_args():
         action="store_true",
         help="one measured launch and no warm-ups, for a protocol check only",
     )
+    ap.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run offline host-detection unit tests and exit",
+    )
     return ap.parse_args()
 
 
 def main() -> int:
+    args = parse_args()
+    if args.self_test:
+        return run_self_tests()
     if not sys.platform.startswith("linux"):
         die("run_comparison_linux.py only runs on Linux")
     if not os.environ.get("DISPLAY"):
@@ -1095,7 +1430,6 @@ def main() -> int:
     os.environ["GDK_BACKEND"] = "x11"
     os.environ["WINIT_UNIX_BACKEND"] = "x11"
     os.environ.pop("WAYLAND_DISPLAY", None)
-    args = parse_args()
     runs = args.runs
     warmup = args.warmup
     if args.smoke:
