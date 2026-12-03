@@ -64,7 +64,12 @@ def run(cmd, **kw):
 
 
 def capture(cmd, **kw) -> str:
-    p = run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **kw)
+    try:
+        p = run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **kw)
+    except FileNotFoundError:
+        # A host without the tool (no lspci on a PCI-less Arm laptop) has
+        # nothing to report; callers fall back to another source.
+        return ""
     return (p.stdout or "").strip()
 
 
