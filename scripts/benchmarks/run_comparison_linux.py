@@ -370,6 +370,21 @@ def collect_host(commit: str, launch_priority: str) -> dict:
         if line.startswith("model name"):
             cpu = line.split(":", 1)[1].strip()
             break
+    if cpu == "unknown CPU":
+        # Arm /proc/cpuinfo has no "model name" line; lscpu reads the core
+        # name from the CPU ID registers or firmware, and the SoC driver
+        # exposes the marketing name under /sys/devices/soc0.
+        lscpu = {}
+        for line in capture(["lscpu"]).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                lscpu.setdefault(k.strip(), v.strip())
+        core_name = lscpu.get("Model name", "")
+        soc = read_text("/sys/devices/soc0/machine") or read_text("/sys/devices/soc0/soc_id")
+        if soc and core_name:
+            cpu = f"{soc} ({core_name})"
+        else:
+            cpu = soc or core_name or cpu
     threads = os.cpu_count() or 0
     cores_set = set()
     phys = core = None
@@ -397,6 +412,20 @@ def collect_host(commit: str, launch_priority: str) -> dict:
             if "VGA" in line or "3D controller" in line:
                 gpu = line.split(":", 2)[-1].strip()
                 break
+    if not gpu:
+        # No PCI bus on many Arm laptops, so lspci finds nothing. Ask the
+        # GL/Vulkan stack for the renderer name instead.
+        for cmd, key in (
+            (["eglinfo", "-B"], "OpenGL ES profile renderer:"),
+            (["glxinfo", "-B"], "OpenGL renderer string:"),
+        ):
+            if shutil.which(cmd[0]):
+                for line in capture(cmd).splitlines():
+                    if line.strip().startswith(key):
+                        gpu = line.split(":", 1)[1].strip()
+                        break
+            if gpu:
+                break
     # OS drive: the block device under /
     disk_model, disk_bus, disk_media, disk_size = "unknown", "unknown", "SSD", 0
     src = capture(["findmnt", "-n", "-o", "SOURCE", "/"])
@@ -422,8 +451,21 @@ def collect_host(commit: str, launch_priority: str) -> dict:
     power_plan = cpu_power["summary"]
     ac = None
     for p in Path("/sys/class/power_supply").glob("*"):
-        if read_text(str(p / "type")) == "Mains":
-            ac = read_text(str(p / "online")) == "1"
+        # x86 laptops expose a "Mains" supply. Qualcomm laptops expose the
+        # USB-C port (type "USB") with `online`; any non-battery supply that
+        # reports online counts as external power.
+        ptype = read_text(str(p / "type"))
+        if ptype != "Battery" and read_text(str(p / "online")) in ("0", "1"):
+            ac = bool(ac) or read_text(str(p / "online")) == "1"
+    if ac is None or ac is False:
+        # Fall back to the battery state when no supply reported online.
+        for p in Path("/sys/class/power_supply").glob("*"):
+            if read_text(str(p / "type")) == "Battery":
+                status = read_text(str(p / "status"))
+                if status in ("Charging", "Full", "Not charging"):
+                    ac = True
+                elif status == "Discharging" and ac is None:
+                    ac = False
     power_source = None if ac is None else ("AC" if ac else "battery")
 
     display = ""
