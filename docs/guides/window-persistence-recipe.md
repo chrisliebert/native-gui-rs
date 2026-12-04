@@ -13,7 +13,7 @@ The default `full` feature does not enable JSON support. Add `serde` to the `nat
 `save_window_geometry_to_path`, and `load_window_geometry_from_path`:
 
 ```toml
-native-gui = { version = "1", features = ["serde"] }
+native-gui = { version = "1.0", features = ["serde"] }
 ```
 
 The geometry types and display-clamping helpers remain available with

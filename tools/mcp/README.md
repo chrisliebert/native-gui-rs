@@ -217,13 +217,12 @@ and `examples/mock_*` add the coverage checker and, for `mock_*`, their own
 runnable lane. Shared example cores and facade/app integration tests also
 add `check_tests_win32`. Retired repository-root `src/`, `examples/` and
 `tests/` paths do not dispatch crate/app lanes or act as fallback resources.
-the internal backlog adds
-`backlog_check`; `docs/screenshots/` adds `gallery_verify`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
+Changes to the internal backlog add `backlog_check`; `docs/screenshots/` adds `gallery_verify`; `tools/mcp/` adds `mcp_tests` + `mcp_stdio_smoke` (the protocol-level
 stdio smoke test); the skill trees
 (`.agents/skills/`, `.github/skills/`) add the `script_test:check_skill_parity`
 lane; `AGENTS.md` and `.github/agents/`/`.github/instructions/` add
-`script_test:check_agent_customization`; build/CI configuration adds the default lanes. Lanes that need another host report `available_on_this_host:
-false` with the reason instead of failing at spawn time, and prose-only paths
+`script_test:check_agent_customization`; build/CI configuration adds the default lanes. Lanes that need another host report
+`available_on_this_host: false` with the reason instead of failing at spawn time, and prose-only paths
 are reported as needing no lanes.
 
 Exec safety (research doc §5): commands come from the tables above, never from

@@ -404,7 +404,7 @@ Every field of the pre-cutover `Style` struct is categorized into one of three c
 | `grid_auto_columns` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid column tracks. | B-1094 native grid contract. |
 | `grid_auto_flow` | Supported | `GridAutoFlow` (`Row`, `Column`) | Placement direction for unplaced grid children. | Dense packing is **Rejected**: non-deterministic order breaks keyboard focus order. Returns `GuiError::UnsupportedLayoutMode("grid_dense")`. |
 | `grid_row: Line<GridPlacement>` | Supported | `GridSpan` | Row start index and span count. | Subgrid is **Rejected**: CSS subgrid is omitted. Returns `GuiError::UnsupportedLayoutMode("subgrid")`. |
-| `grid_column: Line<GridPlacement>` | Supported | `GridSpan` | Column start index and span count. | Subgrid is **Rejected`. |
+| `grid_column: Line<GridPlacement>` | Supported | `GridSpan` | Column start index and span count. | Subgrid is **Rejected**. |
 | `box_sizing: BoxSizing` | Rejected | None (Content/Border) | CSS box-sizing switch. | **Rejected**: Native GUI layout universally treats explicit size as border-box (outer container dimensions). |
 
 ### 8.3 Advertised Grid Contract vs Verified Runtime Reality

@@ -135,7 +135,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 |---|---|
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S | New / Open / Save / Save As |
 | Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / Redo |
-| Ctrl+B / Ctrl+I / Ctrl+Shift+X / Ctrl+` | Bold / Italic / Strikethrough / Code |
+| `Ctrl+B` / `Ctrl+I` / `Ctrl+Shift+X` / `` `Ctrl+` `` | Bold / Italic / Strikethrough / Code |
 | Ctrl+1…Ctrl+3 / Ctrl+0 | Heading 1–3 / Normal text |
 | Ctrl+Shift+8 / Ctrl+Shift+7 / Ctrl+Shift+9 | Bulleted / Numbered / Task list |
 | Ctrl+K | Insert link |

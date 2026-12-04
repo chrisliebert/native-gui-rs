@@ -28,13 +28,13 @@ conformance section below makes them release gates:
 The L0–L4 taxonomy is defined once in the [testing matrix](testing-matrix.md#test-levels);
 this plan owns the scope, suites, and conventions that apply each level.
 
-Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin (EXPARITY-001, B-311) — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
+Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_text_editor`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin (EXPARITY-001, B-311) — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
 
 ### Example styling contract (DX-010)
 
 Widget harnesses (`gui_widget_*` / `mock_widget_*`) stay deliberately minimal: they exist to show one control's native look, so they keep the default theme and default spacing. App-style example pairs (a shared `apps/native-gui-examples/examples/common/` core with `gui_*` and `mock_*` entries) adopt the built-in theme at startup through `Ui::set_theme_mode` and derive their flow insets from the active theme's spacing scale (`Ui::theme().spacing`) through container padding/gaps in the shared core, so one composition reads natively on every backend and stays reproducible for captures. Per-widget `ThemeOverride::Padding` is not part of the contract — Win32 and Cocoa reject it with the typed capability error — and heading/body typography uses `ThemeOverride::FontSize` with the theme scale.
 
-Pre-implementation spec reference: the internal `widget-expansion-roadmap` doc defines required example/test coverage and API/event expectations for each planned widget type.
+Pre-implementation spec reference: design records and [widget reference](../reference/widget-reference.md) define required example/test coverage and API/event expectations for each widget type.
 
 The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) extends this L0-L4 taxonomy with capability-level conformance, security, accessibility, performance, and soak gates for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar.
 
@@ -298,7 +298,7 @@ Backend targets and required evidence:
 |---|---|---|
 | Mock/reference | Per-widget scene state plus selected software rasterizer | Structural revisions/invalidations and deterministic RGBA output |
 | GTK4 | Cairo geometry and Pango text | `queue_draw`/draw-callback observation plus captured Canvas pixels |
-| Win32 | Renderer selected by B-123; Direct2D/DirectWrite/WIC is evaluated and GDI is only a bounded bootstrap | Invalidated `WM_PAINT` replay, captured client pixels, DPI/device-loss coverage |
+| Win32 | GDI retained-scene renderer (`B-201`/`PA-101a`; returns `UnsupportedWidget("canvas_image")` for `Image` primitives) | Invalidated `WM_PAINT` replay, captured client pixels, DPI/device-loss coverage |
 | Cocoa | Core Graphics geometry and Core Text | Dirty-rect `NSView` replay, captured view pixels, flipped-coordinate/DPI coverage |
 
 Native comparisons use semantic tolerances for antialiasing and platform text.
@@ -307,10 +307,7 @@ and sampled colors. A scene-map assertion alone cannot satisfy L3.
 
 ### L4 visual, interaction, and accessibility checks
 
-The base matrix currently automates L4 capture on GTK only. Until B-131 adds
-equivalent Win32 and Cocoa capture jobs, those platforms require documented
-manual or CI-hosted release evidence; they cannot be marked portable from GTK
-screenshots alone.
+CI automates L4 capture on GTK (`ci.yml`) alongside scheduled/manual Web and TUI runs (`screenshots.yml`), while committed baseline captures across all five lanes live under `docs/screenshots/`. Win32 and Cocoa desktop captures are collected on their respective hosts via `scripts/capture_windows_screenshots.ps1` and `scripts/capture_macos_screenshots.sh`; a platform cannot be marked portable from GTK screenshots alone.
 
 - Capture the common corpus on GTK, Win32, and Cocoa at 100%, a fractional scale
   where supported, and 200%.

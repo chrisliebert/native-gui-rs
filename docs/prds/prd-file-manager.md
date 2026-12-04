@@ -185,7 +185,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
 - `apps/native-gui-examples/examples/common/platform_backend.rs` for backend selection and the event loop, following the notepad/calculator pattern.
 - Existing shared model: `WidgetKind`, `WidgetSpec`, `Ui` accessors (`set_data_grid_rows`, `set_data_list_items`, `set_selected_index`, `set_text`, `set_value`, clipboard), `UiEvent`, and `menus.rs` for the menu bar and shortcuts.
 - Library additions for P1 and P2, designed doc-first in the internal `widget-expansion-roadmap` doc: a `TreeItem` model with `Ui::set_tree_items` for the folder tree; `selected_indices` metadata with a multi-selection event for bulk operations; a popup/context-menu capability; drag-and-drop events.
-- Backends: every addition is implemented in `crates/native-gui-mock/src/lib.rs` first, then `linux_gtk.rs` and `windows_win32.rs`; `macos_cocoa.rs` is deferred but the shared model must remain Cocoa-compatible.
+- Backends: implementations live in `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, and `crates/native-gui-cocoa/src/lib.rs`.
 - Tests follow `crates/native-gui/tests/functional_flow.rs` conventions, and the example pair follows the `gui_*` / `mock_*` naming convention.
 
 ### 8.2 Data storage & privacy
