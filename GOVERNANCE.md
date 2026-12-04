@@ -10,7 +10,7 @@ Native GUI (`native-gui`) uses a maintainer-led open-source governance model des
 ## How Decisions Are Made
 
 1. **Bug fixes & parity improvements:** Handled via standard pull requests reviewed against tests and platform parity expectations.
-2. **Closed-world model changes (`WidgetKind`, `WidgetProperty`, `UiEvent`):** Because the shared `WidgetKind` model guarantees exhaustive `MockBackend` testability and cross-backend parity across Windows, Linux, macOS, Web, and TUI, new widget variants or shared capabilities follow the design-first process described in [`CONTRIBUTING.md`](CONTRIBUTING.md) and the internal `widget-expansion-roadmap` doc.
+2. **Closed-world model changes (`WidgetKind`, `WidgetProperty`, `UiEvent`):** Because the shared `WidgetKind` model guarantees exhaustive `MockBackend` testability and cross-backend parity across Windows, Linux, macOS, Web, and TUI, new widget variants or shared capabilities follow the design-first process described in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/guides/backend-development.md`](docs/guides/backend-development.md), with public API contracts documented in [`docs/reference/widget-reference.md`](docs/reference/widget-reference.md).
 3. **SemVer & Crate Releases:** Workspace crates follow Semantic Versioning (`1.0.x`). Public API breaking changes require a major version increment; `unsafe` additions require `// SAFETY:` documentation audited in CI.
 
 ## Verification Standards

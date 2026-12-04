@@ -83,8 +83,8 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
   pending AppKit events through `sendEvent:`.
 - Coordinates: each widget stores its desired top-left frame relative to its
   parent; the backend converts with `y_bottom = parent_height - y - height`.
-- Not-yet-mapped operations return structured errors (`GuiError::Backend` with a
-  the internal backlog pointer, or `GuiError::UnsupportedWidget` for kind guards)
+- Not-yet-mapped operations return structured errors (`GuiError::Backend` with an
+  internal tracking reference, or `GuiError::UnsupportedWidget` for kind guards)
   instead of silently no-op'ing.
 - The backend is opt-in behind the `cocoa-backend` feature, matching the
   GTK/Win32 gating model (`crates/native-gui/src/lib.rs`).
@@ -250,7 +250,7 @@ Two `macos-latest` cells cover the lane today (`.github/workflows/ci.yml`):
 The `cocoa-macos` CI cell remains a compile/test/clippy lane and does not run
 headful screenshot capture. The manual capture lane has since completed: the
 current supported-example PNGs are window-scoped and gallery-verified as
-recorded in Session status. Keep runtime and screenshot evidence distinct from
+recorded in [Session status](#session-status-2026-10-03-m1-shipped--verified). Keep runtime and screenshot evidence distinct from
 the headless CI result.
 
 ## Contributor Runbook
@@ -498,5 +498,5 @@ At the end of a macOS session, leave:
 ## Backend Bounty
 
 The macOS (Cocoa) backend is shipped and verified using the modern `objc2` stack.
-Consult the current platform matrix and roadmap for capability details.
+Consult the current [testing matrix](../quality/testing-matrix.md) and [widget reference](../reference/widget-reference.md) for capability details.
 For project funding configuration, see [`.github/FUNDING.yml`](../../.github/FUNDING.yml) (verify Sponsors onboarding prior to public launch).

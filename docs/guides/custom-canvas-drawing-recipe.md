@@ -5,7 +5,7 @@
 
 While standard native widgets (buttons, text inputs, splitters, tree views) provide the shell of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
-`Native GUI` (`native-gui`) delivers 2D drawing through [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `native-gui` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
+`Native GUI` (`native-gui`) delivers 2D drawing through [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `native-gui` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at OS paint passes.
 
 This recipe provides a comprehensive architectural guide and practical recipes for constructing retained display lists, lowering primitives across native platforms, managing device-independent coordinates, building interactive manipulation tools, and implementing rock-solid 60 FPS animation loops without memory leaks or frame drops.
 
@@ -42,7 +42,7 @@ flowchart TD
 
     subgraph OS Compositor & Native Backends
         Cache --> Repaint[OS Paint Trigger: WM_PAINT / GtkDrawingArea / drawRect:]
-        Repaint --> Direct2D[Windows: Direct2D / GDI]
+        Repaint --> Gdi[Windows: Win32 GDI]
         Repaint --> Cairo[Linux: GTK4 Cairo / Pango]
         Repaint --> Quartz[macOS: Cocoa Core Graphics]
     end
@@ -142,13 +142,13 @@ The following table details how each native OS backend translates these portable
 
 | Primitive | Windows Win32 Backend | Linux GTK4 Backend | macOS Cocoa Backend |
 |---|---|---|---|
-| **Canvas Container** | Custom `HWND` class with `CS_OWNDC` or DirectComposition swapchain | `gtk::DrawingArea` with `set_draw_func` | Custom `NativeGuiCanvasView: NSView` (`isFlipped = YES`) |
-| **Clear / Background** | `FillRect` with white brush or Direct2D `Clear` | Cairo `cairo_paint` / GTK CSS background | `[NSBezierPath fillRect:bounds]` with `NSColor.whiteColor` |
-| **`Rect` (Fill & Stroke)** | Direct2D `FillRectangle`/`DrawRectangle`, or GDI `CreateSolidBrush`/`CreatePen` + `Rectangle` | Cairo `cairo_rectangle` + `cairo_fill_preserve` + `cairo_stroke` | `[NSBezierPath fillRect:]` and `[NSBezierPath strokeRect:]` |
-| **`Line`** | Direct2D `DrawLine`, or GDI `MoveToEx` + `LineTo` | Cairo `cairo_move_to` + `cairo_line_to` + `cairo_stroke` | `[NSBezierPath moveToPoint:]` + `[NSBezierPath lineToPoint:]` + `stroke` |
-| **`Text`** | DirectWrite text layout, or GDI `CreateFontW("Segoe UI")` + `TextOutW` | Pango `pango_cairo_create_layout` + `pango_cairo_show_layout` | `[NSString drawAtPoint:withAttributes:]` with `NSFont.systemFontOfSize:` |
-| **`Image`** | WIC / Direct2D bitmap (GDI fallback: declared typed rejection `UnsupportedWidget`) | Cairo image surface from GdkTexture | `[NSImage drawInRect:fromRect:operation:fraction:]` |
-| **`CanvasSurface` (Raster)**| `SetDIBitsToDevice` / Direct2D bitmap upload | `cairo_image_surface_create_for_data` | `CGImageCreate` / `drawInRect:` |
+| **Canvas Container** | Custom `HWND` class (`window_proc`) | `gtk::DrawingArea` with `set_draw_func` | Custom `NativeGuiCanvasView: NSView` (`isFlipped = YES`) |
+| **Clear / Background** | `FillRect` with `WHITE_BRUSH` | Cairo `cairo_paint` / GTK CSS background | `[NSBezierPath fillRect:bounds]` with `NSColor.whiteColor` |
+| **`Rect` (Fill & Stroke)** | GDI `FillRect`, `CreateSolidBrush`/`CreatePen` + `Rectangle` | Cairo `cairo_rectangle` + `cairo_fill_preserve` + `cairo_stroke` | `[NSBezierPath fillRect:]` and `[NSBezierPath strokeRect:]` |
+| **`Line`** | GDI `MoveToEx` + `LineTo` | Cairo `cairo_move_to` + `cairo_line_to` + `cairo_stroke` | `[NSBezierPath moveToPoint:]` + `[NSBezierPath lineToPoint:]` + `stroke` |
+| **`Text`** | GDI `CreateFontW` + `TextOutW` | Pango `pango_cairo_create_layout` + `pango_cairo_show_layout` | `[NSString drawAtPoint:withAttributes:]` with `NSFont.systemFontOfSize:` |
+| **`Image`** | Declared typed rejection `UnsupportedWidget("canvas_image")` | Cairo image surface from `GdkTexture` | `[NSImage drawInRect:fromRect:operation:fraction:]` |
+| **`CanvasSurface` (Raster)** | GDI `SetDIBitsToDevice` / `StretchDIBits` | `cairo_image_surface_create_for_data` | `CGImageCreate` / `drawInRect:` |
 
 ---
 

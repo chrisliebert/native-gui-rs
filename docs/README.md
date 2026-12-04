@@ -73,7 +73,7 @@ python scripts/update_screenshot_gallery.py
 - [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
 - [Development Cycle](guides/dev-cycle.md) — The `/dev-cycle` agent workflow: preflight, adversarial review, serialized captures, gallery review, and gated `dispatch-wave` rounds until the backlog has no dispatchable rows.
 - [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
-- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 31-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist (B-604).
+- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 34-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist (B-604).
 - [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
@@ -170,34 +170,61 @@ python scripts/update_screenshot_gallery.py
 
 | Document | Category | Summary |
 |---|---|---|
+| [Accessibility Conformance Recipe](guides/accessibility-conformance-recipe.md) | Guides | Screen-reader roles, focus traversal, and AT-SPI/UIA/NSAccessibility conformance |
 | [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
 | [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants |
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
+| [Backend Trait Split Proposal](design/backend-trait-split.md) | Architecture | Proposed 2.0 capability-trait split for `Backend` |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
-| [Competitive Benchmark Map](benchmarks/competitive-benchmark-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
+| [Calendar Widget Recipe](guides/calendar-widget-recipe.md) | Guides | Embedding and configuring `WidgetKind::Calendar` across backends |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
+| [Code Editor Recipe](guides/code-editor-recipe.md) | Guides | Piece-table buffer, incremental lexer, and line-gutter editor recipe |
+| [Competitive Benchmark Map](benchmarks/competitive-benchmark-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Core Platform PRD](prds/prd-core.md) | PRDs | Core Native GUI v1.0 product requirements and milestones |
+| [Custom Canvas Drawing Recipe](guides/custom-canvas-drawing-recipe.md) | Guides | Retained display-list architecture and custom 2D drawing recipes |
+| [Custom Widget Authoring Recipe](guides/custom-widget-authoring-recipe.md) | Guides | Composing reusable custom controls from shared primitives |
+| [Data Grid Comparison](benchmarks/data-grid-comparison.md) | Benchmarks | Populated 500- and 5,000-row DataGrid comparison on Windows 11 x64 and ARM64 |
 | [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility (B-875) |
+| [Designer Export](guides/designer-export.md) | Guides | Validated Rust and checkout-local project export from the WYSIWYG designer |
+| [Desktop Packaging Recipe](guides/desktop-packaging-recipe.md) | Guides | Installers, bundles, manifests, and code signing for Windows, Linux, and macOS |
 | [Development Cycle (`/dev-cycle`)](guides/dev-cycle.md) | Guides | Composite review → capture → gallery review → dispatch-wave workflow |
+| [Drag-and-Drop Recipe](guides/drag-and-drop-recipe.md) | Guides | File drop targets and row drag-and-drop event flows |
+| [E2E Testing Framework](design/e2e-testing-framework.md) | Architecture | In-process driver, locators, and remote JSON-RPC testing design |
+| [E2E Testing Guide](guides/e2e-guide.md) | Guides | Writing and running headless and native `e2e` user-journey tests |
+| [Embedding Native GUI](guides/embedding-native-gui.md) | Guides | Lean Cargo manifests, release profiles, and binary size guardrails |
 | [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
-| [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for Native GUI vs egui, iced, and Tauri |
+| [Framework Comparison (x64)](benchmarks/comparison.md) | Benchmarks | Bare-window startup, memory, and size comparison on Windows 11 x64 |
+| [Framework Comparison (ARM64)](benchmarks/comparison-arm64.md) | Benchmarks | Bare-window startup, memory, and size comparison on Windows 11 ARM64 |
+| [Framework Comparison (Linux)](benchmarks/comparison-linux.md) | Benchmarks | Bare-window startup, memory, and size comparison on Linux GTK4 (X11) |
+| [Framework Comparison (macOS)](benchmarks/comparison-macos.md) | Benchmarks | Bare-window startup, memory, and size comparison on macOS Cocoa |
 | [High-DPI Displays](guides/high-dpi.md) | Guides | Display scaling per backend, what apps need to do, and how to test it |
+| [i18n and l10n Recipe](guides/i18n-and-l10n-recipe.md) | Guides | Formatting, pluralization, collation, and RTL layout with `native_gui::i18n` |
 | [macOS (Cocoa) Backend](guides/macos-cocoa.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
-| [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [MarkPad PRD](prds/prd-markdown-editor.md) | PRDs | Live Markdown word processor product requirements |
+| [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
-| Book Screenshot Integration Spec | PRDs | Historical PRD for visual grounding across *The Native Contract* |
 | [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
+| [Resize Guidelines](guides/resize-guidelines.md) | Guides | Rules R1–R6 for responsive window resizing across backends |
 | [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
-| [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 3-lane desktop comparison matrix (generated) |
+| [Screen Reader Audit](screen-reader-audit.md) | Testing | Live Orca (Linux), NVDA (Windows), and VoiceOver (macOS) transcripts |
+| [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
+| [Tauri Migration Cookbook](guides/tauri-migration-cookbook.md) | Guides | Migrating from Tauri webview apps to Native GUI |
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
+| [TUI and Web Screenshot Contract](design/tui-and-wasm-screenshot-contract.md) | Architecture | Capture contract for headless TUI and WebAssembly DOM lanes |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
+| [v1.0 Fuzzing & Robustness Audit](quality/v1-fuzzing-and-robustness-audit.md) | Testing | Input sanitization, JSON validation, image probing, and backpressure audit |
+| [v1.0 Performance Benchmarks](benchmarks/v1-performance-benchmarks.md) | Benchmarks | Engine microbenchmarks and historical baseline audit |
+| [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) | Testing | 34-widget parity scorecard, SemVer stability, and GA sign-off audit |
+| [v1.0 Security & SBOM Audit](quality/v1-security-and-sbom-audit.md) | Testing | Dependency inventory, FFI quarantine, and safety boundary audit |
+| [v1.0 Startup & Binary Size Audit](benchmarks/v1-startup-and-binary-size-benchmarks.md) | Benchmarks | Startup phase breakdown and stripped binary size anatomy |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
+| [Vulkan Surface Guide](guides/vulkan-surface.md) | Guides | Integrating `VulkanCanvas` with `ash` and handling capability fallbacks |
 | [Widget Reference](reference/widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
+| [Window Persistence Recipe](guides/window-persistence-recipe.md) | Guides | Geometry restore, multi-monitor clamping, and atomic save on close |
 | [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
 | [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
 
@@ -206,9 +233,9 @@ python scripts/update_screenshot_gallery.py
 ## Source-Of-Truth Rules
 
 1. Current API behavior is defined by `crates/*/src/`, then documented in `widget-reference.md`.
-2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
+2. New widget design and parity expectations follow the closed-world `WidgetKind` process in [CONTRIBUTING.md](../CONTRIBUTING.md) and are documented in `docs/reference/widget-reference.md` (with maintainer roadmaps kept in internal planning notes).
 3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
-4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
+4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The companion book (*The Native Contract*) embeds its own authored figures from the same capture library.
 5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
 6. Product scope lives in [the core PRD](prds/prd-core.md) (`docs/prds/prd-core.md`) and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
 7. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.

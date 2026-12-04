@@ -25,6 +25,6 @@ We aim to acknowledge reports within 72 hours and provide an initial remediation
 
 ## Safety & Architecture Notes
 
-- The core library (`native-gui-core`) aims to stay safe (`#![forbid(unsafe_code)]` outside FFI backends) and dependency-free in minimal builds.
+- Default-feature builds of the core library (`native-gui-core`) contain zero `unsafe` blocks and zero third-party runtime dependencies; the only `unsafe` calls in core are two `// SAFETY:`-documented `raw-window-handle` interop calls in `crates/native-gui-core/src/window_handle.rs` behind the opt-in `raw-window-handle` feature.
 - Every `unsafe` block and trait implementation in the platform backends (`native-gui-win32`, `native-gui-cocoa`) carries an explicit `// SAFETY:` invariant comment verified in CI (`scripts/check_safety_comments.py`).
 - See [`docs/quality/safety-evidence.md`](docs/quality/safety-evidence.md) for Miri, sanitizer, and boundary verification notes.

@@ -50,7 +50,7 @@ fn slider_range_rejects_label() {
 }
 ```
 
-These validation rules are not hand-coded in individual setter methods. Instead, they are derived from a single source of truth: the `WidgetProperty` table in `crates/native-gui-core/src/widgets.rs`. An automated property-matrix test runs every setter against every widget kind across all 59 properties, guaranteeing that no setter silently accepts an invalid control or returns an untyped error.
+These validation rules are not hand-coded in individual setter methods. Instead, they are derived from a single source of truth: the `WidgetProperty` table in `crates/native-gui-core/src/widgets.rs`. An automated property-matrix test runs every setter against every widget kind across all 61 properties, guaranteeing that no setter silently accepts an invalid control or returns an untyped error.
 
 ### L2 — Functional Flow Tests
 
@@ -138,7 +138,7 @@ A credible testing methodology requires a clear assessment of its boundaries. `M
 
 **What Mock proves:**
 * **Widget tree integrity:** Parent-child associations, widget counts, attachment cycles, and disposal cascades.
-* **Contract and guard correctness:** Verification that property setters validate argument domains, enforce bounds, and reject incompatible widget kinds across all 59 properties.
+* **Contract and guard correctness:** Verification that property setters validate argument domains, enforce bounds, and reject incompatible widget kinds across all 61 properties.
 * **Event routing and pipeline order:** FIFO ordering, background task drain precedence, callback ordering, and menu accelerator delivery.
 * **Application state machines:** Complex business logic, document dirty tracking, multi-phase transactional editing, and undo stacks.
 * **Failure contracts:** Typed error propagation across all API boundaries.

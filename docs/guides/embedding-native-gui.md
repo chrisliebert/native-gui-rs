@@ -67,19 +67,18 @@ native-gui = { path = "../native-gui-rs/crates/native-gui", default-features = f
 ## 2. Headless Testing with `MockBackend` in `[dev-dependencies]`
 
 One of `native-gui`'s primary architectural strengths is the deterministic `MockBackend`.
-It lives directly in the core library and requires zero display server, virtual
-framebuffer (`Xvfb`), or GPU drivers.
+It lives in the `native-gui-mock` crate (re-exported by `native-gui` under the `mock` feature) and requires zero display server, virtual framebuffer (`Xvfb`), or GPU drivers.
 
 In downstream applications, you can run complete UI workflow and widget tests
 headlessly in standard `cargo test` runs executing in milliseconds.
 
 ### Dev-Dependency Declaration
 
-Add `native-gui` with `default-features = false` to your `[dev-dependencies]`:
+Add `native-gui` with `default-features = false, features = ["mock"]` to your `[dev-dependencies]`:
 
 ```toml
 [dev-dependencies]
-native-gui = { version = "1.0", default-features = false }
+native-gui = { version = "1.0", default-features = false, features = ["mock"] }
 ```
 
 ### Writing Headless UI Tests
@@ -234,6 +233,6 @@ bash scripts/measure_binary_size.sh
 
 - [ ] Specify `default-features = false` on `native-gui` dependencies.
 - [ ] Gate native backend features (`gtk-backend`, `windows-backend`, `cocoa-backend`) under target OS tables.
-- [ ] Use `native-gui` with `default-features = false` in `[dev-dependencies]` for fast headless `MockBackend` tests.
+- [ ] Use `native-gui` with `default-features = false, features = ["mock"]` in `[dev-dependencies]` for fast headless `MockBackend` tests.
 - [ ] Configure `[profile.release-small]` with `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, and `strip = true`.
 - [ ] Run `scripts/measure_binary_size.sh` in CI to ensure binaries remain within the < 2 MB budget.

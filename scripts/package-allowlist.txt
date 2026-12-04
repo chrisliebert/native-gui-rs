@@ -82,6 +82,7 @@ native-gui-gtk:LICENSE
 native-gui-gtk:README.md
 native-gui-gtk:src/drop_paths.rs
 native-gui-gtk:src/lib.rs
+native-gui-gtk:src/startup.rs
 native-gui-gtk:src/wrap_layout.rs
 native-gui-host:LICENSE
 native-gui-host:README.md
@@ -139,6 +140,7 @@ native-gui-win32:LICENSE
 native-gui-win32:README.md
 native-gui-win32:src/comctl.rs
 native-gui-win32:src/dark.rs
+native-gui-win32:src/lazy_dll.rs
 native-gui-win32:src/lib.rs
 native-gui-win32:src/scroll.rs
 native-gui-win32:src/timer.rs

@@ -8,13 +8,15 @@
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)  
 > Release Readiness Reference: [v1.0 Release Readiness Audit](v1-release-readiness-audit.md)  
 
+> **Historical layout-engine note (2026-10-10 cutover):** The layout fuzzing campaign and `fuzz_taffy_layout` target documented below were executed against `taffy` v0.14.0 before the `B-1100` / `B-1119` cutover to the repository-owned pure-Rust layout engine in `crates/native-gui-core/src/layout/` (zero external layout dependencies; see [Owned Layout Engine](../design/owned-layout-engine.md)). The finite-number sanitization, cycle detection, and idempotency invariants below continue to govern `Ui::compute_layout`.
+
 ---
 
 ## 1. Executive Summary & Robustness Posture
 
 Desktop GUI frameworks face distinct security and reliability challenges. While traditional backend services defend against network payloads, desktop GUI runtimes must maintain stability in the face of untrusted layout documents, adversarial window state descriptors, malformed graphic assets, and asynchronous event floods injected from host input hardware, accessibility clients, or background task threads.
 
-This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui` (`native-gui`). It systematically audits the resilience of the library across four critical attack vectors:
+This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui`. It systematically audits the resilience of the library across four critical attack vectors:
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
 2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/native-gui-builder/src/wysiwyg/json.rs`, `crates/native-gui-core/src/window_state.rs`, `crates/native-gui-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.

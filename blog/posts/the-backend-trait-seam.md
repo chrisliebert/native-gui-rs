@@ -8,7 +8,7 @@ summary: "A 162-item trait, platform implementations, and the design decisions t
 
 In cross-platform GUI architecture, the hardest problem is rarely rendering pixels or dispatching events. The hardest problem is deciding where the platform stops and the application begins. Draw the line too low, and application code is littered with platform-specific conditional compilation, leaky handle types, and subtle lifecycle mismatches. Draw the line too high, and the abstractions become heavy, emulated facsimiles that look foreign on every desktop and perform poorly.
 
-In `native-gui`, that boundary is an explicit, monomorphic Rust trait: [`Backend`](../../crates/native-gui-core/src/ui.rs). The trait sits at the seam between "what the app wants" and "how the platform delivers it." Above the seam lives [`Ui<B: Backend>`](../../crates/native-gui-core/src/ui.rs), an entirely safe Rust container that manages the widget tree, orchestrates declarative flexbox layout via Taffy, runs transactional property verification, and coordinates cross-thread event queues. Below the seam live the concrete backend implementations: Win32 on Windows (`crates/native-gui-win32`), GTK4 on Linux (`crates/native-gui-gtk`), Cocoa on macOS (`crates/native-gui-cocoa` via modern `objc2`), Web on browser DOM (`crates/native-gui-web`), TUI on terminal cells (`crates/native-gui-tui`), and `MockBackend` (`crates/native-gui-mock`), our headless semantic oracle.
+In `native-gui`, that boundary is an explicit, monomorphic Rust trait: [`Backend`](../../crates/native-gui-core/src/ui.rs). The trait sits at the seam between "what the app wants" and "how the platform delivers it." Above the seam lives [`Ui<B: Backend>`](../../crates/native-gui-core/src/ui.rs), an entirely safe Rust container that manages the widget tree, orchestrates declarative flexbox/grid layout, runs transactional property verification, and coordinates cross-thread event queues. Below the seam live the concrete backend implementations: Win32 on Windows (`crates/native-gui-win32`), GTK4 on Linux (`crates/native-gui-gtk`), Cocoa on macOS (`crates/native-gui-cocoa` via modern `objc2`), Web on browser DOM (`crates/native-gui-web`), TUI on terminal cells (`crates/native-gui-tui`), and `MockBackend` (`crates/native-gui-mock`), our headless semantic oracle.
 
 The contract is intentionally explicit. Backends own their native platform handles; the trait owns the vocabulary. A platform backend decides whether a button is an `HWND`, a `GtkButton`, an `NSButton`, a DOM element, a terminal cell, or a recorded state vector in memory. The trait only mandates that `set_text(button, "Save")` reaches that entity correctly or fails with an explicit typed error. Today, the `Backend` trait comprises 162 items (160 methods, 1 inherited supertrait method, and 1 associated type) organized into 17 functional subsystems. This post examines how that seam is structured, how default implementations are constrained to prevent silent failures, how kind-guards prevent misuse, and what static dispatch buys us in terms of safety and runtime efficiency.
 
@@ -24,7 +24,7 @@ The 162 items break down cleanly across 17 functional groups:
 flowchart TD
     subgraph Core ["Core Architecture: Ui<B: Backend>"]
         UI["Ui Container & State Mirror"]
-        TAFFY["Layout Engine (Taffy Flexbox)"]
+        LAYOUT["Owned Layout Engine (Flexbox / Grid)"]
         GUARD["WidgetProperty Matrix (61 × 34)"]
     end
 
@@ -245,7 +245,7 @@ We quarantine that unsafety strictly below the seam:
 | **Cocoa Backend** (`crates/native-gui-cocoa/src/`) | 16,817 | AppKit / `objc2` | Modern `objc2` and `objc2-app-kit` runtime message sends |
 | **Mock Backend** (`crates/native-gui-mock/src/`) | 12,116 | **0** | Pure in-memory semantic oracle |
 | **Web Backend** (`crates/native-gui-web/src/`) | 9,038 | Safe web-sys | Browser DOM element tree on `wasm32` |
-| **TUI Backend** (`crates/native-gui-tui/src/`) | 9,405 | Terminal I/O | Cross-platform ANSI cell grid via termios/crossterm |
+| **TUI Backend** (`crates/native-gui-tui/src/`) | 9,405 | Terminal I/O | Dependency-free cell-grid renderer and ANSI parser |
 
 *\*Note: The core library isolates two bounded `unsafe` blocks strictly inside `window_handle.rs` for `raw-window-handle` interop, guarded by explicit compile-time `SAFETY:` justifications. The core widget graph, flexbox layout engine, event queues, signals, and properties remain 100% safe Rust.*
 

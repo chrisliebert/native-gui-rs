@@ -49,7 +49,7 @@ The core premise of Native GUI is direct: compile a single, backend-agnostic Rus
 - **Linux:** GTK4 widgets managed via `gtk4-rs` (`GtkWidget`, styled by system CSS).
 - **macOS:** AppKit controls via modern `objc2` (`NSWindow`, `NSButton`, `NSTextField`, `NSView`).
 - **Web:** Genuine DOM elements via `web-sys` on `wasm32-unknown-unknown`.
-- **TUI:** ANSI terminal cell-grid widgets via crossterm/termios.
+- **TUI:** Dependency-free cell-grid widgets via `native-gui-tui`.
 - **Mock:** A headless in-memory backend for deterministic testing.
 
 A push button on Windows is not a texture drawn with DirectX, nor is it an HTML `<button>` inside an Edge webview; it is an authentic Win32 `BUTTON` window handle. A multi-line text input on Linux is a genuine `GtkTextView`. Because the controls belong to the host operating system, they automatically inherit the exact visual styling, animation curves, platform accent colors, high-DPI scaling policies, right-click context menus, and accessibility integrations that the OS vendor maintains.
@@ -173,7 +173,7 @@ Operating systems strictly mandate that UI widgets must only be mutated from the
 The 1.0.0 release includes:
 
 - **34 Widget Kinds:** `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`, and `MultiSelect`.
-- **Native Desktop Backends:** Backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 71/73 window-scoped examples), alongside Web (DOM) and TUI (terminal cells).
+- **Native Desktop Backends:** Backends for Windows (Win32), Linux (GTK4), and macOS (Cocoa with live Apple Silicon capture evidence across 75/76 gallery examples), alongside Web (DOM) and TUI (terminal cells).
 - **Headless Mock Oracle:** An in-memory test backend that runs without a display server.
 - **Strict Safety Boundary:** Zero `unsafe` blocks in core widget/event/layout/state architecture (only two bounded, SAFETY-commented raw-window-handle interop calls in `window_handle.rs`). All platform FFI is quarantined in dedicated backend crates (`native-gui-win32`, `native-gui-gtk`, `native-gui-cocoa`).
 - **Explicit Error Contracts:** Unsupported platform operations return explicit `GuiError::UnsupportedCapability` rather than failing silently. Kind-guards prevent invalid property operations across all backends via a centralized 61 × 34 matrix (2,074 cells).

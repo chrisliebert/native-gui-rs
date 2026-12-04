@@ -27,7 +27,7 @@ Every claim in this report is anchored in checked-in code, automated tests, and 
 | **Source Code** | ~170,000 lines of Rust | Across production crates in `crates/` (over 300,000 across workspace) |
 | **Widgets** | 34 `WidgetKind` variants | Complete enum in `crates/native-gui-core/src/widgets.rs` |
 | **Backend Trait** | 162 items, 17 subsystems | 160 methods + 1 supertrait fn + 1 assoc type in `crates/native-gui-core/src/ui.rs` |
-| **Events** | 62 `UiEvent` variants | Normalized event stream with typed payloads in `crates/native-gui-core/src/events.rs` |
+| **Events** | 63 `UiEvent` variants | Normalized event stream with typed payloads in `crates/native-gui-core/src/events.rs` |
 | **Examples** | 153 runnable `.rs` files | In `apps/native-gui-examples/examples/` (widgets, patterns, and full apps) |
 | **Documentation** | Guides & API contracts | `docs/reference/` architecture invariants, widget reference, and recipes |
 | **Backlog** | 1,400+ tracked items | 1,393+ completed in archive, actively triaged in the internal backlog |
@@ -58,9 +58,9 @@ Today, **all 34 widget kinds** are in the shared model and mapped on the primary
 - **Web & TUI:** WebAssembly DOM elements via `native-gui-web` and terminal ANSI cell grids via `native-gui-tui`.
 - **Mock:** Zero-dependency headless testing oracle via `native-gui-mock`.
 
-Standard controls—from buttons, text inputs, and combo boxes to data grids, tree views, tabs, split panes, and dialogs—instantiate genuine OS controls, lay them out via Taffy flexbox, and bridge host messages into normalized `UiEvent` streams. Rich pickers and command surfaces are fully operational:
-- `ColorDialog`: Portable RGBA selection with live preview, color selection events, and native Cocoa `NSColorPanel` integration.
-- `FontDialog`: Font descriptor querying, clamped point-size ranges, effects, and native Cocoa `NSFontPanel` integration.
+Standard controls—from buttons, text inputs, and combo boxes to data grids, tree views, tabs, split panes, and dialogs—instantiate genuine OS controls, lay them out via the shared layout engine, and bridge host messages into normalized `UiEvent` streams. Rich pickers and command surfaces are fully operational:
+- `ColorDialog`: Portable RGBA selection with live preview, color selection events, and native Win32 (`ChooseColorW`), GTK4 (`gtk::ColorDialog`), and Cocoa (`NSColorPanel`) dialogs.
+- `FontDialog`: Font descriptor querying, clamped point-size ranges, effects, and native Win32 (`ChooseFontW`), GTK4 (`gtk::FontDialog`), and Cocoa (`NSFontPanel`) dialogs.
 - `Toolbar`: Stable tool identifiers, toggle states, exclusive tool groups, dropdowns, and native Win32/GTK4 compositions.
 - `Calendar`, `RichText`, and `MultiSelect`: Integrated across the shared model and backends.
 

@@ -22,7 +22,7 @@
 
 ## 1. Executive Summary & Audit Scorecard
 
-This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `native-gui` (`native-gui`) for the **v1.0 General Availability (GA)** milestone.
+This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `native-gui` for the **v1.0 General Availability (GA)** milestone.
 
 Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on fixed reference hardware. No metric is estimated or extrapolated.
 

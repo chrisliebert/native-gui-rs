@@ -19,7 +19,7 @@
 
 ## 1. Executive Summary & Performance Verdict
 
-This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` (`native-gui`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
+This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
 
 **Scope and limitations.** The Criterion suites run on `MockBackend`; they measure the shared widget graph, event queue, and layout engine, not native control paint, compositor presentation, or input-to-photon latency. Timing figures were captured on a host that also ran concurrent development workloads (see [Benchmark Results](benchmark-results.md#reproducibility)); no quiesced single-median pass exists yet (`B-551`), and no native end-to-end task campaign has been published (`B-769`/BENCH). Read every figure below as engine-budget evidence, not as a native application-performance claim. See the [Competitive Benchmark Map](competitive-benchmark-map-2026-10.md) for the credibility analysis and the prioritized remediation plan.
 

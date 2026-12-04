@@ -168,7 +168,7 @@ When standard OS controls cannot render the desired visual form (such as circula
   - `CanvasPrimitive::Text { pos, text, color, size }`
   - `CanvasPrimitive::Image { rect, source }`
 - The component uploads the scene via `ui.set_canvas_scene(canvas_id, &scene)`.
-- The native backend (Direct2D on Windows, Cairo on Linux, Core Graphics on macOS) rasterizes the display list during the OS compositor expose pass. **No application code is ever invoked during paint.**
+- The native backend (GDI on Windows, Cairo on Linux, Core Graphics on macOS) rasterizes the display list during the OS compositor expose pass. **No application code is ever invoked during paint.**
 
 ```text
 ┌────────────────────────────────────────────────────────┐

@@ -44,14 +44,15 @@
 //!
 //! # Module features
 //!
-//! Defaults select `full`, enabling the core modules and Mock backend.
-//! Serialization support is opt-in through `serde`; window-state JSON helpers
+//! Defaults select `full`, enabling the core modules (`i18n`, `window-state`,
+//! `bindings`, `routes`, `async`, `displays`, `declarative`, and all widget
+//! families). Serialization support is opt-in through `serde`; window-state JSON helpers
 //! require both `window-state` and `serde`. A no-default consumer keeps the
 //! widget model, `Ui`, layout, accessibility, focus, and backend contract
 //! while selecting module features explicitly. Display capability reporting
 //! and pointer-scale projection remain part of that contract; `displays`
 //! enables enumeration types/methods and display-change events. The `mock`
-//! feature exposes the embedded test backend and implies `displays`.
+//! feature implies `displays` for the `native-gui-mock` crate.
 
 #![deny(rustdoc::broken_intra_doc_links)]
 pub mod access;

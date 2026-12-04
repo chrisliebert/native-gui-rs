@@ -13,8 +13,8 @@
 //!
 //! # Consumer features
 //!
-//! Defaults enable `full`: the existing module API, serialization, and Mock
-//! fallback remain available. With `default-features = false`, only the shared
+//! Defaults enable `full`: the existing module API and Mock fallback remain
+//! available (`serde` serialization is opt-in via `--features serde`). With `default-features = false`, only the shared
 //! widget/UI/backend contract is selected. Opt into `i18n`, `window-state`,
 //! `bindings`, `routes`, `async`, `displays`, or `declarative` as needed.
 //! `window-state` also enables display enumeration.

@@ -162,7 +162,7 @@ bash scripts/verify_screenshot_manifest.sh
 
 Two checks guard the screenshots:
 
-- **Existence and integrity.** `scripts/verify_screenshot_manifest.sh` checks `docs/screenshots/widgets/manifest.json`: every `gui_widget_*.rs` example has exactly one entry, every captured entry has a valid PNG, and every gallery reference resolves. Only `gui_widget_color_dialog` and `gui_widget_font_dialog` may stay `pending`, because GTK has no native equivalent. The deliberately bare `gui_widget_window` capture may be a blank 640x480 frame.
+- **Existence and integrity.** `scripts/verify_screenshot_manifest.sh` checks `docs/screenshots/widgets/manifest.json`: every `gui_widget_*.rs` example has exactly one entry, every captured entry has a valid PNG, and every gallery reference resolves. Only `gui_widget_metal_canvas` may stay `pending` on GTK, because Metal is macOS-only. The deliberately bare `gui_widget_window` capture may be a blank 640x480 frame.
 - **Content drift.** The `visual-regression` job compares each committed capture with its blessed baseline in `docs/screenshots/baselines/`. The [Visual Regression Policy](visual-regression.md) covers thresholds, how to re-bless after an intended change, and local use.
 
 ### Adding a widget screenshot

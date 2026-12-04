@@ -53,7 +53,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 | 25 | `ProgressBar` | Full | Native (`PROGRESS_CLASS`) | Native (`GtkProgressBar`) | Native (`NSProgressIndicator`) | **A** |
 | 26 | `DataList` | Full | Native (Owner-Drawn List) | Native (`GtkListBox`) | Native (`NSTableView`) | **A** |
 | 27 | `DataGrid` | Full | Native (Cell Grid Model) | Native (`DrawingArea` Grid) | Native (`NSTableView` Grid) | **A** |
-| 28 | `Canvas` | Full | Native (Direct2D / GDI) | Native (Cairo Surface) | Native (`NativeGuiCanvasView`) | **A** |
+| 28 | `Canvas` | Full | Native (GDI) | Native (Cairo Surface) | Native (`NativeGuiCanvasView`) | **A** |
 | 29 | `ColorDialog` | Full | Native (`ChooseColorW`) | Native (`gtk::ColorDialog`) | Native (`NSColorPanel`) | **A** |
 | 30 | `FontDialog` | Full | Native (`ChooseFontW`) | Native (`gtk::FontDialog`) | Native (`NSFontPanel` / `NSFontManager`) | **A** |
 | 31 | `Toolbar` | Full | Native (`TOOLBARCLASSNAME`) | Native (`GtkBox` Button Strip) | Native (`NSToolbar`) | **A** |
@@ -122,7 +122,8 @@ Before tagging the final `v1.0.0` release commit and publishing to crates.io, th
 - [x] Claim-to-evidence ledger verified without open items for supported claims (`scripts/check_claims.py`).
 - [x] Documentation UTF-8 hygiene and MSRV/path drift verified (`scripts/check_mojibake.py`, `scripts/check_doc_drift.py`).
 - [x] Workspace crates pinned to `1.0.0` in `Cargo.toml` with package allowlist parity (`scripts/check_package_allowlist.py`).
-- [ ] Pre-publish `docs.rs` / `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` clean across all 10 publishable crates (`B-1730`, `B-1731`).
-- [ ] Final visual gallery verification and baseline re-blessing after pending macOS parity/showcase repairs (`B-1735`–`B-1738`) and dated release entry in `CHANGELOG.md`.
+- [x] Pre-publish `docs.rs` / `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` clean across all 10 publishable crates (`B-1730`, `B-1731`).
+- [x] macOS parity/showcase repairs and baseline re-blessing (`B-1735`–`B-1738`).
+- [ ] Final dated `1.0.0` release entry in `CHANGELOG.md` and final pre-publish scan (`scripts/go_live_status.py`).
 
-**Audit Conclusion**: The library architecture, dependency minimization (`native-gui-core` zero default dependencies, owned layout engine), and desktop/Web/TUI backends meet the v1.0.0 design targets, subject to closing the tracked pre-publish rustdoc, macOS parity/capture, and CI trigger release gates (`B-1730`–`B-1738`).
+**Audit Conclusion**: The library architecture, dependency minimization (`native-gui-core` zero default dependencies, owned layout engine), and desktop/Web/TUI backends meet the v1.0.0 design targets; `B-1730`–`B-1738` (including CI triggers `B-1734`) are closed, leaving only the final dated `CHANGELOG.md` release entry and live publish sequence.

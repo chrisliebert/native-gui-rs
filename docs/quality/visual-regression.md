@@ -122,7 +122,7 @@ scratch runs; CI never passes it.
    - *Intended visual change* -> follow the update review flow above.
    - *Unintended regression* -> fix the backend/example in its owning lane,
      re-capture through the normal capture scripts, then follow the update
-     review flow with the corrected pixels. File a the internal backlog row if
+     review flow with the corrected pixels. File an issue (or internal backlog row) if
      the fix is deferred.
    - *Capture-harness noise* (window manager difference, theme drift) ->
      treat as a capture-lane defect first: pin or report the environment
@@ -146,7 +146,7 @@ evidence of what changed when.
 
 | Lane / directory | Status | Rationale | Re-instatement |
 |---|---|---|---|
-| `macos` | blocking | Graduated to blocking lane (B-1142); 107 captures guarded against content drift | Active blocking lane |
+| `macos` | blocking | Graduated to blocking lane (B-1142); 279 captures guarded against content drift | Active blocking lane |
 | `blog` | exempt | Marketing composites assembled out of captures (B-344), not lane output | Not planned; re-bless manually if it ever becomes automated |
 | `brand` | exempt | Brand art, not application captures | Not planned |
 | `logs` | n/a | Capture logs, not images | Not applicable |
