@@ -3609,11 +3609,11 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Replaces the options of a choice widget from a slice (dogfood report
-    /// #7). `ComboBox` goes through `Backend::set_combo_box_items` (Mock and
-    /// GTK today; other lanes report `UnsupportedCapability`), keeping the
-    /// selected index when it is still in range and otherwise selecting the
-    /// first option, silently. `MultiSelect`, `DataList` and `ListView`
-    /// forward to [`Self::set_data_list_items`].
+    /// #7). `ComboBox` goes through `Backend::set_combo_box_items` (supported
+    /// across Mock, GTK, Win32, Cocoa, Web, and TUI when `widgets-choice` is
+    /// enabled), keeping the selected index in `Ui`'s model when it is still in
+    /// range and otherwise selecting the first option, silently. `MultiSelect`,
+    /// `DataList` and `ListView` forward to [`Self::set_data_list_items`].
     pub fn set_items<S: AsRef<str>>(&mut self, widget_id: WidgetId, items: &[S]) -> GuiResult<()> {
         #[cfg(feature = "widgets-choice")]
         let kind = self.widget_spec(widget_id)?.kind;

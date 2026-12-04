@@ -291,7 +291,7 @@ policy mounts the labeled placeholder through the shared `Ui` API.
 
 ### 8.5 Picker capability progression path (RFC CAP-029 / B-1488)
 
-Under normative RFC `native-gui-docs/decisions/cap-029-picker-capability-progression-rfc.md`,
+Under normative RFC `CAP-029` (tracked in the internal planning archive),
 picker dialogs (`FontDialog` on Web; `ColorDialog`, `FontDialog`, `FileChooserDialog`
 on TUI) progress from static `[degraded capability placeholder]` frames to
 standard platform affordances:

@@ -29,7 +29,7 @@ detection and rollback safeguards (tests in
 (`apps/native-gui-examples/tests/log_viewer.rs`, specification in
 [Log Viewer Large-File Windows](log-viewer-large-files.md)) provide core table, data,
 and log viewing capabilities. Detailed capability specifications for key applications:
-- [Drawing Board Editing](drawing-board-editing.md): In-session text, font chooser, affine rotation, crop, transparency, and image I/O.
+- [Drawing Board Editing](drawing-board-editing.md): In-session text, font chooser, 90°/180° rotation, crop, transparency, and image I/O.
 - [Markdown Editor Tools](markdown-editor-tools.md): Heading outline, list automation, spell check, clipboard image paste, and HTML/PDF export.
 - [Process Monitor Containment](process-monitor.md): Child process job containment and guarded tree termination.
 - [Example Suite Polish](example-suite-polish.md): Drag-and-drop handling, journaled batch renamer rollback, and calculator tape history.

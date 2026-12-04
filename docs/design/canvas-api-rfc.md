@@ -6,6 +6,14 @@ the internal `architecture-drawing-api-wxwidgets-migration-spike` doc
 decisions; changing one requires a new backlog record and a superseding note
 here.
 
+> **1.0 implementation status note:** `CanvasScene`, `CanvasSurface`,
+> `Ui::set_canvas_scene`, and `Ui::set_canvas_surface` (`PA-101a`, see §8 below)
+> are implemented in `1.0.0`. The additional RFC-proposed image/invalidation and
+> extended failure/metrics APIs (`Ui::load_canvas_image`,
+> `Ui::invalidate_canvas`, `UiEvent::CanvasRenderFailed`,
+> `UiEvent::CanvasMetricsChanged`) remain frozen design-spec proposals and are
+> not part of the `1.0.0` `Ui` / `UiEvent` API.
+
 The compile prototype that fixes the vocabulary in code lives in
 `apps/native-gui-examples/examples/canvas_api_prototype.rs` (backend-free, test-only semantics).
 

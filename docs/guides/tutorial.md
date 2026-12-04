@@ -491,8 +491,7 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 `gui_photo_gallery` is the reference pattern for work that is too slow for the
 UI thread: worker threads (`ThumbnailPool`, capped at two decoders) read and
 downscale images, post progress through a `UiProxy`, and travel results back;
-the UI thread drains the events on its event loop (bounded polling ticks where
-the platform wake hook is still pending), applies only results from the live
+the UI thread drains the events on its event loop (waking via `wake_handle` where supported, plus bounded timer ticks as a uniform cross-backend cadence), applies only results from the live
 generation, and shows tiles as each thumbnail arrives. Ratings and favorites
 round-trip through a versioned, atomically written store under
 `Ui::app_data_dir()`. Run the native pair with

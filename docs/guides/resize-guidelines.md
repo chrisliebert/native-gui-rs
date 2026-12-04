@@ -17,7 +17,7 @@ that checks them.
 | R3 | **Shell keeps its natural thickness.** Toolbars, button rows, forms, and status lines stay at their natural height and stretch along the window's width. A demo with a single small control (one button, one checkbox) may stay at its natural size in the top-left corner. Stretching a button across a 1700 px window helps nobody. |
 | R4 | **Designed dimensions are minimums, not pins.** Use `set_min_size(id, w, h)` to say "at least this big" for a pane that can stretch. Keep `set_size` for things that really are fixed: an inspector column of a set width, an icon, a swatch. |
 | R5 | **Content that depends on the space re-flows.** If the number of columns, tiles, or wrap points depends on the width, recompute them when the size changes. `gui_photo_gallery`'s `relayout` is the reference: it uses `Ui::widget(id).size` after the layout pass. |
-| R6 | **Shrinking never clips essential controls.** The window's minimum content size covers the shell. When content can't fit, it scrolls (wrap it in a `ScrollView`) rather than overflowing out of view. |
+| R6 | **Shrinking never clips essential controls.** The window's minimum content size covers the shell. When content can't fit, it scrolls (wrap it in a scrollable `Container` via `set_container_scroll`) rather than overflowing out of view. |
 
 ## API checklist
 

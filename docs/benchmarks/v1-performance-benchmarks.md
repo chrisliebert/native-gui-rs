@@ -292,7 +292,7 @@ Process memory was measured using `scripts/measure_memory.sh` on Windows 11 ARM6
 ### 6.3 Cross-Framework Comparative Benchmark (BIZ-003 / B-194)
 Data captured via `scripts/benchmarks/run_comparison.ps1` comparing minimal standalone window applications across contemporary desktop GUI technologies on identical hardware:
 
-| Framework | Architecture / Controls | Release Executable | Cold Launch to Window | Working Set (RSS) | Memory Overhead vs. Native GUI |
+| Framework | Architecture / Controls | Release Executable | Warm Launch (Median) | Working Set (RSS) | Memory Overhead vs. Native GUI |
 |---|---|---|---|---|:---:|
 | **`native-gui`** | **Native Win32 / Direct OS Controls** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** | **1.0× (Baseline)** |
 | **Tauri 2** | Webview Shell (WebView2 / Edge) | 6.70 MiB | 686.9 ms | 29.18 MiB | 1.8× |
@@ -313,7 +313,7 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` comparing minimal stan
 
 #### Observations on Framework Efficiency:
 1. **The Webview & Chromium Tax**: Electron requires a multi-process Chromium architecture consuming **315.36 MiB** just to present an empty window. `native-gui` accomplishes the same task in **16.34 MiB**—a **95% memory reduction**.
-2. **GPU Canvas Overhead**: Immediate-mode and GPU-rendered toolkits (egui, iced) incur heavy driver context allocations, texture buffers, and shader compilation pipelines, driving working sets to 65–129 MiB and cold startup delays to 1.7–2.0 seconds.
+2. **GPU Canvas Overhead**: Immediate-mode and GPU-rendered toolkits (egui, iced) incur heavy driver context allocations, texture buffers, and shader compilation pipelines, driving working sets to 65–129 MiB and warm startup delays to 1.7–2.0 seconds (cold launches: 1.7–2.1 seconds).
 3. **Distribution Footprint**: At **0.67 MiB**, `native-gui` binaries are 10× smaller than Tauri packages and 320× smaller than Electron distributions.
 
 ---

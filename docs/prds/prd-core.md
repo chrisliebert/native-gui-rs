@@ -8,14 +8,14 @@
 - Version: 1.2
 - Date: 2026-11-25
 - Predecessor: PRD v1.1 (2026-09-07)
-- Review: `native-gui-docs/defense/prd-critical-analysis.md` (defense review of v1.1 with remediation plan)
+- Review: PRD v1.1 defense review (`prd-critical-analysis.md` in internal planning docs, with remediation plan)
 - User story IDs continue in feature-level PRDs (`docs/prds/prd-file-manager.md` `GH-020`–`GH-034`, `docs/prds/prd-photo-gallery.md` `GH-036`–`GH-049`, `docs/prds/prd-paint-app.md` `GH-050`–`GH-061`, and `docs/prds/prd-markdown-editor.md` `GH-073`–`GH-080`); stories in this core document cover foundational capabilities `GH-001`–`GH-019`, `GH-035` (WYSIWYG visual designer), and platform/architecture additions `GH-081`–`GH-090`.
 
 ### 1.2 Product summary
 
 `native-gui` is a cross-platform native GUI library and application framework for Rust. A developer defines a widget graph once through a backend-agnostic abstraction layer (`WidgetKind`, `WidgetSpec`, `Ui<B: Backend>`, and declarative macros), and the library compiles it down to genuine, platform-authentic controls across six target environments:
 
-1. **Windows**: Authentic Win32 controls via `windows-rs` (`native-gui-win32`), supporting standard Win32 window classes, common controls, HiDPI scaling, and native OLE drag-and-drop sessions.
+1. **Windows**: Authentic Win32 controls via `windows-rs` (`native-gui-win32`), supporting standard Win32 window classes, common controls, HiDPI scaling, shell file drops (`DragAcceptFiles` / `WM_DROPFILES`), and row/CAP-009 drag sessions.
 2. **Linux**: Native GTK4 widgets via `gtk4-rs` (`native-gui-gtk`), featuring Wayland/X11 support, native modal dialogs (`GtkColorDialog`, `GtkFontDialog`), and DBusMenu / StatusNotifier tray icons.
 3. **macOS**: Authentic AppKit controls via modern `objc2` and `objc2-app-kit` (`native-gui-cocoa`), featuring Tier 1–3 AppKit controls, `CAMetalLayer` hardware rendering, Finder file drops, and VoiceOver accessibility.
 4. **Web**: Semantic HTML5 DOM elements via WebAssembly (`wasm32-unknown-unknown`, `native-gui-web`), with DOM event listeners, CSS flex layout, HTML5 2D canvas, and non-blocking `requestAnimationFrame` event dispatch.
@@ -109,7 +109,7 @@ The abstraction layer supports six first-party backends:
 
 - **MockBackend (`native-gui-mock`)**: Headless, zero-dependency engine modeling tree mutations, property sets, layout bounds, and injected events for deterministic CI test suites.
 - **GtkBackend (`native-gui-gtk`)**: Genuine Linux GTK4 controls with Wayland/X11 compatibility, native `GtkColorDialog`/`GtkFontDialog`, DBusMenu tray items, and $O(|\Delta|)$ row patching.
-- **Win32Backend (`native-gui-win32`)**: Genuine Windows Win32 controls via `windows-rs`, HiDPI monitor scaling, menu bar geometry compensation, OLE drag sessions, and notification area tray icons.
+- **Win32Backend (`native-gui-win32`)**: Genuine Windows Win32 controls via `windows-rs`, HiDPI monitor scaling, menu bar geometry compensation, `WM_DROPFILES` shell file drops, subclassed row/CAP-009 drag sessions, and notification area tray icons.
 - **CocoaBackend (`native-gui-cocoa`)**: Genuine macOS AppKit controls built on modern `objc2` (0.6.4), `objc2-foundation`, and `objc2-app-kit`, featuring `CAMetalLayer` Metal viewports, Finder file drop targets, and VoiceOver accessibility.
 - **WebBackend (`native-gui-web`)**: Genuine semantic HTML5 DOM controls for `wasm32-unknown-unknown`, non-blocking `requestAnimationFrame` event dispatch, CSS flex layout, and HTML5 2D canvas.
 - **TuiBackend (`native-gui-tui`)**: Headless, deterministic cell-grid terminal engine, rendering all 34 `WidgetKind` variants via box-drawing glyphs, ANSI styling, 16-color block selectors, typographic toggles, and async-signal-safe termios restoration.
@@ -117,7 +117,7 @@ The abstraction layer supports six first-party backends:
 ### 4.3 Application host service seam & MCP integration (Priority: P1)
 
 - The `native-gui-host` crate provides `AppHost`, `HostCall`, `HostResponse`, `HostCommand`, and `HostRunner` to cleanly decouple backend business logic and AI agents from the UI rendering layer.
-- Implements a Model Context Protocol (MCP) host seam over page-local, mock, and streamable-HTTP/SSE transports with session management and tool allowlists.
+- Implements a backend-agnostic `AppHost` service seam (`LocalHost`, `MockHost`, `HostQueue`, `HostRunner`) that pairs with `crates/native-gui-web/web/host.js` (page-local and MCP Streamable-HTTP/SSE browser adapters) and `tools/mcp` (stdio JSON-RPC 2.0 server).
 - Host execution results apply on subsequent UI runner ticks without polluting raw `UiEvent` channels.
 
 ### 4.4 Owned layout engine & flow containers (Priority: P0, M20)
@@ -204,7 +204,7 @@ The abstraction layer supports six first-party backends:
 ### 4.17 Native drag-and-drop sessions (Priority: P1, CAP-009, M13)
 
 - Comprehensive drag-and-drop session lifecycle: `DragSessionId`, `DragEntered`, `DragMoved`, `DragExited`, `FilesDropped`, `DragCancelled`.
-- Handles custom MIME payloads, plain text transfers, and OS-native file manager drops across Windows Win32 (OLE), Linux GTK4 (`GdkDropTarget`), and macOS AppKit (`NSDraggingDestination`).
+- Handles custom MIME payloads, plain text transfers, and OS-native file manager drops across Windows Win32 (`DragAcceptFiles` / `WM_DROPFILES` and subclassed drag tracking), Linux GTK4 (`GdkDropTarget`), and macOS AppKit (`NSDraggingDestination`).
 
 ### 4.18 In-process E2E test automation and visual linters (Priority: P1, M19)
 
@@ -249,7 +249,7 @@ The abstraction layer supports six first-party backends:
 
 A software engineer chooses Native GUI for a cross-platform systems monitoring tool. She defines one declarative layout with a toolbar, a split-pane container, a live process table, and a metric graph. She runs `cargo test` in CI where the headless Mock backend validates every button click, sort order, and keyboard shortcut without needing a virtual display server.
 
-When her team packages the app, Linux users get a crisp GTK4 Wayland app with native dark mode; Windows users get a fast Win32 app with HiDPI scaling and OLE drag-and-drop; macOS users get a polished AppKit application with VoiceOver and Apple Metal charts. Her cloud team runs the exact same code in browser dashboards via WebAssembly, and remote operators manage jobs over SSH via the cell-grid TUI. When a junior developer joins, he adjusts the layout visually in `native-gui-builder` and saves the updated JSON without touching unsafe code. One shared Rust codebase reaches five computing surfaces with zero compromise in native fidelity.
+When her team packages the app, Linux users get a crisp GTK4 Wayland app with native dark mode; Windows users get a fast Win32 app with HiDPI scaling and `WM_DROPFILES`/row drag-and-drop; macOS users get a polished AppKit application with VoiceOver and Apple Metal charts. Her cloud team runs the exact same code in browser dashboards via WebAssembly, and remote operators manage jobs over SSH via the cell-grid TUI. When a junior developer joins, he adjusts the layout visually in `native-gui-builder` and saves the updated JSON without touching unsafe code. One shared Rust codebase reaches five computing surfaces with zero compromise in native fidelity.
 
 ## 7. Success metrics
 
@@ -417,7 +417,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
   - Building with `--features windows-backend` enables the Win32 backend (`native-gui-win32`) on Windows.
   - Standard Win32 control classes (`STATIC`, `BUTTON`, `EDIT`, `SysListView32`, `SysTreeView32`, `msctls_trackbar32`, `msctls_progress32`) instantiate directly from shared widget definitions.
   - In-window menu bars adjust client area geometry dynamically via `AdjustWindowRectEx` preventing menu bar client area theft.
-  - Native OLE drag-and-drop sessions handle file drops and text transfers seamlessly.
+  - Win32 `WM_DROPFILES` / `DragAcceptFiles` file drops and subclassed row/CAP-009 drag sessions handle drops cleanly.
   - System notification area icons render stock 32-bit ARGB pixmaps with native context menus.
 
 ### 10.5. Ship macOS Cocoa backend parity with modern objc2

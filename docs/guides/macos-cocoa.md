@@ -32,6 +32,8 @@ The macOS backend provides native desktop GUI rendering for `native-gui` applica
 
 ### Architecture
 
+> **Historical pre-split sketch:** The trait/module names in this subsection (`crate::ui::Backend`, `crate::error::Error`, and future tense) date from the initial design draft before the multi-crate split. The shipped implementation lives in `crates/native-gui-cocoa/src/lib.rs`, implements `native_gui_core::ui::Backend` returning `GuiResult<T>`, and is summarized under *Implementation history* and *Session status* below.
+
 The macOS backend will implement the `Backend` trait defined in `crate::ui::Backend`.
 
 #### Core Structures

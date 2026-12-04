@@ -109,7 +109,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 🛠️ Application & Showcase Specifications
 
-- [Drawing Board Editing](drawing-board-editing.md) — In-session text objects, native font chooser integration, affine rotation, cropping, transparency preview, and image format export.
+- [Drawing Board Editing](drawing-board-editing.md) — In-session text objects, native font chooser integration, 90°/180° rotation, cropping, transparency preview, and image format export.
 - [Log Viewer Large-File Windows](log-viewer-large-files.md) — 4 GiB+ chunk-windowed indexing, reverse physical-line scanning, bounded memory queues, and asynchronous live-tail follow mode (B-1478).
 - [Markdown Editor Tools](markdown-editor-tools.md) — Live heading outline, list continuation, spell check, clipboard image pasting, and HTML/PDF export.
 - [Process Monitor Job Containment](process-monitor.md) — Child process spawning, Job Object containment (Windows), process group escalation (Unix), and guarded tree termination.
@@ -160,6 +160,8 @@ python scripts/update_screenshot_gallery.py
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
 - `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017 / B-445.)
 - `screenshots/macos/` — Generated macOS Cocoa captures.
+- `screenshots/web/` — Generated headless WebAssembly DOM captures (`apps/` and `widgets/`).
+- `screenshots/tui/` — Generated deterministic cell-grid TUI captures (`apps/` and `widgets/`).
 - `screenshots/manifest.json` — Machine-readable cross-platform screenshot metadata manifest.
 - `screenshots/blog/` — Curated, cropped, and annotated cards for marketing and blog posts.
 - `screenshots/brand/` — Vector and raster brand marks and logos.

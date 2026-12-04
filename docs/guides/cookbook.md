@@ -406,7 +406,7 @@ if let UiEvent::DialogResponse { token: answer, confirmed } = event {
 # }
 ```
 
-`show_confirm_dialog` uses the native modal sheet/dialog on GTK and Win32.
+`show_confirm_dialog` uses the native modal sheet/dialog on GTK, Win32, and Cocoa.
 On the Mock backend the request is recorded
 (`backend().confirm_requests`) and tests push the response event, so the
 whole flow is headless-testable. Always compare `token` before acting, and
@@ -740,7 +740,7 @@ routes.on_menu(rename_item, Msg::RenameSelection);
 ## Persistence
 
 Keep app state under `Ui::app_data_dir()` — the per-platform user data
-directory (GTK user data dir, `%APPDATA%` on Windows, a temp dir on Mock) —
+directory (GTK user data dir, `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, and a temp dir on Mock) —
 never next to the current working directory:
 
 ```rust
@@ -887,10 +887,7 @@ loop {
   `cancel()`, and let the worker post its final `Finished`.
 - Results posted after teardown are rejected deterministically, so a slow
   worker cannot write into a gone window.
-- On GTK and Cocoa the wake hook is still pending: a blocked
-  `wait_event` drains at the next organic event. Windows and Mock wake
-  immediately. If prompt drain matters on those lanes today, poll with
-  `dispatch_events` on a timer as `gui_photo_gallery` does for thumbnails.
+- Win32, GTK4, Cocoa, and Mock all implement `wake_handle()` so background posts unblock `wait_event` cleanly (`PostMessage`, `glib::MainContext::wakeup`, `CFRunLoopWakeUp`, and `Condvar`); Web and TUI return `None`. You can also drain queued updates periodically with `dispatch_events` on a timer as `gui_photo_gallery` does for thumbnails.
 
 The `gui_background_tasks` / `mock_background_tasks` pair is the runnable
 reference, and `photo_gallery/thumbs.rs` shows a two-worker pool with

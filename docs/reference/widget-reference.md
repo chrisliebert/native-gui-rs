@@ -104,11 +104,13 @@ removing destroys the widget subtree. This is a usage guide, not a formal state 
 
 ## Portable window, drag and timer foundations
 
-CAP-008/009/010 now have shared vocabulary and deterministic Mock behavior
-(B-1026/B-1027/B-1028). These APIs are always available, including with defaults
-disabled. Native backends currently report no capabilities for these extensions
-and return typed refusals; this does not remove their existing window, row-drag
-or file-drop behavior.
+CAP-008/009/010 have shared vocabulary, deterministic Mock behavior
+(B-1026/B-1027/B-1028), and native implementations on desktop backends where
+supported. These APIs are always available on `Ui`, including with default
+feature flags disabled; unsupported sub-features and non-desktop backends
+(`Web`, `TUI`) report false capabilities and return typed
+`GuiError::UnsupportedCapability` refusals without removing their existing
+window, row-drag, or file-drop behavior.
 
 ### Window options and popup sessions (CAP-008)
 
@@ -122,7 +124,15 @@ Mock records options and simulates `PopupDismissed { widget_id, reason }`.
 Configure a splash with `WindowRole::Splash`, no decorations,
 `Stacking::AlwaysOnTop` and `WindowFocusPolicy::NoTake`, then use `Ui::show`;
 there is no separate `show_splash` API. Programmatic hide/remove/dismiss stays
-silent. Native mappings and runtime evidence remain B-1046.
+silent. Among native backends, Win32 supports `transient_ownership`,
+`undecorated`, `always_on_top`, `uniform_translucency`, `shape_rounded`,
+`anchored_popups`, `popup_focus_dismissal`, and `show_fade`
+(`NATIVE_GUI_DISABLE_EXTENDED_WINDOWS=1` disables these extensions for refusal
+tests); GTK4 supports `transient_ownership`, `undecorated`, and
+`uniform_translucency`; Cocoa supports `transient_ownership`, `undecorated`,
+`always_on_top`, and `uniform_translucency`; Web and TUI report
+`WindowCapabilities::none()`. Unsupported options return typed
+`GuiError::UnsupportedCapability`.
 
 ### Text and custom-MIME drag sessions (CAP-009)
 
@@ -135,8 +145,11 @@ feedback fail explicitly rather than being silently discarded.
 Mock supports one active session with ordered `DragSessionStarted`,
 `DragEntered`, `DragMoved`, `DragExited` and exactly one `DragDropped` or
 `DragCancelled`. Existing `DragStarted`, `Dropped` and `FilesDropped` event
-shapes remain unchanged. Native MIME sessions remain B-1047; previews remain
-unavailable despite the Mock resource foundation (B-1048), not path substitutes.
+shapes remain unchanged. Win32, GTK4, and Cocoa report `text: true`,
+`custom_mime: true`, `drop_feedback: true`, and `preview: false` and emit the
+ordered drag session events; Web and TUI report `DragCapabilities::none()`. Drag
+image previews remain unavailable natively (`preview: false`) despite the Mock
+resource foundation, not path substitutes.
 
 ### Bounded RGBA image resources
 
@@ -146,9 +159,11 @@ to 64 MiB and all live resources in one `Ui` to 256 MiB.
 `Ui::{image_resource_capabilities,load_image_resource,image_resource_is_live,
 release_image_resource}` allocates monotonic `ImageResourceId`s. Failed loads
 do not consume ids or bytes; failed releases preserve the live registry.
-Mock retains pixels for readback; native providers return
-`image_resource_rgba`. Encoded formats, paths, Image binding, and drag previews
-are separate specialized consumers, distinct from raw byte resource allocation.
+Mock retains pixels for readback; Win32, GTK4, Cocoa, Web, and TUI inherit
+`ImageResourceCapabilities::none()` and return
+`GuiError::UnsupportedCapability("image_resource_rgba")`. Encoded formats,
+paths, `Image` binding, and drag previews are separate specialized consumers,
+distinct from raw byte resource allocation.
 
 ### UI timers and virtual time (CAP-010)
 
@@ -163,16 +178,22 @@ Due notifications order by deadline then id and join the normal FIFO queue.
 returns `GuiError::Backend("Timer not found: {id}")`. Mock exposes
 `advance_time(Duration)` and `now()`; `wait_event` advances to the next deadline
 only after ordinary/scripted events drain, including in nested modal loops.
-Native timers return `ui_timer`/`widget_timer` refusals (B-1049).
+Win32, GTK4 (honoring `NATIVE_GUI_DISABLE_TIMERS=1`), and Cocoa report
+`timers: true` and `widget_timers: true`; Web and TUI inherit
+`TimerCapabilities::none()` and return
+`GuiError::UnsupportedCapability("ui_timer")` / `"widget_timer"`.
 `Ui::{motion_capabilities,start_motion,cancel_motion}` adds Mock linear motion
 (B-1050): positive `MotionSpec::duration`, 16 ms coalesced cadence, first tick
 at `min(duration,16 ms)`, terminal progress 1.0 then one `MotionFinished`.
 `MotionTicked` and `MotionFinished` route to the widget. Cancellation/removal
-purges pending events; hiding preserves motion. Native backends refuse with
-`ui_motion`; animated-image playback remains B-1051.
+purges pending events; hiding preserves motion. Win32, GTK4, Cocoa, Web, and
+TUI inherit `MotionCapabilities::none()` and refuse with `ui_motion`;
+animated-image playback remains unimplemented natively (B-1051).
 
-Evidence lives in the tests in `crates/native-gui-core/src/{windowing,drag,timer,image_resource,motion}.rs`
-and the Mock implementation, not in screenshots or native capability flags.
+Core and Mock unit tests live in
+`crates/native-gui-core/src/{windowing,drag,timer,image_resource,motion}.rs`
+and `crates/native-gui-mock`, alongside the desktop backend capability
+contracts in `crates/native-gui/tests/{win32,gtk,cocoa}_contracts.rs`.
 
 ## Shared option model
 
@@ -188,7 +209,7 @@ Widget lifecycle APIs (all widgets, all backends):
 - `Ui::hide(widget_id)` — hides a widget without removing it (`Ui::show(...)` shows it again). `Ui::set_visible(widget_id, visible)` is the same pair as a boolean; `Ui::is_visible(widget_id)` is false when the widget or an ancestor is hidden
 - `Ui::remove(widget_id)` — removes a widget and, recursively, its descendants
 - `Ui::set_enabled(widget_id, enabled)` — enables/disables interaction (`WidgetSpec::enabled` records the state)
-- `Ui::app_data_dir()` — platform app-data directory (XDG data home / `%APPDATA%` / temp dir on Mock) for persisting app state
+- `Ui::app_data_dir()` — platform app-data directory (XDG data home on Linux / `%APPDATA%` on Windows / `$HOME/Library/Application Support` on macOS / temp dir on Mock and TUI / `/local-storage` on Web) for persisting app state
 
 Widget-family-specific APIs:
 - Checkable: `Ui::set_checked(...)`
@@ -273,7 +294,7 @@ The shared event architecture strictly separates **user intent** from **programm
 
 | Setter API | Target widget(s) | Associated event | Contract | Reason |
 |---|---|---|---|---|
-| `Ui::set_text` | `TextInput`, `TextArea` | `TextChanged` | **Silent** | User typing emits `TextChanged`; programmatic updates must not trigger echo callbacks or reset carets |
+| `Ui::set_text` | `TextInput`, `TextArea`, `RichText` | `TextChanged` | **Silent** | User typing emits `TextChanged` (GTK4 and Cocoa also emit `TextChanged` for `RichText`; Win32 emits `TextChanged` for `TextInput`/`TextArea` via `EN_CHANGE`); programmatic updates must not trigger echo callbacks or reset carets |
 | `Ui::set_value` | `Slider`, `SpinBox`, `ProgressBar` | `ValueChanged` | **Silent** | User thumb drag or stepper click emits `ValueChanged`; programmatic updates write value silently |
 | `Ui::set_checked` | `Checkbox`, `RadioButton` | `Toggled` | **Silent** | User clicks emit `Toggled`; programmatic toggles write check state silently (B-572) |
 | `Ui::set_selected_index` | `ComboBox`, `DataList`, `ListView`, `TreeView`, `Tabs` | `SelectionChanged` | **Silent** | User selection emits `SelectionChanged`; programmatic selection writes index silently (B-572) |
@@ -386,7 +407,7 @@ The declarative layout API (`native_gui::declarative::Node`, rendered via `Decla
 | `.flex_direction(dir)` | `style.flex_direction` + `ContainerDirection` | `wxBoxSizer(wxVERTICAL)` / `wxBoxSizer(wxHORIZONTAL)` | Primary flow direction (Row or Column); aligns with native backend container orientation. |
 | `.flex_wrap(wrap)` | `style.flex_wrap` | `wxWrapSizer` | Wraps children onto subsequent lines when main-axis runs out of space (CAP-014). |
 | `.align_items(align)` | `style.align_items` | Sizer-wide default cross-axis alignment (`wxALIGN_*`) | Cross-axis alignment for all children in this container line. |
-| `.justify_content(justify)` | `style.justify_content` | Main-axis space distribution (e.g. `wxALIGN_CENTER_HORIZONTAL`) | Main-axis distribution across children (`SpaceBetween`, `Center`, `FlexStart`, etc.). |
+| `.justify_content(justify)` | `style.justify_content` | Main-axis space distribution (e.g. `wxALIGN_CENTER_HORIZONTAL`) | Main-axis distribution across children (`SpaceBetween`, `Center`, `Start`, etc.). |
 | `.align_content(align)` | `style.align_content` | Multi-line cross-axis distribution in `wxWrapSizer` | Cross-axis alignment of wrapped lines. |
 | `.gap(w, h)` / `gap` | `style.gap` + `Ui::set_container_gap` | `wxBoxSizer::AddSpacer` / `wxGridSizer::SetHGap`/`SetVGap` | Inter-item spacing in logical pixels; forwarded to native flow containers (e.g. `GtkBox` spacing). |
 | `.padding(val)` / `padding` | `style.padding` + `Ui::set_container_padding` | Sizer borders / margins (`wxALL`, border px) | Uniform inset around container children; forwarded to backend container CSS / insets. |
@@ -417,8 +438,10 @@ Every widget carries portable accessibility metadata (CAP-001):
   changes, focus changes, and text announcements. The trait default is a
   documented best-effort no-op because some native controls announce their own
   changes and notification delivery is not a portable capability result. Mock
-  records calls; Cocoa maps them to AppKit accessibility notifications; GTK and
-  Win32 follow-ups are tracked separately.
+  records calls; Win32 maps them to `NotifyWinEvent` and UIA notifications,
+  GTK4 maps them via `gtk::Accessible` properties and announcements, and Cocoa
+  maps them to AppKit `NSAccessibility` notifications; Web and TUI inherit the
+  trait no-op.
 
 Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly (B-206) and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions (B-221); Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no fitting role — B-207, captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)); GTK applies `Label` and `Description` through `gtk::Accessible::update_property` at creation and through the live setters, with AT-SPI tree evidence still pending on the Linux lane (B-205).
 
@@ -434,7 +457,7 @@ Portable focus model (CAP-002):
 - `Ui::focus_next()` / `Ui::focus_previous()` — wrap-around traversal; returns the newly focused widget, or `None` when nothing is focusable.
 - `UiEvent::FocusChanged { widget_id, focused }` — focus transitions (Mock and Win32 report every programmatic focus change; GTK/Cocoa emit the focus-in/out transitions they observe).
 
-Backend contract: `Backend::set_focus`/`set_focusable` default to a typed `GuiError::UnsupportedCapability`, so a backend without a focus mapping fails loudly. Win32 applies `SetFocus`/`WS_TABSTOP` and bridges `WM_SETFOCUS`/`WM_KILLFOCUS` into `FocusChanged` (runtime-tested), GTK applies `set_can_focus`/`grab_focus` and reports `GtkEventControllerFocus` enter/leave, and Cocoa checks `acceptsFirstResponder` and calls `makeFirstResponder:` — the GTK and macOS lanes are compile-verified and await their CI smoke evidence (B-224). Removing the focused widget clears the focus record.
+Backend contract: `Backend::set_focus`/`set_focusable` default to a typed `GuiError::UnsupportedCapability`, so a backend without a focus mapping fails loudly. Win32 applies `SetFocus`/`WS_TABSTOP` and bridges `WM_SETFOCUS`/`WM_KILLFOCUS` into `FocusChanged`, GTK4 applies `set_can_focus`/`grab_focus` and reports `GtkEventControllerFocus` enter/leave (including Xvfb focus tests in `crates/native-gui-gtk`), Cocoa checks `acceptsFirstResponder` and calls `makeFirstResponder:`, and TUI manages keyboard focus traversal (`next_focus`/`prev_focus`) -> `FocusChanged`; Web inherits `UnsupportedCapability`. Removing the focused widget clears the focus record.
 
 Example pair: `gui_taborder` / `mock_taborder` demonstrate creation-order traversal, disabled-widget and disabled-subtree skipping, `set_focusable(false)` overrides, wrap-around in both directions, focus gain/loss logging, and focus removal; the Mock walkthrough is the CI oracle for the traversal rules.
 
@@ -719,7 +742,7 @@ does not imply every backend supports every option.
 - Key options: `image_source`, `image_fit` (`ImageFit::{Contain, Cover, Fill, None}`; `Contain` is the default).
 - Common APIs: `Ui::set_image_source(...)`, `Ui::set_image_fit(...)`.
 - Events: `UiEvent::Clicked` on single click and `UiEvent::Activated { index: None }` on double click; `Enter`/`Space` activates a focused image (PG-101).
-- Fit: `Contain`/`Cover`/`Fill` map natively (GTK `ContentFit`, Win32 owner-draw geometry, Cocoa `NSImageScaling`); `None` returns a typed `UnsupportedCapability("image_fit_none")` on GTK and `Cover` returns `image_fit_cover` on Cocoa until their documented lane upgrades land (PG-102).
+- Fit: `Contain`/`Cover`/`Fill`/`None` map natively on Win32, Cocoa, and Web; GTK4 maps `Contain`/`Cover`/`Fill` natively (`gtk::ContentFit`) and returns a typed `UnsupportedCapability("image_fit_none")` for `ImageFit::None` (PG-102).
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
 - Example: [gui_widget_image.rs](../../apps/native-gui-examples/examples/gui_widget_image.rs)
 - Design: `ImageFit` and folder-pick mode (`PG-102` / `PG-103`).
@@ -875,7 +898,7 @@ Native expand/collapse affordances differ by backend.*
 - Common APIs:
   - `Ui::set_container_direction(...)`
   - `Ui::attach(split_pane, child)` (first attached child becomes one pane, second child becomes other pane).
-- Events: none split-pane-specific.
+- Events: `SplitPaneMoved { widget_id, position }` across Mock, Win32, GTK4, and Cocoa when the splitter divider moves.
 - Example: [gui_widget_split_pane.rs](../../apps/native-gui-examples/examples/gui_widget_split_pane.rs)
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
@@ -1016,7 +1039,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Kind: `WidgetKind::TextArea`
 - Purpose: multiline text editing/display.
 - Key options: `text`, `text_selection` (a `(start, end)` character range).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text), `Ui::set_monospace(...)`, `Ui::set_font(...)`, and `Ui::set_spell_check(...)` (built-in checker on Cocoa `NSTextView`, Win32 RichEdit `IMF_SPELLCHECKING`, and Mock; GTK4, Web, and TUI return `UnsupportedCapability` — no dictionary engine is bundled).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text), `Ui::set_monospace(...)`, `Ui::set_font(...)`, and `Ui::set_spell_check(...)` (built-in checker on Cocoa `NSTextView` and Mock; Win32 plain `EDIT` `TextArea`, GTK4, Web, and TUI return `UnsupportedCapability` — Win32 `IMF_SPELLCHECKING` applies only to `RichText`).
 - Backend coverage: Mock stores text and tracks selections; Win32 hosts a multiline `EDIT` control; GTK wraps a `GtkTextView` in a `GtkScrolledWindow`; Cocoa hosts an `NSTextView` inside an `NSScrollView` configured with native `NSBezelBorder` border framing (B-654), ensuring multiline editor surfaces maintain distinct visual edges and do not bleed or clip invisibly into the white macOS window background.
 - Events: `UiEvent::TextChanged` (user typing and editing; programmatic `Ui::set_text` is silent, B-585).
 - Example: [gui_widget_text_area.rs](../../apps/native-gui-examples/examples/gui_widget_text_area.rs)
@@ -1032,7 +1055,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Kind: `WidgetKind::RichText`
 - Purpose: styled, rich-text presentation and interactive document editing with font variations, weights, links, background highlights, and in-flow inline images.
 - Key options: `text`, `rich_text_runs` (a collection of `TextRun` styling spans with `TextStyle`), `rich_text_images` (in-flow inline images).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`, `Ui::set_monospace(...)`, and `Ui::set_spell_check(...)` (same checker contract as TextArea; Cocoa, Win32, and Mock only).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`, `Ui::set_monospace(...)`, and `Ui::set_spell_check(...)` (built-in checker on Cocoa `NSTextView`, Win32 RichEdit `IMF_SPELLCHECKING`, and Mock; GTK4, Web, and TUI return `UnsupportedCapability`).
 - Backend coverage: Mock stores text, runs, and inline image anchors; GTK4 uses `GtkTextView` + `GtkTextBuffer` with named text tags and `GtkTextChildAnchor` + `GtkPicture` for inline images; Win32 uses Microsoft RichEdit 4.1 (`MSFTEDIT_CLASS`) with `EM_SETCHARFORMAT` and OLE picture insertion; Cocoa uses `NSTextView` with `NSAttributedString` and `NSTextAttachment`.
 - Events: `UiEvent::TextChanged`, `UiEvent::UrlsDropped`, `UiEvent::TextDropped`, `UiEvent::FilesDropped`.
 - Example: [gui_markdown_editor.rs](../../apps/native-gui-examples/examples/gui_markdown_editor.rs)
@@ -1124,10 +1147,10 @@ A captured demo frame is not proof of GPU availability on another host.*
     deprecated, because an item can't contain `|`.
   - `selected_index`.
 - Common APIs: `Ui::set_selected_index(...)` and `Ui::selected_index(...)`.
-  `Ui::set_items(...)` replaces the options at runtime and keeps the
-  selection when it is still in range (GTK and Mock; other lanes return
-  `UnsupportedCapability("combo_box_items")`). `Ui::items(...)` reads the
-  options back.
+  `Ui::set_items(...)` replaces the options at runtime through
+  `Backend::set_combo_box_items` across Mock, GTK4, Win32, Cocoa, Web, and TUI
+  (Mock, GTK4, and Cocoa keep the native selection when it remains in range).
+  `Ui::items(...)` reads the options back.
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_combo_box.rs](../../apps/native-gui-examples/examples/gui_widget_combo_box.rs)
 
@@ -1214,9 +1237,9 @@ A captured demo frame is not proof of GPU availability on another host.*
     data under it. Selection events still report raw rows: use
     `Ui::data_grid_data_row(id, raw)` to map one to a data row (`None` for the
     header), and `Ui::select_data_grid_row(id, Some(i))` to select a data row. Column widths
-    (`ColumnSpec::with_width`) are a hint. They are applied only where
-    `set_data_grid_col_width` is supported; the GTK lane currently ignores
-    them.
+    (`ColumnSpec::with_width`) are a hint applied best-effort via
+    `set_data_grid_col_width` across Mock, Win32, GTK4, Cocoa, Web, and TUI;
+    any lane reporting `UnsupportedCapability` keeps its default widths.
   - `Ui::set_data_grid_rows(...)`
   - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (B-737 follow-tail check: whether the last row is inside the viewport)
@@ -1258,7 +1281,7 @@ cross-target compile-checked, not runtime-verified on Linux.
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle). Pointer `x`/`y` arrive at the application as widget-local logical pixels (96-DPI), projected once by `Ui` using the backend's scale factor; the default factor is `1.0`. Native-lane conformance remains under B-1020.
 - Example consumers: [WYSIWYG Designer](../../apps/native-gui-examples/examples/gui_wysiwyg_editor.rs)
   (editor overlays) and [Drawing Board](../../apps/native-gui-examples/examples/gui_drawing_board.rs) (raster surface).
-- Backend coverage: Mock stores the scene; GTK draws it through Cairo; Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present), and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
+- Backend coverage: Mock stores the scene; GTK draws it through Cairo and rejects `Image` primitives with `UnsupportedWidget("canvas_image")`; Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present), and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|

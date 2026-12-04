@@ -17,7 +17,7 @@ This epic delivers a **Paint application** in the spirit of Microsoft Paint: ope
 
 The product is deliberately **raster-first**: the document is an RGBA8 pixel buffer, exactly like MS Paint's canvas, and every tool mutates pixels through a backend-agnostic engine in `apps/native-gui-examples/examples/common/` (`paint_core.rs`). Rendering and input ride on the library's Canvas program (`docs/design/canvas-api-rfc.md`): the document is displayed as a Canvas image resource and edited through Canvas pointer events, with the image never re-uploaded wholesale during a stroke — only committed changes and damage rectangles are.
 
-The application ships as a paired native and headless example (`gui_paint` + `mock_paint`). The engine, tools, history, file I/O, and the complete open-edit-save loop are unit-testable and CI-testable through the Mock backend with no display, because all pixel semantics live in the shared core and not in backend code.
+The application ships as a paired native and headless example (`gui_paint` + `mock_paint` in this PRD; shipped in `apps/native-gui-examples/examples/` as `gui_drawing_board` + `mock_drawing_board` over `common/drawing_board_core.rs` and `Canvas` + `CanvasSurface`). The engine, tools, history, file I/O, and the complete open-edit-save loop are unit-testable and CI-testable through the Mock backend with no display, because all pixel semantics live in the shared core and not in backend code.
 
 The paint app is also the natural consumer and stress case for the drawing API program (B-118): it exercises viewport metrics, DPI mapping, image resources, damage rectangles, and retained replay — requirements that vector demos use less aggressively than a stroke-based editor.
 

@@ -147,7 +147,7 @@ for tag in tags {
 
 ### Recipe 3: Dynamic Data Grids & Large Tables
 
-In Tauri apps, large tables rendered in the DOM often degrade scrolling frame rates and balloon memory. Native GUI maps to native OS table views (`NSTableView` on macOS, SysListView32 on Windows, `GtkColumnView` on Linux).
+In Tauri apps, large tables rendered in the DOM often degrade scrolling frame rates and balloon memory. Native GUI maps `DataGrid` to `NSTableView` on macOS and custom-painted 2D grids on Windows (Win32 GDI) and Linux (GTK4), while `ListView` uses native `LISTBOX`/`SysListView32` on Windows and `GtkListBox` on Linux.
 
 #### In Native GUI:
 ```rust
@@ -171,7 +171,7 @@ fn setup_data_grid<B: Backend>(ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<Wi
         vec!["101".into(), "Alice Smith".into(), "Admin".into(), "Active".into()],
         vec!["102".into(), "Bob Jones".into(), "Engineer".into(), "Away".into()],
     ];
-    ui.set_data_grid_rows(grid, &rows)?;
+    ui.set_data_grid_data_rows(grid, &rows)?;
 
     Ok(grid)
 }
@@ -227,5 +227,5 @@ fn build_form<B: Backend>(ui: &mut Ui<B>, state: &FormState, window: WidgetId) -
    - Replace `tauri::command` handlers with `ui.spawn_task_with_callback` calls.
    - Use `TaskHandle::cancel()` for search debouncing and view cancellation.
 4. **Phase 4: Native Presentation Verification**
-   - Run on your development host (`cargo run --features cocoa` on macOS, `win32` on Windows, `gtk` on Linux).
+   - Run on your development host (`cargo run --features cocoa-backend` on macOS, `--features windows-backend` on Windows, `--features gtk-backend` on Linux).
    - Verify native keyboard shortcuts, tab traversal, and system theme switching (Dark/Light).

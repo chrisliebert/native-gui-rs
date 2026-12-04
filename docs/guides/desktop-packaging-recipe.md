@@ -738,7 +738,7 @@ spctl --assess -vvv --type install "dist/macos/MyApp-1.0.0.dmg"
 
 ## Part 5: Automated Multi-Platform CI/CD Pipeline
 
-Here is a complete, copy-pasteable GitHub Actions workflow (`.github/workflows/release.yml`) that builds, packages, signs, and uploads release artifacts for all three operating systems:
+Here is a complete, copy-pasteable GitHub Actions workflow template (save to `.github/workflows/release.yml` in your app repository) that builds, packages, signs, and uploads release artifacts for all three operating systems:
 
 ```yaml
 name: Release Packaging

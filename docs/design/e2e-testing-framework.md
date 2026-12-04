@@ -19,9 +19,9 @@
 > Win32 button activation is
 > cross-target compile-checked only. Additional actions/readiness auto-wait
 > (B-822), Cocoa adapters, capture, dialogs and portable parity remain open.
-> A headless cell-grid TUI lane is specified below as design intent (B-1201);
-> it is not implemented, and its capture is a synthetic raster, never a
-> native-rendering claim.
+> A headless cell-grid TUI lane was specified below as design intent (B-1201) and
+> has since shipped in `crates/native-gui-tui` (B-1202) with gallery captures; its
+> capture remains a synthetic cell-grid raster, never a desktop native-rendering claim.
 
 ## How to Read This Spec
 

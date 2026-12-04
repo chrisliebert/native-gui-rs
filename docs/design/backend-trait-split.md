@@ -1,6 +1,8 @@
 # Design: splitting the `Backend` trait
 
-Status: proposal, not implemented (from a dogfooding report).
+Status: proposal, not implemented (from a dogfooding report; snapshot counts
+below are from the authoring branch — on current `HEAD`, `Backend` has 160
+methods, 1 associated type, and 1 `TextMeasure` supertrait method).
 Scope: `native-gui-core::ui::Backend` and the six in-tree backends
 (GTK, Win32, Cocoa, Mock, TUI, Web).
 

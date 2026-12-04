@@ -95,7 +95,7 @@ With this in place, an explicit invocation without the feature fails loudly with
 
 A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "...")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
 
-**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p native-gui-core --all-features` for the 342-test native-gui-core suite per B-912, and `cargo test -p native-gui --features e2e` for e2e_gallery_scenarios per B-910) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). native-gui-core is now fully covered on all runners.
+**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p native-gui-core --all-features` for the full native-gui-core unit and integration suite per B-912, and `cargo test -p native-gui --features e2e` for e2e_gallery_scenarios per B-910) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). native-gui-core is now fully covered on all runners.
 
 ### 3) Native backend smoke tests (manual)
 
@@ -161,7 +161,7 @@ do not replace, the native smoke checks above.
 ## Canvas drawing conformance
 
 This section is the canonical test contract for backlog B-118 through B-131.
-Until the drawing API RFC lands, the architecture spike defines intended API
+The [Canvas API RFC](../design/canvas-api-rfc.md) and architecture spike define intended API
 semantics and this section defines the evidence needed to claim support.
 
 The governing rule is:
@@ -363,10 +363,7 @@ The expanded drawing API is portable only when:
 9. `docs/quality/testing-matrix.md`, screenshot manifests, examples, migration docs, and
    the release checklist contain the resulting evidence.
 
-Current known gaps are expected failures, not waivers: GTK injects editor-specific
-background/grid policy and skips `Image`; Win32 scene storage has not established
-Canvas paint/invalidation evidence; Cocoa Canvas parity is absent; and current
-Mock tests prove scene retention but not pixels or native repaint lifecycle.
+Current backend status since that initial baseline: GTK4 draws `Rect`/`Line`/`Text` via Cairo and `CanvasSurface` (injecting editor grid dots when no `CanvasSurface` is attached) and rejects `Image` primitives with `GuiError::UnsupportedWidget("canvas_image")`; Win32 replays `Rect`/`Line`/`Text` via GDI `WM_PAINT`, composites `CanvasSurface` via DIB blits, runs CI pixel evidence (`canvas_paint_evidence_captures_show_replace_invalidate_resize`), and likewise rejects `CanvasPrimitive::Image` with `UnsupportedWidget("canvas_image")`; Cocoa replays scenes and `CanvasSurface` via `NativeGuiCanvasView`; and Mock validates scene state and revisions headlessly without OS pixels.
 
 ## Safety evidence (RBE-001)
 

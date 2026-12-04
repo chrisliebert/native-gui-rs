@@ -53,7 +53,7 @@ cargo check --examples
      cargo test -p native-gui-examples --test showcase_utility_tours -- pg116_011_decompression_bomb_rejection
      cargo test -p native-gui-examples --test showcase_utility_tours -- pg116_015_truncated_file_safety
      ```
-   - Invariant: Peak memory consumption during image load must never exceed the declared ceiling (e.g. 64 MB), and truncated/malformed headers must return typed `GuiError::ResourceExhaustion` or `DecodeError` without panicking.
+   - Invariant: Peak memory consumption during image load must never exceed the declared ceiling (e.g. 64 MB), and truncated/malformed headers must return typed `ThumbnailError::InvalidHeader`, `ThumbnailError::ImageExceedsSafeDimensionLimit`, or `ThumbnailError::DecodeError` without panicking.
 
 2. **Declarative Layout Tree Recursion Limit**:
    - Test deeply nested ASTs in declarative builders and window-state JSON persistence.
@@ -121,7 +121,7 @@ On Windows, each process is capped at 10,000 GDI handles and 10,000 USER handles
      cargo test -p native-gui-win32 --lib -- tests::win32_failures_classify_resource_exhaustion
      cargo test -p native-gui-win32 --lib -- tests::gdi_exhaustion_surfaces_as_typed_errors_and_recovers
      ```
-   - Invariant: Memory allocation failure from the OS must surface as typed `GuiError::ResourceExhaustion` without panicking.
+   - Invariant: Memory allocation failure from the OS must surface as typed `GuiError::ResourceExhausted` without panicking.
 
 ---
 

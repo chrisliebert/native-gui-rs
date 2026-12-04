@@ -3,7 +3,7 @@
 > **Spec type:** Architecture & Platform Extension Contract  
 > **Date:** 2026-10-16 UTC. **Author:** Antigravity.  
 > **Decision owner:** Native GUI maintainer.  
-> **Status:** Planned Epic B-1166 (`WASM-001`–`WASM-005`); design baseline established.  
+> **Status:** Design baseline established for Epic B-1166 (`WASM-001`–`WASM-005`); `crates/native-gui-web` has since shipped across all 34 `WidgetKind` variants with host DOM contract tests, `wasm32` compile verification, and Web gallery captures (with `crates/native-gui-tui` also shipped in the workspace).
 > **Companions:** Active Backlog, [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).
 
 ---
@@ -16,7 +16,7 @@ Native GUI is designed around the core principle:
 In a web browser environment, **semantic HTML5 DOM elements styled by the platform user-agent are the authentic native controls**. An `<input type="text">` or `<button>` rendered in Safari on macOS uses AppKit drawing primitives; rendered in Edge on Windows, it uses Fluent WinUI drawing; rendered on Shell/Android, it uses Material system controls.
 
 Adding an official WebAssembly backend (`native-gui-web`) provides three transformative capabilities:
-1. **Zero-Install Interactive Showcase:** The entire 60+ widget catalog and flagship examples (CSV Workbench, SQLite Explorer, Controls Lab) can be hosted online on GitHub Pages/Cloudflare Workers, allowing prospective users and adopters to interact with Native GUI apps directly in their browser without installing Rust, GTK, or MSVC toolchains.
+1. **Zero-Install Interactive Showcase:** The entire 34-widget catalog and flagship examples (CSV Workbench, SQLite Explorer, Controls Lab) can be hosted online on GitHub Pages/Cloudflare Workers, allowing prospective users and adopters to interact with Native GUI apps directly in their browser without installing Rust, GTK, or MSVC toolchains.
 2. **Headless Browser CI Validation:** Enables headless browser verification (`wasm-pack test --headless --shell`) verifying event dispatch, DOM mutations, and layout geometry alongside the existing headless `MockBackend`.
 3. **Write-Once Web Distribution:** Applications authored against the backend-agnostic `Ui<B>` API gain zero-cost deployment to the web as lightweight single-page applications without altering application state, layout, or event-handling code.
 
@@ -53,7 +53,7 @@ crates/
 └── native-gui-web/         (NEW: WebAssembly / HTML5 DOM backend)
 ```
 
-### Dependency Graph (`crates/native-gui-web/Cargo.toml`)
+*(Historical `WASM-001` proposal layout; the shipped workspace also includes `crates/native-gui-tui/`, and the shipped `crates/native-gui-web/Cargo.toml` uses `version.workspace = true`, `edition.workspace = true`, and expanded `web-sys` features.)*
 ```toml
 [package]
 name = "native-gui-web"

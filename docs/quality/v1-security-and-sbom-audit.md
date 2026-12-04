@@ -228,13 +228,13 @@ The Win32 backend interfaces directly with raw C APIs exposed by `user32.dll`, `
   - **DC State Restoration**: Whenever a GDI object is selected into a device context (`SelectObject`), the original object handle is saved and restored before releasing the DC (`ReleaseDC`) or ending the paint cycle (`EndPaint`).
   - **Resource Quota Exhaustion**: Failed GDI allocations return typed `GuiError::ResourceExhausted` errors rather than panicking or leaving null pointers in active painting paths.
 
-#### Category 5: COM & OLE Subsystem (`CoInitializeEx`, `IFileDialog`, `IAccessible`, `VARIANT`)
-- **Usage**: File chooser dialogs (`IFileDialog`), accessibility (`IAccessible`, UI Automation `IRawElementProviderSimple`), and OLE clipboard/drag-drop operations.
+#### Category 5: COM & OLE Subsystem (`CoInitializeEx`, `OleInitialize`, `IAccessible`, `VARIANT`)
+- **Usage**: Folder chooser dialogs (`OleInitialize` + `SHBrowseForFolderW` + `CoTaskMemFree`; open/save file dialogs use `comdlg32.dll` `GetOpenFileNameW` / `GetSaveFileNameW`), accessibility (`IAccessible`, UI Automation `IRawElementProviderSimple`), and `IEnumString` text completion.
 - **Safety Invariant**:
-  - **Apartment Lifetime**: `CoInitializeEx` and `CoUninitialize` are balanced per backend instance and test harness.
-  - **Reference Counting**: COM interface pointers retrieved via FFI (e.g. `oleacc`) are wrapped in RAII wrappers or released via `Release()`.
-  - **String Allocation**: All `BSTR` / `TaskMem` allocations returned from COM APIs are released with `CoTaskMemFree` or `SysFreeString`.
-  - **Variant Dropping**: Active `VARIANT` structs are cleared via `VariantClear` and `ManuallyDrop`.
+  - **Apartment Lifetime**: `CoInitializeEx` and `CoUninitialize` are balanced per backend instance and test harness (`OleInitialize` / `OleUninitialize` on folder-picker calls).
+  - **Reference Counting**: COM interface pointers retrieved via FFI (e.g. `oleacc` / `UIAutomationCore`) are wrapped in `windows-core` RAII interface types (`IAccessible`, `IDispatch`, `IRawElementProviderSimple`).
+  - **String & PIDL Allocation**: Shell PIDL (`SHBrowseForFolderW`) and `IEnumString` COM string allocations are released with `CoTaskMemFree`; `BSTR` values are managed by `windows_core::BSTR`.
+  - **Variant Dropping**: Active `VARIANT` structs are validated by `VARTYPE` and cleared via `VariantClear` / `ManuallyDrop` cleanup.
 
 #### Category 6: Win32 Clipboard & Global Memory
 - **Usage**: System clipboard read and write operations.
@@ -279,7 +279,7 @@ The Cocoa backend interfaces with Apple's Objective-C AppKit, Foundation, and Me
 
 The GTK4 backend leverages `gtk4-rs` (`0.11.4+`), `gdk4-wayland`, and `gdk4-x11`, which provide safe Rust wrappers around GTK4, GDK4, and GLib.
 
-- **Unsafe Surface**: Restricted to **16** `unsafe {` blocks across `crates/native-gui-gtk/src/{lib,drop_paths,wrap_layout}.rs` (with **0** `unsafe fn` and **0** `unsafe impl`).
+- **Unsafe Surface**: Restricted to **19** `unsafe {` blocks across `crates/native-gui-gtk/src/{lib,drop_paths,wrap_layout}.rs` (with **0** `unsafe fn` and **0** `unsafe impl`).
 - **Justification**:
   1. **Window Handle Extraction**: Extracting raw Wayland `wl_surface`/`wl_display` and X11 `xid`/`Display*` pointers for embedding GPU surfaces (`VulkanCanvas`) and `raw-window-handle` interop requires calling `gdk4-wayland`/`gdk4-x11` FFI accessors.
   2. **Low-Level GDK/GTK FFI Helpers**: Bounded helper calls (e.g., X11 child surface positioning, drop path / widget layout helpers) all carrying explicit `SAFETY:` comments.
@@ -451,7 +451,7 @@ use native_gui::window_state::WindowGeometry;
 fuzz_target!(|data: &[u8]| {
     if let Ok(json_str) = std::str::from_utf8(data) {
         if let Ok(geom) = serde_json::from_str::<WindowGeometry>(json_str) {
-            let _ = geom.ensure_minimum_size();
+            let _ = geom.floating_bounds.ensure_minimum_size();
         }
     }
 });

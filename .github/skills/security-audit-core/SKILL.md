@@ -73,7 +73,7 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 ## Quality Gates (must all be green to close)
 
 - `check_safety_comments.py` (default + each `--backend`) → 0 violations.
-- `check_all.py` → 25/25 (or the current total).
+- `check_all.py` → 27/27 (or the current total).
 - `check_claims.py` → 0 issues.
 - `check_corruption.py` and `check_content_shrink.py` → clean (or only known allow-listed items).
 - `cargo test` (Mock) and the host-supported native `cargo check --features <backend>` pass.

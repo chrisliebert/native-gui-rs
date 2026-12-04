@@ -17,7 +17,7 @@ MarkPad is a **WordPad-style word processor whose file format is plain Markdown*
 
 The application is built on genuine native text controls — `GtkTextView` on Linux, RichEdit 4.1 on Windows, `NSTextView` on macOS — with native menus, a native toolbar using ArtProvider icons, and the library theme system for light/dark appearance. No webview, no custom-drawn text engine.
 
-It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`) over a backend-agnostic core in `apps/native-gui-examples/examples/common/` (`markdown_core.rs` for document semantics, `markpad.rs` for the app shell), following the same split as the notepad, paint, and file-manager apps.
+It ships as a paired native and headless example (`gui_markpad` + `mock_markpad` in this PRD; shipped in `apps/native-gui-examples/examples/` as `gui_markdown_editor` + `mock_markdown_editor`) over a backend-agnostic core in `apps/native-gui-examples/examples/common/` (`markdown_core.rs` for document semantics, and `markdown_editor.rs` for the app core), following the same split as the notepad, paint, and file-manager apps.
 
 ### 1.3 Why this epic now
 

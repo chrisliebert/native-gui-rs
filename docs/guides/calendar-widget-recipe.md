@@ -21,7 +21,7 @@ Before choosing a date widget, consider their distinct UI roles and native platf
 | **Selection Capabilities** | Single date selection | Single date, contiguous date range, or multiple dates |
 | **Month Navigation** | Within transient popup | Dedicated month/year next and previous steppers |
 | **Win32 Control** | `DATETIMEPICK_CLASSW` (`SysDateTimePick32`) | `MONTHCAL_CLASSW` (`SysMonthCal32`) |
-| **GTK4 Control** | Custom text entry or popover | Native `gtk::Calendar` |
+| **GTK4 Control** | `gtk::MenuButton` + `gtk::Popover` (`gtk::Calendar`) | Native `gtk::Calendar` |
 | **macOS AppKit** | `NSDatePicker` (`NSDatePickerStyleTextFieldAndStepper`) | `NSDatePicker` (`NSDatePickerStyleClockAndCalendar`) |
 | **Primary Use Cases** | Forms, profile data, birthday input | Appointment scheduling, hotel/flight booking, shift planning |
 
@@ -251,18 +251,7 @@ flowchart TD
 - **Action**: Native target-action selector invokes event dispatch on user selection.
 
 ### 4. Headless Mock Reference Lane
-- **Test Oracle**: `MockBackend` tracks `MockCalendarState`:
-  ```rust
-  pub struct MockCalendarState {
-      pub selected_dates: Vec<CalendarDate>,
-      pub min_date: Option<CalendarDate>,
-      pub max_date: Option<CalendarDate>,
-      pub first_day_of_week: CalendarFirstDayOfWeek,
-      pub selection_mode: CalendarSelectionMode,
-      pub visible_year: i32,
-      pub visible_month: u32,
-  }
-  ```
+- **Test Oracle**: `MockBackend` stores calendar state directly on each widget's `WidgetSpec` (`calendar_selected_dates`, `calendar_min_date`, `calendar_max_date`, `calendar_first_day_of_week`, `calendar_selection_mode`) and drives simulated interactions through `MockBackend::click_calendar_date` and `MockBackend::navigate_calendar_month`.
 - Injected user clicks call `mock.click_calendar_date(widget_id, date)`.
 - Injected month navigation calls `mock.navigate_calendar_month(widget_id, year, month)`.
 

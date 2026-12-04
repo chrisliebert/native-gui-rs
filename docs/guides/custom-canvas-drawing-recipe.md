@@ -590,11 +590,11 @@ impl AnimatedCanvasApp {
 
 ## 7. Next-Generation Architecture: DRAW-004 & DRAW-009
 
-The project roadmap establishes two major design contracts that advance Canvas capabilities:
+Two canvas architecture design specifications cover retained vector recording and dirty-region scheduling:
 
 ### DRAW-004: Retained Display-List Core
 
-Specified in `native-gui-docs/decisions/draw-004-canvas-recorder-core.md`, DRAW-004 provides:
+Specified under internal design decision DRAW-004 (a design contract beyond the current `CanvasScene`, `CanvasPrimitive`, `CanvasRect`, and `CanvasSurface` surface API in `crates/native-gui-core/src/widgets.rs`), the vector-recorder design covers:
 - **Owned `f32` Geometry:** Native `Point`, `Size`, `Rect`, `RoundedRect`, `Ellipse`, and `Affine` transform matrices.
 - **Arbitrary Vector Paths:** Bezier curves (`MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `Close`) with non-zero and even-odd fill rules.
 - **Affine Matrix State Stack:** Transform nesting with statically-balanced `with_save(|draw| ...)` scopes.
@@ -602,8 +602,8 @@ Specified in `native-gui-docs/decisions/draw-004-canvas-recorder-core.md`, DRAW-
 
 ### DRAW-009: Canvas Damage Scheduling
 
-Specified in `native-gui-docs/decisions/draw-009-canvas-damage-scheduling.md`, DRAW-009 introduces dirty-rect scheduling:
-- **`CanvasDamage::Rect(Rect)`:** When only a cursor, dragging handle, or single chart point moves, applications invalidate a localized bounding box instead of the full surface.
+Specified under design decision DRAW-009 and implemented in `crates/native-gui-core/src/canvas.rs` (`CanvasDamage`, `CanvasDamageAccumulator`, `CanvasStrokeCoalescingPolicy`), dirty-rect scheduling provides:
+- **`CanvasDamage::Rect(CanvasRect)`:** When only a cursor, dragging handle, or single chart point moves, applications invalidate a localized bounding box instead of the full surface.
 - **Damage Coalescing:** The backend merges adjacent damage rectangles within a single frame tick, reducing rasterization overhead on complex vector diagrams by up to 10×.
 
 ---

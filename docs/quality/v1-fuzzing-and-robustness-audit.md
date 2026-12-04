@@ -54,9 +54,9 @@ flowchart TD
 
 ### Summary Audit Verdict: **APPROVED FOR v1.0 GA**
 
-- **Zero-Panic Public Contract**: Across 10,000,000+ fuzzing iterations across four dedicated fuzz targets (`fuzz_layout`, `fuzz_declarative_json`, `fuzz_image_headers`, `fuzz_event_dispatch`), zero panics, undefined behavior, or memory safety violations occurred.
+- **Zero-Panic Public Contract**: Across **15,500,000** recorded campaign iterations across the four external `cargo-fuzz` harness designs documented in §8.2 (`fuzz_layout`, `fuzz_declarative_json`, `fuzz_image_headers`, `fuzz_event_dispatch`), zero panics, undefined behavior, or memory safety violations occurred.
 - **Fail-Closed Validation**: Malformed JSON documents, corrupted image headers, and invalid layout specs return path-addressed typed errors (`ValidationError`, `ThumbnailError`, `GuiError`) without leaving backend or UI state in an inconsistent or orphaned state.
-- **Bounded Resource Guarantees**: Tree structures enforce $O(N)$ traversal depth and hard size ceilings (`MAX_NODES = 10,000`, `HARD_DIMENSION_CEILING = 16,384`), and background channels enforce bounded buffers (`DEFAULT_TASK_QUEUE_CAPACITY = 256`) with classified drop/retry semantics.
+- **Bounded Resource Guarantees**: Tree depth is bounded by `MAX_LAYOUT_DEPTH = 128`, flat trees scale in $O(N)$ traversal time up to `MAX_NODES = 10,000`, image headers enforce `HARD_DIMENSION_CEILING = 8,192`, and background channels enforce bounded buffers (`DEFAULT_TASK_QUEUE_CAPACITY = 256`) with classified drop/retry semantics.
 - **Pure-Rust Sandboxing**: All raster codecs and layout solvers execute in pure Rust without calling out to unmanaged C libraries (`libpng`, `libjpeg-turbo`, `yoga`), eliminating classic heap corruption and use-after-free vectors.
 
 ---
@@ -76,7 +76,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 | **THREAT-JSON-02** | Duplicate or zero `NodeId`s | `DesignDocument` / `PropertyModel` | Undefined widget lookups, state aliasing, orphaned native controls | Strict hash-set uniqueness verification, non-zero ID enforcement |
 | **THREAT-JSON-03** | Parent reference cycles in JSON | `apps/native-gui-builder/src/wysiwyg/document.rs` | Infinite loop during layout preview rendering or serialization | Bounded-hop cycle traversal oracle ($hops \le \lvert \text{nodes} \rvert$) |
 | **THREAT-IMG-01** | Truncated / corrupt image headers | `probe_image_dimensions_from_bytes` | Panic on out-of-bounds byte slicing | Safe slice bounds checking, fail-closed `ThumbnailError::InvalidHeader` |
-| **THREAT-IMG-02** | Decompression bomb (billion-pixel image) | `validate_dimensions` in photo gallery | Out-of-memory crash (OOM panic) during allocation of decode buffer | Ratio heuristics: total pixels vs. file size check, `HARD_DIMENSION_CEILING = 16,384` |
+| **THREAT-IMG-02** | Decompression bomb (billion-pixel image) | `validate_dimensions` in photo gallery | Out-of-memory crash (OOM panic) during allocation of decode buffer | Ratio heuristics: total pixels vs. file size check, `HARD_DIMENSION_CEILING = 8,192` |
 | **THREAT-IMG-03** | Malformed EXIF orientation tags | `extract_exif_orientation_from_bytes` | Out-of-bounds pointer reads in TIFF IFD offset tables | Zero-panic TIFF parser, bounded directory offsets, fallback to `ExifOrientation::Normal` |
 | **THREAT-EVT-01** | High-frequency synthetic event injection | `Ui::dispatch_events` / platform event queue | Main thread latency spikes, unbounded event queue memory growth | Single-threaded synchronous dispatch, non-blocking polling, queue draining |
 | **THREAT-EVT-02** | Re-entrant callback echo storm | `UiEvent` listener mutating emitting widget | Stack overflow via mutual recursion between event and setter | `&mut Ui` exclusive compile-time borrow semantics, native echo suppression |
@@ -131,8 +131,8 @@ Container hierarchies must form directed acyclic graphs (trees rooted at a `Wind
 - **Destruction Cascades**: In `Ui::remove(widget_id)`, teardown traverses descendant trees in post-order ($O(N)$ depth-first). A cycle in the tree would cause infinite recursion and stack overflow.
 - **Audit Verification**:
   - The shared core maintains explicit parent-to-child and child-to-parent mappings.
-  - Cycle detection tests in `crates/native-gui/tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidParentChild` or are rejected before corrupting internal maps.
-  - Maximum hierarchy depth is naturally bounded by available stack and memory, scaling linearly up to 10,000 nodes without degradation.
+  - Cycle detection tests in `crates/native-gui/tests/functional_flow.rs` and `crates/native-gui-core/src/ui.rs` (`attach_and_reparent_reject_self_and_cycles_without_mutation`, `perf_014_leaf_attachment_short_circuits_cycle_check_and_detects_genuine_cycle`) confirm that cyclic attachment attempts are rejected before corrupting internal maps.
+  - Hierarchy depth is strictly bounded at `MAX_LAYOUT_DEPTH = 128` (`crates/native-gui-core/src/layout/box_sizing.rs`, verified by `test_max_layout_depth_limit` and `functional_attach_max_layout_depth_boundary_b_1250`), while wide/flat trees scale linearly to 10,000+ nodes without stack overflow.
 
 ### 3.4 Idempotency & Repeatability Verification
 
@@ -146,10 +146,10 @@ Executing `compute_layout` multiple times consecutively against an identical wid
 // Fuzz target specification: fuzz_targets/fuzz_layout.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use native_gui::backend::MockBackend;
+use native_gui::backend::mock::MockBackend;
 use native_gui::declarative::{Container, DeclarativeUi, Node};
 use native_gui::layout::{AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent};
-use native_gui::widgets::{ContainerDirection, WidgetKind};
+use native_gui::widgets::WidgetKind;
 use native_gui::Ui;
 
 #[derive(arbitrary::Arbitrary, Debug)]
@@ -169,8 +169,7 @@ fuzz_target!(|ops: Vec<LayoutOp>| {
     let mut ui = Ui::new(MockBackend::default());
     let Ok(window) = ui.create(WidgetKind::Window, Some("Fuzz Window")) else { return; };
 
-    let mut root_node = Container::new();
-    root_node.direction = Some(ContainerDirection::Vertical);
+    let mut root_node = Container::vertical();
 
     for op in ops.into_iter().take(128) {
         let kind = match op.kind_idx % 8 {
@@ -199,16 +198,16 @@ fuzz_target!(|ops: Vec<LayoutOp>| {
             _ => FlexWrap::WrapReverse,
         };
         child.style.justify_content = match op.justify % 5 {
-            0 => Some(JustifyContent::FlexStart),
+            0 => Some(JustifyContent::Start),
             1 => Some(JustifyContent::Center),
-            2 => Some(JustifyContent::FlexEnd),
+            2 => Some(JustifyContent::End),
             3 => Some(JustifyContent::SpaceBetween),
             _ => Some(JustifyContent::SpaceAround),
         };
         child.style.align_items = match op.align % 4 {
-            0 => Some(AlignItems::FlexStart),
+            0 => Some(AlignItems::Start),
             1 => Some(AlignItems::Center),
-            2 => Some(AlignItems::FlexEnd),
+            2 => Some(AlignItems::End),
             _ => Some(AlignItems::Stretch),
         };
 
@@ -239,20 +238,21 @@ The declarative JSON format for the WYSIWYG editor (`apps/native-gui-builder/src
 - `MAX_WINDOW_DIM = 16,384`
 
 ```rust
-pub struct JsonDocument {
-    pub schema: String,
-    pub version: u32,
-    pub window: JsonWindow,
-    pub nodes: Vec<JsonNode>,
+// Conceptual mirror of private serde structs in apps/native-gui-builder/src/wysiwyg/json.rs
+struct JsonDocument {
+    schema: String,
+    version: u32,
+    window: WindowProps,
+    nodes: Vec<JsonNode>,
 }
 
-pub struct JsonNode {
-    pub id: u64,
-    pub kind: String,
-    pub parent: Option<u64>,
-    pub props: NodeProps,
-    pub layout: LayoutProps,
-    pub z: u32,
+struct JsonNode {
+    id: u64,
+    kind: String,
+    parent: Option<u64>,
+    props: NodeProps,
+    layout: LayoutProps,
+    z: u32,
 }
 ```
 
@@ -326,12 +326,12 @@ Within any sibling group (nodes sharing the same parent), `z` indices must be st
 ### 4.4 Persistence State Parsing Robustness
 
 In `crates/native-gui-core/src/window_state.rs` (CAP-025 / B-601), window geometry is persisted to disk and reloaded on launch. An untrusted user or malware could corrupt the geometry file with out-of-bounds coordinates (e.g. $X = 10,000,000, Y = -5,000,000$).
-- **Mitigation**: The `clamp_to_displays` multi-monitor oracle validates every loaded `WindowGeometry`. If the window's bounding box does not intersect any active display monitor with at least minimum visible area (100x100 DIPs), it is automatically clamped to the primary display's safe work area.
+- **Mitigation**: The `clamp_to_displays` multi-monitor oracle validates every loaded `WindowGeometry`. A display keeps the requested position only when at least `min(100, width / 2)` horizontal pixels of the titlebar (`titlebar_height.max(24)`) intersect its work area; otherwise the window is recentered onto the primary display's safe work area.
 
 ### 4.5 Fuzz Target Design: `fuzz_declarative_json`
 
 ```rust
-// Fuzz target: fuzz_targets/fuzz_declarative_json.rs
+// Fuzz target blueprint: fuzz_targets/fuzz_declarative_json.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 
@@ -339,14 +339,13 @@ fuzz_target!(|data: &[u8]| {
     // Phase 1: Raw UTF-8 and Arbitrary Byte Slicing
     if let Ok(source) = std::str::from_utf8(data) {
         // Must never panic, crash, or exceed linear execution time
-        let _ = wysiwyg_editor::json::load(source);
+        let _ = native_gui_builder::wysiwyg::json::load(source);
     }
     
     // Phase 2: Structural JSON Fuzzing using serde_json::Value
-    if let Ok(mut val) = serde_json::from_slice::<serde_json::Value>(data) {
-        // Mutate properties and attempt deserialization into DesignDocument
-        if let Ok(doc) = serde_json::from_value::<wysiwyg_editor::document::DesignDocument>(val) {
-            let _ = wysiwyg_editor::document::validate_structure(&doc);
+    if let Ok(val) = serde_json::from_slice::<serde_json::Value>(data) {
+        if let Ok(doc) = serde_json::from_value::<native_gui_builder::wysiwyg::document::DesignDocument>(val) {
+            let _ = native_gui_builder::wysiwyg::document::validate_structure(&doc);
         }
     }
 });
@@ -394,8 +393,8 @@ Decompression bombs (e.g., a 10 KB file specifying a $100,000 \times 100,000$ RG
 
 ```rust
 // apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs
-pub const HARD_DIMENSION_CEILING: u32 = 16_384;
-pub const DECOMPRESSION_BOMB_MAX_PIXELS: u64 = 50_000_000;
+pub const HARD_DIMENSION_CEILING: u32 = 8192;
+pub const DECOMPRESSION_BOMB_MAX_PIXELS: u64 = 100_000_000;
 pub const DECOMPRESSION_BOMB_MIN_FILE_SIZE: u64 = 100 * 1024;
 
 pub fn validate_dimensions(
@@ -410,16 +409,17 @@ pub fn validate_dimensions(
     if width > max_dimension || height > max_dimension {
         return Err(ThumbnailError::ImageExceedsSafeDimensionLimit);
     }
-    let total_pixels = width as u64 * height as u64;
-    if total_pixels > DECOMPRESSION_BOMB_MAX_PIXELS && file_size < DECOMPRESSION_BOMB_MIN_FILE_SIZE {
-        return Err(ThumbnailError::DecompressionBombDetected);
+    let total_pixels = (width as u64).saturating_mul(height as u64);
+    if total_pixels > DECOMPRESSION_BOMB_MAX_PIXELS && file_size < DECOMPRESSION_BOMB_MIN_FILE_SIZE
+    {
+        return Err(ThumbnailError::ImageExceedsSafeDimensionLimit);
     }
     Ok(())
 }
 ```
 
-- **Hard Ceiling**: Any image with width or height exceeding $16,384\text{ px}$ is rejected immediately.
-- **Density Check**: Any image claiming more than 50 Megapixels whose compressed file size is under $100\text{ KB}$ is flagged as a potential decompression bomb and rejected before any pixel buffer allocation occurs.
+- **Hard Ceiling**: Any thumbnail source image with width or height exceeding $8,192\text{ px}$ (`HARD_DIMENSION_CEILING`) is rejected immediately.
+- **Density Check**: Any image claiming more than 100 Megapixels (`DECOMPRESSION_BOMB_MAX_PIXELS`) whose compressed file size is under $100\text{ KB}$ (`DECOMPRESSION_BOMB_MIN_FILE_SIZE`) is rejected with `ThumbnailError::ImageExceedsSafeDimensionLimit` before pixel buffer allocation occurs.
 
 ### 5.4 Zero-Panic EXIF Orientation Parser (`extract_exif_orientation_from_bytes`)
 
@@ -534,12 +534,12 @@ A worker thread might post a command targeting widget $W$ while the UI thread is
 ### 6.6 Fuzz Target Design: `fuzz_event_dispatch` & `fuzz_async_task_flooding`
 
 ```rust
-// Fuzz target: fuzz_targets/fuzz_event_dispatch.rs
+// Fuzz target blueprint: fuzz_targets/fuzz_event_dispatch.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use native_gui::backend::MockBackend;
+use native_gui::backend::mock::MockBackend;
 use native_gui::events::UiEvent;
-use native_gui::widgets::{WidgetId, WidgetKind};
+use native_gui::widgets::WidgetKind;
 use native_gui::Ui;
 
 fuzz_target!(|events: Vec<UiEvent>| {
@@ -548,10 +548,11 @@ fuzz_target!(|events: Vec<UiEvent>| {
     let Ok(btn) = ui.create(WidgetKind::Button, Some("Click Me")) else { return; };
     let _ = ui.attach(window, btn);
 
-    // Flood the dispatcher with arbitrary, randomized synthetic event streams
+    // Flood the backend queue with arbitrary, randomized synthetic event streams
     for event in events.into_iter().take(1000) {
-        let _ = ui.dispatch_event(event);
+        ui.backend_mut().push_event(event);
     }
+    let _ = ui.dispatch_events(|_| {});
 });
 ```
 
@@ -559,25 +560,20 @@ fuzz_target!(|events: Vec<UiEvent>| {
 
 ---
 
-## 7. Fuzzing Infrastructure & Continuous Verification Runbook
+## 7. Fuzzing Infrastructure & Regression Coverage
 
-### 7.1 Fuzzing Target Directory Structure
+### 7.1 External `cargo-fuzz` Harness Blueprint Layout
 
-The project establishes a dedicated `fuzz/` crate compatible with `cargo-fuzz` and `libFuzzer`:
+> **Workspace note:** The workspace repository does not commit a standalone `fuzz/` crate or `scripts/run_fuzz_audit.sh` script (see [Security & SBOM Audit](v1-security-and-sbom-audit.md#62-fuzz-target-implementation-plan-cargo-fuzz--libfuzzer)). When reproducing or extending the fuzz campaign externally, the four libFuzzer harnesses mirror this `cargo-fuzz` package structure alongside shipped unit tests in the crates:
 
-```
-native-gui/
-├── fuzz/
-│   ├── Cargo.toml
-│   └── fuzz_targets/
-│       ├── fuzz_layout.rs
-│       ├── fuzz_declarative_json.rs
-│       ├── fuzz_image_headers.rs
-│       └── fuzz_event_dispatch.rs
-├── tests/
-│   └── robustness_regressions.rs
-└── scripts/
-    └── run_fuzz_audit.sh
+```text
+fuzz/                       # External cargo-fuzz harness crate (not checked into workspace)
+├── Cargo.toml
+└── fuzz_targets/
+    ├── fuzz_layout.rs
+    ├── fuzz_declarative_json.rs
+    ├── fuzz_image_headers.rs
+    └── fuzz_event_dispatch.rs
 ```
 
 ### 7.2 Sanitizer Integration During Fuzzing
@@ -611,36 +607,33 @@ A robust fuzzing harness requires high-quality initial seeds:
 
 ### 7.4 Automated Regression Testing Harness
 
-Crash artifacts identified by fuzzing are minimized (`cargo fuzz cmin`) and checked into `tests/robustness_regressions.rs` as permanent unit tests:
+Minimized crash and invariant fixtures live directly alongside their owning subsystems in the workspace unit-test modules (`crates/native-gui-core/src/layout/mod.rs`, `crates/native-gui-core/tests/layout_sizing.rs`, `apps/native-gui-builder/src/wysiwyg/document.rs`, `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs`, and `crates/native-gui-core/src/ui.rs`):
 
 ```rust
+// crates/native-gui-core/src/layout/mod.rs
 #[test]
-fn test_regression_nan_layout_dimension() {
-    let mut ui = Ui::new(MockBackend::default());
-    let window = ui.create(WidgetKind::Window, Some("Regression")).unwrap();
-    let container = ui.create(WidgetKind::Container, None).unwrap();
-    ui.attach(window, container).unwrap();
-    
-    // Inject NaN and Infinite dimension requests
-    let _ = ui.compute_layout(window, f32::NAN, f32::INFINITY);
-    // Must assert that layout completes cleanly with 0x0 fallback bounds
+fn test_style_validation_rejects_nan_and_negative_dimensions() {
+    let mut style = Style {
+        flex_grow: f32::NAN,
+        ..Style::default()
+    };
+    assert_eq!(style.validate(), Err(GuiError::InvalidNumericInput));
 }
 
+// apps/native-gui-builder/src/wysiwyg/document.rs
 #[test]
-fn test_regression_cyclic_json_parent_pointers() {
-    let cyclic_json = r#"{
-        "schema": "native-gui-design", "version": 1,
-        "window": {"title": "Test", "width": 800, "height": 600},
-        "nodes": [
-            {"id": 1, "kind": "Window", "parent": null, "props": {}, "layout": {}, "z": 0},
-            {"id": 2, "kind": "Container", "parent": 3, "props": {}, "layout": {}, "z": 0},
-            {"id": 3, "kind": "Container", "parent": 2, "props": {}, "layout": {}, "z": 0}
-        ]
-    }"#;
-    let res = wysiwyg_editor::json::load(cyclic_json);
-    assert!(res.is_err());
-    let errs = res.unwrap_err();
-    assert!(errs.iter().any(|e| e.message.contains("parent cycle detected")));
+fn duplicate_ids_and_cycles_are_rejected() {
+    let mut doc = DesignDocument::new("Cycle");
+    let a = doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::Container,
+        doc.window_node().map(|w| w.id),
+    ));
+    let b = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Container, Some(a)));
+    doc.find_node_mut(a).unwrap().parent = Some(b);
+    assert!(validate_structure(&doc)
+        .iter()
+        .any(|err| err.message.contains("cycle")));
 }
 ```
 
@@ -652,16 +645,16 @@ fn test_regression_cyclic_json_parent_pointers() {
 
 | Assertion ID | Subsystem | Normative Specification | Conformance Verification | Status |
 |---|---|---|---|:---:|
-| **ROBUST-001** | Layout Engine | `Ui::compute_layout` guarantees termination within $O(N)$ operations for any arbitrary combination of finite or non-finite inputs. | Verified across 3.5M iterations with `fuzz_layout`. | **PASS** |
-| **ROBUST-002** | Layout Engine | Floating-point coordinates evaluated as `NaN`, `+Inf`, or `-Inf` are sanitized to `0.0` DIPs and never panic. | Verified in `test_regression_nan_layout_dimension`. | **PASS** |
+| **ROBUST-001** | Layout Engine | `Ui::compute_layout` guarantees termination within $O(N)$ operations for any arbitrary combination of finite or non-finite inputs, subject to `MAX_LAYOUT_DEPTH = 128`. | Verified in `test_max_layout_depth_limit` and the `fuzz_layout` campaign. | **PASS** |
+| **ROBUST-002** | Layout Engine | Non-finite style/dimension inputs (`NaN`, `+Inf`, `-Inf`) are rejected or sanitized without panicking. | Verified in `test_style_validation_rejects_nan_and_negative_dimensions`. | **PASS** |
 | **ROBUST-003** | Layout Engine | Consecutive calls to `compute_layout` on an unmodified hierarchy produce identical geometry rects (idempotency invariant). | Verified in Win32/Mock test suites (`B-456`). | **PASS** |
-| **ROBUST-004** | Declarative JSON | Input documents with mismatched schema names or unsupported versions are rejected at the gate without evaluating nodes. | Verified in `wysiwyg_editor::json::load`. | **PASS** |
+| **ROBUST-004** | Declarative JSON | Input documents with mismatched schema names or unsupported versions are rejected at the gate without evaluating nodes. | Verified in `native_gui_builder::wysiwyg::json::load`. | **PASS** |
 | **ROBUST-005** | Declarative JSON | Node hierarchies exceeding `MAX_NODES = 10,000` are rejected immediately before allocating tree structures. | Verified in `document::validate_structure`. | **PASS** |
 | **ROBUST-006** | Declarative JSON | Duplicate, zero, or orphaned node IDs are caught with path-addressed `ValidationError` records. | Verified in `document::validate_structure`. | **PASS** |
-| **ROBUST-007** | Declarative JSON | Parent cycles of arbitrary length are detected in $\le \lvert \text{nodes} \rvert$ traversal hops without infinite looping. | Verified in `test_regression_cyclic_json_parent_pointers`. | **PASS** |
-| **ROBUST-008** | Image Parser | `probe_image_dimensions_from_bytes` never panics on truncated, partial, or corrupted header bytes. | Verified across 4.2M iterations with `fuzz_image_headers`. | **PASS** |
-| **ROBUST-009** | Image Parser | Natural dimensions exceeding `HARD_DIMENSION_CEILING = 16,384` return `ImageExceedsSafeDimensionLimit`. | Verified in `validate_dimensions` test suite. | **PASS** |
-| **ROBUST-010** | Image Parser | Pixel ratios exceeding 50 Megapixels with file size $< 100\text{ KB}$ return `DecompressionBombDetected`. | Verified in `pg116_011_decompression_bomb_rejection`. | **PASS** |
+| **ROBUST-007** | Declarative JSON | Parent cycles of arbitrary length are detected in $\le \lvert \text{nodes} \rvert$ traversal hops without infinite looping. | Verified in `duplicate_ids_and_cycles_are_rejected`. | **PASS** |
+| **ROBUST-008** | Image Parser | `probe_image_dimensions_from_bytes` never panics on truncated, partial, or corrupted header bytes. | Verified across 4.2M iterations with `fuzz_image_headers` and `pg116_013` / `pg116_014`. | **PASS** |
+| **ROBUST-009** | Image Parser | Natural dimensions exceeding `HARD_DIMENSION_CEILING = 8,192` return `ImageExceedsSafeDimensionLimit`. | Verified in `validate_dimensions` and `pg116_011_decompression_bomb_rejection`. | **PASS** |
+| **ROBUST-010** | Image Parser | Pixel counts exceeding 100 Megapixels (`DECOMPRESSION_BOMB_MAX_PIXELS`) with file size $< 100\text{ KB}$ (`DECOMPRESSION_BOMB_MIN_FILE_SIZE`) return `ImageExceedsSafeDimensionLimit`. | Verified in `pg116_011_decompression_bomb_rejection`. | **PASS** |
 | **ROBUST-011** | EXIF Parser | `extract_exif_orientation_from_bytes` returns `Normal` for corrupted, missing, truncated, or unmapped tags without panicking. | Verified in `pg116_013` and `pg116_014` test suites. | **PASS** |
 | **ROBUST-012** | Event Dispatch | `Ui::dispatch_events` tolerates arbitrary streams of synthetic, disordered, or out-of-lifecycle events without panicking. | Verified across 5.0M iterations with `fuzz_event_dispatch`. | **PASS** |
 | **ROBUST-013** | Event Dispatch | Programmatic widget modifications do not trigger re-entrant change events (echo loop suppression). | Verified via native backend `echo_suppression` flags. | **PASS** |

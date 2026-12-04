@@ -32,33 +32,33 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 | 4 | `Button` | Full | Native (`BUTTON`) | Native (`GtkButton`) | Native (`NSButton`) | **A+** |
 | 5 | `RadioButton` | Full | Native (`BS_AUTORADIOBUTTON`) | Native (`GtkCheckButton`) | Native (`NSButton`) | **A** |
 | 6 | `Slider` | Full | Native (`TRACKBAR_CLASS`) | Native (`GtkScale`) | Native (`NSSlider`) | **A** |
-| 7 | `SpinBox` | Full | Native (`UPDOWN_CLASS`) | Native (`GtkSpinButton`) | Native (`NSStepper` + `NSTextField`) | **A** |
+| 7 | `SpinBox` | Full | Native (`EDIT` + `UPDOWN_CLASS`) | Native (`GtkSpinButton`) | Native (`NSStepper` + `NSTextField`) | **A** |
 | 8 | `Separator` | Full | Native (`SS_ETCHEDHORZ`) | Native (`GtkSeparator`) | Native (`NSBoxSeparator`) | **A** |
 | 9 | `GroupBox` | Full | Native (`BS_GROUPBOX`) | Native (`GtkFrame`) | Native (`NSBox`) | **A** |
 | 10 | `Tabs` | Full | Native (`WC_TABCONTROL`) | Native (`GtkNotebook`) | Native (`NSTabView`) | **A** |
-| 11 | `Image` | Full | Native (GDI+ / WIC) | Native (`GtkPicture`) | Native (`NSImageView`) | **A** |
+| 11 | `Image` | Full | Native (`STATIC` + GDI+) | Native (`GtkPicture`) | Native (`NSImageView`) | **A** |
 | 12 | `DatePicker` | Full | Native (`DATETIMEPICK_CLASS`) | Native (`GtkMenuButton`+Pop) | Native (`NSDatePicker`) | **A** |
-| 13 | `LinkLabel` | Full | Native (`WC_LINK`) | Native (`GtkLinkButton`) | Native (`NSButton` Borderless) | **A** |
-| 14 | `ListView` | Full | Native (`WC_LISTVIEW`) | Native (`GtkListBox` Splice) | Native (`NSTableView` Bridge) | **A** |
+| 13 | `LinkLabel` | Full | Native (`STATIC` + `SS_NOTIFY`) | Native (`GtkLinkButton`) | Native (`NSButton` Borderless) | **A** |
+| 14 | `ListView` | Full | Native (`LISTBOX`) | Native (`GtkListBox` Splice) | Native (`NSTableView` Bridge) | **A** |
 | 15 | `TreeView` | Full | Native (`WC_TREEVIEW`) | Native (`GtkListBox` Indented) | Native (`NSOutlineView` Bridge) | **A** |
 | 16 | `SplitPane` | Full | Native (Custom Divider) | Native (`GtkPaned`) | Native (`NSSplitView`) | **A** |
-| 17 | `FileChooserDialog` | Full | Native (`IFileDialog`) | Native (`GtkFileDialog`) | Native (`NSOpenPanel`) | **A** |
+| 17 | `FileChooserDialog` | Full | Native (`GetOpenFileNameW` / `GetSaveFileNameW` / `SHBrowseForFolderW`) | Native (`GtkFileDialog`) | Native (`NSOpenPanel`) | **A** |
 | 18 | `AlertDialog` | Full | Native (`MessageBoxW`) | Native (`GtkAlertDialog`) | Native (`NSAlert`) | **A** |
 | 19 | `TextInput` | Full | Native (`EDIT`) | Native (`GtkEntry`) | Native (`NSTextField`) | **A+** |
-| 20 | `TextArea` | Full | Native (`RICHEDIT50W`) | Native (`GtkTextView`) | Native (`NSTextView`) | **A** |
-| 21 | `VulkanCanvas` | Full | Native (`HWND` Subview) | Native (`X11` / Wayland Surface) | Unsupported (`vulkan_surface`) | **B+** |
+| 20 | `TextArea` | Full | Native (`EDIT` / `ES_MULTILINE`) | Native (`GtkTextView`) | Native (`NSTextView`) | **A** |
+| 21 | `VulkanCanvas` | Full | Native (`HWND` Subview) | Native (`DrawingArea` + X11/Wayland Surface) | Unsupported (`vulkan_surface`) | **B+** |
 | 22 | `MetalCanvas` | Full | Unsupported (`metal_surface`) | Unsupported (`metal_surface`) | Native (`CAMetalLayer` / `MTLDevice`) | **B+** |
 | 23 | `Checkbox` | Full | Native (`BS_AUTOCHECKBOX`) | Native (`GtkCheckButton`) | Native (`NSButton`) | **A+** |
-| 24 | `ComboBox` | Full | Native (`WC_COMBOBOXEX`) | Native (`GtkDropDown`) | Native (`NSComboBox`) | **A** |
+| 24 | `ComboBox` | Full | Native (`COMBOBOX`) | Native (`GtkDropDown`) | Native (`NSComboBox`) | **A** |
 | 25 | `ProgressBar` | Full | Native (`PROGRESS_CLASS`) | Native (`GtkProgressBar`) | Native (`NSProgressIndicator`) | **A** |
-| 26 | `DataList` | Full | Native (Owner-Drawn List) | Native (`GtkListBox`) | Native (`NSTableView`) | **A** |
-| 27 | `DataGrid` | Full | Native (Cell Grid Model) | Native (`DrawingArea` Grid) | Native (`NSTableView` Grid) | **A** |
+| 26 | `DataList` | Full | Native (`LISTBOX`) | Native (`GtkListBox`) | Native (`NSTableView`) | **A** |
+| 27 | `DataGrid` | Full | Native (`NativeGuiDataGrid` Cell Grid) | Native (`DrawingArea` Grid) | Native (`NSTableView` Grid) | **A** |
 | 28 | `Canvas` | Full | Native (GDI) | Native (Cairo Surface) | Native (`NativeGuiCanvasView`) | **A** |
 | 29 | `ColorDialog` | Full | Native (`ChooseColorW`) | Native (`gtk::ColorDialog`) | Native (`NSColorPanel`) | **A** |
 | 30 | `FontDialog` | Full | Native (`ChooseFontW`) | Native (`gtk::FontDialog`) | Native (`NSFontPanel` / `NSFontManager`) | **A** |
 | 31 | `Toolbar` | Full | Native (`TOOLBARCLASSNAME`) | Native (`GtkBox` Button Strip) | Native (`NSToolbar`) | **A** |
 | 32 | `Calendar` | Full | Native (`SysMonthCal32`) | Native (`GtkCalendar`) | Native (`NSDatePicker` ClockCal) | **A** |
-| 33 | `RichText` | Full | Native (`RICHEDIT50W`) | Native (`GtkTextView` Runs/Images) | Native (`NSTextView` Runs/Delegate) | **A** |
+| 33 | `RichText` | Full | Native (`RichEdit50W`) | Native (`GtkTextView` Runs/Images) | Native (`NSTextView` Runs/Delegate) | **A** |
 | 34 | `MultiSelect` | Full | Native (`LISTBOX` `LBS_MULTIPLESEL`) | Native (`GtkListBox` Multiple) | Native (`NSTableView` Multi-Select) | **A** |
 
 *Note on `VulkanCanvas` and `MetalCanvas`*: Per library policy (`CAP-026`, `RBE-004`), platform-exclusive GPU surface kinds return structured `GuiError::UnsupportedCapability` errors (`"vulkan_surface"` on Cocoa; `"metal_surface"` on Win32 and GTK4) rather than panicking or silently failing. `ColorDialog` and `FontDialog` implement native OS pickers across all three desktop backends (Win32 `ChooseColorW` documents an explicit `color_dialog_alpha` capability limit).
@@ -74,7 +74,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 - **Zero-Unsafe Application Boundary**: Downstream consumer applications require zero `unsafe` blocks for GUI logic (`unsafe` in `apps/native-gui-examples` is restricted to direct Vulkan/Metal GPU rendering demos and OS-specific helper modules). All native Win32 message pumps, GTK GLib main loops, and AppKit run loops are encapsulated inside `app::run()`.
 
 ### 3.2 Property & Event Model Integrity
-- **Property Dispatch**: `WidgetProperty` enumeration mirrors all 34 widget capabilities (`WidgetKind::ALL_KINDS`) with checkable `supports(kind)` predicates.
+- **Property Dispatch**: `WidgetProperty` defines 61 kind-restricted property variants validated against all 34 `WidgetKind` variants (`WidgetKind::ALL_KINDS`) with checkable `supports(kind)` predicates.
 - **Event Hygiene**: Programmatic updates (`set_*`) suppress feedback echoes (`echo_suppression`), ensuring event loops report genuine user interactions.
 
 ---
