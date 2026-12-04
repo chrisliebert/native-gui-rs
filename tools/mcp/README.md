@@ -358,9 +358,9 @@ widget/parity questions and run the verification lanes CI uses.
 
 The official Rust SDK `rmcp` (3.3.0 at the time of this decision) requires
 **Rust 1.88**, while this repository's MSRV was **1.81** at decision time
-(CI `msrv` job checked the library with `dtolnay/rust-toolchain@1.81`; the
-MSRV has since moved to 1.88 — TOOL-003/B-503 — so the toolchain floor no
-longer blocks the SDK), and its default features pull an async/tokio stack
+(CI `msrv` job previously checked the library with `dtolnay/rust-toolchain@1.81`;
+the MSRV moved to 1.88 under TOOL-003/B-503 — unblocking the SDK — and now
+stands at Rust 1.92 in `Cargo.toml`), and its default features pull an async/tokio stack
 (`tokio` io-util/codec, `schemars`, `uuid`, `pastey`) a synchronous read-only
 dev tool does not need. Such dependencies would also require a
 reproducibility/resolution review beyond this item's scope.

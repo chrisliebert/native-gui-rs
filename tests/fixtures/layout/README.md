@@ -29,7 +29,7 @@ During the migration phases (B-1087 through B-1100), differential validation was
 
 ## Baseline Benchmarks
 
-Recorded same-host release-mode timings for Taffy 0.14 on 100, 1,000, and 10,000-node trees (5 warmups, 30 measured samples):
+Recorded same-host release-mode timings for the pre-cutover external layout engine on 100, 1,000, and 10,000-node trees (5 warmups, 30 measured samples):
 - **100 Nodes**: Cold `median = 0.99 ms` (`p95 = 1.08 ms`); Resize `median = 0.46 ms` (`p95 = 0.50 ms`); Leaf `median = 0.50 ms` (`p95 = 0.60 ms`).
 - **1,000 Nodes**: Cold `median = 23.61 ms` (`p95 = 25.09 ms`); Resize `median = 10.77 ms` (`p95 = 11.72 ms`); Leaf `median = 12.47 ms` (`p95 = 13.31 ms`).
 - **10,000 Nodes**: Cold `median = 584.84 ms` (`p95 = 613.72 ms`); Resize `median = 270.87 ms` (`p95 = 281.19 ms`); Leaf `median = 334.80 ms` (`p95 = 357.54 ms`).

@@ -2,7 +2,7 @@
 
 > **Version:** 1.1 | **Date:** 2026-09-28 | **Owner:** advanced-controls program (ADV-003 conformance & test infrastructure) | **Execution record:** section 24
 
-Navigation: [documentation map](../README.md) | [general test plan](test-plan.md) | [platform matrix](testing-matrix.md) | five-year strategy | backlog
+Navigation: [documentation map](../README.md) | [general test plan](test-plan.md) | [platform matrix](testing-matrix.md)
 
 ## 1. Purpose and Scope
 
@@ -18,14 +18,11 @@ This plan verifies the portable equivalents of:
 
 The plan covers the Mock, GTK4, Win32, and Cocoa backends. It verifies behavioral equivalence by capability group, not method-for-method compatibility with wxWidgets.
 
-### Current implementation state
+### Implementation state & historical conformance specification
 
-The six control families are backlog work, not implemented API. Therefore this first execution has two valid outcomes:
-
-1. The existing repository baseline passes on every runnable local matrix cell.
-2. Advanced-control feature cases are `blocked (not implemented)`, not failed and not silently marked as passing.
-
-Do not add ignored placeholder Rust tests. Add executable tests with the implementation slice that makes them meaningful, then change their manifest state from `blocked` to `active`.
+This document originated in September 2026 as the `ADV-003` conformance specification before the six control families shipped:
+- `PropertyGrid`, `StyledText`, `WebView`, `ColorDialog`, `FontDialog`, and `Toolbar` are now implemented in `native-gui` v1.0.0 with runtime coverage tracked in [Platform Testing Matrix](testing-matrix.md) and [Widget Reference](../reference/widget-reference.md).
+- Sections 14, 16, 22, and 23 below specify the target JSON manifest schema, runtime capability snapshot schema, and standalone verification script layout (`docs/quality/manifests/`, `docs/quality/provider-metadata.json`, `scripts/check_capability_manifest.py`, `scripts/verify_runtime_snapshot.py`, `tests/advanced_controls/`) proposed under that specification; those standalone schema files and scripts are not shipped in the current workspace, where verification runs through `cargo test`, `scripts/check_all.py`, and the crate contract suites.
 
 ## 2. Result Vocabulary
 
@@ -49,7 +46,7 @@ Rules:
 
 ### Entry criteria for an implementation slice
 
-1. Its capability group is specified in the five-year strategy or the B-092 doc-first addendum.
+1. Its capability group is specified in the internal advanced-controls roadmap or the `B-092` doc-first addendum.
 2. The public model, error semantics, backend mappings, and events are documented in the widget expansion roadmap.
 3. Mock fixtures and oracles are agreed before native code is treated as authoritative.
 4. Required provider SDK/runtime versions and licences are pinned or bounded.

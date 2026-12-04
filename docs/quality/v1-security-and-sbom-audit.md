@@ -165,9 +165,9 @@ flowchart TD
     SafeCore --> BackendTrait["Backend Trait Boundary"]
 
     subgraph NativeFFI ["Split Backend Crates (Encapsulated Unsafe)"]
-        BackendTrait --> Win32["crates/native-gui-win32/src/*.rs (963 unsafe blocks, 189 unsafe fn)"]
-        BackendTrait --> Cocoa["crates/native-gui-cocoa/src/lib.rs (379 unsafe blocks, 254 unsafe fn, 6 unsafe impl)"]
-        BackendTrait --> GTK["crates/native-gui-gtk/src/*.rs (16 unsafe blocks, 0 unsafe fn)"]
+        BackendTrait --> Win32["crates/native-gui-win32/src/*.rs (1,102 unsafe blocks, 280 unsafe fn)"]
+        BackendTrait --> Cocoa["crates/native-gui-cocoa/src/lib.rs (388 unsafe blocks, 257 unsafe fn, 6 unsafe impl)"]
+        BackendTrait --> GTK["crates/native-gui-gtk/src/*.rs (19 unsafe blocks, 0 unsafe fn)"]
         BackendTrait --> TUI["crates/native-gui-tui/src/*.rs (11 unsafe blocks in terminal.rs)"]
         BackendTrait --> Web["crates/native-gui-web/src/*.rs (0 unsafe)"]
         BackendTrait --> Mock["crates/native-gui-mock/src/**/*.rs (0 unsafe)"]
@@ -178,16 +178,16 @@ flowchart TD
 
 | Crate / Component | Source Paths | Files | Lines of Code | `unsafe {` Blocks | `unsafe fn` | `unsafe impl` |
 |---|---|---:|---:|---:|---:|---:|
-| Shared Core (`native-gui-core`) | `crates/native-gui-core/src/**/*.rs` | 41 | 45,750 | **0** default (**2** in `window_handle.rs` behind `raw-window-handle`) | **0** default (**1** in `window_handle.rs` test/helper) | **0** |
-| Facade (`native-gui`) | `crates/native-gui/src/*.rs` | 3 | 1,075 | **0** | **0** | **0** |
-| Mock Backend (`native-gui-mock`) | `crates/native-gui-mock/src/**/*.rs` | 7 | 12,320 | **0** | **0** | **0** |
-| Web DOM Backend (`native-gui-web`) | `crates/native-gui-web/src/*.rs` | 4 | 9,932 | **0** | **0** | **0** |
+| Shared Core (`native-gui-core`) | `crates/native-gui-core/src/**/*.rs` | 41 | 45,898 | **0** default (**2** in `window_handle.rs` behind `raw-window-handle`) | **0** | **0** |
+| Facade (`native-gui`) | `crates/native-gui/src/*.rs` | 3 | 1,082 | **0** | **0** | **0** |
+| Mock Backend (`native-gui-mock`) | `crates/native-gui-mock/src/**/*.rs` | 7 | 12,351 | **0** | **0** | **0** |
+| Web DOM Backend (`native-gui-web`) | `crates/native-gui-web/src/*.rs` | 4 | 11,008 | **0** | **0** | **0** |
 | Host Services (`native-gui-host`) | `crates/native-gui-host/src/**/*.rs` | 6 | 779 | **0** | **0** | **0** |
-| Gallery Showcase (`native-gui-showcase`) | `crates/native-gui-showcase/src/*.rs` | 1 | 7,422 | **0** | **0** | **0** |
-| Headless & TTY TUI (`native-gui-tui`) | `crates/native-gui-tui/src/**/*.rs` | 23 | 10,929 | **11** (all in `terminal.rs`) | **2** | **1** |
-| Linux GTK4 Backend (`native-gui-gtk`) | `crates/native-gui-gtk/src/*.rs` | 3 | 19,932 | **16** | **0** | **0** |
-| macOS Cocoa Backend (`native-gui-cocoa`) | `crates/native-gui-cocoa/src/lib.rs` | 1 | 19,986 | **379** | **254** | **6** |
-| Windows Win32 Backend (`native-gui-win32`) | `crates/native-gui-win32/src/*.rs` | 7 | 37,174 | **963** | **189** | **0** |
+| Gallery Showcase (`native-gui-showcase`) | `crates/native-gui-showcase/src/*.rs` | 1 | 7,476 | **0** | **0** | **0** |
+| Headless & TTY TUI (`native-gui-tui`) | `crates/native-gui-tui/src/**/*.rs` | 23 | 11,821 | **11** (all in `terminal.rs`) | **2** | **1** |
+| Linux GTK4 Backend (`native-gui-gtk`) | `crates/native-gui-gtk/src/*.rs` | 4 | 21,696 | **19** | **0** | **0** |
+| macOS Cocoa Backend (`native-gui-cocoa`) | `crates/native-gui-cocoa/src/lib.rs` | 1 | 20,909 | **388** | **257** | **6** |
+| Windows Win32 Backend (`native-gui-win32`) | `crates/native-gui-win32/src/*.rs` | 8 | 42,402 | **1,102** | **280** | **0** |
 
 ---
 
@@ -506,7 +506,7 @@ fuzz_target!(|text: String| {
 ### 7.1 Security Incident Response Policy
 
 - **Reporting**: Security vulnerabilities may be reported privately to project maintainers via GitHub Security Advisories.
-- **Response SLA**: Initial triage within 48 hours; security patch and advisory release within 7 days for critical vulnerabilities.
+- **Response SLA**: Initial triage within 72 hours; initial remediation assessment or advisory timeline within 7 business days (matching `SECURITY.md`).
 - **Coordination**: CVE assignment and publication coordinated via GitHub Security Advisory and RustSec Advisory Database.
 
 ### 7.2 v1.0.0 Security & Safety Release Gates
@@ -514,7 +514,7 @@ fuzz_target!(|text: String| {
 - [x] **Zero-Unsafe Default Core Invariant**: Shared library core (`native-gui-core` under default features) and `MockBackend` / `WebBackend` / `native-gui-host` / `native-gui-showcase` contain 0 `unsafe` blocks (opt-in `raw-window-handle` isolates its 2 `borrow_raw` blocks to `crates/native-gui-core/src/window_handle.rs`).
 - [x] **Zero-Unsafe Application Guarantee**: All 34 non-GPU native widget examples build and execute with 0 `unsafe` lines (direct Vulkan/Metal FFI `unsafe` is isolated to `gui_widget_vulkan_canvas.rs`, `gui_widget_metal_canvas.rs`, and `gui_gpu_paint.rs`).
 - [x] **Miri UB Oracle Definition**: `safety-miri` CI job and `scripts/safety_evidence.sh miri` cover core and Mock unit tests with zero external layout provenance casts.
-- [x] **FFI Safety Comment Coverage**: All 963 Win32, 379 Cocoa, and 16 GTK4 `unsafe` blocks (plus 6 Cocoa `unsafe impl` blocks) carry audited `SAFETY:` comments verified by `scripts/check_safety_comments.py` (`0` missing).
+- [x] **FFI Safety Comment Coverage**: All 1,102 Win32, 388 Cocoa, and 19 GTK4 `unsafe {` blocks (plus 6 Cocoa `unsafe impl` blocks) carry audited `SAFETY:` comments verified by `scripts/check_safety_comments.py` (`0` missing).
 - [x] **Atomic Resource Swaps**: Create-then-swap pattern verified on Win32 GDI brush, font, and window property allocations (`B-556`).
 - [x] **Dependency Minimization**: `native-gui-core` has zero default runtime dependencies (`serde`/`serde_json` and `raw-window-handle` are opt-in features; `image` is isolated to `apps/native-gui-examples`).
 - [x] **C-Compiler Dependency Isolation**: Criterion benchmark harnesses isolated behind the host-only `bench` feature; `ureq` sets `default-features = false`.

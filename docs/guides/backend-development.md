@@ -35,10 +35,7 @@ Some trait methods provide defaults (for example `reparent` delegates to
 Inspect each method's default semantics before extending a backend; an
 additive API does not automatically imply native support.
 
-To add a widget kind or an accessor, start with
-the internal `widget-expansion-roadmap` doc (doc-first), then implement **Mock + at
-least one native backend** with a `gui_*` example and Mock tests. The
-`add-widget` skill lists the exact steps.
+To add a widget kind or an accessor, start by updating the API/design documentation (`docs/reference/widget-reference.md` or `docs/design/`), then implement **Mock + at least one native backend** with a `gui_*` example and Mock tests. The `add-widget` skill lists the exact steps.
 
 ## 2. Mock: the reference backend
 
@@ -261,12 +258,11 @@ lint workaround is no longer part of the current dependency setup.
   (`CONTRIBUTING.md`).
 - **No platform workarounds in examples.** If an example needs behavior the
   shared API lacks, build it into the library (with parity), then consume it.
-- **Doc-first for new surface.** Update the internal `widget-expansion-roadmap` doc /
+- **Doc-first for new surface.** Update `docs/reference/widget-reference.md` /
   the relevant design doc before code, and keep the README matrix accurate about
   support levels.
-- **Backlog-driven coordination.** Claim exactly one item in
-  the internal backlog, plan it in the row, verify, and record evidence before
-  claiming the next.
+- **Tracked coordination.** Claim one issue (or internal backlog item) at a time,
+  plan it, verify, and record evidence before claiming the next.
 
 ## 10. Backend trait expansion governance
 

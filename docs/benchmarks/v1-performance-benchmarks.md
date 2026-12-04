@@ -27,7 +27,7 @@ This audit evaluates the performance architecture, throughput, latency character
 
 - **PRD §8.3 Graph Mutation Budget (< 100 µs on 10,000 nodes)**: **PASS** (~878× to 3,450× headroom). Single-node property mutations execute in **22.9 ns to 113.9 ns** on a fully instantiated 10,000-node widget graph.
 - **PRD §8.3 Event Dispatch Budget (< 1 ms)**: **PASS** (~17,500× to 39,000× headroom). Single event polling completes in **24.4 ns to 84.8 ns**, while batched dispatch processes events at a sustained throughput of **~64 ns per event** ($1.56 \times 10^7$ events/second).
-- **Layout Recalculation (pre-cutover Taffy engine)**: Full layout recalculation of a 10,000-node Mock tree executes in **1.19 ms to 1.34 ms**, consuming less than **8.0% of a standard 60 FPS frame** (16.67 ms) of *engine* time. This is layout headroom, not a presented-frame measurement; it does not establish native 60/120 FPS behavior. The figures predate the 2026-10-10 layout-engine cutover (`B-1100`/`B-1119`) and must be re-measured on the repository-owned engine before they are quoted as current.
+- **Layout Recalculation (pre-cutover external layout engine)**: Full layout recalculation of a 10,000-node Mock tree executes in **1.19 ms to 1.34 ms**, consuming less than **8.0% of a standard 60 FPS frame** (16.67 ms) of *engine* time. This is layout headroom, not a presented-frame measurement; it does not establish native 60/120 FPS behavior. The figures predate the 2026-10-10 layout-engine cutover (`B-1100`/`B-1119`) and must be re-measured on the repository-owned engine before they are quoted as current.
 - **Tree Construction Throughput**: Flat tree assembly achieves **~2.8 µs to 5.1 µs per node**, enabling full instantiation of 1,000-widget desktop views in **3.38 ms to 5.13 ms** (well under single-frame display cadence).
 - **Memory Scaling**: Widget-graph heap allocations scale strictly linearly ($O(N)$) at **~3.3 KiB to 3.7 KiB per active node**, requiring only **~3.2 MiB** for 1,000 widgets and **~35.8 MiB** for 10,000 widgets.
 - **Process Footprint & Binary Size**: Single-window release binaries compile to **0.66 MiB** (against the `< 2 MB` target) with an operating system private commit of **2.44 MiB** and peak working set of **16.31 MiB**, delivering a ~19× working-set reduction over Electron process trees (315.36 MiB).
@@ -57,7 +57,7 @@ To decouple core framework algorithmic performance from platform display servers
 The `MockBackend` implements the identical `Backend` trait contract as native Win32, GTK4, and Cocoa targets:
 - Dispatches identical `WidgetSpec` properties.
 - Maintains identical widget hierarchy parent/child pointers.
-- Executes identical layout calculations via `Ui::compute_layout`. The engine was Taffy at measurement time; the current repository-owned engine uses the same public path.
+- Executes identical layout calculations via `Ui::compute_layout`. The figures below were measured on the pre-cutover external layout crate; the current repository-owned engine uses the same public path.
 - Exercises the identical FIFO event queue and dispatch loop (`Ui::poll_event`, `Ui::wait_event`, `Ui::dispatch_events`).
 
 This guarantees that benchmark results reflect genuine engine algorithmic complexity ($O(1)$ property access, cache locality, allocator churn, layout graph traversal) without synthetic display bottlenecks.
@@ -132,12 +132,12 @@ The construction pipeline exhibits stable near-linear $O(N)$ scaling. Profiling 
 
 ---
 
-## 4. Layout Recalculation Latency (pre-cutover Taffy engine)
+## 4. Layout Recalculation Latency (pre-cutover external layout engine)
 
 ### 4.1 Layout Architecture at Measurement Time
-The figures in this section were captured before the 2026-10-10 cutover to the repository-owned layout engine (`B-1100`/`B-1119`). At measurement time the pipeline integrated the pure-Rust `taffy` engine (v0.14.0). When `Ui::compute_layout(root, width, height)` was invoked:
-1. The widget hierarchy was translated into a Taffy node graph reflecting flexbox/grid container rules, margins, padding, and size constraints.
-2. Taffy computed dimensional geometry across the constraint tree.
+The figures in this section were captured before the 2026-10-10 cutover to the repository-owned layout engine (`B-1100`/`B-1119`). At measurement time the pipeline integrated a legacy external pure-Rust flexbox/grid crate (v0.14.0). When `Ui::compute_layout(root, width, height)` was invoked:
+1. The widget hierarchy was translated into a layout node graph reflecting flexbox/grid container rules, margins, padding, and size constraints.
+2. The external layout solver computed dimensional geometry across the constraint tree.
 3. Computed bounding boxes (`x`, `y`, `width`, `height`) were projected back into each `WidgetSpec` and synced to the native backend handles.
 
 The same benchmarks run against the current engine, but their results are only comparable after a fresh post-cutover capture.

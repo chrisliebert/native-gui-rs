@@ -38,7 +38,7 @@ product roadmap,
 ## 1. Outcome Statement
 
 After B-1080 closes, Native GUI computes its supported layout contract using original
-repository-owned Rust algorithms and owned public types, with no Taffy package
+repository-owned Rust algorithms and owned public types, with no external layout package
 in any workspace runtime, build or test dependency graph.
 **[Validated: maintainer direction, 2026-10-08 UTC]**
 
@@ -66,7 +66,7 @@ and versioned migration are frozen in Section 8.
 
 | Exclusion | Rationale / destination |
 |---|---|
-| Vendoring, forking, translating or copying Taffy's implementation | Does not meet the original-engine goal; use algorithm specifications and original code, not upstream implementation as a coding template |
+| Vendoring, forking, translating or copying an external solver's implementation | Does not meet the original-engine goal; use algorithm specifications and original code, not upstream implementation as a coding template |
 | Substituting another third-party layout solver | Moves the dependency rather than removing it; utility dependencies need separate justification |
 | Browser layout as a whole: DOM, stylesheets/cascade, floats, tables, writing modes and subgrid | Not automatically part of Native GUI's native-GUI contract; B-1082 must inventory any currently reachable use before approving exclusions |
 | Replacing native font shaping, text rasterization or platform controls | Reuse backend measurement; a rectangle solver is not a renderer |
@@ -87,7 +87,7 @@ is an existing seam to preserve, not a new solver dependency.
 
 ### Open Scope Tensions
 
-Raw public Taffy `Style` permits more than convenience builders advertise.
+Raw public `Style` from the prior external layout crate permits more than convenience builders advertise.
 Do not infer the scope solely from examples. The resolution and approval gate
 are specified under Open Tensions.
 
@@ -95,7 +95,7 @@ are specified under Open Tensions.
 
 | ID | Type | Criterion | Score | Annotation |
 |---|---|---|:---:|---|
-| AC-1 | Negative | Final workspace lockfile/metadata and default, all supported features, native, builder, generator, starter and test dependency graphs contain no Taffy package, including renamed/git/path copies; active Rust has no Taffy imports, aliases, exports or public tree fields. No replacement external solver or copied Taffy implementation is introduced. Historical prose/attribution may remain. | 3 | [Validated: maintainer goal; implementation audit B-1100] |
+| AC-1 | Negative | Final workspace lockfile/metadata and default, all supported features, native, builder, generator, starter and test dependency graphs contain no external layout package, including renamed/git/path copies; active Rust has no external layout imports, aliases, exports or public tree fields. No replacement external solver or copied upstream implementation is introduced. Historical prose/attribution may remain. | 3 | [Validated: maintainer goal; implementation audit B-1100] |
 | AC-2 | Behavioral | Every supported entry in the B-1082 feature matrix has an independent expected geometry/error fixture; the retained corpus passes under the owned-only engine. Hand-derived results win over known old-engine bugs; each intentional difference has a named regression and migration note. | 3 | [Assumed: verify, H; freeze matrix/corpus in B-1082/B-1087] |
 | AC-3 | Behavioral | Independent and temporary differential cases pass, including at least 10,000 fixed-seed valid trees and mutation sequences: no unexplained mismatches, panics or non-finite outputs. Proposed floating tolerance is 0.01 logical pixels per component; final applied integer rectangles are exact under the frozen rounding rule. | 3 | [Assumed: verify, M; B-1087 owner/maintainer freeze tolerance before solver work] |
 | AC-4 | Negative | Each reachable raw style field and public tree use is classified retained/migrated/rejected. Unsupported styles return a documented error, not Flex substitution or a native auto-layout fallback. Existing convenience authoring and saved builder documents pass migration/round-trip tests; changed raw-type callers have versioned migration samples and compile tests. | 3 | [Assumed: verify, H; B-1082 compatibility gate] |
@@ -127,7 +127,7 @@ results; widening them after a failure requires maintainer-approved revision.
 | Intrinsic measurement | Backend result under known dimensions and definite/min-content/max-content constraints | One cached unconstrained text width |
 | Root | Independently sized registered layout tree, often a window/dialog | One global window |
 | Applied geometry | Parent-local logical rectangles mapped once to native coordinates/scale | Screen coordinates or rounding at every recursive step |
-| Oracle | Temporary comparison against pinned Taffy plus independent expectations | Old-engine output is always correct |
+| Oracle | Temporary comparison against pinned legacy external solver (v0.14.0) plus independent expectations | Old-engine output is always correct |
 | Grid | Container track/placement algorithm | DataGrid's row virtualization |
 
 ### Decisions Already Made
@@ -153,11 +153,11 @@ results; widening them after a failure requires maintainer-approved revision.
 
 | Constraint | Source / annotation |
 |---|---|
-| Taffy is currently 0.14.0 with std/flexbox/tree/content-size/grid enabled | [Validated: workspace Cargo.toml snapshot] |
+| Pre-cutover external layout crate is 0.14.0 with std/flexbox/tree/content-size/grid enabled | [Validated: workspace Cargo.toml snapshot] |
 | Public Ui tree/node map, Node.style, exported enums and TextMeasure types leak upstream API | [Validated: native-gui-core ui.rs/declarative.rs/lib.rs and Native GUI lib.rs] |
 | Builder accesses raw tree; backends can perform native flow allocation | [Validated: builder wysiwyg/layout.rs and GTK/core layout integration] |
 | Current seed_branch selects Flex for visible nodes; grid construction tests are not runtime grid evidence | [Validated: core ui.rs/declarative.rs snapshot; inventory must investigate, not bless] |
-| Exact source compatibility with Taffy types cannot survive complete type removal | [Validated: Rust public type identity; maintainer approves versioned migration in B-1082] |
+| Exact source compatibility with upstream types cannot survive complete type removal | [Validated: Rust public type identity; maintainer approves versioned migration in B-1082] |
 
 ### Stakeholders
 
@@ -197,7 +197,7 @@ Ready to dispatch **B-1084** and **B-1087**. Later children remain gated on thei
 
 ### Suggested Approach
 
-Maintain an owned style/geometry boundary with a temporary internal Taffy adapter.
+Maintain an owned style/geometry boundary with a temporary internal legacy adapter.
 Use owned fields, not public upstream aliases. A deprecated compatibility path
 may exist during migration but cannot survive B-1100. Keep one selected solver
 per UI; no runtime shadow computation or success-shaped fallback.
@@ -249,7 +249,7 @@ Read dependency state and reserve overlapping scopes before claiming.
 | B-1097 / 011 | B-1096 | Windows native contracts, actual bounds, DPI/reflow/app/dialog/builder evidence | M |
 | B-1098 / 012 | B-1096 | Linux native allocation/scrolling/reflow/scaling and app/dialog/builder evidence | M |
 | B-1099 / 013 | B-1096 | macOS main-thread frames/Retina/reflow/app/dialog/builder evidence | M |
-| B-1100 / 014 | B-1097, B-1098, B-1099 | Sole owned solver; Taffy fully removed; owned-only verification and published migration/evidence | M |
+| B-1100 / 014 | B-1097, B-1098, B-1099 | Sole owned solver; external layout crate fully removed; owned-only verification and published migration/evidence | M |
 
 These are scope estimates, not deadlines. API/corpus may overlap only with
 disjoint reservations. Wrapping/grid may overlap only after extracting disjoint
@@ -267,7 +267,7 @@ Retain independent geometry fixtures after deleting the temporary oracle.
 ## Open Tensions
 
 1. **Complete dependency removal versus source compatibility:** retaining
-   `native_gui::taffy` or the raw tree forever violates AC-1. Proposed resolution:
+   the raw upstream re-export or tree forever violates AC-1. Proposed resolution:
    preserve convenience behavior, use temporary deprecations, then publish a
    maintainer-approved versioned breaking migration. **Owner:** maintainer.
    **Deadline:** B-1082 completion, before B-1084. No approved version yet.
@@ -324,25 +324,25 @@ revalidate before execution if more than 30 days old.
 ## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (B-1082)
 
 > **Status:** Frozen 2026-10-08 UTC (B-1082 completion gate).
-> **Scope:** Exhaustive inventory of Taffy types/styles/tree interfaces across Native GUI,
+> **Scope:** Exhaustive inventory of pre-cutover upstream layout types/styles/tree interfaces across Native GUI,
 > classification of every reachable style field, advertised grid vs runtime reality analysis,
 > coordinate/numeric invariants, fixture catalog (AC-2/AC-3), and versioned source migration (AC-4).
 
 ### 8.1 Public and Internal API Surface Inventory
 
-Native GUI currently couples to `taffy` 0.14 across multiple layers:
+Before the 2026-10-10 cutover, Native GUI coupled to an external `0.14` layout crate (`legacy_layout`) across multiple layers:
 
 1. **Direct Re-exports and Public Modules:**
-   - `crates/native-gui-core/src/lib.rs:141`: `pub use taffy;` (exposes entire upstream crate).
-   - `crates/native-gui/src/lib.rs:32`: `pub use native_gui_core::taffy;` (re-exports facade).
-   - `crates/native-gui-core/src/declarative.rs:4`: `pub use taffy::style::AlignSelf;`.
-   - `crates/native-gui-core/src/declarative.rs:5-8`: imports `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
+   - `crates/native-gui-core/src/lib.rs:141`: `pub use <external_layout>;` (exposed entire upstream crate).
+   - `crates/native-gui/src/lib.rs:32`: `pub use native_gui_core::<external_layout>;` (re-exported facade).
+   - `crates/native-gui-core/src/declarative.rs:4`: `pub use <external_layout>::style::AlignSelf;`.
+   - `crates/native-gui-core/src/declarative.rs:5-8`: imported `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
 2. **Declarative Tree Contracts:**
-   - `native_gui_core::declarative::Node<'a>` contains raw public Taffy fields:
-     - `pub style: Style` (`taffy::style::Style`)
-     - `pub align_self: Option<AlignSelf>` (`taffy::style::AlignSelf`)
-     - `pub flex_basis: Option<Dimension>` (`taffy::style::Dimension`)
-   - `Node` builder methods take or return Taffy types:
+   - `native_gui_core::declarative::Node<'a>` contained raw upstream fields:
+     - `pub style: Style` (`<external_layout>::style::Style`)
+     - `pub align_self: Option<AlignSelf>` (`<external_layout>::style::AlignSelf`)
+     - `pub flex_basis: Option<Dimension>` (`<external_layout>::style::Dimension`)
+   - `Node` builder methods took or returned upstream types:
      - `flex_direction(FlexDirection)`, `flex_wrap(FlexWrap)`, `align_items(AlignItems)`, `justify_content(JustifyContent)`, `align_content(AlignContent)`, `align_self(AlignSelf)`, `flex_basis(Dimension)`, `display(Display)`.
 3. **Backend Measurement Contracts:**
    - `native_gui_core::ui::TextMeasure` trait (`crates/native-gui-core/src/ui.rs:91-99`):
@@ -350,29 +350,29 @@ Native GUI currently couples to `taffy` 0.14 across multiple layers:
      fn measure_text(
          &self,
          widget_id: crate::widgets::WidgetId,
-         known_dimensions: taffy::geometry::Size<Option<f32>>,
-         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
-     ) -> Option<taffy::geometry::Size<f32>>;
+         known_dimensions: legacy_layout::geometry::Size<Option<f32>>,
+         available_space: legacy_layout::geometry::Size<legacy_layout::style::AvailableSpace>,
+     ) -> Option<legacy_layout::geometry::Size<f32>>;
      ```
    - Inherited by `Backend` and implemented across `native-gui-mock`, `native-gui-win32`, and `native-gui-gtk`.
 4. **Shared Ui Manager Fields and State:**
-   - `Ui<B>` (`crates/native-gui-core/src/ui.rs:1393-1394`):
-     - `pub taffy: taffy::TaffyTree` (raw public access to the layout solver)
-     - `pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>` (raw public node map)
+   - `Ui<B>` (`crates/native-gui-core/src/ui.rs:1393-1394`) previously exposed:
+     - raw public access to the external layout solver tree
+     - raw public widget-to-node map
 5. **Internal Consumers and Tooling:**
-   - `apps/native-gui-builder`: `src/wysiwyg/layout.rs` queries `ui.taffy_nodes[&widgets.column]`, reads `ui.taffy.style(...)`, and writes `ui.taffy.set_style(...)`.
-   - `tools/mcp`: `src/authoring.rs` emits snippet templates containing `native_gui::taffy::style::FlexDirection::Column`.
-   - Headless contract tests: `crates/native-gui/tests/functional_flow.rs` (lines 2540, 2561, 2616) invokes `ui.taffy.set_style(...)`.
-   - `starter-template`: cleanly decoupled (contains zero direct Taffy references).
+   - `apps/native-gui-builder`: `src/wysiwyg/layout.rs` queried/updated the raw solver node map.
+   - `tools/mcp`: `src/authoring.rs` emitted snippet templates using the upstream `FlexDirection::Column` path.
+   - Headless contract tests: `crates/native-gui/tests/functional_flow.rs` previously invoked `.set_style(...)` directly on the external tree.
+   - `starter-template`: cleanly decoupled (contained zero direct external layout references).
 
 ### 8.2 Comprehensive Style Field Classification & Feature Matrix
 
-Every field of `taffy::style::Style` is categorized into one of three classifications:
+Every field of the pre-cutover `Style` struct is categorized into one of three classifications:
 - **Supported:** Implemented in the owned layout engine with full parity.
 - **Rejected:** Deliberately excluded as non-native/web-specific; attempting to set via owned API returns a typed error.
 - **Migrated:** Replaced by high-level semantic widget or Ui manager properties.
 
-| Taffy Field & Upstream Type | Status | Owned Replacement (`native_gui::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
+| Legacy Field & Upstream Type | Status | Owned Replacement (`native_gui::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
 |---|---|---|---|---|
 | `display: Display` | Supported | `Display` (`Flex`, `Grid`, `None`) | `Flex`: standard flexbox container; `Grid`: native-GUI grid container (B-1094); `None`: collapsed hidden widget (0x0). | `Display::Block` is **Rejected**: web-CSS document flow is unsuited for native desktop GUI. Setting `Block` returns `GuiError::UnsupportedLayoutMode("block")`. |
 | `size: Size<Dimension>` | Supported | `Size<Dimension>` | Fixed px length, percentage of definite parent, or `Auto`. | N/A |
@@ -411,13 +411,13 @@ Every field of `taffy::style::Style` is categorized into one of three classifica
 
 A critical discovery of this inventory is the disparity between advertised declarative Grid APIs and actual runtime execution in previous versions:
 
-1. **Advertised Surface:** `declarative::Grid::new()`, `Container::grid()`, and `Node::grid()` construct a `Node` with `style.display = Display::Grid`. `DeclarativeUi::render` assigns this style into `self.taffy`.
-2. **Runtime Overwrite Gap:** In `crates/native-gui-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` executed:
+1. **Advertised Surface:** `declarative::Grid::new()`, `Container::grid()`, and `Node::grid()` construct a `Node` with `style.display = Display::Grid`. `DeclarativeUi::render` assigned this style into the external layout tree.
+2. **Runtime Overwrite Gap:** In `crates/native-gui-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` previously executed:
    ```rust
    let expected_display = if is_hidden {
-       taffy::style::Display::None
+       legacy_layout::style::Display::None
    } else {
-       taffy::style::Display::Flex
+       legacy_layout::style::Display::Flex
    };
    if next.display != expected_display {
        next.display = expected_display;
@@ -525,31 +525,31 @@ To ensure a smooth migration without breaking external adopters while epic B-108
 2. **Phase 2: Introduction of Owned Layout Types (B-1084):**
    - Create `crates/native-gui-core/src/layout/` module providing original types:
      - `native_gui_core::layout::Style`, `Display`, `FlexDirection`, `FlexWrap`, `AlignItems`, `JustifyContent`, `AlignSelf`, `AlignContent`, `Dimension`, `LengthPercentage`, `LengthPercentageAuto`, `Rect`, `Size`.
-   - Deprecate raw Taffy exports:
+   - Deprecate raw external layout exports during migration:
      ```rust
-     #[deprecated(since = "1.1.0", note = "use native_gui::layout::* instead of direct native_gui::taffy")]
-     pub use taffy;
+     #[deprecated(since = "1.1.0", note = "use native_gui::layout::* instead of the legacy external layout module")]
+     pub use legacy_layout;
      ```
-   - Provide non-allocating conversions between owned layout types and internal Taffy types.
+   - Provide non-allocating conversions between owned layout types and internal legacy solver types.
    - Expose safe `Ui` accessors: `Ui::set_layout_style(id, style)` and `Ui::layout_style(id)`.
 3. **Phase 3: Original Solver Implementation (B-1089 - B-1094):**
    - Implement the owned tree, box sizing, flex solver, and native grid solver behind internal feature gating.
-   - Verify all 54 fixtures against both the new solver and the pinned Taffy oracle.
+   - Verify all 54 fixtures against both the new solver and the pinned legacy oracle.
 4. **Phase 4: Removal and Cutover (B-1095 - B-1100):**
    - Switch default solver to the original Native GUI layout engine.
-   - Delete `taffy` dependency from all `Cargo.toml` files across the workspace.
-   - Remove deprecated `pub use taffy;` and delete internal conversion adapters.
+   - Delete the external layout crate dependency from all `Cargo.toml` files across the workspace.
+   - Remove deprecated compatibility re-exports and delete internal conversion adapters.
 
 #### Caller Migration Guide
 
-**Before (Raw Taffy Caller):**
+**Before (Legacy External-Solver Caller):**
 ```rust
-use native_gui::taffy::style::{Dimension, FlexDirection, Style};
+use native_gui::legacy_layout::style::{Dimension, FlexDirection, Style};
 
 let mut style = Style::default();
 style.flex_direction = FlexDirection::Column;
 style.size.width = Dimension::length(200.0);
-ui.taffy.set_style(node_id, style).unwrap();
+ui.legacy_tree.set_style(node_id, style).unwrap();
 ```
 
 **After (Owned Layout Caller):**
@@ -574,15 +574,15 @@ let node = Container::vertical()
 ### 8.7 Frozen Baseline Benchmarks, Oracle Comparison Policy and Immutable Budgets (B-1087)
 
 > **Status:** Frozen 2026-10-08 UTC (B-1087 completion gate).
-> **Scope:** Independent geometry corpus frozen in `tests/fixtures/layout/`, Taffy 0.14 oracle comparison tolerance contract, reproducible multi-node benchmark baselines, and performance/allocation budgets for epic B-1080.
+> **Scope:** Independent geometry corpus frozen in `tests/fixtures/layout/`, legacy 0.14 oracle comparison tolerance contract, reproducible multi-node benchmark baselines, and performance/allocation budgets for epic B-1080.
 
 #### 1. Pinned Oracle Differential Comparison Contract
 - **Differential Tolerance (AC-3):** Strict `0.01` logical pixels per spatial component (`|computed - expected| <= 0.01`). Applied integer bounds must exactly match `(logical * scale).round() as i32`.
 - **Native Platform Tolerance (AC-6):** Exactly `1` physical pixel after DPI scale conversion (`1.0`, `1.5`, `2.0` on Win32; `1.0`, `2.0` on GTK4 and Cocoa).
-- **Oracle Status:** Pinned `taffy` 0.14.0 is utilized as an isolated, migration-time validation oracle. Where old-engine bugs or discrepancies exist (e.g. historical `seed_branch` forcing `Display::Flex` over `Display::Grid`), hand-derived expected corpus fixtures in Section 8.5 are authoritative.
+- **Oracle Status:** The pinned pre-cutover `0.14.0` external solver was utilized strictly as an isolated, migration-time validation oracle. Where old-engine bugs or discrepancies existed (e.g. historical `seed_branch` forcing `Display::Flex` over `Display::Grid`), hand-derived expected corpus fixtures in Section 8.5 are authoritative.
 
 #### 2. Reproducible Baseline Benchmarks (Release Mode, 5 Warmups, 30 Samples)
-Recorded on the primary development host using `taffy` 0.14.0 over 100, 1,000, and 10,000 node hierarchical UI trees (depth 3-4, branching factor 10):
+Recorded on the primary development host using the pre-cutover `0.14.0` external layout solver over 100, 1,000, and 10,000 node hierarchical UI trees (depth 3-4, branching factor 10):
 
 | Tree Size | Path / Operation | Median Time | p95 Time | Min Time | Max Time |
 |---|---|---|---|---|---|

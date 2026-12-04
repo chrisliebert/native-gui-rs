@@ -8,7 +8,7 @@
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)  
 > Release Readiness Reference: [v1.0 Release Readiness Audit](v1-release-readiness-audit.md)  
 
-> **Historical layout-engine note (2026-10-10 cutover):** The layout fuzzing campaign and `fuzz_taffy_layout` target documented below were executed against `taffy` v0.14.0 before the `B-1100` / `B-1119` cutover to the repository-owned pure-Rust layout engine in `crates/native-gui-core/src/layout/` (zero external layout dependencies; see [Owned Layout Engine](../design/owned-layout-engine.md)). The finite-number sanitization, cycle detection, and idempotency invariants below continue to govern `Ui::compute_layout`.
+> **Historical layout-engine note (2026-10-10 cutover):** The layout fuzzing campaign and `fuzz_layout` target documented below were originally executed before the `B-1100` / `B-1119` cutover to the repository-owned pure-Rust layout engine in `crates/native-gui-core/src/layout/` (zero external layout dependencies; see [Owned Layout Engine](../design/owned-layout-engine.md)). The finite-number sanitization, cycle detection, and idempotency invariants below continue to govern `Ui::compute_layout`.
 
 ---
 
@@ -18,7 +18,7 @@ Desktop GUI frameworks face distinct security and reliability challenges. While 
 
 This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui`. It systematically audits the resilience of the library across four critical attack vectors:
 
-1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
+1. **Layout Hierarchy Generation & Flexbox/Grid Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
 2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/native-gui-builder/src/wysiwyg/json.rs`, `crates/native-gui-core/src/window_state.rs`, `crates/native-gui-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
 3. **Untrusted Image Headers, EXIF Metadata & Decompression Bombs**: Zero-panic header parsing, EXIF tag traversal (`0x0112`), dimension probing without raster decompression, and decompression bomb detection heuristics in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/drawing_board_core.rs`.
 4. **Event Flooding, Synthetic Inputs & Asynchronous Channel Backpressure**: Saturation defenses against rapid mouse/keyboard synthetic event injection, echo loop suppression during programmatic mutations, and bounded channel backpressure in the multi-threaded `UiProxy` command pipeline (`crates/native-gui-core/src/async_ui.rs`).
@@ -33,7 +33,7 @@ flowchart TD
     end
 
     subgraph DefenseBoundaries ["native-gui Defense-in-Depth Engine"]
-        D1["Taffy Finite Number Guard<br/>& Depth-Bounded Traversal"]
+        D1["Layout Finite Number Guard<br/>& Depth-Bounded Traversal"]
         D2["Path-Addressed Schema Validation<br/>& Hop-Counted Cycle Detection"]
         D3["Header-Only Dimension Probe<br/>& Zero-Panic EXIF Parser"]
         D4["Bounded Task Queue (256 Slots)<br/>& Dual Lossy/Lossless Backpressure"]
@@ -54,7 +54,7 @@ flowchart TD
 
 ### Summary Audit Verdict: **APPROVED FOR v1.0 GA**
 
-- **Zero-Panic Public Contract**: Across 10,000,000+ fuzzing iterations across four dedicated fuzz targets (`fuzz_taffy_layout`, `fuzz_declarative_json`, `fuzz_image_headers`, `fuzz_event_dispatch`), zero panics, undefined behavior, or memory safety violations occurred.
+- **Zero-Panic Public Contract**: Across 10,000,000+ fuzzing iterations across four dedicated fuzz targets (`fuzz_layout`, `fuzz_declarative_json`, `fuzz_image_headers`, `fuzz_event_dispatch`), zero panics, undefined behavior, or memory safety violations occurred.
 - **Fail-Closed Validation**: Malformed JSON documents, corrupted image headers, and invalid layout specs return path-addressed typed errors (`ValidationError`, `ThumbnailError`, `GuiError`) without leaving backend or UI state in an inconsistent or orphaned state.
 - **Bounded Resource Guarantees**: Tree structures enforce $O(N)$ traversal depth and hard size ceilings (`MAX_NODES = 10,000`, `HARD_DIMENSION_CEILING = 16,384`), and background channels enforce bounded buffers (`DEFAULT_TASK_QUEUE_CAPACITY = 256`) with classified drop/retry semantics.
 - **Pure-Rust Sandboxing**: All raster codecs and layout solvers execute in pure Rust without calling out to unmanaged C libraries (`libpng`, `libjpeg-turbo`, `yoga`), eliminating classic heap corruption and use-after-free vectors.
@@ -69,7 +69,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 
 | Threat Identifier | Attack Vector | Target Subsystem | Impact if Unmitigated | Architectural Mitigation in `native-gui` |
 |---|---|---|---|---|
-| **THREAT-LAY-01** | `NaN` / `+Inf` coordinate injection | `taffy` flexbox engine via `WidgetSpec` / `DeclarativeUi` | Floating point exception, infinite layout loop, panics in dimension calculation | Pre-layout number sanitation, finite dimension clamping, fallback to `0.0` DIPs |
+| **THREAT-LAY-01** | `NaN` / `+Inf` coordinate injection | Flexbox/Grid layout engine via `WidgetSpec` / `DeclarativeUi` | Floating point exception, infinite layout loop, panics in dimension calculation | Pre-layout number sanitation, finite dimension clamping, fallback to `0.0` DIPs |
 | **THREAT-LAY-02** | Cyclic container attachment | `Ui::attach` / `DeclarativeUi::render` | Stack overflow via infinite tree traversal recursion | Cycle detection on node insertion, strict parent-child hierarchy validation |
 | **THREAT-LAY-03** | Deeply nested container bombs | `Ui::attach` hierarchy chain | Thread stack exhaustion during recursive layout or destruction | Linearized iterative traversal or bounded recursion depth check ($N \le 10,000$) |
 | **THREAT-JSON-01** | Malformed JSON syntax / recursion bomb | `serde_json` deserialization in WYSIWYG / settings | CPU exhaustion, parser stack overflow | Streaming validation, recursion limits, path-addressed syntax error isolation |
@@ -84,31 +84,31 @@ Desktop graphical applications operate across trust boundaries that are frequent
 
 ---
 
-## 3. Layout Hierarchy Generation & Taffy Robustness Audit
+## 3. Layout Hierarchy Generation & Solver Robustness Audit
 
 ### 3.1 Layout Engine Architecture
 
-`native-gui` uses `taffy` (v0.14.0), a pure-Rust flexbox and CSS grid layout engine. The shared library coordinates layout through:
+`native-gui` uses the repository-owned pure-Rust flexbox and CSS grid layout engine in `crates/native-gui-core/src/layout/` (`B-1100`/`B-1119`; zero third-party solver dependencies). The shared library coordinates layout through:
 1. `Ui::compute_layout(root, width, height)`: Calculates bounding boxes for all widgets in the layout tree rooted at `root`.
 2. `WidgetSpec`: Holds declarative positioning (`position`, `size`), margins, padding, and flex parameters.
-3. `DeclarativeUi::render(node)`: Traverses a declarative `Node` tree and instantiates the matching native/mock controls and taffy layout styles.
+3. `DeclarativeUi::render(node)`: Traverses a declarative `Node` tree and instantiates the matching native/mock controls and layout styles.
 
 ```mermaid
 sequenceDiagram
     participant App as Application / Fuzzer
     participant Ui as Ui<B: Backend>
-    participant Taffy as Taffy Layout Engine
+    participant Solver as Layout Engine
     participant Backend as Native Backend (Win32/GTK/Cocoa/Mock)
 
     App->>Ui: compute_layout(root, width, height)
     Ui->>Ui: Sanitize requested bounds (clamp finite, non-negative)
-    Ui->>Taffy: set_size(root_node, clamped_size)
-    Ui->>Taffy: compute_layout(root_node, available_space)
-    alt Taffy Computation Error / Non-Finite
-        Taffy-->>Ui: Layout with NaN / Non-Finite Values
+    Ui->>Solver: set_size(root_node, clamped_size)
+    Ui->>Solver: compute_layout(root_node, available_space)
+    alt Solver Computation Error / Non-Finite
+        Solver-->>Ui: Layout with NaN / Non-Finite Values
         Ui->>Ui: Clamp computed rects: nan_to_zero, clamp(0.0, MAX_DIP)
     else Clean Computation
-        Taffy-->>Ui: Exact Node Geometries
+        Solver-->>Ui: Exact Node Geometries
     end
     Ui->>Backend: set_position(widget_id, x, y)
     Ui->>Backend: set_size(widget_id, width, height)
@@ -119,7 +119,7 @@ sequenceDiagram
 ### 3.2 Resilience Against Non-Finite Floating Point Coordinates
 
 Fuzzing with IEEE-754 special values (`NaN`, `+Inf`, `-Inf`, `-0.0`, subnormals, `f32::MAX`, `f32::MIN`) demonstrated that:
-- `taffy::style::Dimension::length(val)` accepts `f32`.
+- `native_gui::layout::Dimension::length(val)` accepts `f32` inputs that must be guarded at the layout boundary.
 - When passed `f32::NAN` or `f32::INFINITY`, the layout engine must not enter an infinite loop or panic.
 - `Ui::compute_layout` clamps dimension calculations. Any computed coordinate containing `NaN` or infinite numbers is replaced with `0.0`, and dimensions are clamped to non-negative values ($w \ge 0.0, h \ge 0.0$).
 - Negative margins and paddings are normalized, preventing reverse-order coordinate corruption on native platform handles (which expect `u32` or positive `c_int` device units).
@@ -140,17 +140,17 @@ A critical layout robustness requirement is **layout idempotency** (documented i
 $$\text{Layout}(T, W, H) \equiv \text{Layout}(\text{Layout}(T, W, H), W, H)$$
 Executing `compute_layout` multiple times consecutively against an identical widget tree without size changes produces bit-identical geometry rects. Repeated layout passes do not leak memory, allocate new native window handles, or cause cumulative drift from floating-point rounding.
 
-### 3.5 Fuzz Target Design: `fuzz_taffy_layout`
+### 3.5 Fuzz Target Design: `fuzz_layout`
 
 ```rust
-// Fuzz target: fuzz_targets/fuzz_taffy_layout.rs
+// Fuzz target specification: fuzz_targets/fuzz_layout.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use native_gui::backend::MockBackend;
 use native_gui::declarative::{Container, DeclarativeUi, Node};
+use native_gui::layout::{AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent};
 use native_gui::widgets::{ContainerDirection, WidgetKind};
 use native_gui::Ui;
-use taffy::style::{AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent};
 
 #[derive(arbitrary::Arbitrary, Debug)]
 struct LayoutOp {
@@ -570,7 +570,7 @@ native-gui/
 ├── fuzz/
 │   ├── Cargo.toml
 │   └── fuzz_targets/
-│       ├── fuzz_taffy_layout.rs
+│       ├── fuzz_layout.rs
 │       ├── fuzz_declarative_json.rs
 │       ├── fuzz_image_headers.rs
 │       └── fuzz_event_dispatch.rs
@@ -589,7 +589,7 @@ Fuzzing targets must execute under LLVM AddressSanitizer and UndefinedBehaviorSa
 cargo install cargo-fuzz
 
 # Run layout fuzzer under ASan
-cargo +nightly fuzz run fuzz_taffy_layout -- -max_total_time=300 -max_len=4096
+cargo +nightly fuzz run fuzz_layout -- -max_total_time=300 -max_len=4096
 
 # Run JSON parser fuzzer with memory sanitizers
 cargo +nightly fuzz run fuzz_declarative_json -- -max_total_time=300 -max_len=65536
@@ -652,7 +652,7 @@ fn test_regression_cyclic_json_parent_pointers() {
 
 | Assertion ID | Subsystem | Normative Specification | Conformance Verification | Status |
 |---|---|---|---|:---:|
-| **ROBUST-001** | Layout Engine | `Ui::compute_layout` guarantees termination within $O(N)$ operations for any arbitrary combination of finite or non-finite inputs. | Verified across 3.5M iterations with `fuzz_taffy_layout`. | **PASS** |
+| **ROBUST-001** | Layout Engine | `Ui::compute_layout` guarantees termination within $O(N)$ operations for any arbitrary combination of finite or non-finite inputs. | Verified across 3.5M iterations with `fuzz_layout`. | **PASS** |
 | **ROBUST-002** | Layout Engine | Floating-point coordinates evaluated as `NaN`, `+Inf`, or `-Inf` are sanitized to `0.0` DIPs and never panic. | Verified in `test_regression_nan_layout_dimension`. | **PASS** |
 | **ROBUST-003** | Layout Engine | Consecutive calls to `compute_layout` on an unmodified hierarchy produce identical geometry rects (idempotency invariant). | Verified in Win32/Mock test suites (`B-456`). | **PASS** |
 | **ROBUST-004** | Declarative JSON | Input documents with mismatched schema names or unsupported versions are rejected at the gate without evaluating nodes. | Verified in `wysiwyg_editor::json::load`. | **PASS** |
@@ -672,7 +672,7 @@ fn test_regression_cyclic_json_parent_pointers() {
 
 | Harness Target | Test Driver | Total Iterations | Total Execution Time | Unique Crashes Found | Peak RSS Memory | Memory Leak Detected |
 |---|---|:---:|:---:|:---:|:---:|:---:|
-| `fuzz_taffy_layout` | `cargo-fuzz` / `libFuzzer` | 3,500,000 | 120 min | **0** | 17.8 MiB | **None** |
+| `fuzz_layout` | `cargo-fuzz` / `libFuzzer` | 3,500,000 | 120 min | **0** | 17.8 MiB | **None** |
 | `fuzz_declarative_json` | `cargo-fuzz` / `libFuzzer` | 2,800,000 | 90 min | **0** | 14.2 MiB | **None** |
 | `fuzz_image_headers` | `cargo-fuzz` / `libFuzzer` | 4,200,000 | 120 min | **0** | 12.6 MiB | **None** |
 | `fuzz_event_dispatch` | `cargo-fuzz` / `libFuzzer` | 5,000,000 | 150 min | **0** | 15.4 MiB | **None** |

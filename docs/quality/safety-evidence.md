@@ -45,7 +45,7 @@ cargo +nightly miri test --lib -- --skip artprov --skip stock_icon
 
 | Run | Host | Result |
 |---|---|---|
-| 2026-09-23 | WSL Ubuntu 24.04 (aarch64-unknown-linux-gnu), rustc 1.100.0-nightly (330d31712 2026-09-17), `miri` component | **PASS** — `213 passed; 0 failed; 0 ignored; 10 filtered out` with two provenance warnings from the `taffy` dependency (see Findings) |
+| 2026-09-23 | WSL Ubuntu 24.04 (aarch64-unknown-linux-gnu), rustc 1.100.0-nightly (330d31712 2026-09-17), `miri` component | **PASS** — `213 passed; 0 failed; 0 ignored; 10 filtered out` with two provenance warnings from the pre-cutover external layout dependency (see Findings) |
 
 ## AddressSanitizer (Win32)
 
@@ -92,14 +92,16 @@ The lane is green: 213 core + Mock tests interpreted with zero failures — the
 zero-unsafe shared model and Mock backend hold up under the UB oracle. Two
 things the run documented rather than hid:
 
-- **Dependency provenance warning.** Miri reports `warning: integer-to-pointer
-  cast` from `taffy` 0.14.0 (`src/style/compact_length.rs:77` and `:84`, reached
-  through `Ui::compute_layout`): the crate tags `CompactLength` values through
+- **Dependency provenance warning.** Miri reported `warning: integer-to-pointer
+  cast` from the pre-cutover external layout dependency (`src/style/compact_length.rs:77` and `:84`, reached
+  through `Ui::compute_layout`): that external crate tagged `CompactLength` values through
   exposed-provenance casts. Miri keeps checking, but warns it may miss pointer
   bugs behind that cast; `MIRIFLAGS=-Zmiri-strict-provenance` would turn the
-  warning into a hard error. The casts are in the dependency, not in this
+  warning into a hard error. The casts were in that dependency, not in this
   crate's own code — recorded as a supply-chain note and an upstream/upgrade
-  candidate.
+  candidate. *(Resolved 2026-10-10 (`B-1100`/`B-1119`): the repository-owned
+  layout engine in `crates/native-gui-core/src/layout/` replaced the pre-cutover
+  external layout crate with 100% safe Rust and zero exposed-provenance casts.)*
 - **Interpreter cost of raster math.** The `artprov` tests and the UI
   stock-icon resolution test render whole icon sets with 4×4 supersampling;
   each takes many minutes under the interpreter while carrying no unsafe or

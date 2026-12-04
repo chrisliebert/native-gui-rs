@@ -181,7 +181,7 @@ OS Loader    Rust CRT           GPU Adapter Discovery  Shader Pipeline Comp  Fon
      - Allocating texture memory and rasterizing glyph atlases for system fonts.
 
 4. **Phase 4: Layout & Initial Presentation (80 – 443 ms)**:
-   - `native-gui` executes Taffy layout calculation on the widget tree in **1.2 microseconds** (for 2 nodes) to **7.3 microseconds** (for 100 nodes), sets native window bounds, and invokes `ShowWindow(SW_SHOW)`.
+   - `native-gui` executes layout calculation on the widget tree in **1.2 microseconds** (for 2 nodes) to **7.3 microseconds** (for 100 nodes), sets native window bounds, and invokes `ShowWindow(SW_SHOW)`.
    - The visible window message is immediately pumped through the Win32 message queue (`WM_CREATE`, `WM_SHOWWINDOW`, `WM_PAINT`).
 
 ### 3.3 The Webview "Window Ready" Illusion
@@ -225,14 +225,14 @@ Cognitive human-computer interaction research (Nielsen Norman Group, Card et al.
                   0.0     0.5     1.0     1.5     2.0     2.5 MiB
 ```
 
-### 4.2 Portable Binary Section Composition (Win32 PE64 Analysis)
+### 4.2 Portable Binary Section Composition (2026-09-25 Win32 PE64 Snapshot)
 
-Inspection of the compiled Windows PE64 executable (`gui_widget_window.exe`, 703,488 bytes unstripped) reveals the internal byte allocation:
+Inspection of the 2026-09-25 Windows PE64 executable (`gui_widget_window.exe`, 703,488 bytes unstripped; pre-cutover external layout build) reveals the internal byte allocation:
 
 ```
 +--------------------------------------------------------------------------+
 | .text (Executable Machine Code)                           412 KB (58.6%) |
-|   - Taffy Flexbox/Grid Constraint Engine: ~165 KB                        |
+|   - Flexbox/Grid Constraint Engine (2026-09 external build): ~165 KB     |
 |   - Rust Standard Library (alloc, core, fmt, panics): ~140 KB            |
 |   - Backend Win32 Control Bridges & Subclassing: ~62 KB                  |
 |   - Native GUI Shared Model (Ui, WidgetSpec, Events): ~45 KB                    |
@@ -256,13 +256,13 @@ Traditional desktop GUI applications often swell to tens or hundreds of megabyte
 1. **Zero Bundled Rendering Engine**:
    - Webview frameworks bundle a complete browser (Blink/Chromium: ~30 million lines of C++).
    - Custom GPU frameworks bundle software rasterizers (Skia, tiny-skia, freetype) and graphics abstraction layers (wgpu, spirv-reflect, naga).
-   - `native-gui` bundles **zero rendering code**. The operating system already contains hardware-accelerated text layout (DirectWrite, Pango, CoreText) and control rendering engines (ComCtl32, GTK, AppKit). The application binary contains only safe orchestrating FFI calls.
+   - `native-gui` bundles **zero rendering code**. The operating system already provides native text and control rendering engines (GDI / ComCtl32 on Windows, Pango / GTK4 on Linux, CoreText / AppKit on macOS). The application binary contains only orchestrating FFI calls.
 
-2. **Algorithmic Layout Engine (`Taffy`)**:
-   Instead of pulling in massive C++ layout dependencies (such as Chromium's layout engine or WebKit's WebCore), `native-gui` uses `taffy` (v0.14.0)—a pure, zero-dependency Rust implementation of CSS Flexbox and CSS Grid. Taffy contributes approximately **165 KiB** of compiled machine code while delivering microsecond-level layout passes.
+2. **Algorithmic Layout Engine (Owned `layout/` in v1.0; Legacy External Solver in 2026-09 Snapshot)**:
+   Instead of pulling in massive C++ layout engines (such as Chromium's Blink or WebKit's WebCore), even the 2026-09 snapshot used a pure-Rust Flexbox/Grid crate (~165 KiB of machine code). On 2026-10-10 (`B-1100`/`B-1119`), `native-gui` cut over to a zero-dependency repository-owned Flexbox and Grid engine directly inside `crates/native-gui-core/src/layout/`.
 
 3. **Lean Dependency Graph**:
-   The core engine dependency graph is rigorously guarded. It depends only on `serde` / `serde_json` for serialization and the platform-specific OS API bindings (`windows-rs`, `gtk4-rs`, `cocoa`/`objc`). Transitive bloat is rejected at code review.
+   `native-gui-core` has zero default runtime dependencies (`serde` / `serde_json` and `raw-window-handle` are opt-in), and platform backends link only OS API bindings (`windows` / `windows-core` on Win32, `gtk4` / `gdk4-*` on GTK4, `objc2` / `objc2-foundation` / `objc2-app-kit` on Cocoa). Transitive bloat is rejected at code review.
 
 ### 4.4 Recommended Compiler Profile for Production Distribution
 

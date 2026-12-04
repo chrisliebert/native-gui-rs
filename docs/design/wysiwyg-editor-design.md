@@ -1,14 +1,14 @@
 # WYSIWYG Editor Detailed Design
 
-Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in the internal `widget-expansion-roadmap` doc with Mock + GTK + Win32 parity before example code consumes them.
+Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first (design/reference docs updated alongside Mock + GTK + Win32 parity) before example code consumes them.
 
-> **Long-range planning:** this file remains the v1 design baseline. The 2026-2031 improvement strategy (feature ingestion, UI/UX quality program, code export, templates, capacity) lives in WYSIWYG Builder Five-Year Plan.
+> **Historical note:** this file remains the v1 design baseline; long-range post-v1 feature ideas live in the maintainer planning docs.
 
 ## Design revisions
 
 - r1 (draft): two-renderer approach — a full native live preview plus a software canvas for editing. Rejected: two coordinate/state systems to keep in sync, and no testable surface for the editing view.
 - r2: single retained scene rendered to a library-provided `Canvas` widget; hit-testing moved into the editor core. Raised new issues: no pointer/keyboard events exist in the library, and `WidgetSpec` is not serde-serializable.
-- r3 (this document): absolute-position editing with an optional taffy flow mode measured through the library's own `compute_layout`; explicit library additions (Canvas, pointer/keyboard events, `remove_widget`/`reparent`, serde derives on metadata enums); undo/redo command model with gesture coalescing; re-sequenced M16 sub-milestones and revised Phase 3 estimate.
+- r3 (this document): absolute-position editing with an optional flex/grid flow mode measured through the library's own `compute_layout`; explicit library additions (Canvas, pointer/keyboard events, `remove_widget`/`reparent`, serde derives on metadata enums); undo/redo command model with gesture coalescing; re-sequenced M16 sub-milestones and revised Phase 3 estimate.
 - r4: deepened every area — drag-threshold rules, per-widget inspector field mapping, node model invariants, command coalescing and history, complete JSON schema with validation errors and migrations, editor event wiring with scene throttling, accessibility contract, performance bounds, a scripted mock scenario, and expanded risks and open questions.
 - r5 (this document): two polish passes — reordered the Canvas API sketch and merged duplicate Mock bullets, added the JSON `props` camelCase convention and the flow-layout schema row, and re-checked all cross-references after renumbering.
 - r6: autosave journal and crash recovery (§4.11) — versioned journal envelope under `app_data_dir`, atomic tmp+rename writes with a last-good backup, at-rest flushing so committed edits are never lost to a kill, the launch recovery prompt, and the dirty guard on New/Open/Exit.
@@ -36,7 +36,7 @@ Non-goals for v1:
 1. Platform work lives in the library. Drawing surfaces and pointer/keyboard input are library capabilities with Mock + GTK + Win32 parity, never example-local workarounds.
 2. The editor example may only use the shared `Ui`/`Backend` API and the backend-agnostic core in `apps/native-gui-examples/examples/common/`.
 3. The design model is the single source of truth; the scene, the preview, and the JSON file are projections of it.
-4. Doc-first: each library addition is specified in the internal `widget-expansion-roadmap` doc before implementation, with paired `gui_`/`mock_` examples.
+4. Doc-first: each library addition is documented in `docs/reference/` / `docs/design/` before implementation, with paired `gui_`/`mock_` examples.
 5. Headless-first: every editing operation is a pure function of `(DesignDocument, Command) -> DesignDocument` and must be unit-testable without a display.
 
 ## 3. User experience
@@ -153,7 +153,7 @@ pub struct DesignNode {
 
 pub enum LayoutProps {
     Absolute { x: i32, y: i32, width: i32, height: i32 },
-    Flow {                             // taffy-style flow inside a container
+    Flow {                             // flex/grid flow inside a container
         flex_direction: Option<ContainerDirection>,
         flex_grow: f32,
         gap: (f32, f32),
@@ -192,7 +192,7 @@ Model invariants, checked on load and before every command applies: exactly one 
 
 ### 4.3 Measuring flow layouts with the library
 
-Absolute mode is authoritative for canvas rectangles. For flow mode, the editor builds a scratch `Ui<MockBackend>`, applies the node subtree, calls `set_layout_root` and `compute_layout`, and reads the computed rectangles back from the widget specs — the library's taffy engine does the measurement, so the editor canvas and the live preview can never disagree. An Arrange action converts a selected container's absolutely positioned children into flow styles.
+Absolute mode is authoritative for canvas rectangles. For flow mode, the editor builds a scratch `Ui<MockBackend>`, applies the node subtree, calls `set_layout_root` and `compute_layout`, and reads the computed rectangles back from the widget specs — the library's layout engine does the measurement, so the editor canvas and the live preview can never disagree. An Arrange action converts a selected container's absolutely positioned children into flow styles.
 
 ### 4.4 Scene rendering (`scene.rs`)
 

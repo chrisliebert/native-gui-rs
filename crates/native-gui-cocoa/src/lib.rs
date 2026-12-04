@@ -20866,7 +20866,7 @@ mod tests {
             Some((0, 19 * 36, 918, 34))
         );
 
-        // Simulate Taffy squeezing row1/row19 into 430pt; backend must preserve flow offsets.
+        // Simulate layout squeezing row1/row19 into 430pt; backend must preserve flow offsets.
         backend.set_layout_position(row_ids[1], 0, 16).unwrap();
         backend.set_layout_position(row_ids[19], 0, 396).unwrap();
         assert_eq!(backend.native_frame(row_ids[0]), Some((0, 0, 918, 34)));

@@ -722,7 +722,7 @@ does not imply every backend supports every option.
 - Fit: `Contain`/`Cover`/`Fill` map natively (GTK `ContentFit`, Win32 owner-draw geometry, Cocoa `NSImageScaling`); `None` returns a typed `UnsupportedCapability("image_fit_none")` on GTK and `Cover` returns `image_fit_cover` on Cocoa until their documented lane upgrades land (PG-102).
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
 - Example: [gui_widget_image.rs](../../apps/native-gui-examples/examples/gui_widget_image.rs)
-- Design: widget expansion roadmap section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
+- Design: `ImageFit` and folder-pick mode (`PG-102` / `PG-103`).
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -773,9 +773,15 @@ does not imply every backend supports every option.
   [shared setters](../../crates/native-gui-core/src/ui.rs), [event definitions](../../crates/native-gui-core/src/events.rs).
 - Example: [Calendar widget example](../../apps/native-gui-examples/examples/gui_widget_calendar.rs)
   exercises single-date selection and reports explicitly unsupported optional
-  settings. No dedicated Calendar screenshot is captured in this lane. The
+  settings. The
   [Calendar Planner](../../apps/native-gui-examples/examples/gui_calendar_planner.rs) uses `DatePicker`
   and collections; it is not evidence for `WidgetKind::Calendar`.
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_calendar.png" alt="Win32 calendar widget example" width="180">](../screenshots/windows/widgets/gui_widget_calendar.png) | [<img src="../screenshots/linux/widgets/gui_widget_calendar.png" alt="GTK4 calendar widget example" width="180">](../screenshots/linux/widgets/gui_widget_calendar.png) | [<img src="../screenshots/macos/widgets/gui_widget_calendar.png" alt="Cocoa calendar widget example" width="180">](../screenshots/macos/widgets/gui_widget_calendar.png) | [<img src="../screenshots/web/widgets/gui_widget_calendar.png" alt="Web gui_widget_calendar example" width="180">](../screenshots/web/widgets/gui_widget_calendar.png) | [<img src="../screenshots/tui/widgets/gui_widget_calendar.png" alt="TUI gui_widget_calendar example" width="180">](../screenshots/tui/widgets/gui_widget_calendar.png) |
+
+*Preview: Month calendar grid and date selection (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_calendar`).*
 
 ### LinkLabel
 
@@ -803,7 +809,7 @@ does not imply every backend supports every option.
   (`data_list_items`); the shared column model (WINWIDGET-012, B-528) adds column headers plus
   aligned row cells through `list_columns`/`list_rows`, and an empty column list returns the
   widget to the single-column contract. The 2026-09-24 contract decision
-  (the internal `widget-expansion-roadmap` doc section 10, B-499) records how the native mappings follow,
+  (`WINWIDGET-012` / `B-499`) records how the native mappings follow,
   lane by lane.
 - Key options:
   - `data_list_items` (one string per row; the single-column contract)
@@ -1057,8 +1063,9 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
   native backends currently advertise no automatic fallback renderer and
   refuse those policies with `UnsupportedCapability("gpu_degradation_fallback")`.
   A Mock 2D fallback accepts `Ui::set_canvas_scene(...)`; it does not imply a
-  native fallback is shipped. See the decision record
-  for the capability boundary and remaining native work.
+  native fallback is shipped. See the
+  [Testing Matrix](../quality/testing-matrix.md) for the capability boundary
+  and platform support matrix.
 - Events: none canvas-specific.
 - Example: [gui_widget_vulkan_canvas.rs](../../apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs)
 

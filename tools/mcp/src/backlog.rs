@@ -44,7 +44,7 @@ const PRIORITIES: [&str; 4] = ["P0", "P1", "P2", "P3"];
 /// Directory holding the planning docs (`backlog.md`, `backlog-archive.md`).
 ///
 /// A `docs/backlog.md` inside `repo_root` always wins, and a root that is not
-/// a native-gui-rs checkout (no `tools/mcp`, such as a scratch fixture) never
+/// a Native GUI workspace checkout (no `tools/mcp`, such as a scratch fixture) never
 /// uses the environment override, so tests cannot touch the real backlog. For
 /// a checkout, `NATIVE_GUI_PLANNING_DIR` applies, then the sibling
 /// `the-native-contract` checkout that holds the planning docs.

@@ -3,7 +3,7 @@
   "epic": "B-1080",
   "item": "B-1087",
   "title": "Native GUI Independent Geometry Layout Corpus",
-  "oracle": "taffy-0.14.0",
+  "oracle": "pre-cutover-layout-0.14.0",
   "tolerance_logical_px": 0.01,
   "physical_pixel_rounding_rule": "round_to_nearest_integer",
   "physical_pixel_tolerance": 1,

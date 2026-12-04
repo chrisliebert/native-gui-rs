@@ -680,7 +680,8 @@ mod polish_tests {
         while std::time::Instant::now() < deadline {
             ui.drain_task_commands();
             let text = ui.widget(status).and_then(|spec| spec.text.clone());
-            if text.as_deref() == Some(expected) {
+            let pct = ui.widget(progress).and_then(|spec| spec.value);
+            if text.as_deref() == Some(expected) && pct == Some(25) {
                 reached = true;
                 break;
             }

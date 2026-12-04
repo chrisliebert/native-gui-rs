@@ -258,7 +258,7 @@ let outline = colors.border;  // explicit borders replace shadows
 
 ## 5. Custom Graphics & Canvas Accessibility (DRAW-011)
 
-Custom-drawn surfaces (`WidgetKind::Canvas`) represent the biggest accessibility risk in modern applications: raw Direct2D, Cairo, or Metal draw calls render pixels directly to a framebuffer without informing the operating system what those pixels represent.
+Custom-drawn surfaces (`WidgetKind::Canvas`) represent the biggest accessibility risk in modern applications: raw GDI, Cairo, Quartz/CoreGraphics, or Metal draw calls render pixels directly to a framebuffer without informing the operating system what those pixels represent.
 
 Under DRAW-011 Canvas Accessibility Semantics:
 1. **Canvas Container Semantics**:
