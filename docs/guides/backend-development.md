@@ -310,7 +310,7 @@ declarations:
 - **Parity owner:** Win32 composed (`B-390`), GTK composed (`B-435`), Cocoa
   composed through `NSToolbar` (NPC-008c, `B-392`), with vertical orientation
   and some event capabilities still explicitly unavailable.
-- **Docs:** `docs/reference/widget-reference.md`, Chapter 5's model section, Appendix A.
+- **Docs:** `docs/reference/widget-reference.md` and `docs/reference/architecture.md`.
 
 **Review checklist for any trait-touching PR:** all five declarations are
 present; the default flavor was chosen deliberately; the capability key is

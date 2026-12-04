@@ -15,7 +15,7 @@ Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Librar
 
 ## 1. Overview and goals
 
-The WYSIWYG editor is a flagship example application for Native GUI: a local desktop tool, built with the library itself, that lets developers compose any of the 26 widgets visually, edit every `WidgetSpec` and layout property through a property inspector, and save the result as a versioned JSON document that round-trips back into application code.
+The WYSIWYG editor is a flagship example application for Native GUI: a local desktop tool, built with the library itself, that lets developers compose widgets visually (originally designed around the 26-widget catalog; see [wysiwyg-coverage.md](wysiwyg-coverage.md) for the current 34-kind coverage ledger), edit every `WidgetSpec` and layout property through a property inspector, and save the result as a versioned JSON document that round-trips back into application code.
 
 Goals:
 
@@ -44,7 +44,7 @@ Non-goals for v1:
 ### 3.1 Window layout
 
 - Menu bar and toolbar: run preview, zoom in/out/reset, snap and grid toggles, undo/redo.
-- Left pane: widget palette, a `DataList` of the 25 placeable `WidgetKind` values grouped by category (all kinds except `Window`, which is the document root). Clicking arms a kind; clicking the canvas places it. Dialog widgets and `VulkanCanvas` are placeable and render as button/hatched glyph placeholders; their real behavior shows only in the live preview.
+- Left pane: widget palette, a `DataList` of the placeable `WidgetKind` values grouped by category (originally 25 kinds—all 26 initial kinds except `Window`, the document root; see [wysiwyg-coverage.md](wysiwyg-coverage.md) for the current 34-kind ledger). Clicking arms a kind; clicking the canvas places it. Dialog widgets and `VulkanCanvas` are placeable and render as button/hatched glyph placeholders; their real behavior shows only in the live preview.
 - Center pane: the design canvas, a library `Canvas` widget showing the wireframe scene with grid dots, snap guides, selection frame, and resize handles.
 - Right pane: property inspector built from library widgets (`TextInput`, `Checkbox`, `ComboBox`, `SpinBox`, `Slider`), context-aware for the selected widget's editable fields.
 - Bottom pane: widget tree (`DataList` with indentation in v1; migrates to `TreeView` when `set_tree_items` lands, shared with the file-manager PRD) and a status bar with zoom level, document state, and canvas size.

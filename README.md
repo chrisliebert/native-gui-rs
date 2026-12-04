@@ -174,7 +174,7 @@ cargo add native-gui@1.0
 
 Both spellings work for backend features (`gtk` / `gtk-backend`, `win32` / `windows-backend`, `cocoa` / `cocoa-backend`); the examples use the `-backend` form.
 
-Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or `bindings`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
+Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules and widget families you use, such as `routes`, `bindings`, `widgets-text`, and `widgets-containers`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
 
 ### Run Your First Native App
 
@@ -479,7 +479,7 @@ Native GUI delegates file picking, alerts, color selection, and font choices to 
 
 | Widget | Native OS Implementation | Creation & Configuration | Supported Events |
 |---|---|---|---|
-| **`FileChooserDialog`** | Win32 `IFileDialog`<br>GTK4 `GtkFileChooserNative`<br>Cocoa `NSOpenPanel` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))`<br>`ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected, index }` |
+| **`FileChooserDialog`** | Win32 `IFileDialog`<br>GTK4 `GtkFileDialog`<br>Cocoa `NSOpenPanel` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))`<br>`ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected, index }` |
 | **`AlertDialog`** | Win32 `MessageBoxW`<br>GTK4 `GtkAlertDialog`<br>Cocoa `NSAlert` | `ui.create(WidgetKind::AlertDialog, Some("Message"))`<br>`ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` | Native system dialog with severity icon |
 | **`ColorDialog`** | Win32 `ChooseColorW`<br>GTK4 `gtk::ColorDialog`<br>Cocoa `NSColorPanel` | `ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))`<br>`ui.set_color_dialog_data(..., ColorDialogData { .. })` | `UiEvent::ColorChanged { color }`<br>`UiEvent::ColorSelected { color }` |
 | **`FontDialog`** | Win32 `ChooseFontW`<br>GTK4 `gtk::FontDialog`<br>Cocoa `NSFontPanel` | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))`<br>`ui.set_font_dialog_data(..., FontDialogData { .. })` | `UiEvent::FontChanged { descriptor }`<br>`UiEvent::FontSelected`<br>`UiEvent::HelpRequested` |

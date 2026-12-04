@@ -193,11 +193,11 @@ a widget does not break that assumption; bypassing the model does.
   no Mock analogue, so they silently leave the proven envelope.
 - **The escape hatch is explicit and non-portable.** When a control genuinely cannot
   be expressed in the portable model, use the advanced-control substrate
-  (`crates/native-gui-core/src/advanced.rs`, Chapter 28): the `host_advanced_control` hook, its capability
+  (`crates/native-gui-core/src/advanced.rs`): the `host_advanced_control` hook, its capability
   records, and feature-gated extension traits such as `PropertyGridBackend`. These are
   opt-in and typed — a lane without the family returns
-  `GuiError::UnsupportedCapability` rather than approximating — and the book documents
-  them as explicitly non-portable. Prefer them over quietly diverging per lane.
+  `GuiError::UnsupportedCapability` rather than approximating — and the crate docs and
+  `docs/quality/advanced-controls-test-plan.md` document them as explicitly non-portable. Prefer them over quietly diverging per lane.
 
 ## Backend work
 

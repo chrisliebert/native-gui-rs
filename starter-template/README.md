@@ -12,7 +12,7 @@ With [cargo-generate](https://github.com/cargo-generate/cargo-generate)
 (which substitutes `{{project-name}}`):
 
 ```bash
-cargo generate --path path/to/native-gui/starter-template
+cargo generate --path path/to/native-gui-rs/starter-template
 ```
 
 Or manually: copy this directory, replace `{{project-name}}` with your

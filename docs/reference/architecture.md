@@ -17,7 +17,7 @@ Keep these rules aligned with code assertions and contract tests in `crates/nati
 
 ## FFI memory boundary and ownership isomorphism
 
-Chapter 17's first structural invariant: data handed to a backend must be transferred
+The FFI seam invariant: data handed to a backend must be transferred
 with explicit, lossless ownership rules.
 
 - **Lossless strings.** Rust's UTF-8 `String` is transcoded losslessly to the native
@@ -110,5 +110,5 @@ These sit beside the two invariants above:
 |---|---|---|
 | Lossless strings / closure lifetimes | `crates/native-gui-core/src/ui.rs` & backend FFI seams | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
 | Logical → device mapping | `crates/native-gui-core/src/layout/` & DPI scaling helpers | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-558/B-559 real-DPI runs (verified at 150% / 144 DPI) |
-| Closed-world kind set | `crates/native-gui-core/src/widgets.rs` (Chapter 5) | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
-| Single-parent forest / id monotonicity | `crates/native-gui-core/src/ui.rs` (Chapter 17) | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |
+| Closed-world kind set | `crates/native-gui-core/src/widgets.rs` | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
+| Single-parent forest / id monotonicity | `crates/native-gui-core/src/ui.rs` | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |

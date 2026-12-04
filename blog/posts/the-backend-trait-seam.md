@@ -239,13 +239,13 @@ We quarantine that unsafety strictly below the seam:
 
 | Layer | Lines of Code | `unsafe` Blocks | Verification Strategy |
 |---|---|---|---|
-| **Core Library** (`crates/native-gui-core/src/`) | 44,624 | **0** in core logic* | 100% safe Rust, checked by compiler |
-| **Win32 Backend** (`crates/native-gui-win32/src/`) | 29,763 | Win32 FFI | Custom WndProc subclasses, COM UIA, direct user32/uxtheme calls |
-| **GTK4 Backend** (`crates/native-gui-gtk/src/`) | 18,013 | GTK C FFI | Safe `gtk4-rs` wrappers with raw Vulkan X11/Wayland surface FFI |
-| **Cocoa Backend** (`crates/native-gui-cocoa/src/`) | 16,817 | AppKit / `objc2` | Modern `objc2` and `objc2-app-kit` runtime message sends |
-| **Mock Backend** (`crates/native-gui-mock/src/`) | 12,116 | **0** | Pure in-memory semantic oracle |
-| **Web Backend** (`crates/native-gui-web/src/`) | 9,038 | Safe web-sys | Browser DOM element tree on `wasm32` |
-| **TUI Backend** (`crates/native-gui-tui/src/`) | 9,405 | Terminal I/O | Dependency-free cell-grid renderer and ANSI parser |
+| **Core Library** (`crates/native-gui-core/src/`) | 45,898 | **0** in core logic* | 100% safe Rust, checked by compiler |
+| **Win32 Backend** (`crates/native-gui-win32/src/`) | 42,402 | Win32 FFI | Custom WndProc subclasses, COM UIA, direct user32/uxtheme calls |
+| **GTK4 Backend** (`crates/native-gui-gtk/src/`) | 21,696 | GTK C FFI | Safe `gtk4-rs` wrappers with raw Vulkan X11/Wayland surface FFI |
+| **Cocoa Backend** (`crates/native-gui-cocoa/src/`) | 20,909 | AppKit / `objc2` | Modern `objc2` and `objc2-app-kit` runtime message sends |
+| **Mock Backend** (`crates/native-gui-mock/src/`) | 12,351 | **0** | Pure in-memory semantic oracle |
+| **Web Backend** (`crates/native-gui-web/src/`) | 11,008 | Safe web-sys | Browser DOM element tree on `wasm32` |
+| **TUI Backend** (`crates/native-gui-tui/src/`) | 11,821 | Terminal I/O | Dependency-free cell-grid renderer and ANSI parser |
 
 *\*Note: The core library isolates two bounded `unsafe` blocks strictly inside `window_handle.rs` for `raw-window-handle` interop, guarded by explicit compile-time `SAFETY:` justifications. The core widget graph, flexbox layout engine, event queues, signals, and properties remain 100% safe Rust.*
 

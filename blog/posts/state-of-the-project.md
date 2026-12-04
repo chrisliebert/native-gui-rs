@@ -70,7 +70,7 @@ To prevent capability drift, all widget property setters consult a centralized t
 
 A core motivation for `native-gui` is eliminating the resource overhead of webview shells and immediate-mode canvas renderers.
 
-We maintain a Criterion benchmark suite (`benches/`) and an automated cross-framework harness (`scripts/benchmarks/run_comparison.ps1`). Every figure is measured directly on release builds with real OS controls:
+We maintain a Criterion benchmark suite (`crates/native-gui/benches/`) and an automated cross-framework harness (`scripts/benchmarks/run_comparison.ps1`). Every figure is measured directly on release builds with real OS controls:
 
 | Framework / Implementation | Binary Size | Time-to-Window (median) | Private Commit (RAM) | Working Set RSS |
 |---|---|---|---|---|

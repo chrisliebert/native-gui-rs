@@ -24,7 +24,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 
 - Prove that `native-gui` can build a real, daily-drivable application, not just per-widget demos.
 - Create a showcase application for the README, the screenshot gallery, and launch materials.
-- Exercise all 26 widgets in one realistic app, exposing library gaps as prioritized, doc-first roadmap items.
+- Exercise all 26 widgets in the initial catalog (now expanded to 34 in v1.0) in one realistic app, exposing library gaps as prioritized, doc-first roadmap items.
 - Attract contributors and adopters by shipping a file manager that feels native and polished on Linux and Windows.
 
 ### 2.2 User goals

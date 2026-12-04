@@ -86,7 +86,7 @@ between-wave gates, wave cap, and stall limit remain effective.
     wave's briefs, gating rows that are already done, and reviewing finished
     diffs.
 - **Claims stay accurate.** Gated rows are listed with the host or CI lane that
-  can close them. Capability status in docs and the book never runs ahead of the
+  can close them. Capability status in docs never runs ahead of the
   [claim-evidence ledger](../quality/claim-evidence-ledger.md).
 
 ## Related

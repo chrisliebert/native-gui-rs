@@ -292,7 +292,7 @@ All comparators were compiled in release mode and evaluated under identical cond
 | **`Tauri 2`** | Webview Shell (WebView2) | 6.70 MiB | 1.54 MiB (NSIS)* | 755.8 ms | 686.9 ms | 29.18 MiB | 29.18 MiB | ~14.2 MiB |
 | **`egui 0.32`** | Immediate GPU (Glow/GL) | 3.67 MiB | ~3.8 MiB | 2103.9 ms | 1738.6 ms | 65.08 MiB | 65.08 MiB | ~48.5 MiB |
 | **`iced 0.13`** | Retained GPU (wgpu/Skia) | 8.88 MiB | ~9.0 MiB | 1735.2 ms | 2011.2 ms | 129.00 MiB | 129.00 MiB | ~96.2 MiB |
-| **`Electron 44`** | Bundled Chromium + Node | 216.08 MiB | 366.16 MiB (Dist) | 531.1 ms | 245.1 ms** | 105.12 MiB | **315.36 MiB** | ~180.0 MiB |
+| **`Electron 44`** | Bundled Chromium + Node | 216.08 MiB | 366.16 MiB (Dist) | 531.1 ms | 245.1 ms\*\* | 105.12 MiB | **315.36 MiB** | ~180.0 MiB |
 
 *\* Tauri installer excludes the external WebView2 runtime requirement (~150 MB system component).*  
 *\*\* Electron displays an empty shell window prior to rendering web DOM content.*

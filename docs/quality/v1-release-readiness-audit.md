@@ -43,7 +43,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 | 15 | `TreeView` | Full | Native (`WC_TREEVIEW`) | Native (`GtkListBox` Indented) | Native (`NSOutlineView` Bridge) | **A** |
 | 16 | `SplitPane` | Full | Native (Custom Divider) | Native (`GtkPaned`) | Native (`NSSplitView`) | **A** |
 | 17 | `FileChooserDialog` | Full | Native (`IFileDialog`) | Native (`GtkFileDialog`) | Native (`NSOpenPanel`) | **A** |
-| 18 | `AlertDialog` | Full | Native (`TaskDialogIndirect`) | Native (`GtkAlertDialog`) | Native (`NSAlert`) | **A** |
+| 18 | `AlertDialog` | Full | Native (`MessageBoxW`) | Native (`GtkAlertDialog`) | Native (`NSAlert`) | **A** |
 | 19 | `TextInput` | Full | Native (`EDIT`) | Native (`GtkEntry`) | Native (`NSTextField`) | **A+** |
 | 20 | `TextArea` | Full | Native (`RICHEDIT50W`) | Native (`GtkTextView`) | Native (`NSTextView`) | **A** |
 | 21 | `VulkanCanvas` | Full | Native (`HWND` Subview) | Native (`X11` / Wayland Surface) | Unsupported (`vulkan_surface`) | **B+** |
