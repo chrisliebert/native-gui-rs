@@ -1,4 +1,4 @@
-//! Bookmark persistence for the file manager (FS-304, backlog B-049).
+//! Bookmark persistence for the file manager (FS-304).
 //!
 //! Stores a versioned list of bookmarked folder paths as JSON under the
 //! platform application-data directory (see `Ui::app_data_dir`). Writes are

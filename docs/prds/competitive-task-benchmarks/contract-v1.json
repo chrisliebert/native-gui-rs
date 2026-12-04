@@ -676,7 +676,7 @@
       {"name": "rows-out-of-band", "patch": {"rows": 500000}}
     ],
     "native_gui_source_audit": {
-      "summary": "No lazy/file-backed DataGrid profile exists; resident rows are copied eagerly by the manager and each backend; Win32 rebuilds full per-row metric vectors on every hit-test/paint; the 32-bit scroll extent still covers 1m rows at 24px but wraps silently at 89478485 rows; Cocoa is the only truly virtualized consumer and, since B-874, a model-backed Cocoa grid applies the model's per-cell attributes and commits in-place edits through the model, while a resident-row Cocoa grid stays read-only like Mock. No million-row or performance claim may rest on a reported row_count. See contract-v1.md section 7.",
+      "summary": "No lazy/file-backed DataGrid profile exists; resident rows are copied eagerly by the manager and each backend; Win32 rebuilds full per-row metric vectors on every hit-test/paint; the 32-bit scroll extent still covers 1m rows at 24px but wraps silently at 89478485 rows; Cocoa is the only truly virtualized consumer and a model-backed Cocoa grid applies the model's per-cell attributes and commits in-place edits through the model, while a resident-row Cocoa grid stays read-only like Mock. No million-row or performance claim may rest on a reported row_count. See contract-v1.md section 7.",
       "model_trait": "crates/native-gui-core/src/widgets.rs:1422-1447",
       "simple_model": "crates/native-gui-core/src/widgets.rs:1453-1470",
       "spec_rows_field": "crates/native-gui-core/src/widgets.rs:1525",

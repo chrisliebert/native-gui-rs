@@ -194,7 +194,8 @@ fn check_directory_path(directory: &Path) -> Result<(), Error> {
 
 /// Checks cancellation before each directory entry. Only enumerates names and
 /// lstat-style metadata; never opens file contents, traverses children or writes.
-/// Ancestor checks are advisory: pathname races still require B-739.
+/// Ancestor checks are advisory: pathname races are handled by the guarded
+/// rename engine.
 pub fn scan_with_cancel(
     directory: &Path,
     mut cancelled: impl FnMut() -> bool,

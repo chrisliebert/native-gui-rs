@@ -1,4 +1,4 @@
-# Data-grid comparator for the grid benchmark (B-1650): Tauri 2 with a plain
+# Data-grid comparator for the grid benchmark: Tauri 2 with a plain
 # HTML table that renders every row (no virtualization library).
 # Standalone crate outside the Native GUI workspace, built with plain
 # `cargo build --release`; `custom-protocol` embeds `dist/` like a packaged app.

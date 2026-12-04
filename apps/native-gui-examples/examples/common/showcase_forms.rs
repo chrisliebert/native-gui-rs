@@ -1,4 +1,4 @@
-//! Action showcase tours and rich filled-in fixtures for form and utility apps (B-1043).
+//! Action showcase tours and rich filled-in fixtures for form and utility apps.
 //!
 //! Provides declarative tours and populated datasets for:
 //! 1. Calculator (`gui_calculator` / `ShowcaseCalculatorApp`)

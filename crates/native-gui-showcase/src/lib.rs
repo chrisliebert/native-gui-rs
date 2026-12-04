@@ -5,7 +5,7 @@
 //! crate is that single source of truth: it depends only on
 //! [`native_gui_core`] — never on the `native-gui` facade — so the Web backend
 //! can consume it without the package cycle that previously forced a
-//! duplicated registry into `crates/native-gui-web/src/showcase.rs` (B-1212).
+//! duplicated registry into `crates/native-gui-web/src/showcase.rs`.
 //!
 //! [`build_scene`] is generic over [`Backend`] and returns a
 //! [`ShowcaseScene`] describing the root window and the exact window title.
@@ -15,11 +15,11 @@
 //!
 //! # Extracted batches
 //!
-//! The B-1212 pilot covered three applications (`gui_batch_renamer`,
+//! The pilot covered three applications (`gui_batch_renamer`,
 //! `gui_calculator`, `gui_controls_lab`) and three demos
-//! (`gui_process_monitor`, `gui_socket_chat`, `gui_spin_control`). B-1223
-//! moved the remaining 15 application builders, B-1224 moved the remaining
-//! 17 demo builders, and B-1225/B-1226 moved the 36 widget builders. Every
+//! (`gui_process_monitor`, `gui_socket_chat`, `gui_spin_control`). Later
+//! batches moved the remaining 15 application builders, the remaining
+//! 17 demo builders, and the 36 widget builders. Every
 //! gallery id now lives here; the Web showcase is a thin delegate and the TUI
 //! runner mounts the same builders in-process. [`SUPPORTED_EXAMPLES`] lists
 //! the feature-independent ids; `gui_widget_image` is media-gated and reported
@@ -103,7 +103,7 @@ pub const DEMO_EXAMPLES: &[&str] = &[
     "gui_tray_icon",
 ];
 
-/// Widget-category gallery ids (batches A and B, B-1225/B-1226).
+/// Widget-category gallery ids (batches A and B).
 pub const WIDGET_EXAMPLES: &[&str] = &[
     "gui_dialog_confirm",
     "gui_widget_alert_dialog",
@@ -588,7 +588,7 @@ pub fn list<B: Backend>(ui: &mut Ui<B>, parent: WidgetId, rows: &[&str]) -> GuiR
 /// Every lane draws a `Checkbox`'s text next to its box (the Web backend
 /// renders `<label><input><span>text</span></label>`, the TUI lane paints
 /// `[x] text`), so the row must not add a second `Label` with the same text.
-/// Before B-1533 this helper pinned the checkbox to 22x22 and appended a
+/// Previously, this helper pinned the checkbox to 22x22 and appended a
 /// sibling label, which wrapped the checkbox's own text inside the 22 px box
 /// and drew it a second time over the sibling on the Web lane.
 pub fn checkbox_row<B: Backend>(
@@ -600,8 +600,7 @@ pub fn checkbox_row<B: Backend>(
     let row_id = row(ui, parent)?;
     ui.set_container_gap(row_id, 6)?;
     // A crowded column shrinks rows before leaves; without a floor the row
-    // collapsed to a few pixels and its checkbox overprinted the next widget
-    // (B-1533).
+    // collapsed to a few pixels and its checkbox overprinted the next widget.
     ui.set_min_size(row_id, 0, 22)?;
     #[cfg(feature = "widgets-choice")]
     let check = {
@@ -764,7 +763,7 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_calculator` — the dark scientific keypad.
 fn scene_calculator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    // Mirrors `gui_calculator.rs` (B-1554): the 420x520 window, Undo/Clear on
+    // Mirrors `gui_calculator.rs`: the 420x520 window, Undo/Clear on
     // the first key row, the memory row and the history tape. The old scene
     // was 318x322 with no memory row or tape. Keys use one fixed pitch (56 px
     // keys, 10 px gaps; the wide `＝` spans two keys) so the columns line up
@@ -913,7 +912,7 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     {
         ui.set_selected_index(entries, 15)?;
         // set_selected_index would otherwise scroll Button into view and
-        // hide Window at the top of the catalog (B-1620).
+        // hide Window at the top of the catalog.
         let _ = ui.scroll_to_row(entries, 0);
         let _ = ui.scroll_to_row(categories, 0);
     }
@@ -1132,7 +1131,7 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 // ---------------------------------------------------------------------------
-// Application-category scenes (B-1219)
+// Application-category scenes
 // ---------------------------------------------------------------------------
 
 /// Canonical Native GUI brand mark (embedded 96px raster data URI matching the
@@ -1503,7 +1502,7 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_min_size(canvas, 800, 600)?;
         ui.set_background_color(canvas, Color::rgb(255, 255, 255))?;
 
-        // Seed artwork mirroring seed_representative_artwork() in gui_drawing_board.rs (B-1152):
+        // Seed artwork mirroring seed_representative_artwork() in gui_drawing_board.rs:
         // 1. Blue outer rectangle representing a window / card: (60, 60) to (360, 260), fill [36, 114, 200]
         // 2. Inner light-blue rectangle: (80, 80) to (340, 240), fill [200, 230, 255]
         // 3. Golden/yellow filled circle: (440, 70) to (560, 190), fill [245, 200, 40]
@@ -1888,7 +1887,7 @@ fn scene_file_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_size(button, 76, 30)?;
     }
     // Path + filter sit under the toolbar so the path is readable at the
-    // default size on Web and TUI as well as the desktop lanes (B-1623).
+    // default size on Web and TUI as well as the desktop lanes.
     let path_row = row(ui, root)?;
     ui.set_min_size(path_row, 0, 32)?;
     ui.set_container_gap(path_row, 6)?;
@@ -4334,7 +4333,7 @@ fn scene_todo_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_container_gap(column, 8)?;
         ui.set_background_color(column, tint)?;
         // The desktop board titles each column with its task count
-        // ("To Do · 2"); the shared scene matches it (B-1551).
+        // ("To Do · 2"); the shared scene matches it.
         let title = format!("{heading} · {}", tasks.len());
         let label = child(ui, column, WidgetKind::Label, Some(&title))?;
         ui.set_theme_override(label, ThemeOverride::FontSize(16.0))?;
@@ -4599,7 +4598,7 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 // ---------------------------------------------------------------------------
-// Demo-category scenes (B-1218)
+// Demo-category scenes
 // ---------------------------------------------------------------------------
 
 /// `gui_access` — the accessibility inspector form from
@@ -4913,7 +4912,7 @@ fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     if use_portable_rasters {
         // Letter stand-ins looked like missing icons (N, O, S, …). The Web
         // lane cannot read the BMP files the live example writes, so embed
-        // the portable provider's rasters as data URIs (B-1552 same trick).
+        // the portable provider's rasters as data URIs.
         let background = Color::rgb(255, 255, 255);
         // Six columns give ~170 px cells, enough for "Navigate forward"
         // to render in full (the previous 8-column 126 px cells truncated it).
@@ -5747,7 +5746,7 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     // The desktop example places its form on a 140 px label column with the
     // button pairs side by side. The shared scenes lay out as a flex column,
     // so stacking every control (the old scene) overflowed the 580 px window
-    // and the crowded column overprinted the Plan list (B-1562). Rows keep the
+    // and the crowded column overprinted the Plan list. Rows keep the
     // desktop arrangement and fit.
     const INDENT: i32 = 120;
     let (window, root) = frame(ui, title_for("gui_taborder").unwrap(), Some((780, 580)))?;
@@ -5802,8 +5801,8 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("Delete (non-focusable)"),
     )?;
     ui.set_size(delete, 200, 30)?;
-    // Focusability is semantic only; the Web lane has no focusable setter
-    // (B-1218), so a typed refusal here must not fail the whole scene.
+    // Focusability is semantic only; the Web lane has no focusable setter,
+    // so a typed refusal here must not fail the whole scene.
     let _ = ui.set_focusable(delete, false);
     let save = child(ui, actions, WidgetKind::Button, Some("Save"))?;
     ui.set_size(save, 200, 30)?;
@@ -5842,8 +5841,8 @@ fn scene_taborder<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(log, 0, 44)?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(0xFF, 0xFF, 0xFF))?;
-    // Focusability is semantic only; the Web lane has no focusable setter
-    // (B-1218), so a typed refusal here must not fail the whole scene.
+    // Focusability is semantic only; the Web lane has no focusable setter,
+    // so a typed refusal here must not fail the whole scene.
     let _ = ui.set_focusable(log, false);
     Ok(window)
 }
@@ -5909,7 +5908,7 @@ fn scene_tray_icon<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 // ---------------------------------------------------------------------------
-// Widget-category scenes (batch A: B-1225)
+// Widget-category scenes (batch A)
 // ---------------------------------------------------------------------------
 
 fn scene_dialog_confirm<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
@@ -5945,7 +5944,7 @@ fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
         title_for("gui_widget_alert_dialog").unwrap(),
-        // Same window size as the desktop example (B-1549).
+        // Same window size as the desktop example.
         Some((480, 240)),
     )?;
     ui.set_container_gap(container, 10)?;
@@ -6281,7 +6280,7 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_flex_grow(container, 1.0)?;
         ui.set_flex_grow(grid, 1.0)?;
         ui.set_size(window, 860, 420)?;
-        // B-1407: same header row and task dataset as the desktop example
+        // Same header row and task dataset as the desktop example
         // (`examples/common/data_grid_demo.rs`, `TaskTable::sample`). The scene
         // used to ship four header-less rows with different names, so the frozen
         // first row was a data row and Web/TUI pictured another table.
@@ -6501,7 +6500,7 @@ fn scene_image<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     // The desktop example reads `examples/assets/image.png` from disk. The Web
     // shell stages only the `web/` directory, so a relative filesystem path
     // cannot load. The same PNG is compiled in and handed over as a data URI,
-    // so every lane shows the desktop example's picture (B-1552; the old
+    // so every lane shows the desktop example's picture (the old
     // stand-in SVG was a different image).
     let source = widget_image_data_uri();
     let image = ui.create(WidgetKind::Image, Some("Native GUI Web image"))?;
@@ -6515,7 +6514,7 @@ fn scene_image<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 // ---------------------------------------------------------------------------
-// Widget-category scenes (batch B: B-1226)
+// Widget-category scenes (batch B)
 // ---------------------------------------------------------------------------
 
 fn scene_label<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
@@ -6585,7 +6584,7 @@ fn scene_list_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_metal_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    // Same window size as the desktop example (B-1552). Without one the Web
+    // Same window size as the desktop example. Without one the Web
     // window spread across the whole page and captured as a 1280x118 strip.
     let (window, container) = frame(
         ui,
@@ -7145,7 +7144,7 @@ fn scene_tree_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     #[cfg(feature = "widgets-data")]
     {
         // The DOM mapping renders `tree_items`, not the spec text; passing only
-        // text produced an empty `<ul>` and a blank capture (B-1213).
+        // text produced an empty `<ul>` and a blank capture.
         let items = vec![TreeItem::new("Root")
             .with_child(TreeItem::new("Child A"))
             .with_child(TreeItem::new("Child B"))];

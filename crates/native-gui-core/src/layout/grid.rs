@@ -1,4 +1,4 @@
-//! Owned native-GUI grid layout solver (B-1094 / LAYOUT-OWN-008 / B-1080).
+//! Owned native-GUI grid layout solver (LAYOUT-OWN-008).
 //!
 //! Implements the frozen grid contract from `docs/design/owned-layout-engine.md`
 //! (sections 2, 3, and 7) as an native-gui-owned solver, consistent with the owned

@@ -1,4 +1,4 @@
-//! Shell command/state layer for the photo gallery (PG-112, B-240).
+//! Shell command/state layer for the photo gallery (PG-112).
 //!
 //! The native shells (`gui_photo_gallery`) forward every user intent - menu
 //! items, toolbar buttons, sidebar collections, the page list, search and
@@ -19,20 +19,20 @@ use super::library::{Photo, PhotoId};
 use super::ratings::MAX_RATING;
 use super::state::{Filter, FitMode, GalleryModel, RatingLookup, SlideTick, SortKey};
 
-/// Grid shape the native shell lays out at the default window size (B-315):
+/// Grid shape the native shell lays out at the default window size:
 /// `GRID_ROWS` row containers of `GRID_COLUMNS` `Image` tiles each. The live
-/// shape follows the window (B-810): see [`ShellState::set_grid_shape`].
+/// shape follows the window: see [`ShellState::set_grid_shape`].
 pub const GRID_COLUMNS: usize = 4;
 pub const GRID_ROWS: usize = 3;
 
-/// Upper bounds of the responsive grid (B-810): the native shell creates a
+/// Upper bounds of the responsive grid: the native shell creates a
 /// `MAX_GRID_COLUMNS` x `MAX_GRID_ROWS` tile pool once and shows the slice
 /// that fits the current viewport.
 pub const MAX_GRID_COLUMNS: usize = 10;
 pub const MAX_GRID_ROWS: usize = 8;
 
 /// Base tile size and spacing of the grid; tiles widen from this base to
-/// fill the viewport width (B-810).
+/// fill the viewport width.
 pub const TILE_SIZE: (u32, u32) = (148, 111);
 pub const TILE_GAP: u32 = 6;
 
@@ -61,7 +61,7 @@ pub enum ShellCommand {
     SetSortDescending(bool),
     /// The "Recently Modified" collection: modified time, newest first.
     ShowRecentlyModified,
-    /// Tile fit mode for the thumbnail grid (B-315).
+    /// Tile fit mode for the thumbnail grid.
     SetTileFit(ImageFit),
     /// Opens the full-area viewer at the selection (PG-113).
     OpenViewer,
@@ -97,7 +97,7 @@ pub struct ShellEffects {
     pub viewer: bool,
 }
 
-/// Mutable ratings contract the inspector drives (B-316). `RatingsStore`
+/// Mutable ratings contract the inspector drives. `RatingsStore`
 /// implements it; `apply` keeps reading through [`RatingLookup`] only.
 pub trait RatingEdit: RatingLookup {
     /// Sets the rating for `id` (`0` clears it, values clamp to
@@ -107,7 +107,7 @@ pub trait RatingEdit: RatingLookup {
     fn set_favorite(&mut self, id: &PhotoId, favorite: bool);
 }
 
-/// What an inspector rating or favorite edit changed (B-316).
+/// What an inspector rating or favorite edit changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RatingEffects {
     /// The store was written; the host should persist and refresh the
@@ -317,7 +317,7 @@ pub fn viewer_image_fit(fit: FitMode) -> ImageFit {
     }
 }
 
-/// Read-only snapshot the inspector pane renders for the selection (B-316).
+/// Read-only snapshot the inspector pane renders for the selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectorInfo {
     pub name: String,
@@ -349,7 +349,7 @@ impl InspectorInfo {
     }
 }
 
-/// Library-wide counts for the filter combo positions (B-316 inspector
+/// Library-wide counts for the filter combo positions (inspector
 /// counts; the same positions as `FILTER_LABELS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FilterCounts {
@@ -511,11 +511,11 @@ pub struct ShellState {
     pub model: GalleryModel,
     pub root: Option<PathBuf>,
     pub tiles_per_page: usize,
-    /// Columns of the live grid; `Up`/`Down` move by one row (B-810).
+    /// Columns of the live grid; `Up`/`Down` move by one row.
     pub columns: usize,
     /// Fit mode applied to every grid tile (cover crops to fill the tile).
     pub tile_fit: ImageFit,
-    /// Count of unreadable / corrupt files discovered during thumbnail loading (B-1473).
+    /// Count of unreadable / corrupt files discovered during thumbnail loading.
     pub unreadable_count: usize,
     /// Slideshow interval used by the next start (PG-113).
     pub slideshow_interval: u32,
@@ -693,7 +693,7 @@ impl ShellState {
     }
 
     /// File names for the current page rows (the shell's page list; the grid
-    /// replaces these with Image tiles in B-315).
+    /// replaces these with Image tiles).
     pub fn page_names(&self, ratings: &dyn RatingLookup) -> Vec<String> {
         self.page_positions(ratings)
             .into_iter()
@@ -720,7 +720,7 @@ impl ShellState {
         true
     }
 
-    /// Inspector snapshot for the current selection (B-316); `None` when
+    /// Inspector snapshot for the current selection; `None` when
     /// nothing is selected.
     pub fn inspector(&self, ratings: &dyn RatingLookup) -> Option<InspectorInfo> {
         let photo = self.model.selected()?;
@@ -773,7 +773,7 @@ impl ShellState {
         }
     }
 
-    /// Library-wide counts per filter position (B-316); search is ignored so
+    /// Library-wide counts per filter position; search is ignored so
     /// the counts describe the whole library like the sidebar collections.
     pub fn filter_counts(&self, ratings: &dyn RatingLookup) -> FilterCounts {
         let count = |predicate: &dyn Fn(&PhotoId) -> bool| {
@@ -794,7 +794,7 @@ impl ShellState {
         }
     }
 
-    /// Filter-count lines for the inspector (B-461): three single-line
+    /// Filter-count lines for the inspector: three single-line
     /// strings, each short enough for the narrow inspector column (the Win32
     /// label measurement is single-line, so a wrapped block would clip).
     /// Joined with ` · ` they reproduce
@@ -1109,7 +1109,7 @@ impl ShellState {
         true
     }
 
-    /// Adopts a new live grid shape after a window resize (B-810). The page
+    /// Adopts a new live grid shape after a window resize. The page
     /// is re-derived so the selected photo stays on screen (or, without a
     /// selection, the photo that led the old page). Returns whether the shape
     /// changed and the grid must be re-rendered.
@@ -1348,7 +1348,7 @@ mod tests {
 
     #[test]
     fn set_grid_shape_keeps_the_selection_visible_and_rows_follow_columns() {
-        // B-810: a window resize changes the live grid shape.
+        // A window resize changes the live grid shape.
         let ratings = Ratings::default();
         let mut state = state();
         assert_eq!(state.columns, GRID_COLUMNS);
@@ -1633,7 +1633,7 @@ mod tests {
         );
         assert_eq!(state.title(), "Photo Gallery - photos");
 
-        // B-1473: Unreadable count reported when greater than 0
+        // Unreadable count reported when greater than 0
         state.unreadable_count = 2;
         state.apply(&ratings, ShellCommand::SetFilter(Filter::All));
         assert_eq!(
@@ -1808,7 +1808,7 @@ mod tests {
 
     #[test]
     fn filter_count_lines_are_three_short_single_lines_that_join_to_the_summary() {
-        // B-461: the inspector renders three single-line labels that fit a
+        // The inspector renders three single-line labels that fit a
         // narrow column; the single-line summary is the same information
         // joined with the separator, so the two forms can never drift.
         let state = state();

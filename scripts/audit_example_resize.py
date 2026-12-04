@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resize audit for the native `gui_*` examples (B-819).
+"""Resize audit for the native `gui_*` examples.
 
 Launches every example under X11 (normally Xvfb), captures its main window at
 the default size, enlarged and shrunk, and measures how much of the area a

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent verification-guidance wiring check (B-1445).
+"""Agent verification-guidance wiring check.
 
 Coding agents in this repository find their rules through a handful of tracked
 entry points: the always-on ``AGENTS.md`` files, the ``backlog-dev`` custom
@@ -14,7 +14,7 @@ deterministic. It does not try to judge whether an agent obeyed them.
 Errors fail the run:
 
 1. the contract exists and keeps its required numbered sections (owning test
-   target, expected values, visual evidence, platform honesty, flaky tests,
+   target, expected values, visual evidence, platform status reporting, flaky tests,
    book PDF checks, status, repository state, stop criteria, done report);
 2. every entry point exists and links the contract by path;
 3. every ``scripts/<file>`` that the contract or a root instruction file
@@ -66,7 +66,7 @@ REQUIRED_SECTIONS: tuple[tuple[int, str], ...] = (
     (2, "owning test target"),
     (3, "expected value"),
     (4, "visual evidence"),
-    (5, "platform honesty"),
+    (5, "platform status"),
     (6, "flaky"),
     (7, "book print"),
     (8, "status"),

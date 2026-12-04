@@ -1,5 +1,5 @@
-//! Headless walkthrough for the photo gallery core (PG-110/PG-111/PG-114,
-//! B-238/B-239/B-242) — the GH-048 proof of the workflow.
+//! Headless walkthrough for the photo gallery core (PG-110/PG-111/PG-114) — the GH-048 proof of the
+//! workflow.
 //!
 //! Runs with default features in CI and covers scanning (filtering,
 //! per-photo progress, cancellation), sorting/filtering (including search
@@ -376,7 +376,7 @@ fn main() {
         first_page && selected && paged && fit,
     ));
 
-    // 13. The inspector pane: metadata, rating edits, and filter counts (B-316).
+    // 13. The inspector pane: metadata, rating edits, and filter counts.
     let mut inspector_state = ShellState::new(10);
     inspector_state.model.apply_scan(vec![
         Photo::from_parts(Path::new("/shots/one.jpg"), 2048, Some(0)),
@@ -446,7 +446,7 @@ fn main() {
     ));
     let _ = std::fs::remove_file(&inspector_file);
 
-    // 14. Shell viewer flow (PG-113, B-241): open at the selection with
+    // 14. Shell viewer flow (PG-113): open at the selection with
     // wrap-around stepping, fit toggling, and Escape back to the grid.
     let mut viewer_state = ShellState::new(6);
     viewer_state.model.apply_scan(
@@ -662,7 +662,7 @@ fn main() {
         ));
     }
 
-    // 17. B-1473: 9 photos with corrupt/zero-byte files; status counts agree,
+    // 17. 9 photos with corrupt/zero-byte files; status counts agree,
     // all files get a tile/placeholder, and tiles never stretch.
     {
         let mut b1473_state = ShellState::new(12);

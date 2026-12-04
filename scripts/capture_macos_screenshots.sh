@@ -4,14 +4,14 @@
 #
 # Every capture is window-scoped and size-validated: the saved PNG must match
 # the example window's own rectangle (1x or 2x), so a whole-display grab or a
-# wrong window can never land in docs/screenshots/macos/ again (B-445).
+# wrong window can never land in docs/screenshots/macos/ again.
 #
-# Captures are also decoration-validated (B-1006): the example is brought to the
+# Captures are also decoration-validated: the example is brought to the
 # front and confirmed to own the key window before the grab, and a capture
 # whose caption buttons came out neutral grey (the inactive-window look) is
 # retried instead of being kept, so committed assets always show active decorations.
 #
-# Every launch is also bounded by the example's own autoclose hook (B-442):
+# Every launch is also bounded by the example's own autoclose hook:
 # the runner exports NATIVE_GUI_<APP>_AUTOCLOSE_MS plus the shared
 # NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS fallback, so an example that runs its event loop
 # unattended ends by itself once the budget elapses instead of depending on
@@ -37,17 +37,17 @@ STARTUP_DELAY="2.5"
 FEATURE="cocoa-backend"
 CATEGORY="all"
 LIST_ONLY="0"
-# B-1038: capture one screenshot per documented action (showcase tour step)
+# Capture one screenshot per documented action (showcase tour step)
 # instead of one launch screenshot per example.
 SHOWCASE="0"
 SHOWCASE_STEPS=()
-# B-442: per-example autoclose budget (ms) exported to each launch. Kept well
+# Per-example autoclose budget (ms) exported to each launch. Kept well
 # above the capture window (20s discovery + 2.5s delay + 3s gallery delay).
 AUTOCLOSE_MS="${NATIVE_GUI_MACOS_AUTOCLOSE_MS:-45000}"
 # How long the runner waits for an example to end its own run before
 # stopping it, so the log shows which examples honored the hook.
 SELF_EXIT_WAIT_SECONDS="3"
-# B-1006: how long to keep re-asserting key-window ownership before a capture,
+# How long to keep re-asserting key-window ownership before a capture,
 # and how many attempts a capture gets when the window came out inactive.
 KEY_WINDOW_TIMEOUT="5"
 DECORATION_RETRIES="3"
@@ -176,7 +176,7 @@ declare -a examples=()
 # Category rosters mirror the `EXAMPLE_METADATA` categories in
 # `scripts/update_screenshot_gallery.py`: "application" entries are stored under
 # `apps/`, widgets and demos under `widgets/`. Keeping the rosters complete is
-# what lets `--category all` cover every example (B-976).
+# what lets `--category all` cover every example.
 APP_EXAMPLES=(
   gui_batch_renamer gui_calculator gui_controls_lab gui_csv_editor gui_example_browser
   gui_file_manager gui_http_inspector gui_job_runner gui_log_viewer gui_markdown_editor
@@ -270,7 +270,7 @@ fi
 # is asked for exactly that window. Discovery goes through the CoreGraphics
 # window list (JXA), because System Events "id of window" returns an AX id that
 # `screencapture -l` cannot use -- feeding it one made screencapture silently
-# emit a whole-display grab (B-445). System Events bounds remain as a fallback,
+# emit a whole-display grab. System Events bounds remain as a fallback,
 # and every capture is validated against the window's bounds before it is kept:
 # a missing window or a mismatched PNG fails loudly; the script never saves the
 # desktop.
@@ -313,7 +313,7 @@ window_info_ax() {
 # requiring Accessibility permissions. Only on-screen windows qualify: AppKit
 # can own off-screen layer-0 helper windows (a 500x500 one appears beside
 # gui_spin_control's 440x252 window) that would otherwise win the largest-area
-# pick and yield a blank capture (B-655).
+# pick and yield a blank capture.
 window_info_swift() {
   local pid="$1"
   if ! command -v swift >/dev/null 2>&1; then
@@ -470,7 +470,7 @@ capture_matches_window() {
     }'
 }
 
-# B-1006: a window only draws active (coloured) decorations while it is key, and a
+# A window only draws active (coloured) decorations while it is key, and a
 # freshly launched example can lose activation to any other app within
 # milliseconds of showing its window. `activate_app` therefore re-asserts
 # frontmost status (System Events first -- the same trust path as the AX window
@@ -690,7 +690,7 @@ capture_window_once() {
   fi
   # A region grab records whatever is on screen there, so it is only
   # trustworthy while the example is confirmed frontmost and unoccluded
-  # (B-1038: a covered window otherwise saved another app's pixels).
+  # (a covered window otherwise saved another app's pixels).
   if (( KEY_WINDOW_CONFIRMED == 0 )); then
     echo "[warn] ${dest##*/}: window-id capture unavailable and window not frontmost; refusing a region grab"
     return 1
@@ -790,7 +790,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     rm -f "${HOME}/Library/Application Support/native-gui/wysiwyg-editor/autosave.native-gui-journal.json"* 2>/dev/null || true
   fi
 
-  # B-442: bound the launch with the example's own autoclose hook. The
+  # Bound the launch with the example's own autoclose hook. The
   # app-specific name mirrors `platform_backend::autoclose_var()` (crate name
   # minus the `gui_`/`mock_` prefix, uppercased); the shared fallback covers
   # any example that reads only the generic variable. `tr` keeps the script
@@ -806,7 +806,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   if [[ "${example}" =~ ^(gui_gpu_paint|gui_todo_board|gui_download_manager|gui_socket_chat|gui_sqlite_explorer|gui_widget_metal_canvas)$ ]]; then
     autoclose_env+=("NATIVE_GUI_SCREENSHOT_MODE=1")
   elif [[ "${example}" == "gui_multi_select_dropdown" ]]; then
-    # B-1398: capture the open option list on every lane.
+    # Capture the open option list on every lane.
     autoclose_env+=("NATIVE_GUI_DROPDOWN_OPEN=1")
   fi
 
@@ -844,7 +844,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
 
   cp -f "${exe}" "${staged_exe}"
 
-  # B-1038: in showcase mode every tour step is its own launch, started in
+  # In showcase mode every tour step is its own launch, started in
   # that action's result state; otherwise one launch with no step.
   steps=("")
   if [[ "${SHOWCASE}" == "1" ]]; then
@@ -902,7 +902,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
         continue
       fi
     fi
-    # B-1038: the window-id grab is intermittently unavailable on a fresh
+    # The window-id grab is intermittently unavailable on a fresh
     # launch; one clean relaunch recovers it without ever falling back to a
     # region grab of a covered window.
     if (( launch_attempt == 1 )); then
@@ -924,7 +924,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     failures=$((failures + 1))
   fi
 
-  # B-442: let the example end its own run (NATIVE_GUI_<APP>_AUTOCLOSE_MS) before
+  # Let the example end its own run (NATIVE_GUI_<APP>_AUTOCLOSE_MS) before
   # the runner steps in, and say which of the two actually stopped it.
   self_exit=0
   exit_deadline=$((SECONDS + SELF_EXIT_WAIT_SECONDS))

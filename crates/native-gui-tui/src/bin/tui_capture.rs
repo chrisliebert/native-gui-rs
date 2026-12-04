@@ -1,15 +1,15 @@
-//! Headless TUI gallery capture runner (B-1188).
+//! Headless TUI gallery capture runner.
 //!
 //! ```text
 //! tui_capture <example-id> <output.png>
 //! ```
 //!
 //! The runner deliberately does **not** keep a second registry of examples.
-//! Gallery ids shared with the Web showcase (the B-1212 pilot batch) are built
+//! Gallery ids shared with the Web showcase are built
 //! in-process from the backend-generic `native-gui-showcase` leaf crate, which
 //! is the same builder code the Web lane mounts. Every other id spawns the real
 //! example binary that `apps/native-gui-examples` already builds with
-//! `--features tui-backend` (B-1186) and relies on the shared capture contract:
+//! `--features tui-backend` and relies on the shared capture contract:
 //!
 //! 1. the child prints `NATIVE_GUI_CAPTURE_READY <example-id> 80x24` after
 //!    rendering its cell grid twice with an empty event queue;
@@ -23,7 +23,7 @@
 //! the shared builder creates the window, the runner renders the cell grid
 //! twice, saves the PNG, and validates the exact 640x384 contract viewport.
 //!
-//! The capture script (B-1190) owns gallery paths and categories. This binary
+//! The capture script owns gallery paths and categories. This binary
 //! writes exactly the output path it is given.
 //!
 //! Environment:
@@ -95,7 +95,7 @@ fn run() -> Result<(), String> {
     // Never let a stale frame from an earlier run pass validation.
     let _ = std::fs::remove_file(&output);
 
-    // B-1212: shared pilot builders are rendered in-process. The Web showcase
+    // Shared pilot builders are rendered in-process. The Web showcase
     // mounts the same `build_scene` code, so a pilot capture cannot drift from
     // the desktop scene.
     if native_gui_showcase::is_supported(&example_id) {
@@ -217,7 +217,7 @@ fn capture_shared_scene(example_id: &str, output: &Path, output_arg: &Path) -> R
 
     // Clamp or configure the root window layout size to the TUI viewport bounds
     // (at most cols * CELL_WIDTH_PX width and rows * CELL_HEIGHT_PX height)
-    // so the flex/container layout reflows into the available 80x24 grid (B-1408).
+    // so the flex/container layout reflows into the available 80x24 grid.
     TuiBackend::constrain_root_layout(&mut ui, scene.window).map_err(|error| {
         format!("shared showcase `{example_id}` layout constraint failed: {error}")
     })?;

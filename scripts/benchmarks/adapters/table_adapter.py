@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic data table workload fixture (BENCH-004 / B-773).
+"""Synthetic data table workload fixture (BENCH-004).
 
 Exercises the frozen BENCH-001/1.0.0 W2 contract without native controls.
 """

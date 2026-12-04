@@ -1,8 +1,8 @@
 //! Per-kind cell-grid renderers.
 //!
-//! B-1183 ships the four foundational kinds; B-1184 maps the rest of the
-//! [`native_gui_core::WidgetKind`] catalog as separate family modules so this
-//! file stays a thin dispatch table.
+//! The foundational kinds live in `basic`; the rest of the
+//! [`native_gui_core::WidgetKind`] catalog is split into separate family modules
+//! so this file stays a thin dispatch table.
 
 pub(crate) mod basic;
 pub(crate) use basic::draw_label_with_wrap;

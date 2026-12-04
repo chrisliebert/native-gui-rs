@@ -2,13 +2,13 @@
 //! backend restyles native controls, switches light/dark at runtime from the
 //! toggle button, and shows per-widget `ThemeOverride`s.
 //!
-//! The screenshot evidence for B-230 captures the dark theme applied at
+//! The screenshot captures the dark theme applied at
 //! startup: the window background, control surfaces, and text colors all
 //! change, which is the observable token application the row requires.
 //!
 //! The TUI lane has no native theming: it keeps the resolved theme and
 //! overrides on the shared `Ui` record and renders its default cell palette,
-//! saying so in the status line instead of failing the capture (B-1214).
+//! saying so in the status line instead of failing the capture.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -38,7 +38,7 @@ use native_gui::{
 /// defaults for `set_theme`/`set_theme_override`), so the example keeps the
 /// resolved theme on the shared `Ui` record and lets the cell grid render its
 /// default palette. Desktop and Web lanes keep the strict `expect` paths:
-/// a missing native mapping there is a real failure (B-1214).
+/// a missing native mapping there is a real failure.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -235,7 +235,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     let mut mode = ThemeMode::Dark;
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_WIDGET_THEME_AUTOCLOSE_MS (or the shared NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while let Ok(Some(event)) = platform_backend::wait_event_bounded(&mut ui, &autoclose) {

@@ -2,7 +2,7 @@
 .SYNOPSIS
   Checks that an app depending on native-gui from OUTSIDE this repository
   gets Common Controls v6 (themed controls) without a manifest of its own
-  (B-1578).
+  .
 
 .DESCRIPTION
   Builds scripts/downstream_comctl6/main.rs as a standalone crate in a temp

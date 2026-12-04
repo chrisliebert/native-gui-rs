@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release binary size per platform backend (backlog B-326 / DEFENSE-001, target (e)).
+# Release binary size per platform backend (DEFENSE-001, target (e)).
 #
 # Builds the release library and one representative example with the host's
 # backend feature, then reports raw bytes + MiB and checks the documented

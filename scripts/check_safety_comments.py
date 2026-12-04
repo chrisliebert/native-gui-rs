@@ -5,14 +5,14 @@ Every backend is scanned across its whole crate source tree
 (``crates/<name>/src/**/*.rs``, sorted so the order is deterministic), not just
 its ``lib.rs``: module files such as ``crates/native-gui-win32/src/tray.rs`` carry
 ``unsafe`` sites of their own, and another ``tray.rs``-style module must not be
-able to land outside the hygiene check (B-991). When a crate's ``src``
+able to land outside the hygiene check. When a crate's ``src``
 directory is absent the checker falls back to the historical single-file
 location, so the pre-crate in-tree layout keeps working.
 
 Invoked without ``--backend`` the checker scans *every* backend (Cocoa, GTK,
 Win32) and fails when any of them fails, so a backend registered in ``SOURCES``
 is enforced by the existing CI step rather than waiting for a step of its own
-(B-997). ``--backend <name>`` narrows the scan to one backend; ``--all`` states
+. ``--backend <name>`` narrows the scan to one backend; ``--all`` states
 the default explicitly. The rule is adjacency: the line directly above the
 ``unsafe`` keyword must open with ``// SAFETY:``, so a wrapped comment whose
 last line continues the sentence is reported exactly like a missing one.
@@ -173,7 +173,7 @@ def _fixture_cases(record: Callable[[str, object, object], None], tmp: Path) -> 
 
 
 def _repo_cases(record: Callable[[str, object, object], None]) -> None:
-    """Regression guard for B-991 (whole trees) and B-997 (GTK coverage)."""
+    """Regression guard for whole-tree coverage and GTK coverage."""
     for backend in sorted(SOURCES):
         record(f"{backend}: sources discovered", bool(sources_for(backend)), True)
     tray = ROOT / "crates" / "native-gui-win32" / "src" / "tray.rs"

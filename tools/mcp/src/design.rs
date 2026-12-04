@@ -1,7 +1,7 @@
 //! Mirror of the WYSIWYG design schema (`.native-gui-design.json`) for the MCP-004
 //! authoring tools: `design_validate` and `design_to_rust`.
 //!
-//! # Schema-home decision (B-284)
+//! # Schema-home decision
 //!
 //! The executable design model stays in `apps/native-gui-builder/src/wysiwyg/`
 //! (`document.rs` + `json.rs`): it is editor application state (document-local
@@ -1255,7 +1255,7 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
             }
         }
 
-        // The document root carries its own WindowProps (B-411).
+        // The document root carries its own WindowProps.
         if node.kind == WidgetKind::Window {
             if node.props.text.is_none() {
                 code.push_str(&set_line(

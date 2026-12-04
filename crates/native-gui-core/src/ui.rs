@@ -84,7 +84,7 @@ pub enum LoopFlow {
     Exit,
 }
 
-/// Why a bounded UI run stopped (MACOS-EX-003b, B-1005).
+/// Why a bounded UI run stopped (MACOS-EX-003b).
 ///
 /// Returned by [`Ui::run_bounded`] and [`Ui::run_bounded_with`], the
 /// autoclose-aware runners a capture or smoke harness uses to let an app end
@@ -276,7 +276,7 @@ pub trait Backend: TextMeasure {
     /// Creates a submenu under `parent_id`.
     ///
     /// `slot_id` names the submenu's row inside the parent's ordered list
-    /// (MENU-002, B-395); it is minted from the item-id space so a submenu
+    /// (MENU-002); it is minted from the item-id space so a submenu
     /// row can never be mistaken for a real item, and lanes that record
     /// order (Mock) store it next to the items.
     fn add_submenu(
@@ -372,7 +372,7 @@ pub trait Backend: TextMeasure {
     fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()>;
     /// Sets selected index for widgets exposing item/page selection.
     fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()>;
-    /// Sets page labels for a tabs widget (B-349).
+    /// Sets page labels for a tabs widget.
     ///
     /// Labels follow the attached pages in attach order. Backends relabel
     /// pages they have already applied (Win32 strip items, GTK notebook
@@ -433,7 +433,7 @@ pub trait Backend: TextMeasure {
     }
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
-    /// Records a layout size floor for a widget (B-883).
+    /// Records a layout size floor for a widget.
     ///
     /// Forwarded by [`Ui::set_min_size`]. Backends with a native flow layout
     /// consult the recorded minimum as a lower bound when they place
@@ -488,7 +488,7 @@ pub trait Backend: TextMeasure {
     }
     /// Mirrors a declarative container's flexbox padding (`[top, right,
     /// bottom, left]`, logical pixels) onto lanes whose containers lay their
-    /// children out natively (GTK boxes, B-809). Lanes that place children
+    /// children out natively (GTK boxes). Lanes that place children
     /// from the computed layout already honour the computed layout style and keep this
     /// default no-op. The declarative gap is deliberately not mirrored: a
     /// native box cannot shrink controls below their native minimum, so a
@@ -499,7 +499,7 @@ pub trait Backend: TextMeasure {
         Ok(())
     }
     /// Hosts an advanced-control family inside `host` and reports the
-    /// runtime capability record for that family (ADV-002 §4, B-359).
+    /// runtime capability record for that family (ADV-002 §4).
     ///
     /// The default refuses with a typed error, so a lane never silently
     /// pretends to host a family; Mock and Win32 override this behind the
@@ -577,7 +577,7 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
     /// Reports whether the last row of a row widget is currently visible
-    /// (follow-tail detection, B-737): `true` when the lane can observe the
+    /// (follow-tail detection): `true` when the lane can observe the
     /// scroll position and the bottom-most row lies inside the viewport.
     ///
     /// Same capability contract as [`Self::visible_anchor_index`]: a lane
@@ -603,7 +603,7 @@ pub trait Backend: TextMeasure {
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
     ///
     /// The matrix is shared as one [`Arc`] between the manager's spec and the
-    /// backend, so neither keeps a private resident copy (B-870).
+    /// backend, so neither keeps a private resident copy.
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -743,7 +743,7 @@ pub trait Backend: TextMeasure {
     ///
     /// The default reports the typed unsupported error: a lane that has not
     /// composed the native toolbar refuses instead of pretending the items
-    /// took effect. GTK/Win32/Cocoa compositions land with NPC-008 (B-099).
+    /// took effect. GTK/Win32/Cocoa compositions land with NPC-008.
     fn set_toolbar_items(&mut self, _widget_id: WidgetId, _items: &[ToolbarItem]) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("toolbar"))
     }
@@ -803,7 +803,7 @@ pub trait Backend: TextMeasure {
         widget_id: WidgetId,
         direction: ContainerDirection,
     ) -> GuiResult<()>;
-    /// Sets wrap behavior for container widgets (B-1481).
+    /// Sets wrap behavior for container widgets.
     fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
         let _ = (widget_id, wrap);
         Ok(())
@@ -949,7 +949,7 @@ pub trait Backend: TextMeasure {
     ///
     /// Default: no-op — the `Ui` layer keeps an in-memory mirror so paste
     /// still works. Native backends override this with real OS clipboard
-    /// writes (GTK today; Win32 tracked in B-053).
+    /// writes (GTK today; Win32 tracked).
     fn set_clipboard_text(&mut self, _text: &str) -> GuiResult<()> {
         Ok(())
     }
@@ -971,7 +971,7 @@ pub trait Backend: TextMeasure {
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
     /// without a native accessibility bridge must not silently ignore the
-    /// request. GTK/Win32/Cocoa apply the model in rows B-205/B-206/B-207.
+    /// request. GTK, Win32 and Cocoa apply the model in their own bridges.
     fn set_accessible_name(&mut self, _widget_id: WidgetId, _name: &str) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "accessible name".to_owned(),
@@ -1008,7 +1008,7 @@ pub trait Backend: TextMeasure {
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
     /// without a native focus mapping must not silently ignore the request.
-    /// GTK/Win32/Cocoa application lands in B-224.
+    /// GTK/Win32/Cocoa application lands.
     fn set_focus(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("focus".to_owned()))
     }
@@ -1024,7 +1024,7 @@ pub trait Backend: TextMeasure {
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
     /// without a native theming mapping must not silently ignore the request.
-    /// GTK/Win32/Cocoa application lands in B-230.
+    /// GTK/Win32/Cocoa application lands.
     fn set_theme(&mut self, _theme: &Theme) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme".to_owned()))
     }
@@ -1060,7 +1060,7 @@ pub trait Backend: TextMeasure {
     fn system_theme_mode(&self) -> Option<ThemeMode> {
         None
     }
-    /// Returns whether the OS high-contrast accessibility mode is active (B-832).
+    /// Returns whether the OS high-contrast accessibility mode is active.
     fn system_high_contrast(&self) -> bool {
         false
     }
@@ -1119,7 +1119,7 @@ pub trait Backend: TextMeasure {
         Ok(self.displays()?.into_iter().find(|display| display.primary))
     }
     /// Reports the display scale factor (relative to 96 DPI) of the display
-    /// hosting `widget_id` (EVENT-009, B-526).
+    /// hosting `widget_id` (EVENT-009).
     ///
     /// [`Ui`] uses the value to project incoming pointer input: a lane that
     /// receives physical pixels from the OS (Win32 under Per-Monitor v2)
@@ -1262,7 +1262,7 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("ui_timer".to_owned()))
     }
 
-    /// Enables or disables a menu item (B-306).
+    /// Enables or disables a menu item.
     ///
     /// State-dependent commands (Undo, Redo, Clear) grey out instead of
     /// looking actionable. Default: [`GuiError::UnsupportedCapability`] —
@@ -1273,7 +1273,7 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Relabels an existing menu item (MENU-002, B-395).
+    /// Relabels an existing menu item (MENU-002).
     ///
     /// State-driven menus (recent-file lists, session lists, plugin menus)
     /// relabel rows in place instead of rebuilding the whole bar. Default:
@@ -1285,8 +1285,8 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Inserts a menu item at `index` inside an existing menu (MENU-002,
-    /// B-395); an index past the end appends.
+    /// Inserts a menu item at `index` inside an existing menu (MENU-002); an index past the end
+    /// appends.
     fn insert_menu_item(
         &mut self,
         _menu_id: MenuId,
@@ -1300,21 +1300,21 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Removes a menu item from its menu (MENU-002, B-395).
+    /// Removes a menu item from its menu (MENU-002).
     fn remove_menu_item(&mut self, _item_id: MenuItemId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "dynamic_menu_items".to_owned(),
         ))
     }
 
-    /// Detaches a submenu from its parent and drops it (MENU-002, B-395).
+    /// Detaches a submenu from its parent and drops it (MENU-002).
     fn remove_submenu(&mut self, _submenu_id: MenuId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "dynamic_menu_items".to_owned(),
         ))
     }
 
-    /// Sets the minimum dimensions for a top-level window (B-820).
+    /// Sets the minimum dimensions for a top-level window.
     ///
     /// Backends without window minimum size support report
     /// [`GuiError::UnsupportedCapability`].
@@ -1324,7 +1324,7 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Sets whether a top-level window can be resized by the user (B-820).
+    /// Sets whether a top-level window can be resized by the user.
     ///
     /// Backends without resizable control report
     /// [`GuiError::UnsupportedCapability`].
@@ -1332,21 +1332,21 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("set_resizable".to_owned()))
     }
 
-    /// Sets placeholder/hint text on a text input widget (B-806).
+    /// Sets placeholder/hint text on a text input widget.
     fn set_placeholder_text(&mut self, _widget_id: WidgetId, _text: &str) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "set_placeholder_text".to_owned(),
         ))
     }
 
-    /// Sets styled text runs for a rich text widget (MD-003a, B-795).
+    /// Sets styled text runs for a rich text widget (MD-003a).
     fn set_rich_text_runs(&mut self, _widget_id: WidgetId, _runs: &[TextRun]) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "set_rich_text_runs".to_owned(),
         ))
     }
 
-    /// Sets inline images for a rich text widget (MD-005, B-800).
+    /// Sets inline images for a rich text widget (MD-005).
     fn set_rich_text_images(
         &mut self,
         _widget_id: WidgetId,
@@ -1362,7 +1362,7 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("spell_check".to_owned()))
     }
 
-    /// Sets monospace font rendering for text-bearing widgets (B-1054).
+    /// Sets monospace font rendering for text-bearing widgets.
     fn set_monospace(&mut self, _widget_id: WidgetId, _monospace: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("set_monospace"))
     }
@@ -1381,34 +1381,34 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedWidget("set_row_icons"))
     }
 
-    /// Creates a native system tray icon from a specification (CAP-006, B-957).
+    /// Creates a native system tray icon from a specification (CAP-006).
     ///
     /// Backends without system tray support return [`GuiError::UnsupportedCapability`].
     fn create_tray_icon(&mut self, _spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Destroys a native system tray icon by id (CAP-006, B-957).
+    /// Destroys a native system tray icon by id (CAP-006).
     fn destroy_tray_icon(&mut self, _id: TrayIconId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Sets or updates the tooltip text for a system tray icon (CAP-006, B-957).
+    /// Sets or updates the tooltip text for a system tray icon (CAP-006).
     fn set_tray_icon_tooltip(&mut self, _id: TrayIconId, _tooltip: &str) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Attaches or detaches a context menu for a system tray icon (CAP-006, B-957).
+    /// Attaches or detaches a context menu for a system tray icon (CAP-006).
     fn set_tray_icon_menu(&mut self, _id: TrayIconId, _menu: Option<MenuId>) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Shows or hides a system tray icon (CAP-006, B-957).
+    /// Shows or hides a system tray icon (CAP-006).
     fn set_tray_icon_visible(&mut self, _id: TrayIconId, _visible: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Replaces the icon pixels of a system tray icon (CAP-006, B-988).
+    /// Replaces the icon pixels of a system tray icon (CAP-006).
     ///
     /// `None` restores the platform default image. The payload uses the same
     /// portable encoding as [`TrayIconSpec::icon_bytes`]; a backend that can
@@ -1427,7 +1427,7 @@ pub trait Backend: TextMeasure {
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
 type AutoLayoutFn<B> = fn(&mut Ui<B>, WidgetId, f32, f32) -> GuiResult<()>;
 
-/// Fallback minimum height for a `Tabs` widget strip (B-657, B-662), ensuring empty
+/// Fallback minimum height for a `Tabs` widget strip, ensuring empty
 /// tab pages do not collapse the tab bar to zero height when the backend does not
 /// provide a natural size measurement.
 pub const MIN_TABS_HEIGHT: f32 = 30.0;
@@ -1440,11 +1440,11 @@ pub struct Ui<B: Backend> {
     /// maintained on every edge mutation (`create_with` with a configured
     /// parent, `attach`, `reparent`, `remove`) so subtree teardown visits
     /// each parent-child edge exactly once - O(N) - instead of rescanning
-    /// the whole widget map per node (B-525, PERF-007). A child appears at
+    /// the whole widget map per node (PERF-007). A child appears at
     /// most once, under at most one parent.
     children_index: HashMap<WidgetId, Vec<WidgetId>>,
     /// Branch roots whose subtree style seeding must be (re)applied by the
-    /// next `compute_layout` pass (PERF-006, B-521). `invalidate_layout`
+    /// next `compute_layout` pass (PERF-006). `invalidate_layout`
     /// keeps the schedule ancestor-free with an O(D) parent-chain walk, so
     /// the pass visits each invalidated branch exactly once and clean
     /// branches keep their layout caches, natural sizes, and geometry.
@@ -1465,10 +1465,10 @@ pub struct Ui<B: Backend> {
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_item_to_menu: HashMap<MenuItemId, MenuId>,
     /// Parent link for every submenu, so `remove_submenu` can detach it
-    /// from the owning bar (MENU-002, B-395).
+    /// from the owning bar (MENU-002).
     menu_parents: HashMap<MenuId, MenuId>,
     /// Row slot minted for each submenu, kept out of the item-id space used
-    /// by real items (MENU-002, B-395).
+    /// by real items (MENU-002).
     submenu_slots: HashMap<MenuId, MenuItemId>,
     next_id: u64,
     next_menu_id: u64,
@@ -1494,14 +1494,14 @@ pub struct Ui<B: Backend> {
     theme: Theme,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
-    /// Windows whose declarative layout is recomputed on resize events (B-648).
+    /// Windows whose declarative layout is recomputed on resize events.
     layout_roots: HashSet<WidgetId>,
-    /// Widgets currently hidden via `hide` or `set_visible` (B-657).
+    /// Widgets currently hidden via `hide` or `set_visible`.
     hidden_widgets: HashSet<WidgetId>,
-    /// Last client size each layout root was laid out at (B-819), so
+    /// Last client size each layout root was laid out at, so
     /// pending invalidations can be flushed before the next event wait.
     layout_root_sizes: HashMap<WidgetId, (f32, f32)>,
-    /// Layout minimums recorded by `set_min_size` (B-819); `seed_branch`
+    /// Layout minimums recorded by `set_min_size`; `seed_branch`
     /// re-applies them on every pass.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Declared DataGrid columns (`set_data_grid_columns`, dogfood report
@@ -1510,11 +1510,11 @@ pub struct Ui<B: Backend> {
     /// Data rows last set through `set_data_grid_data_rows`, kept so a later
     /// column change can re-render header + data.
     data_grid_data: HashMap<WidgetId, Vec<Vec<String>>>,
-    /// Preferred width constraints recorded by `set_preferred_width` (B-817).
+    /// Preferred width constraints recorded by `set_preferred_width`.
     preferred_widths: HashMap<WidgetId, u32>,
-    /// Minimum window sizes recorded by `set_window_min_size` (B-820).
+    /// Minimum window sizes recorded by `set_window_min_size`.
     window_min_sizes: HashMap<WidgetId, (u32, u32)>,
-    /// Window resizable flags recorded by `set_resizable` (B-820).
+    /// Window resizable flags recorded by `set_resizable`.
     window_resizable: HashMap<WidgetId, bool>,
     /// Last successfully applied window options.
     window_options: HashMap<WidgetId, WindowOptions>,
@@ -1525,9 +1525,9 @@ pub struct Ui<B: Backend> {
     /// native surface.
     gpu_degraded: HashMap<WidgetId, GpuDegradationPolicy>,
     gpu_degradation_policy: GpuDegradationPolicy,
-    /// Repository-owned layout tree (B-1089 / B-1095).
+    /// Repository-owned layout tree.
     pub layout_tree: LayoutTree,
-    /// Mapping of WidgetId to owned LayoutNodeId (B-1095).
+    /// Mapping of WidgetId to owned LayoutNodeId.
     pub layout_nodes: std::collections::HashMap<WidgetId, LayoutNodeId>,
     /// Auto-layout hook installed once layout sizing, container flow, or
     /// explicit layout roots are used so minimal apps that never configure
@@ -1553,7 +1553,7 @@ pub struct Ui<B: Backend> {
     >,
     #[cfg(feature = "async")]
     task_handles: std::collections::HashMap<crate::async_ui::TaskId, crate::async_ui::TaskHandle>,
-    /// Next advanced operation id (ADV-002 §7, B-359); allocated by the
+    /// Next advanced operation id (ADV-002 §7); allocated by the
     /// feature-gated advanced facades.
     #[cfg(feature = "property-grid")]
     pub(crate) next_operation_id: u64,
@@ -1643,7 +1643,7 @@ impl<B: Backend> Ui<B> {
         self.backend
     }
 
-    /// Creates a widget from a configured [`WidgetSpec`] (B-400).
+    /// Creates a widget from a configured [`WidgetSpec`].
     ///
     /// The `Ui` allocates the identifier and keeps it authoritative: a closure
     /// that writes `spec.id` cannot break the bookkeeping. `configure` may set
@@ -1678,7 +1678,7 @@ impl<B: Backend> Ui<B> {
         }
 
         // A parent configured at creation time joins the adjacency index
-        // exactly like an `attach` would (B-525). Validate it before the
+        // exactly like an `attach` would. Validate it before the
         // backend allocates anything: a bad parent must not leave an orphan
         // widget or an edge no widget owns (BUG-001).
         let configured_parent = spec.parent;
@@ -1765,7 +1765,7 @@ impl<B: Backend> Ui<B> {
         // SplitPane panes fill the pane on the cross axis like a Container's
         // children (dogfooding: a padded Container in a SplitPane kept
         // its padding-only height instead of stretching).
-        // Tabs pages fill the Tabs height the same way (B-1406); see
+        // Tabs pages fill the Tabs height the same way; see
         // `style_tab_page` for their width.
         #[cfg(feature = "widgets-containers")]
         let is_stretch_container = matches!(
@@ -1859,7 +1859,7 @@ impl<B: Backend> Ui<B> {
         self.menus.insert(submenu_id, Vec::new());
         // Track where the submenu hangs and hold its slot in the parent's
         // ordered item list so index math and removal stay honest
-        // (MENU-002, B-395).
+        // (MENU-002).
         self.menu_parents.insert(submenu_id, parent_id);
         self.submenu_slots.insert(submenu_id, slot_id);
         if let Some(items) = self.menus.get_mut(&parent_id) {
@@ -1911,7 +1911,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Enables or disables a menu item so state-dependent commands (Undo,
-    /// Redo, Clear) grey out instead of looking actionable (B-306).
+    /// Redo, Clear) grey out instead of looking actionable.
     ///
     /// Backends without a native mapping return
     /// [`GuiError::UnsupportedCapability`] instead of a silent no-op.
@@ -1925,7 +1925,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_menu_item_enabled(item_id, enabled)
     }
 
-    /// Relabels a menu item in place (MENU-002, B-395).
+    /// Relabels a menu item in place (MENU-002).
     ///
     /// State-driven menus (a recent-files list, session lists, plugin menus)
     /// update existing rows instead of closing and rebuilding the bar. The
@@ -1942,7 +1942,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_menu_item_text(item_id, text)
     }
 
-    /// Inserts an item into an existing menu at `index` (MENU-002, B-395).
+    /// Inserts an item into an existing menu at `index` (MENU-002).
     ///
     /// An index past the end appends, matching the slice-insert rule the
     /// bookkeeping uses, so a stale index can never panic a lane.
@@ -1956,7 +1956,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Inserts an item with an optional keyboard shortcut at `index`
-    /// (MENU-002, B-395).
+    /// (MENU-002).
     pub fn insert_menu_item_with_shortcut(
         &mut self,
         menu_id: MenuId,
@@ -1989,7 +1989,7 @@ impl<B: Backend> Ui<B> {
         Ok(item_id)
     }
 
-    /// Removes a menu item from its menu (MENU-002, B-395).
+    /// Removes a menu item from its menu (MENU-002).
     ///
     /// Any `on_menu_item_selected` callback registered for the item is
     /// dropped with it, so a stale row cannot fire into a dead handler.
@@ -2011,7 +2011,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Detaches a submenu from its parent and drops it (MENU-002, B-395).
+    /// Detaches a submenu from its parent and drops it (MENU-002).
     ///
     /// The submenu's own rows and their callbacks go with it, mirroring
     /// `remove_menu_item`. Menus created with `create_menu` have no parent
@@ -2068,7 +2068,7 @@ impl<B: Backend> Ui<B> {
         self.backend.attach_context_menu(widget_id, menu_id)
     }
 
-    // System tray & status icons (CAP-006, CAP-007, B-957)
+    // System tray & status icons (CAP-006, CAP-007)
 
     /// Creates a system tray icon with the given tooltip.
     ///
@@ -2080,7 +2080,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Creates a system tray icon with the given tooltip and icon pixels
-    /// (CAP-006, B-988).
+    /// (CAP-006).
     ///
     /// `icon_bytes` travels to the backend through
     /// [`TrayIconSpec::icon_bytes`], so the payload uses the shared encoding
@@ -2152,7 +2152,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Replaces the icon pixels of a system tray icon (CAP-006, B-988).
+    /// Replaces the icon pixels of a system tray icon (CAP-006).
     ///
     /// `None` restores the platform default image. The stored specification is
     /// only updated once the backend accepted the new payload, so a lane that
@@ -2626,7 +2626,7 @@ impl<B: Backend> Ui<B> {
     /// An embedded NUL is rejected before the spec or the backend changes.
     /// Native string APIs (`SetWindowTextW`, GTK C strings, `NSString`)
     /// truncate at the first NUL, so accepting one would store a suffix the
-    /// control never shows (B-1159).
+    /// control never shows.
     pub fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         Self::reject_embedded_nul(text)?;
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -2742,11 +2742,11 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets placeholder/hint text on a `TextInput` widget (B-806).
+    /// Sets placeholder/hint text on a `TextInput` widget.
     ///
     /// An embedded NUL is rejected before the spec or the backend changes:
     /// cue-banner APIs (`EM_SETCUEBANNER`, GTK placeholder, AppKit
-    /// `setPlaceholderString:`) truncate at the first NUL (B-1159).
+    /// `setPlaceholderString:`) truncate at the first NUL.
     pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         Self::reject_embedded_nul(text)?;
         let spec = self.require_property(widget_id, WidgetProperty::PlaceholderText)?;
@@ -2765,7 +2765,8 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`,
+    /// `RichText`).
     pub fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
         self.require_property(widget_id, WidgetProperty::Monospace)?;
         self.backend.set_monospace(widget_id, monospace)?;
@@ -2847,7 +2848,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_spell_check(widget_id, enabled)
     }
 
-    /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
+    /// Sets styled text runs on a `RichText` widget (MD-003a).
     pub fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
         self.require_property(widget_id, WidgetProperty::RichTextRuns)?;
         self.backend.set_rich_text_runs(widget_id, runs)?;
@@ -2857,7 +2858,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets inline images on a `RichText` widget (MD-005, B-800).
+    /// Sets inline images on a `RichText` widget (MD-005).
     pub fn set_rich_text_images(
         &mut self,
         widget_id: WidgetId,
@@ -2979,7 +2980,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Resolves the dynamic minimum height floor for a `Tabs` widget strip (B-657, B-662).
+    /// Resolves the dynamic minimum height floor for a `Tabs` widget strip.
     ///
     /// If the backend provides a positive natural height for the widget (e.g.
     /// measured tab strip typography, platform theme metrics, or DPI-scaled tab buttons),
@@ -3177,7 +3178,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets how much of its parent container's spare main-axis space a
-    /// widget absorbs on each layout pass (B-810).
+    /// widget absorbs on each layout pass.
     ///
     /// This is the imperative counterpart of the declarative
     /// [`crate::declarative::Node::flex_grow`]: `0.0` (the default) keeps
@@ -3210,7 +3211,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Returns the flex-grow factor set by [`Self::set_flex_grow`] (B-810).
+    /// Returns the flex-grow factor set by [`Self::set_flex_grow`].
     pub fn flex_grow(&self, widget_id: WidgetId) -> GuiResult<f32> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3222,7 +3223,7 @@ impl<B: Backend> Ui<B> {
         self.layout_tree.style(*node).map(|style| style.flex_grow)
     }
 
-    /// Sets the smallest size layout passes may give a widget (B-819).
+    /// Sets the smallest size layout passes may give a widget.
     ///
     /// Unlike [`Self::set_size`], which pins both axes, a minimum leaves the
     /// widget free to stretch across its parent's cross axis and, with
@@ -3233,7 +3234,7 @@ impl<B: Backend> Ui<B> {
     ///
     /// The floor is recorded on the shared model and forwarded to the backend
     /// so lanes that own their automatic layout (Win32) honour it too, not
-    /// just the shared pass (B-883).
+    /// just the shared pass.
     pub fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         if width < 0 || height < 0 {
             return Err(GuiError::Backend(
@@ -3257,7 +3258,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Returns the minimum recorded by [`Self::set_min_size`], `(0, 0)` when
-    /// none is set (B-819).
+    /// none is set.
     pub fn min_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3266,7 +3267,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets a width-only constraint on a widget's layout node, leaving its
-    /// height unconstrained (B-817).
+    /// height unconstrained.
     ///
     /// This allows panels and inspectors (such as in `gui_photo_gallery`)
     /// to fix their width without having to re-pin their height to match
@@ -3296,7 +3297,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Returns the preferred width set by [`Self::set_preferred_width`], or `None` if not set (B-817).
+    /// Returns the preferred width set by [`Self::set_preferred_width`], or `None` if not set.
     pub fn preferred_width(&self, widget_id: WidgetId) -> GuiResult<Option<u32>> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3304,7 +3305,7 @@ impl<B: Backend> Ui<B> {
         Ok(self.preferred_widths.get(&widget_id).copied())
     }
 
-    /// Sets the layout style on a widget using Native GUI-owned layout types (B-1084 / B-1080).
+    /// Sets the layout style on a widget using Native GUI-owned layout types.
     ///
     /// Validates all numeric constraints (finite numbers, non-negative factors and dimensions)
     /// before applying the style and schedules an incremental layout invalidation pass.
@@ -3326,7 +3327,8 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Returns the current layout style of a widget as an native-gui-owned [`crate::layout::Style`] (B-1084 / B-1080).
+    /// Returns the current layout style of a widget as an native-gui-owned
+    /// [`crate::layout::Style`].
     pub fn layout_style(&self, widget_id: WidgetId) -> GuiResult<crate::layout::Style> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3337,7 +3339,7 @@ impl<B: Backend> Ui<B> {
         self.layout_tree.style(node).cloned()
     }
 
-    /// Returns the computed layout rectangle for a widget in parent-local coordinates (B-1084 / B-1080).
+    /// Returns the computed layout rectangle for a widget in parent-local coordinates.
     pub fn layout_rect(&self, widget_id: WidgetId) -> GuiResult<crate::layout::LayoutRect> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3452,7 +3454,7 @@ impl<B: Backend> Ui<B> {
         ))
     }
 
-    /// Sets the minimum dimensions for a top-level window (B-820).
+    /// Sets the minimum dimensions for a top-level window.
     ///
     /// Returns [`GuiError::UnsupportedWidget`] if `widget_id` is not a window.
     pub fn set_window_min_size(
@@ -3473,7 +3475,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Returns the minimum size set on a window via [`Self::set_window_min_size`],
-    /// or derived from its layout root content minimum (B-820).
+    /// or derived from its layout root content minimum.
     pub fn window_min_size(&self, widget_id: WidgetId) -> GuiResult<Option<(u32, u32)>> {
         let spec = self
             .widgets
@@ -3506,7 +3508,7 @@ impl<B: Backend> Ui<B> {
         Ok(None)
     }
 
-    /// Returns only the explicit minimum size set on a window via [`Self::set_window_min_size`] (B-820).
+    /// Returns only the explicit minimum size set on a window via [`Self::set_window_min_size`].
     pub fn explicit_window_min_size(&self, widget_id: WidgetId) -> GuiResult<Option<(u32, u32)>> {
         let spec = self
             .widgets
@@ -3518,7 +3520,7 @@ impl<B: Backend> Ui<B> {
         Ok(self.window_min_sizes.get(&widget_id).copied())
     }
 
-    /// Sets whether a top-level window can be resized by the user (B-820).
+    /// Sets whether a top-level window can be resized by the user.
     ///
     /// Returns [`GuiError::UnsupportedWidget`] if `widget_id` is not a window.
     pub fn set_resizable(&mut self, widget_id: WidgetId, resizable: bool) -> GuiResult<()> {
@@ -3533,7 +3535,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_resizable(widget_id, resizable)
     }
 
-    /// Returns whether a window is resizable (B-820). Defaults to `true`.
+    /// Returns whether a window is resizable. Defaults to `true`.
     pub fn is_resizable(&self, widget_id: WidgetId) -> GuiResult<bool> {
         let spec = self
             .widgets
@@ -3549,7 +3551,7 @@ impl<B: Backend> Ui<B> {
             .unwrap_or(true))
     }
 
-    /// Alias for [`Self::is_resizable`] (B-820).
+    /// Alias for [`Self::is_resizable`].
     pub fn resizable(&self, widget_id: WidgetId) -> GuiResult<bool> {
         self.is_resizable(widget_id)
     }
@@ -3705,7 +3707,7 @@ impl<B: Backend> Ui<B> {
     /// shipped single-column row contract, where rows come from
     /// [`Self::set_data_list_items`]. A lane without a columned mapping
     /// reports the typed `UnsupportedCapability("list_view_columns")`
-    /// refusal (native mappings are B-528 follow-ups).
+    /// refusal (native mappings are follow-ups).
     #[cfg(feature = "widgets-data")]
     pub fn set_list_columns(
         &mut self,
@@ -3960,7 +3962,7 @@ impl<B: Backend> Ui<B> {
 
         // Re-anchor the topmost visible row: by key when it survived, else
         // clamped from its previous index. A lane that refuses the scroll is
-        // reported (B-737) instead of dropped.
+        // reported instead of dropped.
         if let Some(key) = anchor_key {
             if !rows.is_empty() {
                 let new_index = rows
@@ -3969,7 +3971,7 @@ impl<B: Backend> Ui<B> {
                     .or(anchor_old_index)
                     .map(|index| index.min(rows.len() - 1));
                 if let Some(index) = new_index {
-                    // B-737: a refused restoration is reported, not dropped -
+                    // A refused restoration is reported, not dropped -
                     // the apply otherwise left rows written and the viewport
                     // silently off-anchor.
                     self.backend.scroll_to_row(widget_id, index)?;
@@ -4051,7 +4053,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Reports whether the last row of a keyed row widget is currently
-    /// visible (follow-tail detection, B-737).
+    /// visible (follow-tail detection).
     ///
     /// Forwarded to the backend's [`Backend::rows_end_visible`] capability
     /// (the same `"scroll_anchor"` family as
@@ -4230,8 +4232,8 @@ impl<B: Backend> Ui<B> {
         self.set_data_grid_selection(widget_id, &selection)
     }
 
-    /// Installs an already-shared row matrix on the spec and the backend
-    /// (B-870), skipping the second copy a `&[Vec<String>]` round-trip costs.
+    /// Installs an already-shared row matrix on the spec and the backend,
+    /// skipping the second copy a `&[Vec<String>]` round-trip costs.
     #[cfg(feature = "widgets-data")]
     fn set_data_grid_rows_shared(
         &mut self,
@@ -4473,7 +4475,7 @@ impl<B: Backend> Ui<B> {
     /// The surface is clipped to the widget and composited over the canvas
     /// background, so transparent pixels display as the background while the
     /// stored buffer keeps its alpha. Replacing the surface repaints it
-    /// immediately; full typed image resources remain B-125's scope.
+    /// immediately; full typed image resources remain the scope.
     pub fn set_canvas_surface(
         &mut self,
         widget_id: WidgetId,
@@ -4497,7 +4499,7 @@ impl<B: Backend> Ui<B> {
     /// `DataGrid` (rows serialized), and text widgets (`TextInput`,
     /// `TextArea`, `Label`). The text is mirrored in the `Ui` and forwarded
     /// to the backend's platform clipboard where supported (GTK today;
-    /// Win32 tracked in B-053).
+    /// Win32 tracked).
     pub fn copy_to_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let spec = self.widget_spec(widget_id)?;
         spec.ensure_property(WidgetProperty::CopyToClipboard)?;
@@ -4808,7 +4810,7 @@ impl<B: Backend> Ui<B> {
     /// recorded, so a rejected list leaves the previous rows untouched. The
     /// accepted list is stored on the shared spec and forwarded to the
     /// backend; lanes without a native toolbar report the typed unsupported
-    /// error (NPC-008/B-099 composes them).
+    /// error (NPC-008 composes them).
     pub fn set_toolbar_items(
         &mut self,
         widget_id: WidgetId,
@@ -5049,7 +5051,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets wrap behavior for a container widget (`Container`, `GroupBox`, `SplitPane`, B-1481).
+    /// Sets wrap behavior for a container widget (`Container`, `GroupBox`, `SplitPane`).
     pub fn set_container_wrap(
         &mut self,
         widget_id: WidgetId,
@@ -5080,7 +5082,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Creates a flow container with horizontal direction, wrapping enabled,
-    /// and the specified uniform gap between children (`Container`, B-1481).
+    /// and the specified uniform gap between children (`Container`).
     pub fn create_flow_container(
         &mut self,
         parent: Option<WidgetId>,
@@ -5254,7 +5256,7 @@ impl<B: Backend> Ui<B> {
             if let Ok(mut root_style) = self.layout_tree.style(root_owned_node).cloned() {
                 // Value-guard the normalization: rewriting an unchanged style
                 // bumps `style_revision` and re-dirties the root, which would
-                // defeat the layout cache on every pass (PERF-008, B-1242).
+                // defeat the layout cache on every pass (PERF-008).
                 if root_style.align_items != Some(crate::layout::AlignItems::Stretch) {
                     root_style.align_items = Some(crate::layout::AlignItems::Stretch);
                     let _ = self.layout_tree.set_style(root_owned_node, root_style);
@@ -5323,7 +5325,7 @@ impl<B: Backend> Ui<B> {
 
         // A root cache hit means no style or measurement revision in the
         // subtree changed, so the cached geometry is already applied: skip
-        // the whole-tree write-back scan (PERF-008, B-1242) unless an
+        // the whole-tree write-back scan (PERF-008) unless an
         // imperative `set_position` left a spec position the engine owns.
         if self.layout_tree.metrics().cache_hits == cache_hits_before
             || self.layout_geometry_overridden
@@ -5377,9 +5379,9 @@ impl<B: Backend> Ui<B> {
 
     fn sort_layout_updates_parent_first(&self, updates: &mut [LayoutUpdate]) {
         // `sort_by_cached_key` computes each depth once instead of walking
-        // the parent chain on every comparison (PERF-008, B-1242). Tie-break by
+        // the parent chain on every comparison (PERF-008). Tie-break by
         // `widget_id.0` so sibling order (such as `SplitPane` panes) never
-        // depends on `HashMap` iteration order (B-1691).
+        // depends on `HashMap` iteration order.
         updates.sort_by_cached_key(|(widget_id, _, _)| {
             let mut depth = 0;
             let mut parent = self.widgets.get(widget_id).and_then(|spec| spec.parent);
@@ -5392,7 +5394,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Schedules a widget's branch for style seeding at the next layout pass
-    /// (PERF-006, B-521).
+    /// (PERF-006).
     ///
     /// The propagation is strictly topological: the parent chain is walked
     /// only until an ancestor is already scheduled for a subtree recompute
@@ -5537,7 +5539,7 @@ impl<B: Backend> Ui<B> {
 
     /// Applies the pass's style seeding to one scheduled branch (PERF-006).
     ///
-    /// The rules are the ones the pre-B-521 whole-tree sweep used: every
+    /// The rules are the ones the earlier whole-tree sweep used: every
     /// non-root node's `min_size` resets to zero (those natural sizes stay a
     /// shrinkable basis, so rows compress to the window instead of
     /// overflowing it), and a leaf's natural size is seeded for the axes
@@ -5633,7 +5635,8 @@ impl<B: Backend> Ui<B> {
                 next.display = expected_display;
                 changed = true;
             }
-            // App minimums (`set_min_size`, B-819) and preferred width (`set_preferred_width`, B-817) survive the reset.
+            // App minimums (`set_min_size`) and preferred width (`set_preferred_width`) survive the
+            // reset.
             let (app_min_width, app_min_height) =
                 self.min_sizes.get(&id).copied().unwrap_or((0, 0));
             let min_width = if let Some(&pref_w) = self.preferred_widths.get(&id) {
@@ -5836,7 +5839,7 @@ impl<B: Backend> Ui<B> {
     fn record_parent_edge(&mut self, parent: WidgetId, child: WidgetId) {
         // Move the child's edge in the adjacency index: release the previous
         // parent's entry before recording the new one, so re-attaching or
-        // moving a widget never leaves a stale or duplicated edge (B-525).
+        // moving a widget never leaves a stale or duplicated edge.
         if let Some(previous) = self.widgets.get(&child).and_then(|spec| spec.parent) {
             self.detach_child_edge(previous, child);
         }
@@ -5860,7 +5863,7 @@ impl<B: Backend> Ui<B> {
         self.invalidate_layout(child);
     }
 
-    /// Lays a `Tabs` page out at the full width of its `Tabs` (B-1406).
+    /// Lays a `Tabs` page out at the full width of its `Tabs`.
     ///
     /// Only one page is visible at a time, but the shared layout tree keeps
     /// every page as a flex child of the `Tabs` row. With the default style
@@ -5983,7 +5986,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Removes one parent-child edge from the adjacency index, dropping the
-    /// parent's key once it has no children left (B-525, PERF-007).
+    /// parent's key once it has no children left (PERF-007).
     fn detach_child_edge(&mut self, parent: WidgetId, child: WidgetId) {
         let became_empty = match self.children_index.get_mut(&parent) {
             Some(children) => {
@@ -6072,7 +6075,7 @@ impl<B: Backend> Ui<B> {
         self.backend.hide(widget_id)
     }
 
-    /// Sets whether a widget is visible or hidden (B-657).
+    /// Sets whether a widget is visible or hidden.
     ///
     /// Hidden widgets are given `display: Display::None` in the layout tree so
     /// they do not occupy layout space during `compute_layout`.
@@ -6090,10 +6093,10 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Whether the widget is effectively hidden, either directly via [`Self::hide`]
-    /// or by having an ancestor that is hidden (B-657).
+    /// or by having an ancestor that is hidden.
     pub fn is_effectively_hidden(&self, widget_id: WidgetId) -> bool {
         // Most UIs never hide anything; avoid walking the parent chain for
-        // every widget on every layout pass (PERF-008, B-1242).
+        // every widget on every layout pass (PERF-008).
         if self.hidden_widgets.is_empty() {
             return false;
         }
@@ -6119,7 +6122,7 @@ impl<B: Backend> Ui<B> {
         popups
     }
 
-    /// Captures a screenshot of the specified window as top-down RGBA pixels (B-946).
+    /// Captures a screenshot of the specified window as top-down RGBA pixels.
     ///
     /// Validates that `window_id` exists and is a [`WidgetKind::Window`], then forwards
     /// to the backend implementation.
@@ -6138,7 +6141,7 @@ impl<B: Backend> Ui<B> {
             .capture_window_rgba(window_id, include_decorations)
     }
 
-    /// Captures a screenshot of the specified widget as top-down RGBA pixels (B-946).
+    /// Captures a screenshot of the specified widget as top-down RGBA pixels.
     ///
     /// Validates that `widget_id` exists, then forwards to the backend implementation.
     pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
@@ -6148,7 +6151,7 @@ impl<B: Backend> Ui<B> {
         self.backend.capture_widget_rgba(widget_id)
     }
 
-    /// Reads live text for a widget (E2E readback, B-950).
+    /// Reads live text for a widget (E2E readback).
     ///
     /// Validates `widget_id`, attempts live backend readback, and gracefully falls
     /// back to the cached `spec.text` if the backend returns `Ok(None)`.
@@ -6162,7 +6165,7 @@ impl<B: Backend> Ui<B> {
         }
     }
 
-    /// Reads live checked state for a checkbox/radio widget (E2E readback, B-950).
+    /// Reads live checked state for a checkbox/radio widget (E2E readback).
     ///
     /// Validates `widget_id`, attempts live backend readback, and gracefully falls
     /// back to the cached `spec.checked` if the backend returns `Ok(None)`.
@@ -6176,7 +6179,7 @@ impl<B: Backend> Ui<B> {
         }
     }
 
-    /// Simulates a native click on an actionable widget (E2E action, B-950).
+    /// Simulates a native click on an actionable widget (E2E action).
     ///
     /// Validates `widget_id` and forwards to the backend implementation.
     pub fn native_click(&self, widget_id: WidgetId) -> GuiResult<bool> {
@@ -6186,7 +6189,7 @@ impl<B: Backend> Ui<B> {
         self.backend.native_click(widget_id)
     }
 
-    /// Simulates native text input on an editable widget (E2E action, B-950).
+    /// Simulates native text input on an editable widget (E2E action).
     ///
     /// Validates `widget_id` and forwards to the backend implementation.
     pub fn native_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<bool> {
@@ -6206,7 +6209,7 @@ impl<B: Backend> Ui<B> {
     /// The child walk follows the adjacency index (`children_index`), so
     /// tearing down a subtree of size `N` visits each parent-child edge
     /// exactly once: `O(N)` in the subtree size, independent of the total
-    /// widget count (B-525, PERF-007). Descendants are still removed first
+    /// widget count (PERF-007). Descendants are still removed first
     /// so no child outlives its parent, and index edges are only released
     /// after a removal has actually succeeded, so a backend refusal leaves
     /// the surviving edges intact for a retry.
@@ -6443,7 +6446,7 @@ impl<B: Backend> Ui<B> {
         ids
     }
 
-    /// Returns focus candidates in 2D spatial reading order (top-to-bottom, left-to-right, B-1490).
+    /// Returns focus candidates in 2D spatial reading order (top-to-bottom, left-to-right).
     ///
     /// Unlike [`Self::focus_order`], which returns candidates in monotonic `WidgetId`
     /// creation order, `spatial_focus_order` queries layout coordinates and partitions
@@ -6616,7 +6619,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Projects a pointer coordinate from the display's native pixel space
-    /// into logical (96-DPI) coordinates for `widget_id` (EVENT-009, B-526).
+    /// into logical (96-DPI) coordinates for `widget_id` (EVENT-009).
     ///
     /// [`Ui`] already applies this to every [`UiEvent::PointerDown`],
     /// [`UiEvent::PointerMove`], and [`UiEvent::PointerUp`] it dispatches, so
@@ -6643,7 +6646,7 @@ impl<B: Backend> Ui<B> {
         self.backend.system_theme_mode()
     }
 
-    /// Returns whether the OS high-contrast accessibility mode is active (B-832).
+    /// Returns whether the OS high-contrast accessibility mode is active.
     pub fn system_high_contrast(&self) -> bool {
         self.backend.system_high_contrast()
     }
@@ -6850,7 +6853,7 @@ impl<B: Backend> Ui<B> {
         report
     }
 
-    /// Drains and invokes any pending typed task completion callbacks (B-1482).
+    /// Drains and invokes any pending typed task completion callbacks.
     #[cfg(feature = "async")]
     pub fn drain_task_callbacks(&mut self) {
         let mut completed = Vec::new();
@@ -6871,20 +6874,20 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Spawns a background worker thread and delivers its typed return value to
-    /// `callback` on the UI thread when complete (B-1482).
+    /// `callback` on the UI thread when complete.
     ///
     /// This pattern mimics Tauri's `invoke()`, eliminating manual `TaskId`
     /// maps and custom task events. If the task is cancelled via [`crate::async_ui::TaskHandle::cancel`],
     /// the completion callback is skipped.
     /// Attempts to spawn a background worker thread and deliver its typed return value
-    /// to `callback` on the UI thread when complete (B-1482, B-1485).
+    /// to `callback` on the UI thread when complete.
     ///
     /// If thread creation fails (e.g. OS thread resource exhaustion), returns
     /// `GuiError::ResourceExhausted` and cleans up task bookkeeping.
     ///
     /// If `worker` panics, the panic is caught and isolated: `callback` is safely dropped
     /// without executing, the `TaskHandle` is marked finished, and `UiEvent::Task(TaskEvent::Failed)`
-    /// is dispatched on the UI thread, preventing permanent callback or memory leaks (B-1485).
+    /// is dispatched on the UI thread, preventing permanent callback or memory leaks.
     #[cfg(feature = "async")]
     pub fn try_spawn_task_with_callback<T, W, C>(
         &mut self,
@@ -6976,7 +6979,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Spawns a background worker thread and delivers its typed return value to
-    /// `callback` on the UI thread when complete (B-1482, B-1485).
+    /// `callback` on the UI thread when complete.
     ///
     /// This pattern mimics Tauri's `invoke()`, eliminating manual `TaskId`
     /// maps and custom task events. If the task is cancelled via [`crate::async_ui::TaskHandle::cancel`],
@@ -7000,7 +7003,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Records one command's outcome, emitting the dead-letter event for
-    /// widget commands that did not apply (ASYNC-009, B-527): counting them
+    /// widget commands that did not apply (ASYNC-009): counting them
     /// in `rejected` alone hid teardown races from applications.
     #[cfg(feature = "async")]
     fn note_task_outcome(
@@ -7186,7 +7189,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Projects a pointer event's coordinates onto the logical (96-DPI) space
-    /// every app hit-tests against (EVENT-009, B-526).
+    /// every app hit-tests against (EVENT-009).
     ///
     /// Applied once per event, on the single path out of `Ui` — every
     /// `wait_event`/`poll_event` return and therefore every dispatch API and
@@ -7315,7 +7318,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Runs the application event loop until it closes, with an optional
-    /// autoclose budget (MACOS-EX-003b, B-1005).
+    /// autoclose budget (MACOS-EX-003b).
     ///
     /// `budget == None` is exactly [`Self::run_until_closed`]: the loop parks
     /// in `wait_event` with no polling and returns once a
@@ -7326,7 +7329,7 @@ impl<B: Backend> Ui<B> {
     /// — see [`RunStop`] for which.
     ///
     /// This is the library half of the `NATIVE_GUI_<APP>_AUTOCLOSE_MS` contract the
-    /// example-level hook established (B-442): an unattended capture run must
+    /// example-level hook established: an unattended capture run must
     /// end by itself, because the runner's `TERM` can only ever be reported as
     /// a hang. The budget itself is resolved by
     /// [`crate::autoclose::from_env`], which the `native-gui` facade's `app::run`
@@ -7350,7 +7353,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// [`Self::run_until_closed_with`], bounded by an optional autoclose
-    /// budget (MACOS-EX-003b, B-1005).
+    /// budget (MACOS-EX-003b).
     ///
     /// Drop-in for the `&mut Ui` runner: without a budget it forwards to
     /// [`Self::run_until_closed_with`] unchanged, so the blocking,
@@ -7690,13 +7693,13 @@ impl<B: Backend> Ui<B> {
     /// user handlers. App code no longer needs manual resize plumbing to
     /// keep computed layouts correct.
     ///
-    /// Multiple windows can be registered simultaneously (B-648). Calling
+    /// Multiple windows can be registered simultaneously. Calling
     /// `set_layout_root` adds `window_id` to the registered layout roots.
     pub fn set_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
         self.add_layout_root(window_id)
     }
 
-    /// Adds a window to the set of registered layout roots (B-648).
+    /// Adds a window to the set of registered layout roots.
     ///
     /// Secondary windows and dialogs can be added so they also automatically
     /// recompute layout on resize without clobbering other windows.
@@ -7712,18 +7715,17 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Returns whether any layout roots have pending layout invalidations (B-817).
+    /// Returns whether any layout roots have pending layout invalidations.
     pub fn has_dirty_layout(&self) -> bool {
         !self.layout_dirty.is_empty()
     }
 
-    /// Returns whether `widget_id` is in the pending layout invalidation schedule (B-817).
+    /// Returns whether `widget_id` is in the pending layout invalidation schedule.
     pub fn is_layout_dirty(&self, widget_id: WidgetId) -> bool {
         self.layout_dirty.contains(&widget_id)
     }
 
-    /// Re-runs layout for every layout root that has pending invalidations
-    /// (B-817, B-819).
+    /// Re-runs layout for every layout root that has pending invalidations.
     ///
     /// Called before each event poll/wait, so widgets shown, hidden,
     /// re-sized or re-attached since the last pass - inside a handler or
@@ -7753,25 +7755,25 @@ impl<B: Backend> Ui<B> {
         }
     }
 
-    /// Synchronously runs a layout pass on any layout roots with pending invalidations (B-817).
+    /// Synchronously runs a layout pass on any layout roots with pending invalidations.
     ///
     /// Equivalent to [`Self::flush_layout_roots`].
     pub fn compute_layout_if_dirty(&mut self) {
         self.flush_layout_roots();
     }
 
-    /// Removes a window from the set of registered layout roots (B-648).
+    /// Removes a window from the set of registered layout roots.
     /// Returns `true` if the window was registered.
     pub fn remove_layout_root(&mut self, window_id: WidgetId) -> bool {
         self.layout_roots.remove(&window_id)
     }
 
-    /// Returns `true` if the given window is currently a registered layout root (B-648).
+    /// Returns `true` if the given window is currently a registered layout root.
     pub fn is_layout_root(&self, window_id: WidgetId) -> bool {
         self.layout_roots.contains(&window_id)
     }
 
-    /// Returns the set of currently registered layout roots (B-648).
+    /// Returns the set of currently registered layout roots.
     pub fn layout_roots(&self) -> &HashSet<WidgetId> {
         &self.layout_roots
     }
@@ -7797,7 +7799,7 @@ impl<B: Backend> Ui<B> {
 
     /// Native string APIs truncate at the first NUL. Reject before the spec
     /// or a backend buffer is built so the stored text cannot diverge from
-    /// the control (B-1159).
+    /// the control.
     fn reject_embedded_nul(text: &str) -> GuiResult<()> {
         if text.contains('\0') {
             Err(GuiError::Backend(
@@ -7816,7 +7818,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Looks a widget up mutably and rejects `property` when its kind is
-    /// outside the row's applicability (B-380).
+    /// outside the row's applicability.
     ///
     /// This is the shared entry point for every kind guard in `Ui`: the
     /// allowed kinds live in [`WidgetProperty::applicable_kinds`], never in
@@ -7834,7 +7836,7 @@ impl<B: Backend> Ui<B> {
         Ok(spec)
     }
 
-    /// Validates that `widget_id` is a window (B-380).
+    /// Validates that `widget_id` is a window.
     fn ensure_window(&self, widget_id: WidgetId, property: WidgetProperty) -> GuiResult<()> {
         self.widget_spec(widget_id)?.ensure_property(property)
     }
@@ -10741,7 +10743,7 @@ mod tests {
         }
     }
 
-    /// B-400: `create_with` carries a full creation-time spec to the backend
+    /// `create_with` carries a full creation-time spec to the backend
     /// and keeps the `Ui`-allocated id authoritative.
     #[test]
     fn create_with_applies_creation_time_spec_and_keeps_the_allocated_id() {
@@ -10854,7 +10856,7 @@ mod tests {
         );
     }
 
-    /// ARTPROV-UI-005 (B-586): the icon role is mirrored in the spec and
+    /// ARTPROV-UI-005: the icon role is mirrored in the spec and
     /// forwarded to the backend for button-capable kinds, cleared by `None`,
     /// and non-button kinds are rejected with the operation name.
     #[test]
@@ -11638,7 +11640,7 @@ mod tests {
                 .and_then(|spec| spec.container_direction),
             Some(ContainerDirection::Horizontal)
         );
-        // B-354: the layout tree follows the imperative API so a later
+        // The layout tree follows the imperative API so a later
         // `compute_layout` cannot silently stack the container.
         let node = *ui.layout_nodes.get(&container).expect("layout node");
         let style = ui.layout_tree.style(node).expect("style");
@@ -12547,7 +12549,7 @@ mod tests {
         );
         assert!(ui.widget(doomed).is_none());
 
-        // ASYNC-009 (B-527): the rejection is never silent - the aborted
+        // ASYNC-009: the rejection is never silent - the aborted
         // command surfaces as a dead-letter event instead.
         let event = ui.poll_event().expect("poll").expect("abort event");
         assert_eq!(
@@ -12764,7 +12766,7 @@ mod tests {
         }
     }
 
-    /// B-525 helper: the adjacency index is exactly the parent-link view -
+    /// Helper: the adjacency index is exactly the parent-link view -
     /// one entry per parented widget, no duplicates, no stale ids, no empty
     /// parent keys.
     fn assert_children_index_matches_links(ui: &Ui<MockBackend>) {
@@ -13033,7 +13035,7 @@ mod tests {
 
     #[test]
     fn teardown_walks_each_node_once_even_at_scale() {
-        // Regression guard for the O(N^2) whole-graph scan (B-525): a wide
+        // Regression guard for the O(N^2) whole-graph scan: a wide
         // star plus a deep chain must tear down in one indexed pass with no
         // stale edges left behind.
         let backend = MockBackend::default();
@@ -13356,7 +13358,7 @@ mod tests {
         assert_mock_mirror_is_exact(&ui);
     }
 
-    /// ASYNC-008 (B-506): lifecycle completion tokens survive a saturated
+    /// ASYNC-008: lifecycle completion tokens survive a saturated
     /// bounded queue, the way the lossy/lossless taxonomy promises.
     ///
     /// The worker provably saturates the 256-slot queue first (the 257th
@@ -13947,7 +13949,7 @@ mod tests {
         let geometry: Vec<Option<(i32, i32)>> =
             ui.widgets.values().map(|spec| spec.position).collect();
 
-        // PERF-008 (B-1242): neither the Window normalization nor the child
+        // PERF-008: neither the Window normalization nor the child
         // normalization may rewrite an unchanged style, and the write-back
         // scan is skipped entirely on a root cache hit.
         ui.compute_layout(window, 640.0, 480.0)
@@ -14059,7 +14061,7 @@ mod tests {
         );
     }
 
-    /// B-1406: every `Tabs` page gets the whole `Tabs` box, so a page's
+    /// Every `Tabs` page gets the whole `Tabs` box, so a page's
     /// vertical stack keeps each control on its own row instead of the pages
     /// splitting the width and shrinking their children to the strip height
     /// (the TUI / Win32 Preferences "Restore last session" and "Check for

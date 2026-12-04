@@ -27,8 +27,8 @@ Linux runs require GTK4 development libraries, Windows runs use native Win32 con
   with the [claim-to-evidence ledger](quality/claim-evidence-ledger.md).
   A screenshot or successful compile alone does not establish runtime parity.
 - **Contribute:** read [CONTRIBUTING.md](../CONTRIBUTING.md) and the
-  [backend development guide](guides/backend-development.md). Claim work only
-  from the issue tracker or an open discussion.
+  [backend development guide](guides/backend-development.md). To propose a
+  change, open an issue or a pull request on GitHub.
 - **Read the architecture in depth:** consult
   [Architecture Invariants](reference/architecture.md) and the [Widget Reference](reference/widget-reference.md).
 
@@ -65,15 +65,15 @@ python scripts/update_screenshot_gallery.py
   project export, destination confirmation, collision refusal and explicit
   capability diagnostics; generated commands are instructions, not executed
   by the exporter.
-- [Agent verification contract](guides/agent-verification-contract.md) — Rules every coding agent follows before marking work done: the owning test target, no weakened expectations, visual evidence at actual size, accurate per-platform status, and the done-report template (B-1445).
+- [Agent verification contract](guides/agent-verification-contract.md) — Rules every coding agent follows before marking work done: the owning test target, no weakened expectations, visual evidence at actual size, accurate per-platform status, and the done-report template.
 - [High-DPI Displays](guides/high-dpi.md) — How Native GUI scales windows, fonts, icons and canvases on 125%, 150%, 200% and Retina screens, what app code needs to do, and how to test each platform, with side-by-side screenshots.
-- [Resize Guidelines](guides/resize-guidelines.md) — Rules R1–R6 every example follows when its window grows or shrinks (layout root, flex-grow content, min sizes, re-flow, no clipping) plus the `audit_example_resize.py` audit (B-819).
-- [Window Persistence Recipe](guides/window-persistence-recipe.md) — Practical guide for geometry restore on launch, multi-monitor clamping, and atomic save on close (B-603).
+- [Resize Guidelines](guides/resize-guidelines.md) — Rules R1–R6 every example follows when its window grows or shrinks (layout root, flex-grow content, min sizes, re-flow, no clipping) plus the `audit_example_resize.py` audit.
+- [Window Persistence Recipe](guides/window-persistence-recipe.md) — Practical guide for geometry restore on launch, multi-monitor clamping, and atomic save on close.
 - [Widget Reference](reference/widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
 - [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
 - [Development Cycle](guides/dev-cycle.md) — The `/dev-cycle` agent workflow: preflight, adversarial review, serialized captures, gallery review, and gated `dispatch-wave` rounds until the backlog has no dispatchable rows.
 - [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
-- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 34-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist (B-604).
+- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 34-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist.
 - [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
@@ -81,14 +81,14 @@ python scripts/update_screenshot_gallery.py
 ## 📐 Architecture, RFCs & Design Specifications
 
 - [Original owned layout engine](design/owned-layout-engine.md) — Delivered
-  layout engine (Epic B-1080): owned API/algorithms, compatibility inventory,
-  independent geometry/performance gates, and completed dependency cutover (B-1100, B-1119).
+  layout engine: owned API/algorithms, compatibility inventory,
+  independent geometry/performance gates, and completed dependency cutover.
 - [WebAssembly / DOM Backend Architecture](design/wasm-dom-backend.md) — Delivered
-  WebAssembly substrate (Epic B-1166): semantic HTML5 DOM mapping, non-blocking rAF event loop,
+  WebAssembly substrate: semantic HTML5 DOM mapping, non-blocking rAF event loop,
   owned flexbox layout integration, 2D Canvas, and browser test harness.
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants.
-- [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
-- [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) — Design record for lazy and file-backed `DataGridModel` tiers, eviction, the `!Send` threading contract, and per-backend feasibility (B-875). Design only — no performance claim.
+- [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002) for vector and raster surfaces.
+- [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) — Design record for lazy and file-backed `DataGridModel` tiers, eviction, the `!Send` threading contract, and per-backend feasibility. Design only — no performance claim.
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
 - The design decision records the guides cite by ID (`CAP-*`, `COCOA-*`, `DRAW-*`, `ST-*` and similar) are kept with the maintainers' internal notes and are not part of this repository. Each guide states the behavior it relies on.
@@ -98,10 +98,10 @@ python scripts/update_screenshot_gallery.py
 ## 📋 Product Requirements Documents (PRDs)
 
 - [Core Platform PRD](prds/prd-core.md) — Core Native GUI v1.0 product requirements, backend scope, and milestones (`GH-001`–`GH-019`, `GH-035`, `GH-081`–`GH-090`).
-- [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Planned equivalent-task comparisons against egui, iced, Slint, fltk-rs and required Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth (B-769/B-779; implementation B-770-B-778, B-780/B-781).
+- [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Specification for equivalent-task comparisons against egui, iced, Slint, fltk-rs and Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth.
 - [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
 - [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
-- [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`, epic B-792).
+- [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`).
 - [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
 - *Book Screenshot Integration PRD* (`prds/prd-book-screenshot-integration.md`, archived in *The Native Contract* workflow) — Visual grounding across *The Native Contract* (`GH-062`–`GH-072`).
 
@@ -110,7 +110,7 @@ python scripts/update_screenshot_gallery.py
 ## 🛠️ Application & Showcase Specifications
 
 - [Drawing Board Editing](drawing-board-editing.md) — In-session text objects, native font chooser integration, 90°/180° rotation, cropping, transparency preview, and image format export.
-- [Log Viewer Large-File Windows](log-viewer-large-files.md) — 4 GiB+ chunk-windowed indexing, reverse physical-line scanning, bounded memory queues, and asynchronous live-tail follow mode (B-1478).
+- [Log Viewer Large-File Windows](log-viewer-large-files.md) — 4 GiB+ chunk-windowed indexing, reverse physical-line scanning, bounded memory queues, and asynchronous live-tail follow mode.
 - [Markdown Editor Tools](markdown-editor-tools.md) — Live heading outline, list continuation, spell check, clipboard image pasting, and HTML/PDF export.
 - [Process Monitor Job Containment](process-monitor.md) — Child process spawning, Job Object containment (Windows), process group escalation (Unix), and guarded tree termination.
 - [Example Suite Polish](example-suite-polish.md) — Interactive workflows, drag-and-drop handling, journaled batch renames, and calculator history across the example applications.
@@ -119,7 +119,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 🍎 macOS Subsystem (Cocoa)
 
-- [macOS (Cocoa) Backend](guides/macos-cocoa.md) — The single macOS document: requirements (`GH-005`), detailed design and shipped implementation status (modern `objc2`, live Apple Silicon verification, B-632, B-645, B-650..B-656), test plan, and contributor runbook.
+- [macOS (Cocoa) Backend](guides/macos-cocoa.md) — The single macOS document: requirements (`GH-005`), detailed design and shipped implementation status (modern `objc2`, live Apple Silicon verification), test plan, and contributor runbook.
 
 ---
 
@@ -128,8 +128,8 @@ python scripts/update_screenshot_gallery.py
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
 - [Competitive Benchmark Map (2026-10)](benchmarks/competitive-benchmark-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, with a prioritized plan to make Native GUI's benchmarks the neutral reference.
-- [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
-- [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
+- [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. No measured results.
+- [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Specification for 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles. No large-grid advantage claimed yet.
 
 ---
 
@@ -137,7 +137,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Test Plan](quality/test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](quality/testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
-- [Visual Regression Policy](quality/visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions (B-329 / B-429, DEFENSE-004 / IRB-003).
+- [Visual Regression Policy](quality/visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions.
 - [Safety Evidence](quality/safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
 - [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
@@ -149,7 +149,7 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## ⚡ Active Coordination & Roadmaps
+## ⚡ Coordination
 
 - [User Stories](prds/user-stories.md) — Personas, user stories, and acceptance criteria.
 
@@ -158,7 +158,7 @@ python scripts/update_screenshot_gallery.py
 ## 📁 Visual Assets Directory Layout
 
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
-- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017 / B-445.)
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017.)
 - `screenshots/macos/` — Generated macOS Cocoa captures.
 - `screenshots/web/` — Generated headless WebAssembly DOM captures (`apps/` and `widgets/`).
 - `screenshots/tui/` — Generated deterministic cell-grid TUI captures (`apps/` and `widgets/`).
@@ -189,7 +189,7 @@ python scripts/update_screenshot_gallery.py
 | [Custom Canvas Drawing Recipe](guides/custom-canvas-drawing-recipe.md) | Guides | Retained display-list architecture and custom 2D drawing recipes |
 | [Custom Widget Authoring Recipe](guides/custom-widget-authoring-recipe.md) | Guides | Composing reusable custom controls from shared primitives |
 | [Data Grid Comparison](benchmarks/data-grid-comparison.md) | Benchmarks | Populated 500- and 5,000-row DataGrid comparison on Windows 11 x64 and ARM64 |
-| [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility (B-875) |
+| [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility |
 | [Designer Export](guides/designer-export.md) | Guides | Validated Rust and checkout-local project export from the WYSIWYG designer |
 | [Desktop Packaging Recipe](guides/desktop-packaging-recipe.md) | Guides | Installers, bundles, manifests, and code signing for Windows, Linux, and macOS |
 | [Development Cycle (`/dev-cycle`)](guides/dev-cycle.md) | Guides | Composite review → capture → gallery review → dispatch-wave workflow |
@@ -221,7 +221,6 @@ python scripts/update_screenshot_gallery.py
 | [TUI and Web Screenshot Contract](design/tui-and-wasm-screenshot-contract.md) | Architecture | Capture contract for headless TUI and WebAssembly DOM lanes |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
-| [v1.0 Fuzzing & Robustness Audit](quality/v1-fuzzing-and-robustness-audit.md) | Testing | Input sanitization, JSON validation, image probing, and backpressure audit |
 | [v1.0 Performance Benchmarks](benchmarks/v1-performance-benchmarks.md) | Benchmarks | Engine microbenchmarks and historical baseline audit |
 | [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) | Testing | 34-widget parity scorecard, SemVer stability, and GA sign-off audit |
 | [v1.0 Security & SBOM Audit](quality/v1-security-and-sbom-audit.md) | Testing | Dependency inventory, FFI quarantine, and safety boundary audit |
@@ -235,12 +234,11 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## Source-Of-Truth Rules
+## Where Things Live
 
-1. Current API behavior is defined by `crates/*/src/`, then documented in `widget-reference.md`.
-2. New widget design and parity expectations follow the closed-world `WidgetKind` process in [CONTRIBUTING.md](../CONTRIBUTING.md) and are documented in `docs/reference/widget-reference.md` (with maintainer roadmaps kept in internal planning notes).
-3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
-4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The companion book (*The Native Contract*) embeds its own authored figures from the same capture library.
-5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
-6. Product scope lives in [the core PRD](prds/prd-core.md) (`docs/prds/prd-core.md`) and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
-7. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
+1. Current API behavior is defined by `crates/*/src/` and documented in the [Widget Reference](reference/widget-reference.md).
+2. New widgets follow the closed-world `WidgetKind` process in [CONTRIBUTING.md](../CONTRIBUTING.md).
+3. CI cells, capture status, and release evidence are in the [testing matrix](quality/testing-matrix.md).
+4. Within the docs set, screenshots live in one place: the generated [Screenshot Gallery](screenshot-gallery.md). Other pages under `docs/` link to it instead of embedding gallery images. The companion book (*The Native Contract*) has its own figures from the same capture library.
+5. Runnable examples and their headless twins are listed in the [examples index](examples-index.md).
+6. Product scope is in [the core PRD](prds/prd-core.md) and the feature-specific PRDs.

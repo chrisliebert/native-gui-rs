@@ -21,7 +21,7 @@ All status, visual-evidence, and closing claims follow [`docs/guides/agent-verif
 |---|---|
 | `docs/quality/testing-matrix.md` | Canonical live test matrix (`MATRIX-001`…`MATRIX-007`, `L0`–`L4`) and capture rules |
 | `docs/quality/visual-regression.md` | Blessed pHash baseline update and re-blessing policy |
-| `docs/guides/agent-verification-contract.md` | Verification, owning-target, platform-honesty, and visual-evidence contract |
+| `docs/guides/agent-verification-contract.md` | Verification, owning-target, platform-status, and visual-evidence contract |
 | `docs/screenshots/manifest.json` | Machine manifest: per-example × per-platform status, path, size (**generated**) |
 | `docs/screenshots/widgets/manifest.json` | Legacy GTK widget manifest verified by `verify_screenshot_manifest.sh` (**generated**) |
 | `docs/screenshot-gallery.md` | Canonical 5-platform screenshot matrix (`windows`, `linux`, `macos`, `web`, `tui`) (**generated**) |
@@ -47,7 +47,7 @@ Never hand-edit a generated manifest or gallery file — run `scripts/update_scr
 
 ## Part A — Host Test Matrix & Cross-Target Verification (`L0`–`L4`)
 
-Determine which `MATRIX-001`…`MATRIX-007` cells run on the current host, run every runnable level locally, and record honest platform state (`runtime-verified`, `compile-only`, `ci-only`, or `not run (<reason>)`). Unless `--matrix-only` was requested, continue into Parts B and C after verifying the host build/test baseline.
+Determine which `MATRIX-001`…`MATRIX-007` cells run on the current host, run every runnable level locally, and record the actual platform state (`runtime-verified`, `compile-only`, `ci-only`, or `not run (<reason>)`). Unless `--matrix-only` was requested, continue into Parts B and C after verifying the host build/test baseline.
 
 ### A1. Detect platform & tooling
 

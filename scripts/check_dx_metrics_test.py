@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Keep the import from rewriting scripts/__pycache__ (tracked until B-313).
+# Keep the import from rewriting scripts/__pycache__ (tracked).
 sys.dont_write_bytecode = True
 
 SCRIPT = Path(__file__).resolve().parent / "check_dx_metrics.py"

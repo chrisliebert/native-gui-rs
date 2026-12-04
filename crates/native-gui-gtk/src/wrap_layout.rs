@@ -1,4 +1,4 @@
-//! Wrapping flow layout for GTK containers (`ContainerWrap::Wrap`, B-1481).
+//! Wrapping flow layout for GTK containers (`ContainerWrap::Wrap`).
 //!
 //! GTK4 boxes never wrap, so a container that asks for wrapping swaps its
 //! `GtkBoxLayout` for this layout manager. Children keep their natural size

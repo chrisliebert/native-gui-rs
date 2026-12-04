@@ -1,4 +1,4 @@
-//! iced data-grid comparator (B-1650).
+//! iced data-grid comparator.
 //!
 //! iced 0.14's `table` widget holds every row of the shared dataset inside a
 //! `scrollable`. The table builds a widget for every cell (it does not

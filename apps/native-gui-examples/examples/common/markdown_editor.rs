@@ -1,4 +1,4 @@
-//! Shared MarkPad application shell (MD-006, backlog B-801; PRD `docs/prds/prd-markpad.md`).
+//! Shared MarkPad application shell (MD-006; PRD `docs/prds/prd-markpad.md`).
 //!
 //! Backend-agnostic application shell for the live Markdown word processor:
 //!
@@ -1086,7 +1086,7 @@ impl MarkPad {
         }
     }
 
-    /// Prompts the user where to save via the Save As file chooser dialog (B-1458).
+    /// Prompts the user where to save via the Save As file chooser dialog.
     pub fn save_as_prompt<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         if let Some(widgets) = self.widgets {
             ui.activate(widgets.save_file_chooser)?;
@@ -1096,7 +1096,7 @@ impl MarkPad {
 
     /// Default path suggested for saving a new untitled document:
     /// `Untitled.md` in the user's documents directory (or app data folder),
-    /// avoiding cwd pollution (B-1458).
+    /// avoiding cwd pollution.
     pub fn default_document_path<B: Backend>(&self, ui: &Ui<B>) -> PathBuf {
         let base_dir = dirs::document_dir()
             .or_else(|| ui.app_data_dir().ok())
@@ -1105,7 +1105,7 @@ impl MarkPad {
     }
 
     /// Saves the document: writes in place if a path is bound; opens the Save As
-    /// file chooser if the document is new/untitled (B-1458).
+    /// file chooser if the document is new/untitled.
     pub fn save<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         if self.doc.path().is_none() {
             return self.save_as_prompt(ui);
@@ -2122,13 +2122,12 @@ impl<B: Backend> App<B> for MarkPad {
             ui.add_menu_item_with_shortcut(help_menu, "About Markdown Editor", Some("F1"))?;
 
         ui.attach_menu_to_window(window, menu_bar)?;
-        // B-878 / B-1303: re-apply size after attaching menu so the client area
+        // Re-apply size after attaching menu so the client area
         // is not reduced by the menu bar height on Win32.
         ui.set_size(window, 960, 640)?;
 
         // A lane without close interception (TUI/Web) degrades to a direct
-        // close; the typed unsupported capability must not abort the app
-        // (B-1216).
+        // close; the typed unsupported capability must not abort the app.
         match ui.set_close_guard(window, true) {
             Ok(()) => self.close_guarded = true,
             Err(GuiError::UnsupportedCapability(_)) => {}

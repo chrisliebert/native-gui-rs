@@ -1,4 +1,4 @@
-//! Comprehensive test suite for single-line flex layout engine (B-1092 / B-1080).
+//! Comprehensive test suite for single-line flex layout engine.
 //!
 //! Validates:
 //! - All 12 frozen flex fixtures FIX-FLX-001 through FIX-FLX-012 against hand-derived and frozen oracle geometry.

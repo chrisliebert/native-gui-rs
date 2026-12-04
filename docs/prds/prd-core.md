@@ -22,7 +22,7 @@
 5. **Terminal (TUI)**: Headless, deterministic cell-grid interface (`native-gui-tui`), rendering full widget graphs over SSH or terminal emulators using Unicode box drawing, ANSI styles, and async-signal-safe termios restoration.
 6. **Mock**: In-process headless test backend (`native-gui-mock`), modeling the complete widget graph, property changes, and event flow for zero-display CI testing.
 
-In addition to core desktop rendering, Native GUI v1.0 includes an application host-service seam (`native-gui-host`) for Model Context Protocol (MCP) agent and service decoupling, an original repository-owned flexbox layout engine (M20) with window root caching (`PERF-008`), a standalone WYSIWYG visual designer app (`apps/native-gui-builder`), fine-grained widget-family feature slicing (`B-1023`), in-process end-to-end automation testing (`e2e`), and a 34-widget `WidgetKind` catalog.
+In addition to core desktop rendering, Native GUI v1.0 includes an application host-service seam (`native-gui-host`) for Model Context Protocol (MCP) agent and service decoupling, an original repository-owned flexbox layout engine with window root caching, a standalone WYSIWYG visual designer app (`apps/native-gui-builder`), fine-grained widget-family feature slicing, in-process end-to-end automation testing (`e2e`), and a 34-widget `WidgetKind` catalog.
 
 ## 2. Goals
 
@@ -100,7 +100,7 @@ The core widget model in `crates/native-gui-core/src/widgets.rs` defines **34 di
 
 Beyond those 34 `WidgetKind` variants, `native-gui-core` also provides:
 
-- **Advanced Control Substrates** (`advanced.rs` / `properties.rs`, behind `property-grid`, `styled-text`, `webview`, `advanced-controls`): `AdvancedFamily` host extension traits and `PropertyGrid` typed model/transactional substrate (`StyledText` and `WebView` remain planned/deferred per `docs/quality/claim-evidence-ledger.md` `CL-014`).
+- **Advanced Control Substrates** (`advanced.rs` / `properties.rs`, behind `property-grid`, `styled-text`, `webview`, `advanced-controls`): `AdvancedFamily` host extension traits and `PropertyGrid` typed model/transactional substrate (`StyledText` and `WebView` are not implemented).
 - **System Integrations**: `TrayIcon` application service (`tray.rs`, `TrayIconSpec` for Windows notification area / FreeDesktop StatusNotifierItem / AppKit `NSStatusItem`) and `StockIcon` / `IconRole` (`artprov.rs` platform stock art provider).
 
 ### 4.2 Multi-backend engine support (Priority: P0)
@@ -123,11 +123,11 @@ The abstraction layer supports six first-party backends:
 ### 4.4 Owned layout engine & flow containers (Priority: P0, M20)
 
 - The repository-owned flexbox layout engine (`crates/native-gui-core/src/layout/`) calculates natural measurements via `TextMeasure` without external solver dependencies.
-- Window root layout caching (`PERF-008`) short-circuits repeated layout passes when trees remain unchanged, reducing 10,000-node pass times from 3–4 ms to ~0.12 µs (`121.8–124.0 ns` measured).
-- Auto-wrapping flex layout (`ContainerWrap::Wrap` via `Ui::set_container_wrap`) allows tags, chips, cards, and responsive button rows to wrap naturally across container bounds (`B-1481`).
+- Window root layout caching short-circuits repeated layout passes when trees remain unchanged, so a repeat pass costs a cache lookup instead of a full solve.
+- Auto-wrapping flex layout (`ContainerWrap::Wrap` via `Ui::set_container_wrap`) allows tags, chips, cards, and responsive button rows to wrap naturally across container bounds.
 - Linear $O(N)$ subtree detachment eliminates quadratic teardown overhead during dynamic widget tree recreation.
 
-### 4.5 Widget-family feature slicing (Priority: P1, B-1023)
+### 4.5 Widget-family feature slicing (Priority: P1)
 
 - Fine-grained Cargo features allow compiling out unneeded widget families: `widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-containers`, `widgets-pickers`.
 - Unreached widget variants and backend match arms are excluded by the compiler, keeping `release-small` stripped binaries at or below `0.90 MB` (`0.85 MB` Win32/Cocoa, `0.90 MB` Linux GTK4 baselines in `tools/size-probe`).
@@ -223,7 +223,7 @@ The abstraction layer supports six first-party backends:
 
 ### 5.1 Entry points & first-time developer flow
 
-- Add Native GUI to any Cargo project: `cargo add native-gui`. Default features (`default = ["full"]`) enable the core modules, all 8 widget families, and the headless `mock` backend; no native OS backend is enabled by default, so desktop builds select a backend feature such as `windows-backend`, `gtk-backend`, or `cocoa-backend`.
+- Add Native GUI to any Cargo project: `cargo add native-gui` (not on crates.io yet; until the 1.0 release is published, use `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`). Default features (`default = ["full"]`) enable the core modules, all 8 widget families, and the headless `mock` backend; no native OS backend is enabled by default, so desktop builds select a backend feature such as `windows-backend`, `gtk-backend`, or `cocoa-backend`.
 - For lean applications, disable default features and pick desired families: `native-gui = { version = "1.0", default-features = false, features = ["widgets-text", "widgets-containers", "windows-backend"] }`.
 - Follow `docs/guides/tutorial.md` to construct a complete desktop window in minutes.
 - Explore 76 `gui_*` native examples (including 72 `mock_*` headless twins) in `apps/native-gui-examples/examples/`.
@@ -262,14 +262,14 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 ### 7.2 Business metrics
 
 - Stable `1.0.0` release published across all 10 publishable crates on crates.io with semver-safe public APIs.
-- Production adoption across real-world tools tracked honestly in `ADOPTERS.md`.
+- Production adoption across real-world tools tracked in `ADOPTERS.md`.
 - Stripped release binary footprint `<= 0.90 MB` with size-optimized profiles (`release-small`).
 
 ### 7.3 Technical metrics
 
 - CI green across the full platform matrix (`MATRIX-001`–`MATRIX-007`, levels L0–L4).
 - 27/27 hygiene checkers passing cleanly via `python scripts/check_all.py`.
-- Sub-microsecond window root layout caching (`~0.12 µs` for 10,000 nodes) and sub-100 µs mutation / sub-1 ms `poll_event` budgets enforced by `scripts/benchmarks/check_bench_budgets.sh`.
+- Window root layout caching, and the sub-100 µs mutation / sub-1 ms `poll_event` budgets enforced by `scripts/benchmarks/check_bench_budgets.sh`.
 - In-process E2E automation and visual glitch heuristics linters prevent layout collapse and contrast inversions.
 - Strict adherence to the Agent Verification Contract (`docs/guides/agent-verification-contract.md`).
 
@@ -310,9 +310,9 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 ### 8.3 Scalability & performance
 
 - Rendering and event handling must not block the UI thread; the async bridge marshals background results onto the UI thread.
-- Individual widget graph mutations complete under the **`100 µs`** budget on Mock with 10,000 nodes (measured `22.9–113.9 ns`, ~878×–3,450× margin, enforced by `scripts/benchmarks/check_bench_budgets.sh`).
-- Layout computation with root caching completes in `~0.12 µs` for 10,000-node unchanged trees (`121.8–124.0 ns` measured).
-- Event dispatch (`poll_event`) completes under the **`1 ms`** budget (measured `24.4–84.8 ns`, enforced by `scripts/benchmarks/check_bench_budgets.sh`).
+- Individual widget graph mutations complete under the **`100 µs`** budget on Mock with 10,000 nodes (enforced by `scripts/benchmarks/check_bench_budgets.sh`).
+- Layout computation on an unchanged tree is served from the root layout cache (`layout_computation/flat_10k_cached_pass`).
+- Event dispatch (`poll_event`) completes under the **`1 ms`** budget (enforced by `scripts/benchmarks/check_bench_budgets.sh`).
 - Subtree detachment scales linearly $O(N)$ with zero quadratic overhead.
 
 ## 9. Milestones & sequencing
@@ -337,7 +337,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 | M17 | Embedded GPU & Metal bridge | `MetalCanvas`, `VulkanCanvas`, CAP-026 degradation contracts | Shipped |
 | M18 | Competitive task benchmarks | Real task/KPI benchmarks against egui, Slint, iced, Tauri (`BENCH-001`) | In Progress |
 | M19 | Native end-to-end automation | In-process test driver, locators, semantic actions, multi-platform runner (`e2e`) | Shipped (Core & Adapters) |
-| M20 | Owned layout engine | Original flexbox layout engine, root layout caching (`PERF-008`), auto-wrapping | Shipped |
+| M20 | Owned layout engine | Original flexbox layout engine, root layout caching, auto-wrapping | Shipped |
 
 ## 10. User stories
 
@@ -631,7 +631,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 - **Description**: As a UI developer, I want an owned, high-performance flexbox layout engine with root caching and auto-wrapping flow containers so complex, responsive UIs calculate geometry with sub-microsecond latency.
 - **Acceptance criteria**:
   - The repository-owned layout engine computes natural measurements via `TextMeasure` without external solver dependencies.
-  - Window root layout caching (`PERF-008`) short-circuits repeated layout passes on unchanged trees, dropping 10,000-node cached evaluation times to `~0.12 µs`.
+  - Window root layout caching short-circuits repeated layout passes on unchanged trees, so a repeat pass costs a cache lookup instead of a full solve.
   - Auto-wrapping flex containers (`ContainerWrap::Wrap` via `Ui::set_container_wrap`) allow chips, tags, and cards to reflow cleanly across container boundaries.
   - Linear $O(N)$ subtree detachment eliminates quadratic teardown overhead during dynamic widget tree recreation.
 
@@ -661,7 +661,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 - **Acceptance criteria**:
   - `RichText` supports text formatting runs, caret selection, and styled editing across supported backends.
   - `TrayIcon` renders stock 32-bit ARGB icons in the Windows notification area, FreeDesktop panel trays via DBusMenu, and the macOS status bar.
-  - `PropertyGrid` provides a typed property model, transactional editing, and `AdvancedFamily` host extension seam under `--features property-grid`, while native inline cell editors and `StyledText`/`WebView` remain roadmap-gated.
+  - `PropertyGrid` provides a typed property model, transactional editing, and `AdvancedFamily` host extension seam under `--features property-grid`, while native inline cell editors, `StyledText` and `WebView` are not implemented.
 
 ### 10.30. Integrate with external graphics engines via Raw Window Handle 0.6
 

@@ -75,14 +75,14 @@ fn main() {
     // window resize; no manual plumbing needed.
     ui.set_layout_root(root_id).expect("register layout root");
 
-    // B-1293: Unfocus any child control before capture so the screenshot shows
+    // Unfocus any child control before capture so the screenshot shows
     // a clean, settled window state without a blinking insertion cursor or focus ring.
     let _ = ui.focus(root_id);
 
     let mut counter = 0;
 
     let mut closed = false;
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_DECLARATIVE_DEMO_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);

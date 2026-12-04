@@ -3,7 +3,7 @@
 //! versioned persistence under `Ui::app_data_dir()`.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 //!
 //! The shared model lives in `examples/common/preferences_core.rs`; the
 //! headless counterpart is `examples/mock_preferences.rs`.
@@ -253,7 +253,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     ui.set_min_size(advanced, 580, 260)
         .expect("advanced min size");
 
-    // Page labels follow the attached pages in attach order (B-349).
+    // Page labels follow the attached pages in attach order.
     ui.set_tab_items(
         tabs,
         &[
@@ -334,7 +334,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     ui.set_size(save_button, 120, 32).expect("size save button");
     ui.set_tooltip(save_button, "Write preferences.json")
         .expect("tooltip save");
-    // ARTPROV-UI-005 (B-586): the save action carries the stock save art.
+    // ARTPROV-UI-005: the save action carries the stock save art.
     ui.set_icon(save_button, Some(IconRole::Save))
         .expect("save icon");
 
@@ -409,7 +409,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     })
 }
 
-/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform (CAP-004, B-1466).
+/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform (CAP-004).
 fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
     match theme {
         Theme::Light => ThemeMode::Light,
@@ -418,7 +418,7 @@ fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
     }
 }
 
-/// Applies the selected theme to `ui` (CAP-004, B-1466).
+/// Applies the selected theme to `ui` (CAP-004).
 ///
 /// If the backend rejects theme application (e.g. unsupported capability),
 /// updates `prefs.message` with "Theme applies on supported platforms"

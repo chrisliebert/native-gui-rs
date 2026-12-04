@@ -98,7 +98,7 @@ fn main() {
         },
     }
 
-    // B-878 / B-1303 / B-1311: re-apply size and compute layout after attaching menu so the client area
+    // Re-apply size and compute layout after attaching menu so the client area
     // is not reduced by the menu bar height on Win32.
     ui.set_size(window, 540, 320)
         .expect("re-size menu example window");
@@ -132,7 +132,7 @@ fn main() {
     ui.show(window).expect("show window");
     ui.set_layout_root(window).expect("register layout root");
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_MENU_EXAMPLE_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);

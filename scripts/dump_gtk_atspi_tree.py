@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dump the AT-SPI accessibility tree of a launched GTK application.
 
-CAP-001b evidence tool (backlog B-205): runs a fixture binary inside a
+CAP-001b evidence tool: runs a fixture binary inside a
 D-Bus session, waits for its accessibility tree to appear on the AT-SPI
 bus, and writes an indented role/name/description dump for review.
 

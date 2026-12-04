@@ -1,4 +1,4 @@
-//! Headless walkthrough and verification for SQLite Explorer (B-711).
+//! Headless walkthrough and verification for SQLite Explorer.
 //!
 //! Tests:
 //! - Table schema loading (columns, data types, nullability, PKs, FKs, PRAGMAs)
@@ -476,7 +476,7 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         "explorer UI builds split pane, list, buttons, text areas, data grid, and status label"
     );
 
-    // ARTPROV action icons (B-1149).
+    // ARTPROV action icons.
     assert_eq!(
         ui.widget(ids.btn_run).and_then(|w| w.icon),
         Some(IconRole::Play)
@@ -547,7 +547,7 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         .unwrap_or_default();
     assert!(status_text.contains("5 rows returned"));
 
-    // B-1144 / B-1581: data grid columns keep their planned desired widths so
+    // Data grid columns keep their planned desired widths so
     // content (including timestamps and emails) is not clipped or ellipsized.
     assert_eq!(
         ui.backend()
@@ -774,7 +774,7 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         "status bar must reflect read-only violation"
     );
 
-    // 9. B-1472: Typing SELECT COUNT(*) FROM orders; and submitting via Enter
+    // 9. Typing SELECT COUNT(*) FROM orders; and submitting via Enter
     ui.set_text(ids.query_input, "SELECT COUNT(*) FROM orders;")?;
     app.handle_event(
         &mut ui,

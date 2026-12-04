@@ -1,4 +1,4 @@
-//! E2E screenshot gallery scenarios integration test (B-764).
+//! E2E screenshot gallery scenarios integration test.
 
 #![cfg(feature = "e2e")]
 

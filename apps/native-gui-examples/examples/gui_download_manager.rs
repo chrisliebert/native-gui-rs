@@ -270,7 +270,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         let retry = ui.create(WidgetKind::Button, Some("Retry last"))?;
         ui.attach(button_row, retry)?;
         ui.set_size(retry, 110, 28)?;
-        // ARTPROV-UI-005 (B-586, B-1149): action icons across download, cancel, and retry.
+        // ARTPROV-UI-005: action icons across download, cancel, and retry.
         ui.set_icon(retry, Some(IconRole::Refresh))?;
 
         let paste = ui.create(WidgetKind::Button, Some("Paste URL"))?;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-command hygiene entry point (B-853).
+"""One-command hygiene entry point.
 
 The repository's fast, dependency-free documentation and customization
 checkers are scattered across `scripts/`, and CI runs each as its own step for

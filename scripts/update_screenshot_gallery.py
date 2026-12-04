@@ -900,7 +900,7 @@ def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
         # Links are emitted into docs/examples-index.md, so the relative depth
         # is ../apps/native-gui-examples/examples/... . The root `examples/` is an
         # untracked junction, so emitting a root-relative link would break on a
-        # clean clone (B-864, regressing B-863).
+        # clean clone.
         source = f"[{label}](../apps/native-gui-examples/examples/{ex_id}.rs)"
         if category == "application":
             row = [source, f"`{ex_id}`", f"`{twin}`" if twin else "—"]
@@ -958,7 +958,7 @@ GENERATED_NOTE = (
 
 
 def load_showcase_catalog() -> Optional[Dict[str, Any]]:
-    """Load the B-1038 action catalog, or None when no tours exist yet."""
+    """Load the action catalog, or None when no tours exist yet."""
     if not SHOWCASE_CATALOG.is_file():
         return None
     return json.loads(SHOWCASE_CATALOG.read_text(encoding="utf-8"))
@@ -1141,7 +1141,7 @@ def verify_gallery_and_manifest(
             # at least one link per linkable manifest entry. Without this floor
             # a future emission regression that produced an index with zero (or
             # too few) source links would verify vacuously - the exact defect
-            # class B-864 fixed.
+            # class fixed.
             expected_source_links = sum(
                 1
                 for entry in manifest["entries"]

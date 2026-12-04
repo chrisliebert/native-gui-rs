@@ -1,7 +1,7 @@
-//! TUI e2e contract suite (B-1202).
+//! TUI e2e contract suite.
 //!
 //! This is the acceptance suite designed in
-//! `docs/design/e2e-testing-framework.md` (section "TUI Backend Lane"). It runs
+//! `docs/design/e2e-testing-framework.md` (section "The TUI lane"). It runs
 //! the shared, backend-generic [`Driver`] directly over [`TuiBackend`] plus the
 //! lane's deterministic [`settle`] seam. Nothing here needs a display server,
 //! a TTY, a PTY, or a browser; the lane is a portability cell, not a native
@@ -597,7 +597,7 @@ fn interactive_terminal_keyboard_navigation_and_resize() {
     ui.attach(container, chk).expect("attach chk");
     ui.show(window).expect("show");
 
-    // 1. Tab navigation cycles through focusable controls (B-1449)
+    // 1. Tab navigation cycles through focusable controls
     let events = ui
         .backend_mut()
         .feed_terminal_input(b"\t")

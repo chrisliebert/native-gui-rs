@@ -13,7 +13,7 @@
 //! the in-process [`EchoServer`] (std-only), while `mock_socket_chat` drives
 //! [`ScriptedLink`] with full control over delivery, closure, and failures.
 //!
-//! Lifecycle doctrine (B-506/B-530): transcript publishes are coalescent
+//! Lifecycle doctrine: transcript publishes are coalescent
 //! lossy telemetry, while the final status, transcript, and completion token
 //! are posted losslessly with a bounded deadline.
 
@@ -34,7 +34,7 @@ use std::time::Duration;
 pub const POLL_INTERVAL: Duration = Duration::from_millis(25);
 /// Socket read timeout for one poll.
 pub const READ_TIMEOUT: Duration = Duration::from_millis(50);
-/// Deadline for the lossless final commit (B-506 bounded-lossless contract).
+/// Deadline for the lossless final commit.
 pub const LOSSLESS_TIMEOUT: Duration = Duration::from_secs(5);
 /// Greeting the echo server sends on every accepted connection.
 pub const ECHO_GREETING: &str = "welcome to the local echo server — every line is echoed back";

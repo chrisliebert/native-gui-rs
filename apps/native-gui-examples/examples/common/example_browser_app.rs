@@ -45,18 +45,16 @@ const GUTTER: f32 = 16.0;
 const CARD_PAD: f32 = 20.0;
 /// One line of body text. Win32 sizes `ThemeOverride::FontSize` in points
 /// (13 pt is about 17 px) and places controls at exactly the size given, so
-/// 26 px gives comfortable headroom for ascent, descent, and leading (B-1433).
+/// 26 px gives comfortable headroom for ascent, descent, and leading.
 const LINE_H: f32 = 26.0;
 /// The detail title (title size + 4 pt).
 const TITLE_LINE_H: f32 = 40.0;
 /// Height of the screenshot preview frame. Budgeted so the card's fixed rows
 /// (including an 8-line About pane at 13 pt Segoe UI) stay inside the
-/// available inner height, preventing flex compression and descender clipping
-/// (B-1426, B-1433, B-1745).
+/// available inner height, preventing flex compression and descender clipping.
 const PREVIEW_H: f32 = 145.0;
 /// About pane height: enough for a short paragraph plus wrapped bullet items
-/// without clipping the last line on Win32 (23 px line height × 8 lines = 184 px,
-/// B-1577, B-1745).
+/// without clipping the last line on Win32 (23 px line height × 8 lines = 184 px).
 const ABOUT_H: f32 = 192.0;
 /// Header title/subtitle column. Wide enough for the platform list
 /// ("native Win32 · GTK4 · Cocoa controls") at body size (X10).
@@ -429,7 +427,7 @@ impl ExampleBrowser {
             self.set_status(ui, &format!("Opened {label} (dry run)"));
             return;
         }
-        // B-1186: `open` has no wasm32 build (it spawns a host process). The
+        // `open` has no wasm32 build (it spawns a host process). The
         // Web/TUI lanes still compile this shared app so their captures can
         // report an honest refusal instead of failing to build.
         #[cfg(not(target_arch = "wasm32"))]
@@ -697,7 +695,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
 
         // A lane without the columned-list mapping (TUI/Web) returns the
         // typed unsupported error; the flat rows from `set_list_rows` still
-        // render, so the header must not abort the app (B-1216).
+        // render, so the header must not abort the app.
         let _ = ui.set_list_columns(
             ids.list,
             &[

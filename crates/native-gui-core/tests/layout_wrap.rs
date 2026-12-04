@@ -1,4 +1,4 @@
-//! Comprehensive test suite for flex wrapping and nested reflow engine (B-1093 / B-1080).
+//! Comprehensive test suite for flex wrapping and nested reflow engine.
 //!
 //! Validates:
 //! - All 6 frozen wrapping fixtures FIX-WRP-001 through FIX-WRP-006 against hand-derived and frozen oracle geometry.
@@ -720,7 +720,7 @@ fn test_b1572_wrapping_container_cross_extent_in_parent_column() {
 
     // In 200px width: c1 + c2 = 90 + 10 + 90 = 190px (fits on line 1)
     // c3 wraps to line 2 (90px)
-    // Total height of actions must be 40 (line 1) + 10 (gap) + 40 (line 2) = 90px (B-1572)
+    // Total height of actions must be 40 (line 1) + 10 (gap) + 40 (line 2) = 90px
     assert_approx(actions_layout.height, 90.0, "actions_layout.height");
     assert_approx(actions_layout.width, 200.0, "actions_layout.width");
 
@@ -941,7 +941,7 @@ fn test_b1572_wrapping_container_varying_child_cross_sizes_and_padding() {
 
 #[test]
 fn test_b1572_wrapping_container_cross_axis_intrinsic_extent() {
-    // B-1572: intrinsic_extent measures multi-line cross extent of a FlexWrap::Wrap container
+    // Intrinsic_extent measures multi-line cross extent of a FlexWrap::Wrap container
     // at its definite main size, rather than collapsing to the height of a single line.
     let mut tree = LayoutTree::new();
     let c1 = tree.create_node(Style {

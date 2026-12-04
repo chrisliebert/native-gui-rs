@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Visual Glitch Heuristics Linter for Native GUI screenshots (B-1388).
+"""Automated Visual Glitch Heuristics Linter for Native GUI screenshots.
 
 Performs programmatic inspection of captured GUI window screenshots across
 platforms (Linux GTK, Windows Win32, macOS Cocoa, Web, TUI) to detect common
@@ -141,7 +141,7 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
     # Rule 3: Extreme Dead-Zone Layout Gutter (container collapse)
     # If the window is large (>500x350), check if bottom 60% has near-zero variance (<0.2)
     # while the top 40% has active content (std > 15), excluding simple canvas/drawing demos
-    # and compact modal dialogs (B-1487).
+    # and compact modal dialogs.
     is_canvas_or_editor = (
         "canvas" in stem
         or "drawing" in stem
@@ -174,7 +174,7 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
                     )
                 )
 
-    # Rule 4: Uncropped Full-Desktop Viewport on Widget Screen (B-1388 / screenshot-review)
+    # Rule 4: Uncropped Full-Desktop Viewport on Widget Screen (screenshot-review)
     normalized_path = rel_path.replace("\\", "/")
     if "/widgets/" in normalized_path and w == 1280 and h == 800:
         findings.append(
@@ -210,7 +210,7 @@ def run_self_test() -> int:
     f_dark = audit_image(Path("healthy_dark.png"), img_dark)
     assert len(f_dark) == 0, f"Expected 0 findings on healthy dark, got: {f_dark}"
 
-    # 3. Dark window with bleached white scrollbar trough (the B-1384 glitch)
+    # 3. Dark window with bleached white scrollbar trough
     img_trough = Image.new("RGB", (640, 480), (34, 34, 34))
     # Paint a 12px bright white trough on the right side
     trough_arr = np.array(img_trough)
@@ -221,14 +221,14 @@ def run_self_test() -> int:
         f"Expected DARK_THEME_WHITE_TROUGH, got {f_trough}"
     )
 
-    # 4. Degenerate collapsed window (the B-1384 squashed window bug)
+    # 4. Degenerate collapsed window
     img_squashed = Image.new("RGB", (180, 80), (240, 240, 240))
     f_squashed = audit_image(Path("gui_squashed_window.png"), img_squashed)
     assert any(f.rule == "DEGENERATE_WINDOW_BOUNDS" for f in f_squashed), (
         f"Expected DEGENERATE_WINDOW_BOUNDS, got {f_squashed}"
     )
 
-    # 5. Dead-zone layout gutter (the B-1350 / B-1384 container collapse)
+    # 5. Dead-zone layout gutter
     img_gutter = Image.new("RGB", (800, 600), (245, 245, 245))
     gutter_arr = np.array(img_gutter)
     # Put rich content on top 30%

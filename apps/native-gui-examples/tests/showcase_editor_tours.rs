@@ -1,4 +1,4 @@
-//! Headless Mock regression tests for editor action showcase tours (B-1040).
+//! Headless Mock regression tests for editor action showcase tours.
 //!
 //! Replays every documented action of each editor app (Notepad, MarkPad,
 //! WYSIWYG Editor, Paint, Todo Board) headlessly on the Mock backend, asserting

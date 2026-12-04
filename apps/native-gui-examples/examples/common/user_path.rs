@@ -37,7 +37,7 @@ pub fn abbreviate_user_path(path: &Path) -> String {
 /// Unix `TMPDIR` is abbreviated to `$TMPDIR` only when the configured root is
 /// longer than `"$TMPDIR"` itself (so short `/tmp` stays `/tmp/...`, while
 /// long macOS per-user `/var/folders/.../T` paths shorten cleanly without
-/// using Windows `%TEMP%` syntax; B-1727).
+/// using Windows `%TEMP%` syntax).
 pub fn abbreviate_user_path_with<F>(path: &Path, mut env: F) -> String
 where
     F: FnMut(&str) -> Option<OsString>,

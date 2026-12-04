@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task adapter for W6: Lifecycle and Sustained Responsiveness (BENCH-011 / B-781).
+"""Task adapter for W6: Lifecycle and Sustained Responsiveness (BENCH-011).
 
 Exercises repeated view open/close cycles, overlay discard, and resource plateau.
 """

@@ -1,8 +1,8 @@
 //! Builder string catalogs, locale switching, and the persisted locale
-//! choice (PLAN-010 / B-301).
+//! choice (PLAN-010).
 //!
 //! The builder routes every user-facing string through the shared i18n model
-//! (`native_gui::i18n`, B-184) instead of hardcoding it. The catalog keys
+//! (`native_gui::i18n`) instead of hardcoding it. The catalog keys
 //! live here so the GUI and both shipped catalogs cannot drift; the module
 //! tests assert that every key resolves in every shipped locale with no
 //! missing-key entries, and that dynamic values are direction-isolated for
@@ -11,7 +11,7 @@
 //! RTL scope note: the builder shell lays out with flow containers and
 //! absolute geometry, so it has no left/right assumptions to flip. What RTL
 //! care exists is textual: [`render`] wraps dynamic values (paths, titles,
-//! user text) in the B-184 directional isolate so they keep their reading
+//! user text) in the directional isolate so they keep their reading
 //! order inside a localized sentence. A mirrored shell layout belongs to the
 //! platform layer and is out of scope here.
 
@@ -148,12 +148,12 @@ pub fn catalog(tag: &str) -> MessageCatalog {
 
 /// Renders `key` with named values substituted: `{name}` placeholders in the
 /// catalog text are replaced by the values. Dynamic values are wrapped in
-/// the B-184 directional isolate when the text is genuinely mixed-direction:
+/// the directional isolate when the text is genuinely mixed-direction:
 /// the UI locale is right-to-left, or the value itself contains right-to-left
 /// script. A left-to-right value inside a left-to-right sentence cannot be
 /// reordered, so it is inserted as-is. Wrapping it anyway put U+2066/U+2069
 /// into every status and inspector string, and Win32 controls draw those
-/// invisible format characters as boxed "LRI"/"PDI" glyphs (B-1394).
+/// invisible format characters as boxed "LRI"/"PDI" glyphs.
 pub fn render(localizer: &mut Localizer, key: &str, values: &[(&str, &str)]) -> String {
     let mut text = localizer.tr(key);
     for (name, value) in values {
@@ -673,7 +673,7 @@ mod tests {
         );
         // An LTR value in an LTR sentence cannot reorder, so it is inserted
         // without isolate controls (Win32 draws U+2066/U+2069 as boxed
-        // "LRI"/"PDI" glyphs, B-1394).
+        // "LRI"/"PDI" glyphs).
         assert_eq!(rendered, "Saved /designs/report.native-gui-design.json");
         assert!(!rendered.contains('\u{2066}') && !rendered.contains('\u{2069}'));
 

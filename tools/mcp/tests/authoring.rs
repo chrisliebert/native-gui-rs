@@ -1,4 +1,4 @@
-//! MCP-004 acceptance proof for the authoring tools (B-284).
+//! MCP-004 acceptance proof for the authoring tools.
 //!
 //! The harness fixtures under `tests/fixtures/` embed tool output for the
 //! arguments pinned in this file between `>>>`/`<<<` markers. Equality checks

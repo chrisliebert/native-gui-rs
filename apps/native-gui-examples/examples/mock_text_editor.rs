@@ -1,10 +1,10 @@
 //! Headless walkthrough of the textpad document model (default features, no
-//! display needed). Exercises `examples/common/textpad_core.rs` (backlog
-//! B-039; polish pack APP-001, backlog B-274) and mirrors the textpad widget
+//! display needed). Exercises `examples/common/textpad_core.rs` (polish pack APP-001) and mirrors
+//! the textpad widget
 //! graph through the Mock backend.
 //!
-//! Consumes the textpad half of B-040 (`mock_textpad.rs`); the calculator half
-//! was delivered as `mock_calculator.rs` under B-033.
+//! Consumes the textpad half of the walkthrough (`mock_textpad.rs`); the calculator half
+//! was delivered as `mock_calculator.rs`.
 
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -118,7 +118,7 @@ fn main() {
 
     let _ = std::fs::remove_file(&path);
 
-    // 8. Undo/redo groups edits (APP-001, B-274).
+    // 8. Undo/redo groups edits (APP-001).
     let mut history_doc = Document::new();
     history_doc.set_text("one".to_owned());
     history_doc.commit_edit();

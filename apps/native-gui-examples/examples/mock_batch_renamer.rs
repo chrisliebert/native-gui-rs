@@ -1,4 +1,4 @@
-//! Headless mock walkthrough and contract verification for Batch Renamer (B-739 and B-714).
+//! Headless mock walkthrough and contract verification for Batch Renamer.
 //!
 //! Tests:
 //! - Stable file and directory identity verification (`FileIdentity`)

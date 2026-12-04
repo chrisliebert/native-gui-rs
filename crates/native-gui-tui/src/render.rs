@@ -367,7 +367,7 @@ impl<'c, 'a> Painter<'c, 'a> {
             // buttons 24-36 px, which rounds to two rows and left the
             // label on the top row of a half-empty block, so stacked
             // buttons looked uneven and the last one fell off the
-            // frame (B-1559). Only a deliberately tall button keeps
+            // frame. Only a deliberately tall button keeps
             // extra rows.
             Some((w, h)) if child.kind == WidgetKind::Button && h < 40 => (px_to_cols(w), 1),
             #[cfg(feature = "widgets-pickers")]
@@ -1067,7 +1067,7 @@ impl<'c, 'a> Painter<'c, 'a> {
         let row_count = tray_placeholder_rows(self.ctx.tray_placeholders.len(), self.grid.rows());
         // Sit the footer immediately under the window, not at the bottom of a
         // taller capture grid. window_rect already reserves these rows so the
-        // two never overlap (B-1564).
+        // two never overlap.
         let start_row = self
             .ctx
             .roots

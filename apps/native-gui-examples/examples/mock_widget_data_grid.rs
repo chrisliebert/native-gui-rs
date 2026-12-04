@@ -31,7 +31,7 @@ fn main() {
     let mut table = data_grid_demo::TaskTable::sample();
     ui.set_data_grid_rows(grid, &table.rows())
         .expect("task rows should be set");
-    // Column metrics are part of the shared contract (GALLERY-012/B-362):
+    // Column metrics are part of the shared contract (GALLERY-012):
     // the widths the native example applies must record on Mock too.
     ui.set_data_grid_col_width(grid, 0, 70)
         .expect("id column width");

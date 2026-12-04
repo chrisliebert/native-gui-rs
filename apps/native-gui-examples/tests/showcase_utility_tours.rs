@@ -1,4 +1,4 @@
-//! Action showcase tours for utility applications (B-1041).
+//! Action showcase tours for utility applications.
 //!
 //! Every documented action of gui_file_manager, gui_batch_renamer,
 //! gui_photo_gallery, gui_folder_watcher, and gui_download_manager

@@ -181,7 +181,7 @@ pub use windowing::{
 };
 
 // ---------------------------------------------------------------------------
-// Test-only Mock backend (B-880 resolved)
+// Test-only Mock backend
 // ---------------------------------------------------------------------------
 //
 // Unit tests in `ui.rs`, `declarative.rs`, `bindings.rs`, and `advanced.rs` use

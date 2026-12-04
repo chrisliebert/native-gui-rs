@@ -1,9 +1,9 @@
-# Canvas API RFC (frozen decisions for DRAW-002 / B-120)
+# Canvas API RFC (frozen decisions for DRAW-002)
 
-Status: **frozen 2026-09-12** (backlog-dev, B-120). Derived from
-the internal `architecture-drawing-api-wxwidgets-migration-spike` doc
-("Recommended Public Model"). Implementation rows B-121–B-131 consume these
-decisions; changing one requires a new backlog record and a superseding note
+Status: **frozen 2026-09-12**. Derived from
+the drawing API migration spike ("Recommended Public Model"). The
+implementation work consumes these
+decisions; changing one requires a new record and a superseding note
 here.
 
 > **1.0 implementation status note:** `CanvasScene`, `CanvasSurface`,
@@ -63,7 +63,7 @@ the portable tier.
 - Rationale: UI-scale scenes do not need `f64`; smaller display lists and
   direct compatibility with the candidate reference rasterizers (`tiny-skia`
   is `f32`-based) matter more than precise large-coordinate math.
-- `kurbo` may appear inside the B-121 reference-renderer spike as an internal
+- `kurbo` may appear inside the reference-renderer spike as an internal
   detail, but it must not appear in `CanvasScene`, the recorder, or the
   `Backend` contract.
 - Types: `Point`, `Size`, `Rect`, `RoundedRect`, `Ellipse` (rect-based),
@@ -94,7 +94,7 @@ events.**
 - Shapes: fill/stroke for rect, rounded rect, ellipse, and path; fill rules
   non-zero and even-odd.
 - Paint: RGBA solid colors; linear and radial gradients in the portable tier
-  once all backends pass the gradient scenario (B-121 gate).
+  once all backends pass the gradient scenario.
 - Stroke: width, cap, join, miter limit, dash pattern.
 - State: affine transform, rectangular and path clipping, save/restore.
 - Text: `draw_text(TextLayoutId, Point)` — text is layout, not a string
@@ -102,7 +102,7 @@ events.**
 - Images: `draw_image(ImageId, source_rect, dest_rect, sampling, opacity)`
   (see §8); sampling is `Nearest | Linear`.
 - Layer opacity/source-over composition are added only after all reference
-  backends pass B-124.
+  backends pass native renderer parity.
 - wxDC conveniences (circles, polygons, flood fill, `GetPixel`) are recorder
   conveniences lowered to paths or explicit non-goals; do not copy the wxDC
   surface.
@@ -113,7 +113,7 @@ events.**
 - `clear(color)` sets an opaque background as an ordinary first command; grid
   dots, selection frames, handles, snap guides, and placeholder glyphs are
   **application scene content** (the WYSIWYG builder), never backend-injected
-  (B-202 removes the GTK legacy behavior).
+  (removes the GTK legacy behavior).
 
 ## 8. Images and text as resources
 
@@ -138,7 +138,7 @@ events.**
 - `CanvasDamage::{Full, Rect}`; `set_canvas_scene` equals `Full` initially;
   `Ui::invalidate_canvas(id, damage)` replays the retained scene without
   replacement; scene submission with damage is added for animation/editor
-  workloads in B-127.
+  workloads (damage and scheduling work).
 - No synchronous `force_update` promise: the contract guarantees queued
   repaint, not immediate pixels.
 - During resize the backend paints the old scene immediately; the application
@@ -158,32 +158,32 @@ events.**
 - **Native extension tier**: feature-gated backend modules (Cairo,
   Direct2D/HDC, CGContext access) with callback-scoped lifetimes, panic
   containment, and prominent non-portability. They never count as portable
-  parity (B-130).
+  parity.
 
 ## 11. Compatibility plan for the current `CanvasScene`
 
 The first-cut `CanvasScene { primitives: Vec<CanvasPrimitive>, logical_width,
 logical_height }` is a **legacy scene** until the implementation rows land:
 
-1. B-122–B-126 build the new model alongside it; current backends keep
-   replaying legacy scenes (GTK Cairo, Win32 GDI since B-201, Cocoa
-   `NativeGuiCanvasView` since B-191).
+1. The new model is built alongside it; current backends keep
+   replaying legacy scenes (GTK Cairo, Win32 GDI, Cocoa
+   `NativeGuiCanvasView`).
 2. Legacy primitives map to the new vocabulary 1:1
    (`Rect`→fill/stroke rect, `Line`→path stroke, `Text`→layout once §8 lands,
    `Image { source: String }`→typed image resource).
-3. After B-126/B-125 land, `CanvasPrimitive` and the legacy `set_canvas_scene`
-   shape are deprecated with a migration note; B-131 migrates examples and
-   removes the legacy path.
+3. Once text layout and image resources land, `CanvasPrimitive` and the legacy `set_canvas_scene`
+   shape are deprecated with a migration note; the examples are then migrated and
+   the legacy path is removed.
 4. `logical_width`/`logical_height` map to `content_size`.
 
 ## 12. Renderer targets (decision targets, not portable API)
 
 - GTK4: Cairo (geometry) + Pango (text).
-- Win32: Direct2D + DirectWrite + WIC as the production path (B-123); GDI
+- Win32: Direct2D + DirectWrite + WIC as the production path; GDI
   remains only for the legacy replay path.
 - Cocoa: Core Graphics + Core Text/Image I/O in a flipped `NSView`.
 - Reference rasterizer: `tiny-skia` behind a dev-only feature, gated by the
-  two-week B-121 prototype (kill criteria in the spike).
+  two-week prototype (kill criteria in the spike).
 
 ## 13. Explicit non-goals
 
@@ -197,19 +197,19 @@ logical_height }` is a **legacy scene** until the implementation rows land:
 - Auto-fit/zoom/scroll semantics on the Canvas itself; applications compose
   transforms or scroll containers.
 - GPU/compute-shader baseline requirements (Vello-class renderers stay
-  optional, B-130).
+  optional).
 - Runtime JS-like scriptability, HTML, or vector-format export on the
-  recorder; export targets live around scenes (B-128).
+  recorder; export targets live around scenes.
 
 ---
 
-## Superseding note: PA-101a full-canvas raster surface (2026-09-13, B-272)
+## Superseding note: PA-101a full-canvas raster surface (2026-09-13)
 
 The paint application (`docs/prds/prd-paint-app.md`) needs one capability before
-B-122/B-124/B-125 can generalize it: display an application-owned RGBA buffer
+the recorder, native renderer parity and image resources can generalize it: display an application-owned RGBA buffer
 on a Canvas and replace it as the document changes. Per the change policy at
-the top of this document, B-272 records the superseding, additive extension
-that unblocks it:
+the top of this document, the following superseding, additive extension
+unblocks it:
 
 - `CanvasSurface` is an immutable, cheap-to-clone RGBA8 buffer
   (`Arc<Vec<u8>>`, row-major, `width * height * 4` bytes) with synchronous
@@ -220,7 +220,7 @@ that unblocks it:
   is clipped to the canvas widget. Scene primitives remain the overlay
   channel (apps may draw annotations above the raster); the paint shell
   refreshes the surface per pointer move because the engine keeps live
-  previews in the buffer, and relies on B-127 for damage-based optimization
+  previews in the buffer, and relies on the damage-scheduling work for damage-based optimization
   later.
 - Backends composite the surface over the canvas background, so transparent
   pixels display as the canvas background (the paint app's white canvas)
@@ -230,10 +230,10 @@ that unblocks it:
   nothing silently.
 - Full resources from section 8 (`ImageId` handles minted by
   `Ui::load_canvas_image(...)`, `draw_image` with source rectangles, sampling,
-  opacity, DPI variants, and scene-held lifetime) remain B-125's scope. When
-  B-125 lands, `CanvasSurface` either folds into the resource model as a
+  opacity, DPI variants, and scene-held lifetime) remain the scope of the image resource work. When
+  that lands, `CanvasSurface` either folds into the resource model as a
   full-canvas layer or survives as a documented convenience; this note is the
   compatibility record either way.
-- Partial invalidation stays with B-127: B-272 repaints the whole surface on
+- Partial invalidation stays with the damage-scheduling work: `CanvasSurface` repaints the whole surface on
   replacement and claims no damage tracking, culling, or performance
   budgets beyond "replacement is one pass over the buffer".

@@ -1,7 +1,7 @@
 //! Native setup wizard: the WXEX-003 example pair's native twin.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 //!
 //! The whole flow lives in `examples/common/wizard_core.rs`; this file is
 //! composition only — one container per page switched with `Ui::show`/`Ui::hide`,

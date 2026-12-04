@@ -133,7 +133,7 @@ fn main() {
         EditOutcome::ReadOnly { .. }
     ));
 
-    // 7. Prices accept currency formatting; totals keep cents exact (B-1467).
+    // 7. Prices accept currency formatting; totals keep cents exact.
     scenarios += 1;
     assert!(sheet.apply_edit(2, COL_PRICE, "$1,234.50").committed());
     assert_eq!(sheet.items()[1].price, 1234.50);
@@ -141,10 +141,10 @@ fn main() {
         sheet.cell_text(2, COL_TOTAL),
         format!("{:.2}", sheet.items()[1].total())
     );
-    // B-1467: $89.50 is accepted without raw error
+    // $89.50 is accepted without raw error
     assert!(sheet.apply_edit(2, COL_PRICE, "$89.50").committed());
     assert_eq!(sheet.items()[1].price, 89.50);
-    // B-1467: Malformed prices are rejected with readable message, never raw float error
+    // Malformed prices are rejected with readable message, never raw float error
     for bad in ["1,5", "$1$2", "-0", "89.555"] {
         let rejected = sheet.apply_edit(2, COL_PRICE, bad);
         assert!(

@@ -1342,11 +1342,11 @@ pub struct JobRunnerMenuIds {
     pub mi_about: MenuItemId,
 }
 
-/// Minimum status-bar width that fits every job summary line (B-1403, B-1454).
+/// Minimum status-bar width that fits every job summary line.
 const STATUS_MIN_WIDTH: i32 = 620;
 
 /// Button and toolbar row height that satisfies GTK4 Adwaita `GtkButton` natural
-/// height (~34 px) without clipping bottom borders or overflowing 1040x680 (B-1721).
+/// height (~34 px) without clipping bottom borders or overflowing 1040x680.
 const TOOLBAR_BUTTON_HEIGHT: i32 = 34;
 
 /// Widget IDs for the job runner view.
@@ -1584,7 +1584,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     // Wide enough for the longest summary ("Running N active jobs (N
     // pending)..." / "Completed: N succeeded, N failed."): a lane that sizes
     // the label from its first text ("Ready.") truncated the completed
-    // summary to "Completed: 2 succeeded, 1" (B-1403).
+    // summary to "Completed: 2 succeeded, 1".
     ui.set_min_size(status_label, STATUS_MIN_WIDTH, 22)?;
 
     let menu_bar = ui.create_menu()?;
@@ -1600,7 +1600,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     let help = ui.add_submenu(menu_bar, "Help")?;
     let mi_about = ui.add_menu_item(help, "About Job Runner")?;
     ui.attach_menu_to_window(window, menu_bar)?;
-    // B-878 / B-1303: re-apply size after attaching menu so the client area
+    // Re-apply size after attaching menu so the client area
     // is not reduced by the menu bar height on Win32.
     ui.set_size(window, 1040, 680)?;
 
@@ -1814,7 +1814,7 @@ mod polish_tests {
         assert_eq!(runner.jobs[1].status, JobStatus::Failed);
     }
 
-    /// B-1440: toolbar buttons with IconRole must not duplicate icons with leading literal pictographs,
+    /// Toolbar buttons with IconRole must not duplicate icons with leading literal pictographs,
     /// and log_actions container must have uniform sizing and a non-zero container gap.
     #[test]
     fn test_toolbar_buttons_no_duplicate_glyphs_and_log_actions_gap() {
@@ -1835,7 +1835,7 @@ mod polish_tests {
         assert_eq!(clear_spec.text.as_deref(), Some("Clear / Reset"));
         assert_eq!(clear_spec.icon, Some(IconRole::Delete));
 
-        // B-1440: log_actions container must have a non-zero gap
+        // Log_actions container must have a non-zero gap
         let copy_spec = ui.widget(ids.copy_log_btn).expect("copy log button");
         let parent_id = copy_spec.parent.expect("log actions container id");
         let container_spec = ui.widget(parent_id).expect("container spec");
@@ -1846,7 +1846,7 @@ mod polish_tests {
         );
     }
 
-    /// B-1721: Row 1 (`log_actions`) and Row 2 (`toolbar_row`) buttons must keep enough height
+    /// Row 1 (`log_actions`) and Row 2 (`toolbar_row`) buttons must keep enough height
     /// for GTK4 Adwaita rendering without clipping or overlapping adjacent rows inside 1040x680.
     #[test]
     fn test_log_actions_and_toolbar_row_height_and_clearance() {
@@ -2021,7 +2021,7 @@ mod polish_tests {
         );
     }
 
-    /// B-1721: Live GTK4 verification that Row 1 (`log_actions`), Row 2 (`toolbar_row`),
+    /// Live GTK4 verification that Row 1 (`log_actions`), Row 2 (`toolbar_row`),
     /// and Row 3 (`editor_buttons`) buttons render unclipped inside their container viewports
     /// with zero vertical overlap against sibling rows inside the 1040x680 window.
     #[cfg(all(target_os = "linux", feature = "gtk-backend"))]

@@ -6,7 +6,7 @@
 # The capture list is driven by docs/screenshots/manifest.json: every
 # application, demo, and widget entry is mounted in bare mode at the fixed
 # 1280x800 CSS-pixel viewport (device pixel ratio 1), and the PNG is clipped to
-# the example's own window box (B-1550) so the image is the app, not a mostly
+# the example's own window box so the image is the app, not a mostly
 # empty page. The browser is asked for
 # a screenshot only after the page publishes the settle signal
 # window.__NATIVE_GUI_CAPTURE_READY__ === true together with its example id and
@@ -14,7 +14,7 @@
 #
 # The script stages the web shell and wasm-bindgen output under a temporary
 # directory, so it never rewrites crates/native-gui-web/web. Captures default
-# to docs/screenshots/web; B-1193/B-1194/B-1195 own the committed assets.
+# to docs/screenshots/web, which holds the committed assets.
 set -euo pipefail
 
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
@@ -837,7 +837,7 @@ const STATE_EXPRESSION = `JSON.stringify({
   })()
 })`;
 
-// The image is clipped to the example's own window element (B-1550). The
+// The image is clipped to the example's own window element. The
 // page still renders at the fixed contract viewport; only the white page
 // around the window is left out, the same way the desktop lanes crop to the
 // example's top-level window.

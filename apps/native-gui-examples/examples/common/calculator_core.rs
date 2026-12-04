@@ -1,7 +1,7 @@
 //! Backend-agnostic calculator engine for the `gui_calculator` example.
 //!
 //! Pure Rust — no `native-gui` dependency — so the whole behavior is
-//! unit-testable headlessly (defense review R-02 / backlog B-033). The GUI is
+//! unit-testable headlessly (defense review R-02). The GUI is
 //! a thin shell over this state machine.
 
 use std::fmt;
@@ -169,7 +169,7 @@ impl Calculator {
 
     /// Removes the last character of the expression being typed.
     ///
-    /// If an error is displayed (B-1463), Undo clears the error state and
+    /// If an error is displayed, Undo clears the error state and
     /// restores the expression that caused it, without partially editing "Error".
     pub fn undo(&mut self) {
         if self.error.take().is_some() {
@@ -251,7 +251,7 @@ impl Calculator {
 
     fn append(&mut self, ch: char) {
         if self.error.is_some() {
-            // Operators while displaying an error are ignored (B-1463).
+            // Operators while displaying an error are ignored.
             return;
         }
         if self.expression.is_empty() {
@@ -266,7 +266,7 @@ impl Calculator {
     fn append_str(&mut self, token: &str) {
         if self.error.is_some() {
             if token.starts_with(|c: char| c.is_ascii_digit() || c == '.') || token == "(" {
-                // Typing a digit, decimal or open-paren clears the error and begins new input (B-1463).
+                // Typing a digit, decimal or open-paren clears the error and begins new input.
                 self.error = None;
                 self.expression.clear();
                 self.result = None;

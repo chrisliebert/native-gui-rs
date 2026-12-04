@@ -539,7 +539,7 @@ fn main() {
     server.shutdown();
     fixture.cleanup();
 
-    // 9. B-1469: Long error text wrapping prevents window widening.
+    // 9. Long error text wrapping prevents window widening.
     let mut fixture = Fixture::new("label_wrap");
     let status_wrap = fixture
         .ui

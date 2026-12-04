@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-/// Deadline for worker lifecycle completions and transactional commits (B-506/B-530).
+/// Deadline for worker lifecycle completions and transactional commits.
 pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// One entry in the jobs list: a named simulated unit of work.
@@ -151,8 +151,8 @@ pub fn spawn_job(
     thread::spawn(move || run_job(&proxy, &token, targets, &spec))
 }
 
-/// A list widget a worker keeps up to date through the proxy (ASYNC-007 /
-/// B-401): rows live in a shared buffer so several workers can append without
+/// A list widget a worker keeps up to date through the proxy (ASYNC-007): rows live in a shared
+/// buffer so several workers can append without
 /// owning the widget, and every completed run posts the full row set through
 /// the same bounded queue as text updates — no text rendering required.
 #[derive(Clone)]
@@ -206,7 +206,7 @@ impl HistoryList {
 }
 
 /// Runs a job like [`run_job`] and then records its outcome in a list widget
-/// through the proxy (ASYNC-007 / B-401) — the collection counterpart of the
+/// through the proxy (ASYNC-007) — the collection counterpart of the
 /// final status text.
 pub fn run_job_with_history(
     proxy: &UiProxy,

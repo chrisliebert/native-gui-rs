@@ -29,7 +29,7 @@ pub use native_gui_core::image_resource::{
     AnimationData, AnimationFrame, AnimationResourceId, LoopCount,
 };
 
-/// One frame of the scripted modal-loop stack (TEST-006, B-520).
+/// One frame of the scripted modal-loop stack (TEST-006).
 ///
 /// A frame is the Mock analogue of a nested OS message pump (`MessageBoxW`,
 /// drag-and-drop, `gtk_dialog_run`): while it is open, its script is what the
@@ -43,7 +43,7 @@ pub struct MockModalFrame {
     pub delivered: usize,
 }
 
-/// A virtual data-grid model retained by the Mock backend (B-871).
+/// A virtual data-grid model retained by the Mock backend.
 ///
 /// `WidgetSpec` has no slot for the boxed model: `Ui::set_data_grid_model`
 /// hands it straight to the lane, so the backend owns it. The shared
@@ -104,8 +104,7 @@ fn duration_from_nanos(nanos: u128) -> Option<Duration> {
     Some(Duration::new(seconds, subsecond_nanos))
 }
 
-/// Mock-side harness for [`native_gui_core::widgets::WindowedDataGridModel`]
-/// (B-891).
+/// Mock-side harness for [`native_gui_core::widgets::WindowedDataGridModel`].
 ///
 /// A windowed model never fetches synchronously: `value_at` records a
 /// request and signals a repaint, and the UI thread applies results later
@@ -129,7 +128,7 @@ pub mod windowed_fixture {
     use std::sync::mpsc::{self, Receiver, TryRecvError};
     use std::sync::Arc;
 
-    /// Counts a windowed model's repaint signals from any thread (B-891).
+    /// Counts a windowed model's repaint signals from any thread.
     ///
     /// Hand [`RepaintCounter::hook`] to `WindowedDataGridModel::new` and
     /// assert on [`RepaintCounter::count`]; every hook the instance hands
@@ -159,8 +158,7 @@ pub mod windowed_fixture {
         }
     }
 
-    /// Test-controlled producer for the windowed model's load protocol
-    /// (B-891).
+    /// Test-controlled producer for the windowed model's load protocol.
     ///
     /// [`Self::new`] returns the producer plus the request hook to hand to
     /// `WindowedDataGridModel::new`; the producer owns the receiver, so
@@ -277,7 +275,7 @@ pub mod windowed_fixture {
     }
 }
 
-/// Mock state representation of an active system tray icon (B-957).
+/// Mock state representation of an active system tray icon.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MockTrayIconState {
     pub id: TrayIconId,
@@ -329,7 +327,7 @@ pub struct MockBackend {
     pub size_writes: HashMap<WidgetId, usize>,
     /// Per-widget count of `set_position` geometry applications (PERF-006).
     pub position_writes: HashMap<WidgetId, usize>,
-    /// Layout size floors recorded by `set_min_size` (B-883), so a portable
+    /// Layout size floors recorded by `set_min_size`, so a portable
     /// test can assert the shared API forwards the floor to the backend that
     /// owns its automatic layout. An absent entry means "no minimum".
     pub min_sizes: HashMap<WidgetId, (i32, i32)>,
@@ -370,7 +368,7 @@ pub struct MockBackend {
     /// Inject a live mouse/caret selection in character offsets. When absent,
     /// text_selection reports unsupported, leaving model-only tests unchanged.
     pub user_text_selections: HashMap<WidgetId, (usize, usize)>,
-    /// Monospace font rendering flag recorded by `set_monospace` (B-1054).
+    /// Monospace font rendering flag recorded by `set_monospace`.
     pub monospace: HashMap<WidgetId, bool>,
     /// Colour-dialog outcomes injected by `inject_color_dialog_result`
     /// (NPC-003); an absent entry means "cancelled" so activation stays
@@ -397,7 +395,7 @@ pub struct MockBackend {
     pub events: VecDeque<UiEvent>,
     /// Accessibility notification requests made by `Ui`, in call order.
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
-    /// Stack of open scripted modal loops (TEST-006, B-520); empty outside a
+    /// Stack of open scripted modal loops (TEST-006); empty outside a
     /// modal operation, where delivery is the plain FIFO `events` queue.
     /// While a frame is open its script takes over delivery and `events`
     /// stays parked, modelling a nested OS message pump.
@@ -408,7 +406,7 @@ pub struct MockBackend {
     /// Image returned by `paste_image_from_clipboard` (MD-004 tests).
     pub clipboard_image: Option<native_gui_core::widgets::ClipboardImage>,
     pub context_menus: HashMap<WidgetId, MenuId>,
-    /// Active system tray icons registered with this backend (B-957).
+    /// Active system tray icons registered with this backend.
     pub tray_icons: HashMap<TrayIconId, MockTrayIconState>,
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
@@ -455,9 +453,9 @@ pub struct MockBackend {
     pub timer_capabilities_override: Option<TimerCapabilities>,
     /// Capability override for typed motion-refusal fixtures.
     pub motion_capabilities_override: Option<MotionCapabilities>,
-    /// Menu-item enable state recorded by `set_menu_item_enabled` (B-306).
+    /// Menu-item enable state recorded by `set_menu_item_enabled`.
     pub menu_item_enabled: HashMap<MenuItemId, bool>,
-    /// Live menu-item labels (MENU-002, B-395): set at creation, replaced by
+    /// Live menu-item labels (MENU-002): set at creation, replaced by
     /// `set_menu_item_text`, dropped with the item.
     pub menu_item_text: HashMap<MenuItemId, String>,
     /// Row slot minted for each submenu by the shared model, so submenu rows
@@ -469,12 +467,12 @@ pub struct MockBackend {
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<native_gui_core::CanvasSurface>,
     /// Per-row height overrides recorded by `set_data_grid_row_height`
-    /// (GALLERY-012, B-362); absent rows keep the backend default.
+    /// (GALLERY-012); absent rows keep the backend default.
     pub data_grid_row_heights: HashMap<(WidgetId, usize), i32>,
     /// Per-column width overrides recorded by `set_data_grid_col_width`.
     pub data_grid_col_widths: HashMap<(WidgetId, usize), i32>,
-    /// Virtual data-grid models retained per widget by `set_data_grid_model`
-    /// (B-871). The Mock keeps the boxed model itself and never expands it
+    /// Virtual data-grid models retained per widget by `set_data_grid_model`.
+    /// The Mock keeps the boxed model itself and never expands it
     /// into `WidgetSpec::data_grid_rows`, so a fixture can prove a virtual
     /// grid stayed virtual.
     pub data_grid_models: HashMap<WidgetId, RetainedDataGridModel>,
@@ -1617,7 +1615,7 @@ impl MockBackend {
     ///
     /// While a scripted modal loop is open the queue is parked: the nested
     /// pump serves only its script, and pushed events are delivered once the
-    /// loop closes (TEST-006, B-520). Outside a modal loop delivery is the
+    /// loop closes (TEST-006). Outside a modal loop delivery is the
     /// usual FIFO order.
     pub fn push_event(&mut self, event: UiEvent) {
         self.events.push_back(event);
@@ -1627,7 +1625,7 @@ impl MockBackend {
         cvar.notify_all();
     }
 
-    /// Opens a scripted modal loop (TEST-006, B-520): a nested pump frame
+    /// Opens a scripted modal loop (TEST-006): a nested pump frame
     /// whose script takes over event delivery until [`Self::end_modal_loop`].
     ///
     /// Frames nest, so a loop opened from inside another loop's handler
@@ -1685,7 +1683,7 @@ impl MockBackend {
         self.last_canvas_surface.as_ref()
     }
 
-    /// Virtual data-grid model retained for `widget_id` (B-871), or `None`
+    /// Virtual data-grid model retained for `widget_id`, or `None`
     /// when the widget was never given one. The Mock retains the model the
     /// manager handed to `set_data_grid_model` verbatim - it is never
     /// materialised into rows - so fixtures can read its shape back.
@@ -1696,21 +1694,21 @@ impl MockBackend {
     }
 
     /// Row count of the retained virtual model, or `None` when the widget has
-    /// no model (B-871).
+    /// no model.
     pub fn data_grid_model_row_count(&self, widget_id: WidgetId) -> Option<usize> {
         self.data_grid_model(widget_id)
             .map(DataGridModel::row_count)
     }
 
     /// Column count of the retained virtual model, or `None` when the widget
-    /// has no model (B-871).
+    /// has no model.
     pub fn data_grid_model_col_count(&self, widget_id: WidgetId) -> Option<usize> {
         self.data_grid_model(widget_id)
             .map(DataGridModel::col_count)
     }
 
     /// Residency of one row of the retained virtual model, or `None` when
-    /// the widget has no model (B-891). Uses the defaulted
+    /// the widget has no model. Uses the defaulted
     /// [`DataGridModel::is_row_resident`] hook, so an eager model reports
     /// `true` for every row while a windowed model reports whether the
     /// row's payload has been delivered.
@@ -1876,7 +1874,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Injects a divider movement on a `SplitPane` widget (B-1318).
+    /// Injects a divider movement on a `SplitPane` widget.
     ///
     /// Validates that `widget_id` exists and is a `SplitPane`, then queues
     /// [`UiEvent::SplitPaneMoved`].
@@ -2784,7 +2782,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    /// Records the layout size floor forwarded by `Ui::set_min_size` (B-883).
+    /// Records the layout size floor forwarded by `Ui::set_min_size`.
     /// Mock owns no layout, so the floor is stored only for contract
     /// assertions and `(0, 0)` clears it.
     fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
@@ -2986,7 +2984,7 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::DataGridRows)?;
 
-        // Shares the manager's allocation instead of copying it (B-870).
+        // Shares the manager's allocation instead of copying it.
         spec.data_grid_rows = rows;
         *self.row_writes.entry(widget_id).or_insert(0) += 1;
         Ok(())
@@ -3001,7 +2999,7 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::DataGridModel)?;
-        // Retain the model instead of dropping it (B-871). Row data stays
+        // Retain the model instead of dropping it. Row data stays
         // virtual: `WidgetSpec::data_grid_rows` is untouched and no
         // `row_writes` entry is recorded, so the two population paths remain
         // distinguishable.
@@ -3798,7 +3796,7 @@ impl Backend for MockBackend {
         Ok(self.displays.clone())
     }
 
-    /// EVENT-009 (B-526): the Mock reports the scale of the display fixture
+    /// EVENT-009: the Mock reports the scale of the display fixture
     /// (primary, else the first display) so the physical-to-logical pointer
     /// projection is deterministic under test. With no fixture it reports
     /// `1.0`, the identity — the Mock emits logical coordinates, so a
@@ -3835,7 +3833,7 @@ impl Backend for MockBackend {
         }
         // A running modal loop owns delivery: its nested pump serves the
         // innermost frame's script and the outer queue stays parked until
-        // the loop closes (TEST-006, B-520).
+        // the loop closes (TEST-006).
         Ok(self.pop_pump_event())
     }
 
@@ -3846,7 +3844,7 @@ impl Backend for MockBackend {
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }
-            // A running modal loop owns delivery (TEST-006, B-520): serve
+            // A running modal loop owns delivery (TEST-006): serve
             // its innermost script; an empty script parks, exactly like a
             // nested OS pump blocked on its modal operation.
             let next = self.pop_pump_event();
@@ -4055,7 +4053,7 @@ impl Backend for MockBackend {
     }
 }
 
-/// Outcome of [`Ui::run_modal_loop`] (TEST-006, B-520).
+/// Outcome of [`Ui::run_modal_loop`] (TEST-006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModalLoopOutcome {
     /// The terminator event was delivered, closing the loop the way a
@@ -4085,7 +4083,7 @@ pub trait MockUiExt {
 }
 
 impl MockUiExt for Ui<MockBackend> {
-    /// Runs a scripted OS-style modal loop (TEST-006, B-520) on the Mock
+    /// Runs a scripted OS-style modal loop (TEST-006) on the Mock
     /// lane, re-entrantly dispatching its script before the outer queue.
     ///
     /// The Mock's plain event delivery models a single flat FIFO pump - sound

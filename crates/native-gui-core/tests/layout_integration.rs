@@ -1,4 +1,4 @@
-//! Integration tests for Ui layout engine integration and owned solver (B-1095 / B-1080).
+//! Integration tests for Ui layout engine integration and owned solver.
 //!
 //! Validates:
 //! - Sizing and styling synchronization across `Ui`, `WidgetSpec`, and `LayoutTree`.

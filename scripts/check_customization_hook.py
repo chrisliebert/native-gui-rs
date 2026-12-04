@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PostToolUse hook: lint agent-customization files after a tool edits one.
 
-Wired by ``.github/hooks/customization-lint.json`` (B-854). The VS Code *Local*
+Wired by ``.github/hooks/customization-lint.json``. The VS Code *Local*
 hook format has **no matcher property** -- every command registered for an event
 runs on every occurrence -- so the filter has to live inside the script. The
 harness passes the event as JSON on stdin:

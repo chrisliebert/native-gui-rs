@@ -1,4 +1,4 @@
-//! Native entry point for the WYSIWYG visual designer (backlog B-029/B-059).
+//! Native entry point for the WYSIWYG visual designer.
 //!
 //! Requires `--features gtk-backend` on Linux or `--features windows-backend`
 //! on Windows. First-cut editor shell on the existing library APIs:
@@ -6,7 +6,7 @@
 //! widget tree, status bar, and a live preview window built from the same
 //! `DesignDocument`. The preview opens with the full-build oracle and then
 //! auto-refreshes from applied-command deltas as diffed `set_*` operations
-//! (PLAN-004 / B-295). The center pane is a retained Canvas scene projected
+//! (PLAN-004). The center pane is a retained Canvas scene projected
 //! from the document and accepts palette placement and node selection clicks.
 
 #[cfg(any(
@@ -47,7 +47,7 @@ use native_gui::{
     UiEvent, WidgetId, WidgetKind,
 };
 
-/// Stable editor tool ids (NPC-008e, B-394): application-owned values shared
+/// Stable editor tool ids (NPC-008e): application-owned values shared
 /// by the toolbar, the event loop, and the locale switch.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -240,8 +240,8 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    // --- Localization and stores (PLAN-010 / B-301) ---------------------
-    // Every user-facing string comes from the shared i18n catalog (B-184);
+    // --- Localization and stores (PLAN-010) ---------------------
+    // Every user-facing string comes from the shared i18n catalog;
     // the locale choice persists under app-data, never CWD-relative.
     let app_data_root = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
     let design_file = app_data_root
@@ -264,10 +264,10 @@ fn main() {
     ui.set_container_direction(column, ContainerDirection::Vertical)
         .expect("column direction");
 
-    // NPC-008e toolbar adoption (B-394): undo/redo/open/new-tab/close-tab are
+    // NPC-008e toolbar adoption: undo/redo/open/new-tab/close-tab are
     // a real `WidgetKind::Toolbar` with stable tool ids. Undo, redo, and open
     // carry art-provider icons (ARTPROV-UI-003); the tab tools use the
-    // New/Close roles (B-787) so every tool shows native art. The native file
+    // New/Close roles so every tool shows native art. The native file
     // chooser stays a widget of its own (the toolbar model carries tools and
     // separators, not embedded controls): it is hidden and driven
     // programmatically by the Open tool and the File menu, keeping its
@@ -319,7 +319,7 @@ fn main() {
     ui.set_file_chooser_mode(project_export_folder, FileChooserMode::PickFolder)
         .expect("configure project export folder chooser");
     // Tab strip (PLAN-005): placeholder pages keep the native tab items
-    // visible (B-349: labels follow attached pages in attach order).
+    // visible (labels follow attached pages in attach order).
     let tab_strip = ui.create(WidgetKind::Tabs, None).expect("create tab strip");
 
     let split = ui
@@ -364,7 +364,7 @@ fn main() {
             Some(&localizer.tr(keys::PANEL_INSPECTOR_EMPTY)),
         )
         .expect("create inspector");
-    // Real inspector (B-411): a text field plus Apply/Toggle buttons routed
+    // Real inspector: a text field plus Apply/Toggle buttons routed
     // through the shared shell, instead of a read-only summary label.
     let inspector_input = ui
         .create(WidgetKind::TextInput, None)
@@ -397,7 +397,7 @@ fn main() {
     });
     let _ = ui.set_size(inspector_toggle, 210, 28);
     let _ = ui.set_size(color_control, 220, 28);
-    // Apply shares the action row (B-1561) so the canvas keeps the height.
+    // Apply shares the action row so the canvas keeps the height.
     let _ = ui.attach(inspector_actions, inspector_apply);
     let _ = ui.attach(inspector_actions, inspector_toggle);
     let _ = ui.attach(inspector_actions, color_control);
@@ -621,7 +621,7 @@ fn main() {
         );
     }
     ui.attach_menu_to_window(window, menu).expect("attach menu");
-    // B-878: the menu bar lives in the window's non-client frame, so it must
+    // The menu bar lives in the window's non-client frame, so it must
     // exist before the content size is applied. Sizing first expands the frame
     // for a menu-less window; adding the menu then shrinks the client area
     // below the layout computed for `editor_height`, clipping the bottom
@@ -635,7 +635,7 @@ fn main() {
 
     // --- Editor state ----------------------------------------------------
     // One shared shell per document drives the native editor and the headless
-    // walkthrough (B-411); the workspace owns the tabs, their per-document
+    // walkthrough; the workspace owns the tabs, their per-document
     // undo/selection state, and the persisted recent-designs list (PLAN-005).
     // Both stores resolve their paths from the app-data root above.
     let mut workspace = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
@@ -644,7 +644,7 @@ fn main() {
     if let Some(template_doc) = native_gui_builder::wysiwyg::templates::build(0) {
         workspace.active_shell_mut().open_unsaved(template_doc);
         // Pre-select the starter template's first child widget (Label #2) so the
-        // inspector panel, text property input, and Apply button are immediately active (B-1394, B-1413).
+        // inspector panel, text property input, and Apply button are immediately active.
         if let Some(first_child) = workspace
             .active_shell()
             .doc
@@ -664,7 +664,7 @@ fn main() {
     let mut tab_pages: Vec<WidgetId> = Vec::new();
     let mut tutorial_step = 0usize;
 
-    // Palette: the coverage ledger (B-297) is the source of truth for which
+    // Palette: the coverage ledger is the source of truth for which
     // kinds are placeable and in what order, so the shell and the checked-in
     // ledger cannot drift.
     let palette_kinds: Vec<WidgetKind> = native_gui_builder::wysiwyg::coverage::palette_kinds();
@@ -675,7 +675,7 @@ fn main() {
     ui.set_data_list_items(palette, &palette_labels)
         .expect("seed palette");
 
-    // --- Autosave journal and crash recovery (PLAN-003 / B-294) ---------
+    // --- Autosave journal and crash recovery (PLAN-003) ---------
     // One journal holds the most recently active document; switching tabs
     // flushes the outgoing document first.
     let journal_file = design_file.with_file_name(journal::JOURNAL_FILE_NAME);
@@ -697,7 +697,7 @@ fn main() {
     let mut recovery_window: Option<WidgetId> = None;
     let mut recovery_buttons: Option<(WidgetId, WidgetId, WidgetId)> = None;
     if recovery.is_none() {
-        // B-1152: Start the initial tab from the first-party dialog form template and select
+        // Start the initial tab from the first-party dialog form template and select
         // a representative control so screenshots and fresh launches show populated UI controls,
         // widget tree hierarchy, inspector properties, and canvas graphics rather than an empty designer.
         if let Some(doc) = templates::build(0) {
@@ -934,7 +934,7 @@ fn main() {
         }
     }
 
-    /// One preview sync step (PLAN-004 / B-295): an open preview applies the
+    /// One preview sync step (PLAN-004): an open preview applies the
     /// coalesced applied-command batch as diffed `set_*` operations; a
     /// replaced document tears the stale preview down and runs the full
     /// build again. Returns the status line to show, when there is one.
@@ -981,7 +981,7 @@ fn main() {
 
     /// Refreshes the tab strip and the recent-designs list from the workspace
     /// (PLAN-005): one placeholder page per document keeps the native tab
-    /// items visible (B-349: labels follow attached pages in attach order).
+    /// items visible (labels follow attached pages in attach order).
     fn refresh_workspace_shell(
         ui: &mut Ui<impl native_gui::Backend>,
         workspace: &Workspace,
@@ -1125,8 +1125,7 @@ fn main() {
     }
 
     // Menu items re-render on a locale switch (PLAN-010). Submenu titles stay
-    // in the startup locale: the shared `Ui` has no `set_submenu_text`, which
-    // the B-301 row notes file as a library follow-up.
+    // in the startup locale: the shared `Ui` has no `set_submenu_text` yet.
     let menu_texts = vec![
         (mi_new, keys::MENU_NEW_TAB),
         (mi_open, keys::MENU_OPEN),
@@ -1161,7 +1160,7 @@ fn main() {
     // Monotonic clock for the journal's debounce.
     let autosave_clock = std::time::Instant::now();
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_WYSIWYG_EDITOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS); the
     // canvas-evidence mode above keeps its own NATIVE_GUI_CANVAS_EVIDENCE window.
     let autoclose = platform_backend::Autoclose::from_env();
@@ -2174,7 +2173,7 @@ fn main() {
             tree_dirty = false;
         }
 
-        // The evidence fixture owns the canvas scene while it runs (B-356);
+        // The evidence fixture owns the canvas scene while it runs;
         // the ordinary editor repaints from the shell's scene builder.
         if scene_dirty && !evidence_mode {
             let scene = workspace.active_shell().scene();
@@ -2188,7 +2187,7 @@ fn main() {
             scene_dirty = false;
         }
 
-        // Preview auto-refresh (PLAN-004 / B-295): an open preview applies
+        // Preview auto-refresh (PLAN-004): an open preview applies
         // the coalesced command batch as diffed set_* operations instead of
         // rebuilding; a replaced document falls back to the full build.
         if let Some(message) = sync_preview(

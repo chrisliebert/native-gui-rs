@@ -1,4 +1,4 @@
-//! SQLite Explorer action tour and showcase dataset (B-1038).
+//! SQLite Explorer action tour and showcase dataset.
 //!
 //! The dataset is a small but coherent retail database: orders reference
 //! real users, line items reference real products at their catalogue price,

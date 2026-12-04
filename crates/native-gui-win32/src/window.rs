@@ -22,7 +22,7 @@ use native_gui_core::WidgetId;
 /// Custom Win32 bridged message for popup dismissal events.
 pub(crate) const WM_BRIDGED_POPUP_DISMISSED: u32 = 0x8033;
 
-/// Reports extended window capabilities on Win32 (CAP-008, B-1046).
+/// Reports extended window capabilities on Win32 (CAP-008).
 ///
 /// If `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS=1` is set in the environment, returns `none()`
 /// to enable deterministic testing of capability-gating refusal paths.
@@ -53,7 +53,7 @@ fn window_capabilities_for(disabled: bool) -> WindowCapabilities {
     }
 }
 
-/// Applies extended window options to an existing top-level native window (CAP-008, B-1046).
+/// Applies extended window options to an existing top-level native window (CAP-008).
 pub fn apply_window_options(
     hwnd: HWND,
     _widget_id: WidgetId,

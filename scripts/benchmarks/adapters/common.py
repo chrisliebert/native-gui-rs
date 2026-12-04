@@ -239,7 +239,7 @@ def save_atomic_fsync(target_file: Path, data: Any) -> str:
 
 
 # ---------------------------------------------------------------------------
-# W2: Data Table Browser (BENCH-004 / B-773)
+# W2: Data Table Browser (BENCH-004)
 # ---------------------------------------------------------------------------
 
 W2_SEED = 770
@@ -408,7 +408,7 @@ class TableState:
 
 
 # ---------------------------------------------------------------------------
-# W3: Live Log Viewer (BENCH-004 / B-773)
+# W3: Live Log Viewer (BENCH-004)
 # ---------------------------------------------------------------------------
 
 W3_SEED = 771
@@ -632,7 +632,7 @@ FRAMEWORK_METADATA: dict[str, dict[str, Any]] = {
 
 
 # ---------------------------------------------------------------------------
-# W2-L: Large-grid scenarios (BENCH-012 / B-783; contract BENCH-001/1.1.0)
+# W2-L: Large-grid scenarios (BENCH-012; contract BENCH-001/1.1.0)
 # ---------------------------------------------------------------------------
 #
 # The frozen constants below mirror `contract-v1.json` -> `w2_large_grid`.
@@ -829,7 +829,7 @@ def w2l_oracle(rows: int = 10000, columns: int = 8,
 
 
 # ---------------------------------------------------------------------------
-# W5: Worker-to-Visible Delivery (BENCH-011 / B-781)
+# W5: Worker-to-Visible Delivery (BENCH-011)
 # ---------------------------------------------------------------------------
 
 W5_PAYLOAD_SIZES = (1024, 65536, 1048576)
@@ -960,7 +960,7 @@ class W5State:
 
 
 # ---------------------------------------------------------------------------
-# W6: Lifecycle and Sustained Responsiveness (BENCH-011 / B-781)
+# W6: Lifecycle and Sustained Responsiveness (BENCH-011)
 # ---------------------------------------------------------------------------
 
 W6_SEED = 773
@@ -1070,7 +1070,7 @@ class W6CycleView:
 
 
 # ---------------------------------------------------------------------------
-# W4: Canvas primitive rendering, pan/zoom, hit-test (BENCH-009 / B-778)
+# W4: Canvas primitive rendering, pan/zoom, hit-test (BENCH-009)
 # ---------------------------------------------------------------------------
 
 W4_SEED = 774

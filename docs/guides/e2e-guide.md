@@ -11,7 +11,7 @@ Tests can run **in-process** using the strongly typed Rust API (`Driver`, `Scena
 An in-process test builds the application UI on the headless Mock backend,
 wraps it in a [`Driver`] together with the app's event handler, and drives it
 through [`Locator`] queries. Enable the `e2e` feature in your
-`[dev-dependencies]` (`native-gui = { version = "1.0", features = ["e2e"] }`).
+`[dev-dependencies]` (`native-gui = { version = "1.0", features = ["e2e"] }`). Until 1.0 is on crates.io, use `git = "https://github.com/chrisliebert/native-gui-rs"` in place of `version = "1.0"`.
 
 > This snippet is compiled by `cargo test --doc --features e2e` in CI, so it
 > tracks the real API. In your own `tests/*.rs` file, put `#[test]` on the

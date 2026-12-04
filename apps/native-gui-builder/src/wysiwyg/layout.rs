@@ -52,11 +52,11 @@ pub struct EditorWidgets {
     /// (for example the Toggle Checked button and the colour picker). Backends
     /// do not measure containers, so the row height is taken from these
     /// children; otherwise a native control taller than [`ACTION_HEIGHT`]
-    /// (GTK buttons are ~34 px) overflows the fixed row into the status bar
-    /// (B-1395). Empty when `toggle` is a single leaf control. When `apply`
+    /// (GTK buttons are ~34 px) overflows the fixed row into the status bar.
+    /// Empty when `toggle` is a single leaf control. When `apply`
     /// is listed here it shares the action row instead of taking a full-width
     /// row of its own, which leaves that height to the canvas viewport
-    /// (B-1561: the GTK sample design's bottom buttons were clipped).
+    /// (the GTK sample design's bottom buttons were clipped).
     pub toggle_row: [Option<WidgetId>; 3],
     pub status: WidgetId,
 }
@@ -107,7 +107,7 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     let tabs_height = natural_height(widgets.tabs, TABS_HEIGHT)
         .max(ui.min_tabs_height(widgets.tabs).ceil() as i32);
     // The status label is measured like the other leaves: a fixed 24 px row
-    // clipped the status text on lanes whose label font is taller (B-1395).
+    // clipped the status text on lanes whose label font is taller.
     let status_height = natural_height(widgets.status, STATUS_HEIGHT);
     let inspector_height = natural_height(widgets.inspector, INSPECTOR_HEIGHT);
     let input_height = natural_height(widgets.input, INPUT_HEIGHT);
@@ -239,7 +239,7 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     })
 }
 
-/// Sets the expandable root layout style on the container widget (B-1084).
+/// Sets the expandable root layout style on the container widget.
 fn set_root_layout_style<B: Backend>(ui: &mut Ui<B>, widget: WidgetId) -> GuiResult<()> {
     let mut style = ui.layout_style(widget)?;
     // Percent axes mark computed native geometry as expandable, not a size floor.
@@ -256,7 +256,7 @@ fn set_root_layout_style<B: Backend>(ui: &mut Ui<B>, widget: WidgetId) -> GuiRes
     ui.set_layout_style(widget, style)
 }
 
-/// Sets fixed-size layout style with non-shrinking flex properties and optional gap (B-1084).
+/// Sets fixed-size layout style with non-shrinking flex properties and optional gap.
 fn set_fixed_layout_style<B: Backend>(
     ui: &mut Ui<B>,
     widget: WidgetId,
@@ -586,7 +586,7 @@ mod tests {
         }
     }
 
-    /// B-878: the example requests a 960x600 content area, but its menu bar
+    /// The example requests a 960x600 content area, but its menu bar
     /// lives in the non-client frame and shrinks the client below that when the
     /// window is sized before the menu exists. The shell must therefore fit the
     /// bottom bar (Apply/Toggle) and the status inside the content height it is
@@ -656,7 +656,7 @@ mod tests {
         assert_eq!(apply_y, picker_y, "button tops must line up");
     }
 
-    /// B-1561: Apply Text listed in the action row shares it, so the canvas
+    /// Apply Text listed in the action row shares it, so the canvas
     /// viewport gains the full-width row Apply used to take.
     #[test]
     fn apply_in_action_row_gives_its_height_to_the_canvas() {
@@ -688,7 +688,7 @@ mod tests {
         );
     }
 
-    /// B-1395: the example's bottom row is a horizontal container holding the
+    /// The example's bottom row is a horizontal container holding the
     /// Toggle Checked button and the colour picker. Backends do not measure
     /// containers, so the row used to be fixed at `ACTION_HEIGHT` (28 px) even
     /// when its buttons were taller, and the colour picker overflowed into

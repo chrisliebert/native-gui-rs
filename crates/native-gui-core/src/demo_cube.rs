@@ -84,7 +84,7 @@ pub fn project_demo_cube(width: f64, height: f64) -> Vec<DemoCubeFace> {
 
     // Far (larger z) first, near last, so the closest faces paint on top.
     // Sorting the other way drew the floor and far walls over the exterior
-    // and made the cube read as an open box (B-1622).
+    // and made the cube read as an open box.
     faces.sort_by(|(a, _), (b, _)| {
         let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
         let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;

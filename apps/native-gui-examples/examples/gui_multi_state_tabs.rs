@@ -46,7 +46,7 @@ fn main() {
     ui.set_min_size(tabs, 520, 260).expect("tabs minimum size");
 
     // Pages are the children attached to a `Tabs` widget, and their labels
-    // follow that attach order (B-349).
+    // follow that attach order.
     let general = ui
         .create(WidgetKind::Container, None)
         .expect("general page created");

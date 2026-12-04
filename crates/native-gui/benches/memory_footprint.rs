@@ -1,6 +1,6 @@
 //! Idle memory footprint of Mock widget trees.
 //!
-//! Backlog B-326 (DEFENSE-001), target (d): single window, 100-widget and
+//! Target (d): single window, 100-widget and
 //! 1K-widget trees (plus 10K). This target is a plain `harness = false`
 //! binary: `cargo bench --bench memory_footprint` prints a live-byte table
 //! measured through a counting global allocator, which is deterministic and

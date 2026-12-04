@@ -1,4 +1,4 @@
-//! Shared editor shell reducer (B-411).
+//! Shared editor shell reducer.
 //!
 //! The pointer, selection, inspector, undo/redo, and save/load logic behind
 //! both the native editor (`examples/gui_wysiwyg_editor.rs`) and the headless
@@ -76,10 +76,10 @@ pub struct EditorShell {
     click_selection: Option<NodeId>,
     /// Palette kind armed for the next canvas click.
     pub armed: Option<WidgetKind>,
-    /// Autosave journal state when enabled (PLAN-003 / B-294).
+    /// Autosave journal state when enabled (PLAN-003).
     pub autosave: Option<Autosave>,
-    /// Applied-command delta since the last preview refresh (PLAN-004 /
-    /// B-295): every committed change is recorded, the preview drains it.
+    /// Applied-command delta since the last preview refresh (PLAN-004): every committed change is
+    /// recorded, the preview drains it.
     preview_batch: PreviewBatch,
     /// Committed-edit counter; bumps on every document change.
     checkpoint: u64,
@@ -123,7 +123,7 @@ impl EditorShell {
         self.notice.as_ref()
     }
 
-    /// Enables the autosave journal (PLAN-003 / B-294). `debounce_ms`
+    /// Enables the autosave journal (PLAN-003). `debounce_ms`
     /// coalesces rapid commits while a gesture is active; the editor flushes
     /// at rest through [`Self::autosave_flush`].
     pub fn enable_autosave(
@@ -165,7 +165,7 @@ impl EditorShell {
     }
 
     /// Records one applied command for the preview's diffed refresh
-    /// (PLAN-004 / B-295).
+    /// (PLAN-004).
     fn record_preview(&mut self, command: &EditorCommand) {
         fn changes_stacking(command: &EditorCommand) -> bool {
             match command {
@@ -187,8 +187,8 @@ impl EditorShell {
         };
     }
 
-    /// Drains the applied-command delta since the previous call (PLAN-004 /
-    /// B-295). An open preview applies it as coalesced diffed `set_*`
+    /// Drains the applied-command delta since the previous call (PLAN-004). An open preview applies
+    /// it as coalesced diffed `set_*`
     /// operations; a `rebuild` batch means the full build must run again.
     pub fn take_preview_batch(&mut self) -> PreviewBatch {
         std::mem::take(&mut self.preview_batch)
@@ -1389,7 +1389,7 @@ mod tests {
             shell.doc.find_node(second_id).unwrap().z,
             "sibling placements get distinct stacking order"
         );
-        // Regression (found by the B-294 journal): two sibling placements used
+        // Regression (found by the journal): two sibling placements used
         // to share `z: 0`, which made `json::save` — and therefore Save and the
         // journal — refuse the document.
         let path = std::env::temp_dir().join(format!(

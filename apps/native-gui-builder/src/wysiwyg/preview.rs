@@ -9,7 +9,7 @@
 //!   against.
 //! - [`PreviewSession`] keeps the `NodeId` → `WidgetId` projection of an open
 //!   preview and refreshes it from the applied-command batch of each edit
-//!   ([`patch_ops`], PLAN-004 / B-295): only the nodes a batch touched are
+//!   ([`patch_ops`], PLAN-004): only the nodes a batch touched are
 //!   re-projected, coalesced to one operation per node and field, so a drag
 //!   across a hundred pointer moves becomes a single `set_position` call and
 //!   widget identity survives.
@@ -129,7 +129,7 @@ pub fn apply_preview<B: Backend>(
         apply_props(ui, widget, node)?;
         // The document root carries its own `WindowProps` (title, size,
         // background): project them after the node-era defaults so the window
-        // the user designed is the window the preview shows (B-411).
+        // the user designed is the window the preview shows.
         if node.kind == WidgetKind::Window {
             apply_window_props(ui, widget, doc)?;
         }
@@ -216,7 +216,7 @@ fn apply_preview_layout<B: Backend>(
 }
 
 /// Projects the document root's [`WindowProps`](super::document::WindowProps)
-/// onto the preview window (B-411).
+/// onto the preview window.
 fn apply_window_props<B: Backend>(
     ui: &mut Ui<B>,
     widget: WidgetId,
@@ -309,7 +309,7 @@ fn apply_props<B: Backend>(
 }
 
 // ---------------------------------------------------------------------------
-// Diffed auto-refresh (PLAN-004 / B-295)
+// Diffed auto-refresh (PLAN-004)
 // ---------------------------------------------------------------------------
 
 /// The applied-command delta since the last preview refresh.
@@ -388,7 +388,7 @@ pub enum PatchOp {
 }
 
 /// Coalesces one applied-command batch into the minimal refresh operation
-/// list (PLAN-004 / B-295).
+/// list (PLAN-004).
 ///
 /// Coalescing rules, applied in order:
 ///
@@ -733,7 +733,7 @@ fn apply_prop_op<B: Backend>(
         }
         PatchOp::SetText { .. } => {
             // Window nodes project their `WindowProps` title, exactly as the
-            // full rebuild does (B-411).
+            // full rebuild does.
             if node.kind == WidgetKind::Window {
                 ui.set_text(widget, &doc.window.title)?;
             } else {
@@ -965,7 +965,7 @@ mod tests {
         }
     }
 
-    /// B-411: the window the preview shows carries the designed title, size,
+    /// The window the preview shows carries the designed title, size,
     /// and background instead of the node-era defaults.
     #[test]
     fn window_props_project_title_size_and_background() {
@@ -989,7 +989,7 @@ mod tests {
         assert_eq!(spec.background_color, Some(Color::rgb(10, 20, 30)));
     }
 
-    /// B-411: `Tabs` pages are projected instead of being skipped.
+    /// `Tabs` pages are projected instead of being skipped.
     #[test]
     fn tab_items_project_to_the_tabs_widget() {
         use super::super::document::DesignNode;
@@ -1005,7 +1005,7 @@ mod tests {
         assert_eq!(spec.tab_items, vec!["One".to_owned(), "Two".to_owned()]);
     }
 
-    // --- PLAN-004 / B-295: diffed auto-refresh ---------------------------
+    // --- PLAN-004: diffed auto-refresh ---------------------------
 
     use super::super::commands::{PropValue, Rect};
     use super::super::document::Direction;

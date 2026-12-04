@@ -31,7 +31,7 @@ full = [
     "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
     "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers",
 ]
-# B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`
+# Opt-in live E2E adapter. Enables the `Backend::e2e_*`
 # overrides in src/lib.rs, which surface semantic-native operations and live
 # readback for widgets that are mapped and allocated.
 e2e = []

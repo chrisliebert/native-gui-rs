@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixture tests for ``scripts/check_skill_parity.py`` (B-849).
+"""Fixture tests for ``scripts/check_skill_parity.py``.
 
 Fixtures are built in a temporary directory, so the suite runs from any
 checkout and in the CI hygiene lanes::

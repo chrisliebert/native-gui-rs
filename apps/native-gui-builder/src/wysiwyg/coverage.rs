@@ -1,4 +1,4 @@
-//! Builder coverage ledger (PLAN-006, backlog B-297).
+//! Builder coverage ledger (PLAN-006).
 //!
 //! One row per `WidgetKind` recording how the WYSIWYG builder ingests it:
 //! the palette group (or `None` when it is not placeable), the canvas scene
@@ -49,7 +49,7 @@ pub struct KindCoverage {
 }
 
 /// Exhaustive kind-to-row mapping: adding a `WidgetKind` fails to compile
-/// until its ledger row exists (the B-015 drift-test pattern).
+/// until its ledger row exists.
 fn row_index(kind: WidgetKind) -> usize {
     match kind {
         WidgetKind::Window => 0,
@@ -172,7 +172,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["text", "geometry", "direction", "gap"],
         preview: true,
         builder: true,
-        justification: "Inspector `gap` is model-only (no per-widget flex setter); the caption, direction, and geometry project (GTK `set_text` for GroupBox landed with B-411).",
+        justification: "Inspector `gap` is model-only (no per-widget flex setter); the caption, direction, and geometry project (GTK `set_text` for GroupBox is implemented).",
     },
     KindCoverage {
         kind: WidgetKind::Tabs,
@@ -370,7 +370,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["geometry"],
         preview: true,
         builder: true,
-        justification: "Shared model only until the native compositions (NPC-008/B-099) land; not placeable from the palette yet.",
+        justification: "Shared model only until the native compositions land; not placeable from the palette yet.",
     },
     KindCoverage {
         kind: WidgetKind::Calendar,
@@ -388,7 +388,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["geometry"],
         preview: true,
         builder: true,
-        justification: "Shared model only until native backend implementations (B-796..B-798) land; not placeable from the palette yet.",
+        justification: "Shared model only until native backend implementations land; not placeable from the palette yet.",
     },
     KindCoverage {
         kind: WidgetKind::MultiSelect,

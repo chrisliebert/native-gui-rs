@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic form workload fixture (BENCH-003 / B-772).
+"""Synthetic form workload fixture (BENCH-003).
 
 Exercises the frozen BENCH-001/1.0.0 W1 contract without native controls.
 """

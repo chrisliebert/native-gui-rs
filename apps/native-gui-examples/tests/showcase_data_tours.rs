@@ -1,4 +1,4 @@
-//! Action-showcase tours for data applications (B-1039):
+//! Action-showcase tours for data applications:
 //! Every documented action of gui_log_viewer, gui_http_inspector, gui_job_runner,
 //! gui_spreadsheet, and gui_process_monitor replays headlessly on Mock, lands in its
 //! expected state, and exercises all toolbar/menu buttons.

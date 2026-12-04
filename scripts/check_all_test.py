@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixture tests for ``scripts/check_all.py`` (B-853).
+"""Fixture tests for ``scripts/check_all.py``.
 
     python scripts/check_all_test.py
 """

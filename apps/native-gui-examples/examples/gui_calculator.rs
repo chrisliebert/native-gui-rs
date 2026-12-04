@@ -1,7 +1,7 @@
 //! Desktop calculator demonstration.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -232,7 +232,7 @@ fn main() {
                 )
                 .child(
                     // Status line: transient menu feedback lives here, never
-                    // in the calculator display (B-036).
+                    // in the calculator display.
                     Container::horizontal()
                         .min_size(388.0, 20.0)
                         .flex_grow(0.08)
@@ -346,7 +346,7 @@ fn main() {
     let _ = ui.set_accessible_name(tape_id, "Calculation history tape");
     let _ = ui.set_min_size(tape_id, 388, 80);
 
-    // Scientific keys are hidden in Standard mode (View menu, B-036).
+    // Scientific keys are hidden in Standard mode (View menu).
     let scientific_ids: Vec<WidgetId> = button_map
         .iter()
         .filter(|(_, token)| matches!(token.as_str(), "(" | ")" | "%" | "SQR" | "SQRT"))
@@ -394,7 +394,7 @@ fn main() {
     let mut scientific_mode = true;
     let mut window_size: (i32, i32) = (420, 520);
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_CALCULATOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);

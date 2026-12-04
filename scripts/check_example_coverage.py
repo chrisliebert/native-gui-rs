@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Example coverage checker (TOOL-001, backlog B-308).
+"""Example coverage checker (TOOL-001).
 
 Guards the repository conventions that keep examples discoverable and runnable:
 
@@ -59,7 +59,7 @@ INTENTIONAL_EXCLUSIONS: dict[str, str] = {
 }
 
 # Example stem -> known gap with a tracking reference (warns, never fails).
-# Widget twins are complete after the B-311 walkthroughs landed, so a paired
+# Widget twins are complete after the walkthroughs landed, so a paired
 # `gui_widget_*` example without a `mock_widget_*` counterpart is an error
 # again; add a row here only with a new tracking reference.
 TRACKED_GAPS: dict[str, str] = {}

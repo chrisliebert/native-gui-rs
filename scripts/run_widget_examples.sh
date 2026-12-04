@@ -15,7 +15,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # paths - normal completion, a failing example, Ctrl+C, SIGTERM/HUP - so an
 # interrupted run cannot leave a resident example holding
 # target/debug/examples/<name> and blocking the next link step (LNK1104
-# "cannot open file"; B-481/B-566). The examples are launched as their own
+# "cannot open file"). The examples are launched as their own
 # process (the binary is built first and started directly, instead of through
 # `cargo run`), so teardown stops exactly the process this runner spawned.
 # Diagnose leftovers on Windows with `scripts/check_stale_target_processes.ps1`
@@ -116,7 +116,7 @@ else
 fi
 
 # Cocoa and GTK have a Calendar mapping; leave it out of the default Win32
-# sweep until the native control lands in B-723.
+# sweep until the native control lands.
 if (( $# == 0 )) && [[ "$feature" != "windows-backend" ]]; then
   examples+=(gui_widget_calendar)
 fi
@@ -137,7 +137,7 @@ fi
 # `cargo run`) so this PID is exactly the example process.
 active_pid=""
 
-# Escalating stop: INT, then TERM, then KILL (B-566).
+# Escalating stop: INT, then TERM, then KILL.
 stop_example() {
   local pid="$1"
   [[ -n "${pid}" ]] || return 0

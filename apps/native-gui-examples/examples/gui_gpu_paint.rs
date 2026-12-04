@@ -1,7 +1,7 @@
 //! Interactive GPU canvas demo (Vulkan on Linux/Windows, Metal on macOS).
 //!
 //! Gallery captures set `NATIVE_GUI_SCREENSHOT_MODE` so the cube freezes at one
-//! shared pose across platforms (B-1334).
+//! shared pose across platforms.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -11,7 +11,7 @@
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[allow(dead_code)]
-/// B-1334: gallery captures freeze the cube at one shared pose.
+/// Gallery captures freeze the cube at one shared pose.
 fn screenshot_mode_enabled() -> bool {
     std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some()
 }
@@ -1916,7 +1916,9 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let _: () = msg_send![color_att, setTexture: texture];
                 let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
                 let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
-                                                                        // B-1348: white clear color matching GTK/Win32/Web canvas presentation
+                                                                        // White clear color
+                                                                        // matching GTK/Win32/Web
+                                                                        // canvas presentation
                 let clear_color = MTLClearColor {
                     red: 1.0,
                     green: 1.0,
@@ -2073,7 +2075,7 @@ fn main() {
     ui.set_min_size(canvas, 900, 500)
         .expect("canvas minimum size should be set");
     ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
-    // B-1348: canvas background matches the standard white viewport comparison fixture across platforms
+    // Canvas background matches the standard white viewport comparison fixture across platforms
     ui.set_background_color(canvas, Color::rgb(255, 255, 255))
         .expect("canvas background should be set");
 

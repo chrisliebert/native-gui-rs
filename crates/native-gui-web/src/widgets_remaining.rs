@@ -1,4 +1,4 @@
-//! DOM mappings for the widget kinds added to `native-gui-web` by B-1185.
+//! DOM mappings for the widget kinds added to `native-gui-web`.
 //!
 //! These kinds previously fell through `WebBackend::create_widget` and were
 //! rejected with [`GuiError::UnsupportedWidget`]. Every mapping here is a
@@ -61,7 +61,7 @@ const MONTH_NAMES: [&str; 12] = [
 #[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 const WEEKDAY_NAMES: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/// Render state behind a DataGrid DOM mapping (B-1213).
+/// Render state behind a DataGrid DOM mapping.
 ///
 /// The shared `WidgetSpec` owns the canonical rows; this mirror lets the Web
 /// backend answer every grid setter without a browser DOM and re-render the
@@ -86,7 +86,7 @@ impl DataGridState {
     }
 }
 
-/// Render state for the Calendar month-grid mapping (B-1213).
+/// Render state for the Calendar month-grid mapping.
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) struct CalendarState {
@@ -426,7 +426,7 @@ fn create_tree_view(
     Ok(root)
 }
 
-/// Rebuilds the nested ARIA tree for a `TreeView` (B-1213).
+/// Rebuilds the nested ARIA tree for a `TreeView`.
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
 pub(crate) fn render_tree_view(
     document: &web_sys::Document,
@@ -538,7 +538,7 @@ fn create_calendar(
     Ok(root)
 }
 
-/// Rebuilds the calendar month grid and applies selection bounds (B-1213).
+/// Rebuilds the calendar month grid and applies selection bounds.
 #[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
 pub(crate) fn render_calendar(
     document: &web_sys::Document,
@@ -1163,7 +1163,7 @@ fn create_spin_box(
 }
 
 // ---------------------------------------------------------------------------
-// FontDialog (RFC CAP-029 / B-1488)
+// FontDialog (RFC CAP-029)
 // ---------------------------------------------------------------------------
 
 #[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
@@ -1505,7 +1505,7 @@ pub(crate) fn update_font_dialog_data(
 // ---------------------------------------------------------------------------
 
 /// Attaches the shared completion corpus to a `TextInput` as a native
-/// `<datalist>` (B-1213).
+/// `<datalist>`.
 ///
 /// The datalist is a real browser suggestion surface: the input keeps the
 /// full corpus in its `list` attribute and the browser filters it as the user

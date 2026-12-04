@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 CONTRACT_ID = "BENCH-001/1.0.0"
-#: Additive 1.1.0 analysis section frozen by B-1235.
+#: Additive 1.1.0 analysis section frozen.
 PREREGISTRATION_KEY = "analysis_pre_registration"
 PREREGISTRATION_SCHEMA = "BENCH-001/preregistration/1"
 #: Dedicated per-host A/A null-pair calibration schema.
@@ -37,15 +37,15 @@ CONTRACT_FILES = ("contract-v1.md", "contract-v1.json")
 #: Pinned SHA-256 digests of the frozen BENCH-001 contract.
 #:
 #: The contract is a read-only input, so a *deliberate* change to it - including
-#: an additive section such as B-783's `w2_large_grid` (`BENCH-001/1.1.0`,
+#: an additive section such as the `w2_large_grid` (`BENCH-001/1.1.0`,
 #: section 7) - changes the file bytes and therefore the digests. Re-pin with
 #: `--print-hashes`, paste the printed block here, and record the re-pin in the
 #: commit message. `--check-contract` verifies the pins without running a
 #: report, so drift is caught before a campaign. Procedure:
 #: scripts/benchmarks/reporting/README.md, "Re-pinning the frozen contract".
 FROZEN_HASHES = {
-    "contract-v1.md": "5b48726082000d81d9b9185b1b69d7e4457ec02c08fb02e4cca0462a4c1da889",
-    "contract-v1.json": "5bc6426f50d93f55964b22f86ba87dba4562856ed64f113f77493bff9542b284",
+    "contract-v1.md": "ba3546f6db3dcc6d4bb4e0be699d3d6aa4125c294d54700e6ef07573d52fbfee",
+    "contract-v1.json": "c1bafc6e940aadd4dc77e96b54c8daeb5de1d95f2a3a19edccb5d6f6bd31a19e",
 }
 REPIN_COMMAND = "python3 scripts/benchmarks/reporting/report.py --print-hashes"
 ROOT = Path(__file__).resolve().parents[3]

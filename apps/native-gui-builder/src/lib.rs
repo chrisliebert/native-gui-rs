@@ -8,9 +8,6 @@
 //! Public entry points are re-exported from the top-level `wysiwyg` module.
 //! All internal modules remain private; consumers interact only through the documented
 //! `EditorShell`, `DesignDocument`, `PreviewSession`, and export helpers.
-//!
-//! B-886 (P3, wave 25 L1-retry). Verified: `cargo check -p native-gui-builder --all-targets`,
-//! `cargo check --examples`, `cargo test`, example-coverage, book hygiene.
 
 pub mod wysiwyg;
 

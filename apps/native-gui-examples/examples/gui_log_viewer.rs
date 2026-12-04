@@ -1,11 +1,11 @@
-//! Native Log Viewer Application (B-712).
+//! Native Log Viewer Application.
 //!
 //! Provides a live-tailing, responsive native log viewer with file chooser,
 //! pause/resume, severity/literal filtering, DataList keyed updates,
 //! detail inspection, and clipboard copy.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 
 #[path = "common/showcase.rs"]
 #[allow(dead_code)]

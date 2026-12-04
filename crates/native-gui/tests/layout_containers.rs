@@ -92,7 +92,7 @@ fn test_b1481_flow_container_wrapping_and_row_breakdown() -> GuiResult<()> {
     let mut ui = Ui::new(MockBackend::default());
     let window = ui.create(WidgetKind::Window, Some("Flow Test"))?;
 
-    // Create flow container with horizontal direction, wrap enabled, and 8px gap (B-1481)
+    // Create flow container with horizontal direction, wrap enabled, and 8px gap
     let flow = ui.create_flow_container(Some(window), 8)?;
     assert_eq!(
         ui.widget(flow).and_then(|spec| spec.container_wrap),

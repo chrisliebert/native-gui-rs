@@ -346,7 +346,7 @@ pub enum UiEvent {
     },
     /// Pointer input on a canvas widget.
     ///
-    /// Coordinate contract (EVENT-009, B-526): `x` and `y` are **logical**
+    /// Coordinate contract (EVENT-009): `x` and `y` are **logical**
     /// (96-DPI) coordinates matching the space the layout engine lays the widget out in.
     /// A lane that receives physical pixels from the OS (Win32 under
     /// Per-Monitor v2) reports its display scale through
@@ -444,7 +444,7 @@ pub enum UiEvent {
     /// Keyboard focus moved to (`focused: true`) or away from
     /// (`focused: false`) a widget (CAP-002). Programmatic
     /// `Ui::focus`/`Ui::focus_next`/`Ui::focus_previous` report through this
-    /// event, and native focus changes produce it in B-224; `Ui` keeps its
+    /// event, and native focus changes produce it; `Ui` keeps its
     /// focus record in sync from it.
     FocusChanged {
         widget_id: WidgetId,

@@ -30,7 +30,7 @@ use native_gui::{
     WidgetKind,
 };
 
-/// Stable sort-tool ids (NPC-008e, B-394): application-owned values shared by
+/// Stable sort-tool ids (NPC-008e): application-owned values shared by
 /// the toolbar and the event loop.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -65,7 +65,7 @@ const TOOL_SORT_PRIORITY: ToolId = ToolId(3);
 ))]
 const TOOL_SORT_STATUS: ToolId = ToolId(4);
 
-/// Sort tools for the demo's `WidgetKind::Toolbar` (B-394); text-only labels
+/// Sort tools for the demo's `WidgetKind::Toolbar`; text-only labels
 /// stay because no shipped icon role describes per-column sorting — the art
 /// provider covers commands, not column identities (ARTPROV-UI-003 decision).
 #[cfg(any(
@@ -109,7 +109,7 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, native_gui::ContainerDirection::Vertical)
         .expect("container should be vertical");
-    // NPC-008e toolbar adoption (B-394): the sort controls are a real
+    // NPC-008e toolbar adoption: the sort controls are a real
     // `WidgetKind::Toolbar`; the filter input rides beside it in the same row
     // because the shared toolbar model carries tools and separators, not
     // embedded controls.
@@ -118,7 +118,7 @@ fn main() {
         .expect("toolbar row should be created");
     ui.set_container_direction(toolbar_row, native_gui::ContainerDirection::Horizontal)
         .expect("toolbar row should be horizontal");
-    // B-1336: Win32 clipped sort tool labels vertically; give the row a floor.
+    // Win32 clipped sort tool labels vertically; give the row a floor.
     ui.set_min_size(toolbar_row, 0, 36)
         .expect("toolbar row height");
     let toolbar = ui
@@ -162,12 +162,12 @@ fn main() {
         .expect("set task rows");
     ui.set_data_grid_frozen_panes(grid, 1, 0)
         .expect("freeze headers");
-    // Fit each column to its content (GALLERY-012/B-362): the metric setters
+    // Fit each column to its content (GALLERY-012): the metric setters
     // feed both the painter and the scroll geometry, so long task titles no
     // longer clip at the default column width. A backend with uniform grid
-    // metrics only (GTK, B-549) refuses with a typed UnsupportedCapability -
+    // metrics only (GTK) refuses with a typed UnsupportedCapability -
     // an honest degrade, not a failure - so keep the uniform grid usable and
-    // surface the degrade in the status line (B-437 pattern).
+    // surface the degrade in the status line.
     let mut metrics_note: Option<&str> = None;
     for (col, width) in [(0, 90), (1, 320), (2, 130), (3, 130), (4, 110)] {
         match ui.set_data_grid_col_width(grid, col, width) {
@@ -204,7 +204,7 @@ fn main() {
             .expect("refresh status");
     }
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_WIDGET_DATA_GRID_AUTOCLOSE_MS (or the shared
     // NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();

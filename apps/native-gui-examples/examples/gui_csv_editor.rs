@@ -2,7 +2,7 @@
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
 //! `NATIVE_GUI_SHOWCASE_STEP=<id>` (for example `validate`) starts in that action's
-//! result state on the bundled sales-pipeline sample (B-1038).
+//! result state on the bundled sales-pipeline sample.
 
 #![cfg_attr(
     not(any(

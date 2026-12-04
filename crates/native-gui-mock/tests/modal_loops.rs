@@ -1,10 +1,10 @@
 //! Integration tests for the Mock backend's scripted modal-loop driver
-//! (`MockUiExt::run_modal_loop`, TEST-006 / B-520) and its retained
-//! data-grid virtual model (B-871).
+//! (`MockUiExt::run_modal_loop`, TEST-006) and its retained
+//! data-grid virtual model.
 //!
-//! B-890: these tests previously lived in `native-gui-mock`'s `#[cfg(test)] mod
+//! These tests previously lived in `native-gui-mock`'s `#[cfg(test)] mod
 //! tests` inside `src/lib.rs`. Because `native-gui-core` `#[path]`-includes that
-//! file as its `test_support` shim (B-880), the unit-test build compiled and
+//! file as its `test_support` shim, the unit-test build compiled and
 //! ran them a second time under `native-gui-core`'s crate identity. This file is an
 //! ordinary integration test that links `native-gui-mock` as a normal dependency, so
 //! the shim no longer drags any test module into `native-gui-core`'s build. The test
@@ -248,7 +248,7 @@ mod tests {
         assert!(ui.backend().events.is_empty());
     }
 
-    /// A tiny virtual model used to prove the Mock retains it (B-871):
+    /// A tiny virtual model used to prove the Mock retains it:
     /// 3 rows x 2 columns, with `value_at` encoding its coordinates.
     #[cfg(feature = "widgets-data")]
     struct CountingDataGridModel;
@@ -315,7 +315,7 @@ mod tests {
         let rows = vec![vec!["A1".to_owned()], vec!["A2".to_owned()]];
         ui.set_data_grid_rows(grid, &rows).expect("rows accepted");
 
-        // B-870 stays intact: one allocation is shared and accounted.
+        // The shared row storage stays intact: one allocation is shared and accounted.
         let spec_rows = &ui.widget(grid).expect("manager spec").data_grid_rows;
         let backend_rows = &ui.backend().created[&grid].data_grid_rows;
         assert!(Arc::ptr_eq(spec_rows, backend_rows));

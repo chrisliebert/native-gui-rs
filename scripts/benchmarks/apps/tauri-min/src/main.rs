@@ -1,4 +1,4 @@
-//! Minimal Tauri comparator app (BIZ-003, B-194).
+//! Minimal Tauri comparator app (BIZ-003).
 //!
 //! One window titled `Benchmark Comparator` rendering a blank static page, so
 //! release binary size, time-to-window, and post-show working set are

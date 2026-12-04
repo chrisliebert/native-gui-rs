@@ -1,4 +1,4 @@
-//! Syntax highlighting lexer core and incremental token cache (backlog B-622, ST-003).
+//! Syntax highlighting lexer core and incremental token cache (ST-003).
 //!
 //! Normative contract: the `st-003-styledtext-editing-presentation-and-lexing.md` decision record.
 //!

@@ -1,9 +1,9 @@
-//! Headless walkthrough for the WYSIWYG visual designer (backlog B-055).
+//! Headless walkthrough for the WYSIWYG visual designer.
 //!
 //! Exercises the backend-agnostic core (`native_gui_builder::wysiwyg`)
 //! without a display: builds a design document, round-trips it through the
 //! versioned JSON format, and asserts the validation story. The full editing
-//! scenario lands with B-059.
+//! scenario lands.
 
 use native_gui::{CanvasPrimitive, CanvasRect, CanvasScene, Color, UiEvent, WidgetKind};
 use native_gui_builder::wysiwyg::document::{
@@ -12,7 +12,7 @@ use native_gui_builder::wysiwyg::document::{
 use native_gui_builder::wysiwyg::json;
 
 fn main() {
-    // Ledger generator (PLAN-006, B-297): rewrite the checked-in coverage
+    // Ledger generator (PLAN-006): rewrite the checked-in coverage
     // markdown from the table (run from the workspace root).
     if std::env::args().any(|arg| arg == "--coverage") {
         let path = std::path::Path::new("docs/design/wysiwyg-coverage.md");
@@ -207,7 +207,7 @@ fn main() {
     assert_eq!(reloaded, shell_doc);
     let _ = std::fs::remove_file(&temp_file);
 
-    // 12. Shell-level placement (B-411): the same `EditorShell` the native
+    // 12. Shell-level placement: the same `EditorShell` the native
     // editor runs places a palette kind at the snapped click point, selects
     // it, and records an undoable command.
     use native_gui_builder::wysiwyg::shell::EditorShell;
@@ -328,7 +328,7 @@ fn main() {
             >= 2,
         "node frame plus handle squares"
     );
-    // B-1153: Node label text is positioned inside node bounds, and separators omit text primitives.
+    // Node label text is positioned inside node bounds, and separators omit text primitives.
     for primitive in &shell_scene.primitives {
         if let CanvasPrimitive::Text { pos, text, .. } = primitive {
             assert!(
@@ -345,7 +345,7 @@ fn main() {
         }
     }
 
-    // 17. Autosave journal kill-test (PLAN-003 / B-294): a session commits
+    // 17. Autosave journal kill-test (PLAN-003): a session commits
     // edits, flushes at rest, and "crashes" without saving; recovery returns
     // the exact committed document with zero loss.
     use native_gui_builder::wysiwyg::journal;
@@ -537,7 +537,7 @@ fn main() {
     }
     let _ = std::fs::remove_dir_all(&kill_dir);
 
-    // 22. Preview auto-refresh (PLAN-004 / B-295): the shell records the
+    // 22. Preview auto-refresh (PLAN-004): the shell records the
     // applied-command batch, the preview derives coalesced diffed operations
     // from it, and widgets keep their identity — no per-edit rebuild.
     use native_gui_builder::wysiwyg::preview::{PatchOp, PreviewSession};
@@ -718,7 +718,7 @@ fn main() {
         }
     }
 
-    // 25. Multi-document workspace (PLAN-005 / B-296): each tab keeps its own
+    // 25. Multi-document workspace (PLAN-005): each tab keeps its own
     // undo history, selection, and dirty state, and switching tabs restores
     // them instead of sharing one document.
     use native_gui_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
@@ -865,7 +865,7 @@ fn main() {
     );
     let _ = std::fs::remove_dir_all(&workspace_dir);
 
-    // 28. First-run templates (PLAN-008 / B-299): the gallery exposes six
+    // 28. First-run templates (PLAN-008): the gallery exposes six
     // designs; each loads into its own workspace tab as unsaved work, passes
     // the versioned schema, and previews on Mock within covered capabilities.
     use native_gui_builder::wysiwyg::templates;
@@ -910,7 +910,7 @@ fn main() {
     assert!(templates::tutorial_step(6).is_none());
     let _ = std::fs::remove_dir_all(&template_home);
 
-    // 29. Editor localization (PLAN-010 / B-301): every shell string resolves
+    // 29. Editor localization (PLAN-010): every shell string resolves
     // from the shipped catalog in both locales, a switch re-renders live
     // widget text, the choice persists under app-data, RTL locales isolate
     // dynamic values, and unknown locales fall back instead of failing.
@@ -953,7 +953,7 @@ fn main() {
     );
 
     // RTL locales direction-isolate dynamic values so mixed-direction text
-    // keeps its reading order (B-184 `isolate_text`).
+    // keeps its reading order.
     assert!(localizer.set_locale(Locale::parse("ar")));
     let status = strings::render(
         &mut localizer,

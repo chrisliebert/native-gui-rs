@@ -1,4 +1,4 @@
-//! Sendable UI-thread command proxy for background work (ASYNC-001 / B-149).
+//! Sendable UI-thread command proxy for background work (ASYNC-001).
 //!
 //! Background threads never borrow or mutate [`crate::Ui`]. Instead they hold
 //! a cloneable, `Send` [`UiProxy`] and post [`TaskCommand`] values into a
@@ -168,7 +168,7 @@ pub enum TaskClass {
     Lossless,
 }
 
-/// The widget-targeting [`TaskCommand`] family (ASYNC-009, B-527).
+/// The widget-targeting [`TaskCommand`] family (ASYNC-009).
 ///
 /// Carried by [`TaskEvent::Aborted`] as a lightweight name for the command
 /// that did not apply, so applications can tell an aborted intermediate
@@ -238,7 +238,7 @@ impl TaskCommand {
 }
 
 /// Why a queued widget command never reached the shared model
-/// (ASYNC-009, B-527).
+/// (ASYNC-009).
 ///
 /// [`TaskEvent::Aborted`] carries this so a worker that committed through
 /// [`UiProxy::send_lossless`] can distinguish "the widget is gone" from
@@ -266,7 +266,7 @@ pub enum TaskEvent {
     /// The task failed; `message` is app-defined (e.g. an I/O error).
     Failed { task: TaskId, message: String },
     /// A queued widget command was aborted before it could apply
-    /// (ASYNC-009, B-527): its target was tombstoned by a teardown, or a
+    /// (ASYNC-009): its target was tombstoned by a teardown, or a
     /// live target refused the mutation.
     ///
     /// One event is emitted per aborted command, in drain order, and the
@@ -355,7 +355,7 @@ impl TaskToken {
         self.cancelled.load(Ordering::SeqCst)
     }
 
-    /// Sleeps for up to `duration`, returning early if cancellation is requested (B-1491).
+    /// Sleeps for up to `duration`, returning early if cancellation is requested.
     ///
     /// Returns `true` if the full `duration` elapsed without cancellation, or `false`
     /// immediately if cancellation was requested (either prior to this call or during the sleep).
@@ -379,7 +379,8 @@ impl TaskToken {
     }
 }
 
-/// Handle returned by [`crate::Ui::spawn_task_with_callback`] representing an active background task (B-1482).
+/// Handle returned by [`crate::Ui::spawn_task_with_callback`] representing an active background
+/// task.
 ///
 /// Can be retained on the UI thread to query status, obtain the task ID, or cancel the task.
 #[derive(Debug, Clone)]

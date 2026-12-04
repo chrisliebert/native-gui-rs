@@ -169,7 +169,7 @@ impl Rgba8Image {
     ///
     /// The encode goes through a sibling `.tmp` file that is renamed over
     /// `path` once complete, so a failure or panic mid-encode can never
-    /// corrupt an existing file (PERSIST-002, B-516).
+    /// corrupt an existing file (PERSIST-002).
     pub fn save_png(&self, path: &Path) -> Result<(), PaintError> {
         write_encoded(path, |file| {
             PngEncoder::new(file)
@@ -186,7 +186,7 @@ impl Rgba8Image {
     /// Writes the image as JPEG, compositing transparent pixels onto white
     /// because JPEG has no alpha channel. The write is atomic: the encode
     /// targets a sibling `.tmp` file renamed over `path` once complete
-    /// (PERSIST-002, B-516).
+    /// (PERSIST-002).
     pub fn save_jpeg(&self, path: &Path, quality: u8) -> Result<(), PaintError> {
         let mut rgb = Vec::with_capacity(self.width as usize * self.height as usize * 3);
         for pixel in self.pixels.as_chunks::<4>().0 {
@@ -2755,7 +2755,7 @@ impl PaintDocument {
     }
 
     // =========================================================================
-    // Floating Text Insertion (PA-103, B-617)
+    // Floating Text Insertion (PA-103)
     // =========================================================================
 
     /// Accesses the active or committed text insertion state.
@@ -3206,7 +3206,7 @@ fn io_error(error: std::io::Error) -> PaintError {
 
 /// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
 /// rename that publishes the file stays in the same directory
-/// (PERSIST-002, B-516).
+/// (PERSIST-002).
 fn temp_sibling(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".tmp");
@@ -3215,7 +3215,7 @@ fn temp_sibling(path: &Path) -> PathBuf {
 
 /// Runs an encoder against a sibling `.tmp` file and renames it over `path`
 /// only once the encode succeeded, so a failure or panic mid-encode can
-/// never corrupt an existing file (PERSIST-002, B-516). The temp file is
+/// never corrupt an existing file (PERSIST-002). The temp file is
 /// cleaned up on every failure path.
 fn write_encoded(
     path: &Path,
@@ -3851,7 +3851,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// PERSIST-002 (B-516): a failed encode/write must leave the pre-existing
+    /// PERSIST-002: a failed encode/write must leave the pre-existing
     /// file intact and keep the document dirty and on its old target.
     #[test]
     fn failed_save_preserves_the_existing_file_and_dirty_state() {

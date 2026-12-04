@@ -61,13 +61,13 @@ pub mod backend {
     #[cfg(all(target_os = "macos", feature = "cocoa"))]
     pub use native_gui_cocoa as macos_cocoa;
 
-    // B-1205: the DOM path the wasm examples/capture shell expect.
+    // The DOM path the wasm examples/capture shell expect.
     // Desktop hosts have no wasm32 dependency, so this module is only
     // present in a wasm32 build with `web` selected.
     #[cfg(all(target_arch = "wasm32", feature = "web"))]
     pub use native_gui_web as web;
 
-    // B-1202: the headless cell-grid backend. Non-wasm only; the
+    // The headless cell-grid backend. Non-wasm only; the
     // dependency is target-scoped above.
     #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
     pub use native_gui_tui as tui;

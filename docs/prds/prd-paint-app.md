@@ -7,7 +7,7 @@
 - PRD: native-gui paint application
 - Version: 1.0
 - Date: 2026-09-12
-- Epic design for backlog rows `B-247` (epic) and `PA-100`–`PA-103`; see the internal backlog.
+- Epic design for `PA-100`–`PA-103`.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), the WYSIWYG editor (`GH-035`), and the photo gallery PRD (`GH-036`–`GH-049`); this epic starts at `GH-050`.
 
@@ -19,12 +19,12 @@ The product is deliberately **raster-first**: the document is an RGBA8 pixel buf
 
 The application ships as a paired native and headless example (`gui_paint` + `mock_paint` in this PRD; shipped in `apps/native-gui-examples/examples/` as `gui_drawing_board` + `mock_drawing_board` over `common/drawing_board_core.rs` and `Canvas` + `CanvasSurface`). The engine, tools, history, file I/O, and the complete open-edit-save loop are unit-testable and CI-testable through the Mock backend with no display, because all pixel semantics live in the shared core and not in backend code.
 
-The paint app is also the natural consumer and stress case for the drawing API program (B-118): it exercises viewport metrics, DPI mapping, image resources, damage rectangles, and retained replay — requirements that vector demos use less aggressively than a stroke-based editor.
+The paint app is also the natural consumer and stress case for the drawing API program: it exercises viewport metrics, DPI mapping, image resources, damage rectangles, and retained replay — requirements that vector demos use less aggressively than a stroke-based editor.
 
 ### 1.3 Why this epic now
 
-- **It is the missing "editing" proof for images.** The photo gallery (B-233) browses photos; the WYSIWYG editor (B-029) authors widget layouts; no example yet edits pixels. Paint closes the loop: open, mutate, save.
-- **It validates the drawing API against a real workload.** Post-commit raster updates, partial damage, image resources, and pointer coordinate mapping are exactly the parts of B-122/B-125/B-127 that are easy to get subtly wrong; a paint app finds those gaps early.
+- **It is the missing "editing" proof for images.** The photo gallery browses photos; the WYSIWYG editor authors widget layouts; no example yet edits pixels. Paint closes the loop: open, mutate, save.
+- **It validates the drawing API against a real workload.** Post-commit raster updates, partial damage, image resources, and pointer coordinate mapping are exactly the parts of the drawing API (recorder, image resources, damage scheduling) that are easy to get subtly wrong; a paint app finds those gaps early.
 - **It is a classic, self-explanatory demo.** "Open a PNG and draw on it" needs no explanation in a README, blog post, or conference hallway track.
 - **It has a fully implementable first slice today.** The engine has no backend dependency: raster operations, tools, history, and PNG/JPEG round-trips can land and be proven headlessly before the Canvas image-resource rows complete.
 
@@ -51,9 +51,9 @@ The paint app is also the natural consumer and stress case for the drawing API p
 
 - No layers, blending modes, filters, adjustments, or non-destructive editing; a single raster layer is the v1 contract.
 - No selection tools, move/crop, text tool, or clipboard in v1 (stretch: GH-061).
-- No gradient tool, airbrush, or pressure sensitivity (touch/pen is B-172's program).
+- No gradient tool, airbrush, or pressure sensitivity (touch/pen input is a separate program).
 - No RAW/HEIC decoding; supported formats follow the `image` crate's baseline codecs.
-- No printing/export-to-PDF (B-170's program).
+- No printing/export-to-PDF (a separate program).
 - No custom-drawn widget controls: tool buttons, palette, and dialogs are native controls; only the canvas surface renders pixels.
 - No macOS-specific work beyond the standard Cocoa parity lanes for the consumed drawing-API rows.
 
@@ -319,7 +319,7 @@ Acceptance criteria:
 
 - The section 5.5 keyboard map is implemented and documented; every map entry is exercised by a Mock-level test or a shell-level event test.
 - Tool shortcuts switch tools without touching menus; `[`/`]` change the brush size and the toolbar reflects it.
-- Shortcuts do not fire while a modal dialog is open (shortcut precedence per the B-225 contract).
+- Shortcuts do not fire while a modal dialog is open (shortcut precedence per the keyboard contract).
 
 ### 6.11 GH-060 — Headless proof (P0)
 
@@ -338,7 +338,7 @@ Acceptance criteria:
 Acceptance criteria:
 
 - Selection rectangle with move and crop; insertion of pasted/image content is out of scope.
-- Text tool rasterizes a short label with a font size picker (consumes the drawing program's text layout, B-126, when available).
+- Text tool rasterizes a short label with a font size picker (consumes the drawing program's text layout, when available).
 - Zoom 25–800 % with fit/100 % actions and pan via scrollbars; pointer mapping remains exact at every zoom (pixel-probe tests).
 
 ## 7. Architecture
@@ -414,8 +414,8 @@ sequenceDiagram
     C-->>U: retained replay of the updated scene
 ```
 
-- The document's RGBA buffer is published as a Canvas image resource (`Ui::load_canvas_image` per the canvas-api-rfc; B-125). If the landed API cannot update a resource's pixels in place, the shell re-mints a resource per commit and submits a new scene with `CanvasDamage::Rect` (B-127); the PRD requires one of these two paths to exist before PA-101 closes.
-- Pointer mapping consumes Canvas metrics (B-120): viewport size, scale factor, and orientation; image coordinates are computed at 1:1 zoom or through the fit transform and clamped to bounds.
+- The document's RGBA buffer is published as a Canvas image resource (`Ui::load_canvas_image` per the canvas-api-rfc). If the landed API cannot update a resource's pixels in place, the shell re-mints a resource per commit and submits a new scene with `CanvasDamage::Rect`; the PRD requires one of these two paths to exist before PA-101 closes.
+- Pointer mapping consumes Canvas metrics: viewport size, scale factor, and orientation; image coordinates are computed at 1:1 zoom or through the fit transform and clamped to bounds.
 - Preview damage may coalesce per event-loop tick; commit damage is always exact.
 
 ### 7.6 Dependencies
@@ -423,13 +423,13 @@ sequenceDiagram
 | Dependency | Status | Needed for | Notes |
 |------------|--------|-----------|-------|
 | `image` dev-dependency (PNG/JPEG/GIF/BMP/WebP decode, PNG/JPEG encode) | land in PA-100 | open/save | Example-level only; never library code |
-| B-122 CanvasRecorder core | open | PA-101 display | Recorder + retained scene; ellipses/paths useful for previews |
-| B-124 native renderer parity | open | PA-101 display | Replay across expose/resize; damage correctness |
-| B-125 typed Canvas image resources | open | PA-101 display | In-memory RGBA resource; update or re-mint per commit |
-| B-127 damage/scheduling | open | PA-101 updates | Rect damage + coalescing policy |
-| B-202 GTK image replay | open | Linux lane | GTK currently skips `Image` primitives |
-| B-058 pointer events | done | PA-101 input | `PointerDown/Move/Up` already exist on Canvas |
-| B-120 lifecycle/API RFC | done | PA-101 mapping | DIP coordinates, metrics, invalidation semantics |
+| CanvasRecorder core | open | PA-101 display | Recorder + retained scene; ellipses/paths useful for previews |
+| Native renderer parity | open | PA-101 display | Replay across expose/resize; damage correctness |
+| Typed Canvas image resources | open | PA-101 display | In-memory RGBA resource; update or re-mint per commit |
+| Damage/scheduling | open | PA-101 updates | Rect damage + coalescing policy |
+| GTK image replay | open | Linux lane | GTK currently skips `Image` primitives |
+| Pointer events | done | PA-101 input | `PointerDown/Move/Up` already exist on Canvas |
+| Lifecycle/API RFC | done | PA-101 mapping | DIP coordinates, metrics, invalidation semantics |
 
 PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully headless.
 
@@ -447,15 +447,15 @@ PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully
 ### 7.8 Platform notes
 
 - **GTK4**: Canvas is the drawing surface; pointer events arrive through the existing canvas gesture/controller path; brush cursor is a CSS cursor on the canvas widget.
-- **Win32**: Canvas pointer events are bridged from the custom window class (B-058/B-201); damage uses the existing invalidate path.
+- **Win32**: Canvas pointer events are bridged from the custom window class; damage uses the existing invalidate path.
 - **Cocoa**: consumes the same rows; verification follows the standard compile-only lane until a macOS runtime lane exists.
 - **No paint-over-controls**: all drawing happens inside the Canvas surface; the app never draws controls (canvas-api-rfc scope).
 
 ## 8. Library deltas required
 
-1. **Canvas image resource updates** (part of B-125/B-127): either `update_canvas_image(id, rect, rgba)` or documented resource re-minting plus rect damage. PA-101 must not invent a temp-file workaround; if the landed API lacks an update path, file a follow-up row under the drawing program and gate PA-101 on it.
-2. **Canvas rect damage on retained scenes** (B-127): required for stroke-rate updates without full-scene replacement.
-3. **GTK image primitive replay** (B-202): required for the Linux lane to show the document at all.
+1. **Canvas image resource updates** (part of image resources and damage scheduling): either `update_canvas_image(id, rect, rgba)` or documented resource re-minting plus rect damage. PA-101 must not invent a temp-file workaround; if the landed API lacks an update path, file a follow-up row under the drawing program and gate PA-101 on it.
+2. **Canvas rect damage on retained scenes**: required for stroke-rate updates without full-scene replacement.
+3. **GTK image primitive replay**: required for the Linux lane to show the document at all.
 4. **No new widget kinds**: the toolbar, palette, and status bar compose existing widgets only.
 
 ## 9. Delivery plan
@@ -463,9 +463,9 @@ PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully
 | Phase | Task rows | Content | Gate |
 |-------|-----------|---------|------|
 | A — Engine (headless) | PA-100 | `paint_core.rs` (document, tools, history, raster ops, PNG/JPEG I/O), `mock_paint.rs` walkthrough, runner wiring | `cargo test`, `cargo check --examples`, `mock_paint` PASS |
-| B — Shell | PA-101 | `gui_paint.rs`: toolbar, palette, canvas surface, pointer mapping, damage-based display updates, shortcuts, unsaved-changes guard | native smoke on Windows/Linux + screenshots; consumes B-122/B-124/B-125/B-127/B-202 |
+| B — Shell | PA-101 | `gui_paint.rs`: toolbar, palette, canvas surface, pointer mapping, damage-based display updates, shortcuts, unsaved-changes guard | native smoke on Windows/Linux + screenshots; consumes the recorder, renderer parity, image resources, damage scheduling and GTK image replay |
 | C — Docs | PA-102 | README example matrix, testing matrix, runner scripts, gallery capture, tutorial section, CHANGELOG | gallery verify + link checks |
-| D — Stretch | PA-103 | selection/crop, text tool, zoom/pan, canvas resize | per-feature gates; text consumes B-126 |
+| D — Stretch | PA-103 | selection/crop, text tool, zoom/pan, canvas resize | per-feature gates; text consumes the drawing API's text layout |
 
 The epic closes when Phases A–C land and GH-050–GH-060 pass; PA-103 is optional.
 
@@ -495,18 +495,18 @@ The epic closes when Phases A–C land and GH-050–GH-060 pass; PA-103 is optio
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Drawing-API rows (B-122/B-125/B-127) slip | GUI shell remains blocked after PA-100 | PA-100 delivers the complete engine headlessly; PA-101 is explicitly gated and no temp-file workaround is allowed |
-| Canvas image updates at stroke rate are too slow | Painting feels laggy | Rect damage (B-127), commit-only resource updates, preview coalescing per tick; budgets in section 7.7 |
+| Drawing-API rows slip | GUI shell remains blocked after PA-100 | PA-100 delivers the complete engine headlessly; PA-101 is explicitly gated and no temp-file workaround is allowed |
+| Canvas image updates at stroke rate are too slow | Painting feels laggy | Rect damage, commit-only resource updates, preview coalescing per tick; budgets in section 7.7 |
 | Memory growth from history on large images | App bloats or OOMs | Byte-capped patches, default 64 MB, oldest-first eviction, unit-tested |
 | Decode bombs / malformed files | Crashes or huge allocations | Dimension/pixel caps before decode acceptance, typed errors, tests with malformed bytes |
-| GTK image replay (B-202) hidden-skip returns | Linux shows a blank canvas | PA-101 blocked on B-202; typed capability error remains the fallback rather than a silent blank |
+| GTK image replay hidden-skip returns | Linux shows a blank canvas | PA-101 blocked on GTK image replay; typed capability error remains the fallback rather than a silent blank |
 | Scope creep (layers, filters, selections) | Epic never closes | Non-goals explicit; stretch items only in PA-103 |
 | Preview/commit divergence for shapes | User commits something other than the preview | Preview pixels and commit use the same drawing routine; unit test asserts equality |
 
 ## 12. Open decisions
 
-- **Resource update strategy**: in-place `update_canvas_image` vs re-mint per commit — decide when B-125 lands; the PRD requires one documented path.
+- **Resource update strategy**: in-place `update_canvas_image` vs re-mint per commit — decide when image resources land; the PRD requires one documented path.
 - **Zoom/pan in v1 or stretch**: currently stretch (GH-061); fit-to-window ships first.
 - **Secondary color**: MS Paint's right-click-draws-secondary is deferred; the palette has one primary color in v1 (`X` swap is stretch).
 - **History cap policy**: byte cap vs step cap — byte cap chosen; the UI may also offer a user-visible step count later.
-- **Animated source handling**: first frame only in v1; animation playback belongs to B-163's motion program.
+- **Animated source handling**: first frame only in v1; animation playback belongs to the motion program.

@@ -1,4 +1,4 @@
-//! Minimal iced comparator app (BIZ-003, B-194; iced 0.14 since B-1655).
+//! Minimal iced comparator app (BIZ-003; iced 0.14).
 //!
 //! Renders one empty window titled `Benchmark Comparator` so release binary
 //! size, time-to-window, and post-show working set are comparable with the

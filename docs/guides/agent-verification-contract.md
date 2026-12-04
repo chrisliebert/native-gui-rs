@@ -17,9 +17,9 @@ The r9 intake in the internal backlog holds the evidence. Following this contrac
 1. Write down the contracts the change can break:
    - platforms and backends: Mock, Win32, GTK4, Cocoa, Web, TUI;
    - the owning test targets (§2);
-   - tests that cite a backlog ID in a comment (`git grep -n "B-nnnn"` for every ID the row names or the code comments cite);
+   - tests whose comments cite the behavior you are changing (`git grep` for the feature name and any identifier the row names);
    - captions, counts and claim-ledger rows that describe the surface.
-2. Read every assertion near the code you will touch. A test comment such as `// B-1144 regression: all 6 columns fit within the right pane` is a contract, not an accident.
+2. Read every assertion near the code you will touch. A test comment such as `// regression: all 6 columns fit within the right pane` is a contract, not an accident.
 3. Shared helpers fan out. For example, `sqlite_explorer.rs` feeds both `mock_sqlite_explorer` and the showcase, and `examples/common/*` feeds `gui_*`, `mock_*` and showcase tours. List every consumer.
 
 ## 2. Reproduce on the owning test target
@@ -48,7 +48,7 @@ Rules:
 **Trigger:** a test, snapshot, visual baseline, threshold or audit count fails or would change.
 
 1. Changing an asserted literal, snapshot, blessed baseline (`scripts/visual_regression.py --update`) or threshold is a **contract change**. It is allowed only when the row explicitly asks for it. When you make one, re-check every invariant that the old value protected.
-   - Example: changing the asserted SQLite `id` width from 50 to 60 hides the failure, but the column floors then sum to 760 px against the 680 px B-1144 pane limit.
+   - Example: changing the asserted SQLite `id` width from 50 to 60 hides the failure, but the column floors then sum to 760 px against the 680 px pane limit.
 2. Re-blessing visual baselines follows [the Visual Regression Policy](../quality/visual-regression.md): a human looks at the image first, and you never lower a threshold to pass.
 3. If the old value is wrong, write down why in the row, and keep or replace the invariant check (bounds, sums, fits-in-pane) in the same change.
 
@@ -69,17 +69,17 @@ Rules:
   - Derive counts from the generator (`python scripts/update_screenshot_gallery.py --stats`), never from prose.
   - "Complete" means N/N.
 - **Native layout assumptions.** Before you reserve space or add decoration, check what each backend actually owns:
-  - Who owns the menu bar or toolbar: the window frame or the content host (B-1413/B-1404 class).
-  - Whether `set_icon` already draws a glyph: never also embed the glyph in the label (B-1440 class).
-  - What insets the native control adds, such as cell spacing and borders (B-1404 class).
+  - Who owns the menu bar or toolbar: the window frame or the content host (class).
+  - Whether `set_icon` already draws a glyph: never also embed the glyph in the label (class).
+  - What insets the native control adds, such as cell spacing and borders (class).
 
-## 5. Platform honesty
+## 5. Platform status reporting
 
 **Trigger:** any statement that something works, renders, or is fixed on a platform.
 
 - Only a native runtime run or capture on that platform verifies it. Cross-target `cargo check` (`screenshot-review` Part A3) proves compilation only. Code reading is a hypothesis.
 - Mock behaviour is not native semantics. For capability claims, check the real native property on each backend.
-  - Example: a MultiSelect that renders a single-select `NSCollectionView` or an HTML `<select>` without `multiple` is not multi-select (B-1437/B-1438).
+  - Example: a MultiSelect that renders a single-select `NSCollectionView` or an HTML `<select>` without `multiple` is not multi-select.
 - An unavailable platform is reported as `not run (<reason>)` or `compile-only`, never as a pass. That is a valid result. It does not block a change whose acceptance does not need that platform. It does block any row whose acceptance names that platform's runtime or pixels.
 
 ## 6. Flaky and masked failures
@@ -87,7 +87,7 @@ Rules:
 **Trigger:** a test that fails and then passes on rerun, or a nextest result marked `FLAKY`. `.config/nextest.toml` sets `retries = 1` for the `ci` profile, so a single green run can hide a failure.
 
 - Record the failure, then run the test in a loop to measure it, for example `for i in $(seq 50); do cargo test -p native-gui-examples --example mock_log_viewer test_worker_verified_spawn -q || echo FAIL $i; done`.
-- File or extend a backlog row with the rate (B-1443 class).
+- File or extend a backlog row with the rate (class).
 - Never add retries, sleeps or longer timeouts to make it pass without a root cause.
 
 ## 7. Book print and PDF changes (when applicable in external repos)

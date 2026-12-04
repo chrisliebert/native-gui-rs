@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DX acceptance-metric checker (DX-008, backlog B-262).
+"""DX acceptance-metric checker (DX-008).
 
 Guards the section-8 acceptance metrics from
 ``native-gui-docs/spikes/app-authoring-dx-research.md`` in the-native-contract that are cheap and deterministic to

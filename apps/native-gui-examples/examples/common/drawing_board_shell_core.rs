@@ -1,4 +1,4 @@
-//! Backend-agnostic paint shell state and command mapping (PA-101e / B-305).
+//! Backend-agnostic paint shell state and command mapping (PA-101e).
 //!
 //! `gui_paint` used to drive everything inline: shortcut letters, save-path
 //! decisions, shell text, and the surface-refresh policy all lived in the
@@ -467,7 +467,7 @@ pub enum CloseIntent {
     /// The document is clean: close without asking.
     Close,
     /// Unsaved changes exist: ask for confirmation (GH-056; the native prompt
-    /// lands with the remaining B-249 scope, the decision is pinned here).
+    /// lands with the remaining scope, the decision is pinned here).
     Confirm,
 }
 

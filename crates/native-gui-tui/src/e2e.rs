@@ -1,4 +1,4 @@
-//! Deterministic settle seam for the TUI e2e and capture lanes (B-1202).
+//! Deterministic settle seam for the TUI e2e and capture lanes.
 //!
 //! The TUI lane has no compositor, so "settled" cannot mean "the OS finished
 //! painting". It means the harness finished its own deterministic work: every
@@ -21,7 +21,7 @@ use crate::TuiBackend;
 
 /// Bounds applied to one [`settle`] call.
 ///
-/// The defaults match the B-1201 design: 64 events, 8 render passes and a
+/// The defaults match the design: 64 events, 8 render passes and a
 /// 1000 ms wall-clock safety bound. Exhausting any bound is a typed
 /// `e2e.timeout` error, never a partial frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub struct SettleReport {
 ///
 /// Ensures root windows are constrained to the TUI viewport bounds (`cols * 8`
 /// by `rows * 16`), reflowing flex/container layouts so controls do not fall
-/// off the terminal grid (B-1408).
+/// off the terminal grid.
 fn flush_layout(ui: &mut Ui<TuiBackend>) {
     let mut roots: Vec<WidgetId> = ui.layout_roots().iter().copied().collect();
     if roots.is_empty() {

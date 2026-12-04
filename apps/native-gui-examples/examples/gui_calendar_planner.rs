@@ -1,7 +1,7 @@
 //! Calendar planner built from the existing DatePicker and collection controls.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 
 #![cfg_attr(
     not(any(
@@ -163,7 +163,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach(root, delete)?;
     ui.set_position(delete, 170, 436)?;
     ui.set_min_size(delete, 140, 32)?;
-    // ARTPROV-UI-005 (B-586): native art beside the verb labels.
+    // ARTPROV-UI-005: native art beside the verb labels.
     ui.set_icon(delete, Some(IconRole::Delete))?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     ui.attach(root, save)?;
@@ -187,7 +187,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     let help = ui.add_submenu(menu_bar, "Help")?;
     let mi_about = ui.add_menu_item(help, "About Calendar Planner")?;
     ui.attach_menu_to_window(window, menu_bar)?;
-    // B-878 / B-1303: re-apply size after attaching menu so the client area
+    // Re-apply size after attaching menu so the client area
     // is not reduced by the menu bar height on Win32.
     ui.set_size(window, 640, 520)?;
 

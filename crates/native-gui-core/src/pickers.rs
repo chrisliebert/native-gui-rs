@@ -1,4 +1,4 @@
-//! Native productivity picker-dialog foundation (NPC-002, B-093).
+//! Native productivity picker-dialog foundation (NPC-002).
 //!
 //! The always-compiled, backend-agnostic data vocabulary shared by the
 //! `ColorDialog` and `FontDialog` families (`docs/widget-expansion-roadmap.md`
@@ -9,8 +9,7 @@
 //!
 //! No widget, `Ui` method, backend call, or native dialog lives here. The
 //! shared API (`WidgetKind` + setters), events, and Mock fixtures land with
-//! the family rows — B-094/B-095 for the colour picker and B-096/B-097 for the
-//! font picker — and the accepted/cancelled answer is the documented
+//! the colour and font picker work, and the accepted/cancelled answer is the documented
 //! `Option<T>` event payload (`None` = cancelled) plus typed capability
 //! errors, not a separate token type.
 //!
@@ -198,7 +197,7 @@ impl FontWeight {
 
 /// A portable font description: family, size, weight, and slant.
 ///
-/// This descriptor is also the base the Canvas text work (DRAW-008, B-126)
+/// This descriptor is also the base the Canvas text work (DRAW-008)
 /// consumes; fallback chains, stretch, and variable-font axes stay out of the
 /// portable tier.
 #[derive(Debug, Clone, PartialEq)]

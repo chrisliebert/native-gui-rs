@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Historical records, migration compatibility, the concurrent B-705/B-737/
-# B-816 lanes, and explicit compatibility/tooling tests have scoped exceptions.
+# Historical records, migration compatibility, and explicit compatibility/tooling tests have scoped exceptions.
 matches=$(git grep -n -I -E 'native-gui-rs|native_gui_rs|nativegui_rs|native_gui-rs' -- \
   ':!scripts/check_legacy_branding.sh' \
   ':!CHANGELOG.md' ':!Cargo.lock' \
   ':!docs/backlog.md' ':!docs/backlog-archive.md' ':!docs/archive/**' ':!docs/defense/**' ':!docs/roadmaps/**' \
   ':!.agents/skills/**' ':!.github/skills/**' \
-  ':!scripts/archive/**' ':!.copilot-tracking/research/**' \
+  ':!.copilot-tracking/research/**' \
   ':!book/meta/defense-*' ':!book/appendices/ap-f-book-maintenance.md' \
   ':!book/meta/polish-log.md' ':!blog/posts/**' ':!docs/decisions/rename-001-native-gui-surfaces.md' \
   ':!src/ui.rs' ':!src/events.rs' ':!src/backend/**' ':!crates/native-gui-gtk/**' \

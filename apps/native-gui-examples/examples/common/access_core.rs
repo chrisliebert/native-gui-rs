@@ -55,7 +55,7 @@ pub const MAX_LOG_LINES: usize = 6;
 
 /// Initial logical window width shared by `gui_access` and `mock_access`.
 pub const WINDOW_WIDTH: i32 = 900;
-/// Initial logical window height sized so all 9 inspector rows fit on Cocoa without clipping (B-1760).
+/// Initial logical window height sized so all 9 inspector rows fit on Cocoa without clipping.
 pub const WINDOW_HEIGHT: i32 = 650;
 /// Vertical position of the live inspector `DataList`.
 pub const READOUT_TOP: i32 = 372;
@@ -222,7 +222,7 @@ impl AccessDemo {
         ui.set_position(save_button, 150, 274)?;
         ui.set_size(save_button, 150, 30)?;
         ui.set_min_size(save_button, 150, 30)?;
-        // ARTPROV-UI-005 (B-586): the action buttons carry stock art beside
+        // ARTPROV-UI-005: the action buttons carry stock art beside
         // their labels.
         ui.set_icon(save_button, Some(IconRole::Save))?;
         apply_metadata(
@@ -624,7 +624,7 @@ mod tests {
         );
     }
 
-    // B-1760 regression: 9 Cocoa DataList rows (~20-22 px/row) require >= 200 px height
+    // Regression: 9 Cocoa DataList rows (~20-22 px/row) require >= 200 px height
     // so Save/Delete rows fit unclipped above the status line inside the window height.
     #[test]
     fn readout_list_fits_all_rows_without_clipping_b1760() {

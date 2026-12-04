@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 # Work from the repo root so the example binary path (and the examples' own
 # relative asset paths) resolve the same way the documented invocation does
-# (mirrors scripts/run_widget_examples.sh, B-566).
+# (mirrors scripts/run_widget_examples.sh).
 $RootDir = Split-Path -Parent $PSScriptRoot
 Set-Location $RootDir
 
@@ -10,13 +10,13 @@ Set-Location $RootDir
 # paths - normal completion, a failed example, a terminating error, Ctrl+C -
 # so an interrupted run cannot leave a resident example holding
 # target\debug\examples\<name>.exe and blocking the next link step (LNK1104
-# "cannot open file"; B-481/B-566/B-580). Diagnose leftovers with
+# "cannot open file"). Diagnose leftovers with
 # `scripts/check_stale_target_processes.ps1` (add -Kill to stop them).
 $script:LaunchedExamples = New-Object System.Collections.Generic.List[object]
 
 function Stop-LaunchedExamples {
     # Enumerate by index: `@($list)` over a generic list holding Process objects
-    # throws "Argument types do not match" on Windows PowerShell 5.1 (B-578).
+    # throws "Argument types do not match" on Windows PowerShell 5.1.
     while ($script:LaunchedExamples.Count -gt 0) {
         $child = $script:LaunchedExamples[0]
         $script:LaunchedExamples.RemoveAt(0)
@@ -28,11 +28,11 @@ function Stop-LaunchedExamples {
 
 # Honor an explicit cargo target dir the way the build does, so the launched
 # path matches the binary cargo just wrote; a relative value resolves against
-# the repo root (the .sh runners' contract, B-566).
+# the repo root (the .sh runners' contract).
 $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
 if (-not [System.IO.Path]::IsPathRooted($TargetDir)) { $TargetDir = Join-Path $RootDir $TargetDir }
 
-# B-1297: bound headless execution so unmonitored test runs never block indefinitely (RUNNER-004)
+# Bound headless execution so unmonitored test runs never block indefinitely (RUNNER-004)
 if ([string]::IsNullOrEmpty($env:NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS)) {
     $env:NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS = '3000'
 }
@@ -93,7 +93,7 @@ $examples = @(
   'gui_drawing_board'
 )
 
-# B-580: the walkthrough runs inside a try/finally so every tracked example
+# The walkthrough runs inside a try/finally so every tracked example
 # process is stopped on all exit paths; each example is launched as its own
 # process (the binary is built first and started directly, instead of through
 # `cargo run`) so teardown stops exactly the process this runner spawned.
@@ -133,6 +133,6 @@ try {
   Write-Host 'All Windows widget examples completed.'
 }
 finally {
-  # B-580: nothing this runner spawned may survive it.
+  # Nothing this runner spawned may survive it.
   Stop-LaunchedExamples
 }

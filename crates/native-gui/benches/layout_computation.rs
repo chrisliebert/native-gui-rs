@@ -1,6 +1,6 @@
 //! Layout computation cost across tree shapes on the Mock backend.
 //!
-//! Backlog B-326 (DEFENSE-001), target (c): `compute_layout` on trees of
+//! Target (c): `compute_layout` on trees of
 //! varying depth and breadth (including a flat 10,000-node tree and resize
 //! sweeps).
 
@@ -13,7 +13,7 @@ fn bench_flat(c: &mut Criterion) {
     let mut tree = common::flat_tree(10_000);
 
     // Warm the root cache, then assert that an unchanged pass is served from
-    // it. PERF-008 (B-1242) and PERF-013 (B-1246): before the value-guarded
+    // it. PERF-008 and PERF-013: before the value-guarded
     // Window normalization this was always a miss. Verify that an initial solve
     // increments misses, while an unchanged repeat increments hits and leaves
     // misses untouched.

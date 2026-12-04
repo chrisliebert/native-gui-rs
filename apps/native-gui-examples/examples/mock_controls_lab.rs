@@ -255,7 +255,7 @@ fn main() {
         "reset clears filters",
     );
 
-    // 12. B-1154 / B-1143: Category list and catalog entries layout geometry and preview container.
+    // 12. Category list and catalog entries layout geometry and preview container.
     let list_height = 210;
     harness.check(
         list_height >= 210,
@@ -339,7 +339,7 @@ fn main() {
         "event log records menu item activation",
     );
 
-    // 14. B-1468: Window resize deduplication, status label wrapping, and bounded event log.
+    // 14. Window resize deduplication, status label wrapping, and bounded event log.
     let status_label = ui
         .create(WidgetKind::Label, Some("Status line"))
         .expect("status label creates");

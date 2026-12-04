@@ -1,4 +1,4 @@
-//! W4: Canvas primitive rendering, pan/zoom, hit-test, and dynamic mutation model (BENCH-009 / B-778).
+//! W4: Canvas primitive rendering, pan/zoom, hit-test, and dynamic mutation model (BENCH-009).
 //!
 //! Evaluates retained canvas scene rendering, spatial transformations (pan, zoom),
 //! spatial indexing / hit-test resolution, and localized dynamic mutations across 6 frameworks

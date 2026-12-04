@@ -138,7 +138,7 @@ pub enum CanvasPrimitive {
 
 ### Platform-Specific Lowering Table
 
-The following table details how each native OS backend translates these portable primitives into hardware-accelerated drawing calls:
+The following table details how each native OS backend translates these portable primitives into native drawing calls:
 
 | Primitive | Windows Win32 Backend | Linux GTK4 Backend | macOS Cocoa Backend |
 |---|---|---|---|
@@ -147,8 +147,8 @@ The following table details how each native OS backend translates these portable
 | **`Rect` (Fill & Stroke)** | GDI `FillRect`, `CreateSolidBrush`/`CreatePen` + `Rectangle` | Cairo `cairo_rectangle` + `cairo_fill_preserve` + `cairo_stroke` | `[NSBezierPath fillRect:]` and `[NSBezierPath strokeRect:]` |
 | **`Line`** | GDI `MoveToEx` + `LineTo` | Cairo `cairo_move_to` + `cairo_line_to` + `cairo_stroke` | `[NSBezierPath moveToPoint:]` + `[NSBezierPath lineToPoint:]` + `stroke` |
 | **`Text`** | GDI `CreateFontW` + `TextOutW` | Pango `pango_cairo_create_layout` + `pango_cairo_show_layout` | `[NSString drawAtPoint:withAttributes:]` with `NSFont.systemFontOfSize:` |
-| **`Image`** | Declared typed rejection `UnsupportedWidget("canvas_image")` | Cairo image surface from `GdkTexture` | `[NSImage drawInRect:fromRect:operation:fraction:]` |
-| **`CanvasSurface` (Raster)** | GDI `SetDIBitsToDevice` / `StretchDIBits` | `cairo_image_surface_create_for_data` | `CGImageCreate` / `drawInRect:` |
+| **`Image`** | Declared typed rejection `UnsupportedWidget("canvas_image")` | Declared typed rejection `UnsupportedWidget("canvas_image")` | `[NSImage drawInRect:fromRect:operation:fraction:]` |
+| **`CanvasSurface` (Raster)** | GDI `StretchDIBits` | `cairo_image_surface_create_for_data` | `CGImageCreate` / `drawInRect:` |
 
 ---
 

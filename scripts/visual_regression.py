@@ -9,10 +9,10 @@ per-platform exceptions - lives in ``docs/quality/visual-regression.md``; ``--se
 parses that document's policy table and fails when the numbers drift, so the
 policy and this tool cannot disagree silently. The platform lanes (Linux,
 Windows, macOS) are pinned to that table; the headless Web and TUI lanes
-(B-1193..B-1198) are additionally covered by default with lane-specific
+are additionally covered by default with lane-specific
 tolerances - see ``LANE_THRESHOLDS``.
 
-Design constraints (B-329 / B-429, superseding the ImageMagick/pHash-library
+Design constraints (superseding the ImageMagick/pHash-library
 sketch in the backlog row):
 
 * **stdlib only** - no Pillow, numpy, or ImageMagick, so CI needs no new
@@ -63,7 +63,7 @@ HASH_BITS = LOW_FREQ * LOW_FREQ
 POLICY_DOC = ROOT / "docs" / "quality" / "visual-regression.md"
 
 # ---------------------------------------------------------------------------
-# Threshold policy (B-329 / B-429).
+# Threshold policy.
 #
 # These numbers MUST match the policy table in docs/quality/visual-regression.md.
 # `--self-test` parses that table and fails when they drift, and CI runs the
@@ -72,9 +72,9 @@ POLICY_DOC = ROOT / "docs" / "quality" / "visual-regression.md"
 # ---------------------------------------------------------------------------
 BLOCKING_LANES = ("linux", "windows", "macos")
 
-# Headless capture lanes added by B-1193..B-1198. Web is a real headless
+# Headless capture lanes. Web is a real headless
 # browser render at the fixed 1280x800 viewport (clipped to the example
-# window, B-1550), so it keeps the platform
+# window), so it keeps the platform
 # tolerance. TUI is an in-memory 80x24 cell grid rasterized by the runner with
 # an embedded bitmap font (640x384), so identical pixels are expected across
 # captures and a zero-bit tolerance is correct: any perceptual drift is a

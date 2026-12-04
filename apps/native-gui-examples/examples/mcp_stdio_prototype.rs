@@ -1,4 +1,4 @@
-//! MCP (Model Context Protocol) stdio prototype — backlog B-280 research spike.
+//! MCP (Model Context Protocol) stdio prototype — a research spike.
 //!
 //! Proves the protocol core and the first three read-only tools proposed by
 //! `docs/spikes/mcp-development-acceleration.md`, with **zero new dependencies**
@@ -13,8 +13,8 @@
 //! This is a spike artifact, not a supported server: it is intentionally not
 //! wired into the example runners, exposes no mutating tools, and pins a
 //! protocol revision instead of negotiating through an SDK. The production
-//! home for this protocol core is the `native-gui-mcp` crate (backlog B-281,
-//! `tools/mcp/`); keep this example green as the historical spike record.
+//! home for this protocol core is the `native-gui-mcp` crate (`tools/mcp/`); keep this example
+//! green as the historical spike record.
 //!
 //! Run the server (MCP stdio): `cargo run --example mcp_stdio_prototype`
 //! Call one tool for a human-readable smoke: `cargo run --example mcp_stdio_prototype -- --tool backlog_query '{"status":"open","limit":5}'`

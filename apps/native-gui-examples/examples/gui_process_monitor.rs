@@ -15,7 +15,7 @@
 //! headless counterpart is `examples/mock_process_monitor.rs`.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -95,7 +95,7 @@ fn main() {
 
     ui.show(window).expect("show window");
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_PROCESS_MONITOR_AUTOCLOSE_MS (or the shared
     // NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();

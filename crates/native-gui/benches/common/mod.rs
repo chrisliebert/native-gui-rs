@@ -1,6 +1,6 @@
 //! Shared widget-tree builders for the Criterion benchmark suite.
 //!
-//! Backlog B-326 (DEFENSE-001). Everything runs on the headless `MockBackend`,
+//! Everything runs on the headless `MockBackend`,
 //! so the benchmarks need no display server and behave the same on every CI
 //! platform. Trees are built through the public `Ui`/`Backend` API only.
 

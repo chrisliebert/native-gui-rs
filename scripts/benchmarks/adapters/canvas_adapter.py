@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task adapter for W4: Canvas Primitives, Pan/Zoom & Hit-Testing (BENCH-009 / B-778).
+"""Task adapter for W4: Canvas Primitives, Pan/Zoom & Hit-Testing (BENCH-009).
 
 Exercises retained canvas scene rendering, spatial transformations (pan, zoom),
 topmost hit-test resolution, and localized dynamic mutations across six frameworks.

@@ -23,7 +23,7 @@ use native_gui::{
 
 /// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
 /// rename that publishes the file stays in the same directory
-/// (PERSIST-002, B-516).
+/// (PERSIST-002).
 fn temp_sibling(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".tmp");
@@ -32,7 +32,7 @@ fn temp_sibling(path: &Path) -> PathBuf {
 
 /// Atomically writes `bytes` to `path`: a sibling `.tmp` file is written
 /// first and renamed over the target, so a failure or panic mid-write can
-/// never corrupt an existing file (PERSIST-002, B-516). The temp file is
+/// never corrupt an existing file (PERSIST-002). The temp file is
 /// cleaned up on every failure path.
 fn write_bmp_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let temporary = temp_sibling(path);
@@ -483,7 +483,7 @@ mod tests {
         std::env::temp_dir().join(format!("native_gui_artprov_{nanos}_{name}"))
     }
 
-    /// PERSIST-002 (B-516): a failed write must leave the pre-existing file
+    /// PERSIST-002: a failed write must leave the pre-existing file
     /// intact and must not leave the partial temp file behind.
     #[test]
     fn atomic_write_preserves_the_existing_file_on_failure() {

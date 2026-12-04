@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Capture evidence for the GTK CanvasSurface paint path (B-303).
+# Capture evidence for the GTK CanvasSurface paint path.
 # The script is intentionally separate from the gallery capture: it asserts
 # that the paint app's self-demo produces a real window image, that the
 # rendered canvas is pixel-identical to the source asset (no editor grid,
@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Honour CARGO_TARGET_DIR (B-433 pattern): CI and WSL lanes may build into a
+# Honour CARGO_TARGET_DIR: CI and WSL lanes may build into a
 # shared or private target directory instead of the in-tree one.
 TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}"
 OUTPUT_DIR="${1:-${TARGET_DIR}/canvas-evidence/gtk}"
@@ -35,7 +35,7 @@ command -v import >/dev/null 2>&1 || { echo "ImageMagick import is required" >&2
 
 mkdir -p "${OUTPUT_DIR}"
 export GTK_THEME="${GTK_THEME:-Adwaita}"
-# GTK4's EGL/zink probing fails under Xvfb without these (B-433): the window
+# GTK4's EGL/zink probing fails under Xvfb without these: the window
 # never maps and every capture attempt times out.
 export GDK_BACKEND="${GDK_BACKEND:-x11}"
 export GSK_RENDERER="${GSK_RENDERER:-cairo}"

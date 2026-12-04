@@ -11,6 +11,8 @@ Write one Rust application against `native_gui::prelude::*` and compile directly
 native-gui = "1.0"
 ```
 
+> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, add the git dependency instead: `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
+
 Default features include the core widget set and the headless `MockBackend` so `cargo test` runs everywhere out of the box. Enable the native backend feature for your target platform when building desktop binaries:
 
 - Linux (GTK4): `--features gtk-backend`

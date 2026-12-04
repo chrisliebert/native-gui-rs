@@ -1,6 +1,6 @@
 # `tools/size-probe` — Native GUI Size Probe & Budget Guardrails
 
-A standalone, non-published (`publish = false`) binary and measurement tool that serves as a continuous integration size guardrail (B-826 / LEAN-P5).
+A standalone, non-published (`publish = false`) binary and measurement tool that serves as a continuous integration size guardrail.
 
 ## Purpose
 

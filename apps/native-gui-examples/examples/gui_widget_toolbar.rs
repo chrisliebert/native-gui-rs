@@ -1,12 +1,12 @@
-//! Native toolbar demo (NPC-008d, backlog B-393).
+//! Native toolbar demo (NPC-008d).
 //!
 //! Composes the shared `WidgetKind::Toolbar` model with ordinary widgets: a
 //! tool strip with separators, an exclusive radio group, a checkable tool, a
 //! dropdown tool and a disabled tool, plus buttons that exercise the
 //! programmatic paths (`set_tool_state`, `update_tool`) and a second toolbar
-//! created vertical through `Ui::create_with` (B-400; Win32's `CCS_VERT` is
-//! creation-time only). Tool icons come from the art provider (`IconRole`,
-//! B-483): `New` shows icon and text, `Open` is icon-only, and `Save` stays
+//! created vertical through `Ui::create_with` (Win32's `CCS_VERT` is
+//! creation-time only). Tool icons come from the art provider (`IconRole`): `New` shows icon and
+//! text, `Open` is icon-only, and `Save` stays
 //! text-only even though it carries an icon. The status line reports every
 //! toolbar event.
 
@@ -121,7 +121,7 @@ fn main() {
         .expect("toolbar should be created");
     // Win32 applies `CCS_VERT` when the native control is created, so the
     // vertical variant is a second toolbar whose spec carries the orientation
-    // from the start (B-400). Platforms that do not support vertical toolbars
+    // from the start. Platforms that do not support vertical toolbars
     // return GuiError::UnsupportedCapability.
     let vertical_toolbar = match ui.create_with(WidgetKind::Toolbar, |spec| {
         spec.text = Some("Vertical".to_owned());
@@ -174,7 +174,7 @@ fn main() {
     ui.set_text(
         status,
         // ASCII-only on purpose: the Win32 label font renders some non-ASCII
-        // punctuation as tofu boxes (same class as B-482's glyph fallback),
+        // punctuation as tofu boxes (same class as the glyph fallback),
         // and this line lands in the committed screenshot.
         "Click a tool: New and Save show icon + text, Open is icon-only",
     )
@@ -186,7 +186,7 @@ fn main() {
     let mut bold_checked = false;
     let mut new_enabled = true;
     let mut vertical_shown = false;
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_WIDGET_TOOLBAR_AUTOCLOSE_MS (or the shared
     // NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();

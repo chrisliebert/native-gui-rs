@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conformance tests for the W2-L large-grid contract (BENCH-012 / B-783).
+"""Conformance tests for the W2-L large-grid contract (BENCH-012).
 
 Cross-checks ``scripts/benchmarks/adapters/common.py`` against the frozen
 constants and ground-truth fixtures in

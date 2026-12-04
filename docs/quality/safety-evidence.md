@@ -1,8 +1,8 @@
 # Safety Evidence (RBE-001)
 
 Formal tool evidence over the library's safety boundary — the confirmation
-defense's Mandatory Revision 2 (backlog **B-462**, supersedes the Mock-only
-B-335). `scripts/safety_evidence.sh` defines and runs the lanes; this document
+defense's Mandatory Revision 2 (which supersedes the earlier Mock-only
+evidence). `scripts/safety_evidence.sh` defines and runs the lanes; this document
 records the results, the exact commands, and what is excluded.
 
 ## The safety boundary
@@ -20,13 +20,13 @@ backend lanes):
 | Cocoa backend (`crates/native-gui-cocoa/src/lib.rs`) | 122 | 5,724 | — (see the audit below) |
 | `UiProxy` async path (`crates/native-gui-core/src/async_ui.rs`) | 0 | — | TSan |
 
-The Win32 and Cocoa rows were re-measured 2026-09-25 for the B-335 audit
+The Win32 and Cocoa rows were re-measured 2026-09-25 for the unsafe FFI audit
 (same method: `unsafe {` occurrences); the earlier 2026-09-23 counts were 300
 and 100. The audit below reviews the current text of both files.
 
 The Cocoa lane has no sanitizer recipe yet: the Cocoa runtime needs macOS, and
 the lane is compile-verified off-Mac plus runtime-checked in the macOS CI lane
-(B-444 tracks that job). Recording that here is part of the evidence: a lane
+(tracks that job). Recording that here is part of the evidence: a lane
 without a tool run is labeled, never implied.
 
 ## Miri (core + Mock unit tests)
@@ -99,7 +99,7 @@ things the run documented rather than hid:
   bugs behind that cast; `MIRIFLAGS=-Zmiri-strict-provenance` would turn the
   warning into a hard error. The casts were in that dependency, not in this
   crate's own code — recorded as a supply-chain note and an upstream/upgrade
-  candidate. *(Resolved 2026-10-10 (`B-1100`/`B-1119`): the repository-owned
+  candidate. *(Resolved 2026-10-10: the repository-owned
   layout engine in `crates/native-gui-core/src/layout/` replaced the pre-cutover
   external layout crate with 100% safe Rust and zero exposed-provenance casts.)*
 - **Interpreter cost of raster math.** The `artprov` tests and the UI
@@ -119,10 +119,10 @@ which checks a superset of the UB categories UBSan covers (plus aliasing,
 uninitialized memory, and interpreter-level model checking). This is recorded as
 a finding rather than silently skipped.
 
-## Unsafe FFI audit (B-335 / DEFENSE-010, 2026-09-25)
+## Unsafe FFI audit (2026-09-25)
 
 Read-only audit of every `unsafe` block in the two native backends (Concurrency & Async Systems Reviewer Q3.2). No production code was changed. Snapshot: the working tree of
-2026-09-25 01:56 UTC (the Win32 file was under concurrent B-332 edits, so
+2026-09-25 01:56 UTC (the Win32 file was being edited at the time, so
 quoted line numbers are those of the snapshot).
 
 | Surface | `unsafe {` blocks | `unsafe fn` | `unsafe extern` | Lines |
@@ -177,7 +177,7 @@ family below.
    that runs on both paths; the read side bounds its slice by `GlobalSize` and
    stops at the first NUL.
 
-Resolved (B-556, fixed 2026-09-25 by the L1 win32 lane):
+Resolved (fixed 2026-09-25 by the L1 win32 lane):
 `attach_background_brush` now uses `apply_widget_font`'s create-then-swap
 order - the replacement `CreateSolidBrush` is created and stored in
 `NATIVE_GUI_BG_BRUSH` before the previous handle is released, and a failed store
@@ -214,7 +214,7 @@ but the degraded-rendering window under GDI exhaustion is now closed.
    `release_identities` / `remove`; `autorelease` appears only where a
    run-loop pool is guaranteed.
 
-Residual (filed as B-557): `Drop` releases widget views before uninstalling
+Residual: `Drop` releases widget views before uninstalling
 screen observers, while `remove()` uninstalls the observer first. Teardown is
 single-threaded with no event dispatch, so the Drop order is not reachable in
 practice; matching `remove()`'s order would close the last theoretical window.
@@ -230,9 +230,9 @@ CPU after ten minutes and no Miri sysroot was created), so it was killed
 rather than left holding the lock. Recorded as an availability + contention
 outcome, not as a run. Two facts stay part of the record: the shared tree was
 mid-edit by another lane during the attempt, and the new `ureq`
-dev-dependency (B-309) pulls `rustls`/`ring`, whose aarch64-windows build needs
+dev-dependency pulls `rustls`/`ring`, whose aarch64-windows build needs
 clang and whose native code Miri cannot interpret — the CI `safety-miri` cell
-runs on ubuntu and must be re-checked after that dependency landed (B-553).
+runs on ubuntu and must be re-checked after that dependency landed.
 The operative evidence remains the 2026-09-23 WSL run (213 tests passed; see
 Findings above) and the CI job; a local re-run needs a quiesced host.
 

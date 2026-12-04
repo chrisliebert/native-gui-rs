@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Reports (and optionally stops) processes that hold executables under this
-    checkout's target/ directory - the B-481 "stale example blocks the relink"
+    checkout's target/ directory - the "stale example blocks the relink"
     class.
 
 .DESCRIPTION
@@ -50,7 +50,7 @@
     powershell -NoProfile -File scripts\check_stale_target_processes.ps1 -Kill
 
 .NOTES
-    B-481 (TOOL-002). Windows-only by nature (the LNK1104 lock class); lanes on
+    TOOL-002. Windows-only by nature (the LNK1104 lock class); lanes on
     WSL/Linux hit the same hazard as "Text file busy" and use
     `pkill -f 'target/debug/examples'` or `fuser -k` instead.
 #>

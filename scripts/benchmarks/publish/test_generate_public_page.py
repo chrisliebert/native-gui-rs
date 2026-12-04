@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-tests for the public benchmark page generator (B-1239 / BENCH-022).
+"""Self-tests for the public benchmark page generator (BENCH-022).
 
 Run from the repository root:
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixture tests for the Criterion trend gate (B-1237).
+"""Fixture tests for the Criterion trend gate.
 
 Run from the repository root:
 

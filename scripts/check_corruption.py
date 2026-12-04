@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Placeholder-content corruption checker (dev-cycle guard, B-667).
+"""Placeholder-content corruption checker (dev-cycle guard).
 
 An agent that "summarizes" a large file instead of writing it back verbatim
 leaves a tell-tale signature: a now-short file whose body is replaced by a

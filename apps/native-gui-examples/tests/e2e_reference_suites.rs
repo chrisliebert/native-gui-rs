@@ -1,4 +1,4 @@
-//! End-to-end reference test suites (B-766, E2E-013).
+//! End-to-end reference test suites (E2E-013).
 //!
 //! Executes reference scenarios across TextPad, Todo Board, and dialog flows
 //! using the unified `native_gui::e2e` framework. Can be run directly via `cargo test`

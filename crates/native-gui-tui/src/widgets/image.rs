@@ -21,7 +21,7 @@ pub(crate) fn draw_image(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
     }
     let source = spec.image_source.as_deref().unwrap_or("(no image source)");
     // An inline data URI is kilobytes of base64/percent-encoding; printing
-    // its first cells said nothing useful (B-1560). Name the media type.
+    // its first cells said nothing useful. Name the media type.
     let source = match source.strip_prefix("data:") {
         Some(rest) => {
             let mime = rest.split([';', ',']).next().unwrap_or("");
@@ -47,7 +47,7 @@ pub(crate) fn draw_image(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect:
         );
     }
     // A sparse, staggered dot grid stands in for the raster pixels. The
-    // old dense '/' hatching read as stray text in captures (B-1560).
+    // old dense '/' hatching read as stray text in captures.
     let pattern_style = painter.muted_style(spec);
     for row in 2..inner.height {
         for col in 0..inner.width {

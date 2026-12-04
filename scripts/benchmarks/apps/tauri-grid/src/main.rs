@@ -1,4 +1,4 @@
-//! Tauri data-grid comparator (B-1650).
+//! Tauri data-grid comparator.
 //!
 //! One window with a client area of 1000x640 logical px. The page builds a
 //! plain HTML `<table>` with every row of the shared dataset (header row

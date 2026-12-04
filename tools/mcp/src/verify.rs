@@ -1,4 +1,4 @@
-//! Verification routing and execution tools (MCP-003, backlog B-283).
+//! Verification routing and execution tools (MCP-003).
 //!
 //! This module turns the `screenshot-review` skill's matrix lane rules into data and adds a
 //! bounded exec tier so agents can ask *what must run* and *run it* without

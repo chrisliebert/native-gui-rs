@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skill-tree parity checker (B-849).
+"""Skill-tree parity checker.
 
 The repository keeps every agent skill in two trees::
 

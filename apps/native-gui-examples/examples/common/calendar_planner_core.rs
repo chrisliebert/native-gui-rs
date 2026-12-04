@@ -591,7 +591,7 @@ mod tests {
         assert!(planner.set_selected_date("tomorrow").is_err());
     }
 
-    /// PERSIST-002 (B-516): the temp + rename commit must leave the previous
+    /// PERSIST-002: the temp + rename commit must leave the previous
     /// file untouched when the write fails, and leave no temp litter on a
     /// successful save.
     #[test]
@@ -623,7 +623,7 @@ mod tests {
         );
     }
 
-    /// B-1726 regression: consecutive/concurrent callers and twin `#[path]`
+    /// Regression: consecutive/concurrent callers and twin `#[path]`
     /// module mounts must get distinct temp directories and clean them up on drop.
     #[test]
     fn isolated_temp_dir_isolates_concurrent_and_twin_module_dirs_b1726() {

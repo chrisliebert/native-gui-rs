@@ -1,4 +1,4 @@
-//! Formal Verification: Differential & Property Bisimulation Suite for Row-Delta Operations (B-1278).
+//! Formal Verification: Differential & Property Bisimulation Suite for Row-Delta Operations.
 //!
 //! Asserts observational bisimulation between full tabular replacement and incremental delta operations
 //! across `RowSet`, cell matrices (`Vec<Vec<String>>`), and text item vectors (`Vec<String>`).

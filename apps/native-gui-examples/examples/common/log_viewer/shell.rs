@@ -1,4 +1,4 @@
-//! Native Log Viewer Application Shell (B-712).
+//! Native Log Viewer Application Shell.
 //!
 //! Provides a responsive, live-tailing log viewer with file chooser,
 //! pause/resume, severity/literal filtering, color-coded clickable rows,
@@ -303,7 +303,7 @@ impl LogViewerApp {
                 let (label, button_text) = format_row_button_text(entry);
                 // Build and populate the row before attaching it to `c.rows` so
                 // native backends do not re-layout the entire scroll list for
-                // every child property setup (B-1742).
+                // every child property setup.
                 let row_name = format!("Log entry row {}", entry.id);
                 let row = ui.create(WidgetKind::Container, Some(&row_name))?;
                 ui.set_accessible_name(row, &row_name)?;

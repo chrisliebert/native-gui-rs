@@ -1188,7 +1188,7 @@ mod tests_b708 {
 
     #[test]
     fn test_b1459_undo_enabled_after_edit_and_header_only_records_count() {
-        // 1. Header-only file reports "Indexed 0 records · ready" (B-1459)
+        // 1. Header-only file reports "Indexed 0 records · ready"
         let header_only_content = b"name,age,role\n";
         let fixture_header = B708Fixture::new(header_only_content);
 
@@ -1218,14 +1218,14 @@ mod tests_b708 {
         )
         .unwrap();
 
-        // Header-only must report 0 records (B-1459)
+        // Header-only must report 0 records
         let status = ui
             .widget(ids.status)
             .and_then(|s| s.text.clone())
             .unwrap_or_default();
         assert_eq!(status, "Indexed 0 records · ready");
 
-        // 2. Multi-row file: editing a cell enables the Undo button (B-1459)
+        // 2. Multi-row file: editing a cell enables the Undo button
         let content = b"name,val\nitem1,10\nitem2,20\n";
         let fixture = B708Fixture::new(content);
 
@@ -1272,7 +1272,7 @@ mod tests_b708 {
         )
         .unwrap();
 
-        // The Undo button must now be enabled (B-1459)
+        // The Undo button must now be enabled
         assert_eq!(
             ui.widget(ids.undo).and_then(|w| w.enabled),
             Some(true),

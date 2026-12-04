@@ -1,7 +1,7 @@
 //! Example Browser: a branded launcher for every Native GUI example.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 //!
 //! Browse the catalog by category or search, read a short description and
 //! the example's own documentation, preview its screenshot from the capture

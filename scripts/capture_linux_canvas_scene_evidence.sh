@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Capture GTK CanvasScene evidence for DRAW-001d/B-356.
+# Capture GTK CanvasScene evidence for DRAW-001d.
 # The example's opt-in fixture changes a red scene to blue, redraws the same
 # blue scene, and remains valid after an external window resize.
 set -euo pipefail
@@ -25,7 +25,7 @@ command -v convert >/dev/null 2>&1 || { echo "ImageMagick convert is required" >
 
 mkdir -p "${OUTPUT_DIR}"
 export GTK_THEME="${GTK_THEME:-Adwaita}"
-# GTK4's EGL/zink probing fails under Xvfb without these (B-433 pattern):
+# GTK4's EGL/zink probing fails under Xvfb without these:
 # the window never maps and every capture attempt times out.
 export GDK_BACKEND="${GDK_BACKEND:-x11}"
 export GSK_RENDERER="${GSK_RENDERER:-cairo}"

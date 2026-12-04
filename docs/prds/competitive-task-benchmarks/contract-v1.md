@@ -2,7 +2,7 @@
 
 Base freeze date: 2026-10-03 UTC. Base contract ID: `BENCH-001/1.0.0`.
 Addendum freeze: 2026-10-18 UTC. Addendum release ID: `BENCH-001/1.1.0`.
-Owner: B-770 (base), B-783 (section 7), B-1235 (section 8). Parent: [epic](epic.md).
+Parent: [epic](epic.md).
 Machine constants and admission vocabulary:
 [contract-v1.json](contract-v1.json). Executable conformance examples:
 [benchmark_contracts.rs](../../../crates/native-gui/tests/benchmark_contracts.rs),
@@ -11,14 +11,14 @@ Machine constants and admission vocabulary:
 
 This is a workload/protocol freeze, not adapter approval, runtime evidence,
 a performance result, or a claim of framework support. No timings were taken.
-The base `BENCH-001/1.0.0` data above is unchanged; B-783 added the additive
+The base `BENCH-001/1.0.0` data above is unchanged; an additive
 `w2_large_grid` section (addendum release `BENCH-001/1.1.0`, section 7) with the
 W2-L fixtures, per-cell limits, admission rules and the Native GUI feasibility
-audit, and B-1235 adds the additive analysis/pre-registration section (same
+audit, and an additive analysis/pre-registration section (same
 release, section 8). The top-level JSON `contract_id` intentionally remains
 `BENCH-001/1.0.0` so base runners and fixtures continue to identify the base
-freeze; each addendum carries its own `contract_id`/`amends` identity. B-784 owns the
-native campaigns and B-785 the proof bundles; B-771 owns calibration;
+freeze; each addendum carries its own `contract_id`/`amends` identity. Native
+campaigns, proof bundles and calibration are separate pieces of work;
 independent reviewers must approve each adapter's equivalence before any scored
 run. A blocked cell remains visible.
 W4 is an optional post-core extension and is not frozen/scored by this version.
@@ -259,7 +259,7 @@ Parent must remain responsive and view resources released; caches/allocator
 retention are recorded, not automatically called leaks. Record primitive,
 per-cycle reopen latency, resource handles and process identities.
 
-### W2-L: independent large-grid scenarios (B-783/B-784 gate)
+### W2-L: independent large-grid scenarios
 
 Every 10k/100k/1m x 8/32 x resident/lazy cell is required on each measured OS
 for all six frameworks. No implied support from row_count. Each operation
@@ -364,7 +364,7 @@ enumeration if feasible otherwise10000 seeded sign flips, add-one p-value;
 Holm familywise alpha0.05. W5/W6/grid are separately predeclared exploratory
 families until their analysis/review package freezes hypotheses before timing.
 No retrospective primary selection. Grid public numerical claims still require
-B-785 independent reproduction and a prespecified family in a new analysis
+independent reproduction and a prespecified family in a new analysis
 manifest, not a claim inferred from this document.
 
 Absolute delta=N-C; percent delta=100*(N-C)/C; lower-is-better benefit=C-N
@@ -391,7 +391,7 @@ Required reviewers: common-core/oracle, native/UI path, licenses/versions,
 resource ownership and independent adapter-equivalence reviewer (not author).
 For every matrix cell, admission must attach those identities, source evidence,
 exact UI primitives, virtualization/storage/transport choices, and a reason
-and remediation reference for gaps. B-783 must audit large-grid last-row/column,
+and remediation reference for gaps. The W2-L audit must cover large-grid last-row/column,
 index/coordinate overflow, selection/edit/refresh and memory bounds on actual
 backends; source/API availability alone cannot promote a cell to `measured`.
 Windows/macOS duplicate this full matrix under their host identity; until native
@@ -432,9 +432,9 @@ Report all six comparators, every scale/profile and loss, not only fast successe
 Independent report regeneration and rebuild/replay precede publication; claims
 revalidate within 90 days and after material webview/renderer/host changes.
 
-## 7. W2-L large-grid addendum 1.1.0 and Native GUI feasibility audit (B-783)
+## 7. W2-L large-grid addendum 1.1.0 and Native GUI feasibility audit
 
-B-783 freezes the W2-L large-grid fixtures, per-cell limits and admission rules
+This addendum freezes the W2-L large-grid fixtures, per-cell limits and admission rules
 **additively**. The machine constants live in a new top-level
 `contract-v1.json` key `w2_large_grid` whose identity is `BENCH-001/1.1.0` and
 whose `amends` field is `BENCH-001/1.0.0`. The base document and every base JSON
@@ -445,8 +445,8 @@ new version and fresh paired runs.
 
 This addendum is fixtures/rules/feasibility only. **No timings were taken, no
 comparative result exists, and no million-row or performance claim is permitted
-from it.** Scale completion and KPI numbers belong to B-784; publishable claims
-belong to B-785.
+from it.** Scale completion and KPI numbers come from the native campaigns;
+publishable claims need proof bundles.
 
 ### 7.1 Seeded ground-truth fixtures
 
@@ -510,21 +510,21 @@ Source-read evidence, not speculation. Nothing below is a performance result.
 | GTK backend | `crates/native-gui-gtk/src/lib.rs:6355-6376` | Clones rows into `SimpleDataGridModel`; sets content extent `(row_count*24)` and `(col_count*120)` as **i32** (silent wrap above ~89.4M rows). Draw is clip-culled (`:4660-4712`), so only visible cells call `value_at`. |
 | GTK scroll anchor | `crates/native-gui-gtk/src/lib.rs:909-924` | `last_row_bottom` uses `f32`; imprecise above ~16.7M rows (visibility predicate only). |
 | Win32 backend | `crates/native-gui-win32/src/lib.rs:923-968`, `:982-983`, `:14297-14301` | `data_grid_row_heights`/`col_widths` rebuild full `Vec<i32>` + prefix sums on **every** hit-test and paint; painting then culls with `partition_point`, but the O(rows) allocation stays. i32 prefix sums wrap at ~89.4M rows (1m fine). Model editing is wired (`:15054`). |
-| Cocoa backend | `crates/native-gui-cocoa/src/lib.rs:3619-3646`, `:4301-4308` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. Since B-874 a grid's cells are created `setEditable:is_grid` (`:4104`), `tableView:willDisplayCell:forTableColumn:row:` applies the model's `GridCellAttr` (`:4567-4647`), and `tableView:shouldEditTableColumn:row:` admits the in-place editor only for a model `GridCellEditor::Text` cell (`:4655`), committing through `DataGridModel::set_value_at` (`:4686-4719`). Both paths need a model-backed grid: `set_data_grid_rows` stores `model: None` (`:9884-9887`), so a resident-row Cocoa grid stays read-only, as on Mock. |
+| Cocoa backend | `crates/native-gui-cocoa/src/lib.rs:3619-3646`, `:4301-4308` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. A grid's cells are created `setEditable:is_grid` (`:4104`), `tableView:willDisplayCell:forTableColumn:row:` applies the model's `GridCellAttr` (`:4567-4647`), and `tableView:shouldEditTableColumn:row:` admits the in-place editor only for a model `GridCellEditor::Text` cell (`:4655`), committing through `DataGridModel::set_value_at` (`:4686-4719`). Both paths need a model-backed grid: `set_data_grid_rows` stores `model: None` (`:9884-9887`), so a resident-row Cocoa grid stays read-only, as on Mock. |
 | Lazy/file-backed profile | — | **Not implemented** anywhere; `DataGridModel` exposes no file/I-O hooks. A lazy adapter must implement the trait externally. |
 | Editing | GTK `:5172`, Win32 `:15054`, Cocoa `:4686-4719` | Model `set_value_at` is wired on GTK, Win32 and Cocoa; each lane opens its in-place editor only for a model `GridCellEditor::Text` cell. Cocoa reaches it only through a `DataGridModel`: a resident-row grid has no editor. |
 | Selection | `DataGridModel` + backend `set_data_grid_selection` | Shared `GridSelectionGesture` exists; Mock discards selection. |
 
 Explicit non-claims: native-gui does **not** today demonstrate bounded-memory
 million-row behavior or a working lazy/file-backed grid. Cocoa's grid formatting
-and editing are implemented (B-874) but carry no macOS runtime evidence yet.
+and editing are implemented but carry no macOS runtime evidence yet.
 The 12 `grid_feasibility` cells therefore stay `not-implemented` in 1.0.0 and
-must remain so until B-784 supplies evidence.
+must remain so until a native campaign supplies evidence.
 
 ### 7.4 Library gaps filed for follow-on work (not fixed here)
 
-B-783 owns fixtures/rules only and must not edit `crates/native-gui-core`; these real
-gaps are reported for the coordinator to file as normal parity rows:
+This addendum covers fixtures and rules only and does not change `crates/native-gui-core`;
+these gaps were found during the audit:
 
 1. **Mock drops the virtual `DataGridModel`** (`native-gui-mock/src/lib.rs:1094-1104`):
    retain the model and expose `row_count`/`col_count`/`value_at` for headless
@@ -538,7 +538,7 @@ gaps are reported for the coordinator to file as normal parity rows:
 4. **Silent 32-bit scroll-extent/precision hazards** (GTK `set_content_height`
    cast; GTK `f32` anchor): add explicit guards/typed errors past the
    representable range.
-5. **Cocoa grid formatting/editing parity** — *resolved by B-874*: a model-backed
+5. **Cocoa grid formatting/editing parity** — *resolved*: a model-backed
    `DataGrid` cell now consumes `get_attr`/`get_editor` and routes commit into
    `set_value_at` (`native-gui-cocoa/src/lib.rs:4567-4647`, `:4686-4719`), so the W2-L
    edit/formatting scenarios are feasible on macOS; macOS runtime evidence stays
@@ -546,9 +546,9 @@ gaps are reported for the coordinator to file as normal parity rows:
 6. **No lazy/file-backed `DataGridModel`** implementation or I/O hooks:
    design an optional lazy model trait/adaptor before any lazy-profile claim.
 
-## 8. Analysis calibration, power and pre-registration addendum 1.1.0 (B-1235)
+## 8. Analysis calibration, power and pre-registration addendum 1.1.0
 
-B-1235 freezes the analysis protocol **additively** in the top-level JSON key
+This addendum freezes the analysis protocol **additively** in the top-level JSON key
 `analysis_pre_registration`, whose identity is `BENCH-001/1.1.0` and whose
 `amends` field is `BENCH-001/1.0.0`. The base document and every base JSON value
 are unchanged. This section adds no timing and makes no performance claim. It

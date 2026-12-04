@@ -841,7 +841,7 @@ fn shell_navigation_buttons_load_pages_and_tail_resumes_following() {
     assert!(status.contains("filter applies to loaded window"));
 }
 
-/// B-1455: Embedded NUL bytes and C0 control characters in log lines must be replaced
+/// Embedded NUL bytes and C0 control characters in log lines must be replaced
 /// with visible symbols (U+2400 block) at ingestion, and per-row UI set_text errors must
 /// be handled gracefully without crashing or terminating the app.
 #[test]
@@ -901,7 +901,7 @@ fn log_with_embedded_nul_and_c0_controls_sanitized_without_exit() {
     assert_eq!(direct_model.rows()[0].text, "WARN direct\u{2400}apply");
 }
 
-/// B-1478: Verify that multi-gigabyte files (e.g. 4 GiB+ sparse file) are indexed
+/// Verify that multi-gigabyte files (e.g. 4 GiB+ sparse file) are indexed
 /// with memory-bounded chunk-windowed indexing and followed asynchronously in live-tail
 /// mode without reading the full file or exhausting memory.
 #[test]

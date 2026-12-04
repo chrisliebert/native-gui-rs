@@ -1,17 +1,16 @@
-# v1.0 Startup Latency and Binary Size Benchmark Audit
+# v1.0 Startup Latency and Binary Size Benchmark Audit (September 2026 Snapshot)
 
 > Document Version: 1.0.0  
 > Evaluation Target: `Native GUI` (`native-gui`) v1.0 Architecture & Distribution Profile  
-> Reference Tracking: `B-628` (Verification Milestone)  
-> Canonical Benchmark Evidence: [Framework Comparison](comparison.md) (BIZ-003, B-194)  
-> Raw Benchmark Datasets: [comparison.json](comparison.json) & [comparison-webview.json](comparison-webview.json) (B-357)  
-> Core Engine Benchmarks: [Benchmark Results](benchmark-results.md) (B-326, DEFENSE-001)  
-> Performance Audit Reference: [v1.0 Performance Benchmarks](v1-performance-benchmarks.md) (B-616)  
-> Architectural Whitepaper: The Webview Tax Audit  
+> Canonical Benchmark Evidence: [Framework Comparison](comparison.md) (BIZ-003)  
+> Raw Benchmark Datasets: [comparison.json](comparison.json) & [comparison-webview.json](comparison-webview.json)  
+> Core Engine Benchmarks: [Benchmark Results](benchmark-results.md)  
+> Performance Audit Reference: [v1.0 Performance Benchmarks](v1-performance-benchmarks.md)  
 > Target Budgets: [PRD §8.3 Scalability & Performance](../prds/prd-core.md#83-scalability--performance)
 
-> **Newer measurements (2026-11-30, ARM64 and x64):** the tables and verdicts in this audit are
-> the 2026-09-25 Windows 11 ARM64 run of the old harness. The fixed harness has
+> **Dated snapshot.** The tables, scorecards and verdicts in this audit come from a
+> 2026-09-25 Windows 11 ARM64 run of the old harness and are kept as a record. They
+> are not the current figures. The fixed harness has
 > since been run on Windows 11 ARM64 ([comparison-arm64.md](comparison-arm64.md):
 > native-gui 1.03 MiB exe, 14.1 ms median to first window, 16.16 MiB working set)
 > and on Windows 11 x64 ([comparison.md](comparison.md): 1.19 MiB exe, 12.5 ms,
@@ -26,7 +25,7 @@ This benchmark audit delivers an exhaustive empirical evaluation of the startup 
 
 Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on fixed reference hardware. No metric is estimated or extrapolated.
 
-### High-Level Audit Verdict: **EXCEEDS v1.0 EFFICIENCY TARGETS (TIER-1)**
+### Audit Verdict (2026-09-25 run; see the note above for current figures)
 
 1. **Stripped Binary Footprint Across Native Backends**:
    - **Win32 (`windows-backend`)**: Standalone single-window release executable is **0.67 MiB** (703,488 bytes unstripped) and **0.53 MiB** (552,960 bytes stripped with `strip = true`). This achieves a **67% to 74% safety margin** beneath the PRD distribution ceiling (`< 2.0 MB`).
@@ -259,7 +258,7 @@ Traditional desktop GUI applications often swell to tens or hundreds of megabyte
    - `native-gui` bundles **zero rendering code**. The operating system already provides native text and control rendering engines (GDI / ComCtl32 on Windows, Pango / GTK4 on Linux, CoreText / AppKit on macOS). The application binary contains only orchestrating FFI calls.
 
 2. **Algorithmic Layout Engine (Owned `layout/` in v1.0; Legacy External Solver in 2026-09 Snapshot)**:
-   Instead of pulling in massive C++ layout engines (such as Chromium's Blink or WebKit's WebCore), even the 2026-09 snapshot used a pure-Rust Flexbox/Grid crate (~165 KiB of machine code). On 2026-10-10 (`B-1100`/`B-1119`), `native-gui` cut over to a zero-dependency repository-owned Flexbox and Grid engine directly inside `crates/native-gui-core/src/layout/`.
+   Instead of pulling in massive C++ layout engines (such as Chromium's Blink or WebKit's WebCore), even the 2026-09 snapshot used a pure-Rust Flexbox/Grid crate (~165 KiB of machine code). On 2026-10-10, `native-gui` cut over to a zero-dependency repository-owned Flexbox and Grid engine directly inside `crates/native-gui-core/src/layout/`.
 
 3. **Lean Dependency Graph**:
    `native-gui-core` has zero default runtime dependencies (`serde` / `serde_json` and `raw-window-handle` are opt-in), and platform backends link only OS API bindings (`windows` / `windows-core` on Win32, `gtk4` / `gdk4-*` on GTK4, `objc2` / `objc2-foundation` / `objc2-app-kit` on Cocoa). Transitive bloat is rejected at code review.
@@ -281,7 +280,7 @@ Compiling `gui_widget_window` under this production profile reduces the final ex
 
 ---
 
-## 5. Comprehensive Cross-Framework Benchmark (BIZ-003 / B-194 / B-357)
+## 5. Comprehensive Cross-Framework Benchmark (BIZ-003)
 
 ### 5.1 Full Comparative Results Scorecard
 All comparators were compiled in release mode and evaluated under identical conditions on the ARM64 reference testbed:
@@ -342,7 +341,7 @@ The empirical findings substantiate the critique articulated in The Webview Tax 
 
 3. **The IPC Marshalling Tax**:
    - In webview architectures, UI events and data updates must be serialized into JSON strings, passed across named pipes or message loops, and parsed in JavaScript.
-   - In `native-gui`, widget mutation (`set_text`, `set_background_color`) is a direct FFI call completing in **22.9 to 113.9 nanoseconds** (verified in `v1-performance-benchmarks.md`), avoiding all serialization overhead.
+   - In `native-gui`, widget mutation (`set_text`, `set_background_color`) is a direct FFI call (the mutation budget is checked in CI; see `v1-performance-benchmarks.md`), avoiding the serialization step.
 
 ### 5.5 The Custom GPU Renderer Tax Audit: Canvas Compromises
 While `egui` and `iced` eliminate the webview runtime, their custom GPU rendering approach introduces alternative taxes:
@@ -394,7 +393,7 @@ In alignment with rigorous software benchmarking principles, this audit delineat
 
 2. **Environmental & Stochastic Variables**:
    - **Time-to-Window Timings**: As documented in the test environment description, timing runs were executed under active multi-tenant development workloads (12 concurrent agent lanes). Medians are conservative indicators. On a dedicated, idle bare-metal host, cold launch times typically improve by 15% to 25%.
-   - **Future Verification (`B-551`)**: Final official single-point published marketing medians on an isolated, quiesced bare-metal runner are scheduled under roadmap milestone **`B-551`**.
+   - **Quiesced runner:** a pass on an isolated, idle bare-metal runner has not been run and is not scheduled.
 
 ### 7.2 Reproduction Runbook
 
@@ -421,19 +420,17 @@ bash scripts/measure_memory.sh
 ## 8. Final Audit Sign-Off & Recommendations
 
 ### 8.1 Architectural Findings
-1. **Unrivaled Sizing Efficiency**: With stripped executable sizes between **0.53 MiB and 0.87 MiB** across all desktop platforms, `native-gui` is undeniably one of the most compact GUI frameworks in existence, delivering **3× to 4× headroom** beneath its v1.0 distribution budget.
-2. **Sub-Second Responsiveness**: Cold launches under 1.1 seconds and warm launches under 450 milliseconds provide an instantaneous user experience that completely bypasses the multi-second startup latency inherent in GPU shader compilation and browser runtime initialization.
-3. **True Native Advantage**: Utilizing the host operating system's native controls not only guarantees visual fidelity and accessibility compliance, but also delivers a **95% memory reduction** compared to webview wrappers.
+1. **Sizing**: In this run, stripped executables were between **0.53 MiB and 0.87 MiB** across the desktop platforms, which is **3× to 4× under** the v1.0 distribution budget.
+2. **Startup**: In this run, cold launches were under 1.1 seconds and warm launches under 450 milliseconds on a loaded ARM64 host, against 1.7 to 2.1 seconds for egui and iced on the same host.
+3. **Memory**: The `native-gui` window used **16.34 MiB**, about 95% less than the Electron process tree (315.36 MiB) in the same run.
 
 ### 8.2 Practical Recommendations for Application Authors
 - **Always Enable Binary Stripping for Releases**: Add `strip = true` to your release profile in `Cargo.toml`. Stripping removes debug symbol tables and string relocation tables, reducing executable size by an additional 20% to 35% with zero runtime performance cost.
 - **Embed Platform Manifests on Windows**: Ensure the ComCtl32 v6 activation manifest is embedded in your release executable (standard in Native GUI examples via `build.rs`). This activates modern visual styles and Per-Monitor V2 DPI awareness at zero binary size penalty.
 - **Avoid Heavy Transitive Dependencies**: When selecting utility crates (such as networking, logging, or image decoding), prefer crates that avoid bundling C runtimes or OpenSSL. Follow Native GUI's architectural pattern of keeping optional features isolated.
 
-### 8.3 Formal Sign-Off Verdict
+### 8.3 Verdict (2026-09-25 run)
 
-The startup latency characteristics and release binary sizing profile of `native-gui` are **OFFICIALLY APPROVED FOR v1.0 GENERAL AVAILABILITY**.
+In the 2026-09-25 run, the release binary sizes and warm startup time met the v1.0 budgets in PRD §8.3 (see the scorecard in section 1). These are dated figures; current ones are in [BENCHMARKS.md](../../BENCHMARKS.md).
 
-*Audit completed: 2026-10-01*  
-*Auditor: Performance & Distribution Governance Guild (Lane L12)*  
-*Status: VERIFIED & SEALED*
+*Audit completed: 2026-10-01*

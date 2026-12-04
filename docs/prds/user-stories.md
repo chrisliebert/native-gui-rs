@@ -81,7 +81,7 @@ As a UI developer, I want an owned, high-performance flexbox layout engine with 
 - Containers default to vertical or horizontal stacking via `Ui::set_container_direction`.
 - Auto-wrapping flex containers (`ContainerWrap::Wrap` via `Ui::set_container_wrap`) allow chips, tags, and cards to reflow cleanly across container boundaries.
 - The repository-owned layout engine computes natural measurements via `TextMeasure` without external solver dependencies.
-- Window root layout caching (`PERF-008`) short-circuits repeated layout passes on unchanged trees, dropping 10,000-node cached evaluation times to ~0.12 µs.
+- Window root layout caching short-circuits repeated layout passes on unchanged trees, so a repeat pass costs a cache lookup instead of a full solve.
 - Responsive containers (`SplitPane`, `Tabs`, `GroupBox`) resize and stretch children reliably without manual coordinate math.
 
 ## Persona 7: Data-heavy app developer

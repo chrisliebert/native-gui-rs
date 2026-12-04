@@ -8,9 +8,9 @@
 //! [`PropertyEvent::Changing`] veto protocol with default-deny answers, the
 //! ordered [`PropertyEvent`] log, and per-node dirty/validation state
 //! (PG-002). No widget, no backend method, and no editor rendering lives
-//! here — the future `property-grid` facade (ADV-002 RFC, B-069) wraps this
+//! here — the future `property-grid` facade (ADV-002 RFC) wraps this
 //! model. See `docs/widget-expansion-roadmap.md` ("PropertyGrid typed
-//! property model (PG-001, B-072)" and its PG-002 paragraphs) for the design
+//! property model (PG-001)" and its PG-002 paragraphs) for the design
 //! and evidence rules.
 //!
 //! # Edit paths
@@ -1944,7 +1944,7 @@ mod tests {
         );
     }
 
-    // --- PG-002 (B-073): P4 mutation/lookup and P5 validation/events ---
+    // --- PG-002: P4 mutation/lookup and P5 validation/events ---
 
     fn text_property(model: &mut PropertyModel, label: &str, text: &str) -> PropertyId {
         model

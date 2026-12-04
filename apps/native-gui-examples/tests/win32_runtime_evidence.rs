@@ -1,4 +1,4 @@
-//! Win32 runtime evidence tests (B-807, B-821, B-741, B-897, B-899).
+//! Win32 runtime evidence tests.
 //!
 //! Requires Windows host and `--features windows-backend`. When run without
 //! these prerequisites, emits an explicit fallback verification notice instead
@@ -36,7 +36,7 @@ mod win32_evidence {
     use std::path::PathBuf;
     use std::time::{Duration, Instant};
 
-    /// B-807 (P3): Runtime-verify `gui_example_browser` on Win32
+    /// Runtime-verify `gui_example_browser` on Win32
     /// Verifies window creation, launch, single activation, child task events, and clean shutdown.
     #[test]
     fn test_b807_runtime_verify_gui_example_browser_win32() {
@@ -167,7 +167,7 @@ mod win32_evidence {
         );
     }
 
-    /// B-821 (P2): Runtime check of B-819 resize behavior on Win32
+    /// Runtime check of resize behavior on Win32
     /// Verifies flex-grow containers expand, min-size constraints hold, and run_event_loop closes cleanly.
     #[test]
     fn test_b821_runtime_resize_win32_layout_and_event_loop() {
@@ -275,7 +275,7 @@ mod win32_evidence {
         );
     }
 
-    /// B-741 (P2): B-712 native-host acceptance on Win32
+    /// Native-host acceptance on Win32
     /// Real log-viewer input latency and responsiveness under 10,000-entry burst load on Win32Backend.
     #[test]
     fn test_b741_log_viewer_latency_and_burst_win32() {
@@ -589,7 +589,7 @@ mod win32_evidence {
         );
     }
 
-    /// B-1743: `ShowcaseControlsLabApp` on Win32 must lay out `categories` and
+    /// `ShowcaseControlsLabApp` on Win32 must lay out `categories` and
     /// `entries` without horizontal overlap, render `preview_container` as a
     /// titled `GroupBox`, keep both `Enabled` and `Hidden` checkboxes visible
     /// and non-overlapping, keep `Reset` on the inspector/action row without
@@ -686,7 +686,7 @@ mod win32_evidence {
         ui.remove(window).ok();
     }
 
-    /// B-1786 regression: narrowing and clearing a 256-row burst filter on Win32
+    /// Regression: narrowing and clearing a 256-row burst filter on Win32
     /// must keep both hide-tail (`TextChanged "ERROR"`) and restore-rows (`TextChanged ""`)
     /// responsive under `FEEDBACK_BUDGET`, including after repeating the cycle.
     #[test]

@@ -26,7 +26,7 @@ native-only binary opens a real window and must not be launched unattended.
 unit, abort, strip). The bare consumer has no backend and does not exercise a
 UI; its binary size is not a GUI size claim.
 
-On 2026-10-07, B-1022's isolated stripped Mock probe measured:
+On 2026-10-07, the isolated stripped Mock probe measured:
 
 | Dependency step | Bytes |
 | --- | ---: |

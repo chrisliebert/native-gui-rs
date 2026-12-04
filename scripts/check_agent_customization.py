@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Custom-agent and instruction lint (B-852).
+"""Custom-agent and instruction lint.
 
 VS Code loads three customization surfaces that no checker watched: custom
 agents (`.github/agents/*.agent.md`), the always-on workspace instructions

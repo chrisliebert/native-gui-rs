@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic live log workload fixture (BENCH-004 / B-773).
+"""Synthetic live log workload fixture (BENCH-004).
 
 Exercises the frozen BENCH-001/1.0.0 W3 contract without native controls.
 """

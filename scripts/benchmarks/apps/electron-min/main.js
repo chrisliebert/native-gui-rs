@@ -1,4 +1,4 @@
-// Minimal Electron comparator app (backlog B-357): one bare window and no
+// Minimal Electron comparator app: one bare window and no
 // application work, kept in lockstep with apps/tauri-min (same window title,
 // same "no content beyond the bare window" scope) so the BIZ-003 protocol
 // measures framework + runtime cost only.

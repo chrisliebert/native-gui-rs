@@ -1,6 +1,6 @@
-# Native GUI Independent Layout Geometry Corpus (B-1087 / B-1080)
+# Native GUI Independent Layout Geometry Corpus
 
-This directory contains the frozen, independent geometry test corpus and oracle validation contract for the Native GUI original layout engine migration (Epic `B-1080`, Item `B-1087`).
+This directory contains the frozen, independent geometry test corpus and oracle validation contract for the Native GUI original layout engine migration.
 
 ## Purpose
 
@@ -25,13 +25,9 @@ The layout corpus defines hand-derived, independent geometric ground truth acros
 
 ## Independent Oracle Ground Truth
 
-During the migration phases (B-1087 through B-1100), differential validation was performed against frozen oracle baseline outputs. Hand-derived independent expectations in `fixtures.json` remain authoritative for all solver assertions.
+During the migration phases, differential validation was performed against frozen oracle baseline outputs. Hand-derived independent expectations in `fixtures.json` remain authoritative for all solver assertions.
 
-## Baseline Benchmarks
+## Benchmarks
 
-Recorded same-host release-mode timings for the pre-cutover external layout engine on 100, 1,000, and 10,000-node trees (5 warmups, 30 measured samples):
-- **100 Nodes**: Cold `median = 0.99 ms` (`p95 = 1.08 ms`); Resize `median = 0.46 ms` (`p95 = 0.50 ms`); Leaf `median = 0.50 ms` (`p95 = 0.60 ms`).
-- **1,000 Nodes**: Cold `median = 23.61 ms` (`p95 = 25.09 ms`); Resize `median = 10.77 ms` (`p95 = 11.72 ms`); Leaf `median = 12.47 ms` (`p95 = 13.31 ms`).
-- **10,000 Nodes**: Cold `median = 584.84 ms` (`p95 = 613.72 ms`); Resize `median = 270.87 ms` (`p95 = 281.19 ms`); Leaf `median = 334.80 ms` (`p95 = 357.54 ms`).
-
+Before the cutover, same-host release-mode timings were taken for the external layout engine on 100, 1,000 and 10,000-node trees (cold solve, window resize and leaf style update). That raw data is not committed, so the numbers are not reproduced here. `crates/native-gui-core/tests/layout_robustness.rs` runs the same three operations on the owned engine at each size and checks that a clean incremental pass does no recalculation and is faster than a cold solve.
 Per Acceptance Criterion AC-7, the owned layout engine solver times and memory allocations must not exceed **1.20x** of these baseline numbers.

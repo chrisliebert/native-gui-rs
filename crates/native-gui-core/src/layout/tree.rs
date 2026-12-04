@@ -1,4 +1,4 @@
-//! Native GUI owned layout tree, mutation invariants, and cache lifecycle (B-1089 / B-1080).
+//! Native GUI owned layout tree, mutation invariants, and cache lifecycle.
 //!
 //! Provides an original arena-based layout tree with generational node IDs,
 //! validated structural mutations (failure atomicity), multiple root isolation,
@@ -267,7 +267,7 @@ impl LayoutTree {
             self.propagate_dirty(old_p_id);
         } else {
             self.roots.retain(|&r| r != child);
-            // B-1251: Child is no longer a root, prune any cache entry it held
+            // Child is no longer a root, prune any cache entry it held
             self.cache.retain(|k, _| k.node_id != child);
         }
 
@@ -355,7 +355,7 @@ impl LayoutTree {
             if let Some(pos) = self.roots.iter().position(|&r| r == node) {
                 self.roots.swap_remove(pos);
             }
-            // B-1251 / B-1276: Root-bounded cache: only root nodes are cached, so removing a root
+            // Root-bounded cache: only root nodes are cached, so removing a root
             // only prunes that specific root from the cache, while removing non-root nodes incurs
             // zero cache lookup or retain overhead.
             self.cache.retain(|k, _| k.node_id != node);
@@ -546,7 +546,7 @@ impl LayoutTree {
 
         let rect = self.solve_node(root, Point::ZERO, available_space, &mut measure_fn)?;
         if is_root {
-            // B-1251 / B-1276: Root-bounded cache invariant: retain at most one entry
+            // Root-bounded cache invariant: retain at most one entry
             // per root so self.cache.len() <= self.roots.len() holds at all times.
             self.cache.retain(|k, _| k.node_id != root);
             self.cache.insert(
@@ -639,7 +639,7 @@ impl LayoutTree {
     /// When wrapping is enabled on a flex container (`FlexWrap::Wrap` or
     /// `FlexWrap::WrapReverse`), cross-axis queries simulate line wrapping
     /// across available main space (from style or parent context), summing
-    /// line cross heights and cross gaps (B-1572).
+    /// line cross heights and cross gaps.
     /// Grid containers and percentages contribute zero (unchanged behaviour).
     fn intrinsic_extent<F>(
         &self,

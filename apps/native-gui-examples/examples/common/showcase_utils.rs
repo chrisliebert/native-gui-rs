@@ -1,4 +1,4 @@
-//! Action showcase tours and sandboxed fixture trees for file and media utilities (B-1041).
+//! Action showcase tours and sandboxed fixture trees for file and media utilities.
 //!
 //! Provides declarative tours and deterministic fixtures for:
 //! 1. File Manager (`gui_file_manager` / `ShowcaseFileManagerApp`)
@@ -138,7 +138,7 @@ impl ShowcaseFileManagerApp {
 
     /// Deterministic display string for `self.model.current_dir()` relative to
     /// `self.root_dir`, hiding per-process temp paths and Windows `\\?\` UNC
-    /// prefixes in showcase captures while preserving real filesystem navigation (B-1746).
+    /// prefixes in showcase captures while preserving real filesystem navigation.
     pub fn display_path(&self) -> String {
         format_file_manager_display_path(&self.root_dir, self.model.current_dir())
     }
@@ -1004,7 +1004,7 @@ pub struct FolderWatcherIds {
 }
 
 /// Deterministic display path for showcase fixture folders so captures do not
-/// embed per-process temporary IDs or local user profile directories (B-1712).
+/// embed per-process temporary IDs or local user profile directories.
 pub fn showcase_fixture_display_path(subfolder: &str) -> String {
     format!("utility_fixtures/{subfolder}")
 }
@@ -1012,7 +1012,7 @@ pub fn showcase_fixture_display_path(subfolder: &str) -> String {
 /// Formats `current_dir` relative to `root_dir` under
 /// `showcase_fixture_display_path("file_manager")` so `gui_file_manager`
 /// showcase captures never leak temp folders, usernames, or Windows `\\?\`
-/// verbatim UNC prefixes (B-1746).
+/// verbatim UNC prefixes.
 pub fn format_file_manager_display_path(root_dir: &Path, current_dir: &Path) -> String {
     let base = showcase_fixture_display_path("file_manager");
     let Some(parts) = strip_file_manager_root_segments(current_dir, root_dir) else {

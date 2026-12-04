@@ -62,7 +62,7 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// Sets the split ratio percentage (0..=100) for `SplitPane` widgets (B-1145).
+    /// Sets the split ratio percentage (0..=100) for `SplitPane` widgets.
     pub fn split_ratio(mut self, ratio: u8) -> Self {
         self.split_ratio = Some(ratio.min(100));
         self
@@ -73,13 +73,13 @@ impl<'a> Node<'a> {
         self
     }
 
-    /// Sets an optional stock-art icon (B-1149).
+    /// Sets an optional stock-art icon.
     pub fn icon(mut self, icon: IconRole) -> Self {
         self.icon = Some(icon);
         self
     }
 
-    /// Sets or clears the stock-art icon with an optional value (B-1149).
+    /// Sets or clears the stock-art icon with an optional value.
     pub fn optional_icon(mut self, icon: Option<IconRole>) -> Self {
         self.icon = icon;
         self
@@ -151,7 +151,7 @@ impl<'a> Node<'a> {
         self
     }
 
-    /// Sets container wrapping mode (B-1481).
+    /// Sets container wrapping mode.
     pub fn wrap(mut self, wrap: ContainerWrap) -> Self {
         self.wrap = Some(wrap);
         self.style.flex_wrap = match wrap {
@@ -162,7 +162,7 @@ impl<'a> Node<'a> {
         self
     }
 
-    /// Sets uniform flow gap in logical pixels (B-1481).
+    /// Sets uniform flow gap in logical pixels.
     pub fn flow_gap(self, gap: i32) -> Self {
         let g = gap as f32;
         self.gap(g, g)
@@ -366,7 +366,7 @@ impl Container {
     pub fn horizontal<'a>() -> Node<'a> {
         Node::new(WidgetKind::Container).flex_direction(FlexDirection::Row)
     }
-    /// Creates a flow container with horizontal direction and wrapping enabled (B-1481).
+    /// Creates a flow container with horizontal direction and wrapping enabled.
     pub fn flow<'a>() -> Node<'a> {
         flow_container()
     }
@@ -377,7 +377,7 @@ impl Container {
     }
 }
 
-/// Convenience builder for an auto-wrapping flow layout container (`ContainerWrap::Wrap`, B-1481).
+/// Convenience builder for an auto-wrapping flow layout container (`ContainerWrap::Wrap`).
 pub fn flow_container<'a>() -> Node<'a> {
     Node::new(WidgetKind::Container)
         .flex_direction(FlexDirection::Row)
@@ -510,7 +510,7 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             let _ = self.set_container_wrap(id, wrap);
         }
 
-        // B-808: forward declarative spacing to backend container properties.
+        // Forward declarative spacing to backend container properties.
         // GTK flow containers lay children out natively in a GtkBox ignoring
         // computed layout coordinates for flow children; Win32 and Mock also track
         // container_gap and container_padding on their specs. Forwarding ensures
@@ -580,7 +580,7 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             }
         }
 
-        // B-790: Synchronize explicit Node layout fields into node.style
+        // Synchronize explicit Node layout fields into node.style
         if let Some(align) = node.align_self {
             node.style.align_self = Some(align);
         }
@@ -603,7 +603,7 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
             node.style.flex_basis = basis;
         }
 
-        // B-790: Forward minimum sizes to backend/Ui layout engine (B-819)
+        // Forward minimum sizes to backend/Ui layout engine
         if node.min_width.is_some() || node.min_height.is_some() {
             let min_w = node
                 .min_width
@@ -1862,7 +1862,7 @@ mod tests {
         assert_eq!(left_pos.1, right_pos.1, "both chips share the center line");
     }
 
-    /// B-808: Declarative Node `.padding()` and `.gap()` must be forwarded to
+    /// Declarative Node `.padding()` and `.gap()` must be forwarded to
     /// backend container properties (`Ui::set_container_padding` / `Ui::set_container_gap`),
     /// aligning with the GTK flow container layout contract and Mock/Win32 specs.
     #[test]
@@ -1963,7 +1963,7 @@ mod tests {
         );
     }
 
-    /// B-808: Changing `flex_direction` after `.gap(w, h)` updates the main-axis
+    /// Changing `flex_direction` after `.gap(w, h)` updates the main-axis
     /// flow gap forwarded to backend container properties.
     #[test]
     fn declarative_node_flex_direction_updates_flow_gap() {
@@ -2002,7 +2002,7 @@ mod tests {
         );
     }
 
-    /// B-790: `align_self`, `flex_shrink`, and `flex_basis` roundtrip into layout style.
+    /// `align_self`, `flex_shrink`, and `flex_basis` roundtrip into layout style.
     #[test]
     fn declarative_node_align_self_and_flex_properties_roundtrip() {
         use crate::layout::{AlignSelf, Dimension};
@@ -2042,7 +2042,7 @@ mod tests {
         );
     }
 
-    /// B-790: `min_width`, `max_width`, `min_height`, and `max_height` configure layout
+    /// `min_width`, `max_width`, `min_height`, and `max_height` configure layout
     /// styles and forward minimums to `Ui::set_min_size`.
     #[test]
     fn declarative_node_min_max_size_and_set_min_size_forwarding() {
@@ -2101,7 +2101,7 @@ mod tests {
         assert_eq!(s2.max_size.height, Dimension::length(150.0));
     }
 
-    /// B-790: `Spacer` and `Grid` helpers construct valid layout nodes, and expanding spacers
+    /// `Spacer` and `Grid` helpers construct valid layout nodes, and expanding spacers
     /// distribute free space like `wxSizer::AddStretchSpacer`.
     #[test]
     fn declarative_spacer_and_grid_helpers() {
@@ -2175,7 +2175,7 @@ mod tests {
         );
     }
 
-    /// B-790: `align_self` overrides container alignment on the cross axis.
+    /// `align_self` overrides container alignment on the cross axis.
     #[test]
     fn declarative_align_self_positions_child_on_cross_axis() {
         use crate::layout::AlignSelf;

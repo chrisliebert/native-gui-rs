@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [1.0.0] - TBD
+These changes are for the 1.0.0 release, which has not been published yet. It will get a version heading and date when it ships.
 
 First stable release. The 1.0 API is the shared widget model in `native-gui-core`, re-exported by the `native-gui` facade crate.
 

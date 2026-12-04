@@ -4,7 +4,7 @@
 //! - ANSI 24-bit truecolor grid rendering with differential styling
 //! - Alternate screen buffer enter/exit and cursor visibility control
 //! - ANSI input escape sequence parser (arrows, function keys, Tab, Shift-Tab, Enter, text)
-//! - Focus cycling and input routing for interactive terminal apps (B-1449)
+//! - Focus cycling and input routing for interactive terminal apps
 
 use std::io::Write;
 #[cfg(windows)]
@@ -258,18 +258,18 @@ pub fn render_grid_ansi(grid: &CellGrid, w: &mut dyn Write) -> std::io::Result<(
 }
 
 /// Tracks whether the terminal is currently configured in raw non-canonical mode
-/// with the alternate screen buffer active (B-1480).
+/// with the alternate screen buffer active.
 static TERMINAL_RAW_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// One-time guard ensuring the custom panic hook is installed at most once (B-1480).
+/// One-time guard ensuring the custom panic hook is installed at most once.
 static PANIC_HOOK_INSTALLED: Once = Once::new();
 
 #[cfg(unix)]
-/// One-time guard ensuring termination signal handlers are installed at most once (B-1480).
+/// One-time guard ensuring termination signal handlers are installed at most once.
 static SIGNAL_HANDLERS_INSTALLED: Once = Once::new();
 
 #[cfg(unix)]
-/// Tracks whether the initial POSIX termios configuration was captured (B-1484).
+/// Tracks whether the initial POSIX termios configuration was captured.
 static HAS_ORIG_TERMIOS: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
@@ -279,7 +279,7 @@ struct TermiosStorage(std::cell::UnsafeCell<[u8; 128]>);
 unsafe impl Sync for TermiosStorage {}
 
 #[cfg(unix)]
-/// Fixed storage for the original POSIX termios structure (B-1484).
+/// Fixed storage for the original POSIX termios structure.
 /// 128 bytes accommodates all Unix targets (Darwin 68B, Linux 60B, BSD 44B).
 static ORIG_TERMIOS: TermiosStorage = TermiosStorage(std::cell::UnsafeCell::new([0; 128]));
 
@@ -287,7 +287,7 @@ static ORIG_TERMIOS: TermiosStorage = TermiosStorage(std::cell::UnsafeCell::new(
 const TCSANOW: i32 = 0;
 
 #[cfg(windows)]
-/// One-time guard ensuring Windows console control handler is registered at most once (B-1480).
+/// One-time guard ensuring Windows console control handler is registered at most once.
 static CTRL_HANDLER_INSTALLED: Once = Once::new();
 
 #[cfg(windows)]
@@ -295,12 +295,12 @@ static HAS_ORIG_CONSOLE_MODE: AtomicBool = AtomicBool::new(false);
 #[cfg(windows)]
 static ORIG_CONSOLE_MODE: AtomicU32 = AtomicU32::new(0);
 
-/// Returns `true` if raw terminal mode and the alternate screen buffer are currently active (B-1480).
+/// Returns `true` if raw terminal mode and the alternate screen buffer are currently active.
 pub fn is_raw_terminal_active() -> bool {
     TERMINAL_RAW_ACTIVE.load(Ordering::SeqCst)
 }
 
-/// Restores the terminal to canonical mode and exits the alternate screen buffer (B-1480).
+/// Restores the terminal to canonical mode and exits the alternate screen buffer.
 ///
 /// This function is idempotent and safe to call multiple times or from emergency hooks
 /// (such as panic hooks, signal handlers, or normal [`TerminalModeGuard`] drop).
@@ -326,7 +326,7 @@ pub fn restore_terminal() {
         #[cfg(unix)]
         {
             if HAS_ORIG_TERMIOS.swap(false, Ordering::SeqCst) {
-                // SAFETY: Restoring original termios on stdin via tcsetattr (B-1484).
+                // SAFETY: Restoring original termios on stdin via tcsetattr.
                 unsafe {
                     let _ = tcsetattr(0, TCSANOW, ORIG_TERMIOS.0.get() as *const u8);
                 }
@@ -337,7 +337,7 @@ pub fn restore_terminal() {
 }
 
 /// Installs a process-level panic hook that ensures the alternate screen buffer
-/// is dismissed and raw terminal mode restored before unwinding or aborting (B-1480).
+/// is dismissed and raw terminal mode restored before unwinding or aborting.
 pub fn install_panic_hook() {
     PANIC_HOOK_INSTALLED.call_once(|| {
         let prev_hook = std::panic::take_hook();
@@ -375,7 +375,7 @@ extern "C" fn emergency_signal_handler(sig: i32) {
             let _ = write(1, EMERGENCY_LEAVE.as_ptr().cast(), EMERGENCY_LEAVE.len());
         }
         // SAFETY: tcsetattr(3) on stdin (fd 0) is async-signal-safe under POSIX.1-2008 §2.4.3.
-        // We restore original terminal mode without spawning processes or allocating memory (B-1484).
+        // We restore original terminal mode without spawning processes or allocating memory.
         if HAS_ORIG_TERMIOS.swap(false, Ordering::SeqCst) {
             unsafe {
                 let _ = tcsetattr(0, TCSANOW, ORIG_TERMIOS.0.get() as *const u8);
@@ -391,7 +391,7 @@ extern "C" fn emergency_signal_handler(sig: i32) {
     }
 }
 
-/// Installs emergency signal handlers for process termination signals (B-1480).
+/// Installs emergency signal handlers for process termination signals.
 #[cfg(unix)]
 pub fn install_signal_handlers() {
     SIGNAL_HANDLERS_INSTALLED.call_once(|| {
@@ -421,7 +421,7 @@ unsafe extern "system" fn emergency_ctrl_handler(_ctrl_type: u32) -> i32 {
     0 // Return FALSE so the default handler terminates the process
 }
 
-/// Installs emergency console control handler for Windows (B-1480).
+/// Installs emergency console control handler for Windows.
 #[cfg(windows)]
 pub fn install_signal_handlers() {
     CTRL_HANDLER_INSTALLED.call_once(|| {
@@ -435,7 +435,7 @@ pub fn install_signal_handlers() {
 #[cfg(not(any(unix, windows)))]
 pub fn install_signal_handlers() {}
 
-/// RAII guard that leaves alternate screen and restores console mode on drop (B-1474).
+/// RAII guard that leaves alternate screen and restores console mode on drop.
 pub struct TerminalModeGuard {
     #[cfg(windows)]
     _orig_mode: Option<u32>,
@@ -451,10 +451,10 @@ fn set_raw_mode_unix(enable: bool) {
 }
 
 /// Enters raw mode and the alternate screen, returning a guard that restores
-/// the original state when dropped (B-1474).
+/// the original state when dropped.
 ///
 /// Also installs process-level emergency panic hooks and signal handlers to ensure
-/// the alternate screen buffer is dismissed and echo restored even on abnormal termination (B-1480).
+/// the alternate screen buffer is dismissed and echo restored even on abnormal termination.
 pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
     install_panic_hook();
     install_signal_handlers();
@@ -492,7 +492,7 @@ pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
 
     #[cfg(unix)]
     {
-        // SAFETY: Calling POSIX tcgetattr on stdin (fd 0) with a 128-byte aligned buffer (B-1484).
+        // SAFETY: Calling POSIX tcgetattr on stdin (fd 0) with a 128-byte aligned buffer.
         unsafe {
             if tcgetattr(0, ORIG_TERMIOS.0.get() as *mut u8) == 0 {
                 HAS_ORIG_TERMIOS.store(true, Ordering::SeqCst);

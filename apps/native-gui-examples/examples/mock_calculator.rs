@@ -1,10 +1,10 @@
 //! Headless walkthrough of the calculator engine (default features, no display).
 //!
-//! Exercises `examples/common/calculator_core.rs` (backlog B-033) through the
+//! Exercises `examples/common/calculator_core.rs` through the
 //! keypad token stream the GUI sends, and proves the N-01 fix: control tokens
 //! (`UNDO`/`SQR`/`SQRT`/`=`) never leak into the display. Also satisfies the
-//! headless half of B-032 for the calculator (the notepad walkthrough remains
-//! with B-032 once the notepad core lands).
+//! headless half of the calculator and notepad walkthroughs (the notepad
+//! walkthrough follows once the notepad core lands).
 
 #[path = "common/calculator_core.rs"]
 mod calculator_core;
@@ -102,7 +102,7 @@ fn main() {
         &mut failed,
     );
 
-    // 4a. B-1463: Undo after error restores expression without editing "Error".
+    // 4a. Undo after error restores expression without editing "Error".
     calc.press("UNDO");
     check(
         "undo after error restores expression (never Erro)",
@@ -120,7 +120,7 @@ fn main() {
         &mut failed,
     );
 
-    // 4b. B-1463: Typing a digit after error starts fresh input (never "Erro8").
+    // 4b. Typing a digit after error starts fresh input (never "Erro8").
     calc.clear();
     for token in ["5", "÷", "0", "="] {
         calc.press(token);
@@ -141,7 +141,7 @@ fn main() {
         &mut failed,
     );
 
-    // 4c. B-1463: Operator during error is ignored.
+    // 4c. Operator during error is ignored.
     calc.clear();
     for token in ["5", "÷", "0", "="] {
         calc.press(token);

@@ -41,7 +41,7 @@ To add a widget kind or an accessor, start by updating the API/design documentat
 
 `crates/native-gui-mock/src/lib.rs` stores created `WidgetSpec`s, the `shown` list, and an
 event queue. Tests push synthetic events with `push_event` and assert against
-`backend().shown` / `widget(id)`. Since B-149 it also implements the `UiProxy`
+`backend().shown` / `widget(id)`. It also implements the `UiProxy`
 wake hook with a condvar so `wait_event` returns promptly. Treat Mock as the
 semantic oracle: when backends disagree, the Mock test is the contract.
 
@@ -65,7 +65,7 @@ then translates them uniformly — this is where pointer, keyboard, grid, drop,
 and dialog events become `UiEvent`s. `WM_TASK_WAKE` (`0x800D`) is the
 `UiProxy` wake hook (`PostThreadMessageW`, with a forced message queue).
 
-**Focus (B-224).** `set_focusable` toggles `WS_TABSTOP`; `set_focus` calls
+**Focus.** `set_focusable` toggles `WS_TABSTOP`; `set_focus` calls
 `SetFocus` (hidden or disabled widgets return a typed error) and the
 `WM_SETFOCUS`/`WM_KILLFOCUS` transitions from both `window_proc` and the
 standard-control subclass are bridged into `UiEvent::FocusChanged`. GTK
@@ -87,16 +87,16 @@ served by `WM_GETOBJECT`).
 
 **Subclassing.** `SetWindowLongPtrW(GWLP_WNDPROC)` wraps the DataGrid, its
 in-place editor, Enter-to-submit TextInputs, and every standard control for
-`WM_GETOBJECT` and focus bridging (B-221/B-224). Always chain to the original
+`WM_GETOBJECT` and focus bridging. Always chain to the original
 procedure via `CallWindowProcW`.
 
 **Painting.** Canvas replays its scene with GDI in `paint_canvas_scene` from
-`WM_PAINT` (B-201); the DataGrid custom-paints in `data_grid_window_proc`;
+`WM_PAINT`; the DataGrid custom-paints in `data_grid_window_proc`;
 `draw_demo_cube` draws on demand. GDI limitations are declared, not hidden —
 scenes containing images are rejected with
 `UnsupportedWidget("canvas_image")`.
 
-**Accessibility (B-206/B-221).** Every widget stores an `A11ySnapshot` in the
+**Accessibility.** Every widget stores an `A11ySnapshot` in the
 `NATIVE_GUI_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
 (`#[windows::core::implement]`, implemented for the macro-generated
 `NativeGuiAccessible_Impl` wrapper) built from it; the `set_enabled` and
@@ -136,7 +136,7 @@ ListView/TreeView/DataList; `NativeDataGrid`; `DrawingArea` for Canvas; and
 **Window children.** A GTK window accepts one direct child. The backend installs
 a vertical host box containing an expanding `gtk::Fixed` content layer; menu bars
 are siblings of that layer. Positioned controls belong in the fixed layer rather
-than accumulating box margins (B-449/B-574/B-584).
+than accumulating box margins.
 
 **Events.** Signal callbacks push into an
 `Rc<RefCell<VecDeque<UiEvent>>>`; `wait_event` iterates the default
@@ -152,7 +152,7 @@ is separate from a Mock assertion that a scene was stored.
 
 ## 5. Cocoa (`crates/native-gui-cocoa/src/lib.rs`)
 
-**Structure.** The B-632 migration replaced `cocoa`/`objc` with `objc2`,
+**Structure.** The migration replaced `cocoa`/`objc` with `objc2`,
 `objc2-foundation`, and `objc2-app-kit`, behind the target-specific
 `cocoa-backend` feature. `MacosBackend` stores native views, parent/frame
 metadata, retained callback targets, menus, and menu items. Composite controls
@@ -190,7 +190,7 @@ or right-click event parity from a visible native toolbar.
 (`cargo check --target aarch64-apple-darwin --all-targets --features cocoa-backend`)
 and run the cross clippy lane, but runtime behavior is only
 provable on a macOS host or CI. Selector-sensitive work — the Cocoa
-`NSTableView`/`NSOutlineView` data-source bridge landed in B-200 is the
+`NSTableView`/`NSOutlineView` data-source bridge is the
 current example — must be paired with a live macOS smoke rather than trusted
 from a compile-only pass.
 
@@ -203,7 +203,7 @@ from a compile-only pass.
    (release objects you create, retain what AppKit stores weakly); Win32 owns
    `HWND`s and releases properties before `DestroyWindow`; GTK is refcounted.
 3. **All UI work on the UI thread.** Background threads may only post
-   `TaskCommand`s through `UiProxy` (B-149); the drain happens on the UI
+   `TaskCommand`s through `UiProxy`; the drain happens on the UI
    thread.
 4. **Convert strings at the edge and keep them alive.** `to_wide` buffers,
    `NSString`s, and `CString`s must outlive the FFI call.
@@ -212,8 +212,8 @@ from a compile-only pass.
    (class registration, class-name w!).
 6. **Errors are structured.** If a backend cannot honor an operation, return
    `UnsupportedWidget`/`UnsupportedCapability`/`Backend` errors as defined by
-   the operation. Silent skips are defects — B-119
-   shipped precisely because stored scenes without paint paths lied.
+   the operation. Silent skips are defects: stored scenes without paint paths
+   once lied about what was drawn.
 
 ## 7. Platform quirks checklist
 
@@ -261,13 +261,13 @@ lint workaround is no longer part of the current dependency setup.
 - **Doc-first for new surface.** Update `docs/reference/widget-reference.md` /
   the relevant design doc before code, and keep the README matrix accurate about
   support levels.
-- **Tracked coordination.** Claim one issue (or internal backlog item) at a time,
-  plan it, verify, and record evidence before claiming the next.
+- **Tracked coordination.** Work on one issue or pull request at a time:
+  plan it, verify it, and record evidence before starting the next.
 
 ## 10. Backend trait expansion governance
 
 The trait has passed one hundred methods and keeps growing with every
-capability wave. Prompted by the review board's IND-005 (backlog `B-431`):
+capability wave. Prompted by the review board's IND-005:
 **every new `Backend` method arrives with five declarations**, recorded in the
 method's doc comment and in the introducing backlog row or PR:
 
@@ -307,8 +307,8 @@ declarations:
   the shared `toolbar::click_tool` rules to emit
   `ToolActivated`/`ToolToggled`/`ToolDropdown` — pinned by the Mock toolbar
   tests and the functional canary.
-- **Parity owner:** Win32 composed (`B-390`), GTK composed (`B-435`), Cocoa
-  composed through `NSToolbar` (NPC-008c, `B-392`), with vertical orientation
+- **Parity owner:** Win32 composed, GTK composed, Cocoa
+  composed through `NSToolbar`, with vertical orientation
   and some event capabilities still explicitly unavailable.
 - **Docs:** `docs/reference/widget-reference.md` and `docs/reference/architecture.md`.
 

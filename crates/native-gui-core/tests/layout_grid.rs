@@ -1,4 +1,4 @@
-//! Owned native-GUI grid runtime geometry suite (B-1094 / LAYOUT-OWN-008 / B-1080).
+//! Owned native-GUI grid runtime geometry suite (LAYOUT-OWN-008).
 //!
 //! Exercises the *owned* `LayoutTree` solver end to end (`create_node` ->
 //! `attach_child` -> `compute_layout` -> `layout`) with `Display::Grid`,

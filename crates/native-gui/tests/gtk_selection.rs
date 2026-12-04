@@ -1,10 +1,10 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
-//! B-545 GTK evidence: gaining keyboard focus must not report a selection.
+//! GTK evidence: gaining keyboard focus must not report a selection.
 //!
 //! `GtkListBox` selects the first focusable row when it gains keyboard focus
 //! and the lane reports it as a normal `SelectionChanged`; apps that navigate
-//! on selection then act on a row the user never chose (B-473's gallery
+//! on selection then act on a row the user never chose (the gallery
 //! nondeterminism). The shared wiring gates selection reporting on a
 //! preceding pointer/key press, so focus alone stays silent while click and
 //! arrow-key selections keep reporting.
@@ -55,7 +55,7 @@ fn list_focus_does_not_report_a_selection() {
 
     // The window must map before GTK can move focus into it; presenting is
     // asynchronous under Xvfb, and mapping may already focus the list on its
-    // own (the auto-selection B-473 observed), so accumulate everything the
+    // own (an auto-selection seen before), so accumulate everything the
     // whole exercise produces.
     let mut seen = Vec::new();
     let mut focused = false;
@@ -81,7 +81,7 @@ fn list_focus_does_not_report_a_selection() {
         "the list never took GTK focus; the window may not have mapped"
     );
 
-    // B-545: the row GTK selects as focus lands is not a user choice; a
+    // The row GTK selects as focus lands is not a user choice; a
     // `SelectionChanged` here would make navigating apps act twice.
     seen.extend(pump_for(&mut ui, 1_000));
     let focus_driven = seen.iter().find(|event| {

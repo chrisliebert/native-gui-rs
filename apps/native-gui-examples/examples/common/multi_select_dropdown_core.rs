@@ -75,7 +75,7 @@ impl MultiSelectDropdown {
     ///
     /// `NATIVE_GUI_DROPDOWN_OPEN=1` forces it open (used by desktop/Web
     /// screenshot captures); any other set value forces it closed. When unset,
-    /// only the 80x24 `"tui"` backend starts expanded (B-1414).
+    /// only the 80x24 `"tui"` backend starts expanded.
     pub fn default_open_state(backend_name: &str, open_override: Option<&str>) -> bool {
         open_override
             .map(|v| v == "1")

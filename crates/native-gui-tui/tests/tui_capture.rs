@@ -1,4 +1,4 @@
-//! End-to-end contract test for the B-1188 headless capture runner.
+//! End-to-end contract test for the headless capture runner.
 //!
 //! Cargo builds both binaries for an integration test, so `CARGO_BIN_EXE_*`
 //! points at the real runner and a real example-shaped fixture. The test

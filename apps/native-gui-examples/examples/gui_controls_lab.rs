@@ -2,7 +2,7 @@
 //! widget set with a live preview, inspector controls, and an event log.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 //!
 //! The shared model lives in `examples/common/controls_lab.rs`; the headless
 //! counterpart is `examples/mock_controls_lab.rs`.
@@ -600,7 +600,7 @@ fn rebuild_preview<B: Backend>(
         return;
     };
 
-    // B-1489: Radio buttons require multiple options in a group to demonstrate
+    // Radio buttons require multiple options in a group to demonstrate
     // mutual exclusion and group selection semantics.
     let (widget, w, h) = if entry.kind == WidgetKind::RadioButton {
         let group = match ui.create(WidgetKind::Container, None) {

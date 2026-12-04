@@ -3,8 +3,8 @@
 > **Spec type:** Architecture & Platform Extension Contract  
 > **Date:** 2026-10-16 UTC. **Author:** Antigravity.  
 > **Decision owner:** Native GUI maintainer.  
-> **Status:** Design baseline established for Epic B-1166 (`WASM-001`–`WASM-005`); `crates/native-gui-web` has since shipped across all 34 `WidgetKind` variants with host DOM contract tests, `wasm32` compile verification, and Web gallery captures (with `crates/native-gui-tui` also shipped in the workspace).
-> **Companions:** Active Backlog, [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).
+> **Status:** Design baseline established (`WASM-001`–`WASM-005`); `crates/native-gui-web` has since shipped across all 34 `WidgetKind` variants with host DOM contract tests, `wasm32` compile verification, and Web gallery captures (with `crates/native-gui-tui` also shipped in the workspace).
+> **Companions:** [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).
 
 ---
 
@@ -312,15 +312,15 @@ UI-automation MCP/e2e surface.
 
 ---
 
-## 10. Implementation Roadmap & Backlog Breakdown
+## 10. Implementation Milestones
 
-The implementation of `native-gui-web` is structured into 5 sequential, reviewable milestones tracked under Epic **B-1166**:
+The implementation of `native-gui-web` was structured into 5 sequential, reviewable milestones:
 
-| Milestone | ID | Focus | Deliverables |
-|---|---|---|---|
-| **M1: Substrate & Mounting** | **B-1167** | Scaffold & Window | `crates/native-gui-web`, `wasm-bindgen`/`web-sys` wiring, root DOM mounting, `Window` and `Container` hierarchy. |
-| **M2: Form Controls & Pump** | **B-1168** | Basic Widgets & Events | `Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `Slider`, `ProgressBar`; DOM listener event queue, non-blocking rAF pump. |
-| **M3: Layout & Text Measurement** | **B-1169** | Owned Layout Integration | `TextMeasure` DOM/Canvas measurement implementation, flex/absolute geometry synchronization, window resize listener. |
-| **M4: Collections, Dialogs & Canvas** | **B-1170** | Advanced Controls | `Tabs`, `SplitPane`, `ListView`, `DataGrid`, `<dialog>` modal alerts, `<input type="file">`, and HTML5 2D `Canvas` renderer. |
-| **M5: Web Harness & Live Showcase** | **B-1171** | CI & Showcase Delivery | `wasm-pack test --headless` CI test lane, web example browser bundle, GitHub Pages live documentation deployment. |
+| Milestone | Focus | Deliverables |
+|---|---|---|
+| **M1: Substrate & Mounting** | Scaffold & Window | `crates/native-gui-web`, `wasm-bindgen`/`web-sys` wiring, root DOM mounting, `Window` and `Container` hierarchy. |
+| **M2: Form Controls & Pump** | Basic Widgets & Events | `Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `Slider`, `ProgressBar`; DOM listener event queue, non-blocking rAF pump. |
+| **M3: Layout & Text Measurement** | Owned Layout Integration | `TextMeasure` DOM/Canvas measurement implementation, flex/absolute geometry synchronization, window resize listener. |
+| **M4: Collections, Dialogs & Canvas** | Advanced Controls | `Tabs`, `SplitPane`, `ListView`, `DataGrid`, `<dialog>` modal alerts, `<input type="file">`, and HTML5 2D `Canvas` renderer. |
+| **M5: Web Harness & Live Showcase** | CI & Showcase Delivery | `wasm-pack test --headless` CI test lane, web example browser bundle, GitHub Pages live documentation deployment. |
 

@@ -1,4 +1,4 @@
-//! Backend-agnostic wizard workflow core (WXEX-003, B-147).
+//! Backend-agnostic wizard workflow core (WXEX-003).
 //!
 //! The whole wizard is a pure-Rust state machine: pages, per-page validation,
 //! conditional routing (a free plan skips billing), Back/Next/Cancel with

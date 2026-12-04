@@ -66,7 +66,7 @@ fn main() {
     demo.render(&mut ui).expect("initial render");
     ui.show(demo.widgets.window).expect("show window");
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_ACCESS_AUTOCLOSE_MS (or the shared NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     loop {

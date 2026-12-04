@@ -1,4 +1,4 @@
-//! Headless walkthrough for `WidgetKind::Toolbar` (NPC-008d, backlog B-393).
+//! Headless walkthrough for `WidgetKind::Toolbar` (NPC-008d).
 //!
 //! Exercises the shared model and the deterministic Mock reference behaviour
 //! end to end: stable ids across rebuilds, separators/display/tooltip rows,
@@ -218,7 +218,7 @@ fn main() {
     );
 
     // Patching one tool leaves its neighbours alone; the patch path also
-    // carries the art-provider icon and the display mode (B-483).
+    // carries the art-provider icon and the display mode.
     ui.update_tool(
         toolbar,
         ToolId(1),

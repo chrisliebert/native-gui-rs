@@ -147,7 +147,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
             match ui.set_data_grid_col_width(grid, col, width) {
                 Ok(()) => {}
                 // Uniform metrics are an honest degrade, not a failure: keep
-                // the grid usable and say so in the status line (B-437).
+                // the grid usable and say so in the status line.
                 Err(GuiError::UnsupportedCapability(_)) => {
                     self.metrics_note =
                         Some("column widths not applied (uniform metrics on this backend)".into());
@@ -191,7 +191,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         let help = ui.add_submenu(menu_bar, "Help")?;
         let mi_about = ui.add_menu_item(help, "About Spreadsheet")?;
         ui.attach_menu_to_window(window, menu_bar)?;
-        // B-878 / B-1303: re-apply size after attaching menu so the client area
+        // Re-apply size after attaching menu so the client area
         // is not reduced by the menu bar height on Win32.
         ui.set_size(window, 720, 420)?;
 
@@ -827,7 +827,7 @@ mod polish_tests {
         assert_eq!(app.sheet.items()[0].price, 449.00);
         assert_eq!(app.sheet.items()[1].price, 89.50);
 
-        // 5. Assert native grid selection is cleared (B-1467)
+        // 5. Assert native grid selection is cleared
         assert_eq!(
             ui.backend().data_grid_selection(ids.grid),
             Some(&[][..]),

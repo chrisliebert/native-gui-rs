@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn example_cjk_text_has_generated_glyphs() {
         // SQLite Explorer's sample customer and the Markdown/WYSIWYG samples
-        // used to render as hollow boxes (B-1557).
+        // used to render as hollow boxes.
         for ch in "田中太郎日本語こんにちは世界测试"
             .chars()
             .filter(|ch| *ch != '語')

@@ -2,7 +2,6 @@
 
 > Document Version: 1.0.0
 > Evaluation Target: `Native GUI` (`native-gui`) v1.0.0
-> Reference Tracking: `B-604`, `B-1732`
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)
 
 ---
@@ -13,16 +12,16 @@ This audit evaluates the architectural maturity, cross-platform control fidelity
 
 ### Summary Verdict: **PRE-PUBLISH RELEASE CANDIDATE (RC)**
 
-- **Widget Catalog**: **34/34** `WidgetKind` variants declared in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`), implemented in the shared model and validated on the headless Mock backend (`crates/native-gui/tests/functional_flow.rs`), plus Web (`native-gui-web`) and TUI (`native-gui-tui`) lanes.
+- **Widget Catalog**: **34/34** `WidgetKind` variants declared in `widgets::ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`), implemented in the shared model and validated on the headless Mock backend (`crates/native-gui/tests/functional_flow.rs`), plus Web (`native-gui-web`) and TUI (`native-gui-tui`) lanes.
 - **Core Desktop Parity**: **Tier 1 Parity** across Windows (Win32), Linux (GTK4), and macOS (Cocoa/AppKit via `objc2`), including native `ColorDialog` and `FontDialog` mappings across all three desktop backends, native `RichText` and `MultiSelect` controls, table/outline bridges, and native menu/toolbar composition.
 - **API Stability**: The public `Ui<B>`, `App<B>`, and `WidgetSpec` interfaces conform to SemVer stability requirements, with backend implementation details encapsulated behind the `Backend` trait seam (`crates/native-gui-core/src/ui.rs`).
-- **Hygiene & Verification**: Automated verification scripts enforce backlog hygiene (`scripts/check_backlog.py`), claim-evidence linkage (`scripts/check_claims.py`), documentation encoding (`scripts/check_mojibake.py`), `SAFETY` comment coverage (`scripts/check_safety_comments.py`), and package allowlists (`scripts/check_package_allowlist.py`).
+- **Hygiene & Verification**: Automated verification scripts enforce claim-evidence linkage (`scripts/check_claims.py`), documentation encoding (`scripts/check_mojibake.py`), `SAFETY` comment coverage (`scripts/check_safety_comments.py`), and package allowlists (`scripts/check_package_allowlist.py`).
 
 ---
 
 ## 2. 34-Widget Parity Scorecard
 
-Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`) is evaluated below across the Mock oracle and the three native desktop backends:
+Every widget kind in `widgets::ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`) is evaluated below across the Mock oracle and the three native desktop backends:
 
 | # | `WidgetKind` | Mock (L1/L2) | Windows (Win32) | Linux (GTK4) | macOS (Cocoa) | Parity Grade |
 |---|---|---|---|---|---|:---:|
@@ -74,7 +73,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 - **Zero-Unsafe Application Boundary**: Downstream consumer applications require zero `unsafe` blocks for GUI logic (`unsafe` in `apps/native-gui-examples` is restricted to direct Vulkan/Metal GPU rendering demos and OS-specific helper modules). All native Win32 message pumps, GTK GLib main loops, and AppKit run loops are encapsulated inside `app::run()`.
 
 ### 3.2 Property & Event Model Integrity
-- **Property Dispatch**: `WidgetProperty` defines 61 kind-restricted property variants validated against all 34 `WidgetKind` variants (`WidgetKind::ALL_KINDS`) with checkable `supports(kind)` predicates.
+- **Property Dispatch**: `WidgetProperty` defines 61 kind-restricted property variants validated against all 34 `WidgetKind` variants (`widgets::ALL_KINDS`) with checkable `supports(kind)` predicates.
 - **Event Hygiene**: Programmatic updates (`set_*`) suppress feedback echoes (`echo_suppression`), ensuring event loops report genuine user interactions.
 
 ---
@@ -98,7 +97,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 - **License**: Licensed under the MIT License (`LICENSE`).
 - **Dependencies**: Minimal workspace dependency footprint:
   - **Core (`native-gui-core`)**: Zero default third-party runtime dependencies (`crates/native-gui-core/Cargo.toml`). Both `serde`/`serde_json` and `raw-window-handle` (`0.6`) are strictly optional opt-in features excluded from `default`/`full`.
-  - **Layout Engine**: Repository-owned pure-Rust flexbox, grid, and box-sizing engine in `crates/native-gui-core/src/layout/` (zero external layout dependencies; `B-1100`/`B-1119`).
+  - **Layout Engine**: Repository-owned pure-Rust flexbox, grid, and box-sizing engine in `crates/native-gui-core/src/layout/` (zero external layout dependencies).
   - **Images**: Core carries zero image decoder crates (`crates/native-gui-core/src/image_resource.rs` accepts validated RGBA8 pixel buffers). Pure-Rust raster decoding (`image` `0.25.10`) is scoped strictly to `apps/native-gui-examples/Cargo.toml`.
   - **Platform FFI**: `windows` / `windows-core` `0.62.2` (`native-gui-win32`), `gtk4` / `gdk4-wayland` / `gdk4-x11` `0.11.4+` (`native-gui-gtk`), `objc2` `0.6.4+` / `objc2-foundation` `0.3.2` / `objc2-app-kit` `0.3.2` (`native-gui-cocoa`), and `wasm-bindgen` / `js-sys` / `web-sys` (`native-gui-web`). `native-gui-tui` uses local workspace leaf crates only.
 - **Memory Safety**: No raw pointers or OS handles leak across the public safe API barrier (optional `raw-window-handle` interop is feature-gated in `crates/native-gui-core/src/window_handle.rs` with documented safety invariants). Subtree reparenting and teardown execute in linear $O(N)$ time with deterministic handle deallocation. Every `unsafe` block and `unsafe impl` in the native desktop backends carries a checked `SAFETY:` comment (`scripts/check_safety_comments.py`).
@@ -118,12 +117,11 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 Before tagging the final `v1.0.0` release commit and publishing to crates.io, the following gates must be confirmed:
 
 - [x] All 34 `WidgetKind` variants (`ALL_KINDS`) pass headless mock functional round-trip tests (`crates/native-gui/tests/functional_flow.rs`).
-- [x] Strict 8-cell backlog table hygiene maintained (`scripts/check_backlog.py`).
 - [x] Claim-to-evidence ledger verified without open items for supported claims (`scripts/check_claims.py`).
 - [x] Documentation UTF-8 hygiene and MSRV/path drift verified (`scripts/check_mojibake.py`, `scripts/check_doc_drift.py`).
 - [x] Workspace crates pinned to `1.0.0` in `Cargo.toml` with package allowlist parity (`scripts/check_package_allowlist.py`).
-- [x] Pre-publish `docs.rs` / `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` clean across all 10 publishable crates (`B-1730`, `B-1731`).
-- [x] macOS parity/showcase repairs and baseline re-blessing (`B-1735`–`B-1738`).
+- [x] Pre-publish `docs.rs` / `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` clean across all 10 publishable crates.
+- [x] macOS parity/showcase repairs and baseline re-blessing.
 - [ ] Final dated `1.0.0` release entry in `CHANGELOG.md` and final pre-publish scan (`scripts/go_live_status.py`).
 
-**Audit Conclusion**: The library architecture, dependency minimization (`native-gui-core` zero default dependencies, owned layout engine), and desktop/Web/TUI backends meet the v1.0.0 design targets; `B-1730`–`B-1738` (including CI triggers `B-1734`) are closed, leaving only the final dated `CHANGELOG.md` release entry and live publish sequence.
+**Audit Conclusion**: The library architecture, dependency minimization (`native-gui-core` zero default dependencies, owned layout engine), and desktop/Web/TUI backends meet the v1.0.0 design targets. The pre-publish docs, CI and macOS items above are done, leaving only the final dated `CHANGELOG.md` release entry and live publish sequence.

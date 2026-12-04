@@ -71,7 +71,7 @@ macOS uses a bottom-left coordinate system natively. The backend will need to fl
 
 ### Implementation history (2026-09-12)
 
-The core milestone (backlog B-178) replaced the earlier free-function stub with
+The core milestone replaced the earlier free-function stub with
 `MacosBackend`, a real `Backend` implementation in `crates/native-gui-cocoa/src/lib.rs`:
 
 - Widget creation for `Window` (`NSWindow`), `Container` (`NSView`),
@@ -91,7 +91,7 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
 - The backend is opt-in behind the `cocoa-backend` feature, matching the
   GTK/Win32 gating model (`crates/native-gui/src/lib.rs`).
 
-B-179 added native input translation and the menu/dialog/clipboard surface:
+Native input translation and the menu/dialog/clipboard surface came next:
 runtime-declared Objective-C classes (`NativeGuiActionTarget`, `NativeGuiWindowDelegate`)
 push `Clicked`/`MenuItemSelected`/`WindowClosed`/`WindowResized` into a
 main-thread event queue drained by the pump. The window delegate implements
@@ -102,17 +102,17 @@ menu becomes the app menu bar through `NSApp.setMainMenu_`) with key-equivalent
 shortcut parsing; `show_confirm_dialog` uses app-modal `NSAlert.runModal`; the
 clipboard uses `NSPasteboard`.
 
-B-190 added the basic-control catalog (Slider, SpinBox, Separator, GroupBox,
-ProgressBar, TextArea, ComboBox, Tabs, Image, DatePicker, LinkLabel) with real
+The basic-control catalog (Slider, SpinBox, Separator, GroupBox,
+ProgressBar, TextArea, ComboBox, Tabs, Image, DatePicker, LinkLabel) was added with real
 AppKit controls and their setters, including tab pages from attached children
 and a link registry feeding `LinkActivated`; clicking a `LinkLabel` asks
 `NSWorkspace` to open its configured URL in the default application.
 `Calendar` uses
 `NSDatePickerStyleClockAndCalendar` with the `NSDatePickerElementFlagYearMonthDay`
 elements, so the graphical picker displays dates rather than time-of-day or a
-clock face (B-1124).
+clock face.
 
-B-191 added the dialog/canvas catalog: `SplitPane` (`NSSplitView`, with
+The dialog/canvas catalog followed: `SplitPane` (`NSSplitView`, with
 `set_container_direction` driving `NSSplitView.vertical`), `FileChooserDialog`
 (a native button that runs an app-modal `NSOpenPanel` and reports the chosen
 path as `SelectionChanged`), `AlertDialog` (a native button that shows the
@@ -125,20 +125,19 @@ sync), and `Canvas` (an `NativeGuiCanvasView` ObjC subclass registered at runtim
 scene and requests a redraw; mouse down, drag, release, and tracked movement
 bridge as logical-coordinate `PointerDown`/`PointerMove`/`PointerUp` events).
 The pointer bridge lets `gui_drawing_board` route native strokes into its shared raster
-engine and repaint the resulting `CanvasSurface` (B-1135).
+engine and repaint the resulting `CanvasSurface`.
 `set_background_color` paints through a layer-backed view, and `VulkanCanvas`
 returns a structured `UnsupportedWidget` because macOS has no portable Vulkan
 equivalent.
 
 The `NSTableView`/`NSOutlineView` collection bridge (ListView, TreeView,
 DataList, and DataGrid) and the macOS arm of `platform_backend.rs` are
-implemented. B-645 records live macOS execution and interaction checks for
-core and collection widgets. Native context menus are implemented; the B-645
+implemented. Live macOS execution and interaction checks cover
+core and collection widgets. Native context menus are implemented; the live
 result does not separately record a live context-menu interaction, so retain
 that scenario in the smoke checklist rather than treating compilation or
-screenshots as interaction evidence. The earlier B-181, B-189, and B-200
-implementation rows are completed history, not remaining open work.
-Modernization to `objc2` 0.6+ (B-632) resolved the clippy and deprecation
+screenshots as interaction evidence. The earlier implementation work is completed history, not remaining open work.
+Modernization to `objc2` 0.6+ resolved the clippy and deprecation
 lanes, completely removing legacy `cocoa`/`objc` dependencies.
 
 ### Session status (2026-10-03; M1 shipped / verified)
@@ -147,7 +146,7 @@ The M1 backend-parity milestone is shipped / verified. This milestone status
 does not claim that every shared capability maps to Cocoa or that Cocoa is
 generally feature-complete; unsupported capabilities remain explicit.
 
-- **B-632 (DONE)**: Modernized `crates/native-gui-cocoa/src/lib.rs` to modern `objc2` (0.6.4),
+- **Modernization (done)**: Modernized `crates/native-gui-cocoa/src/lib.rs` to modern `objc2` (0.6.4),
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
 - **Screenshot lane**: Eliminated the unisolated whole-desktop captures. `docs/screenshots/manifest.json`
@@ -165,47 +164,47 @@ generally feature-complete; unsupported capabilities remain explicit.
   `None` restoring the platform default image). Live AppKit behavior is verified by `cocoa_system_tray_contract`
   (`crates/native-gui/tests/cocoa_contracts.rs`), bitmap pixel-readback unit tests (`crates/native-gui-cocoa/src/lib.rs`),
   and the main-thread `tray_live_smoke` example (`crates/native-gui-cocoa/examples/tray_live_smoke.rs`).
-- **Native runtime verification (B-645 DONE)**: Full test suite passing on macOS Apple
+- **Native runtime verification (done)**: Full test suite passing on macOS Apple
   Silicon; live AppKit window execution, event loops, and control interactions were
   verified across core and collection widgets. Consult MATRIX-007 for the current
   verification commands rather than relying on an old aggregate test count.
-- **Off-Mac verification (B-452 resolved)**: the `--lib`, `--examples`,
+- **Off-Mac verification (resolved)**: the `--lib`, `--examples`,
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a
   Darwin `cc`. Linking, AppKit runtime behavior, and screenshots still need a Mac.
-- **Layout, boundary, and toolbar fixes (B-650..B-656 DONE)**:
-  - **B-650 (Container flow, SpinBox, TreeView, TextArea)**: Implemented `plan_flow`
+- **Layout, boundary, and toolbar fixes (done)**:
+  - **Container flow, SpinBox, TreeView, TextArea**: Implemented `plan_flow`
     automatic container flow layout mirroring Win32 `layout_plan` (8px default gap,
     padding/direction support, GroupBox title inset, cross-axis fill, lone-child grow,
     reflow on mutation); wrapped `NSStepper` with an `NSTextField` in a composite
     `NSView` for `SpinBox`; added `tree_items_from_text` parsing and post-datasource
     `reloadData`/`expandItem` for `TreeView`; fixed `TextArea` background color
     painting via `documentView`.
-  - **B-651 (Link affordances, toolbar text bezels, grid columns)**: Styled `LinkLabel`
+  - **Link affordances, toolbar text bezels, grid columns**: Styled `LinkLabel`
     with native blue underline (`NSColor linkColor`, single underline, leading alignment);
     added bordered bezels to `NSToolbarItem` text buttons with `IconOnly` display mode
     to eliminate duplicate captions and empty circles; verified all 5 `DataGrid` columns
     render without clipping.
-  - **B-652 (Separator aspect, grid status stacking)**: Gave `Separator` positive natural
+  - **Separator aspect, grid status stacking**: Gave `Separator` positive natural
     frame filling the cross axis as a 1 pt rule (`NSBoxSeparator` aspect orientation for
     horizontal and vertical rules), resolving label overlap; positioned `DataGrid` status
     label below table rows.
-  - **B-653 (Split-pane layout and non-anchor positioning)**: Set `NSSplitView` vertical
+  - **Split-pane layout and non-anchor positioning**: Set `NSSplitView` vertical
     orientation by default (matching GTK Paned / Win32 Horizontal); implemented `split_ratios`
     and `plan_split` respecting `dividerThickness`; treated `(0,0)` position as unanchored
     (Win32 parity), resolving Ready/Redo text overlap in `gui_wysiwyg_editor`.
-  - **B-654 (Surface boundary bezels and canvas shadow)**: Added `NSBezelBorder` to
+  - **Surface boundary bezels and canvas shadow**: Added `NSBezelBorder` to
     `NSScrollView` for `DataList`, `DataGrid`, `TreeView`, and `TextArea` to ensure clear
     control boundaries against light/white macOS system backgrounds; added `NSShadow` drop
     shadow to `Canvas`.
-  - **B-655 (Toolbar native SF Symbols)**: Mapped standard toolbar action roles (New, Open,
+  - **Toolbar native SF Symbols**: Mapped standard toolbar action roles (New, Open,
     Save, Preferences, Delete) to native SF Symbols in `NSToolbarItem`, replacing empty circle artifacts.
-  - **B-656 (Spin control window capture)**: Targeted live 440x252 window during capture
+  - **Spin control window capture**: Targeted live 440x252 window during capture
     window discovery instead of the 500x500 offscreen dummy system window, replacing the solid-black asset.
   - **Native contracts suite (`crates/native-gui/tests/cocoa_contracts.rs`)**: Formalized live AppKit contract
-    tests covering `automatic_flow_layout` (B-650), `link_and_toolbar_affordances` (B-651, B-655),
-    `separator_and_grid_stacking` (B-652), `split_pane_side_by_side` (B-653), and
-    `empty_surfaces_keep_boundaries` (B-654).
+    tests covering `automatic_flow_layout`, `link_and_toolbar_affordances`,
+    `separator_and_grid_stacking`, `split_pane_side_by_side`, and
+    `empty_surfaces_keep_boundaries`.
 
 ## Test Plan
 
@@ -216,7 +215,7 @@ This test plan outlines the verification strategy for the `native-gui` macOS bac
 The headless suite lives in `crates/native-gui-cocoa/src/lib.rs` and runs on every CI
 pass (`cocoa-macos` cell): `cargo nextest run --profile ci --no-default-features
 --features cocoa-backend` plus an explicit `cargo test --features cocoa-backend`
-step (doctests included, B-463). It covers:
+step (doctests included). It covers:
 - **Widget Spec Translation:** creation metadata for every `WidgetKind` (default
   sizes/positions, explicit-spec override) plus the tree/list/row models the
   table data source serves.
@@ -235,7 +234,7 @@ step (doctests included, B-463). It covers:
 
 ### 2. Functional Testing (Manual / Semi-Automated)
 - **App Launch:** Run `cargo run --example gui_multi_widget --features cocoa-backend` on a macOS machine and verify that all widgets render correctly.
-- **Native Contracts Suite:** Run `cargo test --test cocoa_contracts --features cocoa-backend` to verify AppKit frame geometry, automatic flow layout (B-650), link/toolbar affordances (B-651, B-655), separator/grid stacking (B-652), split view pane ratios (B-653), and surface boundary bezels/shadow (B-654).
+- **Native Contracts Suite:** Run `cargo test --test cocoa_contracts --features cocoa-backend` to verify AppKit frame geometry, automatic flow layout, link/toolbar affordances, separator/grid stacking, split view pane ratios, and surface boundary bezels/shadow.
 - **Event Dispatching:** Ensure that clicks, text inputs, and window resize events trigger the appropriate `UiEvent`s.
 - **Dialogs:** Trigger `FileChooserDialog` and `AlertDialog` and verify they present natively and return correct results.
 - **Clipboard:** Verify copy/paste interoperability between the native macOS clipboard and the application's data grids.
@@ -246,7 +245,7 @@ Two `macos-latest` cells cover the lane today (`.github/workflows/ci.yml`):
 - `mock-macos` - the Mock suite and example checks on macOS (MATRIX-006).
 - `cocoa-macos` - `cargo nextest run --profile ci --no-default-features
   --features cocoa-backend`, an explicit `cargo test --features cocoa-backend`
-  pass (doctests included; B-463), `cargo check --examples --features
+  pass (doctests included), `cargo check --examples --features
   cocoa-backend`, and clippy (MATRIX-007, recorded L0-L2 headless).
 
 The `cocoa-macos` CI cell remains a compile/test/clippy lane and does not run
@@ -307,7 +306,7 @@ xcodebuild -version
 clang --version
 ```
 
-The backend uses the modern `objc2` 0.6+ (`objc2-foundation` 0.3.2, `objc2-app-kit` 0.3.2) stack (migrated in B-632); legacy `cocoa`/`objc` crates have been completely removed.
+The backend uses the modern `objc2` 0.6+ (`objc2-foundation` 0.3.2, `objc2-app-kit` 0.3.2) stack (migrated from the legacy crates); legacy `cocoa`/`objc` crates have been completely removed.
 
 ### 2. Establish A Clean Baseline
 
@@ -332,7 +331,7 @@ cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
 cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
 ```
 
-> **Off-Mac note (B-452 resolved 2026-09-18):** the `--lib`, `--examples`, and
+> **Off-Mac note (resolved 2026-09-18):** the `--lib`, `--examples`, and
 > `--tests` checks all run from Windows/Linux hosts. Criterion is now behind the
 > optional `bench` feature, so example/test graphs no longer pull `alloca` or
 > need a Darwin `cc`. Only linking, AppKit runtime behavior, and screenshots
@@ -358,7 +357,7 @@ Run the smallest smoke first, then widen the surface. Keep one process per smoke
 4. **Collections:** run `gui_widget_list_view`, `gui_widget_data_list`, `gui_widget_tree_view`, and `gui_widget_data_grid`. Verify populated rows, selection, activation, multi-selection, and row drag/drop.
 5. **Dialogs and menus:** run the file chooser, alert/confirm, menu, clipboard, and context-menu flows. Verify cancel paths as well as successful paths.
 6. **Canvas and images:** drag on the canvas and verify `PointerDown`/`PointerMove`/`PointerUp`, visible stroke pixels, scene paint, replacement, resize, background, and typed unsupported paths. Do not treat a stored scene or a successful `set_*` call as paint evidence.
-7. **Accessibility (Verified — B-1122):** read back accessible name, description, role, and state after creation and after a live setter update. Live VoiceOver audit verified on macOS (Darwin 27.0.1, Apple Silicon M4) across native `Button` (`AXButton`), `TextInput` (`AXTextField`), `TextArea` (`AXTextArea` in `AXScrollArea`), `Checkbox` (`AXCheckBox`), `ComboBox` (`AXComboBox`), `ProgressBar` (`AXProgressIndicator`), and collections (`NSTableView`/`AXTable` with populated rows and columns in `gui_widget_data_grid`), confirming spoken speech synthesis and dynamic AT notifications (`ValueChanged`, `TextChanged`, `FocusChanged`, and dialog announcements).
+7. **Accessibility (Verified):** read back accessible name, description, role, and state after creation and after a live setter update. Live VoiceOver audit verified on macOS (Darwin 27.0.1, Apple Silicon M4) across native `Button` (`AXButton`), `TextInput` (`AXTextField`), `TextArea` (`AXTextArea` in `AXScrollArea`), `Checkbox` (`AXCheckBox`), `ComboBox` (`AXComboBox`), `ProgressBar` (`AXProgressIndicator`), and collections (`NSTableView`/`AXTable` with populated rows and columns in `gui_widget_data_grid`), confirming spoken speech synthesis and dynamic AT notifications (`ValueChanged`, `TextChanged`, `FocusChanged`, and dialog announcements).
 
 The current high-risk smoke is the table bridge. AppKit selectors for `NSTableView`/`NSOutlineView` are compile-valid but can still be wired incorrectly at runtime.
 
@@ -390,7 +389,7 @@ script is window-scoped and size-validated: it resolves the example window's
 window (`screencapture -l<cgid>`, with a validated `-R` region fallback), and
 checks every saved PNG with `sips` against the window bounds (1x/2x, 3%
 tolerance). A mismatch is deleted and counted as a failure - a whole-desktop
-grab can no longer be committed (B-446/B-448).
+grab can no longer be committed.
 
 Full-lane capture:
 
@@ -410,7 +409,7 @@ python scripts/update_screenshot_gallery.py --verify
 If window discovery fails, let the capture script report the failure instead of
 retrying blindly.
 
-Each launch is also bounded by the example's own autoclose hook (B-442): the
+Each launch is also bounded by the example's own autoclose hook: the
 script exports `NATIVE_GUI_<APP>_AUTOCLOSE_MS` plus the shared
 `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback (default 45000 ms, `--autoclose-ms` or
 `NATIVE_GUI_MACOS_AUTOCLOSE_MS` to change it), so an example that owns its event loop
@@ -418,8 +417,8 @@ ends by itself once the budget elapses instead of depending on the script's
 `kill`. The budget must stay above the capture window (window discovery +
 `--delay` + the gallery delay), and the script prints whether each example
 exited on its own or had to be stopped. The library `app::run` bootstrap now
-honors the generic budget (B-1005), and the hand-written tray loop honors its
-specific budget with the generic fallback (B-1021), then destroys its status
+honors the generic budget, and the hand-written tray loop honors its
+specific budget with the generic fallback, then destroys its status
 item normally. The same variables drive the GTK headless runner.
 
 Main-thread Cocoa regressions are executable examples in the backend crate:
@@ -429,17 +428,17 @@ truncation; `dynamic_menu_smoke` validates menu
 mutation and subtree removal; `toolbar_accessibility_smoke` reads icon-only
 tool names before and after updates; `tray_live_smoke` checks native image pixels.
 Do not move those AppKit mutations onto libtest worker threads: synchronous
-main-thread notifications can deadlock even with a test mutex (B-1030).
+main-thread notifications can deadlock even with a test mutex.
 
 For grid formatting/editing without optional modules, run
 `cargo test -p native-gui --test cocoa_contracts --no-default-features --features cocoa-backend`.
 The grid cell contract reads AppKit's single-line, wrapping and tail-ellipsis
-properties after each column rebuild (B-1052); payload text is not rewritten.
+properties after each column rebuild; payload text is not rewritten.
 
 `shared_layout_smoke` compares every native frame with its shared owned-layout frame
 (`crates/native-gui-core/src/layout`) across resize cycles. Computed geometry owns those nodes; Cocoa's native flow
 and split-divider positioning must not overwrite it. Imperative trees that
-never opt into a shared layout pass retain their native flow behavior (B-1035).
+never opt into a shared layout pass retain their native flow behavior.
 
 Captures from `scripts/capture_macos_screenshots.sh` are already window-only,
 so they need no cropping.

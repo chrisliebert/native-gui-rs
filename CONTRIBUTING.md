@@ -11,14 +11,13 @@ Thank you for helping improve native-gui.
 
 ## Good First Issues
 
-If you're new to the project, look for issues tagged with the `good first issue` label on GitHub.
-These are typically:
+If you're new to the project, good first contributions are usually:
 - Simple bug fixes or API cleanups
 - Adding new properties to existing widgets (e.g., adding `set_text_color` to `Label`)
 - Porting an existing widget from one backend to another
 - Writing a new example in the `apps/native-gui-examples/examples/` directory
 
-Leave a comment on the issue saying you'd like to work on it, and the maintainers will help guide you!
+Open an issue on GitHub describing what you'd like to work on, or send a small pull request directly. The maintainers will help guide you.
 
 ## Developer environment setup
 
@@ -263,7 +262,7 @@ unrelated native builds; validate any changed commands or examples separately.
 
 ## Pull request checklist
 
-- [ ] Scope is documented and linked to an issue.
+- [ ] Scope is described in the PR and linked to an issue when one exists.
 - [ ] Tests added or updated.
 - [ ] Agent-authored changes follow the [agent verification contract](docs/guides/agent-verification-contract.md):
   - owning test target run, with counts;
@@ -280,4 +279,4 @@ unrelated native builds; validate any changed commands or examples separately.
 
 ## Community and sponsorship
 
-If your company depends on Native GUI, consider sponsoring maintenance and roadmap work or contacting Chris via GitHub Issues.
+If your company depends on Native GUI, consider sponsoring maintenance or contacting Chris via GitHub Issues.

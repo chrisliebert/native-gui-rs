@@ -1,4 +1,4 @@
-//! Real-example fixture for the B-1188 capture runner.
+//! Real-example fixture for the capture runner.
 //!
 //! This binary exists only so `tests/tui_capture.rs` can exercise the full
 //! spawn → settle → snapshot → PNG path without depending on

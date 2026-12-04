@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for large-grid proof bundles and claim validation (BENCH-014 / B-785).
+"""Tests for large-grid proof bundles and claim validation (BENCH-014).
 
 Verifies the immutable proof bundle generator, evidence manifest integrity checks,
 and claim admission invariants:

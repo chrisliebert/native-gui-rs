@@ -84,7 +84,7 @@ impl From<io::Error> for FsError {
     }
 }
 
-/// Extended filesystem metadata queried by properties views (B-828).
+/// Extended filesystem metadata queried by properties views.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FsMetadata {
     pub is_dir: bool,
@@ -130,7 +130,7 @@ pub trait Fs {
     /// turned true mid-transfer (a partial target is removed best-effort) and
     /// `Ok(true)` when the copy completed. The default implementation ignores
     /// the flag and delegates to [`Fs::copy`], so every existing implementor
-    /// keeps its contract while worker threads (B-487) get a cancel seam.
+    /// keeps its contract while worker threads get a cancel seam.
     fn copy_cancellable(
         &self,
         from: &Path,
@@ -146,9 +146,9 @@ pub trait Fs {
     fn remove_permanently(&self, path: &Path) -> Result<(), FsError>;
     /// Launch the operating system's default handler for a file.
     fn open_with_default(&self, path: &Path) -> Result<(), FsError>;
-    /// Launch an application by name or command with the file path (B-828).
+    /// Launch an application by name or command with the file path.
     fn open_with_app(&self, path: &Path, app: &str) -> Result<(), FsError>;
-    /// Queries extended metadata (item type, size, modified, created, permissions) (B-828).
+    /// Queries extended metadata (item type, size, modified, created, permissions).
     fn metadata(&self, path: &Path) -> Result<FsMetadata, FsError>;
     fn home_dir(&self) -> PathBuf;
 }
@@ -270,7 +270,7 @@ fn is_same_file_entry(from: &Path, to: &Path) -> bool {
 
 /// Atomically renames `from` to `to` without replacing an existing destination.
 ///
-/// B-1451: `std::fs::rename` replaces destinations on Unix and Windows, causing silent
+/// `std::fs::rename` replaces destinations on Unix and Windows, causing silent
 /// data loss. This helper enforces no-replace semantics at both the filesystem check
 /// level and the OS syscall level:
 /// - Windows uses `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` (dwFlags = 0).
@@ -482,7 +482,7 @@ impl Fs for RealFs {
     }
 
     fn trash(&self, path: &Path) -> Result<(), FsError> {
-        // B-1186: `trash` is a desktop-only crate; the Web/TUI lanes report a
+        // `trash` is a desktop-only crate; the Web/TUI lanes report a
         // typed refusal so the shared builder still compiles.
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -599,7 +599,7 @@ impl Fs for RealFs {
     }
 
     fn open_with_default(&self, path: &Path) -> Result<(), FsError> {
-        // B-1186: `open` spawns a host process and has no wasm32 build.
+        // `open` spawns a host process and has no wasm32 build.
         #[cfg(not(target_arch = "wasm32"))]
         {
             open::that(path).map_err(FsError::from)
@@ -716,7 +716,7 @@ pub struct MockFs {
     pub trashed: RefCell<Vec<PathBuf>>,
     /// Paths opened with the default-app handler (recorded, not launched).
     pub opened: RefCell<Vec<PathBuf>>,
-    /// Paths opened with a specific application (recorded, not launched) (B-828).
+    /// Paths opened with a specific application (recorded, not launched).
     pub opened_with: RefCell<Vec<(PathBuf, String)>>,
     /// When `false`, [`Fs::trash`] fails as if the OS trash were unavailable,
     /// exercising the permanent-delete confirmation fallback headlessly.
@@ -758,7 +758,7 @@ impl MockFs {
         Ok(())
     }
 
-    /// Adds a symlink node. The parent directory must already exist (B-828).
+    /// Adds a symlink node. The parent directory must already exist.
     pub fn add_symlink(&self, path: &Path, target: &Path) -> Result<(), FsError> {
         self.check_available(path)?;
         self.nodes.borrow_mut().insert(
@@ -771,7 +771,7 @@ impl MockFs {
         Ok(())
     }
 
-    /// Returns recorded application launches (B-828).
+    /// Returns recorded application launches.
     pub fn opened_with(&self) -> Vec<(PathBuf, String)> {
         self.opened_with.borrow().clone()
     }
@@ -1110,7 +1110,7 @@ pub enum OpenOutcome {
 }
 
 /// Interim listing sort keys (FS-320, GH-020): full DataGrid column sorting
-/// waits on the row work (B-031), so the shell exposes name/size/date.
+/// waits on the row work, so the shell exposes name/size/date.
 /// Directories always stay first regardless of key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
@@ -1136,7 +1136,7 @@ pub enum DeleteOutcome {
     PermanentlyDeleted,
 }
 
-/// Category of a filesystem item (B-828).
+/// Category of a filesystem item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemType {
     File,
@@ -1154,7 +1154,7 @@ impl ItemType {
     }
 }
 
-/// Formats seconds since Unix epoch to `YYYY-MM-DD HH:MM:SS` (B-828).
+/// Formats seconds since Unix epoch to `YYYY-MM-DD HH:MM:SS`.
 pub fn format_epoch_seconds(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let time_secs = secs % 86_400;
@@ -1176,7 +1176,7 @@ pub fn format_epoch_seconds(secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02} {hours:02}:{minutes:02}:{seconds:02}")
 }
 
-/// Metadata and presentation details for a single filesystem item (B-828).
+/// Metadata and presentation details for a single filesystem item.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SingleProperties {
     pub name: String,
@@ -1189,7 +1189,7 @@ pub struct SingleProperties {
     pub readonly: bool,
 }
 
-/// Aggregated details for multiple selected items (B-828).
+/// Aggregated details for multiple selected items.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiProperties {
     pub count: usize,
@@ -1199,7 +1199,7 @@ pub struct MultiProperties {
     pub parent_dir: PathBuf,
 }
 
-/// Structured properties data modeled after Thunar and Windows Explorer (B-828).
+/// Structured properties data modeled after Thunar and Windows Explorer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileProperties {
     Single(SingleProperties),
@@ -1359,7 +1359,7 @@ impl FileManagerModel {
     }
 
     /// Re-sorts the current listing (GH-020's interim sorting affordance:
-    /// column-header toggles wait on the DataGrid row work, B-031). The
+    /// column-header toggles wait on the DataGrid row work). The
     /// selection clears because entry indices change meaning.
     pub fn set_sort(&mut self, key: SortKey) {
         self.sort = key;
@@ -1747,7 +1747,7 @@ impl SearchResults {
     }
 
     /// Display rows for the search results: size/kind, name, and full path,
-    /// computed with column widths from the widest cell content (B-1145).
+    /// computed with column widths from the widest cell content.
     pub fn rows(&self) -> Vec<String> {
         let max_size = self
             .entries
@@ -1797,7 +1797,7 @@ impl SearchResults {
     }
 }
 
-/// Computes aligned file column formatting (B-1145): formats a single entry row
+/// Computes aligned file column formatting: formats a single entry row
 /// using the supplied size column width so rows align vertically across entries.
 pub fn format_aligned_file_row(
     tag: &str,
@@ -1809,7 +1809,7 @@ pub fn format_aligned_file_row(
     format!("{tag:<4} {size:>size_width$}  {modified}  {name}")
 }
 
-/// Computes the aligned header row for a file listing (B-1145).
+/// Computes the aligned header row for a file listing.
 pub fn format_aligned_file_header(size_width: usize) -> String {
     format!(
         "{:<4} {:>size_width$}  {:<19}  {}",
@@ -1817,7 +1817,7 @@ pub fn format_aligned_file_header(size_width: usize) -> String {
     )
 }
 
-/// Computes the maximum size string width across the given entries (B-1145).
+/// Computes the maximum size string width across the given entries.
 pub fn compute_max_size_width<'a, I>(entries: I) -> usize
 where
     I: IntoIterator<Item = &'a Entry>,
@@ -2513,7 +2513,7 @@ mod tests {
             .any(|entry| entry.name == "notes.txt"));
     }
 
-    /// B-1451: `RealFs::rename` and `rename_path` refuse to overwrite an existing
+    /// `RealFs::rename` and `rename_path` refuse to overwrite an existing
     /// file at the OS level, keeping both files intact with their original contents,
     /// while allowing case-only renames on case-insensitive filesystems.
     #[test]
@@ -2709,7 +2709,7 @@ mod tests {
         assert!(none.is_empty());
     }
 
-    // --- FS-313/B-487: worker-thread transfer and search seams -----------
+    // --- FS-313: worker-thread transfer and search seams -----------
 
     use std::cell::Cell;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -2765,7 +2765,7 @@ mod tests {
 
     /// The real file system's copy seam stops mid-file when cancelled and
     /// removes the partial target so a retry starts clean (worker threads
-    /// depend on this: B-487).
+    /// depend on this).
     #[test]
     fn real_copy_cancellable_stops_mid_file_and_removes_the_partial_target() {
         let dir = std::env::temp_dir().join(format!(
@@ -2880,7 +2880,7 @@ mod tests {
         assert_eq!(human_size(5 * 1024 * 1024), "5.0 MiB");
     }
 
-    // --- FS-314/B-488: per-tab search-results view lifecycle ----------------
+    // --- FS-314: per-tab search-results view lifecycle ----------------
 
     #[test]
     fn tab_state_search_view_exits_on_navigation_refresh_and_filter() {
@@ -2937,7 +2937,7 @@ mod tests {
         assert!(!tab.is_searching());
     }
 
-    // --- FS-315/B-489: window-level clipboard semantics ---------------------
+    // --- FS-315: window-level clipboard semantics ---------------------
 
     /// One clipboard serves every context: it survives "tab switches" (other
     /// models) and navigation, drops stale sources with a report, and pastes
@@ -2983,7 +2983,7 @@ mod tests {
         assert!(clipboard.sources.is_empty());
     }
 
-    // --- FS-320/B-494: listing robustness ---------------------------------
+    // --- FS-320: listing robustness ---------------------------------
 
     #[test]
     fn navigation_does_not_append_an_opened_note_to_the_status() {

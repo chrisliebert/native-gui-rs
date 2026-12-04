@@ -1,4 +1,4 @@
-//! CSV Workbench action tour (B-1038).
+//! CSV Workbench action tour.
 //!
 //! Every step starts from the bundled `assets/showcase/sales_pipeline.csv`
 //! (120 deals, eight columns, quoted commas, and four deliberately missing or
@@ -257,7 +257,7 @@ amount, close date, and owner. Company names contain quoted commas, and three bl
     }
 }
 
-/// Returns the widget IDs for the top import and navigation controls (B-1357).
+/// Returns the widget IDs for the top import and navigation controls.
 #[allow(dead_code)]
 pub fn top_import_nav_controls(app: &CsvEditorApp) -> [native_gui::WidgetId; 4] {
     let ids = ids(app);

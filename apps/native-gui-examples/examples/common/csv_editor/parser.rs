@@ -1,4 +1,4 @@
-//! Loss-aware, bounded, disk-backed CSV phase-1 parser (B-702).
+//! Loss-aware, bounded, disk-backed CSV phase-1 parser.
 //!
 //! Field extraction is done by the maintained `csv-core` state machine; this module never
 //! splits lines or delimiters by hand. A small byte-level guard runs beside it because

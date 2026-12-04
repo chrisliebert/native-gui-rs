@@ -1,0 +1,55 @@
+[
+  {
+    "name": "Tauri package",
+    "status": "not-run (NSIS installer is a Windows package; this lane does not build a .deb or AppImage cell)",
+    "note": "package-level Tauri cell is documented on the Windows lane only",
+    "host": {
+      "cpu": "unknown CPU",
+      "cores": 12,
+      "threads": 12,
+      "ram_bytes": 34359738368,
+      "mem_total_bytes": 32310534144,
+      "gpu": "",
+      "os_disk": {
+        "model": "Micron MTFDKCD1T0TGE-1BK1AABLA",
+        "bus": "NVMe",
+        "media": "SSD",
+        "size_bytes": 1024209543168
+      },
+      "os": "Ubuntu",
+      "os_display_version": "26.04.1 LTS (Resolute Raccoon)",
+      "os_base": "Ubuntu 26.04",
+      "kernel": "7.0.0-38-generic",
+      "arch": "aarch64",
+      "os_arch": "aarch64",
+      "desktop": "XFCE on X11 (xfwm4, compositing on)",
+      "power_source": "battery",
+      "power_plan": "CPU governor and clocks not recorded, all idle states enabled",
+      "cpu_power": {
+        "governors": [],
+        "epp": [],
+        "turbo": null,
+        "frequency_locked": true,
+        "core_groups": [],
+        "idle_states": [],
+        "idle_states_disabled": [],
+        "summary": "CPU governor and clocks not recorded, all idle states enabled"
+      },
+      "display": "2944x1840 @ 90 Hz",
+      "display_scale_percent": 100,
+      "rustc": "rustc 1.93.0 (254b59607 2026-01-19)",
+      "source_commit": "529e11e6",
+      "run_date": "2026-12-02",
+      "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+      "fine_print": "CPU model not recorded (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
+      "graphics_env": {},
+      "visible_windows_at_start": [
+        "desktop assistant app"
+      ],
+      "cpu_freq_during_run": {
+        "interval_s": 0.25,
+        "groups": []
+      }
+    }
+  }
+]

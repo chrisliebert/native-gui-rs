@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Screenshot Inspection and Regression Detector for Native GUI (B-1660).
+"""Screenshot Inspection and Regression Detector for Native GUI.
 
 Recollects platform screenshots, compares fresh captures against committed
 git HEAD baselines, automatically discards (reverts) unchanged frames while
@@ -454,7 +454,7 @@ def run_self_test() -> int:
     color_cnt = count_unique_colors(large_colors_im, maxcolors=10)
     assert color_cnt == 1, f"Expected 1 unique color, got {color_cnt}"
 
-    # Fixture 7 (B-1759): Non-consecutive identical root states (steps 1, 7, 8) do NOT trigger FROZEN_SHOWCASE_STEPS
+    # Fixture 7: Non-consecutive identical root states (steps 1, 7, 8) do NOT trigger FROZEN_SHOWCASE_STEPS
     fm_order = [
         "browse-root",
         "navigate-documents",
@@ -491,7 +491,7 @@ def run_self_test() -> int:
                 f"Non-consecutive identical root steps triggered FROZEN_SHOWCASE_STEPS: {fm_findings}"
             )
 
-            # Fixture 8 (B-1759): 3 consecutive identical frames in tour order DO trigger FROZEN_SHOWCASE_STEPS
+            # Fixture 8: 3 consecutive identical frames in tour order DO trigger FROZEN_SHOWCASE_STEPS
             frozen_im = Image.new("RGB", (200, 150), (180, 200, 220))
             frozen_im.putpixel((10, 10), (1, 2, 3))
             for step_id in ("navigate-documents", "filter-documents", "select-file"):

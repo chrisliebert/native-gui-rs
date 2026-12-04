@@ -1,4 +1,4 @@
-//! Backend-agnostic core of the WYSIWYG visual designer (backlog B-029/B-055).
+//! Backend-agnostic core of the WYSIWYG visual designer.
 //!
 //! Pure-Rust design model (`document`) and versioned JSON round-trip (`json`)
 //! per `docs/design/wysiwyg-editor-design.md` §4.2/§4.6. Nothing in this module

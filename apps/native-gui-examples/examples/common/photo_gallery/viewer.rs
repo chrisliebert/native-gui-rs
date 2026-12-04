@@ -1,4 +1,4 @@
-//! Viewer canvas interactive bridge for the photo gallery (PG-117, B-619, B-245).
+//! Viewer canvas interactive bridge for the photo gallery (PG-117).
 //!
 //! Connects the pure layout zoom/pan coordinate engine to pointer wheel zoom,
 //! drag pan gestures, 1:1 and fit toggles, keyboard shortcuts, typed canvas image

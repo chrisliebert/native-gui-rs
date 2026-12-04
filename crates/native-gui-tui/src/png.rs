@@ -1,4 +1,4 @@
-//! Minimal PNG encoder for settled TUI frames (B-1188).
+//! Minimal PNG encoder for settled TUI frames.
 //!
 //! The TUI crate stays dependency-free, so this module writes the same tiny
 //! PNG subset the gallery needs in-house:

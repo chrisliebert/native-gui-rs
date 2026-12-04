@@ -1,6 +1,6 @@
 //! Minimal hello-button probe application using `native-gui`.
 //!
-//! Used by CI guardrails (B-826 / LEAN-P5) to track stripped binary sizes
+//! Used by CI guardrails (LEAN-P5) to track stripped binary sizes
 //! across profiles and backends without default features.
 
 use native_gui::app::{self, App, AppFlow};

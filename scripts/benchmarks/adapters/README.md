@@ -4,16 +4,16 @@ This package contains deterministic workload/protocol fixtures for the competiti
 Rust GUI benchmark suite ([`BENCH-001/1.0.0`](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)).
 It does not implement native form, table or log applications. The framework
 metadata below describes intended substrates, not verified adapter support.
-Native W1-W3 adapters remain an implementation prerequisite for B-775/B-780.
+Native W1-W3 adapters are not implemented yet.
 
 All Python fixtures require `--synthetic` or a start request with the exact
 JSON boolean `"synthetic": true`. The five standalone form entrypoints also
 require that request. Missing, false or malformed requests fail before emitting
 markers or writing output. Synthetic presentation is labeled
 `synthetic-fixture`, never compositor-confirmed/external evidence, so these
-fixtures cannot enter scored native results (B-1067).
+fixtures cannot enter scored native results.
 
-The [shared Rust W1 core](../task-core/README.md) (B-1069) supplies typed form
+The [shared Rust W1 core](../task-core/README.md) supplies typed form
 computation for native-adapter development. Its diagnostic process matches
 every frozen checkpoint against this package's independent Python oracle.
 It does not provide native controls, file durability or measurement evidence;
@@ -48,7 +48,7 @@ the five form entrypoints remain fixture-only until those are implemented.
 - 100k and 1m initial lines, seed 771.
 - Operations: 600 batches of 100 lines at 100 ms period, FIFO queue capacity 10, interleaved W1 probes, searches for `"ERROR"`, scrolls, and zero-drop verification.
 
-## Tauri Task Adapters & Webview Provenance (BENCH-010 / B-780)
+## Tauri Task Adapters & Webview Provenance
 
 Standalone comparator adapters for Tauri 2.x are implemented under `scripts/benchmarks/apps/`:
 - `tauri-min`: Bare-window startup and memory comparator (`W5`/`W6`).

@@ -1,4 +1,4 @@
-//! Box sizing, intrinsic measurement, and numerical rules test suite (B-1091 / B-1080).
+//! Box sizing, intrinsic measurement, and numerical rules test suite.
 //!
 //! Validates:
 //! - Sizing fixtures FIX-SIZ-001 through FIX-SIZ-009 matching canonical expectations.

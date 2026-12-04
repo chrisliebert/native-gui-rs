@@ -1463,7 +1463,7 @@ mod tests {
         assert!(is_error);
     }
 
-    /// Acceptance (row B-284): the emitted pair, applied to a scratch repo,
+    /// Acceptance: the emitted pair, applied to a scratch repo,
     /// passes `example_parity`.
     #[test]
     fn scaffolded_pair_passes_example_parity() {

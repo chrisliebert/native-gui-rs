@@ -1268,7 +1268,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
     ///
     /// For native backends (`gtk`, `win32`, `cocoa`), delegates directly to the
     /// shared [`Backend::capture_window_rgba`] and [`Backend::capture_widget_rgba`]
-    /// trait methods (B-945). Window captures include frame decorations where
+    /// trait methods. Window captures include frame decorations where
     /// appropriate (e.g. on Win32, or for Viewport targets), matching live window
     /// borders and titlebars.
     pub fn screenshot(&mut self, target: CaptureTarget) -> GuiResult<CaptureImage> {

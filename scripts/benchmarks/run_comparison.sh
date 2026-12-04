@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BIZ-003 / BENCH-018 comparison runner (Linux lane, backlog B-1238).
+# BIZ-003 / BENCH-018 comparison runner (Linux lane).
 #
 # This is the Linux/macOS companion to `scripts/benchmarks/run_comparison.ps1`
 # (the Windows lane). It mirrors that script's measurement protocol:

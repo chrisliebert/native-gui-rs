@@ -1,4 +1,4 @@
-//! Deterministic BENCH-001 conformance plus the B-870 storage-identity check:
+//! Deterministic BENCH-001 conformance plus the storage-identity check:
 //! no clocks and no measurements.
 
 use native_gui::backend::mock::MockBackend;
@@ -627,7 +627,7 @@ fn practical_margins_use_original_units_and_diagnostics_have_no_scored_floor() {
 }
 
 // ---------------------------------------------------------------------------
-// W2-L large-grid contract (BENCH-012 / B-783): additive BENCH-001/1.1.0.
+// W2-L large-grid contract (BENCH-012): additive BENCH-001/1.1.0.
 // Fixtures and admission rules only - no timing, no support claim.
 // ---------------------------------------------------------------------------
 
@@ -1163,7 +1163,7 @@ fn w2_large_grid_native_gui_audit_records_limits_without_a_support_claim() {
     }
 }
 
-/// B-870: `set_data_grid_rows` must not keep two resident copies of the row
+/// `set_data_grid_rows` must not keep two resident copies of the row
 /// matrix. The manager's `WidgetSpec` and the backend are handed the *same*
 /// `Arc`, so `Arc::ptr_eq` holds after the call. This is the runtime
 /// counterpart of the `manager_eager_copy` source audit above.

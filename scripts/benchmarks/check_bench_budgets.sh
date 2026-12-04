@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PRD section 8.3 performance-budget enforcement (backlog B-343 / DEFENSE-001b).
+# PRD section 8.3 performance-budget enforcement (DEFENSE-001b).
 #
 # Runs the budget-relevant Criterion benchmarks (MockBackend, headless - no
 # display server needed) and fails when a measured median exceeds its PRD

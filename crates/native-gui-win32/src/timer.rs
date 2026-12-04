@@ -1,4 +1,4 @@
-//! Win32 native timer implementation (CAP-010, B-1049).
+//! Win32 native timer implementation (CAP-010).
 
 use std::collections::HashMap;
 use std::time::Instant;

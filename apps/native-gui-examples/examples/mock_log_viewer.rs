@@ -1,4 +1,4 @@
-//! Headless log-viewer walkthrough and verification (B-738 / B-712).
+//! Headless log-viewer walkthrough and verification.
 //!
 //! Verifies portable real-file identity for log rotation, rename-replace,
 //! same-prefix continuity, copytruncate, and disappearance detection.
@@ -264,7 +264,7 @@ fn test_worker_verified_spawn() {
     worker.stop().expect("stop worker");
 }
 
-/// B-1443: Deterministic test that the worker thread survives when the path is temporarily
+/// Deterministic test that the worker thread survives when the path is temporarily
 /// absent between rotation rename and new file recreation without terminating or panicking.
 #[test]
 fn test_worker_survives_rotation_gap_deterministic() {
@@ -299,7 +299,7 @@ fn test_worker_survives_rotation_gap_deterministic() {
     worker.stop().expect("stop worker");
 }
 
-/// B-1455: Verify that a log line containing an embedded NUL byte is sanitized
+/// Verify that a log line containing an embedded NUL byte is sanitized
 /// into a visible symbol (U+2400) and does not exit or crash the viewer.
 #[test]
 fn test_log_file_with_embedded_nul_keeps_running_and_shows_symbol() {

@@ -310,7 +310,7 @@ pub struct TodoBoard {
     /// Pending clear for the text input control (e.g. after AddTask).
     pub clear_input: bool,
     /// Last submitted task title to make Add idempotent within a submit
-    /// batch and suppress asynchronous echo from native text controls (B-1465).
+    /// batch and suppress asynchronous echo from native text controls.
     pub last_submitted: Option<String>,
 }
 
@@ -613,7 +613,7 @@ impl TodoBoard {
         }
 
         // Column containers: vertical-only scrolling, preventing horizontal
-        // scroll when task items are selected or focused (B-1465).
+        // scroll when task items are selected or focused.
         for col in Column::ALL {
             ui.set_container_scroll(widgets.column(col).container, true, false)?;
         }
@@ -766,7 +766,7 @@ impl TodoBoard {
         for action in actions {
             match action {
                 Action::AddTask(title) => {
-                    // B-1465: make Add idempotent per submit batch (ignore duplicate
+                    // Make Add idempotent per submit batch (ignore duplicate
                     // submit with identical text in the same batch).
                     if last_added_in_batch.as_deref() == Some(title.as_str()) {
                         continue;
@@ -890,7 +890,7 @@ impl TodoBoard {
         }
         self.bindings.text(ui, self.widgets.status, &status)?;
 
-        // B-1465: do not rewrite the input from draft on every render; clear only
+        // Do not rewrite the input from draft on every render; clear only
         // when explicitly requested (e.g. after AddTask).
         let mut input_writes = 0;
         if self.clear_input {
@@ -944,12 +944,12 @@ pub fn status_text(state: &AppState) -> String {
     )
 }
 
-/// Maximum character length displayed per task in the list before ellipsizing (B-1465).
+/// Maximum character length displayed per task in the list before ellipsizing.
 /// Prevents row content from exceeding column width and causing sideways scrolling.
 pub const MAX_DISPLAY_TITLE_CHARS: usize = 36;
 
 /// Truncates / ellipsizes long titles so they never exceed the column width and cause
-/// sideways scrolling (B-1465). Full title remains preserved in AppState / Task.
+/// sideways scrolling. Full title remains preserved in AppState / Task.
 pub fn ellipsize_title(title: &str, max_chars: usize) -> String {
     let char_count = title.chars().count();
     if char_count <= max_chars {

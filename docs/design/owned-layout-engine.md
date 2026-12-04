@@ -4,7 +4,13 @@
 > F4 (executor context), F5 (failure conditions); supporting F1, F3, F6.
 > **Date:** 2026-10-08 UTC. **Author:** Copilot.
 > **Decision owner:** Native GUI maintainer.
-> **Status:** Planned epic B-1080; no implementation or runtime parity claimed.
+> **Status:** Shipped Oct 2026. The owned engine replaced Taffy 0.14 at the
+> 2026-10-10 cutover (commit `41510cc1`, "Remove Taffy dependencies"). It is the
+> `layout` module in `native-gui-core` (`crates/native-gui-core/src/layout/`:
+> `box_sizing`, `flex`, `grid`, `tree`), exposed as `native_gui::layout`, with no
+> external dependencies. The rest of this document is the original plan, kept as
+> a design record; where it describes Taffy in the present tense, it describes the
+> code before the cutover.
 > **Zero-Question Score:** 0 unassigned questions; contract and budget approval
 > gates remain assigned to the initial children, not silently resolved here.
 
@@ -12,14 +18,12 @@
 
 | Role | Must read | Reference |
 |---|---|---|
-| Engineer / backlog agent | Outcome, scope, context, dependency table in section 7 | Acceptance, failure conditions |
+| Engineer | Outcome, scope, context, dependency table in section 7 | Acceptance, failure conditions |
 | QA / native verifier | Acceptance, failure conditions, native milestones | Frozen contract and corpus produced by initial children |
 | Maintainer | Scope, decisions, open tensions, assumptions | Milestones and self-critique |
-| Documentation / migration author | Compatibility decisions and final cutover | Roadmap, book and claim-evidence ledger |
+| Documentation / migration author | Compatibility decisions and final cutover | Claim-evidence ledger |
 
-Companions: active backlog,
-product roadmap,
-[testing matrix](../quality/testing-matrix.md), and
+Companions: [testing matrix](../quality/testing-matrix.md), and
 [Architecture Invariants](../reference/architecture.md).
 
 ## Notation Key
@@ -37,14 +41,14 @@ product roadmap,
 
 ## 1. Outcome Statement
 
-After B-1080 closes, Native GUI computes its supported layout contract using original
-repository-owned Rust algorithms and owned public types, with no external layout package
+When this work is complete, Native GUI computes its supported layout contract using original
+repository-owned Rust algorithms and owned public types, with no Taffy package
 in any workspace runtime, build or test dependency graph.
 **[Validated: maintainer direction, 2026-10-08 UTC]**
 
 **Verification:** dependency/lockfile audit, retained owned-only geometry tests,
 and recorded Mock, Win32, GTK4 and Cocoa acceptance. **Outcome score: 3.**
-Completion of planning B-1076 establishes none of these implementation claims.
+The specification alone establishes none of these implementation claims.
 
 ## 2. Scope
 
@@ -54,11 +58,11 @@ Completion of planning B-1076 establishes none of these implementation claims.
 |---|---|---|
 | Owned layout API and tree | Style, dimensions, geometry, measurement inputs, validated mutation and readback; no upstream type aliases at completion | AC-1, AC-4, AC-5 |
 | Box sizing and flex | Fixed/auto/percentage, constraints, intrinsic sizes, padding/margins/gaps, grow/shrink/basis, alignment, reverse and wrapping | AC-2, AC-3 |
-| Native-GUI grid | Explicit/implicit tracks, fixed/auto/percent/fraction/minmax, spans, placement and alignment; freeze repeat/dense and other reachable features in B-1082 | AC-2, AC-4 |
+| Native-GUI grid | Explicit/implicit tracks, fixed/auto/percent/fraction/minmax, spans, placement and alignment; freeze repeat/dense and other reachable features in step 001 | AC-2, AC-4 |
 | Lifecycle and backend mapping | Hidden subtrees, content extents, resize, multiple roots, cache invalidation and native measurement/allocation | AC-5, AC-6, AC-7 |
 | Migration and tooling | Declarative/macro APIs, builder preview/export, generators/MCP, examples, starter, docs and dependency removal | AC-1, AC-4, AC-8 |
 
-These boundaries are **[Validated: B-1082 layout feature inventory, 2026-10-08 UTC]**.
+These boundaries are **[Validated: step 001 layout feature inventory, 2026-10-08 UTC]**.
 The original-engine goal is validated; the detailed contract, supported-field matrix,
 and versioned migration are frozen in Section 8.
 
@@ -66,28 +70,28 @@ and versioned migration are frozen in Section 8.
 
 | Exclusion | Rationale / destination |
 |---|---|
-| Vendoring, forking, translating or copying an external solver's implementation | Does not meet the original-engine goal; use algorithm specifications and original code, not upstream implementation as a coding template |
+| Vendoring, forking, translating or copying Taffy's implementation | Does not meet the original-engine goal; use algorithm specifications and original code, not upstream implementation as a coding template |
 | Substituting another third-party layout solver | Moves the dependency rather than removing it; utility dependencies need separate justification |
-| Browser layout as a whole: DOM, stylesheets/cascade, floats, tables, writing modes and subgrid | Not automatically part of Native GUI's native-GUI contract; B-1082 must inventory any currently reachable use before approving exclusions |
+| Browser layout as a whole: DOM, stylesheets/cascade, floats, tables, writing modes and subgrid | Not automatically part of Native GUI's native-GUI contract; step 001 must inventory any currently reachable use before approving exclusions |
 | Replacing native font shaping, text rasterization or platform controls | Reuse backend measurement; a rectangle solver is not a renderer |
 | Redesigning DataGrid virtualization or GPU rendering | Widget/content behavior is separate from arranging widget rectangles |
 | New builder JSON schema or general application redesign | Preserve current schema and examples; split a required schema change into a gated child rather than silently rewriting documents |
-| Permanent dual-engine support, runtime shadow execution or silent fallback | Temporary selection/oracle exists only during migration and is deleted by B-1100 |
+| Permanent dual-engine support, runtime shadow execution or silent fallback | Temporary selection/oracle exists only during migration and is deleted by step 014 |
 
 Exclusions are **[Validated: original-engine direction; Assumed: verify, H:
-remaining boundaries reviewed by maintainer at B-1082 completion]**.
+remaining boundaries reviewed by maintainer at step 001 completion]**.
 There are no knowingly excluded prerequisites. A discovered prerequisite must
 be added as an explicit dependency before its consumer is claimed.
 
 ### Scope Dependencies
 
-B-1082 is the contract gate; all implementation descendants wait for it.
+Step 001 is the contract gate; all implementation descendants wait for it.
 Grid layout is distinct from the `DataGrid` widget. Platform font measurement
 is an existing seam to preserve, not a new solver dependency.
 
 ### Open Scope Tensions
 
-Raw public `Style` from the prior external layout crate permits more than convenience builders advertise.
+Raw public Taffy `Style` permits more than convenience builders advertise.
 Do not infer the scope solely from examples. The resolution and approval gate
 are specified under Open Tensions.
 
@@ -95,14 +99,14 @@ are specified under Open Tensions.
 
 | ID | Type | Criterion | Score | Annotation |
 |---|---|---|:---:|---|
-| AC-1 | Negative | Final workspace lockfile/metadata and default, all supported features, native, builder, generator, starter and test dependency graphs contain no external layout package, including renamed/git/path copies; active Rust has no external layout imports, aliases, exports or public tree fields. No replacement external solver or copied upstream implementation is introduced. Historical prose/attribution may remain. | 3 | [Validated: maintainer goal; implementation audit B-1100] |
-| AC-2 | Behavioral | Every supported entry in the B-1082 feature matrix has an independent expected geometry/error fixture; the retained corpus passes under the owned-only engine. Hand-derived results win over known old-engine bugs; each intentional difference has a named regression and migration note. | 3 | [Assumed: verify, H; freeze matrix/corpus in B-1082/B-1087] |
-| AC-3 | Behavioral | Independent and temporary differential cases pass, including at least 10,000 fixed-seed valid trees and mutation sequences: no unexplained mismatches, panics or non-finite outputs. Proposed floating tolerance is 0.01 logical pixels per component; final applied integer rectangles are exact under the frozen rounding rule. | 3 | [Assumed: verify, M; B-1087 owner/maintainer freeze tolerance before solver work] |
-| AC-4 | Negative | Each reachable raw style field and public tree use is classified retained/migrated/rejected. Unsupported styles return a documented error, not Flex substitution or a native auto-layout fallback. Existing convenience authoring and saved builder documents pass migration/round-trip tests; changed raw-type callers have versioned migration samples and compile tests. | 3 | [Assumed: verify, H; B-1082 compatibility gate] |
-| AC-5 | Edge case | Invalid numeric input, stale IDs, cycles, invalid constraints and solver failures return the frozen typed error without partial tree mutation or backend geometry writes; dirty work remains retryable. Empty/hidden trees, detach/reparent/remove, zero viewport, root isolation and fractional breakpoints have explicit passing tests. | 3 | [Assumed: verify, H; exact rules frozen by B-1082] |
-| AC-6 | Dependency | Win32, GTK4 and Cocoa runtime children each record actual native bounds, measurement/scroll extents, resize/text/visibility interactions, secondary windows and representative app/builder captures. Proposed native bound tolerance is one physical pixel after scale conversion; scales are Win32 1/1.5/2, GTK4 1/2, Cocoa 1/2. Compile or Mock results do not substitute. | 3 | [Assumed: verify, M; B-1087 freezes tolerance; native owners acquire scale hosts before their rows close] |
-| AC-7 | Non-behavioral | On frozen same-host release-mode 100/1,000/10,000-node cold, resize and leaf-update benchmarks, proposed median and p95 solve times and allocated bytes are at most 1.20 times the recorded old-engine baseline. An unchanged pass performs exactly zero measurements and zero native writes; independent clean roots are not remeasured. Record 5 warmups and 30 measured samples per case; do not impose a false constant-time claim on full output scans. | 3 | [Assumed: verify, M; B-1087 owner/maintainer approve budgets and allocation method before implementation] |
-| AC-8 | Behavioral | Owned engine becomes the sole default only after all solver/native gates pass. Temporary adapter, selector, compatibility exports and oracle dependency are deleted; owned-only tests, default/native CI, builder all-targets and generated starter compilation pass, and migration guide, matrix, claims, book, README and changelog reflect actual evidence. | 3 | [Validated: staged replacement goal; cutover B-1100] |
+| AC-1 | Negative | Final workspace lockfile/metadata and default, all supported features, native, builder, generator, starter and test dependency graphs contain no Taffy package, including renamed/git/path copies; active Rust has no Taffy imports, aliases, exports or public tree fields. No replacement external solver or copied Taffy implementation is introduced. Historical prose/attribution may remain. | 3 | [Validated: maintainer goal; implementation audit step 014] |
+| AC-2 | Behavioral | Every supported entry in the step 001 feature matrix has an independent expected geometry/error fixture; the retained corpus passes under the owned-only engine. Hand-derived results win over known old-engine bugs; each intentional difference has a named regression and migration note. | 3 | [Assumed: verify, H; freeze matrix/corpus in step 001/step 003] |
+| AC-3 | Behavioral | Independent and temporary differential cases pass, including at least 10,000 fixed-seed valid trees and mutation sequences: no unexplained mismatches, panics or non-finite outputs. Proposed floating tolerance is 0.01 logical pixels per component; final applied integer rectangles are exact under the frozen rounding rule. | 3 | [Assumed: verify, M; step 003 owner/maintainer freeze tolerance before solver work] |
+| AC-4 | Negative | Each reachable raw style field and public tree use is classified retained/migrated/rejected. Unsupported styles return a documented error, not Flex substitution or a native auto-layout fallback. Existing convenience authoring and saved builder documents pass migration/round-trip tests; changed raw-type callers have versioned migration samples and compile tests. | 3 | [Assumed: verify, H; step 001 compatibility gate] |
+| AC-5 | Edge case | Invalid numeric input, stale IDs, cycles, invalid constraints and solver failures return the frozen typed error without partial tree mutation or backend geometry writes; dirty work remains retryable. Empty/hidden trees, detach/reparent/remove, zero viewport, root isolation and fractional breakpoints have explicit passing tests. | 3 | [Assumed: verify, H; exact rules frozen by step 001] |
+| AC-6 | Dependency | Win32, GTK4 and Cocoa runtime children each record actual native bounds, measurement/scroll extents, resize/text/visibility interactions, secondary windows and representative app/builder captures. Proposed native bound tolerance is one physical pixel after scale conversion; scales are Win32 1/1.5/2, GTK4 1/2, Cocoa 1/2. Compile or Mock results do not substitute. | 3 | [Assumed: verify, M; step 003 freezes tolerance; native owners acquire scale hosts before their rows close] |
+| AC-7 | Non-behavioral | On frozen same-host release-mode 100/1,000/10,000-node cold, resize and leaf-update benchmarks, proposed median and p95 solve times and allocated bytes are at most 1.20 times the recorded old-engine baseline. An unchanged pass performs exactly zero measurements and zero native writes; independent clean roots are not remeasured. Record 5 warmups and 30 measured samples per case; do not impose a false constant-time claim on full output scans. | 3 | [Assumed: verify, M; step 003 owner/maintainer approve budgets and allocation method before implementation] |
+| AC-8 | Behavioral | Owned engine becomes the sole default only after all solver/native gates pass. Temporary adapter, selector, compatibility exports and oracle dependency are deleted; owned-only tests, default/native CI, builder all-targets and generated starter compilation pass, and migration guide, matrix, claims, book, README and changelog reflect actual evidence. | 3 | [Validated: staged replacement goal; cutover step 014] |
 
 **Complexity:** complex migration, eight epic criteria; child-specific completion
 gates are in section 7. **Definition of done:** all eight criteria and all
@@ -127,7 +131,7 @@ results; widening them after a failure requires maintainer-approved revision.
 | Intrinsic measurement | Backend result under known dimensions and definite/min-content/max-content constraints | One cached unconstrained text width |
 | Root | Independently sized registered layout tree, often a window/dialog | One global window |
 | Applied geometry | Parent-local logical rectangles mapped once to native coordinates/scale | Screen coordinates or rounding at every recursive step |
-| Oracle | Temporary comparison against pinned legacy external solver (v0.14.0) plus independent expectations | Old-engine output is always correct |
+| Oracle | Temporary comparison against pinned Taffy plus independent expectations | Old-engine output is always correct |
 | Grid | Container track/placement algorithm | DataGrid's row virtualization |
 
 ### Decisions Already Made
@@ -135,29 +139,29 @@ results; widening them after a failure requires maintainer-approved revision.
 | Decision | Rationale / annotation | Date / owner |
 |---|---|---|
 | Original engine; no vendoring or alternate solver | Independence is the requested outcome [Validated: maintainer] | 2026-10-08 / maintainer |
-| Planning only in this session | Epic is not authorization to begin implementing its children [Validated: request] | 2026-10-08 / maintainer |
-| Own API first, staged replacement, remove oracle last | Separate public contract from solver and preserve a comparison path [Assumed: verify, H; B-1082 gate] | 2026-10-08 / plan |
+| Specification only in this session | The epic does not authorize implementing its children [Validated: request] | 2026-10-08 / maintainer |
+| Own API first, staged replacement, remove oracle last | Separate public contract from solver and preserve a comparison path [Assumed: verify, H; step 001 gate] | 2026-10-08 / plan |
 | Pure shared solver; platform measurement/mapping stay in library backends | Preserve backend-agnostic apps [Validated: repository conventions] | 2026-10-08 / plan |
-| Prefer a module in native-gui-core unless dependency separation requires a crate | Avoid introducing packaging/abstraction without a demonstrated need [Assumed: verify, H; B-1084 owner] | 2026-10-08 / plan |
+| Prefer a module in native-gui-core unless dependency separation requires a crate | Avoid introducing packaging/abstraction without a demonstrated need [Assumed: verify, H; step 002 owner] | 2026-10-08 / plan |
 
 ### Dependencies
 
 | Dependency | Status / owner | Blocker |
 |---|---|---|
-| Contract inventory B-1082 | Done (Section 8); gates B-1084 and B-1087 | Yes, solver |
-| API B-1084 and corpus/baseline B-1087 | Open; disjoint scopes may run after inventory | Yes, solver |
-| Native runtime/scaling hosts | Required; B-1097/B-1098/B-1099 owners acquire evidence | Yes, final cutover |
+| Contract inventory step 001 | Done (Section 8); gates step 002 and step 003 | Yes, solver |
+| API step 002 and corpus/baseline step 003 | Open; disjoint scopes may run after inventory | Yes, solver |
+| Native runtime/scaling hosts | Required; step 011/step 012/step 013 owners acquire evidence | Yes, final cutover |
 | Shared-file scope reservation | Re-read claims before editing core/backends/Cargo/book | Yes, conflicting lanes |
 
 ### Constraints
 
 | Constraint | Source / annotation |
 |---|---|
-| Pre-cutover external layout crate is 0.14.0 with std/flexbox/tree/content-size/grid enabled | [Validated: workspace Cargo.toml snapshot] |
+| Taffy is currently 0.14.0 with std/flexbox/tree/content-size/grid enabled | [Validated: workspace Cargo.toml snapshot] |
 | Public Ui tree/node map, Node.style, exported enums and TextMeasure types leak upstream API | [Validated: native-gui-core ui.rs/declarative.rs/lib.rs and Native GUI lib.rs] |
 | Builder accesses raw tree; backends can perform native flow allocation | [Validated: builder wysiwyg/layout.rs and GTK/core layout integration] |
 | Current seed_branch selects Flex for visible nodes; grid construction tests are not runtime grid evidence | [Validated: core ui.rs/declarative.rs snapshot; inventory must investigate, not bless] |
-| Exact source compatibility with upstream types cannot survive complete type removal | [Validated: Rust public type identity; maintainer approves versioned migration in B-1082] |
+| Exact source compatibility with Taffy types cannot survive complete type removal | [Validated: Rust public type identity; maintainer approves versioned migration in step 001] |
 
 ### Stakeholders
 
@@ -190,16 +194,16 @@ and silent fallback are expressly insufficient.
 | When may the default change? | Temporal | After all three runtime rows and solver gates pass | H |
 | Who approves raw API breakage and budgets? | Ownership | Maintainer at inventory/baseline completion, before dependent work | H |
 
-**Score:** 0 unassigned questions. B-1082 inventory is complete and frozen in Section 8.
-Ready to dispatch **B-1084** and **B-1087**. Later children remain gated on their dependencies.
+**Score:** 0 unassigned questions. The step 001 inventory is complete and frozen in Section 8.
+At the time of writing, steps 002 and 003 were ready to start; later steps waited on their dependencies.
 
 ## 7. Implementation Guidance
 
 ### Suggested Approach
 
-Maintain an owned style/geometry boundary with a temporary internal legacy adapter.
+Maintain an owned style/geometry boundary with a temporary internal Taffy adapter.
 Use owned fields, not public upstream aliases. A deprecated compatibility path
-may exist during migration but cannot survive B-1100. Keep one selected solver
+may exist during migration but cannot survive step 014. Keep one selected solver
 per UI; no runtime shadow computation or success-shaped fallback.
 
 Separate measure, solve and apply. Validate a whole pass before applying
@@ -209,7 +213,7 @@ Cache by node/style revision, available constraints and measurement revision;
 invalidate text/font/theme/DPI/visibility changes as applicable. Never claim
 bounded output scanning merely because measurement invalidation is bounded.
 
-B-1082 freezes definite/indefinite percentage rules, automatic minima,
+Step 001 freezes definite/indefinite percentage rules, automatic minima,
 min-greater-than-max behavior, aspect ratio/position support, auto margins,
 baseline/overflow handling, invalid inputs and numeric/resource limits.
 Negative margins are not automatically invalid. Specify finite depth/node/track
@@ -231,25 +235,25 @@ must not double-apply gaps/margins or feed computed allocations back as requests
 
 ### Milestones / Checkpoints
 
-Parent **B-1080** is a tracker, not a claimable solver task. All children are P1.
-Read dependency state and reserve overlapping scopes before claiming.
+The parent is a tracker, not a solver task. All steps are high priority.
+Check dependency state and avoid overlapping scopes before starting a step.
 
 | Child | Depends on | Deliverable / completion checkpoint | Effort |
 |---|---|---|---|
-| B-1082 / 001 | None | Complete supported-field/behavior matrix, fixture plan, error/numeric policy and approved version migration (Done 2026-10-08 UTC, Section 8) | M |
-| B-1084 / 002 | B-1082 | Owned API/measurement inputs/accessors, temporary adapter, raw caller migration and compile coverage | L |
-| B-1087 / 003 | B-1082 | Independent/application corpus, pinned isolated oracle, immutable benchmark/seed/rounding/budget policy (Done 2026-10-08 UTC, Section 8.7) | L |
-| B-1089 / 004 | B-1084, B-1087 | Validated tree/IDs/mutation/cache lifecycle; deterministic mutation and no-op tests | M |
-| B-1091 / 005 | B-1089 | Box/intrinsic sizing, constraints/position/overflow semantics and passing sizing fixtures | L |
-| B-1092 / 006 | B-1091 | Single-line flex, iterative grow/shrink constraints and passing alignment fixtures | L |
-| B-1093 / 007 | B-1092 | Wrapping/reverse/line distribution and fractional-breakpoint nested reflow tests | M |
-| B-1094 / 008 | B-1091 | Frozen grid track/placement/span contract with runtime geometry fixtures | L |
-| B-1095 / 009 | B-1093, B-1094 | Ui/Mock/authoring integration; both selected engines pass tests/examples/builder; failures propagate | L |
-| B-1096 / 010 | B-1095 | Independent/differential/seeded robustness and frozen timing/allocation/operation budgets pass | L |
-| B-1097 / 011 | B-1096 | Windows native contracts, actual bounds, DPI/reflow/app/dialog/builder evidence | M |
-| B-1098 / 012 | B-1096 | Linux native allocation/scrolling/reflow/scaling and app/dialog/builder evidence | M |
-| B-1099 / 013 | B-1096 | macOS main-thread frames/Retina/reflow/app/dialog/builder evidence | M |
-| B-1100 / 014 | B-1097, B-1098, B-1099 | Sole owned solver; external layout crate fully removed; owned-only verification and published migration/evidence | M |
+| 001 | None | Complete supported-field/behavior matrix, fixture plan, error/numeric policy and approved version migration (Done 2026-10-08 UTC, Section 8) | M |
+| 002 | step 001 | Owned API/measurement inputs/accessors, temporary adapter, raw caller migration and compile coverage | L |
+| 003 | step 001 | Independent/application corpus, pinned isolated oracle, immutable benchmark/seed/rounding/budget policy (Done 2026-10-08 UTC, Section 8.7) | L |
+| 004 | step 002, step 003 | Validated tree/IDs/mutation/cache lifecycle; deterministic mutation and no-op tests | M |
+| 005 | step 004 | Box/intrinsic sizing, constraints/position/overflow semantics and passing sizing fixtures | L |
+| 006 | step 005 | Single-line flex, iterative grow/shrink constraints and passing alignment fixtures | L |
+| 007 | step 006 | Wrapping/reverse/line distribution and fractional-breakpoint nested reflow tests | M |
+| 008 | step 005 | Frozen grid track/placement/span contract with runtime geometry fixtures | L |
+| 009 | step 007, step 008 | Ui/Mock/authoring integration; both selected engines pass tests/examples/builder; failures propagate | L |
+| 010 | step 009 | Independent/differential/seeded robustness and frozen timing/allocation/operation budgets pass | L |
+| 011 | step 010 | Windows native contracts, actual bounds, DPI/reflow/app/dialog/builder evidence | M |
+| 012 | step 010 | Linux native allocation/scrolling/reflow/scaling and app/dialog/builder evidence | M |
+| 013 | step 010 | macOS main-thread frames/Retina/reflow/app/dialog/builder evidence | M |
+| 014 | step 011, step 012, step 013 | Sole owned solver; Taffy fully removed; owned-only verification and published migration/evidence | M |
 
 These are scope estimates, not deadlines. API/corpus may overlap only with
 disjoint reservations. Wrapping/grid may overlap only after extracting disjoint
@@ -267,25 +271,25 @@ Retain independent geometry fixtures after deleting the temporary oracle.
 ## Open Tensions
 
 1. **Complete dependency removal versus source compatibility:** retaining
-   the raw upstream re-export or tree forever violates AC-1. Proposed resolution:
+   `native_gui::taffy` or the raw tree forever violates AC-1. Proposed resolution:
    preserve convenience behavior, use temporary deprecations, then publish a
    maintainer-approved versioned breaking migration. **Owner:** maintainer.
-   **Deadline:** B-1082 completion, before B-1084. No approved version yet.
+   **Deadline:** step 001 completion, before step 002. No approved version yet.
 2. **Bounded native-GUI grid versus exposed CSS surface:** examples alone cannot
    justify removal. Proposed resolution: field inventory with tests and explicit
-   approved rejection/migration for exclusions. **Owner:** B-1082 engineer and
-   maintainer. **Deadline:** B-1082 completion, before grid implementation.
+   approved rejection/migration for exclusions. **Owner:** step 001 engineer and
+   maintainer. **Deadline:** step 001 completion, before grid implementation.
 3. **Numerical/performance budgets versus unknown baseline variance:** 0.01
    logical pixel, one physical pixel and 1.20 ratios are frozen in Section 8.7
-   with measured release-mode evidence across 100/1,000/10,000 nodes (Done B-1087).
+   with measured release-mode evidence across 100/1,000/10,000 nodes (Done step 003).
 
 ## Assumption Registry
 
 | ID | Assumption / annotation | Underpins | Confidence | Invalidation |
 |---|---|---|---|---|
-| A-1 | A bounded native-GUI contract covers applications without implementing all browser layout [Assumed: verify, B-1082 owner] | Scope / migration | H | Required raw-style usages exceed proposed subset |
-| A-2 | Proposed numeric/native tolerance is achievable [Assumed: verify, B-1087 owner] | AC-3 / AC-6 | M | Baseline fixtures show inconsistent rounding/allocation |
-| A-3 | Proposed timing/allocation budgets are attainable [Assumed: verify, B-1087 owner] | AC-7 | M | Frozen same-host measurements show infeasibility/unstable baseline |
+| A-1 | A bounded native-GUI contract covers applications without implementing all browser layout [Assumed: verify, step 001 owner] | Scope / migration | H | Required raw-style usages exceed proposed subset |
+| A-2 | Proposed numeric/native tolerance is achievable [Assumed: verify, step 003 owner] | AC-3 / AC-6 | M | Baseline fixtures show inconsistent rounding/allocation |
+| A-3 | Proposed timing/allocation budgets are attainable [Assumed: verify, step 003 owner] | AC-7 | M | Frozen same-host measurements show infeasibility/unstable baseline |
 | A-4 | Required scaled native hosts can be obtained [Assumed: verify, native row owners] | AC-6 / cutover | M | Scale or runtime host unavailable; row stays open |
 
 No assumption licenses skipping a gate. Evidence dates are this snapshot;
@@ -321,28 +325,28 @@ revalidate before execution if more than 30 days old.
 | Independent or native fixtures contradict pinned oracle output | AC-2/AC-3, corpus | Old behavior cannot be assumed correct |
 | Frozen budget/tolerance fails reproducibly | AC-3/AC-6/AC-7 | Fix or approve explicit evidence-backed policy change |
 | Native scale host unavailable or layout seam changes during implementation | Dependencies, native milestones | Cutover evidence remains blocked |
-## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (B-1082)
+## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (step 001)
 
-> **Status:** Frozen 2026-10-08 UTC (B-1082 completion gate).
-> **Scope:** Exhaustive inventory of pre-cutover upstream layout types/styles/tree interfaces across Native GUI,
+> **Status:** Frozen 2026-10-08 UTC (step 001 completion gate).
+> **Scope:** Exhaustive inventory of Taffy types/styles/tree interfaces across Native GUI,
 > classification of every reachable style field, advertised grid vs runtime reality analysis,
 > coordinate/numeric invariants, fixture catalog (AC-2/AC-3), and versioned source migration (AC-4).
 
 ### 8.1 Public and Internal API Surface Inventory
 
-Before the 2026-10-10 cutover, Native GUI coupled to an external `0.14` layout crate (`legacy_layout`) across multiple layers:
+Before the 2026-10-10 cutover, Native GUI depended on Taffy 0.14 and re-exported it across multiple layers (this inventory describes that code):
 
 1. **Direct Re-exports and Public Modules:**
-   - `crates/native-gui-core/src/lib.rs:141`: `pub use <external_layout>;` (exposed entire upstream crate).
-   - `crates/native-gui/src/lib.rs:32`: `pub use native_gui_core::<external_layout>;` (re-exported facade).
-   - `crates/native-gui-core/src/declarative.rs:4`: `pub use <external_layout>::style::AlignSelf;`.
-   - `crates/native-gui-core/src/declarative.rs:5-8`: imported `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
+   - `crates/native-gui-core/src/lib.rs:141`: `pub use taffy;` (exposes entire upstream crate).
+   - `crates/native-gui/src/lib.rs:32`: `pub use native_gui_core::taffy;` (re-exports facade).
+   - `crates/native-gui-core/src/declarative.rs:4`: `pub use taffy::style::AlignSelf;`.
+   - `crates/native-gui-core/src/declarative.rs:5-8`: imports `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
 2. **Declarative Tree Contracts:**
-   - `native_gui_core::declarative::Node<'a>` contained raw upstream fields:
-     - `pub style: Style` (`<external_layout>::style::Style`)
-     - `pub align_self: Option<AlignSelf>` (`<external_layout>::style::AlignSelf`)
-     - `pub flex_basis: Option<Dimension>` (`<external_layout>::style::Dimension`)
-   - `Node` builder methods took or returned upstream types:
+   - `native_gui_core::declarative::Node<'a>` contains raw public Taffy fields:
+     - `pub style: Style` (`taffy::style::Style`)
+     - `pub align_self: Option<AlignSelf>` (`taffy::style::AlignSelf`)
+     - `pub flex_basis: Option<Dimension>` (`taffy::style::Dimension`)
+   - `Node` builder methods take or return Taffy types:
      - `flex_direction(FlexDirection)`, `flex_wrap(FlexWrap)`, `align_items(AlignItems)`, `justify_content(JustifyContent)`, `align_content(AlignContent)`, `align_self(AlignSelf)`, `flex_basis(Dimension)`, `display(Display)`.
 3. **Backend Measurement Contracts:**
    - `native_gui_core::ui::TextMeasure` trait (`crates/native-gui-core/src/ui.rs:91-99`):
@@ -350,31 +354,31 @@ Before the 2026-10-10 cutover, Native GUI coupled to an external `0.14` layout c
      fn measure_text(
          &self,
          widget_id: crate::widgets::WidgetId,
-         known_dimensions: legacy_layout::geometry::Size<Option<f32>>,
-         available_space: legacy_layout::geometry::Size<legacy_layout::style::AvailableSpace>,
-     ) -> Option<legacy_layout::geometry::Size<f32>>;
+         known_dimensions: taffy::geometry::Size<Option<f32>>,
+         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+     ) -> Option<taffy::geometry::Size<f32>>;
      ```
    - Inherited by `Backend` and implemented across `native-gui-mock`, `native-gui-win32`, and `native-gui-gtk`.
 4. **Shared Ui Manager Fields and State:**
-   - `Ui<B>` (`crates/native-gui-core/src/ui.rs:1393-1394`) previously exposed:
-     - raw public access to the external layout solver tree
-     - raw public widget-to-node map
+   - `Ui<B>` (`crates/native-gui-core/src/ui.rs:1393-1394`):
+     - `pub taffy: taffy::TaffyTree` (raw public access to the layout solver)
+     - `pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>` (raw public node map)
 5. **Internal Consumers and Tooling:**
-   - `apps/native-gui-builder`: `src/wysiwyg/layout.rs` queried/updated the raw solver node map.
-   - `tools/mcp`: `src/authoring.rs` emitted snippet templates using the upstream `FlexDirection::Column` path.
-   - Headless contract tests: `crates/native-gui/tests/functional_flow.rs` previously invoked `.set_style(...)` directly on the external tree.
-   - `starter-template`: cleanly decoupled (contained zero direct external layout references).
+   - `apps/native-gui-builder`: `src/wysiwyg/layout.rs` queries `ui.taffy_nodes[&widgets.column]`, reads `ui.taffy.style(...)`, and writes `ui.taffy.set_style(...)`.
+   - `tools/mcp`: `src/authoring.rs` emits snippet templates containing `native_gui::taffy::style::FlexDirection::Column`.
+   - Headless contract tests: `crates/native-gui/tests/functional_flow.rs` (lines 2540, 2561, 2616) invokes `ui.taffy.set_style(...)`.
+   - `starter-template`: cleanly decoupled (contains zero direct Taffy references).
 
 ### 8.2 Comprehensive Style Field Classification & Feature Matrix
 
-Every field of the pre-cutover `Style` struct is categorized into one of three classifications:
+Every field of `taffy::style::Style` is categorized into one of three classifications:
 - **Supported:** Implemented in the owned layout engine with full parity.
 - **Rejected:** Deliberately excluded as non-native/web-specific; attempting to set via owned API returns a typed error.
 - **Migrated:** Replaced by high-level semantic widget or Ui manager properties.
 
-| Legacy Field & Upstream Type | Status | Owned Replacement (`native_gui::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
+| Taffy Field & Upstream Type | Status | Owned Replacement (`native_gui::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
 |---|---|---|---|---|
-| `display: Display` | Supported | `Display` (`Flex`, `Grid`, `None`) | `Flex`: standard flexbox container; `Grid`: native-GUI grid container (B-1094); `None`: collapsed hidden widget (0x0). | `Display::Block` is **Rejected**: web-CSS document flow is unsuited for native desktop GUI. Setting `Block` returns `GuiError::UnsupportedLayoutMode("block")`. |
+| `display: Display` | Supported | `Display` (`Flex`, `Grid`, `None`) | `Flex`: standard flexbox container; `Grid`: native-GUI grid container (step 008); `None`: collapsed hidden widget (0x0). | `Display::Block` is **Rejected**: web-CSS document flow is unsuited for native desktop GUI. Setting `Block` returns `GuiError::UnsupportedLayoutMode("block")`. |
 | `size: Size<Dimension>` | Supported | `Size<Dimension>` | Fixed px length, percentage of definite parent, or `Auto`. | N/A |
 | `min_size: Size<Dimension>` | Supported | `Size<Dimension>` | Floor constraint; takes precedence over `size` and `max_size`. | N/A |
 | `max_size: Size<Dimension>` | Supported | `Size<Dimension>` | Ceiling constraint; clamped by `min_size`. | N/A |
@@ -398,10 +402,10 @@ Every field of the pre-cutover `Style` struct is categorized into one of three c
 | `justify_self: Option<AlignSelf>` | Supported | `AlignSelf` | Individual inline-axis alignment override for grid items. | Ignored in flexbox mode. |
 | `align_content: Option<AlignContent>` | Supported | `AlignContent` (`Start`, `End`, `Center`, `Stretch`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`) | Distribution of wrapped lines along cross axis. | N/A |
 | `justify_content: Option<JustifyContent>` | Supported | `JustifyContent` (`Start`, `End`, `Center`, `Stretch`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`) | Distribution of items along main axis. | N/A |
-| `grid_template_rows` | Supported | `Vec<TrackSizingFunction>` | Explicit grid row track sizing (`Fixed`, `Percent`, `Fr`, `Auto`, `MinMax`). | B-1094 native grid contract. |
-| `grid_template_columns` | Supported | `Vec<TrackSizingFunction>` | Explicit grid column track sizing (`Fixed`, `Percent`, `Fr`, `Auto`, `MinMax`). | B-1094 native grid contract. |
-| `grid_auto_rows` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid row tracks. | B-1094 native grid contract. |
-| `grid_auto_columns` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid column tracks. | B-1094 native grid contract. |
+| `grid_template_rows` | Supported | `Vec<TrackSizingFunction>` | Explicit grid row track sizing (`Fixed`, `Percent`, `Fr`, `Auto`, `MinMax`). | step 008 native grid contract. |
+| `grid_template_columns` | Supported | `Vec<TrackSizingFunction>` | Explicit grid column track sizing (`Fixed`, `Percent`, `Fr`, `Auto`, `MinMax`). | step 008 native grid contract. |
+| `grid_auto_rows` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid row tracks. | step 008 native grid contract. |
+| `grid_auto_columns` | Supported | `Vec<TrackSizingFunction>` | Sizing for implicitly created grid column tracks. | step 008 native grid contract. |
 | `grid_auto_flow` | Supported | `GridAutoFlow` (`Row`, `Column`) | Placement direction for unplaced grid children. | Dense packing is **Rejected**: non-deterministic order breaks keyboard focus order. Returns `GuiError::UnsupportedLayoutMode("grid_dense")`. |
 | `grid_row: Line<GridPlacement>` | Supported | `GridSpan` | Row start index and span count. | Subgrid is **Rejected**: CSS subgrid is omitted. Returns `GuiError::UnsupportedLayoutMode("subgrid")`. |
 | `grid_column: Line<GridPlacement>` | Supported | `GridSpan` | Column start index and span count. | Subgrid is **Rejected**. |
@@ -411,13 +415,13 @@ Every field of the pre-cutover `Style` struct is categorized into one of three c
 
 A critical discovery of this inventory is the disparity between advertised declarative Grid APIs and actual runtime execution in previous versions:
 
-1. **Advertised Surface:** `declarative::Grid::new()`, `Container::grid()`, and `Node::grid()` construct a `Node` with `style.display = Display::Grid`. `DeclarativeUi::render` assigned this style into the external layout tree.
-2. **Runtime Overwrite Gap:** In `crates/native-gui-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` previously executed:
+1. **Advertised Surface:** `declarative::Grid::new()`, `Container::grid()`, and `Node::grid()` construct a `Node` with `style.display = Display::Grid`. `DeclarativeUi::render` assigns this style into `self.taffy`.
+2. **Runtime Overwrite Gap:** In `crates/native-gui-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` executed:
    ```rust
    let expected_display = if is_hidden {
-       legacy_layout::style::Display::None
+       taffy::style::Display::None
    } else {
-       legacy_layout::style::Display::Flex
+       taffy::style::Display::Flex
    };
    if next.display != expected_display {
        next.display = expected_display;
@@ -425,7 +429,7 @@ A critical discovery of this inventory is the disparity between advertised decla
    }
    ```
    Because `seed_branch` unconditionally forced every visible widget to `Display::Flex`, any application attempting to use `Grid` was actually computed as a horizontal or vertical Flex container!
-3. **Frozen Native-GUI Grid Contract (for B-1094):**
+3. **Frozen Native-GUI Grid Contract (for step 008):**
    - The owned layout engine preserves `Display::Grid` on nodes configured as grids.
    - Sizing functions supported: `Fixed(px)`, `Percent(%)`, `Flex(fr)`, `Auto`, and `MinMax(min, max)`.
    - Grid placement: explicit column and row placement with 1-based indexing and multi-track spans.
@@ -456,7 +460,7 @@ A critical discovery of this inventory is the disparity between advertised decla
 
 ### 8.5 Test Corpus Specification & Fixture Catalog
 
-The test corpus for epic B-1080 comprises 54 independent hand-derived geometry fixtures across 7 categories:
+The test corpus for this work comprises 54 independent hand-derived geometry fixtures across 7 categories:
 
 | Fixture ID | Category | Scenario Description | Expected Outcome |
 |---|---|---|---|
@@ -517,39 +521,37 @@ The test corpus for epic B-1080 comprises 54 independent hand-derived geometry f
 
 ### 8.6 Versioned Source Migration Plan
 
-To ensure a smooth migration without breaking external adopters while epic B-1080 progresses, changes will roll out across four controlled phases:
+To ensure a smooth migration without breaking external adopters changes rolled out across four controlled phases:
 
-1. **Phase 1: Inventory & Policy Freeze (B-1082 - Current):**
+1. **Phase 1: Inventory & Policy Freeze (step 001, done 2026-10-08):**
    - Publish this specification.
    - Zero Rust signature changes; zero solver changes.
-2. **Phase 2: Introduction of Owned Layout Types (B-1084):**
+2. **Phase 2: Introduction of Owned Layout Types (step 002):**
    - Create `crates/native-gui-core/src/layout/` module providing original types:
      - `native_gui_core::layout::Style`, `Display`, `FlexDirection`, `FlexWrap`, `AlignItems`, `JustifyContent`, `AlignSelf`, `AlignContent`, `Dimension`, `LengthPercentage`, `LengthPercentageAuto`, `Rect`, `Size`.
-   - Deprecate raw external layout exports during migration:
-     ```rust
-     #[deprecated(since = "1.1.0", note = "use native_gui::layout::* instead of the legacy external layout module")]
-     pub use legacy_layout;
-     ```
-   - Provide non-allocating conversions between owned layout types and internal legacy solver types.
+   - Deprecate raw Taffy exports. (A temporary deprecated `pub use taffy;` was considered
+     here; it was never needed, because the cutover removed `native_gui::taffy`
+     before the 1.0 release.)
+   - Provide non-allocating conversions between owned layout types and internal Taffy types.
    - Expose safe `Ui` accessors: `Ui::set_layout_style(id, style)` and `Ui::layout_style(id)`.
-3. **Phase 3: Original Solver Implementation (B-1089 - B-1094):**
+3. **Phase 3: Original Solver Implementation (steps 004–008):**
    - Implement the owned tree, box sizing, flex solver, and native grid solver behind internal feature gating.
-   - Verify all 54 fixtures against both the new solver and the pinned legacy oracle.
-4. **Phase 4: Removal and Cutover (B-1095 - B-1100):**
+   - Verify all 54 fixtures against both the new solver and the pinned Taffy oracle.
+4. **Phase 4: Removal and Cutover (steps 009–014):**
    - Switch default solver to the original Native GUI layout engine.
-   - Delete the external layout crate dependency from all `Cargo.toml` files across the workspace.
-   - Remove deprecated compatibility re-exports and delete internal conversion adapters.
+   - Delete `taffy` dependency from all `Cargo.toml` files across the workspace.
+   - Remove the `pub use taffy;` re-export and delete internal conversion adapters.
 
 #### Caller Migration Guide
 
-**Before (Legacy External-Solver Caller):**
+**Before (Raw Taffy Caller):**
 ```rust
-use native_gui::legacy_layout::style::{Dimension, FlexDirection, Style};
+use native_gui::taffy::style::{Dimension, FlexDirection, Style};
 
 let mut style = Style::default();
 style.flex_direction = FlexDirection::Column;
 style.size.width = Dimension::length(200.0);
-ui.legacy_tree.set_style(node_id, style).unwrap();
+ui.taffy.set_style(node_id, style).unwrap();
 ```
 
 **After (Owned Layout Caller):**
@@ -571,33 +573,21 @@ let node = Container::vertical()
     .min_size(200.0, 150.0);
 ```
 
-### 8.7 Frozen Baseline Benchmarks, Oracle Comparison Policy and Immutable Budgets (B-1087)
+### 8.7 Frozen Baseline Benchmarks, Oracle Comparison Policy and Immutable Budgets (step 003)
 
-> **Status:** Frozen 2026-10-08 UTC (B-1087 completion gate).
-> **Scope:** Independent geometry corpus frozen in `tests/fixtures/layout/`, legacy 0.14 oracle comparison tolerance contract, reproducible multi-node benchmark baselines, and performance/allocation budgets for epic B-1080.
+> **Status:** Frozen 2026-10-08 UTC (step 003 completion gate).
+> **Scope:** Independent geometry corpus frozen in `tests/fixtures/layout/`, Taffy 0.14 oracle comparison tolerance contract, reproducible multi-node benchmark baselines, and performance/allocation budgets for this work.
 
 #### 1. Pinned Oracle Differential Comparison Contract
 - **Differential Tolerance (AC-3):** Strict `0.01` logical pixels per spatial component (`|computed - expected| <= 0.01`). Applied integer bounds must exactly match `(logical * scale).round() as i32`.
 - **Native Platform Tolerance (AC-6):** Exactly `1` physical pixel after DPI scale conversion (`1.0`, `1.5`, `2.0` on Win32; `1.0`, `2.0` on GTK4 and Cocoa).
-- **Oracle Status:** The pinned pre-cutover `0.14.0` external solver was utilized strictly as an isolated, migration-time validation oracle. Where old-engine bugs or discrepancies existed (e.g. historical `seed_branch` forcing `Display::Flex` over `Display::Grid`), hand-derived expected corpus fixtures in Section 8.5 are authoritative.
+- **Oracle Status:** Taffy 0.14.0, pinned, was the pre-cutover oracle. It was used only as an isolated, migration-time validation oracle and was removed at the cutover. Where old-engine bugs or discrepancies existed (e.g. historical `seed_branch` forcing `Display::Flex` over `Display::Grid`), hand-derived expected corpus fixtures in Section 8.5 are authoritative.
 
-#### 2. Reproducible Baseline Benchmarks (Release Mode, 5 Warmups, 30 Samples)
-Recorded on the primary development host using the pre-cutover `0.14.0` external layout solver over 100, 1,000, and 10,000 node hierarchical UI trees (depth 3-4, branching factor 10):
-
-| Tree Size | Path / Operation | Median Time | p95 Time | Min Time | Max Time |
-|---|---|---|---|---|---|
-| **100 Nodes** | Cold Solve | 0.99 ms (992.0 µs) | 1.08 ms (1083.4 µs) | 0.89 ms | 1.15 ms |
-| | Window Resize | 0.46 ms (463.9 µs) | 0.50 ms (500.7 µs) | 0.42 ms | 0.53 ms |
-| | Leaf Style Update | 0.50 ms (502.2 µs) | 0.60 ms (604.3 µs) | 0.45 ms | 0.65 ms |
-| **1,000 Nodes** | Cold Solve | 23.61 ms (23,609.8 µs) | 25.09 ms (25,087.8 µs) | 21.90 ms | 26.12 ms |
-| | Window Resize | 10.77 ms (10,770.2 µs) | 11.72 ms (11,719.5 µs) | 10.05 ms | 12.30 ms |
-| | Leaf Style Update | 12.47 ms (12,470.1 µs) | 13.31 ms (13,310.0 µs) | 11.50 ms | 13.90 ms |
-| **10,000 Nodes** | Cold Solve | 584.84 ms (584,840.8 µs) | 613.72 ms (613,719.4 µs) | 550.20 ms | 640.10 ms |
-| | Window Resize | 270.87 ms (270,868.2 µs) | 281.19 ms (281,191.8 µs) | 255.40 ms | 295.30 ms |
-| | Leaf Style Update | 334.80 ms (334,800.6 µs) | 357.54 ms (357,538.1 µs) | 310.00 ms | 370.20 ms |
+#### 2. Baseline Benchmarks
+Before the cutover, release-mode timings (5 warm-ups, 30 samples) were recorded on the primary development host using `taffy` 0.14.0 over 100, 1,000 and 10,000-node hierarchical UI trees (depth 3-4, branching factor 10), covering cold solve, window resize and leaf style update. The raw samples were not committed, so the figures are not reproduced here.
 
 #### 3. Immutable Performance and Allocation Budgets (AC-7)
-- **Time Ratio Budget:** The owned layout engine median and p95 solve times must not exceed **1.20x** of the baseline numbers above under identical host conditions.
+- **Time Ratio Budget:** The owned layout engine median and p95 solve times were set to stay within **1.20x** of that baseline under identical host conditions. `crates/native-gui-core/tests/layout_robustness.rs` exercises the same operations at each tree size and checks the incremental invariant below.
 - **Incremental Invariant:** Clean passes where no node or constraint changes must perform exactly **zero** intrinsic measurements and **zero** native writes. Independent layout roots must remain completely isolated.
 
 ## Appendix

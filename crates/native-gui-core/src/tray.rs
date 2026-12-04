@@ -1,4 +1,4 @@
-//! Portable system tray service model (CAP-006, CAP-007, B-957).
+//! Portable system tray service model (CAP-006, CAP-007).
 //!
 //! Provides the shared, backend-agnostic specification and identifiers for
 //! system tray (notification area / status item) icons.
@@ -39,7 +39,7 @@ pub struct TrayIconSpec {
     pub menu: Option<MenuId>,
     /// Whether the tray icon is visible in the status area.
     pub visible: bool,
-    /// Optional raw icon pixels (CAP-006, B-988).
+    /// Optional raw icon pixels (CAP-006).
     ///
     /// The shared encoding contract is a **square straight-alpha RGBA
     /// raster**: `side * side * 4` bytes in row-major order. A lane whose

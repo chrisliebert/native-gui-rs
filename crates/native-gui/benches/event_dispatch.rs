@@ -1,6 +1,6 @@
 //! Event polling and dispatch latency on the Mock backend.
 //!
-//! Backlog B-326 (DEFENSE-001), target (b): `poll_event` / `wait_event`
+//! Target (b): `poll_event` / `wait_event`
 //! dispatch latency per cycle. Maps to the PRD section 8.3 budget
 //! "`poll_event` dispatch completes in under 1 ms".
 

@@ -7,10 +7,9 @@
 //! bytes with [`TuiBackend::snapshot_rgba`].
 //!
 //! The lane starts with the foundational kinds (`Window`, `Container`,
-//! `Label`, `Button`); the remaining [`WidgetKind`] variants are mapped by
-//! B-1184.
+//! `Label`, `Button`); the remaining [`WidgetKind`] variants are mapped.
 //!
-//! # Settle and E2E (B-1202)
+//! # Settle and E2E
 //!
 //! A frame is only trustworthy after the harness has drained every queued
 //! event and rendered the same cell grid twice. [`TuiBackend::render`]
@@ -62,7 +61,7 @@ pub const MAX_COMPRESSED_COLS: usize = 20;
 pub use grid::{Cell, CellGrid, CellStyle, CELL_HEIGHT_PX, CELL_WIDTH_PX};
 
 /// Environment variable a headless runner sets in the spawned example process
-/// to request one PNG of the settled frame (B-1188).
+/// to request one PNG of the settled frame.
 ///
 /// The value is the output path. The backend writes at most one file, only
 /// after the two-render/empty-queue condition, and never when the variable is
@@ -192,14 +191,14 @@ pub struct TuiBackend {
     demo_cubes: HashSet<WidgetId>,
     gpu_fallbacks: HashSet<WidgetId>,
     tray_placeholders: HashMap<TrayIconId, TuiTrayPlaceholder>,
-    /// Last theme request retained by this lane (B-1217).
+    /// Last theme request retained by this lane.
     ///
     /// The cell grid keeps its fixed palette, so the request is recorded
     /// rather than visually applied.
     theme_request: Option<Theme>,
-    /// Per-widget theme overrides retained in request order (B-1217).
+    /// Per-widget theme overrides retained in request order.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
-    /// Widget that last received programmatic focus (B-1217).
+    /// Widget that last received programmatic focus.
     focused_widget: Option<WidgetId>,
     events: VecDeque<UiEvent>,
     frame: CellGrid,
@@ -209,7 +208,7 @@ pub struct TuiBackend {
     settled: bool,
     /// Whether the env-triggered capture hook already wrote this process's PNG.
     capture_written: bool,
-    /// Whether this backend operates in interactive terminal mode (B-1449).
+    /// Whether this backend operates in interactive terminal mode.
     interactive: bool,
 }
 
@@ -258,24 +257,24 @@ impl TuiBackend {
         }
     }
 
-    /// Creates an interactive TUI backend with an initial `rows` x `cols` cell grid (B-1449).
+    /// Creates an interactive TUI backend with an initial `rows` x `cols` cell grid.
     pub fn new_interactive(rows: usize, cols: usize) -> Self {
         let mut b = Self::new(rows, cols);
         b.interactive = true;
         b
     }
 
-    /// Sets whether this backend operates in interactive terminal mode (B-1449).
+    /// Sets whether this backend operates in interactive terminal mode.
     pub fn set_interactive(&mut self, interactive: bool) {
         self.interactive = interactive;
     }
 
-    /// Whether this backend operates in interactive terminal mode (B-1449).
+    /// Whether this backend operates in interactive terminal mode.
     pub fn is_interactive(&self) -> bool {
         self.interactive
     }
 
-    /// Dynamically resizes the cell grid to `rows` x `cols` and queues a `WindowResized` event (B-1449).
+    /// Dynamically resizes the cell grid to `rows` x `cols` and queues a `WindowResized` event.
     pub fn resize(&mut self, rows: usize, cols: usize) {
         self.rows = rows;
         self.cols = cols;
@@ -290,13 +289,13 @@ impl TuiBackend {
         }
     }
 
-    /// Renders the current cell grid to `w` using ANSI escape sequences with truecolor RGB (B-1449).
+    /// Renders the current cell grid to `w` using ANSI escape sequences with truecolor RGB.
     pub fn render_ansi(&mut self, w: &mut dyn std::io::Write) -> std::io::Result<()> {
         let _ = self.render();
         render_grid_ansi(&self.frame, w)
     }
 
-    /// Returns all interactive/focusable widget IDs in the hierarchy in deterministic order (B-1449).
+    /// Returns all interactive/focusable widget IDs in the hierarchy in deterministic order.
     pub fn focusable_widgets(&self) -> Vec<WidgetId> {
         let mut focusable = Vec::new();
         for (&id, spec) in &self.widgets {
@@ -346,7 +345,7 @@ impl TuiBackend {
         focusable
     }
 
-    /// Advances focus to the next focusable widget, emitting `UiEvent::FocusChanged` (B-1449).
+    /// Advances focus to the next focusable widget, emitting `UiEvent::FocusChanged`.
     pub fn focus_next(&mut self) -> Option<WidgetId> {
         let focusable = self.focusable_widgets();
         if focusable.is_empty() {
@@ -377,7 +376,7 @@ impl TuiBackend {
         Some(next_id)
     }
 
-    /// Moves focus to the previous focusable widget, emitting `UiEvent::FocusChanged` (B-1449).
+    /// Moves focus to the previous focusable widget, emitting `UiEvent::FocusChanged`.
     pub fn focus_prev(&mut self) -> Option<WidgetId> {
         let focusable = self.focusable_widgets();
         if focusable.is_empty() {
@@ -412,7 +411,7 @@ impl TuiBackend {
         Some(prev_id)
     }
 
-    /// Dispatches a [`TerminalKey`] to the focused widget or event queue (B-1449).
+    /// Dispatches a [`TerminalKey`] to the focused widget or event queue.
     pub fn handle_terminal_key(&mut self, key: TerminalKey) -> GuiResult<Option<UiEvent>> {
         match key {
             TerminalKey::Tab => {
@@ -1183,7 +1182,7 @@ impl TuiBackend {
         }
     }
 
-    /// Feeds raw terminal input bytes, parsing ANSI escape sequences and queuing UI events (B-1449).
+    /// Feeds raw terminal input bytes, parsing ANSI escape sequences and queuing UI events.
     pub fn feed_terminal_input(&mut self, bytes: &[u8]) -> GuiResult<Vec<UiEvent>> {
         let mut events = Vec::new();
         let mut offset = 0;
@@ -1219,7 +1218,7 @@ impl TuiBackend {
     }
 
     /// Clamps requested window dimensions to the TUI viewport bounds (at most
-    /// `cols * CELL_WIDTH_PX` width and `rows * CELL_HEIGHT_PX` height) (B-1408).
+    /// `cols * CELL_WIDTH_PX` width and `rows * CELL_HEIGHT_PX` height).
     pub fn clamp_window_size(&self, width: i32, height: i32) -> (i32, i32) {
         let (max_w, max_h) = self.viewport_px();
         (width.clamp(0, max_w as i32), height.clamp(0, max_h as i32))
@@ -1227,7 +1226,7 @@ impl TuiBackend {
 
     /// Constrains the root window layout size to the TUI viewport bounds (at most
     /// `cols * CELL_WIDTH_PX` width and `rows * CELL_HEIGHT_PX` height) and recomputes
-    /// layout so flex/container layouts reflow within the visible terminal grid (B-1408).
+    /// layout so flex/container layouts reflow within the visible terminal grid.
     pub fn constrain_root_layout(ui: &mut Ui<Self>, window_id: WidgetId) -> GuiResult<(i32, i32)> {
         let (max_w, max_h) = ui.backend().viewport_px();
         let (target_w, target_h) = match ui.widget(window_id).and_then(|spec| spec.size) {
@@ -1249,7 +1248,7 @@ impl TuiBackend {
 
         // If any descendant node has a min_size that would starve siblings in the
         // constrained TUI viewport (e.g. Tabs requesting min_size 300px in a 384px window
-        // with padding and footer buttons), cap child min_size to fit the viewport bounds (B-1408).
+        // with padding and footer buttons), cap child min_size to fit the viewport bounds.
         let max_child_min_h = (content_h as f32) * 0.6;
         let max_child_min_w = content_w as f32;
         let nodes: Vec<_> = ui.layout_nodes.iter().map(|(id, n)| (*id, *n)).collect();
@@ -1327,7 +1326,7 @@ impl TuiBackend {
         false
     }
 
-    /// Constrains all registered (or discovered) root windows to the TUI viewport bounds (B-1408).
+    /// Constrains all registered (or discovered) root windows to the TUI viewport bounds.
     pub fn constrain_all_root_layouts(ui: &mut Ui<Self>) -> GuiResult<()> {
         let mut roots: Vec<WidgetId> = ui.layout_roots().iter().copied().collect();
         if roots.is_empty() {
@@ -1373,7 +1372,7 @@ impl TuiBackend {
         placeholders
     }
 
-    /// Returns the most recent theme request retained by the lane (B-1217).
+    /// Returns the most recent theme request retained by the lane.
     ///
     /// The TUI lane renders with its fixed cell palette, so a theme request
     /// is stored for diagnostics and readback instead of being applied as
@@ -1391,7 +1390,7 @@ impl TuiBackend {
             .unwrap_or(&[])
     }
 
-    /// Returns the widget that last received programmatic focus (B-1217).
+    /// Returns the widget that last received programmatic focus.
     ///
     /// This is the lane's own focus record. It never emits a synthetic
     /// `FocusChanged` event: the headless lane has no terminal focus
@@ -1438,7 +1437,7 @@ impl TuiBackend {
 
     /// Writes the last rendered frame to `path` as a PNG.
     ///
-    /// This is the explicit snapshot hook the headless runner (B-1188) uses
+    /// This is the explicit snapshot hook the headless runner uses
     /// inside the spawned example process, and it is also available to tests:
     /// call [`Self::render`] (or `e2e::settle`) first, then save.
     pub fn save_png(&self, path: impl AsRef<Path>) -> GuiResult<()> {
@@ -1481,7 +1480,7 @@ impl TuiBackend {
 
     /// Returns the last rendered frame as top-down RGBA bytes.
     ///
-    /// Unlike the pre-B-1202 implementation this does **not** re-render: the
+    /// Unlike the earlier implementation this does **not** re-render: the
     /// capture always reports the frame the harness settled, so a caller
     /// cannot accidentally photograph a newer, unsettled pass. Call
     /// [`Self::render`] (or `e2e::settle`) first.
@@ -1515,7 +1514,7 @@ impl TuiBackend {
 
     /// Builds the stdout settle line the capture contract specifies.
     ///
-    /// The runner (B-1188) prints this exactly once after `e2e::settle`
+    /// The runner prints this exactly once after `e2e::settle`
     /// succeeds:
     ///
     /// ```text
@@ -1763,7 +1762,7 @@ impl Backend for TuiBackend {
     }
 
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
-        // B-1184 maps the complete WidgetKind catalog. Kinds that cannot have
+        // The TUI lane maps the complete WidgetKind catalog. Kinds that cannot have
         // a native surface on this lane render a labeled capability
         // placeholder; every other kind renders a cell-grid representation.
         self.insert_spec(spec);
@@ -1885,7 +1884,7 @@ impl Backend for TuiBackend {
         let _spec = self.widgets.get(&widget_id)?;
         #[cfg(feature = "widgets-containers")]
         if _spec.kind == WidgetKind::Tabs {
-            // Tab strip height in TUI is 2 cells (strip row + border) = 32px (B-657, B-1408)
+            // Tab strip height in TUI is 2 cells (strip row + border) = 32px
             return Some((
                 (self.cols as i32).saturating_mul(CELL_WIDTH_PX as i32),
                 2 * CELL_HEIGHT_PX as i32,
@@ -2164,7 +2163,7 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
-    /// Records the stock-art role for a button-capable widget (B-1217).
+    /// Records the stock-art role for a button-capable widget.
     ///
     /// The cell grid cannot paint native button art, so the role is stored on
     /// the shared spec and the renderer draws its stable identifier as a
@@ -2178,7 +2177,7 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
-    /// Records a programmatic focus request (B-1217).
+    /// Records a programmatic focus request.
     ///
     /// A headless cell grid has no TTY focus transitions, so focus is lane
     /// state rather than an observable event: this method records the widget
@@ -2193,7 +2192,7 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
-    /// Retains a resolved theme request (B-1217).
+    /// Retains a resolved theme request.
     ///
     /// The lane renders with a fixed high-contrast cell palette and does not
     /// restyle controls from theme tokens; storing the request keeps the
@@ -2204,7 +2203,7 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
-    /// Retains a per-widget theme override request (B-1217).
+    /// Retains a per-widget theme override request.
     fn set_theme_override(
         &mut self,
         widget_id: WidgetId,
@@ -2220,7 +2219,7 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
-    /// Clears the retained per-widget theme overrides (B-1217).
+    /// Clears the retained per-widget theme overrides.
     fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -2438,7 +2437,7 @@ impl Backend for TuiBackend {
         self.poll_event()
     }
 
-    /// Declares what the TUI lane can actually drive (B-1202).
+    /// Declares what the TUI lane can actually drive.
     ///
     /// Capabilities never downgrade for readiness: a hidden or disabled
     /// widget is still "supported" here and the driver reports the readiness
@@ -3804,7 +3803,7 @@ mod tests {
             );
         }
 
-        // 5. MultiSelect displays options with [*] and [ ] selection markers (B-1371)
+        // 5. MultiSelect displays options with [*] and [ ] selection markers
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui
             .create(WidgetKind::Window, Some("MultiSelect Window"))
@@ -3869,7 +3868,7 @@ mod tests {
         ui.set_size(window, 640, 540).unwrap();
         ui.show(window).unwrap();
 
-        // Constrain root layout to TUI viewport bounds (640x384 px) (B-1408)
+        // Constrain root layout to TUI viewport bounds (640x384 px)
         let (clamped_w, clamped_h) = TuiBackend::constrain_root_layout(&mut ui, window).unwrap();
         assert_eq!(clamped_w, 640);
         assert_eq!(clamped_h, 384);
@@ -3892,7 +3891,7 @@ mod tests {
         let scene = native_gui_showcase::build_scene(&mut ui, "gui_preferences").unwrap();
         ui.show(scene.window).unwrap();
 
-        // Preferences requests 640x540; constrain it to 640x384 (B-1408)
+        // Preferences requests 640x540; constrain it to 640x384
         let (target_w, target_h) =
             TuiBackend::constrain_root_layout(&mut ui, scene.window).unwrap();
         assert_eq!(target_w, 640);
@@ -3939,7 +3938,7 @@ mod tests {
     #[test]
     #[cfg(feature = "full")]
     fn no_shared_scene_overprints_siblings_in_the_80x24_capture() {
-        // r6b review: after the B-1408 viewport clamp the shared layout
+        // r6b review: after the viewport clamp the shared layout
         // compressed siblings below one cell, and the painter floored them
         // onto the same cells ("PLANEGACY RENDERER", "[NEW][SAVE[UNDO").
         let mut failures = Vec::new();
@@ -4096,7 +4095,7 @@ mod tests {
 
     #[test]
     fn sqlite_explorer_header_and_sql_chrome_read_in_full() {
-        // B-1558: the clipped title used to run into the next label ("DATADB:").
+        // The clipped title used to run into the next label ("DATADB:").
         // The TUI scene now uses a compact header and short query buttons so
         // nothing is cut mid-word on the 80x24 grid.
         let ui = captured_scene("gui_sqlite_explorer");
@@ -4218,7 +4217,7 @@ mod tests {
 
     #[test]
     fn example_browser_rule_and_image_stay_quiet() {
-        // B-1560: the 3 px rule filled a whole orange cell row and the logo
+        // The 3 px rule filled a whole orange cell row and the logo
         // printed its percent-encoded data URI and '/' hatching.
         let ui = captured_scene("gui_example_browser");
         let text = ui.backend().frame().text();
@@ -4239,7 +4238,7 @@ mod tests {
 
     #[test]
     fn tab_order_buttons_are_one_row_and_all_visible() {
-        // B-1559: 30-32 px buttons took two rows with the label on the top
+        // 30-32 px buttons took two rows with the label on the top
         // one, so stacked buttons looked uneven and the last was clipped.
         let ui = captured_scene("gui_taborder");
         let text = ui.backend().frame().text();
@@ -4270,7 +4269,7 @@ mod tests {
             row.contains("[  4  ] [  5  ] [  6  ] [  ×  ] [  (  ] [  )  ]"),
             "keys must sit at one uniform pitch: {row}"
         );
-        // B-1554: every key row, the wide `＝` row and the memory row end
+        // Every key row, the wide `＝` row and the memory row end
         // on the same column, like the desktop keypad.
         let key_rows: Vec<&str> = text
             .lines()
@@ -4486,7 +4485,7 @@ mod tests {
         let mut backend = TuiBackend::default();
         let mut window = WidgetSpec::new(WINDOW, WidgetKind::Window).with_text("Tray window");
         // A short window inside the 80x24 grid; the footer must not drop to
-        // the bottom of the grid leaving a gap (B-1564).
+        // the bottom of the grid leaving a gap.
         window.size = Some((40 * 8, 8 * 16));
         backend.create_widget(&window).expect("window");
         backend

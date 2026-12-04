@@ -6,7 +6,7 @@ set -euo pipefail
 # loop until its window is closed will hit the timeout, so exit 124 counts
 # as success. Any early non-zero exit is a failure.
 #
-# B-442: NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS bounds every example that owns its event
+# NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS bounds every example that owns its event
 # loop, so those exit cleanly (status 0) inside the deadline and the runner
 # also proves they shut down on their own. Examples on the library `app::run`
 # bootstrap ignore it and still rely on the timeout.
@@ -86,7 +86,7 @@ fi
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"
 KILL_AFTER_SECONDS="${KILL_AFTER_SECONDS:-5}"
-# B-442: examples that own their event loop honor the shared autoclose, so a
+# Examples that own their event loop honor the shared autoclose, so a
 # healthy one ends by itself well inside the deadline and is reported as a
 # clean exit instead of a timeout. Examples still on the library `app::run`
 # bootstrap have no example-level hook yet and keep hitting TIMEOUT_SECONDS;
@@ -99,7 +99,7 @@ if [[ "${OSTYPE:-}" == linux* ]]; then
     export GTK_THEME="Adwaita"
   fi
   # Keep software GL active under headless Xvfb so Mesa/libEGL avoids DRI3
-  # probe warnings without forcing GSK_RENDERER=cairo (B-1785).
+  # probe warnings without forcing GSK_RENDERER=cairo.
   export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
 else
   echo "This runner targets the Linux GTK backend (CI gtk cell)." >&2
@@ -122,7 +122,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The example currently running. The binary is started directly (never through
 # `cargo run`) so this PID is exactly the example process the teardown must
-# stop; the per-example deadline is applied by the loop below (B-566).
+# stop; the per-example deadline is applied by the loop below.
 active_pid=""
 
 # Honor an explicit cargo target dir (the WSL lanes use CARGO_TARGET_DIR).

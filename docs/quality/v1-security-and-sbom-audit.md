@@ -2,7 +2,7 @@
 
 > Document Version: 1.0.0
 > Target: `Native GUI` (`native-gui`) v1.0.0 GA
-> Reference Tracking: `B-615`, `B-1732`, `GH-008`, `RBE-001`, `RBE-004`
+> Reference Tracking: `GH-008`, `RBE-001`, `RBE-004`
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)
 > Release Readiness Reference: [v1.0 Release Readiness Audit](v1-release-readiness-audit.md)
@@ -18,14 +18,14 @@ This document establishes the comprehensive **Security, Software Bill of Materia
 2. **Zero-Unsafe Application Boundary**: Proof that downstream application developers can construct native desktop applications without writing `unsafe` code.
 3. **Unsafe FFI Code Audit & Justification**: Methodical census and safety invariants governing raw pointer dereferences, window property manipulation, and C/Objective-C foreign function interfaces in the split backend crates (`crates/native-gui-win32/src/`, `crates/native-gui-cocoa/src/`, `crates/native-gui-gtk/src/`, and `crates/native-gui-tui/src/terminal.rs`).
 4. **Sanitizer & Undefined Behavior (UB) Verification**: Integration of Miri (Rust UB oracle), AddressSanitizer (ASan), LeakSanitizer (LSan), and ThreadSanitizer (TSan).
-5. **Fuzzing Strategy & Threat Modeling**: Threat models for desktop GUI execution, fuzzing targets (`cargo-fuzz` / `libFuzzer`), and continuous fuzzing architecture.
+5. **Fuzzing Strategy & Threat Modeling**: Threat models for desktop GUI execution and fuzz harness designs (`cargo-fuzz` / `libFuzzer`). The harnesses are designs only; none is checked into this repository and no fuzzing results are published.
 
 ### Summary Security Verdict: **APPROVED ARCHITECTURE FOR v1.0.0 GA**
 
 - **Public API Safety**: 100% safe Rust under default features. Zero raw pointers, OS handles, or unsafe invariants leak into public structs or traits. (Opt-in `raw-window-handle` 0.6 interop in `crates/native-gui-core/src/window_handle.rs` borrows `&Ui` safely via `PhantomData` and documents its two `borrow_raw` safety proofs.)
 - **Shared Core Footprint**: **0 `unsafe` blocks** across all default-feature core modules (`crates/native-gui-core/src/layout/`, `ui.rs`, `widgets.rs`, `events.rs`, `properties.rs`, `declarative.rs`, `state.rs`, `theme.rs`, `focus.rs`, `async_ui.rs`, `image_resource.rs`, etc.), with 2 feature-gated `unsafe` blocks in `window_handle.rs` only when `raw-window-handle` is enabled.
-- **Memory Management**: Linear $O(N)$ teardown guarantees, deterministic native handle deallocation, and safe atomic resource swaps (e.g. `B-556` brush swap order).
-- **Supply Chain Minimization**: `native-gui-core` has **zero default third-party dependencies** (`serde`/`serde_json` and `raw-window-handle` are strictly optional opt-in features); `native-gui-tui` has **zero third-party dependencies**. No bundled C/C++ runtime libraries, no external layout crate (`B-1100`/`B-1119`), no image decoder in core, and no embedded browser engines.
+- **Memory Management**: Linear $O(N)$ teardown guarantees, deterministic native handle deallocation, and safe atomic resource swaps (e.g. brush swap order).
+- **Supply Chain Minimization**: `native-gui-core` has **zero default third-party dependencies** (`serde`/`serde_json` and `raw-window-handle` are strictly optional opt-in features); `native-gui-tui` has **zero third-party dependencies**. No bundled C/C++ runtime libraries, no external layout crate, no image decoder in core, and no embedded browser engines.
 
 ---
 
@@ -80,9 +80,9 @@ flowchart TD
 | `gtk4` | `0.11.4` (`0.11.5` lock) | `native-gui-gtk` (`gtk-backend`, Linux only) | MIT / Apache-2.0 | Safe Rust bindings to GTK4 desktop widget library (`gtk-rs`). |
 | `gdk4-wayland` | `0.11.4` (`0.11.5` lock) | `native-gui-gtk` (`gtk-backend`, Linux only) | MIT / Apache-2.0 | Wayland display server bindings for Linux window embedding. |
 | `gdk4-x11` | `0.11.4` (`0.11.5` lock) | `native-gui-gtk` (`gtk-backend`, Linux only) | MIT / Apache-2.0 | X11 display server bindings for Linux window embedding. |
-| `objc2` | `0.6.4` (`0.6.5` lock) | `native-gui-cocoa` (`cocoa-backend`, macOS only) | MIT | Modern Objective-C runtime FFI and `Retained` / `msg_send!` abstractions (`B-632`). |
+| `objc2` | `0.6.4` (`0.6.5` lock) | `native-gui-cocoa` (`cocoa-backend`, macOS only) | MIT | Modern Objective-C runtime FFI and `Retained` / `msg_send!` abstractions. |
 | `objc2-foundation` | `0.3.2` (`0.3.2` lock) | `native-gui-cocoa` (`cocoa-backend`, macOS only) | MIT | Typed Foundation bindings (`NSString`, `NSArray`, `NSDictionary`, `NSThread`, etc.). |
-| `objc2-app-kit` | `0.3.2` (`0.3.2` lock) | `native-gui-cocoa` (`cocoa-backend`, macOS only) | MIT | Typed AppKit bindings (`NSWindow`, `NSView`, `NSButton`, `NSTableView`, etc.; `B-632`). |
+| `objc2-app-kit` | `0.3.2` (`0.3.2` lock) | `native-gui-cocoa` (`cocoa-backend`, macOS only) | MIT | Typed AppKit bindings (`NSWindow`, `NSView`, `NSButton`, `NSTableView`, etc.). |
 | `wasm-bindgen` | `0.2` (`0.2.129` lock) | `native-gui-web` (`web-backend`, `wasm32`) | MIT / Apache-2.0 | Rust/WASM to JavaScript DOM interop layer. |
 | `js-sys` | `0.3` (`0.3.106` lock) | `native-gui-web` (`web-backend`, `wasm32`) | MIT / Apache-2.0 | Standard JavaScript bindings for WebAssembly targets. |
 | `web-sys` | `0.3` (`0.3.106` lock) | `native-gui-web` (`web-backend`, `wasm32`) | MIT / Apache-2.0 | Raw Web DOM, HTML element, and Canvas 2D bindings for the browser lane. |
@@ -95,21 +95,21 @@ Example and tooling dependencies live strictly in unpublished workspace members 
 
 | Package | Version (`Cargo.lock`) | Owning Package | License | Justification |
 |---|---|---|---|---|
-| `ash` | `0.38.0+1.3.281` | `apps/native-gui-examples` (`vulkan-demo`, Optional) | MIT / Apache-2.0 | Vulkan loader/bindings for GPU canvas demos only; `native-gui/vulkan-demo` is an empty compatibility shim (`B-1127`). |
+| `ash` | `0.38.0+1.3.281` | `apps/native-gui-examples` (`vulkan-demo`, Optional) | MIT / Apache-2.0 | Vulkan loader/bindings for GPU canvas demos only; `native-gui/vulkan-demo` is an empty compatibility shim. |
 | `image` | `0.25.10` | `apps/native-gui-examples` | MIT / Apache-2.0 | Pure-Rust raster codecs (PNG, JPEG, GIF, BMP, WebP) for paint/photo-gallery/markdown demos only; kept out of `native-gui-core`. |
 | `csv` / `csv-core` | `1.4.0` / `0.1.13` | `apps/native-gui-examples` | Unlicense / MIT | CSV parsing/writing for the CSV Workbench example (`gui_csv_editor`). |
 | `pulldown-cmark` | `0.13.4` | `apps/native-gui-examples` | MIT | Markdown parser for `gui_markdown_editor`. |
 | `dirs` | `6.0.0` | `apps/native-gui-examples` | MIT / Apache-2.0 | Resolves standard OS directories in example applications. |
 | `open` | `5.4.4` | `apps/native-gui-examples` (non-wasm) | MIT | Launches native system browser / file explorer in example utilities. |
 | `trash` | `5.2.9` | `apps/native-gui-examples` (non-wasm) | MIT | Moves files to OS recycle bin / trash in the file manager demo. |
-| `ureq` | `2.12.1` | `apps/native-gui-examples`, `apps/native-gui-builder` (`default-features = false`) | MIT / Apache-2.0 | Minimal HTTP client with TLS opt-in (`tls` feature) to keep default cross-target builds free of C compiler dependencies (`B-309`). |
+| `ureq` | `2.12.1` | `apps/native-gui-examples`, `apps/native-gui-builder` (`default-features = false`) | MIT / Apache-2.0 | Minimal HTTP client with TLS opt-in (`tls` feature) to keep default cross-target builds free of C compiler dependencies. |
 | `pretty_assertions` | `1.4.1` | `native-gui` (`[dev-dependencies]`), `apps/native-gui-examples` | MIT / Apache-2.0 | Formatted test diff assertions in unit and integration tests. |
 
 ### 2.4 Supply Chain Hardening Policies
 
-1. **Repository-Owned Safe Rust Layout & Zero Image Decoder in Core**: All layout computation (`box_sizing`, `flex`, `grid`, `tree`) lives directly inside `crates/native-gui-core/src/layout/` in 100% safe Rust with zero external layout dependencies (`B-1100`/`B-1119`). Core carries zero image decoding crates (`crates/native-gui-core/src/image_resource.rs` validates raw RGBA8 buffers directly), keeping `image` (`0.25.10`) isolated to `apps/native-gui-examples` and avoiding any C graphics libraries (`libpng`, `libjpeg-turbo`, `yoga`).
-2. **Exclusion of C-Compiler Transitives**: Dependencies that require an external C toolchain or native TLS crypto (e.g., `criterion` via `bench`, `ureq/tls` via `tls`) are strictly isolated behind non-default features so cross-target checks (`aarch64-apple-darwin`, `x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`) build cleanly without a target C compiler (`B-452`).
-3. **Strict-Provenance Core Layout**: Because layout runs purely in repository-owned safe Rust inside `crates/native-gui-core/src/layout/` (`B-1100`/`B-1119`), `Ui::compute_layout` introduces zero exposed-provenance pointer casts under Miri.
+1. **Repository-Owned Safe Rust Layout & Zero Image Decoder in Core**: All layout computation (`box_sizing`, `flex`, `grid`, `tree`) lives directly inside `crates/native-gui-core/src/layout/` in 100% safe Rust with zero external layout dependencies. Core carries zero image decoding crates (`crates/native-gui-core/src/image_resource.rs` validates raw RGBA8 buffers directly), keeping `image` (`0.25.10`) isolated to `apps/native-gui-examples` and avoiding any C graphics libraries (`libpng`, `libjpeg-turbo`, `yoga`).
+2. **Exclusion of C-Compiler Transitives**: Dependencies that require an external C toolchain or native TLS crypto (e.g., `criterion` via `bench`, `ureq/tls` via `tls`) are strictly isolated behind non-default features so cross-target checks (`aarch64-apple-darwin`, `x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`) build cleanly without a target C compiler.
+3. **Strict-Provenance Core Layout**: Because layout runs purely in repository-owned safe Rust inside `crates/native-gui-core/src/layout/`, `Ui::compute_layout` introduces zero exposed-provenance pointer casts under Miri.
 4. **Advisory Monitoring**: Minimal transitive dependency graph audited against the GitHub Advisory Database and RustSec Advisory Database prior to release.
 
 ---
@@ -204,7 +204,7 @@ The Win32 backend interfaces directly with raw C APIs exposed by `user32.dll`, `
   - `NATIVE_GUI_IMAGE_ASSET`: Cached `HBITMAP` image buffers.
   - `NATIVE_GUI_IME_RESULT`: Active IME composition result buffers.
 - **Safety Invariant**:
-  - **Create-Then-Swap Pattern (`B-556`)**: When replacing a property carrying an allocation (e.g. `attach_background_brush`), the new resource is created and committed via `SetPropW` *before* the previous handle is deleted via `DeleteObject`. If `SetPropW` fails, the new handle is destroyed and the existing handle remains valid.
+  - **Create-Then-Swap Pattern**: When replacing a property carrying an allocation (e.g. `attach_background_brush`), the new resource is created and committed via `SetPropW` *before* the previous handle is deleted via `DeleteObject`. If `SetPropW` fails, the new handle is destroyed and the existing handle remains valid.
   - **Teardown Reclamation**: Every allocated property slot is explicitly removed via `RemovePropW` and its resource freed during `WM_DESTROY` and `Ui::remove()`.
 
 #### Category 2: `GWLP_USERDATA` Window Longs (`SetWindowLongPtrW`, `GetWindowLongPtrW`)
@@ -246,7 +246,7 @@ The Win32 backend interfaces directly with raw C APIs exposed by `user32.dll`, `
 
 ### 4.3 macOS Cocoa Backend Audit & Safety Justifications (`crates/native-gui-cocoa/src/lib.rs`)
 
-The Cocoa backend interfaces with Apple's Objective-C AppKit, Foundation, and Metal runtimes via `objc2` `0.6.4+`, `objc2-foundation` `0.3.2`, and `objc2-app-kit` `0.3.2` (`B-632`).
+The Cocoa backend interfaces with Apple's Objective-C AppKit, Foundation, and Metal runtimes via `objc2` `0.6.4+`, `objc2-foundation` `0.3.2`, and `objc2-app-kit` `0.3.2`.
 
 #### Category 1: Objective-C Message Passing (`objc2::msg_send!`, `objc2::rc::Retained`)
 - **Usage**: Dynamic message dispatch and typed Objective-C interop against AppKit objects (`NSWindow`, `NSView`, `NSButton`, `NSTextField`, `NSTableView`, `NSOutlineView`, `NSColorPanel`, `NSFontPanel`, `CAMetalLayer`, etc.).
@@ -402,9 +402,9 @@ flowchart TD
 
 ---
 
-### 6.2 Fuzz Target Implementation Plan (`cargo-fuzz` / `libFuzzer`)
+### 6.2 Fuzz Harness Designs (`cargo-fuzz` / `libFuzzer`)
 
-Four dedicated fuzz harness blueprints target the core security boundaries under `cargo-fuzz`:
+The four harnesses below are designs for the core security boundaries. They are not checked into this repository (there is no `fuzz/` crate), and no fuzzing campaign results are published.
 
 #### 1. `fuzz_owned_layout` (Owned Layout Engine Robustness)
 ```rust
@@ -515,10 +515,10 @@ fuzz_target!(|text: String| {
 - [x] **Zero-Unsafe Application Guarantee**: All 34 non-GPU native widget examples build and execute with 0 `unsafe` lines (direct Vulkan/Metal FFI `unsafe` is isolated to `gui_widget_vulkan_canvas.rs`, `gui_widget_metal_canvas.rs`, and `gui_gpu_paint.rs`).
 - [x] **Miri UB Oracle Definition**: `safety-miri` CI job and `scripts/safety_evidence.sh miri` cover core and Mock unit tests with zero external layout provenance casts.
 - [x] **FFI Safety Comment Coverage**: All 1,102 Win32, 388 Cocoa, and 19 GTK4 `unsafe {` blocks (plus 6 Cocoa `unsafe impl` blocks) carry audited `SAFETY:` comments verified by `scripts/check_safety_comments.py` (`0` missing).
-- [x] **Atomic Resource Swaps**: Create-then-swap pattern verified on Win32 GDI brush, font, and window property allocations (`B-556`).
+- [x] **Atomic Resource Swaps**: Create-then-swap pattern verified on Win32 GDI brush, font, and window property allocations.
 - [x] **Dependency Minimization**: `native-gui-core` has zero default runtime dependencies (`serde`/`serde_json` and `raw-window-handle` are opt-in features; `image` is isolated to `apps/native-gui-examples`).
 - [x] **C-Compiler Dependency Isolation**: Criterion benchmark harnesses isolated behind the host-only `bench` feature; `ureq` sets `default-features = false`.
-- [x] **Post-Split Cocoa Stack Modernization**: Cocoa backend (`crates/native-gui-cocoa`) uses `objc2 0.6.4+`, `objc2-foundation 0.3.2`, and `objc2-app-kit 0.3.2` (`B-632`).
+- [x] **Post-Split Cocoa Stack Modernization**: Cocoa backend (`crates/native-gui-cocoa`) uses `objc2 0.6.4+`, `objc2-foundation 0.3.2`, and `objc2-app-kit 0.3.2`.
 
 ---
 

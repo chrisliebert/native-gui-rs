@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+/// Deadline for worker lifecycle completions.
 pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Debounce window: repeats for the same path inside this window coalesce.
@@ -438,7 +438,7 @@ impl PumpHandle {
     /// Requests cancellation and waits for the worker to post `Finished`.
     ///
     /// The source is woken first: a quiet `SnapshotSource` parks in its poll
-    /// loop, and without the flag `join` would wait forever (B-1215).
+    /// loop, and without the flag `join` would wait forever.
     pub fn stop(mut self) {
         self.cancel.store(true, Ordering::SeqCst);
         self.token.cancel();

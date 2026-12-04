@@ -64,7 +64,7 @@ fn main() {
     println!("Click the button to open the system file chooser dialog.");
 
     let mut closed = false;
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_WIDGET_FILE_CHOOSER_DIALOG_AUTOCLOSE_MS (or
     // NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();

@@ -1,4 +1,4 @@
-//! Advanced-control substrate (ADV-002b, B-359).
+//! Advanced-control substrate (ADV-002b).
 //!
 //! The skeleton the ADV-002 RFC (`docs/spikes/advanced-control-architecture-rfc.md`)
 //! specifies: the single defaulted base-`Backend` hosting hook, runtime

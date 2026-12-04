@@ -1,4 +1,4 @@
-//! E2E screenshot gallery capture pipeline, dialogs, and multi-state scenarios (B-764).
+//! E2E screenshot gallery capture pipeline, dialogs, and multi-state scenarios.
 //!
 //! Provides automated, scriptable E2E scenarios for capturing native modal dialogs,
 //! file/color/font pickers, and complex multi-state widget interactions (such as
@@ -343,7 +343,7 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.attach(window, container)?;
 
-    // Tabs widget: pages are its attached children, in attach order (B-349),
+    // Tabs widget: pages are its attached children, in attach order,
     // mirroring `examples/gui_multi_state_tabs.rs`.
     let tabs = ui.create(WidgetKind::Tabs, None)?;
     ui.attach(container, tabs)?;

@@ -1,5 +1,5 @@
 # Host spec helpers shared by run_comparison.ps1 and run_grid_comparison.ps1
-# (B-194, B-1650). Every value is read from the machine itself (CIM, the
+# . Every value is read from the machine itself (CIM, the
 # registry, powercfg, rustc); nothing is typed in. Dot-source this file.
 
 function Get-HostSpecs {

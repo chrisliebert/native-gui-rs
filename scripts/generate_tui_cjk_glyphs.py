@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates crates/native-gui-tui/src/cjk_glyphs.rs (B-1557).
+"""Generates crates/native-gui-tui/src/cjk_glyphs.rs.
 
 The TUI capture renderer draws every cell from a built-in bitmap font so a
 frame stays dependency-free and byte-for-byte reproducible. CJK and kana text

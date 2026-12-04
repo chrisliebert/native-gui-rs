@@ -8,8 +8,8 @@
 //! The shared model is intentionally small and evidence-driven: nothing here
 //! claims that a native accessibility tree exists yet. Each backend applies
 //! the model through its own bridge (GTK AT-SPI properties, Win32
-//! `WM_GETOBJECT`/`IAccessible`, Cocoa `NSAccessibility`) in the follow-up
-//! rows B-205/B-206/B-207; a backend whose bridge has not landed returns
+//! `WM_GETOBJECT`/`IAccessible`, Cocoa `NSAccessibility`) in follow-up
+//! work; a backend whose bridge has not landed returns
 //! [`crate::GuiError::UnsupportedCapability`] from the `Backend` setter
 //! instead of silently ignoring the request. See
 //! `docs/widget-expansion-roadmap.md` ("Desktop accessibility semantics

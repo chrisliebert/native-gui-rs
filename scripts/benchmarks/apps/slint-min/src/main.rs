@@ -1,4 +1,4 @@
-//! Minimal Slint comparator app (BIZ-003, B-1655).
+//! Minimal Slint comparator app (BIZ-003).
 //!
 //! One empty window titled `Benchmark Comparator` (640x480) so release
 //! binary size, time-to-window, and post-show working set compare with the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Size probe and CI guardrail runner for Native GUI (B-826 / LEAN-P5).
+"""Size probe and CI guardrail runner for Native GUI (LEAN-P5).
 
 Builds the minimal hello-button application in `tools/size-probe`
 with `--no-default-features` under specified profiles (`release-small`,
@@ -30,7 +30,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Committed size budgets (bytes) as of 2026-10-03 (B-826 / LEAN-P5).
+# Committed size budgets (bytes) as of 2026-10-03 (LEAN-P5).
 # Threshold for failure is budget * (1.0 + TOLERANCE), default 5%.
 COMMITTED_BUDGETS: dict[str, dict[str, dict[str, int]]] = {
     "linux": {

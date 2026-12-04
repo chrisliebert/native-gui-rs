@@ -36,7 +36,7 @@
 //!
 //! The official `rmcp` SDK (3.3.0 at the time of writing) requires Rust 1.88
 //! while this repository's MSRV was 1.81 at decision time (it moved to 1.88
-//! in September 2026, TOOL-003/B-503), and its default feature set pulls in
+//! in September 2026, TOOL-003), and its default feature set pulls in
 //! an async/tokio stack a synchronous read-only dev tool does not need. The
 //! hand-rolled core keeps the workspace dependency-free beyond the
 //! already-pinned `serde_json`, so builds stay reproducible. Revisit the SDK

@@ -1,14 +1,14 @@
-//! Native photo gallery shell (PG-112, backlog B-240).
+//! Native photo gallery shell (PG-112).
 //!
 //! Requires `--features gtk-backend` on Linux or `--features windows-backend`
 //! on Windows. The shell is deliberately thin: menus, toolbar, sidebar
 //! collections, search/filter/sort controls, the page list, and the status
 //! bar forward every intent through `photo_gallery::shell` (the
 //! backend-agnostic command layer), which owns the model mutations and the
-//! shell text. The paged thumbnail grid landed with B-315, the inspector
-//! pane (preview, metadata, rating/favorite controls, filter counts) with
-//! B-316, and the full-area viewer plus slideshow (PG-113, keyboard map,
-//! controls hiding, bounded polling ticks) with B-241. `NATIVE_GUI_GALLERY_SELF_DEMO`
+//! shell text. The paged thumbnail grid landed, the inspector
+//! pane (preview, metadata, rating/favorite controls, filter counts), and the full-area viewer plus
+//! slideshow (PG-113, keyboard map,
+//! controls hiding, bounded polling ticks). `NATIVE_GUI_GALLERY_SELF_DEMO`
 //! (`viewer` or `slideshow`) opens that pane at startup for capture tooling,
 //! and `NATIVE_GUI_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
 //! never scan (or leak) the machine's personal `Pictures` folder.
@@ -130,7 +130,7 @@ fn main() {
         DrainThumbnails,
         Search(String),
         About,
-        /// The main window was resized (B-810): re-fit the tile grid.
+        /// The main window was resized: re-fit the tile grid.
         Resized(i32, i32),
         /// The user moved the gallery/inspector divider.
         SplitPaneMoved(i32, i32),
@@ -138,7 +138,7 @@ fn main() {
         Dropped(Vec<PathBuf>),
     }
 
-    /// The responsive tile grid (B-810): a `MAX_GRID_ROWS` x
+    /// The responsive tile grid: a `MAX_GRID_ROWS` x
     /// `MAX_GRID_COLUMNS` pool of row containers and `Image` tiles created
     /// once, of which the slice that fits the live grid viewport is active.
     struct TileGrid {
@@ -170,7 +170,8 @@ fn main() {
                 };
                 for (column, tile) in self.pool[row_index].iter().enumerate() {
                     if resize {
-                        // Fixed tile size prevents the last tile from stretching across spare columns (B-1473).
+                        // Fixed tile size prevents the last tile from stretching across spare
+                        // columns.
                         let _ = ui.set_min_size(*tile, width.max(1), height.max(1));
                         let _ = ui.set_size(*tile, width.max(1), height.max(1));
                         let _ = ui.set_flex_grow(*tile, 0.0);
@@ -187,7 +188,7 @@ fn main() {
     }
 
     /// Runs the window's layout and re-fits the tile grid and viewer image
-    /// to the space it computed (B-810). Tile sizes feed back into the
+    /// to the space it computed. Tile sizes feed back into the
     /// layout, so the fit is iterated to a fixed point (two or three passes
     /// in practice). Returns true when the grid shape changed and the page
     /// must be re-rendered.
@@ -325,7 +326,7 @@ fn main() {
         let _ = ui.set_text(page_label, &state.page_label(ratings));
     }
 
-    /// Creates or returns a placeholder image for unreadable or corrupt photos (B-1473).
+    /// Creates or returns a placeholder image for unreadable or corrupt photos.
     fn ensure_placeholder_image(cache_dir: &Path) -> PathBuf {
         let path = cache_dir.join("placeholder_unreadable.png");
         if !path.exists() {
@@ -358,7 +359,7 @@ fn main() {
 
     /// Renders the current page into the fixed tile grid: binds ids, applies
     /// the fit and selection colors, shows cached thumbnails, and queues the
-    /// rest for the pool. Undecodable files receive a placeholder tile (B-1473).
+    /// rest for the pool. Undecodable files receive a placeholder tile.
     #[allow(clippy::too_many_arguments)]
     fn render_grid<B: Backend>(
         ui: &mut Ui<B>,
@@ -411,7 +412,7 @@ fn main() {
         }
     }
 
-    /// Renders the inspector pane (B-316): the selection preview, metadata
+    /// Renders the inspector pane: the selection preview, metadata
     /// labels, rating stars and favorite state, and the library-wide filter
     /// counts. The preview reuses the PG-111 thumbnail pipeline, so it is
     /// ready whenever the tile thumbnail has been produced.
@@ -622,7 +623,7 @@ fn main() {
     ui.set_container_gap(root, 8).expect("root gap");
 
     // The main row is a plain horizontal container, not a `SplitPane`
-    // (B-473): the GTK split pane opens with a ~50 px divider and never
+    // : the GTK split pane opens with a ~50 px divider and never
     // re-clamps it to the sidebar's size request, so the places/tree column
     // collapsed to a clipped sliver in every Linux capture. A fixed-width
     // sidebar renders the same on every lane; the library-side split-ratio
@@ -633,7 +634,7 @@ fn main() {
     ui.set_container_direction(main_row, ContainerDirection::Horizontal)
         .expect("main row direction");
     ui.set_container_gap(main_row, 10).expect("main row gap");
-    // Resizable panes (B-810): the main row, the content row and the grid
+    // Resizable panes: the main row, the content row and the grid
     // column absorb every pixel the window gains; the fixed sizes below are
     // only their starting basis at the default 1100 x 740 window.
     ui.set_flex_grow(main_row, 1.0).expect("main row grows");
@@ -660,7 +661,7 @@ fn main() {
         .expect("create collections tree");
     ui.set_accessible_name(collections, "Collections")
         .expect("name collections");
-    // Sidebar geometry (B-473): a GTK box gives the column only its minimum
+    // Sidebar geometry: a GTK box gives the column only its minimum
     // width, so without explicit size requests the places/tree column
     // collapsed to a clipped sliver in the Linux captures. 210 px keeps the
     // column inside the 1100 px window alongside the grid and inspector.
@@ -723,7 +724,7 @@ fn main() {
     ui.set_container_gap(controls, 8).expect("controls gap");
     ui.set_min_size(controls, 0, 32).expect("controls height");
 
-    // Two control rows (B-461): search + filter and sort + descending. One
+    // Two control rows: search + filter and sort + descending. One
     // combined row measured ~824 px, which pushed the whole right column (and
     // the inspector behind it) past the client area; split, the widest row
     // stays under the grid width so every pane fits the 1100 px window.
@@ -738,7 +739,7 @@ fn main() {
         .expect("sort controls height");
 
     // The grid stretches across the column and grows into its height; the
-    // tile pool is sized to the computed viewport by `relayout` (B-810).
+    // tile pool is sized to the computed viewport by `relayout`.
     let grid = ui.create(WidgetKind::Container, None).expect("create grid");
     ui.set_container_direction(grid, ContainerDirection::Vertical)
         .expect("grid direction");
@@ -798,7 +799,7 @@ fn main() {
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
 
-    // --- Inspector pane (B-316) ------------------------------------------
+    // --- Inspector pane ------------------------------------------
     let inspector_title = ui
         .create(WidgetKind::Label, Some("Inspector"))
         .expect("create inspector title");
@@ -840,7 +841,7 @@ fn main() {
             row
         })
         .collect();
-    // Compact rating keypad (B-461): the Win32 layout sizes the inspector
+    // Compact rating keypad: the Win32 layout sizes the inspector
     // column from its widest child row, so the five stars and Clear sit in
     // three two-button rows (1 2 / 3 4 / 5 Clear) that fit the narrow column
     // instead of one wide row that pushed the pane past the window edge.
@@ -871,7 +872,7 @@ fn main() {
         .expect("create favorite");
     ui.set_accessible_name(favorite_check, "Favorite")
         .expect("favorite name");
-    // Three single-line counts labels (B-461): each fits the narrow column
+    // Three single-line counts labels: each fits the narrow column
     // (the Win32 label measurement is single-line, so a multiline label would
     // clip); together they carry the same totals as the old wide line.
     let counts_labels: Vec<WidgetId> = (0..3)
@@ -1232,7 +1233,7 @@ fn main() {
     let thumb_signal = pool.signal().id();
     let mut generation: u64 = 1;
     // The pool starts at generation 0; adopt the shell's first generation so
-    // the initial batch of thumbnails drains as fresh (B-473) instead of
+    // the initial batch of thumbnails drains as fresh instead of
     // being discarded as stale - `fresh_results` drops older generations and
     // the grid would stay hidden while the status line counted the photos.
     pool.set_generation(generation);
@@ -1318,8 +1319,8 @@ fn main() {
         }
         _ => {}
     }
-    // Fit the tile grid to the default window before the first render
-    // (B-810), so the first page already uses the whole grid viewport.
+    // Fit the tile grid to the default window before the first render,
+    // so the first page already uses the whole grid viewport.
     let mut window_size = (1100, 740);
     let mut compact_layout = window_size.0 < COMPACT_WIDTH;
     let mut gallery_split_ratio = INITIAL_GALLERY_SPLIT_RATIO;
@@ -1393,7 +1394,7 @@ fn main() {
         .expect("register close callback");
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
-    // Deterministic startup focus (B-473): GTK hands the initial keyboard
+    // Deterministic startup focus: GTK hands the initial keyboard
     // focus to the first focusable widget, and a single-selection list box
     // selects its first row when it gains focus. Left alone, the places list
     // receives that focus, emits a `SelectionChanged` shaped exactly like a
@@ -1404,7 +1405,7 @@ fn main() {
     let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
     ui.show(window).expect("show window");
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_PHOTO_GALLERY_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);
@@ -1957,7 +1958,7 @@ fn main() {
         }
 
         // Slideshow timing (PG-113): the UI loop polls a deadline; prompt
-        // background wake-ups on GTK/Cocoa depend on B-199, so the bounded
+        // background wake-ups on GTK/Cocoa are not available yet, so the bounded
         // polling fallback documented in the PRD stays in place.
         if state.slideshow_playing() {
             let now = Instant::now();
@@ -1996,7 +1997,7 @@ fn main() {
             }
         }
         // A resize, or the grid/viewer swap, changes the space the grid and
-        // the viewer image get (B-810).
+        // the viewer image get.
         if (relayout_pending || viewer_dirty)
             && relayout(
                 &mut ui,
@@ -2063,7 +2064,7 @@ fn main() {
         }
         // Tiles and the preview appear (`show`) once their thumbnails land;
         // a hidden widget is laid out at 0 x 0, so run an incremental pass to
-        // hand the revealed widgets their fitted size again (B-810).
+        // hand the revealed widgets their fitted size again.
         if dirty || reveal_pending || inspector_dirty || viewer_dirty || relayout_pending {
             let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
         }

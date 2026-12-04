@@ -1,7 +1,7 @@
 //! Theme tokens and light/dark modes (CAP-004).
 //!
 //! A resolved, backend-agnostic token set (colors, spacing, typography) plus
-//! the per-widget override vocabulary. Native application lands in B-230
+//! the per-widget override vocabulary. Native application lands
 //! (GTK CSS, Win32 brushes/colors, Cocoa appearance); the `Backend` defaults
 //! return the typed capability error until then, so a request is never
 //! silently ignored. See `docs/widget-expansion-roadmap.md` ("Theming and art
@@ -40,7 +40,7 @@ pub struct ThemeCapabilities {
     /// The backend reports light/dark transitions through
     /// [`crate::UiEvent::ThemeChanged`] as the OS preference changes.
     pub change_events: bool,
-    /// The backend can detect the OS high-contrast accessibility mode (B-832).
+    /// The backend can detect the OS high-contrast accessibility mode.
     pub high_contrast_detection: bool,
 }
 
@@ -258,7 +258,7 @@ impl HighContrastPreset {
         }
     }
 
-    /// Returns the default high-contrast preset for a given light/dark mode (B-832).
+    /// Returns the default high-contrast preset for a given light/dark mode.
     pub fn for_mode(mode: ThemeMode) -> Self {
         match mode {
             ThemeMode::Light => Self::BlackOnWhite,

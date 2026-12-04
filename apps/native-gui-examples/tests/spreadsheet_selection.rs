@@ -81,7 +81,7 @@ fn spreadsheet_open_clears_grid_selection_and_accepts_dollar_prices() {
     assert_eq!(app.sheet().items()[0].price, 449.00);
     assert_eq!(app.sheet().items()[1].price, 89.50);
 
-    // 5. Assert native grid selection is cleared after Open (B-1467)
+    // 5. Assert native grid selection is cleared after Open
     assert_eq!(
         ui.backend().data_grid_selection(grid),
         Some(&[][..]),
@@ -135,7 +135,7 @@ fn spreadsheet_price_parser_rules_and_clear_rejection_errors() {
     assert_eq!(parse_price("0.00"), Ok(0.00));
     assert_eq!(parse_price("1,000"), Ok(1000.00));
 
-    // B-1467 test suite: malformed prices
+    // Malformed prices
     for bad in [
         "1,5", "$1$2", "-0", "-0.00", "-5", "89.555", "100001", "1,2345", ",123", "123,",
     ] {

@@ -3,7 +3,7 @@
     not(all(feature = "widgets-data", feature = "widgets-containers")),
     allow(dead_code, unused_variables)
 )]
-// macOS (AppKit) backend — core milestones B-178/B-179/B-190/B-191 in `docs/backlog.md`.
+// macOS (AppKit) backend.
 //
 // Implements the shared `Backend` contract with real AppKit controls for the
 // core widget set (Window, Container, Button, Label, TextInput, Checkbox,
@@ -30,8 +30,8 @@
 // the control delegate answers
 // `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
 // from the shared item list, and a popup session reports exactly one of
-// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed`, with the
-// B-225 marked-text (IME) guard keeping a composition in charge.
+// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed`, with the marked-text (IME) guard
+// keeping a composition in charge.
 //
 // `Toolbar` (NPC-008c) maps to a window-owned `NSToolbar` attached through
 // the window's `toolbar`: item identifiers carry the widget and tool ids,
@@ -48,7 +48,7 @@
 // menu on their hit-testing table view as well, and row drag/drop reports
 // `DragStarted`/`Dropped` from the table bridge over the shared contract.
 //
-// System tray / status items (CAP-006, B-980) are application-level services
+// System tray / status items (CAP-006) are application-level services
 // outside the widget tree, exactly as the shared contract defines them: each
 // `TrayIconSpec` becomes one `NSStatusItem` in
 // `NSStatusBar.systemStatusBar`, the tooltip maps to the item button's
@@ -69,14 +69,14 @@
 // The shared accessibility metadata (CAP-001) is applied through the
 // `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 // `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
-// for the kinds where AppKit derives no honest role (`Container`, `Canvas`,
+// for the kinds where AppKit derives no meaningful role (`Container`, `Canvas`,
 // `LinkLabel`); standard controls keep their class-derived role. The mapping
-// is selector-sensitive, so `docs/backlog.md` B-207 tracks the live macOS
+// is selector-sensitive, so `docs/backlog.md` tracks the live macOS
 // smoke that captures the accessibility evidence in the macOS CI lane.
 //
 // The collection controls (ListView, TreeView, DataList, DataGrid) map to
 // `NSTableView`/`NSOutlineView` inside an `NSScrollView`, driven by a
-// runtime-declared `NativeGuiTableBridge` data source/delegate (B-200): the bridge
+// runtime-declared `NativeGuiTableBridge` data source/delegate: the bridge
 // answers `numberOfRowsInTableView:`/`tableView:objectValueForTableColumn:row:`
 // for the flat kinds and `outlineView:numberOfChildrenOfItem:`/`child:ofItem:`
 // for the tree, reports `SelectionChanged`/`MultiSelectionChanged` from
@@ -87,7 +87,7 @@
 // Frozen leading rows float as group rows; frozen columns fail with a typed
 // `GuiError::UnsupportedCapability` instead of silently doing nothing;
 // DataGrid cell-range selection has full parity through cell/column selection
-// delegates and cell highlighting (B-818);
+// delegates and cell highlighting;
 // `VulkanCanvas` reports the missing `vulkan_surface` capability.
 //
 // Coordinates: the shared model uses top-left coordinates, AppKit views use a
@@ -98,7 +98,7 @@
 //
 // All AppKit calls must run on the main thread.
 
-// Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
+// Modernized to objc2, objc2-foundation, and objc2-app-kit.
 #![warn(unsafe_op_in_unsafe_fn)]
 
 use std::cell::{Cell, RefCell};
@@ -129,7 +129,7 @@ const YES: Bool = Bool::YES;
 const NO: Bool = Bool::NO;
 type Class = AnyClass;
 
-/// Thread-safe event wake constants for AppKit event loop integration (B-666).
+/// Thread-safe event wake constants for AppKit event loop integration.
 #[allow(dead_code)]
 const NS_EVENT_TYPE_APPLICATION_DEFINED: usize = 15;
 #[allow(dead_code)]
@@ -320,7 +320,7 @@ const ACTION_KIND_FONT_DIALOG: u64 = 7;
 /// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
 /// identifier, not from ivars.
 const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
-/// Tray icon click (CAP-006, B-980). The tray id fills the first ivar and is
+/// Tray icon click (CAP-006). The tray id fills the first ivar and is
 /// reported in `UiEvent::Clicked.widget_id`, the same slot mapping the GTK
 /// StatusNotifierItem `Activate` handler uses, because the portable event has
 /// no tray-specific variant.
@@ -337,7 +337,7 @@ const ACTION_KIND_TOGGLED: u64 = 13;
 const NS_VARIABLE_STATUS_ITEM_LENGTH: f64 = -1.0;
 /// `NSEventMaskLeftMouseUp`, i.e. `1 << NSEventTypeLeftMouseUp` (the event
 /// type is 2, so the mask is 4): the click a menu-less status item reports.
-/// An item that carries a menu lets AppKit pop that menu instead (B-980).
+/// An item that carries a menu lets AppKit pop that menu instead.
 const NS_EVENT_MASK_LEFT_MOUSE_UP: u64 = 1 << 2;
 #[cfg(feature = "widgets-canvas")]
 const NS_TRACKING_AREA_MOUSE_MOVED: u64 = 1 << 1;
@@ -346,7 +346,7 @@ const NS_TRACKING_AREA_ACTIVE_IN_KEY_WINDOW: u64 = 1 << 4;
 #[cfg(feature = "widgets-canvas")]
 const NS_TRACKING_AREA_IN_VISIBLE_RECT: u64 = 1 << 7;
 /// Largest accepted edge (in pixels) of a raw square icon raster, so a
-/// mis-detected buffer cannot ask AppKit for an absurd bitmap (B-980).
+/// mis-detected buffer cannot ask AppKit for an absurd bitmap.
 const TRAY_ICON_MAX_SIDE: u32 = 1024;
 /// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
 /// (ARTPROV-UI-005). AppKit `NSCellImagePosition::NSImageLeft` is 2 (`NSImageOnly` is 1).
@@ -464,7 +464,7 @@ const NS_DRAG_OPERATION_MOVE: u64 = 16;
 const NS_TABLE_GRID_LINES: u64 = 3;
 /// `NSBezelBorder`: the scroll-view frame Interface Builder gives tables and
 /// text views. AppKit's `NSNoBorder` default leaves an empty list or text
-/// area invisible on the white window background of current macOS (B-654).
+/// area invisible on the white window background of current macOS.
 const NS_BEZEL_BORDER: u64 = 2;
 /// `NSTableViewAnimationEffectNone`: keyed row splices (DX-009) apply
 /// structurally without animating.
@@ -601,8 +601,8 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
 }
 
 /// Splits `extent` points into two split-view panes around a `divider`:
-/// the first takes `ratio` percent of the free space (B-546 semantics),
-/// the second the remainder, each at least 1 pt (B-653). Optional pane
+/// the first takes `ratio` percent of the free space,
+/// the second the remainder, each at least 1 pt. Optional pane
 /// minima shrink the requested share so an inspector floor is honoured (M4).
 /// `SplitPane` with a 72/28 ratio still honours an inspector floor (M4).
 fn plan_split_with_mins(
@@ -630,7 +630,7 @@ fn default_position(kind: WidgetKind) -> (i32, i32) {
 }
 
 /// Default spacing between automatically laid-out siblings (the Win32
-/// `AUTO_LAYOUT_GAP`, B-650).
+/// `AUTO_LAYOUT_GAP`).
 const FLOW_GAP: i32 = 8;
 /// Band reserved for an `NSBox` group title above its flowed children.
 #[cfg(feature = "widgets-containers")]
@@ -641,7 +641,7 @@ const SPIN_STEPPER_WIDTH: i32 = 19;
 
 /// Parents whose children the Cocoa lane lays out automatically: AppKit has
 /// no box layout, so without this every child sat at the shared default
-/// origin on top of its siblings (B-650). Split panes, tab views, and
+/// origin on top of its siblings. Split panes, tab views, and
 /// toolbars arrange their own children natively.
 fn is_flow_parent(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-containers")]
@@ -692,7 +692,7 @@ struct FlowChild {
     grows: bool,
     width: i32,
     height: i32,
-    /// `set_min_size` floor per axis (B-971); `0` means unconstrained.
+    /// `set_min_size` floor per axis; `0` means unconstrained.
     min_width: i32,
     min_height: i32,
 }
@@ -710,8 +710,8 @@ struct FlowParams {
     shrink: bool,
 }
 
-/// Raises each flow child's auto size to its `set_min_size` floor per axis
-/// (B-971). Called before and after the cross-axis cap, so a floor survives
+/// Raises each flow child's auto size to its `set_min_size` floor per axis.
+/// Called before and after the cross-axis cap, so a floor survives
 /// both the natural-size fallback and a cap to a smaller parent box.
 fn apply_min_floors(flow: &mut [FlowChild]) {
     for child in flow {
@@ -723,7 +723,7 @@ fn apply_min_floors(flow: &mut [FlowChild]) {
 /// Plans the automatic layout of a parent's children inside `available`
 /// (`None` measures the natural content size). Returns the frames of the
 /// flow (non-anchored) children and the content size, mirroring the Win32
-/// `layout_plan` rules in a reduced form (B-650): flow children stack along
+/// `layout_plan` rules in a reduced form: flow children stack along
 /// the direction with `gap` spacing inside `padding`, fill the cross axis
 /// when they are containers/collections without an explicit size, shrink
 /// proportionally when they overflow, and a lone growable child fills the
@@ -785,7 +785,7 @@ fn plan_flow(
             for child in &mut flow {
                 let size = main(child.width, child.height).max(1);
                 let share = (i64::from(overflow) * i64::from(size) / base.max(1)) as i32;
-                // B-971: the shrink stage never takes a flow child below its
+                // The shrink stage never takes a flow child below its
                 // `set_min_size` floor (at least 1 px).
                 let floor = main(child.min_width, child.min_height).max(1);
                 let take = share.min(size - floor).max(0);
@@ -874,7 +874,7 @@ fn plan_flow(
 /// Builds the indented-text fallback for a TreeView without `tree_items`:
 /// each non-blank line is a node, nested under the closest preceding line
 /// with less indentation (the GTK/Win32 lanes show the same text as
-/// indented rows, B-650).
+/// indented rows).
 fn tree_items_from_text(text: &str) -> Vec<TreeItem> {
     fn attach(roots: &mut Vec<TreeItem>, path: &[usize], item: TreeItem) -> usize {
         let mut level = roots;
@@ -904,7 +904,7 @@ fn tree_items_from_text(text: &str) -> Vec<TreeItem> {
 }
 
 /// Controls that AppKit can enable, disable, and font-style directly; a lane
-/// mapping capability rather than a shared applicability row (B-387).
+/// mapping capability rather than a shared applicability row.
 fn is_control(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-media")]
     if kind == WidgetKind::Image {
@@ -947,7 +947,7 @@ fn is_control(kind: WidgetKind) -> bool {
 }
 
 /// Rejects `property` when `kind` is outside its shared applicability row
-/// (B-387): the allowed-kind lists live in [`WidgetProperty`], never here.
+/// : the allowed-kind lists live in [`WidgetProperty`], never here.
 fn ensure_property(kind: WidgetKind, property: WidgetProperty) -> GuiResult<()> {
     if property.supports(kind) {
         Ok(())
@@ -961,8 +961,8 @@ fn ensure_property(kind: WidgetKind, property: WidgetProperty) -> GuiResult<()> 
 /// The values are the strings behind AppKit's `NSAccessibilityRole`
 /// constants (for example `NSAccessibilityButtonRole` == `"AXButton"`), kept
 /// as literals so the mapping does not depend on the deprecated `cocoa`
-/// crate exposing every constant. The live macOS smoke (`docs/backlog.md`
-/// B-207) compares the role a view reports against this table.
+/// crate exposing every constant. A live macOS smoke test
+/// compares the role a view reports against this table.
 fn ns_role_string(role: AccessibleRole) -> &'static str {
     match role {
         AccessibleRole::Window => "AXWindow",
@@ -1062,7 +1062,7 @@ thread_local! {
     /// Last reported content frame size per window widget id, to prevent infinite
     /// `WindowResized` notification loops when `setContentSize:` is called.
     static WINDOW_LAST_SIZES: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
-    /// Last reported divider position and total extent per split pane widget id (B-1318).
+    /// Last reported divider position and total extent per split pane widget id.
     static SPLIT_LAST_POSITIONS: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
 }
 
@@ -1142,7 +1142,7 @@ thread_local! {
 }
 
 thread_local! {
-    /// Native drag drop targets (`set_drag_target_options`, B-1047):
+    /// Native drag drop targets (`set_drag_target_options`):
     /// the widget's native view pointers mapped to its widget id.
     static NATIVE_DRAG_TARGET_VIEWS: RefCell<HashMap<usize, u64>> = RefCell::new(HashMap::new());
     /// Window widgets registered as native drag targets themselves.
@@ -1897,7 +1897,7 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
 }
 
 /// `NSSplitViewDelegate` handler: reports continuous or final split pane divider movements
-/// as [`UiEvent::SplitPaneMoved`] (B-1318).
+/// as [`UiEvent::SplitPaneMoved`].
 unsafe extern "C-unwind" fn handle_split_view_did_resize_subviews(
     this: id,
     _cmd: Sel,
@@ -2398,7 +2398,7 @@ fn window_delegate_class() -> &'static Class {
     decl.register()
 }
 
-/// Returns the process-wide split view delegate class, registering it on first use (B-1318).
+/// Returns the process-wide split view delegate class, registering it on first use.
 fn split_view_delegate_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiSplitViewDelegate") {
         return class;
@@ -2672,7 +2672,7 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
     }
 }
 
-/// Creates a split view delegate instance bound to `widget_id` (B-1318).
+/// Creates a split view delegate instance bound to `widget_id`.
 unsafe fn make_split_view_delegate(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
@@ -2814,7 +2814,7 @@ unsafe fn apply_control_font(view: id, point_size: f32) {
     }
 }
 
-/// Applies monospace or proportional font to an AppKit control/text view (B-1054).
+/// Applies monospace or proportional font to an AppKit control/text view.
 unsafe fn apply_monospace_font(view: id, monospace: bool) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe {
@@ -2952,7 +2952,7 @@ unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
 
 #[cfg(any(feature = "widgets-canvas", feature = "widgets-media"))]
 /// Whether `NSImage` draws into a flipped Cocoa view must pass
-/// `respectFlipped: YES` (B-1331 / B-1332). Factored for unit tests that cannot
+/// `respectFlipped: YES`. Factored for unit tests that cannot
 /// host AppKit: top-left RGBA/PNG rows stay at the visual top-left only when
 /// this flag is YES inside an `isFlipped` view.
 fn nsimage_draw_should_respect_flipped() -> BOOL {
@@ -3011,7 +3011,7 @@ unsafe fn draw_canvas_surface(surface: &native_gui_core::CanvasSurface) {
             NSSize::new(width as f64, height as f64),
         );
         let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
-        // B-1331: NativeGuiCanvasView is flipped; without respectFlipped the
+        // NativeGuiCanvasView is flipped; without respectFlipped the
         // surface bitmap appears upside-down while NSBezierPath scenes stay upright.
         let _: () = msg_send![
             image,
@@ -3114,7 +3114,7 @@ unsafe fn draw_canvas_scene(scene: &native_gui_core::CanvasScene, paint_backgrou
                     release_object(path);
                     if image != nil {
                         let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
-                        // Same flipped-view contract as CanvasSurface (B-1331).
+                        // Same flipped-view contract as CanvasSurface.
                         let _: () = msg_send![
                             image,
                             drawInRect: canvas_rect(*rect),
@@ -3239,7 +3239,7 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
 #[cfg(feature = "widgets-canvas")]
 /// Gives a canvas a soft page shadow (Preview's document idiom) so its
 /// bounds stay visible on the white window background of current macOS
-/// without painting over any of its pixels (B-654).
+/// without painting over any of its pixels.
 unsafe fn apply_canvas_page_shadow(view: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -3394,8 +3394,8 @@ unsafe extern "C-unwind" fn canvas_is_flipped(_this: id, _cmd: Sel) -> BOOL {
 
 #[cfg(feature = "widgets-canvas")]
 /// Reports that the canvas can take keyboard focus: `keyDown:`/`keyUp:`
-/// (CAP-002c) need the view to be a valid first responder, and B-224's
-/// `Backend::set_focus` checks `acceptsFirstResponder` before
+/// (CAP-002c) need the view to be a valid first responder, and the `Backend::set_focus` checks
+/// `acceptsFirstResponder` before
 /// `makeFirstResponder:`.
 unsafe extern "C-unwind" fn canvas_accepts_first_responder(_this: id, _cmd: Sel) -> BOOL {
     YES
@@ -3451,12 +3451,12 @@ unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
 }
 
 #[cfg(feature = "widgets-canvas")]
-/// Reports a canvas stroke through the shared keyboard contract (B-225):
+/// Reports a canvas stroke through the shared keyboard contract:
 /// `KeyDown` first, then the layout-committed text as `Char` when the stroke
 /// produced any, matching the Win32 lane's ordering. Menu key equivalents are
 /// claimed by AppKit before `keyDown:` runs, so accelerator strokes never
 /// reach this handler; IME composition on Cocoa lands with the
-/// `NSTextInputClient` bridge (B-155), so the canvas reports no
+/// `NSTextInputClient` bridge, so the canvas reports no
 /// `CompositionChanged` yet.
 unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -3483,7 +3483,7 @@ unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
 }
 
 #[cfg(feature = "widgets-canvas")]
-/// Reports the release of a canvas stroke as `KeyUp` (B-225).
+/// Reports the release of a canvas stroke as `KeyUp`.
 unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -3608,7 +3608,7 @@ fn image_view_class() -> &'static Class {
     decl.add_ivar::<u8>("nativeGuiImageCover");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        // B-1332: match NativeGuiCanvasView — top-left image rows stay upright
+        // Match NativeGuiCanvasView — top-left image rows stay upright
         // under Cover/`drawRect:` and under the NSImageView superclass path.
         decl.add_method(
             sel!(isFlipped),
@@ -4031,7 +4031,7 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
-/// INPUT-001c (B-534): the Cocoa `TextInput` completion mapping.
+/// INPUT-001c: the Cocoa `TextInput` completion mapping.
 ///
 /// AppKit's completion surface is the field-editor popup: the user invokes
 /// `complete:` (F5 or Option-Escape) and AppKit asks the control's delegate
@@ -4041,7 +4041,7 @@ thread_local! {
 /// the two events). The lane filters the shared list with the same predicate
 /// as GTK, tracks the popup session so exactly one of
 /// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed` fires per
-/// session, and keeps the B-225 IME guard: while the field editor holds
+/// session, and keeps the IME guard: while the field editor holds
 /// marked (preedit) text no candidates are offered, and an open session is
 /// dismissed when the composition takes over.
 mod text_completion {
@@ -4293,7 +4293,7 @@ fn push_completion_outcome(widget_id: u64, outcome: text_completion::SessionOutc
 /// the text by the time AppKit asks again), then this request's offer is
 /// recorded. The top candidate is pre-selected so Return commits the first
 /// row, matching the shared Up/Down/Enter contract. An empty array is
-/// returned when nothing can be offered - including while the B-225 IME
+/// returned when nothing can be offered - including while the IME
 /// guard is active (marked text means the composition owns the field).
 unsafe extern "C-unwind" fn handle_completions(
     this: id,
@@ -4373,7 +4373,7 @@ unsafe extern "C-unwind" fn handle_completions(
 
 /// `controlTextDidChange:` (INPUT-001c): resolves an open session against the
 /// new text; while marked text is present the composition owns the field and
-/// a popup that was open is dismissed (B-225 guard).
+/// a popup that was open is dismissed.
 unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -4705,7 +4705,7 @@ unsafe extern "C-unwind" fn handle_spin_box_command(
 }
 
 // ---------------------------------------------------------------------------
-// RichText (MD-003d, B-798): NSTextView delegate for text/selection changes
+// RichText (MD-003d): NSTextView delegate for text/selection changes
 // ---------------------------------------------------------------------------
 
 fn rich_text_delegate_class() -> &'static Class {
@@ -4918,7 +4918,7 @@ unsafe fn resolve_rich_text_base_font(spec: Option<RichTextBaseFont>) -> id {
     }
 }
 
-/// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d, B-798).
+/// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d).
 unsafe fn apply_rich_text_runs(text_view: id, base_font: id, runs: &[TextRun]) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -5311,7 +5311,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
             let _: () = msg_send![item, setToolTip: tip];
             release_object(tip);
         }
-        // Without an image a bordered item draws an empty bezel (B-651); give it
+        // Without an image a bordered item draws an empty bezel; give it
         // a title instead, which AppKit renders as a text push button (10.15+).
         let responds_title: bool = msg_send![item, respondsToSelector: sel!(setTitle:)];
         if !has_image && responds_title {
@@ -5350,7 +5350,7 @@ unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[Toolba
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         // An all-text toolbar shows its titled bezels without a duplicate caption
-        // row underneath (B-651); any icon tool keeps AppKit's default mode.
+        // row underneath; any icon tool keeps AppKit's default mode.
         let all_text = rows.iter().filter_map(ToolbarItem::tool_spec).count() > 0
             && rows
                 .iter()
@@ -5447,7 +5447,7 @@ unsafe extern "C-unwind" fn validate_toolbar_item(_this: id, _cmd: Sel, item: id
 }
 
 // ---------------------------------------------------------------------------
-// Collection bridge (B-200): ListView / DataList / DataGrid / TreeView
+// Collection bridge: ListView / DataList / DataGrid / TreeView
 // ---------------------------------------------------------------------------
 
 /// Row payload behind a collection widget. `List` backs `ListView`/`DataList`,
@@ -5582,7 +5582,7 @@ impl CollectionRows {
         }
     }
 
-    /// The virtual model's `GridCellAttr` for the cell (B-874). `None` for
+    /// The virtual model's `GridCellAttr` for the cell. `None` for
     /// resident rows and the list/tree kinds, which have no attribute source:
     /// they keep the lane default, exactly like the GTK/Win32 painters.
     fn cell_attr(&self, row: usize, col: usize) -> Option<native_gui_core::widgets::GridCellAttr> {
@@ -5715,7 +5715,7 @@ impl CollectionEntry {
 
 thread_local! {
     /// Native collection state (row model, per-row/column overrides, drag
-    /// flags) per widget id (B-200).
+    /// flags) per widget id.
     static COLLECTIONS: RefCell<HashMap<u64, CollectionEntry>> = RefCell::new(HashMap::new());
 }
 
@@ -5961,7 +5961,7 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
                 let column: id = msg_send![column, initWithIdentifier: identifier];
                 release_object(identifier);
                 let cell: id = msg_send![class!(NSTextFieldCell), new];
-                // B-874: a grid's cells expose AppKit's in-place editor; the
+                // A grid's cells expose AppKit's in-place editor; the
                 // per-cell decision lives in the delegate's
                 // `tableView:shouldEditTableColumn:row:`, which allows only a
                 // model `GridCellEditor::Text` cell. List/tree rows stay
@@ -6385,7 +6385,7 @@ unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, 
 /// activation). AppKit provides no index argument, so the row is read back
 /// from the sender's `clickedRow`.
 ///
-/// B-874: a double-click on a cell whose model reports
+/// A double-click on a cell whose model reports
 /// `GridCellEditor::Text` opens the in-place editor instead (AppKit's own
 /// rule for an editable cell), so that cell reports no `Activated` event -
 /// the GTK/Win32 parity contract, where the editor replaces activation.
@@ -6452,8 +6452,8 @@ fn ns_text_alignment(alignment: native_gui_core::widgets::TextAlignment) -> i64 
 
 /// The attribute's font: the cell's base font with the portable bold/italic
 /// traits added and `font_size` (points) applied, exactly the derivation the
-/// Win32 lane performs from the font already selected into the grid DC
-/// (B-500). The base font's own symbolic traits are preserved, so a system
+/// Win32 lane performs from the font already selected into the grid DC.
+/// The base font's own symbolic traits are preserved, so a system
 /// font keeps its UI variants.
 unsafe fn grid_cell_attribute_font(
     base_font: id,
@@ -6492,7 +6492,7 @@ unsafe fn grid_cell_attribute_font(
 
 /// `NativeGuiTableBridge` delegate: configure cell highlight and formatting before
 /// drawing. Provides native cell/range selection highlighting for `DataGrid`
-/// and applies the model's `GridCellAttr` (B-874) with the same precedence
+/// and applies the model's `GridCellAttr` with the same precedence
 /// the GTK/Win32 painters use: the selection background wins over the
 /// attribute background, while the text colour, alignment, and font always
 /// come from the attribute when it sets them and fall back to the lane
@@ -6576,7 +6576,7 @@ unsafe extern "C-unwind" fn table_will_display_cell(
 
 /// `NativeGuiTableBridge` delegate: the per-cell edit gate. AppKit asks this before
 /// it opens the in-place editor (double-click or `editColumn:row:...`), so it
-/// is where the portable editor contract lives (B-874): only a model-backed
+/// is where the portable editor contract lives: only a model-backed
 /// `DataGrid` cell whose `DataGridModel` reports `GridCellEditor::Text` is
 /// editable, exactly the gate GTK and Win32 apply. Every other cell keeps the
 /// `Activated` double-click path.
@@ -7106,8 +7106,8 @@ unsafe extern "C-unwind" fn outline_object_value(
 /// Returns the process-wide collection bridge class (the data source and
 /// delegate of both the `NSTableView`s and the `NSOutlineView`), registering
 /// it on first use. Every selector is declared explicitly: the data-source
-/// protocol is selector-sensitive, and the live macOS smoke in
-/// `docs/backlog.md` B-200 is what confirms the runtime wiring.
+/// protocol is selector-sensitive, and a live macOS smoke test is what
+/// confirms the runtime wiring.
 fn table_bridge_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiTableBridge") {
         return class;
@@ -7145,7 +7145,7 @@ fn table_bridge_class() -> &'static Class {
             sel!(tableView:willDisplayCell:forTableColumn:row:),
             table_will_display_cell as unsafe extern "C-unwind" fn(id, Sel, id, id, id, i64),
         );
-        // B-874: the DataGrid cell editor. `shouldEditTableColumn:row:` is
+        // The DataGrid cell editor. `shouldEditTableColumn:row:` is
         // AppKit's per-cell edit gate; `setObjectValue:forTableColumn:row:`
         // is the data source's commit hook (Return/focus change end editing,
         // Escape cancels without it).
@@ -7232,7 +7232,7 @@ unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
 }
 
 /// Wraps a SpinBox's `NSStepper` with an editable `NSTextField` showing the
-/// value (B-650): AppKit's stepper is arrows only, while the GTK/Win32
+/// value: AppKit's stepper is arrows only, while the GTK/Win32
 /// spin buttons show the number. Both halves stay in sync through AppKit's
 /// own `takeIntegerValueFrom:` actions. Returns the retained wrapper and
 /// field.
@@ -7281,7 +7281,7 @@ unsafe fn compose_spin_box(stepper: id, frame: Frame) -> (id, id) {
 }
 
 /// Natural size of a composite SpinBox: the value field's fitting size plus
-/// the stepper, never below the shared default (B-650).
+/// the stepper, never below the shared default.
 #[cfg(feature = "widgets-range")]
 fn spin_box_natural_size(entry: &NativeWidget) -> (i32, i32) {
     let (default_w, default_h) = default_size(WidgetKind::SpinBox);
@@ -7321,7 +7321,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         let _: () = msg_send![table, setHeaderView: nil];
         let _: () = msg_send![table, setRowHeight: TABLE_ROW_HEIGHT];
         let _: () = msg_send![table, setAllowsEmptySelection: YES];
-        // B-1437: MultiSelect defaults to multiple selection even when initially empty.
+        // MultiSelect defaults to multiple selection even when initially empty.
         #[cfg(feature = "widgets-choice")]
         let allows_multiple = if spec.kind == WidgetKind::MultiSelect {
             YES
@@ -7339,11 +7339,11 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
             let _: () = msg_send![table, setAllowsColumnSelection: YES];
             let _: () = msg_send![table, setSelectionHighlightStyle: -1i64];
-            // B-1404: Set explicit Plain style (4) and intercell spacing so table column widths
+            // Set explicit Plain style (4) and intercell spacing so table column widths
             // match the user-requested visible bounds without inset padding clipping columns.
             let _: () = msg_send![table, setStyle: 4i64];
             let _: () = msg_send![table, setIntercellSpacing: NSSize::new(3.0, 2.0)];
-            // B-874/B-1014: double-clicking a cell opens AppKit's in-place
+            // Double-clicking a cell opens AppKit's in-place
             // editor for the cells the delegate allows (a model
             // `GridCellEditor::Text`); every other cell keeps the `Activated`
             // double-click path. Editing is enabled by the column's data cell
@@ -7708,9 +7708,9 @@ fn is_fixed_height_center_kind(kind: WidgetKind) -> bool {
 /// control given its laid-out `slot` and AppKit `fittingSize.height`.
 ///
 /// Only centers within slots strictly taller than the control's shared default
-/// height (`default_size(kind).1`, B-1615 / B-1679). Default-height flow slots
+/// height (`default_size(kind).1`). Default-height flow slots
 /// (e.g. `Label` 20 pt, `TextInput` 24 pt) must retain their full slot origin
-/// and extent so automatic flow spacing (`y + height + gap`, B-650) and
+/// and extent so automatic flow spacing (`y + height + gap`) and
 /// default-height label backgrounds are preserved.
 fn fit_fixed_height_slot(kind: WidgetKind, slot: NSSize, fitting_height: f64) -> (NSSize, f64) {
     if !is_fixed_height_center_kind(kind) {
@@ -7739,7 +7739,7 @@ unsafe fn fixed_height_fit(view: id, kind: WidgetKind, slot: NSSize) -> (NSSize,
         }
         if kind == WidgetKind::Label {
             // Multi-line wrapped labels derive their height from `slot.width`,
-            // not a single-line `fittingSize`, so shrinking them clips lines (B-1748).
+            // not a single-line `fittingSize`, so shrinking them clips lines.
             // SAFETY: `view` is a live `NSTextField` on the main thread; `cell` is an `NSTextFieldCell` supporting `wraps`.
             unsafe {
                 let cell: id = msg_send![view, cell];
@@ -7785,7 +7785,7 @@ unsafe fn ns_date_from_iso(iso_date: &str) -> id {
 /// not `NSFormatter` (`setFormatter:` changes `stringValue` only). A US
 /// locale space-pads single-digit fields ("3/ 6/2026"). `en_CA` uses a
 /// zero-padded ISO `yyyy-MM-dd`, which matches the DatePicker contract
-/// (B-1621 / X6).
+/// (X6).
 unsafe fn apply_date_picker_display_formatter(picker: id) {
     // SAFETY: The caller keeps AppKit work on the main thread; the picker and locale string are live, and setLocale: is the NSDatePicker API.
     unsafe {
@@ -7956,7 +7956,7 @@ struct NativeWidget {
     /// AppKit stores targets and delegates weakly.
     event_object: Option<id>,
     /// Plain `NSView` hosting a composite control (SpinBox: text field plus
-    /// stepper, B-650); `view` stays the value-bearing control.
+    /// stepper); `view` stays the value-bearing control.
     wrapper: Option<id>,
     /// Companion control inside `wrapper` (the SpinBox's `NSTextField`).
     companion: Option<id>,
@@ -8008,7 +8008,7 @@ impl NativeWidget {
     }
 }
 
-/// Active timer registration on the Cocoa backend (CAP-010, B-1049).
+/// Active timer registration on the Cocoa backend (CAP-010).
 #[derive(Debug, Clone, Copy)]
 struct NativeTimer {
     spec: TimerSpec,
@@ -8055,20 +8055,20 @@ pub struct MacosBackend {
     toolbars: HashMap<WidgetId, ToolbarEntry>,
     /// Menu attached as the right-click context menu per widget (COCOA-005).
     context_menus: HashMap<WidgetId, MenuId>,
-    /// Monospace font configuration per widget (B-1054).
+    /// Monospace font configuration per widget.
     monospace_widgets: HashMap<WidgetId, bool>,
     /// Explicit widget font descriptor overrides (`set_font`).
     widget_fonts: HashMap<WidgetId, FontDescriptor>,
     /// Unscaled base font remembered per `RichText` widget across styled runs.
     rich_text_base_fonts: HashMap<WidgetId, RichTextBaseFont>,
-    /// Window options applied per top-level window (CAP-008, B-1046).
+    /// Window options applied per top-level window (CAP-008).
     window_options: HashMap<WidgetId, WindowOptions>,
-    /// Transient window ownership mappings: child window -> parent window (CAP-008, B-1046).
+    /// Transient window ownership mappings: child window -> parent window (CAP-008).
     transient_parents: HashMap<WidgetId, WidgetId>,
-    /// Active timers scheduled on the backend (CAP-010, B-1049).
+    /// Active timers scheduled on the backend (CAP-010).
     timers: HashMap<TimerId, NativeTimer>,
     /// Attachment order of each parent's children: the automatic flow
-    /// layout stacks children in this order (B-650).
+    /// layout stacks children in this order.
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
     /// Widgets with an explicit `set_position` (or creation-time position):
     /// the flow layout leaves them where the app put them.
@@ -8077,9 +8077,9 @@ pub struct MacosBackend {
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Geometry owned by a shared computed layout pass, not the native flow planner.
     layout_managed: HashSet<WidgetId>,
-    /// Layout size floors recorded by `set_min_size` (B-971). The automatic
+    /// Layout size floors recorded by `set_min_size`. The automatic
     /// flow raises an auto-sized child to this floor per axis and never
-    /// shrinks a flow child below it, mirroring the Win32 plan (B-883).
+    /// shrinks a flow child below it, mirroring the Win32 plan.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Hidden non-window widgets; they leave the flow (Win32/GTK parity).
     hidden_widgets: HashSet<WidgetId>,
@@ -8087,30 +8087,30 @@ pub struct MacosBackend {
     container_directions: HashMap<WidgetId, ContainerDirection>,
     container_gaps: HashMap<WidgetId, i32>,
     container_paddings: HashMap<WidgetId, i32>,
-    /// First-pane share (0..=100) of `SplitPane` widgets (B-653).
+    /// First-pane share (0..=100) of `SplitPane` widgets.
     split_ratios: HashMap<WidgetId, u8>,
     /// Tab labels remembered per `Tabs` widget so `set_tab_items` before
-    /// `attach` labels pages as they are added (B-1748).
+    /// `attach` labels pages as they are added.
     tab_items: HashMap<WidgetId, Vec<String>>,
     /// Pending tab selection when `set_selected_index` is called before pages
-    /// are attached (B-1748).
+    /// are attached.
     pending_tab_selections: HashMap<WidgetId, usize>,
     /// Thread-safe flag signaled by `wake_handle` when background task commands
-    /// are posted (B-666).
+    /// are posted.
     wake_flag: Arc<AtomicBool>,
-    /// Live `NSStatusItem` per tray icon id (CAP-006, B-980). The mirror of
+    /// Live `NSStatusItem` per tray icon id (CAP-006). The mirror of
     /// the GTK backend's `tray_icons` table: the shared state the inspection
     /// hooks report and the native objects teardown must release.
     tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
-    /// Native CAP-009 drag sources per widget (B-1047).
+    /// Native CAP-009 drag sources per widget.
     native_drag_sources: HashMap<WidgetId, DragSourceOptions>,
-    /// Native CAP-009 drop targets per widget (B-1047).
+    /// Native CAP-009 drop targets per widget.
     native_drop_targets: HashMap<WidgetId, DragTargetOptions>,
-    /// Active in-process native drag session id (B-1047).
+    /// Active in-process native drag session id.
     active_drag_session: Option<DragSessionId>,
-    /// Source widget of active in-process native drag session (B-1047).
+    /// Source widget of active in-process native drag session.
     active_drag_source: Option<WidgetId>,
-    /// Monotonic drag session id generator (B-1047).
+    /// Monotonic drag session id generator.
     next_drag_session_id: u64,
     /// Hosts whose in-content toolbar space was already collapsed into the window.
     compacted_toolbar_hosts: HashSet<WidgetId>,
@@ -8128,7 +8128,7 @@ struct ToolbarEntry {
     attached_to: Option<id>,
 }
 
-/// Shared state of one live `NSStatusItem` tray icon (CAP-006, B-980).
+/// Shared state of one live `NSStatusItem` tray icon (CAP-006).
 ///
 /// The same shape the GTK backend mirrors for its StatusNotifierItem, so the
 /// two native backends expose identical inspection hooks.
@@ -8141,7 +8141,7 @@ pub struct NativeTrayState {
     pub icon_bytes: Option<Vec<u8>>,
 }
 
-/// Native readback of one `DataGrid` cell for the B-874 formatting/editing
+/// Native readback of one `DataGrid` cell for the formatting/editing
 /// contract test: what the registered `NativeGuiTableBridge` answers and what the
 /// AppKit cell carries after the draw hook ran.
 #[derive(Debug, Clone, PartialEq)]
@@ -8160,8 +8160,8 @@ pub struct NativeGridCellContract {
     /// Whether overflow uses AppKit's tail ellipsis mode.
     pub truncates_tail: bool,
     /// Whether the grid's table can edit: its column data cells are editable
-    /// and the delegate registered the per-cell edit gate (B-1014:
-    /// `NSTableView` implements no `isEditable` of its own).
+    /// and the delegate registered the per-cell edit gate (`NSTableView` implements no `isEditable`
+    /// of its own).
     pub table_editable: bool,
     /// `NSTextFieldCell.drawsBackground` (false = the table background shows).
     pub draws_background: bool,
@@ -8180,7 +8180,7 @@ pub struct NativeGridCellContract {
 }
 
 /// What a live `NSStatusItem` reports back, for the CAP-006 runtime evidence
-/// lane (B-978): the native objects' own answers, not the mirrored spec.
+/// lane: the native objects' own answers, not the mirrored spec.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NativeTrayReadback {
     /// The button's `toolTip` string, `None` when the button carries none.
@@ -8198,7 +8198,7 @@ pub struct NativeTrayReadback {
     pub top_left_pixel_rgba: Option<[u8; 4]>,
 }
 
-/// One `NSStatusItem` installed in the shared status bar (CAP-006, B-980).
+/// One `NSStatusItem` installed in the shared status bar (CAP-006).
 struct NativeTrayIcon {
     /// The status item itself, retained by this backend (the status bar hands
     /// it back autoreleased) so teardown removes exactly this instance.
@@ -8234,7 +8234,7 @@ impl MacosBackend {
     /// Live AppKit geometry of a widget's outer view, converted to the
     /// library's top-left coordinates inside its parent's content box:
     /// `(x, y, width, height)`. A verification hook for native contract
-    /// tests (B-650); `None` for unknown widgets and windows.
+    /// tests; `None` for unknown widgets and windows.
     #[doc(hidden)]
     pub fn native_frame(&self, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
         let entry = self.widgets.get(&widget_id)?;
@@ -8259,7 +8259,7 @@ impl MacosBackend {
         ))
     }
 
-    /// Number of native subviews in a widget's outer view (B-650: a SpinBox
+    /// Number of native subviews in a widget's outer view (a SpinBox
     /// composes a value field with its stepper). Verification hook.
     #[doc(hidden)]
     pub fn native_subview_count(&self, widget_id: WidgetId) -> Option<usize> {
@@ -8345,7 +8345,7 @@ impl MacosBackend {
         bar
     }
 
-    /// Readback of whether a collection widget's NSTableView allows multiple selection (B-1437).
+    /// Readback of whether a collection widget's NSTableView allows multiple selection.
     #[doc(hidden)]
     pub fn native_allows_multiple_selection(&self, widget_id: WidgetId) -> Option<bool> {
         let table = collection_view(widget_id)?;
@@ -8356,7 +8356,7 @@ impl MacosBackend {
         }
     }
 
-    /// Native readback of a `DataGrid` cell's B-874 contract (formatting plus
+    /// Native readback of a `DataGrid` cell's contract (formatting plus
     /// the in-place edit gate).
     ///
     /// Drives the live table's registered `NativeGuiTableBridge` the way AppKit
@@ -8431,7 +8431,7 @@ impl MacosBackend {
             let single_line: BOOL = msg_send![cell, usesSingleLineMode];
             let wraps: BOOL = msg_send![cell, wraps];
             let line_break: objc2_app_kit::NSLineBreakMode = msg_send![cell, lineBreakMode];
-            // B-1014: `NSTableView` implements no `isEditable`, so the
+            // `NSTableView` implements no `isEditable`, so the
             // table-level answer is derived from the conditions that actually
             // enable editing - editable column data cells plus a registered
             // per-cell edit gate.
@@ -8483,7 +8483,7 @@ impl MacosBackend {
     /// Drives the `NativeGuiTableBridge` AppKit edit commit
     /// (`tableView:setObjectValue:forTableColumn:row:`) for a live `DataGrid`
     /// cell, exactly as AppKit does when in-place editing ends with Return or
-    /// a focus change (B-874). The commit leaves its
+    /// a focus change. The commit leaves its
     /// `UiEvent::GridCellEditingFinished` on the shared event queue for the
     /// caller to drain. Returns whether the bridge answered the selector;
     /// `None` for widgets that are not a live collection table or for an
@@ -8533,7 +8533,7 @@ impl MacosBackend {
         }
     }
 
-    /// Readback of the native visible column bounds `rect(ofColumn:)` for DataGrid verification (B-1404).
+    /// Readback of the native visible column bounds `rect(ofColumn:)` for DataGrid verification.
     #[doc(hidden)]
     pub fn native_grid_column_rect(
         &self,
@@ -8590,7 +8590,7 @@ impl MacosBackend {
 
     /// Whether a list, grid, tree, text area, or canvas draws a visible
     /// native boundary: a bezel-bordered scroll view, or the canvas page
-    /// shadow. A verification hook for native contract tests (B-654);
+    /// shadow. A verification hook for native contract tests;
     /// `None` for other widgets.
     #[doc(hidden)]
     #[allow(unused_unsafe)]
@@ -8629,7 +8629,7 @@ impl MacosBackend {
 
     /// Whether a `LinkLabel`'s native title carries the link presentation
     /// (system link color + underline). A verification hook for native
-    /// contract tests (B-651); `None` for other widgets.
+    /// contract tests; `None` for other widgets.
     #[doc(hidden)]
     pub fn native_link_styled(&self, widget_id: WidgetId) -> Option<bool> {
         let entry = self.widgets.get(&widget_id)?;
@@ -8647,7 +8647,7 @@ impl MacosBackend {
     }
 
     /// `(title, has_image)` for each native `NSToolbarItem` of a `Toolbar`
-    /// widget; a verification hook for native contract tests (B-651/B-655).
+    /// widget; a verification hook for native contract tests.
     #[doc(hidden)]
     pub fn native_toolbar_items(&self, widget_id: WidgetId) -> Option<Vec<(String, bool)>> {
         let toolbar = self.toolbars.get(&widget_id)?.toolbar;
@@ -8706,31 +8706,31 @@ impl MacosBackend {
         }
     }
 
-    /// Returns true if a native drag source is registered for the widget (B-1047 verification).
+    /// Returns true if a native drag source is registered for the widget.
     #[doc(hidden)]
     pub fn has_native_drag_source(&self, widget_id: WidgetId) -> bool {
         self.native_drag_sources.contains_key(&widget_id)
     }
 
-    /// Returns the DragSourceOptions registered for the widget (B-1047 verification).
+    /// Returns the DragSourceOptions registered for the widget.
     #[doc(hidden)]
     pub fn native_drag_source_options(&self, widget_id: WidgetId) -> Option<DragSourceOptions> {
         self.native_drag_sources.get(&widget_id).cloned()
     }
 
-    /// Returns true if a native drop target is registered for the widget (B-1047 verification).
+    /// Returns true if a native drop target is registered for the widget.
     #[doc(hidden)]
     pub fn has_native_drop_target(&self, widget_id: WidgetId) -> bool {
         self.native_drop_targets.contains_key(&widget_id)
     }
 
-    /// Returns the DragTargetOptions registered for the widget (B-1047 verification).
+    /// Returns the DragTargetOptions registered for the widget.
     #[doc(hidden)]
     pub fn native_drop_target_options(&self, widget_id: WidgetId) -> Option<DragTargetOptions> {
         self.native_drop_targets.get(&widget_id).cloned()
     }
 
-    /// Programmatically triggers a Cocoa native drag session on a configured source widget (B-1047 verification).
+    /// Programmatically triggers a Cocoa native drag session on a configured source widget.
     pub fn cocoa_start_drag_session(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
         let options = self
             .native_drag_sources
@@ -8753,7 +8753,7 @@ impl MacosBackend {
         Ok(session)
     }
 
-    /// Programmatically simulates drag enter onto a Cocoa native drop target (B-1047 verification).
+    /// Programmatically simulates drag enter onto a Cocoa native drop target.
     pub fn cocoa_drag_enter(
         &mut self,
         session: DragSessionId,
@@ -8784,7 +8784,7 @@ impl MacosBackend {
         Ok(true)
     }
 
-    /// Programmatically simulates drag motion over a Cocoa native drop target (B-1047 verification).
+    /// Programmatically simulates drag motion over a Cocoa native drop target.
     pub fn cocoa_drag_move(
         &mut self,
         session: DragSessionId,
@@ -8802,7 +8802,7 @@ impl MacosBackend {
         true
     }
 
-    /// Programmatically simulates drag exit from a Cocoa native drop target (B-1047 verification).
+    /// Programmatically simulates drag exit from a Cocoa native drop target.
     pub fn cocoa_drag_exit(&mut self, session: DragSessionId, target: WidgetId) -> bool {
         if self.active_drag_session != Some(session) {
             return false;
@@ -8813,7 +8813,7 @@ impl MacosBackend {
         true
     }
 
-    /// Programmatically simulates a drop delivery onto a Cocoa native drop target (B-1047 verification).
+    /// Programmatically simulates a drop delivery onto a Cocoa native drop target.
     pub fn cocoa_drag_drop(
         &mut self,
         session: DragSessionId,
@@ -8842,7 +8842,7 @@ impl MacosBackend {
         Ok(true)
     }
 
-    /// Programmatically cancels an active Cocoa drag session (B-1047 verification).
+    /// Programmatically cancels an active Cocoa drag session.
     pub fn cocoa_cancel_drag_session(
         &mut self,
         session: DragSessionId,
@@ -9550,7 +9550,7 @@ impl MacosBackend {
                 let (width, height) = if anchored.is_some() {
                     (entry.frame.width, entry.frame.height)
                 } else if is_separator && horizontal && !self.explicit_sizes.contains_key(&child) {
-                    // A separator in a row is a vertical rule (B-652).
+                    // A separator in a row is a vertical rule.
                     let (w, h) = self.preferred_size(child);
                     (h, w)
                 } else {
@@ -9719,7 +9719,7 @@ impl MacosBackend {
                 entry.frame = frame;
             }
         }
-        // B-971: an anchored child keeps its pinned origin but still lays out
+        // An anchored child keeps its pinned origin but still lays out
         // at least its `set_min_size` floor, like the Win32 plan. A zero floor
         // leaves the recorded frame untouched, so the previous behavior is
         // preserved bit-for-bit when no minimum is set.
@@ -9735,7 +9735,7 @@ impl MacosBackend {
         if self.update_scroll_document_size(parent) {
             // Unflipped `NSView` documents measure child `origin.y` from the
             // bottom edge of `documentView`, so growing or shrinking the
-            // document shifts every child's flipped coordinate (B-1748).
+            // document shifts every child's flipped coordinate.
             for child in &children {
                 self.apply_frame_inner(child.id, false);
             }
@@ -9743,7 +9743,7 @@ impl MacosBackend {
     }
 
     /// Synchronizes an `NSSplitView` divider with its first visible pane's
-    /// extent after both pane frames are applied (B-653 / B-1688).
+    /// extent after both pane frames are applied.
     #[cfg(feature = "widgets-containers")]
     fn sync_split_divider(&self, split_id: WidgetId) {
         let Some(split_entry) = self.widgets.get(&split_id) else {
@@ -9778,7 +9778,7 @@ impl MacosBackend {
         }
     }
 
-    /// Sizes a split pane's two panes from its ratio (B-653): `NSSplitView`
+    /// Sizes a split pane's two panes from its ratio: `NSSplitView`
     /// only moves its divider, so without this each pane kept its creation
     /// frame and a large pane spilled outside the split. Anchored panes and
     /// other child counts keep their own frames; a lone pane fills the split.
@@ -9871,7 +9871,7 @@ impl MacosBackend {
             self.apply_frame_with_split_sync(child.id, false, false);
         }
         // Keep NSSplitView's divider in sync with the frames we just assigned
-        // after both panes are positioned in flipped split coordinates (M4 / B-1688).
+        // after both panes are positioned in flipped split coordinates (M4).
         self.sync_split_divider(split_id);
     }
 
@@ -9917,8 +9917,7 @@ impl MacosBackend {
 
     /// Fits children inside a `Tabs` page container so neither `compute_layout`
     /// (which solves against the outer `Tabs` box rather than `NSTabView`'s
-    /// inset `contentRect`) nor `min_size` floors overflow the tab border
-    /// (B-1748).
+    /// inset `contentRect`) nor `min_size` floors overflow the tab border.
     fn fit_tab_page_subtree(&mut self, container_id: WidgetId) {
         let Some(kind) = self.widgets.get(&container_id).map(|e| e.kind) else {
             return;
@@ -10384,7 +10383,7 @@ impl MacosBackend {
                     if parent_entry.kind == WidgetKind::SplitPane {
                         // Sync after either pane updates so a later second-pane
                         // layout write never leaves AppKit without the 9pt
-                        // `NSSplitView` divider offset (B-1691 / B-1688).
+                        // `NSSplitView` divider offset.
                         self.sync_split_divider(parent_id);
                     }
                 }
@@ -10537,7 +10536,7 @@ impl MacosBackend {
         unsafe {
             // Configure expanded toolbar style before attaching so AppKit does
             // not transition Unified -> Expanded mid-attach and mutate
-            // `contentView` bounds or emit spurious `WindowResized` events (B-1695).
+            // `contentView` bounds or emit spurious `WindowResized` events.
             let style_sel = sel!(setToolbarStyle:);
             let responds_style: bool = msg_send![window, respondsToSelector: style_sel];
             if responds_style {
@@ -10690,7 +10689,7 @@ impl MacosBackend {
     }
 
     /// Pumps the AppKit event queue so the application stays responsive.
-    /// Translating native events into `UiEvent`s is the B-155 milestone.
+    /// Translating native events into `UiEvent`s is separate work.
     fn pump_native_events(&mut self) {
         if is_appkit_main_thread() {
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -10746,7 +10745,7 @@ impl Drop for MacosBackend {
         // Tray icons are application-level services, not widgets, so the
         // widget teardown below does not reach them: remove every status item
         // from the shared status bar first (CAP-006 teardown invariant), then
-        // release the objects this backend retained (B-980).
+        // release the objects this backend retained.
         let tray_ids: Vec<TrayIconId> = self.tray_icons.keys().copied().collect();
         for id in tray_ids {
             let _ = self.destroy_tray_icon_impl(id);
@@ -10761,7 +10760,7 @@ impl Drop for MacosBackend {
             // Uninstall the screen observers before releasing any widget
             // view (the same order as `remove()`): an observer points at its
             // window, so the notification center must never outlive the
-            // window objects (CAP-005c, B-557).
+            // window objects (CAP-005c).
             for (_, observer) in self.screen_observers.drain() {
                 uninstall_display_observer(observer);
             }
@@ -10851,7 +10850,7 @@ unsafe fn release_object(object: id) {
     }
 }
 
-/// Gives a `LinkLabel` button its link presentation (B-651): the system link
+/// Gives a `LinkLabel` button its link presentation: the system link
 /// color, a single underline, the button's own font, and leading alignment,
 /// so it reads as a hyperlink rather than a plain borderless button title.
 unsafe fn apply_link_title(link: id, text: &str) {
@@ -10882,7 +10881,7 @@ unsafe fn apply_link_title(link: id, text: &str) {
     }
 }
 
-/// Whether a `LinkLabel` button currently carries the B-651 link presentation
+/// Whether a `LinkLabel` button currently carries the link presentation
 /// (underline attribute plus the system link color).
 unsafe fn link_title_is_styled(link: id) -> bool {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
@@ -10915,7 +10914,7 @@ unsafe fn link_title_is_styled(link: id) -> bool {
     }
 }
 
-/// SF Symbols names for the role set (macOS 11+, CAP-004d / B-581).
+/// SF Symbols names for the role set (macOS 11+, CAP-004d).
 ///
 /// SF Symbols cover every portable role, so the native tier is complete on
 /// current systems. `imageWithSystemSymbolName:accessibilityDescription:`
@@ -10966,7 +10965,7 @@ fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
     }
 }
 
-/// Native `NSImageName*` stock assets (CAP-004d / B-581): the subset of AppKit
+/// Native `NSImageName*` stock assets (CAP-004d): the subset of AppKit
 /// system icons with rich full-color platform art. Checked before SF Symbols
 /// so desktop-tier roles (folder, trash, app, caution, preferences) resolve
 /// genuine OS stock icons rather than monochrome line-art glyphs.
@@ -10995,7 +10994,7 @@ fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
 /// `statusItemWithLength:` instantiates the status item's backing window and
 /// AppKit only allows that on the main thread: anywhere else it raises
 /// `NSInternalInconsistencyException`, and an Objective-C exception unwinding
-/// into Rust aborts the process (B-1016). The tray install path therefore
+/// into Rust aborts the process. The tray install path therefore
 /// checks this precondition and refuses with a typed error instead of letting
 /// the process die.
 fn is_appkit_main_thread() -> bool {
@@ -11006,7 +11005,7 @@ fn is_appkit_main_thread() -> bool {
     }
 }
 
-/// Availability probe for the shared status bar (CAP-006, B-980), the Cocoa
+/// Availability probe for the shared status bar (CAP-006), the Cocoa
 /// counterpart of the GTK backend's SNI-host probe.
 ///
 /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces the unavailable answer so the typed
@@ -11058,7 +11057,7 @@ fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
     (side > 0 && side <= TRAY_ICON_MAX_SIDE && side * side == pixels).then_some(side)
 }
 
-/// Builds the `NSImage` for one tray icon (CAP-006, B-980) and returns it
+/// Builds the `NSImage` for one tray icon (CAP-006) and returns it
 /// with a `+1` retain count for the caller to own.
 ///
 /// The shared spec carries bytes without dimensions, so the two documented
@@ -11116,7 +11115,7 @@ unsafe fn tray_icon_image(icon_bytes: Option<&[u8]>) -> GuiResult<id> {
 
         // Canvas surfaces take the same route: AppKit bitmap reps want
         // premultiplied components, the shared contract carries straight
-        // alpha (B-980, mirroring `draw_canvas_surface`).
+        // alpha (mirroring `draw_canvas_surface`).
         let extent = side as isize;
         let space = make_nsstring("NSDeviceRGBColorSpace");
         let uninit: id = msg_send![class!(NSBitmapImageRep), alloc];
@@ -11225,7 +11224,7 @@ unsafe fn tray_image_pixel_readback(image: id) -> (Option<(i64, i64)>, Option<[u
     }
 }
 
-/// Resolves the AppKit image for a role (CAP-004d / B-581).
+/// Resolves the AppKit image for a role (CAP-004d).
 ///
 /// Resolves stock images for Cocoa: rich native `NSImageName*` assets are
 /// preferred so system roles (folder, trash, app, caution, preferences) show
@@ -11671,7 +11670,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     release_object(item);
                 }
                 if let Some(index) = spec.selected_index {
-                    // B-1017: `selectTabViewItemAtIndex:` raises
+                    // `selectTabViewItemAtIndex:` raises
                     // `NSRangeException` past the last page, and an AppKit
                     // exception cannot unwind into Rust - it aborts the whole
                     // process. GTK and Win32 ignore an out-of-range tab index,
@@ -11721,7 +11720,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let split: id = msg_send![class!(NSSplitView), alloc];
                 let split: id = msg_send![split, initWithFrame: rect];
                 // `NSSplitView` defaults to stacked panes; the portable default
-                // is side by side (`GtkPaned` horizontal, Win32 parity, B-653).
+                // is side by side (`GtkPaned` horizontal, Win32 parity).
                 let side_by_side = spec.container_direction != Some(ContainerDirection::Vertical);
                 let _: () = msg_send![split, setVertical: if side_by_side { YES } else { NO }];
                 split
@@ -11896,7 +11895,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             release_object(tip);
         }
         // Shared accessibility metadata (CAP-001): label/help for every widget,
-        // role only where AppKit derives no honest role.
+        // role only where AppKit derives no meaningful role.
         apply_accessible_metadata(view, spec);
 
         Ok(view)
@@ -11904,7 +11903,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
 }
 
 impl MacosBackend {
-    // --- Native input synthesis and in-process capture hooks (B-760) ---
+    // --- Native input synthesis and in-process capture hooks ---
 
     /// Drives an AppKit control's native `performClick:` selector.
     pub fn perform_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -12343,7 +12342,7 @@ impl MacosBackend {
         Ok(entry)
     }
 
-    /// Sets the placeholder / hint text on a text input control (B-806).
+    /// Sets the placeholder / hint text on a text input control.
     pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let entry = self.native(widget_id)?;
         #[cfg(feature = "widgets-text")]
@@ -12368,7 +12367,8 @@ impl MacosBackend {
         }
     }
 
-    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`,
+    /// `RichText`).
     pub fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
         let (kind, view) = {
             let entry = self.native(widget_id)?;
@@ -12394,7 +12394,7 @@ impl MacosBackend {
         Ok(())
     }
 
-    /// Returns whether monospace font rendering is configured for the widget (B-1054).
+    /// Returns whether monospace font rendering is configured for the widget.
     pub fn is_monospace(&self, widget_id: WidgetId) -> bool {
         self.monospace_widgets
             .get(&widget_id)
@@ -12402,7 +12402,7 @@ impl MacosBackend {
             .unwrap_or(false)
     }
 
-    /// Reports the extended window features supported by Cocoa (CAP-008, B-1046).
+    /// Reports the extended window features supported by Cocoa (CAP-008).
     pub fn window_capabilities(&self) -> WindowCapabilities {
         WindowCapabilities {
             anchored_popups: false,
@@ -12418,7 +12418,7 @@ impl MacosBackend {
         }
     }
 
-    /// Applies extended window options to an existing window (CAP-008, B-1046).
+    /// Applies extended window options to an existing window (CAP-008).
     pub fn set_window_options(
         &mut self,
         widget_id: WidgetId,
@@ -12486,14 +12486,14 @@ impl MacosBackend {
         Ok(())
     }
 
-    /// Returns the options last applied to a window, if recorded (CAP-008, B-1046).
+    /// Returns the options last applied to a window, if recorded (CAP-008).
     pub fn window_options(&self, widget_id: WidgetId) -> Option<WindowOptions> {
         self.window_options.get(&widget_id).copied()
     }
 
-    // --- Timers (CAP-010, B-1049) ---
+    // --- Timers (CAP-010) ---
 
-    /// Returns the timer operations supported on macOS (CAP-010, B-1049).
+    /// Returns the timer operations supported on macOS (CAP-010).
     pub fn timer_capabilities(&self) -> TimerCapabilities {
         TimerCapabilities {
             timers: true,
@@ -12501,12 +12501,12 @@ impl MacosBackend {
         }
     }
 
-    /// Starts a one-shot or repeating timer with a `Ui`-allocated id (CAP-010, B-1049).
+    /// Starts a one-shot or repeating timer with a `Ui`-allocated id (CAP-010).
     pub fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
         self.start_timer_impl(timer, spec)
     }
 
-    /// Starts a timer whose lifecycle is tied to one widget (CAP-010, B-1049).
+    /// Starts a timer whose lifecycle is tied to one widget (CAP-010).
     pub fn start_widget_timer(
         &mut self,
         timer: TimerId,
@@ -12517,7 +12517,7 @@ impl MacosBackend {
         self.start_widget_timer_impl(timer, widget_id, spec, stop_policy)
     }
 
-    /// Cancels a live timer id (CAP-010, B-1049).
+    /// Cancels a live timer id (CAP-010).
     pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
         self.cancel_timer_impl(timer)
     }
@@ -12587,7 +12587,7 @@ impl MacosBackend {
         }
     }
 
-    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events (CAP-010, B-1049).
+    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events (CAP-010).
     pub fn service_due_timers(&mut self) -> GuiResult<()> {
         let now = Instant::now();
         let mut due: Vec<(TimerId, NativeTimer)> = self
@@ -12654,26 +12654,26 @@ impl MacosBackend {
         Ok(())
     }
 
-    // --- System tray / status items (CAP-006, B-980) ---
+    // --- System tray / status items (CAP-006) ---
     //
     // The inspection hooks below mirror the GTK backend's tray accessors
     // one-for-one, so a portable contract test reads the same facts from
     // either native backend.
 
     /// Returns the number of active tray icons registered with this backend
-    /// (CAP-006, B-980).
+    /// (CAP-006).
     pub fn tray_icon_count(&self) -> usize {
         self.tray_icons.len()
     }
 
     /// Returns whether the given tray icon exists in this backend
-    /// (CAP-006, B-980).
+    /// (CAP-006).
     pub fn has_tray_icon(&self, id: TrayIconId) -> bool {
         self.tray_icons.contains_key(&id)
     }
 
     /// Returns the tooltip text of the given tray icon, if present
-    /// (CAP-006, B-980).
+    /// (CAP-006).
     pub fn tray_icon_tooltip(&self, id: TrayIconId) -> Option<String> {
         self.tray_icons
             .get(&id)
@@ -12681,19 +12681,19 @@ impl MacosBackend {
     }
 
     /// Returns the menu bound to the given tray icon, if present
-    /// (CAP-006, B-980).
+    /// (CAP-006).
     pub fn tray_icon_menu(&self, id: TrayIconId) -> Option<Option<MenuId>> {
         self.tray_icons.get(&id).map(|icon| icon.state.menu)
     }
 
     /// Returns whether the given tray icon is visible, if present
-    /// (CAP-006, B-980).
+    /// (CAP-006).
     pub fn tray_icon_visible(&self, id: TrayIconId) -> Option<bool> {
         self.tray_icons.get(&id).map(|icon| icon.state.visible)
     }
 
     /// Returns whether the given tray icon has a live `NSStatusItem` in the
-    /// shared status bar (CAP-006, B-980).
+    /// shared status bar (CAP-006).
     ///
     /// Unlike the GTK backend's D-Bus registration - which can fail while the
     /// icon object still exists - an entry only ever reaches this table once
@@ -12704,12 +12704,12 @@ impl MacosBackend {
         self.tray_icons.contains_key(&id)
     }
 
-    /// Reads what the live `NSStatusItem` reports (CAP-006, B-978 evidence
+    /// Reads what the live `NSStatusItem` reports (CAP-006 evidence
     /// hook), rather than the mirrored spec: the button's tooltip string,
     /// whether the item carries a menu, `NSStatusItem.isVisible`, and the point
     /// size of the image the button currently shows (a decoded raster reports
     /// its own square side, so a caller can observe that the shared bytes
-    /// reached the native image - B-1007). `None` when the tray icon is not
+    /// reached the native image). `None` when the tray icon is not
     /// registered.
     #[doc(hidden)]
     pub fn tray_icon_native_state(&self, id: TrayIconId) -> Option<NativeTrayReadback> {
@@ -12750,7 +12750,7 @@ impl MacosBackend {
 
     /// Fires the status item button's action the way a menu-bar click does, so
     /// the click bridge can be observed without a human at the menu bar
-    /// (CAP-006, B-978 verification hook).
+    /// (CAP-006 verification hook).
     ///
     /// The action runs synchronously and pushes the translated `UiEvent` into
     /// the backend's queue, where the caller drains it with
@@ -12816,8 +12816,8 @@ impl MacosBackend {
 
         // Decode the payload *before* allocating anything native: a spec whose
         // bytes fit no documented shape is refused without a status item ever
-        // existing, which is the transactional guarantee this path promises
-        // (B-980/B-1016). `tray_icon_image` is window-free, so it is not
+        // existing, which is the transactional guarantee this path promises.
+        // `tray_icon_image` is window-free, so it is not
         // restricted to the main thread.
         // SAFETY: `tray_icon_image` returns a `+1` `NSImage` (or `nil`) built from the borrowed bytes and creates no window object; the `+1` is released on every path below.
         let image = unsafe { tray_icon_image(spec.icon_bytes.as_deref())? };
@@ -12991,7 +12991,7 @@ impl MacosBackend {
         Ok(())
     }
 
-    /// Replaces the status item button's image (CAP-006, B-1007): the shared
+    /// Replaces the status item button's image (CAP-006): the shared
     /// encoding is resolved by the same `tray_icon_image` the create path
     /// uses, `None` returns the item to the platform default image, and a
     /// payload that fits no documented shape is refused with the typed decode
@@ -14007,7 +14007,7 @@ impl Backend for MacosBackend {
                 }
                 #[cfg(feature = "widgets-containers")]
                 WidgetKind::Tabs => {
-                    // B-1017: only a real page index is selectable; AppKit
+                    // Only a real page index is selectable; AppKit
                     // raises `NSRangeException` (uncatchable from Rust) for
                     // anything else, while GTK/Win32 ignore it.
                     let items: i64 = msg_send![view, numberOfTabViewItems];
@@ -14065,7 +14065,7 @@ impl Backend for MacosBackend {
             unsafe {
                 // Existing tab-view items are relabelled in place; pages are
                 // created by `attach_view` (label-only items come from the
-                // creation spec), matching the Win32/GTK label contract (B-349).
+                // creation spec), matching the Win32/GTK label contract.
                 let count: i64 = msg_send![view, numberOfTabViewItems];
                 for index in 0..count.min(items.len() as i64) {
                     let item: id = msg_send![view, tabViewItemAtIndex: index];
@@ -14365,14 +14365,14 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    /// Records a layout size floor for a widget (B-971).
+    /// Records a layout size floor for a widget.
     ///
     /// `Self::preferred_size` sizes an auto-sized flow child from its
     /// natural/extent size, so a widget the app sized *only* with a minimum
     /// fell back to that natural size on this lane. The floor stored here is
     /// applied by `plan_flow` as `max(preferred, minimum)` per axis and is
     /// never undercut by the cross-axis cap or the main-axis shrink,
-    /// mirroring the Win32 plan (B-883). `(0, 0)` clears the floor.
+    /// mirroring the Win32 plan. `(0, 0)` clears the floor.
     fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         self.native(widget_id)?;
         if width == 0 && height == 0 {
@@ -15027,7 +15027,7 @@ impl Backend for MacosBackend {
             #[cfg(feature = "widgets-text")]
             if matches!(kind, WidgetKind::TextArea | WidgetKind::RichText) {
                 // `NSTextView` paints its own opaque background over any
-                // layer color, so color the text view itself (B-650).
+                // layer color, so color the text view itself.
                 let ns_color = make_ns_color(color);
                 let text: id = msg_send![view, documentView];
                 for target in [view, text] {
@@ -15448,7 +15448,7 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![view, setVertical: vertical];
             }
         }
-        // Other containers feed the automatic flow (B-650), which an app's
+        // Other containers feed the automatic flow, which an app's
         // `Ui::compute_layout` still overrides through explicit geometry.
         self.container_directions.insert(widget_id, direction);
         #[cfg(feature = "widgets-containers")]
@@ -15550,7 +15550,7 @@ impl Backend for MacosBackend {
     fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ContainerGap)?;
-        // The automatic flow spaces children by this gap (B-650); the shared
+        // The automatic flow spaces children by this gap; the shared
         // layout sync in `Ui::set_container_gap` covers computed layouts.
         self.container_gaps.insert(widget_id, gap.max(0));
         self.reflow_from(widget_id);
@@ -15786,7 +15786,7 @@ impl Backend for MacosBackend {
                 self.compact_toolbar_hosts(widget_id);
                 // Attach any `Toolbar` widgets that descend from this window
                 // (NPC-008c) before ordering the window on screen so chrome
-                // geometry settles at the requested `contentSize` first (B-1695).
+                // geometry settles at the requested `contentSize` first.
                 self.attach_window_toolbars(widget_id, view);
                 let _: () = msg_send![view, makeKeyAndOrderFront: nil];
                 let _: () = msg_send![self.app, activateIgnoringOtherApps: true];
@@ -15929,7 +15929,7 @@ impl Backend for MacosBackend {
                 release_object(toolbar.toolbar);
             }
             if entry.kind == WidgetKind::Window {
-                // Detach transient child windows and parent window ownership (CAP-008, B-1046)
+                // Detach transient child windows and parent window ownership (CAP-008)
                 if let Some(parent) = self.transient_parents.remove(&widget_id) {
                     if let Ok(parent_entry) = self.native(parent) {
                         if parent_entry.view != nil && entry.view != nil {
@@ -16061,7 +16061,7 @@ impl Backend for MacosBackend {
             }
             // AppKit routes keyboard focus through the window's first
             // responder: `acceptsFirstResponder` decides whether the view can
-            // take it and `makeFirstResponder:` applies it (B-224). The
+            // take it and `makeFirstResponder:` applies it. The
             // resulting transition is reported like Mock does.
             let window: id = msg_send![view, window];
             if window == nil {
@@ -16619,14 +16619,14 @@ impl Backend for MacosBackend {
         self.cancel_timer(timer)
     }
 
-    /// Creates one `NSStatusItem` for the spec (CAP-006, B-980): icon,
+    /// Creates one `NSStatusItem` for the spec (CAP-006): icon,
     /// tooltip, visibility and an optional reused `MenuId` menu.
     fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
         self.create_tray_icon_impl(spec)
     }
 
     /// Removes the status item from the shared status bar and releases the
-    /// objects this backend retained for it (CAP-006, B-980).
+    /// objects this backend retained for it (CAP-006).
     fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
         self.destroy_tray_icon_impl(id)
     }
@@ -16643,7 +16643,7 @@ impl Backend for MacosBackend {
         self.set_tray_icon_visible_impl(id, visible)
     }
 
-    /// Swaps the status item image for the shared payload (CAP-006, B-1007).
+    /// Swaps the status item image for the shared payload (CAP-006).
     fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
         self.set_tray_icon_icon_impl(id, icon_bytes)
     }
@@ -16911,7 +16911,7 @@ mod tests {
     #[test]
     #[cfg(any(feature = "widgets-canvas", feature = "widgets-media"))]
     fn nsimage_blit_respects_flipped_views() {
-        // Regression lock for B-1331 / B-1332: AppKit blits into isFlipped
+        // Regression lock: AppKit blits into isFlipped
         // views must pass respectFlipped:YES or top-left raster content inverts.
         assert_eq!(nsimage_draw_should_respect_flipped(), YES);
     }
@@ -17060,7 +17060,7 @@ mod tests {
     }
 
     /// The tree data source flattens the hierarchy depth-first and links each
-    /// node to its children (B-200).
+    /// node to its children.
     #[test]
     fn tree_model_flattens_depth_first_with_child_links() {
         let items = vec![
@@ -17262,7 +17262,7 @@ mod tests {
         shrink: true,
     };
 
-    /// B-653: split panes share the free extent by ratio around the divider.
+    /// Split panes share the free extent by ratio around the divider.
     #[test]
     fn plan_split_honours_ratio_and_divider() {
         assert_eq!(plan_split_with_mins(401, 1, 50, 1, 1), (200, 200));
@@ -17273,7 +17273,7 @@ mod tests {
         assert_eq!(plan_split_with_mins(860, 1, 72, 1, 260), (599, 260));
     }
 
-    /// B-650: flow children stack along the direction with the gap instead
+    /// Flow children stack along the direction with the gap instead
     /// of all sitting at the shared default origin.
     #[test]
     fn plan_flow_stacks_children_without_overlap() {
@@ -17423,7 +17423,7 @@ mod tests {
         assert_eq!(content, (350, 250));
     }
 
-    /// B-971: `set_min_size` is a floor, not a pin - the plan raises an
+    /// `set_min_size` is a floor, not a pin - the plan raises an
     /// auto-sized child to it, the cross-axis cap cannot cut below it, and
     /// the main-axis shrink stops at it instead of collapsing the child.
     #[test]
@@ -17482,7 +17482,7 @@ mod tests {
         assert_eq!(placements[0].1.width, 240);
     }
 
-    /// B-650: indented TreeView text becomes a real hierarchy.
+    /// Indented TreeView text becomes a real hierarchy.
     #[test]
     fn tree_items_from_text_nests_by_indentation() {
         let items = tree_items_from_text("Root\n  Child A\n    Leaf\n  Child B\n\nSecond");
@@ -17518,7 +17518,7 @@ mod tests {
     }
 
     /// Exactly the four collection kinds share the table bridge; the row is
-    /// the shared `WidgetProperty::RowDrag` applicability row (B-387).
+    /// the shared `WidgetProperty::RowDrag` applicability row.
     #[test]
     fn collection_kinds_are_scoped_to_the_table_bridge() {
         #[cfg(feature = "widgets-data")]
@@ -17687,7 +17687,7 @@ mod tests {
     /// frames are positive, windows open at the library origin while controls
     /// sit at (20, 20), and explicit spec geometry always wins. This is the
     /// headless half of the creation smoke (live `NSWindow` creation stays on
-    /// the macOS hardware lane, B-443).
+    /// the macOS hardware lane).
     #[test]
     fn default_frames_cover_every_kind_and_honor_explicit_geometry() {
         for &kind in ALL_KINDS {
@@ -17749,7 +17749,7 @@ mod tests {
         }
     }
 
-    /// B-1017: a tab index past the last page is ignored, never raised.
+    /// A tab index past the last page is ignored, never raised.
     ///
     /// `NSTabView selectTabViewItemAtIndex:` raises `NSRangeException` for an
     /// index at or past `numberOfTabViewItems`, and an AppKit exception cannot
@@ -17906,7 +17906,7 @@ mod tests {
         }
     }
 
-    /// CAP-004d / B-581 runtime evidence: the native tier resolves AppKit art
+    /// CAP-004d runtime evidence: the native tier resolves AppKit art
     /// for the role set — SF Symbols where the running system has the
     /// selector, the `NSImageName*` assets otherwise — and every served
     /// raster decodes to a non-empty square at the requested edge.
@@ -18029,7 +18029,7 @@ mod tests {
         }
     }
 
-    /// INPUT-001c (B-534): the lane filter matches the GTK predicate, the
+    /// INPUT-001c: the lane filter matches the GTK predicate, the
     /// partial-word split maps the field editor's UTF-16 ranges onto the text
     /// (with an out-of-range fallback), and the popup session resolves to
     /// exactly one of the two suggestion events, mirroring the shared
@@ -18846,7 +18846,7 @@ mod tests {
     }
 
     /// The tray byte classifier is pure, so it is exercised on every host
-    /// (CAP-006, B-980): encoded containers are never read as raw rasters and
+    /// (CAP-006): encoded containers are never read as raw rasters and
     /// only exact square RGBA buffers take the bitmap route.
     #[test]
     fn tray_icon_bytes_are_classified_before_decode() {
@@ -18883,7 +18883,7 @@ mod tests {
 
     /// The availability probe is the capability report the typed refusal
     /// hangs off; the env override keeps that refusal path reachable on a real
-    /// menu bar (CAP-006, B-980). The previous value is restored so the test
+    /// menu bar (CAP-006). The previous value is restored so the test
     /// leaves the process as it found it.
     #[test]
     fn tray_probe_honors_the_disable_override() {
@@ -18917,7 +18917,7 @@ mod tests {
         }
     }
 
-    /// CAP-006 / B-1007: the shared tray raster reaches the native bitmap
+    /// CAP-006: the shared tray raster reaches the native bitmap
     /// pixels, not just the image object.
     ///
     /// The shared encoding is straight-alpha RGBA while an AppKit bitmap rep
@@ -18999,11 +18999,11 @@ mod tests {
     }
 
     /// The portable tray lifecycle driven through the shared `Ui` surface
-    /// (CAP-006, B-980): the same sequence `functional_flow` runs against the
+    /// (CAP-006): the same sequence `functional_flow` runs against the
     /// Mock backend, plus the native facts only this backend can report.
     ///
     /// Installing an `NSStatusItem` is main-thread only (`statusItemWithLength:`
-    /// raises `NSInternalInconsistencyException` elsewhere, B-1016) and libtest
+    /// raises `NSInternalInconsistencyException` elsewhere) and libtest
     /// runs test bodies on worker threads. The identical sequence therefore
     /// runs on a real main thread in `crates/native-gui/tests/cocoa_contracts.rs`
     /// (`cocoa_system_tray_contract`) and in the crate's `tray_live_smoke`
@@ -19091,9 +19091,9 @@ mod tests {
         ui.backend().native_frame(id).expect("native frame")
     }
 
-    /// B-971 contract: the automatic flow (B-650) honours a `set_min_size`
+    /// The automatic flow honours a `set_min_size`
     /// floor on a widget the app never sized explicitly, the way the Win32
-    /// plan does (B-883). Before the fix the floor was dropped by the trait
+    /// plan does. Before the fix the floor was dropped by the trait
     /// default and the widget fell back to its natural size.
     ///
     /// A live `NSWindow` cannot be created off the main thread, which libtest
@@ -19263,7 +19263,7 @@ mod tests {
         );
     }
 
-    /// B-971: an unknown widget id is refused, and the refusal leaves the
+    /// An unknown widget id is refused, and the refusal leaves the
     /// recorded floors untouched (transactional, Mock/Win32 parity).
     #[test]
     #[cfg(feature = "widgets-canvas")]
@@ -19289,13 +19289,13 @@ mod tests {
     }
 
     /// Raw icon data takes the bitmap route, and bytes that fit no documented
-    /// shape are refused transactionally (CAP-006, B-980). The shared `Ui`
+    /// shape are refused transactionally (CAP-006). The shared `Ui`
     /// surface carries only a tooltip today, so this drives the spec directly.
     ///
     /// `NSImage`/`NSBitmapImageRep` are not window objects, so the decode half
     /// runs on any thread. Installing an `NSStatusItem` is main-thread only
-    /// (`statusItemWithLength:` raises an Objective-C exception anywhere else,
-    /// B-1016) and libtest runs test bodies on worker threads, so that half is
+    /// (`statusItemWithLength:` raises an Objective-C exception anywhere else) and libtest runs
+    /// test bodies on worker threads, so that half is
     /// covered by `crates/native-gui/tests/cocoa_contracts.rs` and the
     /// `tray_live_smoke` example, which own a main thread; here the live step
     /// asserts the typed main-thread refusal instead of aborting the target.
@@ -19312,7 +19312,7 @@ mod tests {
             255, 255, 255, 0,
         ]);
         // The same decode the install path runs: the shared bytes build a
-        // native image whose geometry comes from the raster (B-1007).
+        // native image whose geometry comes from the raster.
         // SAFETY: `tray_icon_image` builds a `+1` `NSImage` for the borrowed bytes (no window object is created), the size read targets that live image, and the image is released exactly once on every path here.
         unsafe {
             let image = tray_icon_image(raster.icon_bytes.as_deref())
@@ -19339,7 +19339,7 @@ mod tests {
         );
 
         if !is_appkit_main_thread() {
-            // B-1016 regression: the main-thread precondition is a typed
+            // Regression: the main-thread precondition is a typed
             // refusal, never an uncatchable AppKit exception.
             let refusal = backend.create_tray_icon(&raster);
             assert!(
@@ -19361,7 +19361,7 @@ mod tests {
         assert_eq!(backend.tray_icon_count(), 0);
     }
 
-    /// B-1060: collection controls return their default frame floor in `natural_size`
+    /// Collection controls return their default frame floor in `natural_size`
     /// rather than collapsing to a 10px scroll view fittingSize strip.
     /// Setting a button icon configures `NSImageLeft` (2) so title labels remain visible.
     #[test]
@@ -19498,7 +19498,7 @@ mod tests {
         // Dismiss popup on non-window
         assert!(backend.dismiss_popup(btn_id).is_ok());
 
-        // Live NSWindow creation stays on the macOS hardware/main-thread lane (B-443).
+        // Live NSWindow creation stays on the macOS hardware/main-thread lane.
         // Headless contract testing injects window entries directly to verify state management:
         let parent_id = WidgetId(9102);
         let child_id = WidgetId(9103);
@@ -19804,7 +19804,7 @@ mod tests {
         );
     }
 
-    /// B-1688: `NSSplitView` is `isFlipped == YES` (top-down coordinates), so
+    /// `NSSplitView` is `isFlipped == YES` (top-down coordinates), so
     /// vertical splits (`isVertical == NO`), direction toggles, and
     /// `layout_managed` updates must position both panes top-down and sync the
     /// divider without collapsing either pane.
@@ -20443,13 +20443,13 @@ mod tests {
         );
     }
 
-    /// B-1679 / B-1615 / B-650: default-height flow slots keep their full
+    /// Default-height flow slots keep their full
     /// default height without vertical inset, while explicitly taller slots
     /// vertically center fixed-height controls.
     #[test]
     fn fixed_height_fit_keeps_default_flow_slots_and_centers_taller_slots() {
         // Default Label height (20 pt) with ~16 pt AppKit fitting height must
-        // NOT shrink or add a 2 pt inset (preserves B-650 automatic flow and
+        // NOT shrink or add a 2 pt inset (preserves automatic flow and
         // gui_widget_background_colors 20 pt row height).
         assert_eq!(
             fit_fixed_height_slot(WidgetKind::Label, NSSize::new(38.0, 20.0), 16.0),
@@ -20515,7 +20515,7 @@ mod tests {
         );
     }
 
-    /// B-1679: automatic vertical flow preserves `default_size(kind).1` slot
+    /// Automatic vertical flow preserves `default_size(kind).1` slot
     /// heights and `y + h + FLOW_GAP` stacking for default Labels/LinkLabels/
     /// TextInputs without shrinking or adding a vertical inset.
     #[test]

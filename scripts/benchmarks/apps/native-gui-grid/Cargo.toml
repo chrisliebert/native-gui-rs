@@ -1,4 +1,4 @@
-# Data-grid comparator for the grid benchmark (B-1650): native-gui's own
+# Data-grid comparator for the grid benchmark: native-gui's own
 # DataGrid widget (the owner-drawn Win32 grid on Windows) with a model that
 # holds the whole dataset. Standalone crate: the empty [workspace] table keeps
 # it out of the Native GUI workspace. Build with `cargo build --release`.

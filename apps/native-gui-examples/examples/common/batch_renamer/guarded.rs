@@ -1,4 +1,4 @@
-//! Portable guarded filesystem rename engine for B-739 and B-714.
+//! Portable guarded filesystem rename engine.
 //!
 //! Provides:
 //! - Stable file and directory identities anchored to verified handles (`FileIdentity`).

@@ -142,26 +142,11 @@ into two groups, 85.6–93.6 ms (7 launches) and 101.0–106.0 ms (24
 launches). The stock-settings run was slightly faster than the turbo lock
 for native-gui (91.0 ms), with a wider spread.
 
-**Runs that were thrown away.**
-
-- 8:40 AM PT, base clock: the Grok Bot desktop window (an Electron app) was
-  on screen and repainting. Every cell came out roughly 1.8× slower
-  (native-gui 166.8 ms, floor 176.1 ms), and the same slowdown showed with
-  the CPU settings restored. Twelve floor launches read 136–247 ms with that
-  window visible and 85–136 ms with it minimized. `run_comparison_linux.py`
-  now records which windows are on screen when a run starts and warns if
-  any are.
-- 9:27 AM PT, turbo locked with C1E left on: from about 9:27 every launch
-  that used the NVIDIA GL or Vulkan driver stalled in 100 ms steps (floor
-  launches at about 75, 180 and 280 ms; `eglMakeCurrent` up to 171 ms in the
-  shim trace). The stalls were the same with the stock CPU settings, the
-  base-clock lock and both turbo locks; with NVIDIA's PowerMizer at
-  maximum performance; with compositing toggled; and after waking the
-  display, which X reported as DPMS off at the time (an hour after the last
-  input). Launches that did not touch the NVIDIA user-space driver (GTK's
-  cairo renderer, Mesa) stayed steady. That run (native-gui 244.9 ms, floor
-  174.2 ms, iced 1,093.7 ms) is not published. The 9:08 run above was taken
-  before the stalls began.
+**Run conditions.** Every published run had all other windows minimized.
+`run_comparison_linux.py` records which windows are on screen when a run
+starts and warns if any are. Runs taken while another window was repainting,
+or while the NVIDIA driver was stalling GL and Vulkan launches, are not
+published; the 9:08 AM run above came before those stalls.
 
 ## GTK4 launch floor
 

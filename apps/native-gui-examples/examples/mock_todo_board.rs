@@ -22,7 +22,7 @@ fn main() {
         .expect("layout root");
     ui.show(board.widgets.window).expect("show");
 
-    // ARTPROV action icons (B-1149).
+    // ARTPROV action icons.
     assert_eq!(
         ui.widget(board.widgets.add_button).and_then(|w| w.icon),
         Some(IconRole::New)
@@ -48,7 +48,7 @@ fn main() {
         Some(IconRole::Delete)
     );
 
-    // B-1465: column containers have vertical scrolling only (never horizontal).
+    // Column containers have vertical scrolling only (never horizontal).
     for col in Column::ALL {
         let col_spec = ui.widget(board.widgets.column(col).container).unwrap();
         assert!(
@@ -201,7 +201,7 @@ fn main() {
         .unwrap()
         .data_list_items
         .contains(&"New task from Enter".to_owned()));
-    // B-1465: input is cleared after Add / Enter submit.
+    // Input is cleared after Add / Enter submit.
     assert_eq!(
         ui.widget(board.widgets.input).unwrap().text.as_deref(),
         Some("")
@@ -240,7 +240,7 @@ fn main() {
     assert_eq!(ui.widget(todo_list).unwrap().data_list_items.len(), 2);
     let _ = std::fs::remove_file(&path);
 
-    // Drag and drop (B-811): every column list is a row drag source and a
+    // Drag and drop: every column list is a row drag source and a
     // drop target.
     let done_list = board.widgets.column(Column::Done).list;
     for col in Column::ALL {
@@ -339,7 +339,7 @@ fn main() {
     let _ = std::fs::remove_file(&path);
 
     // ========================================================================
-    // B-1465: fast typing after Add, input clearing, echo suppression,
+    // Fast typing after Add, input clearing, echo suppression,
     // idempotent submit batch, and vertical-only column scrolling.
     // ========================================================================
 

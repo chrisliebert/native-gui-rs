@@ -28,7 +28,7 @@
 //! The flow is one-way (model → widget): the app owns the state, calls the
 //! writers on every render pass, and the bindings suppress unchanged values.
 //! Two-way text binding (echoing `TextChanged` back into the model) is
-//! deliberately not provided yet: the IME echo rules from B-016/B-225/B-228
+//! deliberately not provided yet: the IME echo rules
 //! must settle first, because writing text into a focused input can reset an
 //! in-progress composition.
 //!

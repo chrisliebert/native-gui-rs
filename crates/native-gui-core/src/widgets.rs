@@ -161,7 +161,7 @@ pub enum WidgetKind {
     /// Portable calendar month grid (CAP-024).
     #[cfg(feature = "widgets-pickers")]
     Calendar,
-    /// Editable text widget with styled runs (MD-003a, B-795).
+    /// Editable text widget with styled runs (MD-003a).
     #[cfg(feature = "widgets-text")]
     RichText,
     /// Multiple selection choice list or dropdown.
@@ -169,7 +169,7 @@ pub enum WidgetKind {
     MultiSelect,
 }
 
-/// Every [`WidgetKind`] variant, in declaration order (B-380).
+/// Every [`WidgetKind`] variant, in declaration order.
 ///
 /// The applicability rows of [`WidgetProperty`] and the table-driven
 /// guard-matrix test walk this list, so adding a kind here makes every row
@@ -240,8 +240,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::MultiSelect,
 ];
 
-/// A kind-restricted widget property, shared by [`crate::Ui`] and the backends
-/// (B-380).
+/// A kind-restricted widget property, shared by [`crate::Ui`] and the backends.
 ///
 /// `WidgetSpec` is a flat struct, so a property that only makes sense for some
 /// kinds (say `range` on a `Slider`) is rejected at runtime with
@@ -329,11 +328,11 @@ pub enum WidgetProperty {
     TextSelection,
     /// Text completion/suggestion items (`TextInput`, INPUT-001).
     TextCompletion,
-    /// Placeholder/hint text (`TextInput`, B-806).
+    /// Placeholder/hint text (`TextInput`).
     PlaceholderText,
     /// Container stacking direction (`Container`, `GroupBox`, `SplitPane`).
     ContainerDirection,
-    /// Container wrapping mode (`Container`, `GroupBox`, `SplitPane`, B-1481).
+    /// Container wrapping mode (`Container`, `GroupBox`, `SplitPane`).
     ContainerWrap,
     /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
     ContainerScroll,
@@ -378,15 +377,15 @@ pub enum WidgetProperty {
     CalendarFirstDayOfWeek,
     /// Calendar selection mode (`Calendar`, CAP-024).
     CalendarSelectionMode,
-    /// Label text alignment (`Label`, B-805).
+    /// Label text alignment (`Label`).
     LabelAlignment,
-    /// Label line wrap mode (`Label`, B-805).
+    /// Label line wrap mode (`Label`).
     LabelWrap,
-    /// Rich text styled runs (`RichText`, MD-003a, B-795).
+    /// Rich text styled runs (`RichText`, MD-003a).
     RichTextRuns,
-    /// Inline images in rich text (`RichText`, MD-005, B-800).
+    /// Inline images in rich text (`RichText`, MD-005).
     RichTextImages,
-    /// Monospace (code/fixed-pitch) font rendering (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    /// Monospace (code/fixed-pitch) font rendering (`TextArea`, `TextInput`, `Label`, `RichText`).
     Monospace,
     /// Backend-native Metal handle (`MetalCanvas`).
     MetalHandle,
@@ -819,7 +818,7 @@ impl WidgetKind {
         property.supports(self)
     }
 
-    /// Checks whether this widget kind represents a top-level window or dialog surface (B-948).
+    /// Checks whether this widget kind represents a top-level window or dialog surface.
     pub fn is_window_like(self) -> bool {
         match self {
             WidgetKind::Window => true,
@@ -919,7 +918,7 @@ pub enum CalendarSelectionMode {
     Multiple,
 }
 
-/// Text alignment for `WidgetKind::Label` (B-805).
+/// Text alignment for `WidgetKind::Label`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LabelAlignment {
@@ -932,7 +931,7 @@ pub enum LabelAlignment {
     Right,
 }
 
-/// Word-wrap behavior for `WidgetKind::Label` (B-805).
+/// Word-wrap behavior for `WidgetKind::Label`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LabelWrap {
@@ -1004,7 +1003,7 @@ pub enum ContainerDirection {
     Horizontal,
 }
 
-/// Wrapping behavior along the flex axis for container widgets (B-1481).
+/// Wrapping behavior along the flex axis for container widgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ContainerWrap {
@@ -1096,7 +1095,7 @@ impl Color {
     }
 }
 
-/// Visual and semantic style attributes for a text run in a rich text widget (MD-003a, B-795).
+/// Visual and semantic style attributes for a text run in a rich text widget (MD-003a).
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextStyle {
@@ -1198,7 +1197,7 @@ impl TextStyle {
     }
 }
 
-/// A styled run of text spanning a byte range within a rich text widget (MD-003a, B-795).
+/// A styled run of text spanning a byte range within a rich text widget (MD-003a).
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextRun {
@@ -1213,7 +1212,7 @@ impl TextRun {
     }
 }
 
-/// An inline image rendered in-flow within a rich text widget (MD-005, B-800).
+/// An inline image rendered in-flow within a rich text widget (MD-005).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RichTextImage {
@@ -1233,7 +1232,7 @@ impl RichTextImage {
     }
 }
 
-/// Raw image payload from the system clipboard or screenshot buffer (B-799, MD-004).
+/// Raw image payload from the system clipboard or screenshot buffer (MD-004).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ClipboardImage {
@@ -1394,7 +1393,7 @@ pub struct CanvasRect {
 /// the backend, and a paint property is cheap. Backends composite it over the
 /// canvas background and clip it to the widget; the retained scene draws on
 /// top. Full typed image resources with source rectangles and sampling remain
-/// B-125's scope (`docs/design/canvas-api-rfc.md`, superseding note).
+/// the scope (`docs/design/canvas-api-rfc.md`, superseding note).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanvasSurface {
     width: u32,
@@ -1545,7 +1544,7 @@ impl TreeItem {
 /// One column of a columned collection widget (WINWIDGET-012).
 ///
 /// This is the shared column vocabulary for `WidgetKind::ListView`'s
-/// columned contract; the tree-grid (B-166) and `TreeView` deepening (B-266)
+/// columned contract; the tree-grid and `TreeView` deepening
 /// designs adopt the same type, so one column list describes any of them.
 /// Cells are plain strings, mirroring `WidgetSpec::data_grid_rows`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2017,7 +2016,7 @@ pub trait DataGridModel {
 
     /// Reports whether the row's cells are already resident, so a backend
     /// can repaint precisely when a lazily-loaded row arrives instead of on
-    /// every drain (B-891; `docs/design/datagrid-model-tiers.md` §8).
+    /// every drain (`docs/design/datagrid-model-tiers.md` §8).
     ///
     /// The default is `true`: every eager model answers reads immediately,
     /// so nothing it serves can be "not loaded yet". A lazy model such as
@@ -2030,7 +2029,7 @@ pub trait DataGridModel {
 
     /// Pins the contiguous visible band `[first_row, first_row + count)` for
     /// one read sequence (a paint or hit-test pass), so a lazy model cannot
-    /// evict a row that the pass is about to read (B-917; design
+    /// evict a row that the pass is about to read (design
     /// `docs/design/datagrid-model-tiers.md` §5.3).
     ///
     /// A backend brackets its read pass with this and
@@ -2091,7 +2090,7 @@ impl DataGridModel for SimpleDataGridModel {
     }
 }
 
-/// Configuration for a [`WindowedDataGridModel`]'s resident window (B-891).
+/// Configuration for a [`WindowedDataGridModel`]'s resident window.
 ///
 /// The resident window is bounded by **count and bytes**; whichever bound is
 /// reached first forces an eviction, so capacity is never inferred from
@@ -2128,7 +2127,7 @@ impl WindowedDataGridConfig {
     }
 }
 
-/// Outcome of [`WindowedDataGridHandle::deliver_row`] (B-891).
+/// Outcome of [`WindowedDataGridHandle::deliver_row`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowedDelivery {
     /// The row became resident. `evicted` lists the rows dropped to honor
@@ -2140,7 +2139,7 @@ pub enum WindowedDelivery {
     Rejected(WindowedDeliveryRejection),
 }
 
-/// Why a delivered row was refused (B-891). Every variant is a typed,
+/// Why a delivered row was refused. Every variant is a typed,
 /// non-panicking refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowedDeliveryRejection {
@@ -2161,7 +2160,7 @@ pub enum WindowedDeliveryRejection {
 }
 
 /// A lazily-loaded, bounded resident row window over an arbitrary source
-/// (T1; B-891, contract in `docs/design/datagrid-model-tiers.md` §4.2/§5/§8).
+/// (T1, contract in `docs/design/datagrid-model-tiers.md` §4.2/§5/§8).
 ///
 /// # Protocol
 ///
@@ -2257,7 +2256,7 @@ impl WindowedDataGridModel {
         }
     }
 
-    /// A cloneable handle to this model's window state (B-891).
+    /// A cloneable handle to this model's window state.
     ///
     /// The handle is the *apply* path: keep it (for example in the UI
     /// thread's task drain) and call [`WindowedDataGridHandle::deliver_row`]
@@ -2322,14 +2321,14 @@ impl DataGridModel for WindowedDataGridModel {
     }
 
     /// Forwards the band a backend paint pass opens on the trait object it
-    /// holds to this model's window (B-917): rows in
+    /// holds to this model's window: rows in
     /// `[first_row, first_row + count)` are refused as eviction victims
     /// until [`DataGridModel::clear_pinned_band`].
     fn pin_visible_band(&self, first_row: usize, count: usize) {
         self.handle.pin_visible_band(first_row, count);
     }
 
-    /// Forwards [`DataGridModel::pin_visible_band`]'s release (B-917).
+    /// Forwards [`DataGridModel::pin_visible_band`]'s release.
     fn clear_pinned_band(&self) {
         self.handle.clear_pinned_band();
     }
@@ -2343,8 +2342,7 @@ impl std::fmt::Debug for WindowedDataGridModel {
     }
 }
 
-/// A cloneable handle to one [`WindowedDataGridModel`]'s resident window
-/// (B-891).
+/// A cloneable handle to one [`WindowedDataGridModel`]'s resident window.
 ///
 /// Handles share the model's window: the UI thread's drain applies fetched
 /// rows with [`Self::deliver_row`], a render path brackets a paint pass with
@@ -2425,7 +2423,7 @@ impl WindowedDataGridHandle {
     }
 
     /// Pins the contiguous visible band `[first_row, first_row + count)` for
-    /// one `value_at` sequence (B-891; design §5.3).
+    /// one `value_at` sequence (design §5.3).
     ///
     /// The intended call site is a render path that brackets a paint or
     /// hit-test pass: pin before the first read, [`Self::clear_pinned_band`]
@@ -2478,7 +2476,7 @@ impl WindowedDataGridHandle {
         self.state.borrow().in_flight.len()
     }
 
-    /// Reads answered from the resident window (B-891 access counter).
+    /// Reads answered from the resident window.
     pub fn hits(&self) -> usize {
         self.state.borrow().hits
     }
@@ -2495,7 +2493,7 @@ impl WindowedDataGridHandle {
         self.state.borrow().fetches_requested
     }
 
-    /// Rows dropped by bounds-driven eviction (B-891 eviction counter).
+    /// Rows dropped by bounds-driven eviction.
     pub fn evictions(&self) -> usize {
         self.state.borrow().evictions
     }
@@ -2579,13 +2577,13 @@ pub struct WidgetSpec {
     /// current text (case-insensitive prefix by default) and own their
     /// popup. Empty means completion is off.
     pub completion_items: Vec<String>,
-    /// Optional placeholder/hint text (`TextInput`, B-806).
+    /// Optional placeholder/hint text (`TextInput`).
     pub placeholder_text: Option<String>,
     /// Parent widget, if attached.
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
     pub container_direction: Option<ContainerDirection>,
-    /// Container wrapping mode (`Container`, `GroupBox`, `SplitPane`, B-1481).
+    /// Container wrapping mode (`Container`, `GroupBox`, `SplitPane`).
     pub container_wrap: Option<ContainerWrap>,
     /// Container vertical scroll setting.
     pub container_scroll_vertical: bool,
@@ -2615,8 +2613,7 @@ pub struct WidgetSpec {
     /// Row-major cell values for data grid widgets.
     ///
     /// Shared behind an [`Arc`] so the manager's spec and the backend hold a
-    /// single resident allocation instead of each keeping a private copy
-    /// (B-870).
+    /// single resident allocation instead of each keeping a private copy.
     pub data_grid_rows: Arc<Vec<Vec<String>>>,
     /// Hierarchical items for `WidgetKind::TreeView`.
     pub tree_items: Vec<TreeItem>,
@@ -2639,7 +2636,7 @@ pub struct WidgetSpec {
     /// Optional tab labels metadata (`WidgetKind::Tabs`).
     ///
     /// Tab strip height is dynamically resolved in layout passes from backend measurements
-    /// or typography scaling, backed by a minimum floor (B-657, B-662) to prevent collapse.
+    /// or typography scaling, backed by a minimum floor to prevent collapse.
     pub tab_items: Vec<String>,
     /// Optional selected item index metadata.
     pub selected_index: Option<usize>,
@@ -2698,15 +2695,15 @@ pub struct WidgetSpec {
     pub calendar_first_day_of_week: CalendarFirstDayOfWeek,
     /// Selection mode for calendar widgets (CAP-024).
     pub calendar_selection_mode: CalendarSelectionMode,
-    /// Text alignment for label widgets (B-805).
+    /// Text alignment for label widgets.
     pub label_alignment: LabelAlignment,
-    /// Text wrap mode for label widgets (B-805).
+    /// Text wrap mode for label widgets.
     pub label_wrap: LabelWrap,
-    /// Styled text runs for rich text widgets (MD-003a, B-795).
+    /// Styled text runs for rich text widgets (MD-003a).
     pub rich_text_runs: Vec<TextRun>,
-    /// Inline images for rich text widgets (MD-005, B-800).
+    /// Inline images for rich text widgets (MD-005).
     pub rich_text_images: Vec<RichTextImage>,
-    /// Monospace font rendering for text-bearing widgets (B-1054).
+    /// Monospace font rendering for text-bearing widgets.
     pub monospace: bool,
     /// Explicit widget font descriptor (`None` follows theme/platform defaults).
     pub font: Option<FontDescriptor>,
@@ -2810,7 +2807,7 @@ impl WidgetSpec {
     }
 
     /// Rejects the property when this spec's kind is outside its
-    /// applicability row (B-380), returning the shared typed error.
+    /// applicability row, returning the shared typed error.
     pub fn ensure_property(&self, property: WidgetProperty) -> GuiResult<()> {
         if property.supports(self.kind) {
             Ok(())
@@ -2848,7 +2845,7 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets container wrap metadata (B-1481).
+    /// Sets container wrap metadata.
     pub fn with_container_wrap(mut self, wrap: ContainerWrap) -> Self {
         self.container_wrap = Some(wrap);
         self
@@ -2994,7 +2991,7 @@ impl WidgetSpec {
     ///
     /// When rendered within a layout, tab strips automatically enforce a dynamic
     /// typography- and DPI-aware minimum height floor based on backend measurements
-    /// (or falling back to 30.0pt, B-657, B-662), ensuring empty or short tab pages
+    /// (or falling back to 30.0pt), ensuring empty or short tab pages
     /// do not collapse the tab header strip.
     pub fn with_tab_items(mut self, items: impl IntoIterator<Item = String>) -> Self {
         self.tab_items = items.into_iter().collect();
@@ -3136,30 +3133,30 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets the label text alignment (B-805).
+    /// Sets the label text alignment.
     pub fn with_label_alignment(mut self, alignment: impl Into<LabelAlignment>) -> Self {
         self.label_alignment = alignment.into();
         self
     }
 
-    /// Sets the label text wrap mode (B-805).
+    /// Sets the label text wrap mode.
     pub fn with_label_wrap(mut self, wrap: impl Into<LabelWrap>) -> Self {
         self.label_wrap = wrap.into();
         self
     }
 
-    /// Sets the label text wrap mode (B-805), alias for [`Self::with_label_wrap`].
+    /// Sets the label text wrap mode, alias for [`Self::with_label_wrap`].
     pub fn with_label_wrap_mode(self, wrap: impl Into<LabelWrap>) -> Self {
         self.with_label_wrap(wrap)
     }
 
-    /// Sets the styled text runs for rich text widgets (MD-003a, B-795).
+    /// Sets the styled text runs for rich text widgets (MD-003a).
     pub fn with_rich_text_runs(mut self, runs: impl IntoIterator<Item = TextRun>) -> Self {
         self.rich_text_runs = runs.into_iter().collect();
         self
     }
 
-    /// Sets the inline images for rich text widgets (MD-005, B-800).
+    /// Sets the inline images for rich text widgets (MD-005).
     pub fn with_rich_text_images(
         mut self,
         images: impl IntoIterator<Item = RichTextImage>,
@@ -3168,13 +3165,13 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets the placeholder/hint text (`TextInput`, B-806).
+    /// Sets the placeholder/hint text (`TextInput`).
     pub fn with_placeholder_text(mut self, text: impl Into<String>) -> Self {
         self.placeholder_text = Some(text.into());
         self
     }
 
-    /// Sets monospace font rendering metadata (B-1054).
+    /// Sets monospace font rendering metadata.
     pub fn with_monospace(mut self, monospace: bool) -> Self {
         self.monospace = monospace;
         self
@@ -4030,7 +4027,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Windowed lazy DataGridModel adapter (B-891)
+    // Windowed lazy DataGridModel adapter
     // -----------------------------------------------------------------
 
     /// A windowed model plus recorders for the two hooks it fires.
@@ -4306,7 +4303,7 @@ mod tests {
 
         // The windowed model carries the band through the same trait object a
         // backend holds, with the pinned rows refused as eviction victims -
-        // the bracket a backend paint pass opens (B-917).
+        // the bracket a backend paint pass opens.
         model.pin_visible_band(0, 2);
         assert_eq!(probe.handle.pinned_band(), Some((0, 2)));
         for row in 0..2 {

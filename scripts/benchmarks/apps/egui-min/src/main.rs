@@ -1,4 +1,4 @@
-//! Minimal egui/eframe comparator app (BIZ-003, B-194).
+//! Minimal egui/eframe comparator app (BIZ-003).
 //!
 //! Renders one empty default window titled `Benchmark Comparator` so release
 //! binary size, time-to-window, and post-show working set are comparable with

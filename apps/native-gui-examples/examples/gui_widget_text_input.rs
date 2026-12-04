@@ -32,7 +32,7 @@ use native_gui::{
     WidgetKind,
 };
 
-// B-1214: the TUI lane boots from the shared `platform_backend` helper (the
+// The TUI lane boots from the shared `platform_backend` helper (the
 // examples' `tui-backend` feature forwards to `native-gui-tui` directly), so
 // this example can no longer rely on the facade's `app::run` gate.
 #[cfg(all(
@@ -109,7 +109,7 @@ fn matching_commands(query: &str) -> Vec<&'static str> {
 /// Desktop and Web lanes implement the completion mapping. The TUI backend has
 /// no popup surface and inherits the core `UnsupportedCapability("text_completion")`
 /// default; the example then degrades to the plain field (the event log records
-/// the degrade) instead of failing the TUI capture (B-1214).
+/// the degrade) instead of failing the TUI capture.
 fn attach_completion_items<B: Backend>(
     ui: &mut Ui<B>,
     input: WidgetId,
@@ -348,8 +348,8 @@ impl<B: Backend> App<B> for CompletionDemo {
 }
 
 fn main() -> GuiResult<()> {
-    // TUI lane (B-1214): the examples package selects `native-gui-tui`
-    // directly for `tui-backend` (B-1186), so drive the shared `Ui` pump
+    // TUI lane: the examples package selects `native-gui-tui`
+    // directly for `tui-backend`, so drive the shared `Ui` pump
     // against the cell-grid backend and let [`platform_backend`] publish the
     // capture-ready line after two settled render passes.
     #[cfg(all(

@@ -823,7 +823,7 @@ fn export_failure_reports_original_and_cleanup_errors_with_residual_paths() {
     cleanup(&dir);
 }
 
-// B-1781 regression: fallback runs only for Cargo offline dependency/index
+// Regression: fallback runs only for Cargo offline dependency/index
 // failures (such as mock-macos missing or yanked Linux-only transitive crates),
 // never masking ordinary Rust compiler, manifest, or runtime errors.
 #[test]

@@ -280,7 +280,7 @@ fn main() {
 
     // 14. Async transfer pipeline (FS-313): a worker copies on its own
     // thread and posts progress/finish through the task pipeline, exactly
-    // like the native shell's paste handler (B-487).
+    // like the native shell's paste handler.
     let tmp = std::env::temp_dir().join(format!("native-gui-fs313-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("src")).expect("create src");
@@ -754,7 +754,7 @@ fn main() {
     assert_eq!(big_model.entries()[0].name, "f00000.txt");
     assert_eq!(big_model.sort_key(), file_manager_core::SortKey::Name);
 
-    // 20. Dialog presentation lifecycle & bounds verification (B-647 / FS-319):
+    // 20. Dialog presentation lifecycle & bounds verification (FS-319):
     // Exercise prompt, confirm, and message dialogs; check window titles,
     // focused widgets, visibility flags, and verify that the dialog window
     // and its action controls maintain valid geometry bounds.
@@ -828,7 +828,7 @@ fn main() {
     file_manager_ops::hide_dialog(&mut ui, &dialog).expect("hide");
     assert!(!dialog.is_visible());
 
-    // 21. Column alignment & SplitPane split_ratio regression (B-1145):
+    // 21. Column alignment & SplitPane split_ratio regression:
     // Headers and rows must align column start positions, and DeclarativeUi
     // SplitPane with split_ratio must set WidgetSpec.split_ratio.
     use native_gui::declarative::{DeclarativeUi, SplitPane};
@@ -883,7 +883,7 @@ fn main() {
         "Name column must align across rows"
     );
 
-    // 22. Rename collision rejection & no-overwrite guard (B-1451):
+    // 22. Rename collision rejection & no-overwrite guard:
     // Renaming onto an existing entry must return FsError::AlreadyExists
     // without altering either file; renaming to the same name is a no-op.
     let mut collision_model = FileManagerModel::new(Box::new(fixture()));

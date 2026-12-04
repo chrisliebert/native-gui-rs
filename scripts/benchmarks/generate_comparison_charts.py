@@ -539,7 +539,7 @@ def half_up(v: float, places: int) -> float:
 
 def short_host(host: dict) -> str:
     """One spec line read from the run's JSON: CPU, RAM, GPU, OS drive, Windows
-    build, Rust version and run date (B-1655: every chart carries all of them)."""
+    build, Rust version and run date (every chart carries all of them)."""
     cpu = host["cpu"].replace("(R)", "").replace("(TM)", "").replace("12th Gen ", "")
     cpu = cpu.split(" - ")[0] + (" " + cpu.split(" - ")[1] if " - " in cpu else "")
     cpu = " ".join(cpu.replace("Intel Core", "Core").split())

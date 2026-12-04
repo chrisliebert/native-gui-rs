@@ -1,5 +1,5 @@
 //! Versioned ratings/favorites/settings store with atomic writes and
-//! missing-file pruning (PG-110, B-238; PRD section 7.5).
+//! missing-file pruning (PG-110; PRD section 7.5).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

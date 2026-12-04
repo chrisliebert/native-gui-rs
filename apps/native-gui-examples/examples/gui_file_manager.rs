@@ -145,8 +145,8 @@ fn format_epoch(secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// Stable tool ids for the file manager's navigation toolbar (NPC-008e,
-/// B-394): application-owned values, so a rebuilt tool list keeps pointing at
+/// Stable tool ids for the file manager's navigation toolbar (NPC-008e): application-owned values,
+/// so a rebuilt tool list keeps pointing at
 /// the same commands.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -205,9 +205,9 @@ const TOOL_DELETE: ToolId = ToolId(6);
 ))]
 const TOOL_REFRESH: ToolId = ToolId(7);
 
-/// Navigation tools for the file manager's `WidgetKind::Toolbar` (B-394,
-/// ARTPROV-UI-003): art-provider icons with word labels, replacing the
-/// arrow glyphs that fell back to tofu boxes on fonts without them (B-482).
+/// Navigation tools for the file manager's `WidgetKind::Toolbar` (ARTPROV-UI-003): art-provider
+/// icons with word labels, replacing the
+/// arrow glyphs that fell back to tofu boxes on fonts without them.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -258,8 +258,8 @@ fn nav_toolbar_items() -> Vec<ToolbarItem> {
 /// `Type | Size | Modified` rows for the file grid, from the filtered
 /// listing. Rendered as single fixed-width strings because the grid is a
 /// `ListView` (row widgets support selection events and drag-and-drop;
-/// `DataGrid` row support is tracked as backlog item B-031). The leading tag
-/// comes from the portable `file_manager_ops::type_tag` set (B-482: no emoji,
+/// `DataGrid` row support is tracked). The leading tag
+/// comes from the portable `file_manager_ops::type_tag` set (no emoji,
 /// which the Win32 GDI list box cannot render).
 ///
 /// Each row carries its stable entry index so row events
@@ -704,7 +704,8 @@ fn refresh_places<B: native_gui::Backend>(
 ) {
     let mut rows = file_manager_ops::place_rows(home, &bookmarks.paths);
     if std::env::var_os("NATIVE_GUI_FILE_MANAGER_FOLDER").is_some() {
-        // Under synthetic capture fixture, ensure quick places never leak real host user directories (B-1347).
+        // Under synthetic capture fixture, ensure quick places never leak real host user
+        // directories.
         rows.retain(|place| {
             place.path.starts_with(home)
                 || place.name == "Home"
@@ -761,7 +762,7 @@ fn tab_folder_name(tab: &file_manager_core::TabState) -> String {
 
 /// Label for one tab (FS-318): the folder name, an occurrence counter when
 /// duplicate names make tabs indistinguishable (`name (2)`), and a leading
-/// ASCII caret on the active tab (B-482: no pictographs on the Win32 lane).
+/// ASCII caret on the active tab (no pictographs on the Win32 lane).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -793,8 +794,8 @@ fn tab_bar_label(names: &[String], active: usize, index: usize) -> String {
 /// removed first so repeated rebuilds never accumulate buttons).
 ///
 /// The bar is a `Container` of `Button`s on purpose: the library `Tabs`
-/// widget has no label setter (B-042), so this is the documented interim
-/// contract until that setter lands in `src/**` (B-492 kept it, migrating
+/// widget has no label setter, so this is the documented interim
+/// contract until that setter lands in `src/**` (kept it, migrating
 /// once the library side is available).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -885,7 +886,7 @@ fn rebuild_breadcrumbs<B: native_gui::Backend>(
                 .unwrap_or_else(|| target.display().to_string())
         };
         if let Ok(button) = ui.create(WidgetKind::Button, Some(&label)) {
-            // Give adequate width/allocation and vertical height so breadcrumbs are not clipped (B-1360)
+            // Give adequate width/allocation and vertical height so breadcrumbs are not clipped
             let min_width = (label.len() as i32 * 9 + 32).max(64);
             let _ = ui.set_min_size(button, min_width, 32);
             let _ = ui.attach(crumb_bar, button);
@@ -894,7 +895,7 @@ fn rebuild_breadcrumbs<B: native_gui::Backend>(
     }
 }
 
-/// A running background file operation (FS-313, B-487): its cancellation
+/// A running background file operation (FS-313): its cancellation
 /// handle, worker thread, and the typed result channel the worker fills before
 /// reporting `TaskEvent::Finished`.
 #[cfg(any(
@@ -970,7 +971,7 @@ enum OpResult {
     Search(Result<file_manager_core::SearchOutcome, file_manager_core::FsError>),
 }
 
-/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+/// Deadline for worker lifecycle completions.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -1128,7 +1129,7 @@ fn spawn_search_worker(
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-#[allow(clippy::too_many_arguments)] // mirrors move_selection_async (B-522)
+#[allow(clippy::too_many_arguments)] // mirrors move_selection_async
 fn start_op<B: native_gui::Backend>(
     ui: &mut Ui<B>,
     running: &mut Option<RunningOp>,
@@ -1162,7 +1163,7 @@ fn start_op<B: native_gui::Backend>(
     let _ = ui.show(cancel_button);
 }
 
-/// Starts an async drag-and-drop transfer (FS-313, B-487): `Move` for
+/// Starts an async drag-and-drop transfer (FS-313): `Move` for
 /// in-app row drags, `Copy` for external OS file drops. Sources and target
 /// are already resolved and validated with `file_manager_ops::check_drop`.
 #[cfg(any(
@@ -1322,7 +1323,7 @@ fn main() {
             })
             // Path + filter sit on their own row so the toolbar can keep
             // its full button strip and the path field still gets a
-            // readable share (B-1623). A 140 px min on the same row as
+            // readable share. A 140 px min on the same row as
             // the toolbar was squeezed to ~80 px on Win32.
             .child(
                 Container::horizontal()
@@ -1426,7 +1427,7 @@ fn main() {
         .expect("create toolbar");
 
     // The toolbar lives on its own row; path and filter are already in
-    // `path_row` from the declarative tree (B-1623).
+    // `path_row` from the declarative tree.
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
     // Cocoa hosts the toolbar in the window chrome (`NSToolbar`), so its
     // in-content row stays empty there. Hiding it keeps that blank band from
@@ -1444,7 +1445,7 @@ fn main() {
     {
         // Explicitly set the toolbar and path row backgrounds to a
         // high-contrast surface so captions stay readable in any theme
-        // mode (B-1360).
+        // mode.
         let _ = ui.set_background_color(toolbar_row, native_gui::Color::rgb(240, 242, 245));
         let _ = ui.set_background_color(path_row, native_gui::Color::rgb(240, 242, 245));
     }
@@ -1518,7 +1519,7 @@ fn main() {
         .expect("add Find");
     let mi_dual_pane = ui.add_menu_item(view, "&Dual Pane").expect("add Dual Pane");
     // Interim sorting affordance (FS-320, GH-020): column-header toggles wait
-    // on the DataGrid row work (B-031).
+    // on the DataGrid row work.
     let mi_sort_name = ui
         .add_menu_item(view, "Sort by &Name")
         .expect("add Sort by Name");
@@ -1613,7 +1614,7 @@ fn main() {
     let mut tabs = vec![file_manager_core::TabState::new(FileManagerModel::new(
         Box::new(RealFs::new()),
     ))];
-    // Capture-tooling hook (GALLERY-016, B-366, B-1347): `NATIVE_GUI_FILE_MANAGER_FOLDER`
+    // Capture-tooling hook (GALLERY-016): `NATIVE_GUI_FILE_MANAGER_FOLDER`
     // makes the first tab start in a synthetic fixture tree instead of the
     // machine's real home directory, so documented re-captures never commit
     // personal filesystem state and stay reproducible across machines.
@@ -1807,11 +1808,11 @@ fn main() {
     let mut dialog_input = String::new();
 
     // Background operations run on the shared task pipeline; the proxy is
-    // cloned into each worker and `running` tracks the active one (B-487).
+    // cloned into each worker and `running` tracks the active one.
     let proxy = ui.task_proxy();
     let mut running: Option<RunningOp> = None;
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_FILE_MANAGER_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);
@@ -1928,7 +1929,7 @@ fn main() {
                 }
                 UiEvent::Task(event) => {
                     // Only the active operation's lifecycle matters: a stale
-                    // worker's tail events are ignored (B-487).
+                    // worker's tail events are ignored.
                     if let Some(op) = running.as_ref() {
                         match event {
                             TaskEvent::Progress { task, value } if task == op.token.id() => {
@@ -2476,7 +2477,7 @@ fn main() {
                                 let _ = hide_dialog(&mut ui, &dialog);
                             }
                             Err(file_manager_core::FsError::AlreadyExists) => {
-                                // Keep dialog open on collision (B-1451)
+                                // Keep dialog open on collision
                                 pending_dialog = Pending::Rename(path);
                                 let msg =
                                     format!("An entry named \"{dialog_input}\" already exists.");
@@ -3094,7 +3095,7 @@ fn main() {
             std::thread::sleep(Duration::from_millis(16));
         }
     }
-    // Cancel and join any worker so no thread outlives the UI (B-487).
+    // Cancel and join any worker so no thread outlives the UI.
     if let Some(op) = running.take() {
         op.token.cancel();
         if let Some(handle) = op.handle {
@@ -3103,7 +3104,7 @@ fn main() {
     }
 }
 
-/// Regression tests for the row -> entry mapping contract (FS-310, B-484).
+/// Regression tests for the row -> entry mapping contract (FS-310).
 #[cfg(all(
     test,
     any(

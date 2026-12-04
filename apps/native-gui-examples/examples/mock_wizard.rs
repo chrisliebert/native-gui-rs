@@ -1,4 +1,4 @@
-//! Headless walkthrough of the wizard core (WXEX-003, B-147).
+//! Headless walkthrough of the wizard core (WXEX-003).
 //!
 //! Exercises every route and validation boundary the native `gui_wizard`
 //! exposes interactively: blocked forward navigation, conditional routing

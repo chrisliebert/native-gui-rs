@@ -9,7 +9,7 @@ use native_gui::{
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use objc2::msg_send;
 
-/// THEOREM-001b (B-529): Cocoa native contract verification.
+/// THEOREM-001b: Cocoa native contract verification.
 ///
 /// Asserts that the Cocoa backend honors the refusal taxonomy and tree invariants
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
@@ -249,7 +249,7 @@ unsafe fn query_effective_role(view: *mut objc2::runtime::AnyObject) -> String {
     direct_role
 }
 
-/// B-663: Live AppKit accessibility contract assertions.
+/// Live AppKit accessibility contract assertions.
 ///
 /// Verifies that `set_accessible_name` and `set_accessible_description`
 /// map directly to AppKit's live `accessibilityLabel`, `accessibilityHelp`,
@@ -564,7 +564,7 @@ fn dynamic_accessibility_notifications_contract(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove notification window");
 }
 
-/// B-716: Cocoa Calendar setter/refusal contract.
+/// Cocoa Calendar setter/refusal contract.
 ///
 /// The NSDatePicker mapping applies one selected Gregorian date, bounds, and
 /// weekday configuration. AppKit has no standard action for month navigation
@@ -616,7 +616,7 @@ fn cocoa_calendar_native_setter_contract(ui: &mut Ui<MacosBackend>) {
         vec![changed],
         "refused operations must not mutate shared Calendar state"
     );
-    // B-914: NSDatePicker supports single selection natively, so Single is
+    // NSDatePicker supports single selection natively, so Single is
     // applied rather than refused - and applying a selection mode clears the
     // selected-date list (Ui::set_calendar_selection_mode).
     ui.set_calendar_selection_mode(calendar, CalendarSelectionMode::Single)
@@ -645,7 +645,7 @@ unsafe fn nsstring_to_string(value: *mut objc2::runtime::AnyObject) -> String {
         .into_owned()
 }
 
-/// B-650: AppKit has no box layout, so the backend flows a container's
+/// AppKit has no box layout, so the backend flows a container's
 /// children itself. Live `NSView` frames must stack without overlap, fill
 /// the window, and keep a SpinBox's value field next to its stepper.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
@@ -698,7 +698,7 @@ fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove flow window");
 }
 
-/// B-651: a LinkLabel reads as a hyperlink (system link color + underline,
+/// A LinkLabel reads as a hyperlink (system link color + underline,
 /// kept across `set_text`), and a text-only toolbar tool gets a titled
 /// item instead of an empty bezel.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
@@ -744,7 +744,7 @@ fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
     );
     assert!(items[1].1, "icon tool carries its image");
 
-    // B-655: every art-provider role the toolbar example uses resolves to a
+    // Every art-provider role the toolbar example uses resolves to a
     // native SF Symbol glyph rather than an empty bezel.
     let roles = [
         IconRole::New,
@@ -770,7 +770,7 @@ fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove links window");
 }
 
-/// B-652: a separator flows as a full-width 1 pt rule between its
+/// A separator flows as a full-width 1 pt rule between its
 /// neighbours (a full-height rule in a row), and a data grid's status
 /// label sits below the grid rather than over its header.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
@@ -817,7 +817,7 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove rules window");
 }
 
-/// B-1679 / B-1615 / B-650: Default-height Labels, LinkLabels, and TextInputs
+/// Default-height Labels, LinkLabels, and TextInputs
 /// in automatic flow and `compute_layout` preserve their full default slot
 /// height and top-left origin without shrinking or adding a vertical inset,
 /// while controls placed in explicitly taller slots (such as the 30 pt
@@ -978,10 +978,10 @@ fn cocoa_fixed_height_centering_contract(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa fixed-height centering contract (B-650 / B-1615 / B-1679)");
 }
 
-/// B-874: the Cocoa `DataGrid` cell formatting and in-place editing contract.
+/// The Cocoa `DataGrid` cell formatting and in-place editing contract.
 ///
 /// `GridCellAttr` formatting and the edit affordance were absent in this
-/// backend (B-866 child 5). This drives the registered `NativeGuiTableBridge`
+/// backend. This drives the registered `NativeGuiTableBridge`
 /// exactly as AppKit does and asserts the native readback: the attribute
 /// colours, alignment, and bold/size font reach the `NSTextFieldCell`; the
 /// edit gate opens only for a model `GridCellEditor::Text` cell (the GTK and
@@ -1201,7 +1201,7 @@ fn cocoa_grid_cell_format_and_edit_contract(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove grid window");
 }
 
-/// B-1404: Cocoa `DataGrid` column visible width contract.
+/// Cocoa `DataGrid` column visible width contract.
 ///
 /// Verifies that `set_data_grid_col_width` sets the visible column width
 /// `rect(ofColumn:)` within ±1 pt (using NSTableViewStylePlain and intercell spacing),
@@ -1298,7 +1298,7 @@ fn cocoa_data_grid_column_width_contract(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa DataGrid column width visible bounds contract (B-1404)");
 }
 
-/// B-653: a split pane lays its two panes side by side by default (GTK/Win32
+/// A split pane lays its two panes side by side by default (GTK/Win32
 /// `Horizontal` parity), sizes them by the split ratio around the divider,
 /// stacks them for `Vertical`, and keeps owning their frames when layout-root
 /// geometry lands on the panes.
@@ -1351,7 +1351,7 @@ fn split_pane_side_by_side(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove split window");
 }
 
-/// B-654: current macOS paints windows white, so an empty list, text area,
+/// Current macOS paints windows white, so an empty list, text area,
 /// or blank canvas needs its own native boundary to stay visible.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn empty_surfaces_keep_boundaries(ui: &mut Ui<MacosBackend>) {
@@ -1460,7 +1460,7 @@ fn cocoa_canvas_surface_contract(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa canvas surface contract (composite, replace, release)");
 }
 
-/// B-679: Live AppKit event-loop wake contract assertion.
+/// Live AppKit event-loop wake contract assertion.
 ///
 /// Verifies that a worker thread invoking `wake_handle` unblocks `wait_event`
 /// promptly on macOS AppKit's run loop and yields `UiEvent::TasksPending`
@@ -1524,7 +1524,7 @@ fn cocoa_run_loop_wake_contract(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove window");
 }
 
-/// CAP-006 / B-980: the native `NSStatusItem` tray contract.
+/// CAP-006: the native `NSStatusItem` tray contract.
 ///
 /// Proves the Cocoa backend implements the same lifecycle the Mock and GTK
 /// backends do: creation installs a live status item, tooltip / menu /
@@ -1624,8 +1624,8 @@ fn cocoa_system_tray_contract(ui: &mut Ui<MacosBackend>) {
     ui.destroy_tray_icon(tray).expect("destroy is idempotent");
 }
 
-/// B-1099 (LAYOUT-OWN-013): Verify owned-engine Cocoa runtime frames, Retina,
-/// reflow and captures for epic B-1080.
+/// Verify owned-engine Cocoa runtime frames, Retina,
+/// reflow and captures.
 ///
 /// Proves that the repository-owned layout engine fulfills the AppKit runtime
 /// contracts on macOS Cocoa:
@@ -2901,7 +2901,7 @@ fn cocoa_application_menu_contract(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa application menu leads the menu bar");
 }
 
-/// B-1437: MultiSelect NSTableView must have allowsMultipleSelection: true from inception.
+/// MultiSelect NSTableView must have allowsMultipleSelection: true from inception.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn cocoa_multi_select_contract(ui: &mut Ui<MacosBackend>) {
     let window = ui
@@ -2923,7 +2923,7 @@ fn cocoa_multi_select_contract(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa MultiSelect multiple selection default contract");
 }
 
-/// B-1047: CAP-009 Cocoa native drag session capabilities, source/target options,
+/// CAP-009 Cocoa native drag session capabilities, source/target options,
 /// monotonic session ID generation, ordered lifecycle event delivery, and cancellation.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
@@ -3116,7 +3116,7 @@ fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa native drag-and-drop session contracts (B-1047)");
 }
 
-/// B-1695: Attaching a native chrome `Toolbar` and showing the window on Cocoa
+/// Attaching a native chrome `Toolbar` and showing the window on Cocoa
 /// must preserve the requested `contentSize` without emitting a stale
 /// `WindowResized` height that pushes the bottom status bar off-window.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
@@ -4125,7 +4125,7 @@ fn cocoa_text_input_single_line_scroll_contract(ui: &mut Ui<MacosBackend>) {
     eprintln!("PASS Cocoa TextInput single-line horizontal scroll contract");
 }
 
-/// B-1748: `Tabs::set_tab_items` + `set_selected_index` before `attach` must
+/// `Tabs::set_tab_items` + `set_selected_index` before `attach` must
 /// persist labels and selection onto attached pages, and `NSTabView` page
 /// subtrees must fit inside `contentRect` across both `compute_layout` and
 /// flow-layout apps (`gui_preferences`, `gui_http_inspector`).
@@ -4323,7 +4323,7 @@ fn cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(ui: &mut Ui<MacosBack
     eprintln!("PASS Cocoa Tabs pre-attach labels and contentRect child fit (B-1748)");
 }
 
-/// B-1748: Scrolling vertical containers (`gui_log_viewer`), explicit `SplitPane`
+/// Scrolling vertical containers (`gui_log_viewer`), explicit `SplitPane`
 /// panes (`gui_wysiwyg_editor`), and multi-line wrapped labels
 /// (`gui_example_browser`) must preserve their layout across `ui.show` /
 /// `compute_layout`.

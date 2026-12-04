@@ -2,7 +2,7 @@
 
 This standalone crate implements the frozen W1 form computation for
 [BENCH-001/1.0.0](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
-(B-1069, child of B-1068). It stays outside the default workspace.
+It stays outside the default workspace.
 
 `FormState` owns ten groups of four typed fields. `Action::from_record` reads
 the frozen JSON-array actions; `apply` checks field kinds, indexes, choices,

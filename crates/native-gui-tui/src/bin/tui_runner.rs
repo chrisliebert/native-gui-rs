@@ -1,4 +1,4 @@
-//! Interactive ANSI terminal runner for Native GUI showcase scenes (B-1480).
+//! Interactive ANSI terminal runner for Native GUI showcase scenes.
 //!
 //! ```text
 //! tui_runner [--list] [example-id]
@@ -10,7 +10,7 @@
 //! - Alternate screen buffer with automatic restoration on normal exit
 //! - Process-level emergency panic hook and termination signal handlers (`SIGINT`,
 //!   `SIGTERM`, `SIGHUP`, `SIGQUIT`, and Windows ConsoleCtrl) to ensure the
-//!   terminal screen buffer and echo mode are restored under abnormal exits (B-1480)
+//!   terminal screen buffer and echo mode are restored under abnormal exits
 //! - Interactive keyboard navigation: Tab / Shift-Tab focus cycling, arrows,
 //!   Enter / Space activation, text entry, Backspace, and Esc / `q` / Ctrl-C quit.
 
@@ -166,7 +166,7 @@ fn main() {
 }
 
 fn run_interactive(config: &RunnerConfig) -> Result<(), String> {
-    // Explicitly install emergency panic and signal hooks (B-1480).
+    // Explicitly install emergency panic and signal hooks.
     // `enter_raw_terminal` also ensures these are active.
     install_panic_hook();
     install_signal_handlers();

@@ -57,13 +57,13 @@
 //! first, and returns `GuiResult<()>` once the window closes or the app
 //! reports [`AppFlow::Exit`].
 //!
-//! # Unattended runs (MACOS-EX-003b, B-1005)
+//! # Unattended runs (MACOS-EX-003b)
 //!
 //! Screenshot capture and CI smoke runs launch an app, photograph its window,
 //! and need the process to end *by itself* — a script that has to `TERM` the
 //! app can only report a hang, and the kill skips the app's teardown. `run`
 //! therefore honours the same environment convention the examples use
-//! (B-442): `NATIVE_GUI_<APP>_AUTOCLOSE_MS`, where `<APP>` is the executable's name
+//! : `NATIVE_GUI_<APP>_AUTOCLOSE_MS`, where `<APP>` is the executable's name
 //! with a `gui_`/`mock_` prefix stripped and the rest uppercased
 //! (`gui_todo_board` → `NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS`), else the shared
 //! `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback. When one is set, the loop polls
@@ -98,12 +98,12 @@ use crate::backend::linux_gtk::GtkBackend;
 use crate::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "windows", feature = "win32"))]
 use crate::backend::windows_win32::Win32Backend;
-// B-1205: the facade's own module path is used (not the leaf crate directly)
+// The facade's own module path is used (not the leaf crate directly)
 // so the wiring the examples and the capture harness consume is compiled here.
 #[cfg(all(target_arch = "wasm32", feature = "web"))]
 use crate::backend::web::WebBackend;
 
-// B-1202: same precedence as the `NativeBackend` alias (desktop features win).
+// Same precedence as the `NativeBackend` alias (desktop features win).
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "tui",
@@ -302,7 +302,7 @@ where
     Ok(())
 }
 
-/// Runs `app` on the headless cell-grid backend (B-1202).
+/// Runs `app` on the headless cell-grid backend.
 ///
 /// The TUI lane has no window server or user, so an unbounded run waits for
 /// an event that never arrives; a headless caller sets an autoclose budget

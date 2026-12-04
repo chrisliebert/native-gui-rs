@@ -1,6 +1,6 @@
-//! Win32 system tray (notification-area) service (CAP-006, B-979).
+//! Win32 system tray (notification-area) service (CAP-006).
 //!
-//! Implements the portable tray contract landed by B-957 (see
+//! Implements the portable tray contract (see
 //! [`native_gui_core::tray`]) on the Win32 shell notification API:
 //! `Shell_NotifyIconW` with a `NOTIFYICONDATAW` payload addressed at a lazily
 //! created hidden top-level host window. The host window is what the shell
@@ -55,7 +55,7 @@ use native_gui_core::{MenuId, TrayIconId, TrayIconSpec, UiEvent, WidgetId};
 
 use crate::{creation_failure, seed_creation_sentinel, to_wide, windows_error_from, Win32Backend};
 
-/// Window class of the hidden host window that receives tray callbacks (B-979).
+/// Window class of the hidden host window that receives tray callbacks.
 pub(crate) const TRAY_HOST_CLASS: &str = "NativeGuiTrayHost";
 
 /// Shell callback message for every tray icon of this backend.
@@ -81,7 +81,7 @@ const WM_CONTEXTMENU: u32 = 0x007B;
 /// the `windows` crate does not export at 0.62.
 const NIN_KEYSELECT: u32 = 1025;
 
-/// Native state of one active tray icon (CAP-006, B-979): the Win32 mirror of
+/// Native state of one active tray icon (CAP-006): the Win32 mirror of
 /// the GTK backend's `NativeTrayState`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeTrayState {
@@ -321,7 +321,7 @@ impl Win32Backend {
             .and_then(|icon| icon.art.as_ref().map(TrayIconArt::handle))
     }
 
-    /// Reads back the native pixels of a registered tray icon as straight-alpha RGBA (CAP-006, B-1007).
+    /// Reads back the native pixels of a registered tray icon as straight-alpha RGBA (CAP-006).
     ///
     /// Mirrors Cocoa's `tray_icon_native_state` readback for verifying that pixel
     /// bytes reach the underlying native Win32 icon.

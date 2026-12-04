@@ -1,4 +1,4 @@
-//! MarkPad document engine (MD-002, backlog B-794; PRD `docs/prds/prd-markpad.md`).
+//! MarkPad document engine (MD-002; PRD `docs/prds/prd-markpad.md`).
 //!
 //! Backend-free semantics for the live Markdown word processor:
 //!

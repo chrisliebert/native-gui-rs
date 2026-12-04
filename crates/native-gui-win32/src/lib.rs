@@ -325,7 +325,7 @@ fn to_wide(text: &str) -> Vec<u16> {
 
 /// Win32 string APIs stop at the first UTF-16 NUL. Callers must reject an
 /// embedded NUL before [`to_wide`], or `SetWindowTextW` / `EM_SETCUEBANNER`
-/// silently drop the suffix (B-1159).
+/// silently drop the suffix.
 fn reject_embedded_nul(text: &str) -> GuiResult<()> {
     if text.contains('\0') {
         Err(GuiError::Backend(
@@ -337,7 +337,7 @@ fn reject_embedded_nul(text: &str) -> GuiResult<()> {
 }
 
 /// `TBBUTTON.fsStyle` for one toolbar row (NPC-008a): auto-sized buttons that
-/// show their text unless the tool is icon-only and has real art (B-483);
+/// show their text unless the tool is icon-only and has real art;
 /// checkable tools add `BTNS_CHECK`, radio members add `BTNS_GROUP` so the
 /// native control keeps the group exclusive itself, and dropdown tools add
 /// `BTNS_DROPDOWN`.
@@ -367,7 +367,7 @@ fn toolbar_button_style(tool: &toolbar::ToolSpec) -> u8 {
 }
 
 /// Builds one toolbar icon as a 32-bpp top-down DIB section with premultiplied
-/// alpha, ready for `ImageList_Add` (B-483).
+/// alpha, ready for `ImageList_Add`.
 ///
 /// The raster comes from the portable art provider via `render_stock_icon`;
 /// `ILC_COLOR32` image-list cells expect premultiplied BGRA, so the pixels are
@@ -420,7 +420,7 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
 }
 
 /// Builds a one-image `ILC_COLOR32` image list for a button icon
-/// (ARTPROV-UI-005), reusing the B-483 premultiplied-alpha DIB path.
+/// (ARTPROV-UI-005), reusing the premultiplied-alpha DIB path.
 ///
 /// `Button_SetImageList` draws these cells at the left of a themed push
 /// button with the caption beside them, which is why the Win32 mapping is an
@@ -1142,7 +1142,7 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
 }
 
 /// `SS_NOPREFIX`: Prevents interpreting the ampersand (&) character in the
-/// control's text as an accelerator prefix character (B-1441).
+/// control's text as an accelerator prefix character.
 const SS_NOPREFIX: u32 = 0x0000_0080;
 
 fn is_button_class_control(kind: WidgetKind) -> bool {
@@ -1177,7 +1177,7 @@ fn escape_mnemonic_ampersands(text: &str) -> String {
 ///
 /// `Button_SetImageList` draws the raster *beside* the caption, so a
 /// stand-in next to `NavigateBack` / `NavigateForward` (photo_gallery)
-/// would otherwise appear as a doubled glyph (B-1576 follow-up / W10).
+/// would otherwise appear as a doubled glyph.
 fn caption_is_icon_standin(text: &str) -> bool {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -1254,7 +1254,7 @@ fn apply_label_static_style(
 ) -> GuiResult<()> {
     // The low five style bits select the STATIC alignment; SS_ENDELLIPSIS is
     // independently managed to keep no-wrap labels from expanding; SS_NOPREFIX
-    // preserves literal ampersands (B-1441).
+    // preserves literal ampersands.
     let managed = 0x1f | SS_ENDELLIPSIS.0 | SS_NOPREFIX | SS_CENTERIMAGE_TEXT;
     // SAFETY: `hwnd` is a live label control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
     unsafe {
@@ -1371,7 +1371,7 @@ const WM_BRIDGED_KEY_DOWN: u32 = 0x8009;
 const WM_BRIDGED_KEY_UP: u32 = 0x800A;
 const WM_BRIDGED_GRID_EDIT_FINISHED: u32 = 0x800B;
 const WM_BRIDGED_GRID_EDIT_CANCELED: u32 = 0x800C;
-/// WPARAM the in-place grid editor posts with its finish/cancel request (B-1656).
+/// WPARAM the in-place grid editor posts with its finish/cancel request.
 /// The grid procedure resolves the real (row, column) from its active editor
 /// and re-posts `WM_BRIDGED_GRID_EDIT_FINISHED` with them; the event mapper
 /// skips the request itself, whose key/focus parameters are not a cell.
@@ -1386,7 +1386,7 @@ const WM_BRIDGED_TAB_SELECT: u32 = 0x800E;
 #[cfg(feature = "widgets-pickers")]
 const WM_BRIDGED_DATE_CHANGE: u32 = 0x800F;
 /// Native focus transitions (`WM_SETFOCUS`/`WM_KILLFOCUS`), bridged from the
-/// window procedures so the pump emits `UiEvent::FocusChanged` (B-224).
+/// window procedures so the pump emits `UiEvent::FocusChanged`.
 const WM_BRIDGED_FOCUS_IN: u32 = 0x8010;
 const WM_BRIDGED_FOCUS_OUT: u32 = 0x8011;
 /// Committed text input (`WM_CHAR`), bridged from the window procedures so
@@ -1400,14 +1400,14 @@ const WM_BRIDGED_IME_START: u32 = 0x8013;
 const WM_BRIDGED_IME_UPDATE: u32 = 0x8014;
 const WM_BRIDGED_IME_END: u32 = 0x8015;
 /// IME commit result (`WM_IME_COMPOSITION | GCS_RESULTSTR`) for standard
-/// text controls (B-228); the result string is snapshotted by
+/// text controls; the result string is snapshotted by
 /// `control_subclass_proc` and popped by the pump as one `UiEvent::Char`.
 const WM_BRIDGED_IME_COMMIT: u32 = 0x8016;
 /// Bridged from `window_proc` when a guarded window receives `WM_CLOSE`
 /// (PA-101f): the pump maps it to `UiEvent::CloseRequested` instead of
 /// letting the window close.
 const WM_BRIDGED_CLOSE_REQUEST: u32 = 0x8017;
-/// Bridged from `window_proc` on top-level `WM_SIZE` (B-354). `WM_SIZE` is a
+/// Bridged from `window_proc` on top-level `WM_SIZE`. `WM_SIZE` is a
 /// sent message, so the message pump never dequeues it; re-posting it lets
 /// the pump reflow the automatic layout and emit `UiEvent::WindowResized`
 /// for real window resizes. wParam/lParam carry the new client size.
@@ -1427,7 +1427,7 @@ const WM_BRIDGED_TOOLBAR_HOVER: u32 = 0x801B;
 /// screen coordinates so the pump can hit-test the tool; lParam packs x/y the
 /// same way `WM_CONTEXTMENU` does.
 const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
-/// Listbox row-drag start (FS-311/B-485), bridged from
+/// Listbox row-drag start (FS-311), bridged from
 /// `control_subclass_proc` once the pointer has moved past the system drag
 /// threshold with the left button down. A double-click therefore stays an
 /// activation instead of arming a drag; the pump resolves the widget from the
@@ -1439,13 +1439,13 @@ const WM_BRIDGED_CALENDAR_SELECT: u32 = 0x801F;
 #[cfg(feature = "widgets-pickers")]
 const WM_BRIDGED_CALENDAR_MONTH_CHANGE: u32 = 0x8020;
 /// RichEdit selection change (`EN_SELCHANGE`), bridged from `window_proc`'s
-/// `WM_NOTIFY` handling (MD-003c, B-797); wParam carries the control handle.
+/// `WM_NOTIFY` handling (MD-003c); wParam carries the control handle.
 const WM_BRIDGED_RICH_EDIT_SELCHANGE: u32 = 0x8021;
-/// CAP-009 native drag session started (B-1518).
+/// CAP-009 native drag session started.
 const WM_BRIDGED_NATIVE_DRAG_START: u32 = 0x8022;
-/// CAP-009 native drag session drop (B-1518).
+/// CAP-009 native drag session drop.
 const WM_BRIDGED_NATIVE_DROP: u32 = 0x8023;
-/// CAP-009 native drag session cancelled (B-1518).
+/// CAP-009 native drag session cancelled.
 const WM_BRIDGED_NATIVE_DRAG_CANCEL: u32 = 0x8024;
 /// `SysTreeView32` selection change (`TVN_SELCHANGEDW`), bridged from
 /// `window_proc`'s `WM_NOTIFY`; wParam carries the tree HWND and lParam the
@@ -1597,7 +1597,7 @@ struct NativeWidget {
 
 impl NativeWidget {
     /// Rejects `property` when this widget's kind is outside its applicability
-    /// row (B-380), using the shared `WidgetProperty` table.
+    /// row, using the shared `WidgetProperty` table.
     fn ensure_property(&self, property: WidgetProperty) -> GuiResult<()> {
         if property.supports(self.kind) {
             Ok(())
@@ -1623,16 +1623,16 @@ pub struct DataGridState {
     selection_gesture: native_gui_core::backend_support::grid_selection::GridSelectionGesture,
     pub active_editor: Option<(usize, usize, windows::Win32::Foundation::HWND)>,
     /// Per-row height overrides in device pixels (`set_data_grid_row_height`,
-    /// GALLERY-012/B-362); absent rows use the DPI-scaled default.
+    /// GALLERY-012); absent rows use the DPI-scaled default.
     pub row_heights: std::collections::HashMap<usize, i32>,
     /// Per-column width overrides in device pixels (`set_data_grid_col_width`).
     pub col_widths: std::collections::HashMap<usize, i32>,
-    /// B-872: cached effective device-pixel metrics (per-row/column sizes,
+    /// Cached effective device-pixel metrics (per-row/column sizes,
     /// their prefix sums, and the DPI they were built for). Cleared by every
     /// metric/model mutation; the reader also rebuilds when the DPI or the
     /// model dimensions stop matching, so a depleted cache can never be served.
     metrics: RefCell<Option<GridMetrics>>,
-    /// B-872: bumped by `invalidate_grid_metrics`. A generation counter (not a
+    /// Bumped by `invalidate_grid_metrics`. A generation counter (not a
     /// `borrow_mut`) keeps invalidation panic-free when a read already holds a
     /// shared borrow of `metrics` — e.g. a scrollbar update re-enters
     /// `WM_SIZE` mid-read; the next read sees the new generation and rebuilds.
@@ -1642,7 +1642,7 @@ pub struct DataGridState {
 impl DataGridState {
     /// Effective metrics for `dpi`, built on first use and reused until a
     /// mutation bumps the generation or the cached DPI/model shape stops
-    /// matching (B-872). Callers share the same view the paint pass uses.
+    /// matching. Callers share the same view the paint pass uses.
     fn grid_metrics(&self, dpi: u32) -> Ref<'_, GridMetrics> {
         let generation = self.metrics_generation.get();
         let stale = {
@@ -1667,7 +1667,7 @@ impl DataGridState {
     }
 
     /// Marks the cached metrics stale after a row/column/metric/model or DPI
-    /// mutation (B-872). Only bumps a generation counter so it can never panic
+    /// mutation. Only bumps a generation counter so it can never panic
     /// against an in-flight borrow.
     fn invalidate_grid_metrics(&self) {
         self.metrics_generation
@@ -1675,7 +1675,7 @@ impl DataGridState {
     }
 }
 
-/// Cached effective metrics for one data grid (B-872).
+/// Cached effective metrics for one data grid.
 ///
 /// `data_grid_cell_at` and the paint pass read the same effective sizes on
 /// every hit test and every frame, so the per-row/column sizes and their
@@ -1735,9 +1735,9 @@ impl GridMetrics {
     }
 }
 
-/// B-555: maps the portable 0..=100 `split_ratio` percentage onto the pixel
+/// Maps the portable 0..=100 `split_ratio` percentage onto the pixel
 /// position of the split pane's divider for its own main-axis extent (GTK
-/// `split_position` parity, B-546).
+/// `split_position` parity).
 #[cfg(feature = "widgets-containers")]
 fn split_position(ratio_percent: i32, extent: i32) -> i32 {
     (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
@@ -1779,10 +1779,10 @@ fn data_grid_prefix_tops(sizes: &[i32]) -> Vec<i32> {
 }
 
 /// Maps client coordinates to a data-grid `(row, column)` with the same
-/// effective metrics the paint pass uses (WINLAYOUT-005, B-501).
+/// effective metrics the paint pass uses (WINLAYOUT-005).
 ///
 /// Row heights and column widths come from the DPI-scaled, override-aware
-/// metrics (B-362), the frozen bands stick to the origin, and scrolled bands
+/// metrics, the frozen bands stick to the origin, and scrolled bands
 /// add the scroll offsets — so a click resolves to the cell the user sees
 /// instead of `y / 24` / `x / 120`.
 unsafe fn data_grid_cell_at(
@@ -1797,7 +1797,7 @@ unsafe fn data_grid_cell_at(
         use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
 
         // Scroll positions first: the cached-metrics borrow then spans only
-        // pure math, never a native call that could re-enter (B-872).
+        // pure math, never a native call that could re-enter.
         let dpi = data_grid_window_dpi(hwnd);
         let scroll_x = GetScrollPos(hwnd, SB_HORZ);
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
@@ -1830,7 +1830,7 @@ fn data_grid_axis_cell(pos: i32, scroll: i32, tops: &[i32], frozen: usize) -> us
 
 /// Installs a metrics-only grid state when none exists yet, so metric
 /// setters called before rows/models are never silently dropped
-/// (GALLERY-012, B-362).
+/// (GALLERY-012).
 #[cfg(feature = "widgets-data")]
 unsafe fn grid_state_or_create(
     hwnd: windows::Win32::Foundation::HWND,
@@ -1864,7 +1864,7 @@ unsafe fn grid_state_or_create(
 }
 
 /// Keeps the grid's scroll ranges in sync with its effective per-row/col
-/// metrics (GALLERY-012, B-362).
+/// metrics (GALLERY-012).
 #[cfg(feature = "widgets-data")]
 fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &DataGridState) {
     use windows::Win32::UI::Controls::SetScrollInfo;
@@ -1874,7 +1874,7 @@ fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &
     };
     let dpi = data_grid_window_dpi(hwnd);
     // Scoped: the cached-metrics borrow must not span the scrollbar calls
-    // below, which can re-enter the grid's `WM_SIZE` handler (B-872).
+    // below, which can re-enter the grid's `WM_SIZE` handler.
     let (total_height, total_width) = {
         let metrics = state.grid_metrics(dpi);
         (
@@ -1924,19 +1924,19 @@ pub struct Win32Backend {
     /// The size the shared layout last gave each widget through
     /// `set_layout_size`. A container whose children are all in here is left
     /// to that layout, and the native pass plans these children at this size
-    /// instead of their natural size (B-1567).
+    /// instead of their natural size.
     core_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
     container_paddings: HashMap<WidgetId, i32>,
-    /// Creation-time `split_ratio` metadata (`0..=100`, B-555): the share of
+    /// Creation-time `split_ratio` metadata (`0..=100`): the share of
     /// the split pane's own main axis given to its first flow child. Unset
-    /// panes open at 50% (GTK B-546 parity).
+    /// panes open at 50% (matching GTK).
     split_ratios: HashMap<WidgetId, u8>,
-    /// Last reported divider position and total extent per split pane widget id (B-1318).
+    /// Last reported divider position and total extent per split pane widget id.
     split_last_positions: HashMap<WidgetId, (i32, i32)>,
     /// Last item list applied to a list-box widget (`DataList`/`ListView`),
-    /// keyed by widget (B-568/DX-009): `set_data_list_items` patches changed
+    /// keyed by widget (DX-009): `set_data_list_items` patches changed
     /// rows in place instead of emptying and refilling the box whenever the
     /// row count is unchanged.
     data_list_items: HashMap<WidgetId, Vec<String>>,
@@ -1947,30 +1947,30 @@ pub struct Win32Backend {
     /// index-based selection queries and `set_selected_indices`.
     #[cfg(feature = "widgets-data")]
     tree_view_handles: HashMap<WidgetId, Vec<HTREEITEM>>,
-    /// Last row matrix applied through `set_data_grid_rows` (B-568), so an
+    /// Last row matrix applied through `set_data_grid_rows`, so an
     /// unchanged apply is free and a changed one swaps the owner-drawn
     /// grid's storage without resetting its scroll or selection. Shared with
-    /// the manager's spec as one `Arc` allocation (B-870).
+    /// the manager's spec as one `Arc` allocation.
     #[allow(dead_code)]
     data_grid_rows: HashMap<WidgetId, std::sync::Arc<Vec<Vec<String>>>>,
-    /// Columns applied to a columned `ListView` (WINWIDGET-012a, B-562),
+    /// Columns applied to a columned `ListView` (WINWIDGET-012a),
     /// kept so a control-mode swap or a column replacement re-applies them.
     list_view_columns: HashMap<WidgetId, Vec<ColumnSpec>>,
     /// Rows applied through `set_list_rows` (kept for the same reason; the
     /// single-column contract renders from `data_list_items` instead).
     list_view_rows: HashMap<WidgetId, Vec<Vec<String>>>,
     /// `ListView` widgets whose native control is the columned report-mode
-    /// `SysListView32` (B-562). An empty column list swaps back to the
+    /// `SysListView32`. An empty column list swaps back to the
     /// shipped `LISTBOX` path.
     columned_list_views: HashSet<WidgetId>,
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
     /// Cached index of the last visible child in `child_order[parent]` for
-    /// `O(1)` trailing-visibility checks during bulk `hide()` bursts (B-1786).
+    /// `O(1)` trailing-visibility checks during bulk `hide()` bursts.
     last_visible_child_pos: HashMap<WidgetId, Option<usize>>,
     /// Incremental cursor/extent state for fixed-outer scrolling flow containers
-    /// so tail `add_child`/`show` operations run in `O(1)` instead of `O(N^2)` (B-1786).
+    /// so tail `add_child`/`show` operations run in `O(1)` instead of `O(N^2)`.
     scrolling_flow_states: HashMap<WidgetId, ScrollingFlowState>,
-    /// Widgets hidden with `Ui::hide` (GALLERY-014, B-364). Hidden children
+    /// Widgets hidden with `Ui::hide` (GALLERY-014). Hidden children
     /// are skipped by `layout_plan`, so their slot is freed for siblings
     /// (GTK box parity), and `hide`/`show` reflow the tree.
     hidden_widgets: HashSet<WidgetId>,
@@ -1978,34 +1978,34 @@ pub struct Win32Backend {
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
     flex_sizes: HashMap<WidgetId, (Option<i32>, Option<i32>)>,
-    /// Layout size floors recorded by `set_min_size` (B-883). The automatic
+    /// Layout size floors recorded by `set_min_size`. The automatic
     /// plan consults them as a lower bound, so a widget sized only with a
     /// minimum lays out at least that big instead of falling back to its
     /// natural size. Absent means "no minimum"; `(0, 0)` clears the entry.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
     widget_background_colors: HashMap<WidgetId, Color>,
     /// Tracks whether any `DatePicker` widget has been created so `show()`
-    /// skips scanning all widgets when none exist (B-1742).
+    /// skips scanning all widgets when none exist.
     #[allow(dead_code)]
     has_date_picker: bool,
     /// Resolved theme applied by `set_theme` (CAP-004b); new widgets inherit
     /// it in `create_widget` and existing widgets are restyled in place.
     theme: Option<Theme>,
     /// Fonts created for theme typography / `ThemeOverride::FontSize` / the
-    /// unthemed system message font (B-496). GDI fonts are not owned by the
+    /// unthemed system message font. GDI fonts are not owned by the
     /// controls, so they are released here.
     theme_fonts: HashMap<WidgetId, HFONT>,
     /// Point size behind each `theme_fonts` entry that came from theme
     /// typography or a `FontSize` override; widgets missing here use the
     /// system message font. Read when a window changes DPI so every font is
-    /// rebuilt at the new scale (B-1630).
+    /// rebuilt at the new scale.
     theme_font_points: HashMap<WidgetId, f32>,
     /// Explicit widget font descriptors set through `set_font`.
     custom_fonts: HashMap<WidgetId, FontDescriptor>,
     /// Per-row ArtProvider icon roles recorded through `set_row_icons`.
     #[allow(dead_code)]
     row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
-    /// DPI each top-level window was last laid out at (B-1630). Geometry the
+    /// DPI each top-level window was last laid out at. Geometry the
     /// backend keeps in device pixels is rescaled from this value when the
     /// window moves to a monitor with another scale.
     window_dpis: HashMap<WidgetId, u32>,
@@ -2032,7 +2032,7 @@ pub struct Win32Backend {
     tooltip_registered: HashSet<WidgetId>,
     spin_buddies: HashMap<WidgetId, HWND>,
     tab_pages: HashMap<WidgetId, Vec<WidgetId>>,
-    /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
+    /// Page labels for `Tabs` widgets, seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed by `register_tab_page` so
     /// pages attached later pick their label up and by the removal path so
     /// the list stays index-aligned with the strip.
@@ -2061,24 +2061,24 @@ pub struct Win32Backend {
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
     /// Shortcut text per item, kept so a relabel can rebuild the popup
-    /// display string with its tab-aligned accelerator (MENU-002, B-395).
+    /// display string with its tab-aligned accelerator (MENU-002).
     menu_item_shortcuts: HashMap<MenuItemId, String>,
     /// Parent of every submenu, so `remove_submenu` can detach it from the
-    /// owning bar (MENU-002, B-395).
+    /// owning bar (MENU-002).
     menu_submenu_parents: HashMap<MenuId, MenuId>,
     context_menus: HashMap<WidgetId, MenuId>,
     row_drag_sources: HashSet<WidgetId>,
     row_drop_targets: HashSet<WidgetId>,
     file_drop_targets: HashSet<WidgetId>,
-    /// Native CAP-009 drag sources per widget (B-1518).
+    /// Native CAP-009 drag sources per widget.
     native_drag_sources: HashMap<WidgetId, DragSourceOptions>,
-    /// Native CAP-009 drop targets per widget (B-1518).
+    /// Native CAP-009 drop targets per widget.
     native_drop_targets: HashMap<WidgetId, DragTargetOptions>,
-    /// Active in-process native drag session id (B-1518).
+    /// Active in-process native drag session id.
     active_drag_session: Option<DragSessionId>,
-    /// Source widget of active in-process native drag session (B-1518).
+    /// Source widget of active in-process native drag session.
     active_drag_source: Option<WidgetId>,
-    /// Monotonic drag session id generator (B-1518).
+    /// Monotonic drag session id generator.
     next_drag_session_id: u64,
     active_drag: Option<(WidgetId, Vec<usize>)>,
     pending_events: VecDeque<UiEvent>,
@@ -2111,44 +2111,44 @@ pub struct Win32Backend {
     /// reused inside a session, so a stale notification cannot name a tool
     /// that has since been replaced.
     next_toolbar_command: u16,
-    /// ARTPROV-UI-005 (B-586): the image list currently attached to an
+    /// ARTPROV-UI-005: the image list currently attached to an
     /// icon-capable button (`Button`/`FileChooserDialog`), owned here so a
     /// replace or removal can destroy the previous list.
     button_icons: HashMap<WidgetId, HIMAGELIST>,
     /// Role behind each `button_icons` entry, so a DPI change can rebuild
-    /// the art at the new scale (B-1633).
+    /// the art at the new scale.
     button_icon_roles: HashMap<WidgetId, IconRole>,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
     rich_text_runs: HashMap<WidgetId, Vec<TextRun>>,
     rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
-    /// Posted dynamic accessibility notifications, kept for inspection and tests (B-721).
+    /// Posted dynamic accessibility notifications, kept for inspection and tests.
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
-    /// Active system tray icons registered with the shell (CAP-006, B-979).
+    /// Active system tray icons registered with the shell (CAP-006).
     /// The icon is a `Ui`-level service, never a `WidgetId`, so it stays out
     /// of `widgets` and the layout tree.
     tray_icons: HashMap<TrayIconId, tray::NativeTrayIcon>,
     /// Hidden top-level host window that receives the shell's tray callbacks
-    /// and the `TaskbarCreated` broadcast (B-979); created on first use.
+    /// and the `TaskbarCreated` broadcast; created on first use.
     tray_host: Option<HWND>,
-    /// Native timer engine managing one-shot and repeating timers (CAP-010, B-1049).
+    /// Native timer engine managing one-shot and repeating timers (CAP-010).
     timer_engine: timer::TimerEngine,
-    /// Extended window options applied to top-level windows (CAP-008, B-1046).
+    /// Extended window options applied to top-level windows (CAP-008).
     pub window_options: HashMap<WidgetId, WindowOptions>,
-    /// Transient parent associations for top-level windows (B-1046).
+    /// Transient parent associations for top-level windows.
     pub transient_parents: HashMap<WidgetId, WidgetId>,
-    /// Active popups currently tracked by this backend (B-1046).
+    /// Active popups currently tracked by this backend.
     pub active_popups: HashSet<WidgetId>,
-    /// Containers that have been laid out at least once (B-1577).
+    /// Containers that have been laid out at least once.
     laid_out_containers: HashSet<WidgetId>,
     /// Single-line edits that were resized during layout and still need a
-    /// start-of-text resync after layout returns (B-1623).
+    /// start-of-text resync after layout returns.
     #[cfg(feature = "widgets-text")]
     pending_edit_start_resync: Vec<HWND>,
     /// Deferred `(content_px, view_px)` scroll-range updates for containers whose
     /// scroll offset did not clamp during bulk `add_child`/`hide`/`show` bursts,
-    /// coalesced into one `SetScrollInfo(..., true)` before the next event pump or capture (B-1786).
+    /// coalesced into one `SetScrollInfo(..., true)` before the next event pump or capture.
     pending_scrollbar_updates: HashMap<(WidgetId, bool), (i32, i32)>,
 }
 
@@ -2184,7 +2184,7 @@ struct ToolbarState {
     /// Orientation applied at creation; Win32 cannot restyle a toolbar
     /// between horizontal and vertical afterwards.
     orientation: ToolbarOrientation,
-    /// Icon image list currently attached to the control (B-483), owned here
+    /// Icon image list currently attached to the control, owned here
     /// so a rebuild can destroy the previous one; `None` when no tool renders
     /// an icon.
     image_list: Option<HIMAGELIST>,
@@ -2211,7 +2211,7 @@ struct ScrollingFlowState {
 
 impl Win32Backend {
     pub fn new(class_name: &str) -> GuiResult<Self> {
-        // B-559 (WINDPI-001): every backend-owned window is created in a
+        // Every backend-owned window is created in a
         // Per-Monitor v2 process so `GetDpiForWindow` reports the display's
         // real DPI and the lane's metrics scale at the boundary. This runs
         // before any window exists (the API only succeeds before the process
@@ -2219,7 +2219,7 @@ impl Win32Backend {
         // awareness, or a pre-1607 system - is tolerated, not an error.
         declare_dpi_awareness();
 
-        // B-1580: Common Controls v6 (themed controls and the v6-only APIs)
+        // Common Controls v6 (themed controls and the v6-only APIs)
         // for every app, not only executables that embed a manifest. Runs
         // before the first class is registered or comctl32 is loaded, and is
         // a no-op when the exe manifest already selects v6.
@@ -2269,7 +2269,7 @@ impl Win32Backend {
                 }
             }
 
-            // B-979: the hidden top-level host window that receives tray
+            // The hidden top-level host window that receives tray
             // callbacks and Explorer's `TaskbarCreated` broadcast. It must be
             // top-level (message-only windows are skipped by broadcasts), so
             // the class is registered here like every other backend class.
@@ -2480,7 +2480,7 @@ impl Win32Backend {
     }
 
     /// Resolves the internal command id and owning menu of a shared
-    /// `MenuItemId` (MENU-002, B-395).
+    /// `MenuItemId` (MENU-002).
     fn resolve_menu_item(&self, item_id: MenuItemId) -> Option<(u16, MenuId)> {
         self.menu_commands
             .iter()
@@ -2500,7 +2500,7 @@ impl Win32Backend {
 
     /// Redraws the menu bar that owns `menu` after a structural change; the
     /// walk follows the submenu parent chain so a popup edit still refreshes
-    /// the attached bar (MENU-002, B-395).
+    /// the attached bar (MENU-002).
     fn redraw_menus_for(&self, menu: HMENU) {
         let mut owner = menu;
         let mut owner_id = self
@@ -2548,14 +2548,14 @@ impl Win32Backend {
         self.toolbar_commands
             .retain(|_, (owner, _)| *owner != widget_id);
 
-        // B-483: tool icons render the portable art provider into a
+        // Tool icons render the portable art provider into a
         // per-toolbar image list (theme-aware and DPI-scaled), matching the
         // `Ui::stock_icon` contract instead of fabricating lane-specific art.
         let previous_image_list = self
             .toolbars
             .get(&widget_id)
             .and_then(|state| state.image_list);
-        // B-1633: icons follow the real display scale (24 px at 150 %), not
+        // Icons follow the real display scale (24 px at 150 %), not
         // the whole-number part of it, which left 150 % toolbars at 16 px.
         let icon_scale = f64::from(data_grid_window_dpi(hwnd)) / 96.0;
         let icon_mode = self
@@ -2710,7 +2710,7 @@ impl Win32Backend {
                 Some(WPARAM(std::mem::size_of::<TBBUTTON>())),
                 Some(LPARAM(0)),
             );
-            // B-1744: draw dropdown chevrons for `BTNS_DROPDOWN` items and
+            // Draw dropdown chevrons for `BTNS_DROPDOWN` items and
             // reserve chevron width before TB_ADDBUTTONS / TB_AUTOSIZE.
             let ex_style =
                 SendMessageW(hwnd, TB_GETEXTENDEDSTYLE, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
@@ -3061,7 +3061,7 @@ impl Win32Backend {
     fn leaf_size(&self, widget: &NativeWidget) -> (i32, i32) {
         let dpi = data_grid_window_dpi(widget.hwnd);
         let dpi_scale = (dpi as f32) / 96.0;
-        // The kind defaults are logical pixels (B-1630).
+        // The kind defaults are logical pixels.
         let (mut width, mut height) = {
             let (w, h) = Self::default_widget_size(widget.kind);
             (
@@ -3322,7 +3322,7 @@ impl Win32Backend {
             .copied()
             .unwrap_or(0)
             .max(0);
-        // B-1630: gaps and padding are logical pixels like every other
+        // Gaps and padding are logical pixels like every other
         // layout length; the plan itself is in device pixels.
         let layout_scale = self
             .widgets
@@ -3340,7 +3340,7 @@ impl Win32Backend {
             explicit_size: bool,
             width: i32,
             height: i32,
-            /// `set_min_size` floor per axis (B-883); `0` means unconstrained.
+            /// `set_min_size` floor per axis; `0` means unconstrained.
             min_width: i32,
             min_height: i32,
         }
@@ -3365,7 +3365,7 @@ impl Win32Backend {
             let Some(widget) = self.widgets.get(&child_id) else {
                 continue;
             };
-            // Hidden children leave the flow entirely (GALLERY-014, B-364):
+            // Hidden children leave the flow entirely (GALLERY-014):
             // GTK boxes skip invisible children, and skipping them here lets
             // a reflow hand the freed slot to the following siblings.
             if self.hidden_widgets.contains(&child_id) {
@@ -3398,7 +3398,7 @@ impl Win32Backend {
             // that size: its native measure (content extent, bitmap size) is
             // not what the layout asked for, and the core only resends sizes
             // that changed, so the example browser's header column stayed
-            // ~450 px tall after a pass at the window's initial size (B-1567).
+            // ~450 px tall after a pass at the window's initial size.
             // A label takes the core's height only: its natural Win32 height
             // carries extra leading, which pushed the example browser's
             // subtitle below its 60 px header column. Other controls keep
@@ -3486,7 +3486,7 @@ impl Win32Backend {
                 // computed layout's non-zero position while leaving its size at 0x0,
                 // and the widget then kept its stale natural width - a
                 // 360 px folder tree inside a 303 px column spilled over the
-                // sibling pane (B-482).
+                // sibling pane.
                 if let Some((available_width, available_height)) = inner_available {
                     if horizontal {
                         height = height.min(available_height.max(1)).max(1);
@@ -3496,7 +3496,7 @@ impl Win32Backend {
                 }
             }
 
-            // B-883: `set_min_size` is a floor, not a pin. Raise the
+            // `set_min_size` is a floor, not a pin. Raise the
             // auto/explicit size to the recorded minimum per axis so a
             // min-size-only widget lays out at least its minimum instead of
             // falling back to its natural size.
@@ -3514,7 +3514,7 @@ impl Win32Backend {
             });
         }
 
-        // B-1743: Auto-sized anchored widgets (`set_position` without `set_size`)
+        // Auto-sized anchored widgets (`set_position` without `set_size`)
         // must not spill past the container box or paint over adjacent anchored
         // siblings (for example, a 320px default DataList overlapping a neighbor
         // at x=240 or a 160px default Checkbox covering the next toggle). Clamp
@@ -3609,7 +3609,7 @@ impl Win32Backend {
         // Anchored siblings are pinned by `Ui::compute_layout` (they carry
         // computed layout's non-zero positions), so a flow child that would run into
         // one is bounded by it: shrink the flow child to end at the anchor's
-        // start instead of painting over it (B-482: the file manager's split
+        // start instead of painting over it (the file manager's split
         // pane inflated across the anchored progress/status row). Doing this
         // before the fit stage keeps one pass self-consistent; clamping only
         // at placement made the container record a smaller content size, and
@@ -3652,10 +3652,10 @@ impl Win32Backend {
             }
         }
 
-        // B-555: honor the portable `split_ratio` when a split pane's two
+        // Honor the portable `split_ratio` when a split pane's two
         // flow children fill its own allocation - the first child takes
-        // `ratio%` of the pane's main axis (GTK `split_position` parity,
-        // B-546; an unset ratio opens at 50%), the second the remainder after
+        // `ratio%` of the pane's main axis (GTK `split_position` parity; an unset ratio opens at
+        // 50%), the second the remainder after
         // the flow gap. Both keep at least 1 px, the engine's documented
         // floor standing in for `GtkPaned`'s clamp to the children's minimum
         // requests. Panes with anchored children or another child count keep
@@ -3689,7 +3689,7 @@ impl Win32Backend {
                     })
                     .max(1)
                 };
-                // B-883: the ratio is a preference, not an override - a pane
+                // The ratio is a preference, not an override - a pane
                 // carrying a `set_min_size` floor keeps at least that much.
                 // The main-axis fit below reconciles any overflow using the
                 // same floors.
@@ -3750,7 +3750,7 @@ impl Win32Backend {
                             child.height
                         }
                     };
-                    // B-883: the shrink stage never takes a flow child below its
+                    // The shrink stage never takes a flow child below its
                     // `set_min_size` floor (at least 1 px).
                     let min_of = |child: &Planned| {
                         let explicit_min = if horizontal {
@@ -3888,7 +3888,7 @@ impl Win32Backend {
                     if let Some(index) = target {
                         // Growth must stop at any anchored sibling that starts
                         // after the target: growing past it would paint the pane
-                        // over that sibling (B-482: the file manager's split
+                        // over that sibling (the file manager's split
                         // pane inflated over the anchored progress/status row).
                         let mut target_start = 0;
                         let mut cursor = 0;
@@ -4310,7 +4310,7 @@ impl Win32Backend {
         // native pass does not stretch row children on the cross axis, so it
         // squeezed them and the shared layout, seeing no change in its own
         // numbers, never restored them (the example browser's cards stayed
-        // ~260 px tall, B-1567). Only rows of containers are left alone:
+        // ~260 px tall). Only rows of containers are left alone:
         // columns and rows of leaves keep the native pass, which is what grows
         // flex children on resize (the calculator's history, the photo
         // gallery's tile rows, the markdown editor's body). A split pane
@@ -4541,7 +4541,7 @@ impl Win32Backend {
             }
 
             if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
-                // The 16 px stepper is a logical width (B-1630).
+                // The 16 px stepper is a logical width.
                 let stepper = logical_to_device(16, hwnd_layout_scale(buddy));
                 // SAFETY: The buddy HWND is a live control on the UI thread, managed in spin_buddies.
                 unsafe {
@@ -4558,7 +4558,8 @@ impl Win32Backend {
             }
         }
 
-        // B-1318: emit SplitPaneMoved when a SplitPane is laid out or resized (matching GTK and Cocoa parity).
+        // Emit SplitPaneMoved when a SplitPane is laid out or resized (matching GTK and Cocoa
+        // parity).
         #[cfg(feature = "widgets-containers")]
         if parent.kind == WidgetKind::SplitPane && !placements.is_empty() {
             let direction = self
@@ -4567,7 +4568,7 @@ impl Win32Backend {
                 .copied()
                 .unwrap_or(ContainerDirection::Horizontal);
             let horizontal = direction == ContainerDirection::Horizontal;
-            // B-1630: padding is logical; the placements are device pixels.
+            // Padding is logical; the placements are device pixels.
             let split_scale = hwnd_layout_scale(parent.hwnd);
             let padding = logical_to_device(
                 self.container_paddings
@@ -4596,7 +4597,7 @@ impl Win32Backend {
                     self.split_last_positions
                         .insert(parent_id, (position, extent));
                     // The event reports logical pixels like the layout
-                    // that produced it (B-1630).
+                    // that produced it.
                     self.pending_events.push_back(UiEvent::SplitPaneMoved {
                         widget_id: parent_id,
                         position: device_to_logical(position, split_scale),
@@ -4689,7 +4690,7 @@ impl Win32Backend {
         // geometry for every node, pages included. Reassert the
         // strip-relative placement after every reflow so a control that was
         // just resized keeps its pages inside the display area instead of on
-        // the headers (B-862).
+        // the headers.
         if !self.tab_pages.is_empty() {
             let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
             for tabs_id in tab_ids {
@@ -4701,31 +4702,31 @@ impl Win32Backend {
         Ok(())
     }
 
-    /// Returns true if a native drag source is registered for the widget (B-1518 verification).
+    /// Returns true if a native drag source is registered for the widget.
     #[doc(hidden)]
     pub fn has_native_drag_source(&self, widget_id: WidgetId) -> bool {
         self.native_drag_sources.contains_key(&widget_id)
     }
 
-    /// Returns the DragSourceOptions registered for the widget (B-1518 verification).
+    /// Returns the DragSourceOptions registered for the widget.
     #[doc(hidden)]
     pub fn native_drag_source_options(&self, widget_id: WidgetId) -> Option<DragSourceOptions> {
         self.native_drag_sources.get(&widget_id).cloned()
     }
 
-    /// Returns true if a native drop target is registered for the widget (B-1518 verification).
+    /// Returns true if a native drop target is registered for the widget.
     #[doc(hidden)]
     pub fn has_native_drop_target(&self, widget_id: WidgetId) -> bool {
         self.native_drop_targets.contains_key(&widget_id)
     }
 
-    /// Returns the DragTargetOptions registered for the widget (B-1518 verification).
+    /// Returns the DragTargetOptions registered for the widget.
     #[doc(hidden)]
     pub fn native_drop_target_options(&self, widget_id: WidgetId) -> Option<DragTargetOptions> {
         self.native_drop_targets.get(&widget_id).cloned()
     }
 
-    /// Programmatically triggers a Win32 native drag session on a configured source widget (B-1518 verification).
+    /// Programmatically triggers a Win32 native drag session on a configured source widget.
     pub fn win32_drag_begin(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
         let options = self
             .native_drag_sources
@@ -4745,13 +4746,13 @@ impl Win32Backend {
         Ok(session)
     }
 
-    /// Programmatically triggers a Win32 native drag session on a configured source widget (B-1518 verification).
+    /// Programmatically triggers a Win32 native drag session on a configured source widget.
     #[doc(hidden)]
     pub fn win32_start_drag_session(&mut self, widget_id: WidgetId) -> GuiResult<DragSessionId> {
         self.win32_drag_begin(widget_id)
     }
 
-    /// Programmatically simulates drag enter onto a Win32 native drop target (B-1518 verification).
+    /// Programmatically simulates drag enter onto a Win32 native drop target.
     pub fn win32_drag_enter(
         &mut self,
         session: DragSessionId,
@@ -4781,7 +4782,7 @@ impl Win32Backend {
         Ok(true)
     }
 
-    /// Programmatically simulates drag motion over a Win32 native drop target (B-1518 verification).
+    /// Programmatically simulates drag motion over a Win32 native drop target.
     pub fn win32_drag_motion(
         &mut self,
         session: DragSessionId,
@@ -4799,7 +4800,7 @@ impl Win32Backend {
         true
     }
 
-    /// Programmatically simulates drag motion over a Win32 native drop target (B-1518 verification).
+    /// Programmatically simulates drag motion over a Win32 native drop target.
     #[doc(hidden)]
     pub fn win32_drag_move(
         &mut self,
@@ -4810,7 +4811,7 @@ impl Win32Backend {
         self.win32_drag_motion(session, target, position)
     }
 
-    /// Programmatically simulates drag exit from a Win32 native drop target (B-1518 verification).
+    /// Programmatically simulates drag exit from a Win32 native drop target.
     pub fn win32_drag_exit(&mut self, session: DragSessionId, target: WidgetId) -> bool {
         if self.active_drag_session != Some(session) {
             return false;
@@ -4820,7 +4821,7 @@ impl Win32Backend {
         true
     }
 
-    /// Programmatically simulates a drop delivery onto a Win32 native drop target (B-1518 verification).
+    /// Programmatically simulates a drop delivery onto a Win32 native drop target.
     pub fn win32_drag_drop(
         &mut self,
         session: DragSessionId,
@@ -4847,7 +4848,7 @@ impl Win32Backend {
         Ok(true)
     }
 
-    /// Programmatically cancels an active Win32 drag session (B-1518 verification).
+    /// Programmatically cancels an active Win32 drag session.
     pub fn win32_cancel_drag_session(
         &mut self,
         session: DragSessionId,
@@ -5020,7 +5021,7 @@ unsafe extern "system" fn window_proc(
                 }
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
-            // UIA clients ask for the root object provider (DEFENSE-007b/B-554).
+            // UIA clients ask for the root object provider (DEFENSE-007b).
             if lparam.0 as i32 == UiaRootObjectId {
                 if let Some(provider) = get_or_create_uia_provider(hwnd) {
                     return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
@@ -5069,7 +5070,7 @@ unsafe extern "system" fn window_proc(
             ) {
                 return result;
             }
-            // WINWIDGET-012a (B-562): a columned `ListView` reports through
+            // WINWIDGET-012a: a columned `ListView` reports through
             // `WM_NOTIFY`; translate the two notifications the shared contract
             // names into the command vocabulary the pump already maps, so
             // selection and activation keep one event path across both ListView
@@ -5243,7 +5244,7 @@ unsafe extern "system" fn window_proc(
             // `WM_SIZE` is a sent message, so the pump never dequeues it; re-post
             // it as a bridged message from top-level windows so the pump can
             // reflow the auto layout and emit `UiEvent::WindowResized` for real
-            // resizes (B-354). Child resizes happen constantly during reflow and
+            // resizes. Child resizes happen constantly during reflow and
             // must not echo back into the pump. Falls through to the default
             // handling so normal window behavior is unchanged.
             let top_level = GetParent(hwnd)
@@ -5271,7 +5272,7 @@ unsafe extern "system" fn window_proc(
                 .unwrap_or(true);
             if top_level {
                 let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DPI_CHANGE, wparam, lparam);
-                // B-1630: Per-Monitor v2 windows must move to the rectangle
+                // Per-Monitor v2 windows must move to the rectangle
                 // Windows suggests (DefWindowProc does not), or the window
                 // keeps its old pixel size at the new scale.
                 let suggested = lparam.0 as *const RECT;
@@ -5391,7 +5392,7 @@ unsafe extern "system" fn window_proc(
 
         if msg == WM_KEYDOWN {
             // Raw key input is bridged for every widget the backend owns
-            // (CAP-002c generalized the Canvas-only B-058 events); the pump
+            // (CAP-002c generalized the Canvas-only events); the pump
             // resolves menu accelerators before the widget sees `KeyDown`.
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
             return LRESULT(0);
@@ -5430,8 +5431,7 @@ unsafe extern "system" fn window_proc(
             // branch above bridges; only the preedit half is bridged here, so
             // these windows report one `Char` per commit. Standard controls
             // process commits internally without that `WM_CHAR`, so their
-            // result strings are bridged by `control_subclass_proc` instead
-            // (B-228).
+            // result strings are bridged by `control_subclass_proc` instead.
             let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
             if is_preedit {
                 let bridge = match msg {
@@ -5444,7 +5444,7 @@ unsafe extern "system" fn window_proc(
         }
 
         if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
-            // Bridge native focus transitions (B-224) and fall through to the
+            // Bridge native focus transitions and fall through to the
             // default handling so the system focus state stays consistent.
             let bridge = if msg == WM_SETFOCUS {
                 WM_BRIDGED_FOCUS_IN
@@ -5454,7 +5454,7 @@ unsafe extern "system" fn window_proc(
             let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
 
             if msg == WM_KILLFOCUS {
-                // Popup focus dismissal (B-1046)
+                // Popup focus dismissal
                 let dismiss_prop = GetPropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
                 if !dismiss_prop.0.is_null() {
                     let _ = ShowWindow(hwnd, SW_HIDE);
@@ -5561,7 +5561,7 @@ unsafe extern "system" fn window_proc(
 
             if msg == WM_CTLCOLORSCROLLBAR {
                 // If a theme background/surface brush or ancestor background brush exists,
-                // return it rather than falling through to default unstyled COLOR_SCROLLBAR brush (B-1389).
+                // return it rather than falling through to default unstyled COLOR_SCROLLBAR brush.
                 let mut current = if !child.0.is_null() { child } else { hwnd };
                 while !current.0.is_null() {
                     let brush = GetPropW(current, w!("NATIVE_GUI_BG_BRUSH"));
@@ -5601,7 +5601,7 @@ unsafe extern "system" fn window_proc(
                 // "msctls_trackbar32" is 17 characters; a 16-WCHAR buffer
                 // truncated it to "msctls_trackbar" and the parent fell
                 // through to DefWindowProc's COLOR_BTNFACE brush, which is
-                // the grey band behind the channel (W13 / B-1589).
+                // the grey band behind the channel (W13).
                 let mut class_name = [0u16; 64];
                 let class_len = GetClassNameW(child, &mut class_name).max(0);
                 let class_len = (class_len as usize).min(class_name.len());
@@ -5636,7 +5636,7 @@ unsafe extern "system" fn window_proc(
                         if !ancestor_brush.0.is_null() && background_brush_is_inheritable(ancestor)
                         {
                             // Static text paints its box with the DC background
-                            // color, so match it to the borrowed brush (B-253);
+                            // color, so match it to the borrowed brush;
                             // the default white would box the glyphs and make
                             // themed labels illegible.
                             if let Some(color) =
@@ -5703,8 +5703,8 @@ unsafe extern "system" fn window_proc(
         if msg == WM_DRAWITEM {
             // Owner-drawn image statics paint here so the decoded bitmap fits
             // the control instead of being clipped at its natural size, and
-            // owner-drawn push buttons (a background color forced the style,
-            // B-360) paint their filled face here.
+            // owner-drawn push buttons (a background color forced the style) paint their filled
+            // face here.
             let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
             if item.CtlType == ODT_STATIC {
                 paint_image_asset(item.hDC, item.hwndItem, &item.rcItem);
@@ -5748,14 +5748,14 @@ unsafe extern "system" fn window_proc(
             // Canvas widgets replay their raster surface (PA-101a) and/or their
             // stored scene; both are attached as window properties by
             // `set_canvas_surface`/`set_canvas_scene`. The built-in demo cube is
-            // a property too, so a later paint cannot erase it (B-457).
+            // a property too, so a later paint cannot erase it.
             let surface_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
             let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
             let demo_prop = GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
                 paint_double_buffered(hwnd, |hdc, _rc_paint| {
                     fill_hwnd_background(hwnd, hdc);
-                    // B-1632: scenes and surfaces are in logical pixels; draw them
+                    // Scenes and surfaces are in logical pixels; draw them
                     // through a DPI world transform so vector shapes and text stay
                     // sharp and land under the (logical) pointer.
                     let scale = hwnd_layout_scale(hwnd) as f32;
@@ -5794,7 +5794,7 @@ unsafe extern "system" fn window_proc(
         if msg == WM_DESTROY {
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SAVED_FOCUS"));
             // Release the background brush attached by `set_background_color`
-            // and clear the slot so no stale handle can be read back (B-556).
+            // and clear the slot so no stale handle can be read back.
             let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
@@ -5833,7 +5833,7 @@ unsafe extern "system" fn window_proc(
             if !names_prop.0.is_null() {
                 drop(Box::from_raw(names_prop.0 as *mut Vec<u16>));
             }
-            // Release the UI Automation provider cache (DEFENSE-007b/B-554).
+            // Release the UI Automation provider cache (DEFENSE-007b).
             drop_uia_provider(hwnd);
             // Release the accessibility snapshot attached by `create_widget`.
             drop_a11y_snapshot(hwnd);
@@ -5850,8 +5850,8 @@ unsafe extern "system" fn window_proc(
 /// backend-owned window classes (`Window`, `Container`, `SplitPane`,
 /// `Canvas`, `DataGrid`) answer from their window procedures (the MSAA
 /// client object for `OBJID_CLIENT` and the native UIA root provider for
-/// `UiaRootObjectId`, DEFENSE-007/B-332), and standard controls answer from
-/// the accessibility subclass installed by `create_widget` (B-221).
+/// `UiaRootObjectId`, DEFENSE-007), and standard controls answer from
+/// the accessibility subclass installed by `create_widget`.
 #[derive(Clone)]
 struct A11ySnapshot {
     name: Option<String>,
@@ -5871,7 +5871,7 @@ struct A11ySnapshot {
 /// Widget kinds whose window class is registered by this backend, so
 /// `WM_GETOBJECT` reaches `window_proc` / `data_grid_window_proc`. Every
 /// other kind is a standard control, which receives the accessibility
-/// subclass installed by `create_widget` (B-221) instead.
+/// subclass installed by `create_widget` instead.
 fn backend_owned_window(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-canvas")]
     if kind == WidgetKind::Canvas {
@@ -5993,8 +5993,8 @@ unsafe fn update_a11y_snapshot(
 }
 
 /// Subclasses a standard control so `WM_GETOBJECT` answers from the shared
-/// CAP-001 snapshot (B-221), `WM_SETFOCUS`/`WM_KILLFOCUS` answer as bridged
-/// `FocusChanged` events (B-224), and raw keys, committed characters, and
+/// CAP-001 snapshot, `WM_SETFOCUS`/`WM_KILLFOCUS` answer as bridged
+/// `FocusChanged` events, and raw keys, committed characters, and
 /// the IME composition lifecycle answer as the CAP-002c keyboard events.
 /// The previous procedure is parked in a window property, so the subclass
 /// composes with the other standard-control subclasses (`NATIVE_GUI_ORIG_PROC` for
@@ -6232,7 +6232,7 @@ unsafe extern "system" fn control_subclass_proc(
         // The `UiaRootObjectId` form of `WM_GETOBJECT` is forwarded untouched:
         // standard controls already ship native UI Automation providers, and the
         // shared metadata they expose to MSAA stays reachable through the UIA
-        // MSAA bridge (DEFENSE-007/B-332 evaluation).
+        // MSAA bridge (DEFENSE-007 evaluation).
         if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
             let bridge = if msg == WM_SETFOCUS {
                 WM_BRIDGED_FOCUS_IN
@@ -6266,7 +6266,7 @@ unsafe extern "system" fn control_subclass_proc(
             || msg == WM_IME_COMPOSITION
             || msg == WM_IME_ENDCOMPOSITION
         {
-            // IME commit results (B-228): a standard text control processes its
+            // IME commit results: a standard text control processes its
             // composition internally, so the committed text never reaches the
             // application as `WM_CHAR` (direct typing still does, and stays on
             // that path with no second event here). Snapshot the result string
@@ -6293,7 +6293,7 @@ unsafe extern "system" fn control_subclass_proc(
             }
         }
         if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null() {
-            // Row drag arming (FS-311/B-485): remember where the press landed.
+            // Row drag arming (FS-311): remember where the press landed.
             // The drag only starts once the pointer moves past the system drag
             // threshold, so a plain click or double-click keeps its native
             // behavior (selection, `LBN_DBLCLK` -> `Activated`).
@@ -6362,7 +6362,7 @@ unsafe extern "system" fn control_subclass_proc(
                 .0
                 .is_null()
         {
-            // Native drag arming (CAP-009/B-1518): remember press position.
+            // Native drag arming (CAP-009): remember press position.
             let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
             let _ = SetPropW(
                 hwnd,
@@ -6498,7 +6498,7 @@ unsafe extern "system" fn control_subclass_proc(
         if msg == WM_PAINT {
             // `VulkanCanvas` is a standard STATIC control, so its own paint would
             // erase the built-in demo cube; when the window carries the flag,
-            // replay the cube here instead (B-457).
+            // replay the cube here instead.
             let demo_prop = GetPropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             if !demo_prop.0.is_null() {
                 let mut ps = PAINTSTRUCT::default();
@@ -6917,7 +6917,7 @@ impl NativeGuiAccessible {
         )
     }
 
-    /// Sibling navigation through window handles (B-221): `NEXT`/`PREVIOUS`
+    /// Sibling navigation through window handles: `NEXT`/`PREVIOUS`
     /// return the next visible z-order sibling and the arrow directions the
     /// nearest visible sibling with an overlapping edge in that direction.
     fn navigate_window(&self, navdir: u32) -> Option<VARIANT> {
@@ -7454,7 +7454,7 @@ thread_local! {
     static UIA_PATTERN_DELEGATION_DEPTH: Cell<u32> = const { Cell::new(0) };
 }
 
-/// UIA control type for a shared CAP-001 role (DEFENSE-007/B-332).
+/// UIA control type for a shared CAP-001 role (DEFENSE-007).
 ///
 /// Mirrors [`msaa_role`] wherever UIA has an equivalent control type: a
 /// dialog and an alert keep the window type (UIA has no dedicated control
@@ -7512,7 +7512,7 @@ fn variant_bstr(value: &str) -> VARIANT {
 }
 
 /// UI Automation root provider for the backend-owned window classes
-/// (DEFENSE-007/B-332).
+/// (DEFENSE-007).
 ///
 /// A UIA client asks a window for its element provider with `WM_GETOBJECT`
 /// carrying the `UiaRootObjectId` object id. Standard controls answer for
@@ -7864,7 +7864,7 @@ fn uia_pattern_for_action(action: AccessibleAction) -> UIA_PATTERN_ID {
 /// `Select` vocabulary, served as the Selection pattern. The remaining
 /// mappings are answered by the native providers of the standard controls
 /// whose roles declare them (Button/CheckBox/ComboBox/Slider/List/Tree),
-/// which the B-332 evaluation deliberately left in place, so no unreachable
+/// which the evaluation deliberately left in place, so no unreachable
 /// pattern stubs ship here: a query outside this set keeps resolving through
 /// the host provider exactly as before.
 const UIA_IMPLEMENTED_PATTERNS: [UIA_PATTERN_ID; 1] = [UIA_SelectionPatternId];
@@ -8037,7 +8037,7 @@ unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
         let frozen = row < state.frozen_rows;
         // Scoped: the cached-metrics borrow must not span the native
-        // geometry calls below, which can re-enter the window procedure (B-872).
+        // geometry calls below, which can re-enter the window procedure.
         let (frozen_band, row_top, row_bottom, col_total) = {
             let metrics = state.grid_metrics(dpi);
             let row_tops = &metrics.row_tops;
@@ -8098,7 +8098,7 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
         }
         let dpi = data_grid_window_dpi(hwnd);
         // Scoped: the cached-metrics borrow must not span the scroll calls
-        // below, which can re-enter the window procedure (B-872).
+        // below, which can re-enter the window procedure.
         let target = {
             let metrics = state.grid_metrics(dpi);
             if row < state.frozen_rows {
@@ -8890,7 +8890,7 @@ impl Drop for Win32Backend {
     /// shell autocomplete objects (INPUT-001b); the objects themselves
     /// release through their smart pointers when the maps drop.
     fn drop(&mut self) {
-        // B-979: tear the tray down first so the shell never keeps a ghost
+        // Tear the tray down first so the shell never keeps a ghost
         // icon and the host window dies before any later teardown touches the
         // class it was created from.
         self.shutdown_tray();
@@ -9052,7 +9052,7 @@ impl Win32Backend {
         self.timer_engine.timer_deadline(timer)
     }
 
-    /// Reports extended window capabilities on Win32 (CAP-008, B-1046).
+    /// Reports extended window capabilities on Win32 (CAP-008).
     pub fn window_capabilities(&self) -> WindowCapabilities {
         crate::window::window_capabilities()
     }
@@ -9069,7 +9069,7 @@ impl Win32Backend {
             .unwrap_or_default())
     }
 
-    /// Applies extended window options to an existing top-level native window (CAP-008, B-1046).
+    /// Applies extended window options to an existing top-level native window (CAP-008).
     pub fn set_window_options(
         &mut self,
         widget_id: WidgetId,
@@ -9154,7 +9154,7 @@ impl Win32Backend {
         Ok(())
     }
 
-    /// Dismisses a popup window without synthesizing a user-dismissal event (B-1046).
+    /// Dismisses a popup window without synthesizing a user-dismissal event.
     pub fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let native = self
             .widgets
@@ -9937,7 +9937,7 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::Window {
-                // B-1630: the 640x480 default is in logical pixels like every
+                // The 640x480 default is in logical pixels like every
                 // other size the layout hands the backend, so grow it to the
                 // monitor's scale and remember the DPI the window starts at.
                 let dpi = windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96);
@@ -9997,8 +9997,8 @@ impl Backend for Win32Backend {
             // Every widget carries the shared CAP-001 snapshot. Backend-owned
             // window classes answer `WM_GETOBJECT` from `window_proc` /
             // `data_grid_window_proc`; standard controls get a subclass that
-            // answers from the same snapshot (B-221) and bridges native focus
-            // transitions (B-224).
+            // answers from the same snapshot and bridges native focus
+            // transitions.
             write_a11y_snapshot(hwnd, a11y_snapshot_for_spec(spec));
             if !backend_owned_window(spec.kind) {
                 install_control_subclass(hwnd);
@@ -10097,7 +10097,7 @@ impl Backend for Win32Backend {
                 #[cfg(not(feature = "widgets-pickers"))]
                 let is_button = spec.kind == WidgetKind::Button;
                 if is_button {
-                    // ARTPROV-UI-005 (B-586): a declarative icon applies
+                    // ARTPROV-UI-005: a declarative icon applies
                     // after registration like the other creation-time spec
                     // fields.
                     self.set_icon(spec.id, Some(role))?;
@@ -10218,7 +10218,7 @@ impl Backend for Win32Backend {
             #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::DataList {
                 set_data_list_items(hwnd, &spec.data_list_items);
-                // B-568: remember the applied items so the next setter call
+                // Remember the applied items so the next setter call
                 // patches changed rows instead of rebuilding the box.
                 self.data_list_items
                     .insert(spec.id, spec.data_list_items.clone());
@@ -10373,7 +10373,7 @@ impl Backend for Win32Backend {
 
             #[cfg(feature = "widgets-data")]
             if spec.kind == WidgetKind::ListView && !spec.list_columns.is_empty() {
-                // WINWIDGET-012a (B-562): a declaratively columned list opens
+                // WINWIDGET-012a: a declaratively columned list opens
                 // on the report-mode control; the swap carries the creation
                 // setup (font, theme, a11y, drag) to the new control.
                 self.set_list_columns(spec.id, &spec.list_columns)?;
@@ -10970,7 +10970,7 @@ impl Backend for Win32Backend {
         } else {
             text.clone()
         };
-        // B-809: SetWindowTextW on an edit control moves the caret to 0, so
+        // SetWindowTextW on an edit control moves the caret to 0, so
         // echoing unchanged text from a TextChanged handler would reverse
         // typed input; identical text is a no-op.
         let target_cmp = if kind == WidgetKind::Label {
@@ -11252,7 +11252,7 @@ impl Backend for Win32Backend {
             // Unfocused single-line edits ignore EM_SCROLLCARET, so a path
             // field shrunk beside a toolbar would keep showing its tail (W1).
             // Brief focus after layout (not during WM_SIZE) is what actually
-            // scrolls the caret into view (B-1623).
+            // scrolls the caret into view.
             if start_units == 0 && end_units == 0 {
                 #[cfg(feature = "widgets-text")]
                 resync_unfocused_single_line_edit(widget.hwnd);
@@ -11856,7 +11856,7 @@ impl Backend for Win32Backend {
         let _ = kind;
         #[cfg(feature = "widgets-data")]
         if kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
-            // B-562: the report-mode control selects through item state.
+            // The report-mode control selects through item state.
 
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
@@ -11960,7 +11960,7 @@ impl Backend for Win32Backend {
 
         #[cfg(feature = "widgets-data")]
         if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
-            // B-562: multi-select drops `LVS_SINGLESEL` on the report view
+            // Multi-select drops `LVS_SINGLESEL` on the report view
             // (the list-box path toggles `LBS_MULTIPLESEL` instead).
 
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
@@ -12055,7 +12055,7 @@ impl Backend for Win32Backend {
         }
         // The control subclass arms the drag from raw mouse input, so the
         // flag and the in-flight press state live as window properties
-        // (FS-311/B-485).
+        // (FS-311).
         if let Some(hwnd) = self.widgets.get(&widget_id).map(|widget| widget.hwnd) {
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
@@ -12168,7 +12168,7 @@ impl Backend for Win32Backend {
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
-        // B-1630: measured in device pixels, reported in logical pixels.
+        // Measured in device pixels, reported in logical pixels.
         let scale = hwnd_layout_scale(widget.hwnd);
         #[cfg(feature = "widgets-containers")]
         if widget.kind == WidgetKind::Tabs {
@@ -12187,7 +12187,7 @@ impl Backend for Win32Backend {
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
-        // B-1630: layout sizes are logical pixels; the native window is sized
+        // Layout sizes are logical pixels; the native window is sized
         // in device pixels for the monitor it is on.
         let scale = self.widget_scale_factor(widget_id);
         let (width, height) = (
@@ -12200,8 +12200,7 @@ impl Backend for Win32Backend {
         };
         // Pages hosted by a `Tabs` control are sized by `layout_tab_pages` to
         // the control's display area; a shared-layout size would shrink them
-        // to their natural content size and let them sit on the strip
-        // (B-862).
+        // to their natural content size and let them sit on the strip.
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
@@ -12233,7 +12232,7 @@ impl Backend for Win32Backend {
                         WINDOW_EX_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_EXSTYLE) as u32);
                     let has_menu = !GetMenu(widget.hwnd).0.is_null();
                     // The frame of the monitor the window is on, not the
-                    // sign-in system DPI (B-1630).
+                    // sign-in system DPI.
                     let _ = windows::Win32::UI::HiDpi::AdjustWindowRectExForDpi(
                         &mut rect,
                         style,
@@ -12259,7 +12258,7 @@ impl Backend for Win32Backend {
             )
         };
 
-        // B-1638: a 200% window can be taller than the screen if we honour
+        // A 200% window can be taller than the screen if we honour
         // the requested logical size raw. Clamp the outer frame to the
         // monitor work area; keep a configured min size unless it also
         // overflows the work area.
@@ -12294,7 +12293,7 @@ impl Backend for Win32Backend {
             if widget.kind == WidgetKind::GroupBox {
                 // `BS_GROUPBOX` only invalidates newly exposed strips across
                 // `SetWindowPos`, leaving stale borders or unpainted interiors
-                // without a full frame invalidation (B-1709).
+                // without a full frame invalidation.
                 let _ = InvalidateRect(Some(widget.hwnd), None, true);
             }
         }
@@ -12348,7 +12347,7 @@ impl Backend for Win32Backend {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        // B-1630: logical layout size to device pixels.
+        // Logical layout size to device pixels.
         let scale = self.widget_scale_factor(widget_id);
         let (width, height) = (
             logical_to_device(width, scale),
@@ -12419,7 +12418,7 @@ impl Backend for Win32Backend {
                         WINDOW_EX_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_EXSTYLE) as u32);
                     let has_menu = !GetMenu(widget.hwnd).0.is_null();
                     // The frame of the monitor the window is on, not the
-                    // sign-in system DPI (B-1630).
+                    // sign-in system DPI.
                     let _ = windows::Win32::UI::HiDpi::AdjustWindowRectExForDpi(
                         &mut rect,
                         style,
@@ -12513,13 +12512,13 @@ impl Backend for Win32Backend {
             if widget.kind == WidgetKind::GroupBox {
                 // `BS_GROUPBOX` only invalidates newly exposed strips across
                 // `SetWindowPos`, leaving stale borders or unpainted interiors
-                // without a full frame invalidation (B-1709).
+                // without a full frame invalidation.
                 let _ = InvalidateRect(Some(widget.hwnd), None, true);
             }
         }
         // After this widget's final size, queue a start-of-text resync.
-        // It runs when poll_event resumes, after the whole layout returns
-        // (B-1623). Do not rewrite the text here: mid-layout SetWindowTextW
+        // It runs when poll_event resumes, after the whole layout returns.
+        // Do not rewrite the text here: mid-layout SetWindowTextW
         // blanked sibling chrome.
         if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
             state.width = applied_width;
@@ -12546,7 +12545,7 @@ impl Backend for Win32Backend {
         // updates. Other containers re-plan their children too when the core
         // gives them a new size: a child whose own size did not change is not
         // resent, so it kept the clamp from the container's earlier, smaller
-        // box (the example browser's status label at 7 px, B-1567).
+        // box (the example browser's status label at 7 px).
         if self.container_scrolls.contains_key(&widget_id)
             || self.is_split_pane(widget_id)
             || resized_container
@@ -12561,12 +12560,12 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    /// Records a layout size floor for a widget (B-883).
+    /// Records a layout size floor for a widget.
     ///
     /// The automatic `Self::layout_plan` honours an explicit `set_size` box
     /// and a non-zero `set_position` anchor, but a widget sized *only* with a
     /// minimum used to fall back to its natural size - on a window that is
-    /// not a layout root (so the layout pass never runs, B-877) that let a
+    /// not a layout root (so the layout pass never runs) that let a
     /// min-sized list cover its neighbours. The floor stored here is applied
     /// as `max(natural, minimum)` per axis, including through the cross-axis
     /// cap, the main-axis fit shrink, and the split-ratio clamp, so a
@@ -12575,14 +12574,14 @@ impl Backend for Win32Backend {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        // B-1630: the floor is logical; the native plan works in device pixels.
+        // The floor is logical; the native plan works in device pixels.
         let scale = self.widget_scale_factor(widget_id);
         let (width, height) = (
             logical_to_device(width, scale),
             logical_to_device(height, scale),
         );
         // Pages hosted by a `Tabs` control are placed by `layout_tab_pages`;
-        // a plan floor would be overwritten by that pass (B-862), so ignore
+        // a plan floor would be overwritten by that pass, so ignore
         // it here exactly like `set_size`.
         if self.is_tab_page(widget_id) {
             return Ok(());
@@ -12646,7 +12645,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::DataListItems)?;
         let hwnd = widget.hwnd;
 
-        // B-568 (DX-009): patch against the applied list so a keyed apply that
+        // Patch against the applied list so a keyed apply that
         // only rewrites row cells never empties and refills the box (which
         // would drop its selection and scroll anchor); a length change is the
         // design's rebuild case.
@@ -12669,7 +12668,7 @@ impl Backend for Win32Backend {
         self.list_view_columns.insert(widget_id, columns.to_vec());
         if columns.is_empty() {
             // An empty column list returns the widget to the shipped
-            // single-column `LISTBOX` contract (B-528).
+            // single-column `LISTBOX` contract.
             if self.columned_list_views.contains(&widget_id) {
                 return self.recreate_list_view_control(widget_id, false);
             }
@@ -12776,7 +12775,7 @@ impl Backend for Win32Backend {
             match widget.kind {
                 #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                    // B-562: the report view clears item state for every item.
+                    // The report view clears item state for every item.
                     let hwnd = widget.hwnd;
 
                     // SAFETY: The clear_selection helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
@@ -12809,7 +12808,7 @@ impl Backend for Win32Backend {
 
                     // SAFETY: The target HWND is live on the UI thread; synchronous LB_SETCURSEL parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe {
-                        // B-568: `-1` drops a single-selection box's current row;
+                        // `-1` drops a single-selection box's current row;
                         // `LB_SETSEL` clears the multi-select bits when the box
                         // carries `LBS_MULTIPLESEL` (a no-op otherwise).
                         SendMessageW(
@@ -12873,7 +12872,7 @@ impl Backend for Win32Backend {
             match widget.kind {
                 #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                    // B-562: the report view's topmost visible item.
+                    // The report view's topmost visible item.
                     let hwnd = widget.hwnd;
                     let count =
                 // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
@@ -12901,7 +12900,7 @@ impl Backend for Win32Backend {
                     const LB_GETCOUNT: u32 = 0x018B;
                     const LB_GETTOPINDEX: u32 = 0x018E;
                     let hwnd = widget.hwnd;
-                    // B-568: the topmost visible row of a list box.
+                    // The topmost visible row of a list box.
                     let count =
                     // SAFETY: The target HWND is live on the UI thread; synchronous LB_GETCOUNT parameters obey that control message's ABI and pointed-to inputs remain live through the call.
                     unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
@@ -12936,7 +12935,7 @@ impl Backend for Win32Backend {
                         if row_count == 0 {
                             return Ok(None);
                         }
-                        // B-568: the row whose band contains the grid's vertical
+                        // The row whose band contains the grid's vertical
                         // scroll offset (device pixels).
                         let offset = grid_scroll_offset(hwnd);
                         if offset <= 0 {
@@ -12968,7 +12967,7 @@ impl Backend for Win32Backend {
             match widget.kind {
                 #[cfg(feature = "widgets-data")]
                 WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
-                    // B-562: the report view scrolls through `LVM_SCROLL`.
+                    // The report view scrolls through `LVM_SCROLL`.
                     let hwnd = widget.hwnd;
 
                     // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
@@ -13005,7 +13004,7 @@ impl Backend for Win32Backend {
                         let state = grid_state_or_create(hwnd)?;
                         // Scoped: the cached-metrics borrow must not span the
                         // scroll calls below, which can re-enter the window
-                        // procedure (B-872).
+                        // procedure.
                         let target = {
                             let metrics = (*state).grid_metrics(data_grid_window_dpi(hwnd));
                             let tops = &metrics.row_tops;
@@ -13255,7 +13254,7 @@ impl Backend for Win32Backend {
             widget.ensure_property(WidgetProperty::DataGridRows)?;
             let hwnd = widget.hwnd;
 
-            // B-568 (DX-009): an unchanged apply is free; a changed one swaps the
+            // An unchanged apply is free; a changed one swaps the
             // owner-drawn grid's rows in the shared model - a pointer-level swap
             // with no native item list - and `set_data_grid_model` preserves the
             // selection, metric overrides and scroll position, so keyed applies
@@ -13283,7 +13282,7 @@ impl Backend for Win32Backend {
                 }),
             )?;
             // Retain the manager's Arc as the last-applied matrix (one shared
-            // allocation, B-870); the fast path above still compares contents.
+            // allocation); the fast path above still compares contents.
             self.data_grid_rows.insert(widget_id, rows);
             Ok(())
         }
@@ -13306,7 +13305,7 @@ impl Backend for Win32Backend {
                 .ok_or(GuiError::WidgetNotFound(widget_id.0))?
                 .ensure_property(WidgetProperty::DataGridModel)?;
 
-            // B-568: a model installed through the virtual path resets the rows
+            // A model installed through the virtual path resets the rows
             // baseline, so the next `set_data_grid_rows` re-applies in full.
             self.data_grid_rows.remove(&widget_id);
 
@@ -13342,7 +13341,7 @@ impl Backend for Win32Backend {
                     row_heights,
                     col_widths,
                     // A model swap invalidates the metrics, so start with an empty
-                    // cache (B-872).
+                    // cache.
                     metrics: RefCell::new(None),
                     metrics_generation: Cell::new(0),
                 });
@@ -13385,7 +13384,7 @@ impl Backend for Win32Backend {
                 } else {
                     (*state).row_heights.remove(&row);
                 }
-                // B-872: the effective metrics changed, so drop the cached copy
+                // The effective metrics changed, so drop the cached copy
                 // before the scroll ranges and paint read it back.
                 (*state).invalidate_grid_metrics();
                 refresh_data_grid_scrollbars(hwnd, &*state);
@@ -13422,7 +13421,7 @@ impl Backend for Win32Backend {
                 } else {
                     (*state).col_widths.remove(&col);
                 }
-                // B-872: the effective metrics changed, so drop the cached copy
+                // The effective metrics changed, so drop the cached copy
                 // before the scroll ranges and paint read it back.
                 (*state).invalidate_grid_metrics();
                 refresh_data_grid_scrollbars(hwnd, &*state);
@@ -13545,7 +13544,7 @@ impl Backend for Win32Backend {
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        // B-1630: logical offsets to device pixels.
+        // Logical offsets to device pixels.
         let scale = self.widget_scale_factor(widget_id);
         let (x, y) = (
             logical_to_device_coord(x, scale),
@@ -13557,7 +13556,7 @@ impl Backend for Win32Backend {
         // Pages hosted by a `Tabs` control are placed by `layout_tab_pages`
         // inside the control's display area, not by the shared layout; a
         // computed position would drag the page over the tab strip and
-        // hide the headers (B-862).
+        // hide the headers.
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
@@ -13591,7 +13590,7 @@ impl Backend for Win32Backend {
     }
 
     fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        // B-1630: logical offsets to device pixels.
+        // Logical offsets to device pixels.
         let scale = self.widget_scale_factor(widget_id);
         let (x, y) = (
             logical_to_device_coord(x, scale),
@@ -13606,7 +13605,7 @@ impl Backend for Win32Backend {
         // Children of a scrolling container or SplitPane are placed by the
         // native flow (at the current scroll offset or split ratio plus 8 px
         // sash gap); the shared layout has no scroll offset or native sash and
-        // would overwrite them (B-1710).
+        // would overwrite them.
         if self
             .widget_parents
             .get(&widget_id)
@@ -13677,7 +13676,7 @@ impl Backend for Win32Backend {
             }
             if kind == WidgetKind::Button {
                 // Themed push buttons ignore `WM_CTLCOLORBTN`; flip them to
-                // owner-draw so the face paints the attached brush (B-360).
+                // owner-draw so the face paints the attached brush.
                 enable_owner_draw_button(hwnd, kind);
                 let _ = InvalidateRect(Some(hwnd), None, true);
             }
@@ -13747,7 +13746,7 @@ impl Backend for Win32Backend {
             }
             ThemeOverride::FontSize(size) => {
                 // The custom-painted grid follows theme typography too, so
-                // its explicit size override is supported (B-500); every
+                // its explicit size override is supported; every
                 // other non-text kind keeps the typed refusal.
                 #[cfg(feature = "widgets-data")]
                 let is_data_grid = kind == WidgetKind::DataGrid;
@@ -13912,11 +13911,11 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
 
         // Resolve the raster before touching any handle so a failed build
-        // leaves the previous icon attached and owned (B-539's creation-
+        // leaves the previous icon attached and owned (the creation-
         // failure mapping covers the constructor paths).
         let prepared = icon
             .map(|role| {
-                // B-1633: the display's real scale, so 150 % gets 24 px art.
+                // The display's real scale, so 150 % gets 24 px art.
                 let scale = f64::from(data_grid_window_dpi(hwnd)) / 96.0;
                 let mode = self
                     .theme
@@ -13933,7 +13932,7 @@ impl Backend for Win32Backend {
             })
             .transpose()?;
 
-        // B-1576 follow-up (W10): `Button_SetImageList` draws the raster
+        // `Button_SetImageList` draws the raster
         // beside the caption. When the caption is only a typographic
         // stand-in for the same directional icon, hide the glyph so the
         // art is not doubled. Keep the stand-in as the tooltip and
@@ -14309,9 +14308,9 @@ impl Backend for Win32Backend {
             unsafe {
                 // Remember the cube as a window property so `WM_PAINT` replays
                 // it; the immediate draw below is wiped by the next paint of the
-                // canvas class background (B-457). The value is a presence marker
+                // canvas class background. The value is a presence marker
                 // only (both checks test `GetPropW(..).0.is_null()`), so store the
-                // real handle instead of a fabricated pointer (B-347 pattern).
+                // real handle instead of a fabricated pointer.
                 let _ = SetPropW(
                     widget.hwnd,
                     w!("NATIVE_GUI_DEMO_CUBE"),
@@ -14503,7 +14502,7 @@ impl Backend for Win32Backend {
             {
                 // GDI cannot decode image files; report the gap instead of
                 // silently skipping the primitive (typed canvas images are owned
-                // by the drawing epic, B-125).
+                // by the drawing epic).
                 return Err(GuiError::UnsupportedWidget("canvas_image"));
             }
             let hwnd = widget.hwnd;
@@ -14662,7 +14661,7 @@ impl Backend for Win32Backend {
                     // SAFETY: `hwnd` and `parent` are live HWNDs on the UI thread.
                     unsafe { child_overlaps_visible_parent(hwnd, parent).is_some() }
                 });
-            // SAFETY: `hwnd` is live on the UI thread; `SetWindowPos(SWP_SHOWWINDOW | SWP_NOREDRAW)` avoids synchronous per-row DWM/redraw churn when toggling bulk child rows (B-1786).
+            // SAFETY: `hwnd` is live on the UI thread; `SetWindowPos(SWP_SHOWWINDOW | SWP_NOREDRAW)` avoids synchronous per-row DWM/redraw churn when toggling bulk child rows.
             unsafe {
                 let _ = SetWindowPos(
                     hwnd,
@@ -14783,7 +14782,7 @@ impl Backend for Win32Backend {
         // now that `ShowWindow`, reflow, and initial control state updates are
         // complete. With `WS_CLIPCHILDREN`, parent containers do not erase
         // over their children during this pass. Child shows queue normal
-        // asynchronous painting so bulk row toggles stay responsive (B-1742).
+        // asynchronous painting so bulk row toggles stay responsive.
         if kind == WidgetKind::Window {
             // SAFETY: `hwnd` is a live HWND owned by this backend on the UI thread.
             unsafe {
@@ -14823,7 +14822,7 @@ impl Backend for Win32Backend {
                 .get(&widget_id)
                 .and_then(|pid| self.widgets.get(pid))
                 .map(|w| w.hwnd);
-            // SAFETY: `hwnd` and `parent_hwnd` are live HWNDs on the UI thread; hiding via `SetWindowPos` avoids synchronous per-row DWM/redraw churn and only invalidates visible parent overlaps (B-1742).
+            // SAFETY: `hwnd` and `parent_hwnd` are live HWNDs on the UI thread; hiding via `SetWindowPos` avoids synchronous per-row DWM/redraw churn and only invalidates visible parent overlaps.
             unsafe {
                 let invalidate_rect = parent_hwnd.and_then(|parent| {
                     child_overlaps_visible_parent(hwnd, parent).map(|local| (parent, local))
@@ -14849,11 +14848,11 @@ impl Backend for Win32Backend {
             }
         }
         self.hidden_widgets.insert(widget_id);
-        // Reflow so the freed slot is reclaimed (GALLERY-014, B-364).
+        // Reflow so the freed slot is reclaimed (GALLERY-014).
         // If the widget has a parent with fixed explicit size and there are no
         // visible siblings after it in the parent's flow, no sibling layout
         // geometry changes, so we can skip the O(N) reflow pass (amortized O(1)
-        // via `last_visible_child_pos` + `scrolling_flow_states`, B-1786).
+        // via `last_visible_child_pos` + `scrolling_flow_states`).
         let can_skip_reflow = if let Some(&parent_id) = self.widget_parents.get(&widget_id) {
             let tail_after_hide = if let Some(&(w, h)) = self.explicit_sizes.get(&parent_id) {
                 if w > 0 && h > 0 && !self.flex_sizes.contains_key(&parent_id) {
@@ -15083,7 +15082,7 @@ impl Backend for Win32Backend {
         if let Some(state) = self.toolbars.remove(&widget_id) {
             destroy_image_list(state.image_list);
         }
-        // ARTPROV-UI-005 (B-586): a button's attached icon image list is
+        // ARTPROV-UI-005: a button's attached icon image list is
         // owned by the backend.
         self.button_icon_roles.remove(&widget_id);
         if let Some(list) = self.button_icons.remove(&widget_id) {
@@ -15102,8 +15101,8 @@ impl Backend for Win32Backend {
         // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
         unsafe {
             clear_list_row_icons_prop(hwnd);
-            // The grid paint reads its UI font back through this prop
-            // (B-500); drop it with the window so a stale handle can never
+            // The grid paint reads its UI font back through this prop;
+            // drop it with the window so a stale handle can never
             // be selected.
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
             let date_fmt = GetPropW(hwnd, w!("NATIVE_GUI_DATE_FORMAT"));
@@ -15113,7 +15112,7 @@ impl Backend for Win32Backend {
             }
             // Child controls do not run `window_proc`, so release their
             // background brush and clear the slot here before the window
-            // dies (B-556, matching `detach_background_brush`).
+            // dies (matching `detach_background_brush`).
             let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
@@ -15174,7 +15173,7 @@ impl Backend for Win32Backend {
             }
             if let Some((tabs_id, position)) = removed_page {
                 // Keep the page-label list index-aligned with the strip: item
-                // texts shift down when `TCM_DELETEITEM` removes an item (B-349).
+                // texts shift down when `TCM_DELETEITEM` removes an item.
                 if let Some(labels) = self.tab_items.get_mut(&tabs_id) {
                     if position < labels.len() {
                         labels.remove(position);
@@ -15250,7 +15249,7 @@ impl Backend for Win32Backend {
         self.transient_parents.remove(&widget_id);
         self.active_popups.remove(&widget_id);
 
-        // Transient ownership cascade (B-1046): closing an owner window dismisses its transient popups
+        // Transient ownership cascade: closing an owner window dismisses its transient popups
         let owned_popups: Vec<WidgetId> = self
             .transient_parents
             .iter()
@@ -15510,7 +15509,7 @@ impl Backend for Win32Backend {
         Ok(displays)
     }
 
-    /// EVENT-009 (B-526): the display scale of the monitor hosting the
+    /// EVENT-009: the display scale of the monitor hosting the
     /// widget's window, as an effective-DPI-over-96 factor. Win32 pointer
     /// events carry physical pixels under Per-Monitor v2; `Ui` automatically
     /// divides by this scale factor during pointer event dispatch so handlers
@@ -15783,7 +15782,7 @@ impl Backend for Win32Backend {
         // SAFETY: `hwnd` and `control` are live UI-thread HWNDs; `TTTOOLINFOW` and `wide` stay alive through the synchronous SendMessageW call.
         unsafe {
             // Share one backend-owned TOOLTIPS_CLASSW window across tools so
-            // rows with tooltips do not multiply WS_POPUP HWNDs in win32k (B-1786).
+            // rows with tooltips do not multiply WS_POPUP HWNDs in win32k.
             let control = match self.shared_tooltip {
                 Some(control) => control,
                 None => {
@@ -15927,7 +15926,7 @@ impl Backend for Win32Backend {
         }
     }
 
-    /// Creates a native notification-area icon (CAP-006, B-979).
+    /// Creates a native notification-area icon (CAP-006).
     ///
     /// Refusals are typed: a host without a notification area (or with
     /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` set) returns
@@ -16375,7 +16374,7 @@ fn apply_calendar_first_day_of_week(
     Ok(())
 }
 
-/// Win32 system art for one role (CAP-004d / B-581).
+/// Win32 system art for one role (CAP-004d).
 enum Win32StockIcon {
     /// Modern shell stock icon resolved through `SHGetStockIconInfo`
     /// (Vista+): the shell owns folders, files, the trash, find, help, and
@@ -16386,7 +16385,7 @@ enum Win32StockIcon {
     Resource(u16),
 }
 
-/// System art for the roles Win32 genuinely ships an icon for (B-581).
+/// System art for the roles Win32 genuinely ships an icon for.
 ///
 /// The shell stock-icon table covers the modern severities plus the object and
 /// action roles the shell owns (folder, file, delete, find, help, settings);
@@ -16454,7 +16453,7 @@ unsafe fn load_native_stock_icon(
 }
 
 /// Loads a shell stock icon at the requested DPI variant and converts it into
-/// the shared RGBA raster (B-581).
+/// the shared RGBA raster.
 ///
 /// `SHGSI_ICON` hands the caller an `HICON` it owns, so the handle is
 /// destroyed after the pixels are copied out; the small/large shell metrics
@@ -16524,7 +16523,7 @@ unsafe fn load_shell_stock_icon(
         if from_file.is_none() && stock_id == SIID_SETTINGS {
             // Windows 11 no longer ships the SIID_SETTINGS artwork
             // (imageres.dll,-121 extracts nothing and the image-list copy is a
-            // black square, B-1568); shell32.dll keeps a gear at -16826.
+            // black square); shell32.dll keeps a gear at -16826.
             let extent = size.pixels();
             let mut gear = HICON::default();
             let extracted = lazy_dll::SHDefExtractIconW(
@@ -17670,7 +17669,7 @@ unsafe fn remeasure_list_horizontal_extent(hwnd: HWND) {
     }
 }
 
-/// B-568 (DX-009): applies a new item list with the smallest native work.
+/// Applies a new item list with the smallest native work.
 ///
 /// A row whose text is unchanged is left alone; a changed row is rewritten in
 /// place (`LB_DELETESTRING` + `LB_INSERTSTRING` at the same index) so the
@@ -17693,7 +17692,7 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
         };
         // The box repositions itself around the current selection when its items
         // churn, so the top visible row is saved and restored: a text-only patch
-        // must not move the user's place (B-568).
+        // must not move the user's place.
         let anchor = SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))).0;
         let mut patched = false;
         for (index, (old, new)) in previous.iter().zip(items).enumerate() {
@@ -17735,7 +17734,7 @@ unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: 
     }
 }
 
-/// Vertical scroll offset of an owner-drawn grid in device pixels (B-568).
+/// Vertical scroll offset of an owner-drawn grid in device pixels.
 #[cfg(feature = "widgets-data")]
 unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
     // SAFETY: The HWND identifies the live owner-drawn grid whose GWLP_USERDATA owns DataGridState; indexes are checked against model bounds before row/column access.
@@ -17783,7 +17782,7 @@ unsafe fn paint_colored_cube(hdc: HDC, width: i32, height: i32) {
         let width = width.max(1) as f64;
         let height = height.max(1) as f64;
 
-        // Shared far-to-near painter (B-1622): larger z is farther, so the
+        // Shared far-to-near painter: larger z is farther, so the
         // top face stays in front of the floor. Keep this path on
         // `native_gui_core::project_demo_cube` so Win32, GTK, and Web match.
         for face in native_gui_core::project_demo_cube(width, height) {
@@ -17952,7 +17951,7 @@ fn read_apps_use_light_theme() -> Option<ThemeMode> {
 /// Attaches `color` as the fill brush plus its packed value for `hwnd`, so
 /// `window_proc` can answer `WM_ERASEBKGND`/`WM_CTLCOLOR*` without backend
 /// state (CAP-004b). The replacement is created and stored before the
-/// previous handle is released (create-then-swap, B-556): a failed
+/// previous handle is released (create-then-swap): a failed
 /// `CreateSolidBrush` leaves the window on its previous, still-live brush,
 /// and a failed store releases the replacement - no path can park a freed
 /// handle in the property.
@@ -18031,7 +18030,7 @@ unsafe fn detach_background_brush(hwnd: HWND) {
 }
 
 /// Switches a plain push button to `BS_OWNERDRAW` when a background brush is
-/// attached (B-360): themed push buttons ignore `WM_CTLCOLORBTN`, so the
+/// attached: themed push buttons ignore `WM_CTLCOLORBTN`, so the
 /// button face is painted by [`paint_background_button`] instead. No-op for
 /// other kinds and for checkbox/radio/groupbox button types, which keep
 /// their own painting paths.
@@ -18095,7 +18094,7 @@ unsafe fn ancestor_background_brush(child: HWND) -> Option<HBRUSH> {
     }
 }
 
-/// Paints an owner-drawn push button (B-360): fills the face with the
+/// Paints an owner-drawn push button: fills the face with the
 /// attached background brush, draws a modern 4 px rounded edge, and centers
 /// the window text cleanly without trailing NUL padding.
 unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
@@ -18241,8 +18240,8 @@ fn is_push_button_theme_kind(kind: WidgetKind) -> bool {
 /// Widget kinds that receive the system message font at creation: the
 /// themed-text set plus the list-bearing standard controls, which are plain
 /// `LISTBOX`/`COMBOBOX` children and otherwise keep the classic bitmap stock
-/// font (B-496), plus the custom-painted `DataGrid`, whose `WM_PAINT` selects
-/// the stored font into its DC (B-500). The `Canvas` window paints no text.
+/// font, plus the custom-painted `DataGrid`, whose `WM_PAINT` selects
+/// the stored font into its DC. The `Canvas` window paints no text.
 /// Toolbars also take the message font so their labels match neighbouring
 /// push buttons (file manager tabs/breadcrumbs vs the nav toolbar, W1).
 fn default_font_kind(kind: WidgetKind) -> bool {
@@ -18252,7 +18251,7 @@ fn default_font_kind(kind: WidgetKind) -> bool {
     // MultiSelect and the Tabs strip are plain common controls too; without
     // `WM_SETFONT` they drew in the bold bitmap System font, so lists and
     // tabs disagreed with every other control's text size.
-    // B-1634: the SpinBox edit too. The bitmap System font does not scale
+    // The SpinBox edit too. The bitmap System font does not scale
     // with the display, so at 150 % its digits were about two thirds the
     // size of every other control's text.
     #[cfg(feature = "widgets-range")]
@@ -18288,7 +18287,7 @@ fn default_font_kind(kind: WidgetKind) -> bool {
 unsafe fn widget_dpi(hwnd: HWND) -> f32 {
     // SAFETY: The HWND is live and GetDpiForWindow consumes only its scalar handle.
     unsafe {
-        // B-1631: the window's own DPI. `GetDeviceCaps(LOGPIXELSY)` reports
+        // The window's own DPI. `GetDeviceCaps(LOGPIXELSY)` reports
         // the system DPI fixed at sign-in, so after a scale change without
         // signing out (or on a second monitor with another scale) fonts were
         // built for the wrong DPI while the layout used the real one.
@@ -18311,7 +18310,7 @@ unsafe fn widget_dpi(hwnd: HWND) -> f32 {
     }
 }
 
-/// B-559 (WINDPI-001): best-effort Per-Monitor v2 declaration for processes
+/// Best-effort Per-Monitor v2 declaration for processes
 /// without a DPI-aware application manifest (test binaries, downstream apps
 /// that link the library). Must be called before any window is created; the
 /// call fails with `ERROR_ACCESS_DENIED` when the awareness is already set
@@ -18339,7 +18338,7 @@ fn hwnd_layout_scale(hwnd: HWND) -> f64 {
     }
 }
 
-/// B-1630: a layout length or offset in logical (96-DPI) pixels converted to
+/// A layout length or offset in logical (96-DPI) pixels converted to
 /// device pixels. Zero and negative values are the layout's "no preference"
 /// sentinels and pass through unchanged.
 fn logical_to_device(value: i32, scale: f64) -> i32 {
@@ -18359,7 +18358,7 @@ fn logical_to_device_coord(value: i32, scale: f64) -> i32 {
     }
 }
 
-/// B-1630: a measured device-pixel length reported back to the shared layout
+/// A measured device-pixel length reported back to the shared layout
 /// in logical pixels. Rounds up, so text measured at the device scale never
 /// gets a box that is a fraction of a pixel too small once it is scaled back.
 fn device_to_logical_ceil(value: i32, scale: f64) -> i32 {
@@ -18383,7 +18382,7 @@ fn device_to_logical(value: i32, scale: f64) -> i32 {
 /// `SPI_GETNONCLIENTMETRICS`; Segoe UI 9pt on current Windows). Controls
 /// created outside a dialog template do not inherit it automatically - they
 /// fall back to the classic bitmap stock font unless `WM_SETFONT` is sent,
-/// which is what makes unthemed examples look pre-XP (B-496). A rejected
+/// which is what makes unthemed examples look pre-XP. A rejected
 /// query falls back to the stock GUI font copy.
 unsafe fn message_logfont() -> LOGFONTW {
     // SAFETY: The system LOGFONTW output is initialized local storage filled by the synchronous system-parameter query.
@@ -18422,7 +18421,7 @@ unsafe fn message_logfont() -> LOGFONTW {
 ///
 /// `SystemParametersInfoForDpi` (Windows 10 1607+) returns the shell metrics
 /// already scaled for the requested DPI, so the height is never scaled twice.
-/// B-559: since the process is Per-Monitor v2, the classic
+/// Since the process is Per-Monitor v2, the classic
 /// `SPI_GETNONCLIENTMETRICS` query itself returns DPI-scaled metrics, and the
 /// previous unconditional `dpi / 96` multiply then inflated every font on a
 /// scaled display; the manual scale now only runs on systems without the
@@ -18453,7 +18452,7 @@ unsafe fn scaled_message_logfont(hwnd: HWND) -> LOGFONTW {
     }
 }
 
-/// Creates the system message font at `hwnd`'s DPI (B-496), reporting handle
+/// Creates the system message font at `hwnd`'s DPI, reporting handle
 /// exhaustion as a typed error instead of a bare null handle (PERF-005a).
 unsafe fn make_default_ui_font(hwnd: HWND) -> GuiResult<HFONT> {
     // SAFETY: The HWND is live; the returned HFONT is a new owned GDI handle for the caller to attach or delete.
@@ -18540,7 +18539,7 @@ unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> GuiResult<HFONT> {
     }
 }
 
-/// Creates a monospace font (Consolas) for `hwnd`'s DPI (B-1054).
+/// Creates a monospace font (Consolas) for `hwnd`'s DPI.
 unsafe fn make_monospace_font(hwnd: HWND) -> GuiResult<HFONT> {
     // SAFETY: The HWND is live and the local LOGFONTW/face-name buffers remain allocated through CreateFontIndirectW; the resulting HFONT is returned as owned.
     unsafe {
@@ -18571,7 +18570,7 @@ unsafe fn make_monospace_font(hwnd: HWND) -> GuiResult<HFONT> {
     }
 }
 
-/// B-500: the logfont for a `DataGrid` cell's attribute-driven font. It
+/// The logfont for a `DataGrid` cell's attribute-driven font. It
 /// derives from the font already selected into the grid DC (theme typography
 /// or the system message font), so the family always matches the control
 /// text instead of the old null-face `CreateFontW`, and `font_size` (points)
@@ -18643,7 +18642,7 @@ unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
 }
 
 /// Whether a themed option control must drop visual styles so the theme
-/// text color is honored (B-1529). Visual-styled `BUTTON` checkboxes, radio
+/// text color is honored. Visual-styled `BUTTON` checkboxes, radio
 /// buttons and group boxes ignore the DC text color set in
 /// `WM_CTLCOLORSTATIC`; that only matters when the theme text is not the
 /// system's default dark text, i.e. in dark mode.
@@ -18681,7 +18680,7 @@ unsafe fn disable_control_visual_styles(hwnd: HWND) {
 
 /// Applies dark or light Explorer visual styles to common controls (SysListView32, TreeView, etc.)
 /// via dynamically loaded `uxtheme.dll` `SetWindowTheme` to ensure scrollbars and control surfaces
-/// render in dark mode without bright white trough artifacts (GALLERY-074 / B-1389).
+/// render in dark mode without bright white trough artifacts (GALLERY-074).
 unsafe fn apply_control_window_theme(hwnd: HWND, dark: bool) {
     // SAFETY: The HWND is a live window control; SetWindowTheme is dynamically loaded from uxtheme.dll and its wide string pointers are null-terminated literals or null.
     unsafe {
@@ -18737,7 +18736,7 @@ impl CanvasSurfaceProp {
 }
 
 #[cfg(feature = "widgets-canvas")]
-/// B-1632: scales GDI drawing on a canvas DC from logical to device pixels
+/// Scales GDI drawing on a canvas DC from logical to device pixels
 /// for as long as the guard lives, then restores the identity transform and
 /// the DC's previous graphics mode.
 struct CanvasDpiTransform {
@@ -18960,7 +18959,7 @@ impl Win32Backend {
     /// Applies the active theme's defaults to one widget: window/input
     /// surfaces, foreground text color, typography, and the immersive title
     /// bar for windows (CAP-004b). Text-bearing controls are first switched
-    /// WINWIDGET-012a (B-562): rebuilds a `ListView`'s native control for the
+    /// WINWIDGET-012a: rebuilds a `ListView`'s native control for the
     /// mode its columns need. The shipped single-column contract is a
     /// `LISTBOX` and the columned contract is a report-mode `SysListView32`,
     /// so a mode change is a control swap: geometry (already device pixels),
@@ -19227,7 +19226,7 @@ impl Win32Backend {
     }
 
     /// to the system message font, so an unthemed run also looks native
-    /// instead of falling back to the classic bitmap stock font (B-496).
+    /// instead of falling back to the classic bitmap stock font.
     fn apply_widget_theme(
         &mut self,
         widget_id: WidgetId,
@@ -19290,14 +19289,14 @@ impl Win32Backend {
                 }
                 #[cfg(feature = "widgets-containers")]
                 WidgetKind::SplitPane => {
-                    // Respect explicit background color overrides if already set (B-1286).
+                    // Respect explicit background color overrides if already set.
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.background)?;
                     }
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 WidgetKind::Container => {
-                    // Respect explicit background color overrides if already set (B-1286).
+                    // Respect explicit background color overrides if already set.
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.background)?;
                     }
@@ -19431,7 +19430,7 @@ impl Win32Backend {
                             apply_control_window_theme(header, is_dark);
                             // Report-mode lists (the example browser) kept a
                             // light header in dark mode; paint it like the
-                            // multi-select header (B-1567).
+                            // multi-select header.
                             dark::apply_list_header(
                                 hwnd,
                                 header,
@@ -19530,7 +19529,7 @@ impl Win32Backend {
                         // drawn with the uxtheme text color and ignore the
                         // `SetTextColor` answer to `WM_CTLCOLORSTATIC`, so on a
                         // dark theme the label painted black on the dark
-                        // surface (Figure 12.1, B-1529). Opt these controls out
+                        // surface (Figure 12.1). Opt these controls out
                         // of visual styles so the themed text color applies.
                         disable_control_visual_styles(hwnd);
                         let _ = InvalidateRect(Some(hwnd), None, true);
@@ -19546,7 +19545,7 @@ impl Win32Backend {
             // (they used to keep the 9 pt message font while labels grew).
             // The custom-painted grid cannot take the font through
             // `WM_SETFONT`, but it follows theme typography through the
-            // stored-font prop its paint selects into the DC (B-500).
+            // stored-font prop its paint selects into the DC.
             self.apply_widget_font(widget_id, hwnd, theme.typography.body_size)?;
         }
 
@@ -19570,8 +19569,7 @@ impl Win32Backend {
                             );
                         }
                         // A themed override on a push button needs the same
-                        // owner-draw flip `set_background_color` performs
-                        // (B-360).
+                        // owner-draw flip `set_background_color` performs.
                         enable_owner_draw_button(hwnd, kind);
                         let _ = InvalidateRect(Some(hwnd), None, true);
                     },
@@ -19709,13 +19707,13 @@ impl Win32Backend {
             apply_control_font(hwnd, font);
             // Custom-painted windows (DataGrid) read the font back through
             // this prop because `WM_SETFONT` has no default handling for
-            // them (B-500).
+            // them.
             let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
 
-    /// B-1630: a top-level window moved to a monitor with another DPI (or the
+    /// A top-level window moved to a monitor with another DPI (or the
     /// display scale changed). Geometry the backend keeps in device pixels is
     /// rescaled, every font in the window is rebuilt for the new DPI, and the
     /// window's controls are laid out again. The window itself has already
@@ -19776,7 +19774,7 @@ impl Win32Backend {
                 }
             }
         }
-        // Icons are rasters built for one scale; rebuild them (B-1633).
+        // Icons are rasters built for one scale; rebuild them.
         for (id, _) in &members {
             if let Some(role) = self.button_icon_roles.get(id).copied() {
                 let _ = Backend::set_icon(self, *id, Some(role));
@@ -19852,7 +19850,7 @@ impl Win32Backend {
     }
 
     /// Applies the system message font to one widget and keeps the GDI
-    /// handle alive for the widget's lifetime (B-496).
+    /// handle alive for the widget's lifetime.
     fn apply_default_font(&mut self, widget_id: WidgetId, hwnd: HWND) -> GuiResult<()> {
         let font =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
@@ -19868,7 +19866,7 @@ impl Win32Backend {
         // SAFETY: The live HWND's NATIVE_GUI_CONTROL_FONT property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
             apply_control_font(hwnd, font);
-            // Same stored-font prop as the themed path (B-500): the grid
+            // Same stored-font prop as the themed path: the grid
             // paint selects it into the DC.
             let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
             if self
@@ -19900,7 +19898,7 @@ impl Win32Backend {
     }
 
     /// Registers `page` with its `SysTabControl32` parent: inserts a tab-strip
-    /// item labelled from the tabs widget's page-label list (B-349; pages
+    /// item labelled from the tabs widget's page-label list (pages
     /// without a label keep the generic placeholder, matching the GTK
     /// notebook), then re-applies the active page so visibility and geometry
     /// follow the new item.
@@ -19980,7 +19978,7 @@ impl Win32Backend {
                     if page_index == index {
                         // Mark the newly revealed tab page and its children dirty
                         // without RDW_ERASE so already-initialized child controls
-                        // repaint cleanly in the next update pass (B-1709).
+                        // repaint cleanly in the next update pass.
                         let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
                             Some(widget.hwnd),
                             None,
@@ -20053,7 +20051,7 @@ impl Win32Backend {
     /// Whether `widget_id` is a page hosted by a `Tabs` control. Such pages
     /// are positioned and sized exclusively by `layout_tab_pages` inside the
     /// control's display area, so the shared layout's computed geometry
-    /// must not move them over the tab strip (B-862). A child of a `Tabs`
+    /// must not move them over the tab strip. A child of a `Tabs`
     /// widget is always one of its registered pages, so the parent lookup is
     /// exact and O(1).
     fn is_tab_page(&self, widget_id: WidgetId) -> bool {
@@ -20136,7 +20134,7 @@ impl Win32Backend {
                 }
             }
 
-            // B-979: the tray host window's bridged callback and
+            // The tray host window's bridged callback and
             // explorer-restart messages are consumed here, where the owning
             // `&mut Win32Backend` is live for icon lookup and menu dispatch.
             if let Some(result) = self.handle_tray_message(msg) {
@@ -20161,7 +20159,7 @@ impl Win32Backend {
                 // Windows broadcasts a settings change when the app theme flips
                 // or high contrast changes (and for other preference changes),
                 // so re-read the preferences and report actual light/dark or
-                // high-contrast transitions (CAP-004c, B-840).
+                // high-contrast transitions (CAP-004c).
                 if let Some(mode) = self.system_theme_mode() {
                     let hc = self.system_high_contrast();
                     let current_state = (mode, hc);
@@ -20204,7 +20202,7 @@ impl Win32Backend {
 
             if msg.message == WM_BRIDGED_FOCUS_IN || msg.message == WM_BRIDGED_FOCUS_OUT {
                 // Native focus transitions are bridged from `window_proc` and
-                // the standard-control subclass (B-224).
+                // the standard-control subclass.
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
                     let focused = msg.message == WM_BRIDGED_FOCUS_IN;
                     if focused {
@@ -20764,7 +20762,7 @@ impl Win32Backend {
             }
 
             // The editor's own finish request carries key/focus parameters,
-            // not a cell; the grid re-posts the resolved cell (B-1656).
+            // not a cell; the grid re-posts the resolved cell.
             #[cfg(feature = "widgets-data")]
             if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED && msg.wParam.0 == GRID_EDITOR_REQUEST {
                 return None;
@@ -20905,7 +20903,7 @@ impl Win32Backend {
 
             if matches!(msg.message, WM_BRIDGED_KEY_DOWN | WM_BRIDGED_KEY_UP) {
                 // Raw keyboard input is portable for every widget the backend
-                // owns (CAP-002c generalized the Canvas-only B-058 events); the
+                // owns (CAP-002c generalized the Canvas-only events); the
                 // bridged message is posted from the focused widget's procedure,
                 // so `msg.hwnd` is the widget that owns the stroke.
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
@@ -21007,7 +21005,7 @@ impl Win32Backend {
             }
 
             if msg.message == WM_BRIDGED_IME_COMMIT {
-                // Standard-control IME commits (B-228): the result string was
+                // Standard-control IME commits: the result string was
                 // snapshotted by `control_subclass_proc` while the IME context
                 // held it. Each commit reports exactly one `Char`; direct typing
                 // arrives through `WM_BRIDGED_CHAR` instead, so the two paths
@@ -21027,7 +21025,7 @@ impl Win32Backend {
                 // IME composition lifecycle (CAP-002c): this branch carries the
                 // preedit half of the contract. Commits report separately —
                 // backend-owned windows through the `WM_CHAR` bridge, standard
-                // controls through `WM_BRIDGED_IME_COMMIT` (B-228).
+                // controls through `WM_BRIDGED_IME_COMMIT`.
                 let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
                 if msg.message == WM_BRIDGED_IME_END {
                     self.ime_preedits.remove(&widget_id);
@@ -21051,7 +21049,7 @@ impl Win32Backend {
 
             if msg.message == WM_BRIDGED_DRAG_START {
                 // The control subclass saw the pointer cross the drag threshold
-                // while the button was down (FS-311/B-485); the selected rows are
+                // while the button was down (FS-311); the selected rows are
                 // the drag payload.
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                     if self.row_drag_sources.contains(&widget_id) {
@@ -21343,7 +21341,7 @@ impl Win32Backend {
                     for tabs_id in tab_ids {
                         let _ = self.layout_tab_pages(tabs_id);
                     }
-                    // B-1630: the event carries logical pixels, the space the
+                    // The event carries logical pixels, the space the
                     // shared layout recomputes in.
                     let scale = hwnd_layout_scale(msg.hwnd);
                     return Some(UiEvent::WindowResized {
@@ -21379,7 +21377,7 @@ impl Win32Backend {
                     for tabs_id in tab_ids {
                         let _ = self.layout_tab_pages(tabs_id);
                     }
-                    // B-1630: the event carries logical pixels, the space the
+                    // The event carries logical pixels, the space the
                     // shared layout recomputes in.
                     let scale = hwnd_layout_scale(msg.hwnd);
                     return Some(UiEvent::WindowResized {
@@ -21605,7 +21603,7 @@ impl Win32Backend {
                 WidgetKind::DataList | WidgetKind::ListView if notification_code == LBN_DBLCLK => {
                     // Double-click always activates the row. A row drag arms from
                     // press plus pointer movement in `control_subclass_proc`, so
-                    // the two gestures no longer compete (FS-311/B-485).
+                    // the two gestures no longer compete (FS-311).
                     let (_, index) = list_box_selection(source_hwnd);
                     Some(UiEvent::Activated { widget_id, index })
                 }
@@ -21641,7 +21639,7 @@ impl Win32Backend {
                     const LBS_MULTIPLESEL: u32 = 0x0008;
                     let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
                     let multi_select = if is_list_view_control(source_hwnd) {
-                        // B-562: the report view is multi-select unless
+                        // The report view is multi-select unless
                         // `LVS_SINGLESEL` is still set.
                         style & LVS_SINGLESEL == 0
                     } else {
@@ -21813,7 +21811,7 @@ impl Win32Backend {
         })
     }
 
-    /// Sets the placeholder / hint cue banner on a text input control (B-806).
+    /// Sets the placeholder / hint cue banner on a text input control.
     pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -21962,13 +21960,13 @@ unsafe fn read_ime_preedit(hwnd: HWND) -> Option<String> {
 
 /// Reads the IME commit result string (`GCS_RESULTSTR`) for `hwnd` while the
 /// composition still holds it; used by the standard-control subclass, which
-/// snapshots the text before the control processes the message (B-228).
+/// snapshots the text before the control processes the message.
 unsafe fn read_ime_result(hwnd: HWND) -> Option<String> {
     // SAFETY: The IME context or per-HWND result property is paired with this live text control; queried byte lengths bound buffers and stored Box ownership is transferred/reclaimed exactly once.
     unsafe { read_ime_string(hwnd, GCS_RESULTSTR) }
 }
 
-/// Queues an IME commit result string on `hwnd` for the pump (B-228). The
+/// Queues an IME commit result string on `hwnd` for the pump. The
 /// queue keeps every commit in message order even when several commits
 /// arrive before the application pumps.
 unsafe fn store_ime_result(hwnd: HWND, text: String) {
@@ -22119,7 +22117,7 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
             return tree_view_selection(hwnd).1.into_iter().collect();
         }
         if is_list_view_control(hwnd) {
-            // B-562: the columned ListView reports selection through item state.
+            // The columned ListView reports selection through item state.
             return list_view_selected_indices(hwnd);
         }
 
@@ -22184,7 +22182,7 @@ unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> 
             return tree_view_item_from_point(hwnd, x, y);
         }
         if is_list_view_control(hwnd) {
-            // B-562: the columned ListView hit-tests through `LVM_HITTEST`.
+            // The columned ListView hit-tests through `LVM_HITTEST`.
             return list_view_item_from_point(hwnd, x, y);
         }
 
@@ -22243,7 +22241,7 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
             return tree_view_selection(hwnd);
         }
         if is_list_view_control(hwnd) {
-            // B-562: the columned ListView reports selection through item state.
+            // The columned ListView reports selection through item state.
             return list_view_selection(hwnd);
         }
 
@@ -22273,7 +22271,7 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
     }
 }
 
-/// True when `hwnd` is a report-mode `SysListView32` (B-562): the columned
+/// True when `hwnd` is a report-mode `SysListView32`: the columned
 /// `ListView` speaks the list-view message vocabulary while the shipped
 /// single-column contract stays a `LISTBOX`.
 unsafe fn is_list_view_control(hwnd: HWND) -> bool {
@@ -22325,7 +22323,7 @@ unsafe fn apply_list_view_columns(hwnd: HWND, columns: &[ColumnSpec]) {
     }
 }
 
-/// Applies the shared row contract to a report-mode list view (B-562): every
+/// Applies the shared row contract to a report-mode list view: every
 /// item is rebuilt (`LVM_DELETEALLITEMS` + `LVM_INSERTITEMW` +
 /// `LVM_SETITEMTEXTW` per cell). Missing trailing cells render empty and a
 /// cell beyond the column count is ignored by the control itself.
@@ -22388,7 +22386,7 @@ unsafe fn apply_list_view_rows(
 
 /// Runs `apply` with the list-view selection echo suppressed: programmatic
 /// state changes fire `LVN_ITEMCHANGED`, and the shared contract keeps
-/// setters silent (the `LISTBOX` path never echoes either) - B-562.
+/// setters silent (the `LISTBOX` path never echoes either).
 unsafe fn mark_list_view_silent(hwnd: HWND, apply: impl FnOnce()) {
     // SAFETY: The list HWND is live; the suppression property is set during the closure and restored after its synchronous updates.
     unsafe {
@@ -22411,7 +22409,7 @@ unsafe fn mark_edit_change_silent<R>(hwnd: HWND, apply: impl FnOnce() -> R) -> R
     }
 }
 
-/// Selected item indices of a report-mode list view (B-562).
+/// Selected item indices of a report-mode list view.
 unsafe fn list_view_selected_indices(hwnd: HWND) -> Vec<usize> {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -22437,7 +22435,7 @@ unsafe fn list_view_selected_indices(hwnd: HWND) -> Vec<usize> {
     }
 }
 
-/// Reads a report-mode list view's cell text (B-562).
+/// Reads a report-mode list view's cell text.
 unsafe fn list_view_item_text(hwnd: HWND, item: usize, subitem: usize) -> String {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -22460,7 +22458,7 @@ unsafe fn list_view_item_text(hwnd: HWND, item: usize, subitem: usize) -> String
     }
 }
 
-/// The report-mode equivalent of [`list_box_selection`] (B-562).
+/// The report-mode equivalent of [`list_box_selection`].
 unsafe fn list_view_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -22479,7 +22477,7 @@ unsafe fn list_view_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
     }
 }
 
-/// Hit-tests a report-mode list view for the item under `(x, y)` (B-562).
+/// Hit-tests a report-mode list view for the item under `(x, y)`.
 unsafe fn list_view_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
     unsafe {
@@ -22498,8 +22496,8 @@ unsafe fn list_view_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize>
     }
 }
 
-/// Drops a report-mode list view's selection and focus from every item
-/// (B-562); `LVM_SETITEMSTATE` with `iItem == -1` applies to all items.
+/// Drops a report-mode list view's selection and focus from every item;
+/// `LVM_SETITEMSTATE` with `iItem == -1` applies to all items.
 #[cfg(feature = "widgets-data")]
 unsafe fn list_view_clear_selection(hwnd: HWND) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
@@ -22519,7 +22517,7 @@ unsafe fn list_view_clear_selection(hwnd: HWND) {
     }
 }
 
-/// Selects one item (and focuses it) in a report-mode list view (B-562).
+/// Selects one item (and focuses it) in a report-mode list view.
 #[cfg(feature = "widgets-data")]
 unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
@@ -22551,7 +22549,7 @@ unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
     }
 }
 
-/// Selects several items in a report-mode list view (B-562).
+/// Selects several items in a report-mode list view.
 #[cfg(feature = "widgets-data")]
 unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
     // SAFETY: The supplied HWND is a live control on the UI thread; native counts bound indexes/output buffers and retrieved text is copied into owned Rust storage.
@@ -22583,7 +22581,7 @@ unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
 }
 
 /// Scrolls a report-mode list view so `index` is the topmost visible item
-/// (B-562): the item bands are uniform enough that scrolling by the
+/// : the item bands are uniform enough that scrolling by the
 /// difference of the two items' rects lands the target at the top, and
 /// `LVM_SCROLL` clamps at the ends.
 #[cfg(feature = "widgets-data")]
@@ -22845,11 +22843,11 @@ unsafe fn call_original_edit_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 }
 
 /// After a single-line edit is resized, re-apply its text at the final
-/// width and put the caret at column 0 so the start stays visible
-/// (B-1623). This must not run mid-layout: `SetWindowTextW` or `SetFocus`
+/// width and put the caret at column 0 so the start stays visible.
+/// This must not run mid-layout: `SetWindowTextW` or `SetFocus`
 /// during `WM_SIZE` can re-enter layout and blank siblings. Call it only
 /// after the last `SetWindowPos` of a layout pass has returned.
-/// `SetWindowTextW` of identical text is a no-op (B-809), so a shrink
+/// `SetWindowTextW` of identical text is a no-op, so a shrink
 /// that left the tail in view may not move; the file manager layout
 /// gives the path field a row of its own so the start is visible anyway.
 #[cfg(feature = "widgets-text")]
@@ -23124,7 +23122,7 @@ unsafe extern "system" fn edit_subclass_proc(
         const WM_SIZE: u32 = 0x0005;
         if msg == WM_SIZE {
             // Do not SetFocus here: mid-layout focus is ignored or re-enters
-            // layout and can blank siblings (B-1623). The scroll-to-start
+            // layout and can blank siblings. The scroll-to-start
             // happens after layout returns, from set_text, set_text_selection,
             // and set_size.
             return call_original_edit_proc(hwnd, msg, wparam, lparam);
@@ -23686,12 +23684,12 @@ unsafe fn data_grid_open_editor(
             return false;
         }
         // The editor overlays the painted cell, so its geometry uses
-        // the same effective metrics as the paint pass (B-501).
+        // the same effective metrics as the paint pass.
         #[allow(unused_imports)]
         use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
         // The metrics borrow is confined to this block: editor
         // creation below assigns `active_editor`, and a live `Ref`
-        // would keep the whole state borrowed (B-872).
+        // would keep the whole state borrowed.
         let (rect_x, rect_y, cell_w, cell_h) = {
             let scroll_x = GetScrollPos(hwnd, SB_HORZ);
             let scroll_y = GetScrollPos(hwnd, SB_VERT);
@@ -23758,7 +23756,7 @@ unsafe fn data_grid_open_editor(
                 )),
             );
 
-            // B-1657: a new EDIT starts in the bitmap System font; give it the
+            // A new EDIT starts in the bitmap System font; give it the
             // font the grid paints with so the text keeps its size and face
             // (and DPI) when the editor opens.
             let grid_font = windows::Win32::UI::WindowsAndMessaging::GetPropW(
@@ -23793,13 +23791,13 @@ unsafe extern "system" fn data_grid_window_proc(
         const WM_SIZE: u32 = 0x0005;
         const WM_MOUSEWHEEL: u32 = 0x020A;
         // Sent by the system to every child window after its top-level parent
-        // moved to a monitor with a different DPI (B-872).
+        // moved to a monitor with a different DPI.
         const WM_DPICHANGED_AFTERPARENT: u32 = 0x02E3;
         #[allow(unused_imports)]
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
         if msg == WM_DPICHANGED_AFTERPARENT {
-            // B-872: the cached metrics were scaled for the old DPI, so drop
+            // The cached metrics were scaled for the old DPI, so drop
             // them; the next hit test or paint rebuilds at the new scale.
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
@@ -23827,7 +23825,7 @@ unsafe extern "system" fn data_grid_window_proc(
                 }
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
-            // UIA clients ask for the root object provider (DEFENSE-007/B-332).
+            // UIA clients ask for the root object provider (DEFENSE-007).
             if lparam.0 as i32 == UiaRootObjectId {
                 if let Some(snapshot) = read_a11y_snapshot(hwnd) {
                     let provider: IRawElementProviderSimple =
@@ -23842,7 +23840,7 @@ unsafe extern "system" fn data_grid_window_proc(
             let width = (lparam.0 & 0xFFFF) as u32;
             let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
 
-            // B-872: a resize/reflow can land on a new DPI or re-apply metric
+            // A resize/reflow can land on a new DPI or re-apply metric
             // overrides, so drop the cached metrics; the next hit test or paint
             // rebuilds them. Device-pixel sizes themselves do not depend on the
             // client extent.
@@ -23950,7 +23948,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     let state = &*ptr;
                     let model = &state.model;
                     let dpi = data_grid_window_dpi(hwnd);
-                    // B-872: one cached build per paint instead of four O(n) passes.
+                    // One cached build per paint instead of four O(n) passes.
                     let metrics = state.grid_metrics(dpi);
                     let row_heights = &metrics.row_heights;
                     let col_widths = &metrics.col_widths;
@@ -23986,7 +23984,7 @@ unsafe extern "system" fn data_grid_window_proc(
                         .min(max_cols)
                         .max(c_start);
 
-                    // B-500: the grid is a custom window, so `WM_SETFONT` never
+                    // The grid is a custom window, so `WM_SETFONT` never
                     // reaches its paint. Select the backend's stored UI font (theme
                     // typography, or the system message font) into the DC for the
                     // whole cell loop; a widget that was never themed falls back to
@@ -24114,7 +24112,7 @@ unsafe extern "system" fn data_grid_window_proc(
                         let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
                         let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
                         if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
-                            // B-500: derive from the font selected into the DC (theme
+                            // Derive from the font selected into the DC (theme
                             // typography or the message font) instead of a null-face
                             // `CreateFontW` at a fixed height.
                             let logfont = data_grid_attribute_logfont(hdc, hwnd, &attr);
@@ -24166,7 +24164,7 @@ unsafe extern "system" fn data_grid_window_proc(
                         let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + cell_h);
                     };
 
-                    // B-917: pin the visible band for the cell-read pass below so
+                    // Pin the visible band for the cell-read pass below so
                     // a synchronous delivery from a fetch hook cannot evict a row
                     // that is about to be painted; the pin is released after the
                     // frozen-corner loop. Frozen rows read outside the scrolling
@@ -24211,7 +24209,7 @@ unsafe extern "system" fn data_grid_window_proc(
                         }
                     }
 
-                    // B-917: release the visible-band pin opened for this pass.
+                    // Release the visible-band pin opened for this pass.
                     model.clear_pinned_band();
 
                     if let Some(pen) = grid_border_pen {
@@ -24315,7 +24313,7 @@ unsafe extern "system" fn data_grid_window_proc(
             }
         }
 
-        // B-1651: F2 edits the focused cell (the selection anchor), the same
+        // F2 edits the focused cell (the selection anchor), the same
         // keyboard path as Excel and the Windows list view. The grid takes
         // focus on click, so the key-down arrives here.
         const WM_KEYDOWN: u32 = 0x0100;
@@ -24387,7 +24385,7 @@ unsafe extern "system" fn data_grid_window_proc(
     }
 }
 
-/// ADV-002b (B-359): the Win32 arm of the PropertyGrid substrate.
+/// ADV-002b: the Win32 arm of the PropertyGrid substrate.
 ///
 /// The spike keeps the Rust-owned model server-side (validation stays
 /// shared), applies per-node values, and turns a coalesced refresh into a
@@ -24451,7 +24449,7 @@ impl native_gui_core::advanced::PropertyGridBackend for Win32Backend {
 
 /// Clamps an outer window size to the monitor work area. The logical
 /// `min_width`/`min_height` (already converted to device pixels) are kept
-/// unless they themselves would exceed the work area (B-1638).
+/// unless they themselves would exceed the work area.
 fn clamp_outer_size_to_work_area(
     width: i32,
     height: i32,
@@ -24803,7 +24801,7 @@ mod tests {
 
     #[test]
     fn dark_theme_option_controls_drop_visual_styles_for_text_color() {
-        // B-1529: visual-styled checkbox/radio/group-box captions ignore the
+        // Visual-styled checkbox/radio/group-box captions ignore the
         // WM_CTLCOLORSTATIC text color, so dark themes must opt them out.
         let option_kinds = [
             #[cfg(feature = "widgets-choice")]
@@ -24963,7 +24961,7 @@ mod tests {
     /// CAP-004d runtime evidence: the native tier resolves shell stock art
     /// for the object/action roles plus the severity roles in both DPI
     /// variants, reports honest capability flags, and returns the typed
-    /// capability error for roles without system art (B-581).
+    /// capability error for roles without system art.
     #[test]
     fn native_stock_icons_resolve_system_art_and_reject_unmapped_roles() {
         let _guard = native_test_guard();
@@ -25026,7 +25024,7 @@ mod tests {
         }
     }
 
-    /// B-354 runtime evidence: a split pane defaults to side-by-side panes,
+    /// Runtime evidence: a split pane defaults to side-by-side panes,
     /// nested rows pack inside their assigned box, and overflowing children
     /// shrink to fit instead of spilling past the client edge.
     #[test]
@@ -25115,7 +25113,7 @@ mod tests {
             "split panes grow into the available height: left={left_height} right={right_height}"
         );
 
-        // B-555: an unset `split_ratio` opens at 50% (GTK B-546 parity): the
+        // An unset `split_ratio` opens at 50% (matching GTK): the
         // first pane takes half the split pane's own width and the second the
         // remainder after the flow gap.
         let split_rect = rect_of(split);
@@ -25125,7 +25123,7 @@ mod tests {
             (left_width - expected_left).abs() <= 2,
             "unset ratio splits the pane evenly: left={left_width} expected={expected_left} split={split_width}"
         );
-        // The flow gap is a logical length scaled by the window DPI (B-1630).
+        // The flow gap is a logical length scaled by the window DPI.
         let split_gap = logical_to_device(
             AUTO_LAYOUT_GAP,
             hwnd_layout_scale(ui.backend().widgets.get(&split).expect("split").hwnd),
@@ -25145,12 +25143,12 @@ mod tests {
         );
     }
 
-    /// Contract test for B-883: on a window that is not a layout root (so the
+    /// Contract test: on a window that is not a layout root (so the
     /// shared layout pass never runs and the Win32 automatic plan owns all
     /// geometry), a widget sized *only* with `set_min_size` lays out at least
     /// its minimum instead of falling back to the control's natural size.
     ///
-    /// Mirrors the B-877 `gui_taborder` defect: the plan list was min-sized
+    /// Mirrors the `gui_taborder` defect: the plan list was min-sized
     /// (280x86) but the plan ignored the floor, so it stayed at (or grew
     /// back to) a bigger box and covered the controls anchored below it. The
     /// floor here is deliberately larger than the natural size, so the
@@ -25181,7 +25179,7 @@ mod tests {
         ui.set_min_size(plan_block, 520, 320).expect("plan minimum");
 
         // The anchored sibling below it keeps its own pinned box and must
-        // stay uncovered (the B-877 shape: the min-sized control covered the
+        // stay uncovered (the earlier failure: the min-sized control covered the
         // buttons anchored beneath it).
         let delete = ui
             .create(WidgetKind::Button, Some("Delete"))
@@ -25211,7 +25209,7 @@ mod tests {
             rect
         };
 
-        // Logical sizes land scaled by the window DPI (B-1630); identity at 100 %.
+        // Logical sizes land scaled by the window DPI; identity at 100 %.
         let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).expect("window").hwnd);
         let px = |value: i32| logical_to_device(value, scale);
         let plan_rect = rect_of(plan_block);
@@ -25248,7 +25246,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1743 regression: anchored `DataList` and `Checkbox` controls without
+    /// Regression: anchored `DataList` and `Checkbox` controls without
     /// explicit `set_size` (sized only by `set_min_size` / defaults) must not
     /// overflow their parent bounds or overlap adjacent anchored siblings.
     #[test]
@@ -25347,9 +25345,9 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-555: `split_ratio` is the portable 0..=100 percentage; the Win32
+    /// `split_ratio` is the portable 0..=100 percentage; the Win32
     /// lane maps it onto the pane's own main-axis extent exactly like the GTK
-    /// lane (B-546).
+    /// lane.
     #[test]
     #[cfg(feature = "widgets-containers")]
     fn split_position_maps_the_percentage_onto_the_extent() {
@@ -25360,7 +25358,7 @@ mod tests {
         assert_eq!(split_position(100, 1_000_000), 1_000_000);
     }
 
-    /// B-555 runtime evidence: an explicit `split_ratio` gives the first flow
+    /// Runtime evidence: an explicit `split_ratio` gives the first flow
     /// child that percentage of the pane's own main axis instead of the
     /// natural-size flow (ratio 30 beats the 320 px `DataList` default), the
     /// panes still partition the pane with the flow gap, and ratio 100 clamps
@@ -25427,7 +25425,7 @@ mod tests {
             (left_width - expected_left).abs() <= 2,
             "ratio 30 gives the first pane 30%: left={left_width} expected={expected_left} split={split_width}"
         );
-        // The flow gap is a logical length scaled by the window DPI (B-1630).
+        // The flow gap is a logical length scaled by the window DPI.
         let split_gap = logical_to_device(
             AUTO_LAYOUT_GAP,
             hwnd_layout_scale(ui.backend().widgets.get(&split).expect("split").hwnd),
@@ -25467,7 +25465,7 @@ mod tests {
         );
     }
 
-    /// B-1318: `SplitPane` emits `UiEvent::SplitPaneMoved` when laid out or resized.
+    /// `SplitPane` emits `UiEvent::SplitPaneMoved` when laid out or resized.
     #[test]
     #[cfg(feature = "widgets-containers")]
     fn test_win32_split_pane_moved_event() {
@@ -25519,7 +25517,7 @@ mod tests {
         assert_eq!(position, split_position(75, 400));
     }
 
-    /// B-1710: post-show `Ui::compute_layout` passes (both from bridged startup
+    /// Post-show `Ui::compute_layout` passes (both from bridged startup
     /// `WindowResized` events and from explicit `compute_layout` calls at the
     /// same window size) must not overwrite `SplitPane`'s native 8 px sash gap
     /// with flush 240+240 zero-gap placements.
@@ -25617,7 +25615,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1308: Multiline label measurement and static style bits omit `SS_ENDELLIPSIS`.
+    /// Multiline label measurement and static style bits omit `SS_ENDELLIPSIS`.
     #[test]
     fn test_multiline_label_measurement() {
         let _guard = native_test_guard();
@@ -25665,7 +25663,7 @@ mod tests {
         }
     }
 
-    /// B-1441: Win32 STATIC labels include `SS_NOPREFIX` to prevent swallowing `&` as a mnemonic prefix,
+    /// Win32 STATIC labels include `SS_NOPREFIX` to prevent swallowing `&` as a mnemonic prefix,
     /// and BUTTON-class controls escape `&` -> `&&` so literal ampersands display properly.
     #[test]
     fn test_win32_label_and_button_ampersand_handling() {
@@ -25745,7 +25743,7 @@ mod tests {
         assert_eq!(updated_btn_text, "Save && Exit");
     }
 
-    /// B-568 (DX-009a) runtime evidence: the Win32 keyed-collection
+    /// Runtime evidence: the Win32 keyed-collection
     /// capabilities on a `DataList` - `visible_anchor_index`/`scroll_to_row`
     /// read and move the top visible row, a same-length apply patches changed
     /// rows in place (selection and scroll survive; a reset + refill would
@@ -25842,7 +25840,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-568 (DX-009a) runtime evidence (DataGrid half): `clear_selection`
+    /// Runtime evidence (DataGrid half): `clear_selection`
     /// drops the grid's cell selection, `visible_anchor_index`/`scroll_to_row`
     /// read and move the scroll offset in device pixels, and a changed row
     /// apply preserves the grid's scroll position.
@@ -25933,7 +25931,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-568 end-to-end on the real lane: `Ui::set_rows_keyed` follows the
+    /// End-to-end on the real lane: `Ui::set_rows_keyed` follows the
     /// selected key through an update, re-anchors the top row by key through
     /// the lane's `scroll_anchor` capability, and clears natively when the
     /// selected key is removed - the Win32 half of the DX-009 integration the
@@ -26009,7 +26007,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-562 (WINWIDGET-012a) runtime evidence: `set_list_columns` swaps the
+    /// Runtime evidence: `set_list_columns` swaps the
     /// shipped `LISTBOX` for a report-mode `SysListView32` whose headers,
     /// per-cell text, selection and multi-select follow the shared column
     /// contract, and an empty column list swaps back to the single-column
@@ -26172,7 +26170,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-562 runtime evidence (event parity): the report view reports user
+    /// Runtime evidence (event parity): the report view reports user
     /// selection and activation through the same `UiEvent` shapes as the
     /// `LISTBOX` path, programmatic setters stay silent, and the shared row
     /// drag arms from the control subclass with the selected row as payload.
@@ -26364,7 +26362,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-352 runtime evidence: plain vertical and horizontal containers place
+    /// Runtime evidence: plain vertical and horizontal containers place
     /// their children after `add_child`/`show` — stacking order plus
     /// `AUTO_LAYOUT_GAP` spacing in the flow direction, cross-axis fill for
     /// containers, content-sized container height — while an explicit
@@ -26426,7 +26424,7 @@ mod tests {
 
         let window_hwnd = hwnd_of(window);
         // Logical lengths (sizes, offsets and the flow gap) land scaled by
-        // the window DPI (B-1630); the identity at 100 %.
+        // the window DPI; the identity at 100 %.
         let scale = hwnd_layout_scale(window_hwnd);
         let px = |value: i32| logical_to_device(value, scale);
         let gap = px(AUTO_LAYOUT_GAP);
@@ -26542,8 +26540,8 @@ mod tests {
             rect
         }
 
-        // Gap and padding are logical pixels scaled by the window DPI
-        // (B-1630); the identity at 100 %.
+        // Gap and padding are logical pixels scaled by the window DPI;
+        // the identity at 100 %.
         let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).expect("window").hwnd);
         let px = |value: i32| logical_to_device(value, scale);
         // Defaults: no content inset and the historical flow gap.
@@ -26592,7 +26590,7 @@ mod tests {
         );
     }
 
-    /// B-456 regression evidence: `Ui::compute_layout` anchors every child
+    /// Regression evidence: `Ui::compute_layout` anchors every child
     /// whose layout position is non-origin, so a row can end up with a single
     /// flow child; that child must keep its own size instead of stretching
     /// over its anchored siblings (the To Do column used to cover the
@@ -26649,7 +26647,7 @@ mod tests {
             .backend()
             .client_size(board_hwnd)
             .expect("board client size");
-        // Logical sizes and offsets land scaled by the window DPI (B-1630).
+        // Logical sizes and offsets land scaled by the window DPI.
         let scale = hwnd_layout_scale(hwnd_of(window));
         let px = |value: i32| logical_to_device(value, scale);
         let first_rect = rect_of(first);
@@ -26842,7 +26840,7 @@ mod tests {
         }
     }
 
-    /// B-354 runtime evidence: a real top-level resize re-posts `WM_SIZE` as a
+    /// Runtime evidence: a real top-level resize re-posts `WM_SIZE` as a
     /// bridged message, which the pump maps to `WindowResized` after reflowing
     /// the automatic layout.
     #[test]
@@ -26932,7 +26930,7 @@ mod tests {
         let event =
         // SAFETY: The bridged_resize_maps_to_window_resized_and_reflows test keeps its HWNDs, COM references and temporary buffers alive through each synchronous native call; outputs are copied before reuse and model-derived indexes are checked before access.
         unsafe { ui.backend_mut().map_message_to_event(&msg) };
-        // The event reports logical pixels (B-1630); the identity at 100 %.
+        // The event reports logical pixels; the identity at 100 %.
         let scale = hwnd_layout_scale(window_hwnd);
         assert_eq!(
             event,
@@ -27015,7 +27013,7 @@ mod tests {
         );
     }
 
-    /// Smoke evidence for B-206: a named backend-owned widget answers MSAA
+    /// Smoke evidence: a named backend-owned widget answers MSAA
     /// queries with the shared CAP-001 metadata, and standard controls report
     /// the typed capability error instead of a silent no-op.
     #[test]
@@ -27083,8 +27081,8 @@ mod tests {
         );
         drop(disabled);
 
-        // Standard controls answer from the same shared model through the
-        // B-221 accessibility subclass (previously they kept the system
+        // Standard controls answer from the same shared model through the accessibility subclass
+        // (previously they kept the system
         // object and returned the typed capability error).
         let button = ui
             .create(WidgetKind::Button, Some("Save"))
@@ -27115,7 +27113,7 @@ mod tests {
         }
     }
 
-    /// Runtime evidence for B-221: a standard control (Button) answers
+    /// Runtime evidence: a standard control (Button) answers
     /// `WM_GETOBJECT` with the shared metadata through the accessibility
     /// subclass, and parent/sibling navigation plus location/hit-testing keep
     /// working after the system object is replaced.
@@ -27243,7 +27241,7 @@ mod tests {
         }
     }
 
-    /// DEFENSE-007 (B-332) runtime evidence: the backend-owned window classes
+    /// DEFENSE-007 runtime evidence: the backend-owned window classes
     /// answer UIA's `UiaRootObjectId` query with a native simple provider, so
     /// a real UI Automation client reads the shared CAP-001 metadata, the
     /// mapped control type, and live state, while every property the
@@ -27415,9 +27413,9 @@ mod tests {
             "Live chart"
         );
 
-        // Evaluation datum (B-332): a standard control keeps its native
+        // Evaluation datum: a standard control keeps its native
         // provider (the subclass forwards `UiaRootObjectId`), and the native
-        // provider consults the B-221 MSAA object, so the shared name still
+        // provider consults the MSAA object, so the shared name still
         // reaches UIA clients — measured on this host and asserted here.
         let button = ui
             .create(WidgetKind::Button, Some("Save"))
@@ -27448,7 +27446,7 @@ mod tests {
         }
     }
 
-    /// DEFENSE-007b (B-554) part (a), without a client: the vocabulary
+    /// DEFENSE-007b part (a), without a client: the vocabulary
     /// mapping names the UIA pattern for every shared action, and the offer
     /// gate opens only for patterns the provider implements and the role's
     /// action vocabulary declares.
@@ -27512,7 +27510,7 @@ mod tests {
         ));
     }
 
-    /// DEFENSE-007b (B-554) runtime evidence, read by a real `CUIAutomation`
+    /// DEFENSE-007b runtime evidence, read by a real `CUIAutomation`
     /// client: the `DataGrid` element serves the selection contract its role
     /// vocabulary declares. Its rows appear as UIA `DataItem` fragments
     /// (`FindAll` children) announcing their cell values, the row's
@@ -27716,7 +27714,7 @@ mod tests {
         }
     }
 
-    /// DEFENSE-007b (B-554) runtime evidence (Canvas primitives fragment hierarchy):
+    /// DEFENSE-007b runtime evidence (Canvas primitives fragment hierarchy):
     /// the `Canvas` element serves its primitives as virtual UIA fragments.
     /// Each primitive announces its name, control type, automation id, and
     /// bounding rectangle to a real `CUIAutomation` client.
@@ -27872,7 +27870,7 @@ mod tests {
         }
     }
 
-    /// DEFENSE-007b (B-554) part (e): UI Automation providers are cached per-HWND
+    /// DEFENSE-007b part (e): UI Automation providers are cached per-HWND
     /// to prevent churning allocations on repeated queries, and `UiaDisconnectProvider`
     /// releases the cache on window destruction without leaks.
     #[test]
@@ -27929,7 +27927,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Serializes the Win32 runtime tests (B-330/B-314): each test drives its
+    /// Serializes the Win32 runtime tests: each test drives its
     /// thread's message queue plus the shared window station, so parallel
     /// tests steal each other's focus and paint and produce flaky assertions.
     /// Every runtime test acquires this guard; the mock/headless suites stay
@@ -28091,7 +28089,7 @@ mod tests {
         );
     }
 
-    /// B-482 runtime evidence: mirroring the `gui_file_manager` shell
+    /// Runtime evidence: mirroring the `gui_file_manager` shell
     /// (window -> column -> tab bar / toolbar / split -> left column + right
     /// area, hidden dual-pane grid, progress, status) through the real
     /// `Ui::compute_layout` pipeline must keep the anchored rows apart - the
@@ -28139,7 +28137,7 @@ mod tests {
         );
     }
 
-    /// B-1567 runtime evidence: the example browser's header row and status
+    /// Runtime evidence: the example browser's header row and status
     /// bar were first laid out at the window's initial size, and when the
     /// shared layout then grew them it did not resend the unchanged child
     /// sizes, so the status label stayed 1 px tall and the header column
@@ -28250,7 +28248,7 @@ mod tests {
             }
             (rect.right - rect.left, rect.bottom - rect.top)
         };
-        // Logical layout lengths land scaled by the window DPI (B-1630).
+        // Logical layout lengths land scaled by the window DPI.
         let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).expect("window").hwnd);
         let px = |value: i32| logical_to_device(value, scale);
         let (_, status_height) = client(status);
@@ -28413,7 +28411,7 @@ mod tests {
         );
     }
 
-    /// Runtime evidence for FS-311/B-485: double-clicking a drag-source list
+    /// Runtime evidence for FS-311: double-clicking a drag-source list
     /// row reports `Activated` (it no longer arms a drag), a press plus
     /// pointer movement past the system drag threshold reports `DragStarted`
     /// with the current selection, and the release over a drop target reports
@@ -28687,7 +28685,7 @@ mod tests {
         ));
     }
 
-    /// WINLAYOUT-005/B-501: grid clicks resolve through the effective metrics
+    /// WINLAYOUT-005: grid clicks resolve through the effective metrics
     /// — DPI-scaled defaults plus per-row/column overrides — so the reported
     /// row and the finished editor cell match the painted geometry instead of
     /// the retired `y / 24` / `x / 120` constants.
@@ -28812,7 +28810,7 @@ mod tests {
         );
     }
 
-    /// B-1651/B-1656/B-1657: F2 opens the in-place editor on the selected cell
+    /// F2 opens the in-place editor on the selected cell
     /// in the grid's own font, and
     /// finishing it with Enter reports that cell only. The editor's own finish
     /// request (key parameters, or the next focus HWND on focus loss) must not
@@ -28924,7 +28922,7 @@ mod tests {
         assert_eq!(data_grid_default_row_height(144), 36);
     }
 
-    /// B-872: the metrics cache is reused across reads at one DPI and rebuilt
+    /// The metrics cache is reused across reads at one DPI and rebuilt
     /// after an explicit invalidation, a model shape change, or a DPI change.
     #[test]
     #[cfg(feature = "widgets-data")]
@@ -28991,7 +28989,7 @@ mod tests {
         assert_eq!(reshaped.row_tops, vec![0, h0, h0 + 30, h0 + 60]);
     }
 
-    /// B-872 runtime evidence: hit tests follow the cached effective metrics
+    /// Runtime evidence: hit tests follow the cached effective metrics
     /// across row-height, column-width, and model mutations, and repeated
     /// probes return the same cell.
     #[test]
@@ -29140,7 +29138,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-917 runtime evidence: the `WM_PAINT` cell pass brackets its reads
+    /// Runtime evidence: the `WM_PAINT` cell pass brackets its reads
     /// with `pin_visible_band`/`clear_pinned_band` through the trait object
     /// the backend holds, reads only the visible rows (an off-screen row is
     /// never requested), and stays non-blocking while nothing is resident.
@@ -29328,7 +29326,7 @@ mod tests {
     }
 
     /// Captures a window's client area as top-down RGBA pixels via `BitBlt`
-    /// into a 32-bit DIB (B-203 paint-evidence harness).
+    /// into a 32-bit DIB.
     #[cfg(feature = "widgets-canvas")]
     unsafe fn capture_client_rgba(hwnd: HWND) -> (u32, u32, Vec<u8>) {
         // SAFETY: Delegated to capture_hwnd_rgba for live test hwnd.
@@ -29382,7 +29380,7 @@ mod tests {
         LPARAM(lparam as isize)
     }
 
-    /// Runtime evidence for B-224: `set_focusable` drives the native
+    /// Runtime evidence: `set_focusable` drives the native
     /// The legacy rows setter must install the paint model: the Win32 grid
     /// painter draws from `DataGridState`, so rows assigned through
     /// `Ui::set_data_grid_rows` (without an explicit model) must render and
@@ -30100,9 +30098,9 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-225: a typed stroke reports `KeyDown`, then the
+    /// Runtime evidence: a typed stroke reports `KeyDown`, then the
     /// committed `Char`, then `KeyUp`; the contract holds for a standard
-    /// control (not just the Canvas-only B-058 path); control characters
+    /// control (not just the Canvas-only path); control characters
     /// never surface as text; and surrogate pairs are joined into one
     /// non-BMP `Char`.
     #[test]
@@ -30209,7 +30207,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-225: a registered menu accelerator claims its
+    /// Runtime evidence: a registered menu accelerator claims its
     /// stroke — the focused widget reports `MenuItemSelected` and neither
     /// `KeyDown` nor `Char` for it — while unclaimed strokes still reach the
     /// widget. The test registers a modifier-less shortcut because the pump
@@ -30438,7 +30436,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-225: the IME composition lifecycle surfaces as
+    /// Runtime evidence: the IME composition lifecycle surfaces as
     /// `CompositionChanged` — a start reports the (possibly empty) preedit,
     /// identical updates are de-duplicated, and the end reports `None`
     /// exactly once. Non-empty preedits need a live IME, so only the
@@ -30527,7 +30525,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-228: a standard text control reports an IME
+    /// Runtime evidence: a standard text control reports an IME
     /// commit as one `Char` carrying the result string, ordered before the
     /// composition end. A live IME cannot be driven deterministically from a
     /// test, so the result-string snapshot the subclass takes from
@@ -30614,7 +30612,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-228: the commit bridge does not double-report
+    /// Runtime evidence: the commit bridge does not double-report
     /// direct typing. A typed stroke on a standard text control still yields
     /// exactly one `Char` through the `WM_CHAR` path, and a later IME commit
     /// adds its own single `Char` carrying the result string.
@@ -30715,7 +30713,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-213: every attached page owns a tab-strip item,
+    /// Runtime evidence: every attached page owns a tab-strip item,
     /// inactive pages stay hidden, `set_selected_index` drives `TCM_SETCURSEL`,
     /// and a `TCN_SELCHANGE` notification reaches the pump as
     /// `UiEvent::SelectionChanged` while flipping page visibility.
@@ -30766,7 +30764,7 @@ mod tests {
             assert_eq!(count, 2, "each attached page owns a tab-strip item");
         }
 
-        // B-349: page labels come from `set_tab_items` — existing strip items
+        // Page labels come from `set_tab_items` — existing strip items
         // are relabelled in place and a page attached after the labels were
         // set picks its label up at insert time.
         ui.set_tab_items(
@@ -30895,7 +30893,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Contract test for B-862: the `Tabs` strip shows the labels passed to
+    /// Contract test: the `Tabs` strip shows the labels passed to
     /// `set_tab_items` and its pages stay inside the display area (below the
     /// strip) for the `gui_widget_tabs` order - labels set after the pages
     /// attach - even after a shared `compute_layout` pass such as a window
@@ -31019,7 +31017,7 @@ mod tests {
 
         // A shared layout pass is what a `WindowResized` performs for a
         // registered layout root; it must not drag the pages onto the strip
-        // or shrink them to their natural size (B-862).
+        // or shrink them to their natural size.
         ui.compute_layout(window, 640.0, 480.0)
             .expect("layout pass");
         assert_headers();
@@ -31028,7 +31026,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Contract test for B-862, labels-first order: labels supplied through
+    /// Contract test, labels-first order: labels supplied through
     /// `set_tab_items` before the pages attach are picked up as each page is
     /// registered, and the pages still clear the strip after a layout pass.
     #[test]
@@ -31118,7 +31116,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-214: the picker stores an ISO date through
+    /// Runtime evidence: the picker stores an ISO date through
     /// `DTM_SETSYSTEMTIME`, rejects malformed input with a typed error, and a
     /// `DTN_DATETIMECHANGE` notification reaches the pump as `DateChanged`.
     #[test]
@@ -31241,7 +31239,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-216: the multiline `TextArea` edit stores line
+    /// Runtime evidence: the multiline `TextArea` edit stores line
     /// breaks as CRLF (so the control renders real lines), `set_text`
     /// normalizes LF too, and `EN_CHANGE` reports text back with `\n`.
     #[test]
@@ -31353,7 +31351,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-496: controls created without a theme take the system message font
+    /// Controls created without a theme take the system message font
     /// (Segoe UI class) rather than the classic bitmap stock font, checked
     /// through `WM_GETFONT` on a freshly created button and edit control.
     #[test]
@@ -31402,7 +31400,7 @@ mod tests {
         ui.show(window).expect("show should succeed");
 
         // Controls created outside a dialog template inherit the classic
-        // bitmap stock font unless the backend sends `WM_SETFONT` (B-496, B-1424).
+        // bitmap stock font unless the backend sends `WM_SETFONT`.
         let expected =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe { message_logfont() };
@@ -31545,7 +31543,7 @@ mod tests {
             .expect("window creates before the quota is filled");
         let color = Color::rgb(0x30, 0x60, 0x90);
 
-        // B-556 precondition: attach a live brush while handles are still
+        // Precondition: attach a live brush while handles are still
         // available, so the failed replacement below has a previous handle
         // that must survive it.
         ui.set_background_color(window, color)
@@ -31601,7 +31599,7 @@ mod tests {
         assert!(message.contains("OS resources exhausted"), "{message}");
         assert!(message.contains("CreateSolidBrush"), "{message}");
 
-        // B-556: the failed replacement leaves the previous brush attached
+        // The failed replacement leaves the previous brush attached
         // and live - never a freed handle parked in the property.
 
         // SAFETY: The live HWND's NATIVE_GUI_BG_BRUSH property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
@@ -31635,7 +31633,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// LAYOUT-004 (B-510): the Win32 boundary maps logical layout to device
+    /// LAYOUT-004: the Win32 boundary maps logical layout to device
     /// pixels with one rounding per metric, so layout's sub-pixel output
     /// cannot accumulate drift.
     ///
@@ -31657,9 +31655,9 @@ mod tests {
     ///
     /// Not proven here: the exact 144-DPI figures come from the lane's
     /// DPI-parameterized mapping rather than from changed system scaling,
-    /// which a test cannot set (the authoring host is at 125%/120 DPI; B-548
-    /// added the real-scale run and B-558 tracks a true 150% host). Since
-    /// B-559 the process is Per-Monitor v2, so this window reports the host's
+    /// which a test cannot set (the authoring host is at 125%/120 DPI; a separate
+    /// test covers the real-scale run, and a true 150% host is still untested).
+    /// The process is Per-Monitor v2, so this window reports the host's
     /// real DPI instead of the virtualized 96.
     #[test]
     fn win32_layout_scaling_drift() {
@@ -31814,7 +31812,7 @@ mod tests {
 
         let (client_width, client_height) =
             ui.backend().client_size(window_hwnd).expect("client size");
-        // The shared layout runs in logical pixels (B-1630): hand it the
+        // The shared layout runs in logical pixels: hand it the
         // client size in logical pixels; one logical truncation pixel is
         // `scale` device pixels (the identity at 100 %).
         let host_scale = hwnd_layout_scale(window_hwnd);
@@ -31896,13 +31894,13 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-548 (LAYOUT-004b) evidence: the full logical-to-device pipeline run
+    /// Evidence: the full logical-to-device pipeline run
     /// against real native state at the hosting display's true scale.
     ///
-    /// Since B-559 the process declares Per-Monitor v2 before any window
+    /// The process declares Per-Monitor v2 before any window
     /// exists, so windows created through the backend report the display's
-    /// real DPI — 120 on the authoring host (125%), 144 on a 150% host, the
-    /// provisioning B-548 asks for; a thread scoped to `UNAWARE` still sees
+    /// real DPI — 120 on the authoring host (125%), 144 on a 150% host; a thread scoped to
+    /// `UNAWARE` still sees
     /// windows' virtualized 96 as the contrast. The grid's DPI-scaled
     /// defaults then travel the production path to a real control and are
     /// read back from the native scroll ranges, so the device-space outcome
@@ -32025,11 +32023,11 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-526 (EVENT-009) runtime evidence: `widget_scale_factor` reports the
+    /// Runtime evidence: `widget_scale_factor` reports the
     /// window's real display scale and `logical_pointer_projection` inverts
     /// it, so a physical-pixel pointer lands on the logical layout target.
     ///
-    /// Since B-559 the process declares Per-Monitor v2 before any window
+    /// The process declares Per-Monitor v2 before any window
     /// exists, so a window created through the backend reports the display's
     /// real DPI — 120 on the authoring host (125%), 96 on a 100% host. The
     /// scale is `dpi / 96` and the projection divides the physical pointer by
@@ -32081,7 +32079,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1630: the logical/device conversions keep the layout sentinels and
+    /// The logical/device conversions keep the layout sentinels and
     /// round each value once.
     #[test]
     fn logical_device_conversions_keep_sentinels_and_round_once() {
@@ -32128,7 +32126,7 @@ mod tests {
         }
     }
 
-    /// B-1630 runtime evidence: sizes and positions from the shared layout are
+    /// Runtime evidence: sizes and positions from the shared layout are
     /// logical pixels and land on the native window scaled by the window's
     /// DPI; measured sizes come back in logical pixels. On a 100 % host the
     /// scale is 1 and this checks the identity; on a scaled host it checks
@@ -32215,7 +32213,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1631: fonts are built for the window's own DPI (`GetDpiForWindow`),
+    /// Fonts are built for the window's own DPI (`GetDpiForWindow`),
     /// not the sign-in system DPI that `GetDeviceCaps(LOGPIXELSY)` reports.
     #[test]
     fn widget_fonts_follow_the_window_dpi() {
@@ -32234,7 +32232,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1634: the SpinBox edit gets the system message font like every
+    /// The SpinBox edit gets the system message font like every
     /// other text control instead of the bitmap System font, which does not
     /// scale with the display.
     #[cfg(feature = "widgets-range")]
@@ -32345,7 +32343,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1638: the outer-size clamp keeps a window inside the work area
+    /// The outer-size clamp keeps a window inside the work area
     /// and will not shrink it below a min size that already fits.
     #[test]
     fn clamp_outer_size_to_work_area_keeps_min_and_fits() {
@@ -32371,7 +32369,7 @@ mod tests {
         );
     }
 
-    /// B-1638: `set_size` will not open a top-level window larger than the
+    /// `set_size` will not open a top-level window larger than the
     /// monitor work area (verified in device pixels, no display-scale change).
     #[test]
     fn set_size_clamps_a_window_to_the_monitor_work_area() {
@@ -32482,7 +32480,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1632: canvas painting goes through a DPI world transform that is
+    /// Canvas painting goes through a DPI world transform that is
     /// removed again when the paint ends.
     #[cfg(feature = "widgets-canvas")]
     #[test]
@@ -32522,7 +32520,7 @@ mod tests {
         }
     }
 
-    /// B-559 (WINDPI-001) runtime evidence: creating a backend declares
+    /// Runtime evidence: creating a backend declares
     /// Per-Monitor v2 for the process before any window exists.
     ///
     /// The declaration is observable on a scaled host: a thread scoped to
@@ -32532,7 +32530,7 @@ mod tests {
     /// created through the backend then report the display's real DPI, the
     /// DPI-scaled grid metrics travel the production path to the native
     /// scroll ranges, and the message font scales exactly once (121% of the
-    /// 96-DPI height would be the double-scaling bug B-559 removed).
+    /// 96-DPI height would be the double-scaling bug that Per-Monitor v2 removed).
     #[test]
     #[cfg(feature = "widgets-data")]
     fn dpi_awareness_is_declared_for_backend_windows() {
@@ -32881,7 +32879,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-500: the `DataGrid` is a custom-painted window, so `WM_SETFONT`
+    /// The `DataGrid` is a custom-painted window, so `WM_SETFONT`
     /// never reaches its paint. It stores the UI font behind the
     /// `NATIVE_GUI_CONTROL_FONT` prop (theme typography, or the system message
     /// font), and attribute-driven cell fonts derive from that family at the
@@ -32980,7 +32978,7 @@ mod tests {
         }
     }
 
-    /// Runtime evidence for B-217: `LinkLabel` is an `SS_NOTIFY` static
+    /// Runtime evidence: `LinkLabel` is an `SS_NOTIFY` static
     /// wearing the GTK link affordance (underlined system message-font
     /// variant + the blue-text marker the `WM_CTLCOLORSTATIC` answer uses),
     /// clicking it bridges `LinkActivated` with the configured URL, and
@@ -33217,7 +33215,7 @@ mod tests {
         assert!(image_fit_geometry(0, 4, 2, 1, ImageFit::Contain).is_none());
     }
 
-    /// Runtime evidence for PG-101 (B-235): an `Image` is an `SS_NOTIFY`
+    /// Runtime evidence for PG-101: an `Image` is an `SS_NOTIFY`
     /// owner-drawn static whose `STN_CLICKED`/`STN_DBLCLK` notifications
     /// surface as `Clicked`/`Activated`, `Ui::activate` behaves like a real
     /// click despite statics ignoring `BM_CLICK`, and Return on the widget
@@ -33352,7 +33350,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-218: menu-bar captions carry only their label
+    /// Runtime evidence: menu-bar captions carry only their label
     /// (Windows concatenates tab-separated shortcuts there), drop-down items
     /// keep the tab separator Windows right-aligns, and the shortcut stays
     /// registered in both cases.
@@ -33413,7 +33411,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-215: `set_image_source` decodes the packaged
+    /// Runtime evidence: `set_image_source` decodes the packaged
     /// PNG through GDI+ into an owned bitmap (dimensions preserved), reports
     /// missing/undecodable files with a typed error, and leaves the previous
     /// asset in place when a later set fails.
@@ -33473,7 +33471,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-306: a disabled item reports the greyed state
+    /// Runtime evidence: a disabled item reports the greyed state
     /// to `GetMenuState` and re-enabling clears it.
     #[test]
     fn menu_item_enable_state_round_trips() {
@@ -33536,7 +33534,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for MENU-002 (B-395): a recent-files submenu is
+    /// Runtime evidence for MENU-002: a recent-files submenu is
     /// rebuilt through the shared dynamic-menu API — insert at a position,
     /// relabel in place (a drop-down keeps its tab-aligned accelerator),
     /// remove a row, and detach the whole submenu — with the real bar
@@ -33618,7 +33616,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime paint-evidence harness (B-203 / DRAW-001c): drives the canvas
+    /// Runtime paint-evidence harness (DRAW-001c): drives the canvas
     /// through show, scene replacement, forced invalidation, and resize,
     /// captures the real client pixels via `BitBlt`, writes PNG artifacts
     /// under `target/canvas-evidence/win32/`, and asserts the scene colors
@@ -33659,8 +33657,8 @@ mod tests {
         ui.show(window).expect("show");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
-        // The canvas and its scene are logical pixels drawn at the window DPI
-        // (B-1630, B-1632); probes sample the device pixel under each logical
+        // The canvas and its scene are logical pixels drawn at the window DPI;
+        // probes sample the device pixel under each logical
         // point. Identity at 100 %.
         let scale = hwnd_layout_scale(canvas_hwnd);
         let px = |value: i32| logical_to_device(value, scale) as u32;
@@ -33796,7 +33794,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for PA-101a (B-272): `set_canvas_surface` blits the
+    /// Runtime evidence for PA-101a: `set_canvas_surface` blits the
     /// composited RGBA buffer into the canvas window and the retained scene
     /// draws on top of it.
     #[test]
@@ -33842,8 +33840,8 @@ mod tests {
         ui.show(window).expect("show could succeed");
 
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
-        // Scene and surface are logical pixels drawn at the window DPI
-        // (B-1632); sample the device pixel under each logical point.
+        // Scene and surface are logical pixels drawn at the window DPI;
+        // sample the device pixel under each logical point.
         let scale = hwnd_layout_scale(canvas_hwnd);
         let px = |value: i32| logical_to_device(value, scale);
 
@@ -33870,7 +33868,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-253: a static attached directly to a themed
+    /// Runtime evidence: a static attached directly to a themed
     /// window borrows the window's theme brush for `WM_CTLCOLORSTATIC` (and a
     /// `Background` override still wins for its own control), so label strips
     /// paint the themed surface instead of a light system fill.
@@ -33924,7 +33922,7 @@ mod tests {
             // The direct-child static answers with the window's theme brush
             // and the DC's text background matches it: the static paints its
             // text box with the DC background color, so a stale default hex
-            // would box the glyphs in white (B-253).
+            // would box the glyphs in white.
             let hdc = GetDC(Some(window_hwnd));
             let answer = SendMessageW(
                 window_hwnd,
@@ -33998,7 +33996,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-360: `set_background_color` on a push button
+    /// Runtime evidence: `set_background_color` on a push button
     /// flips it to `BS_OWNERDRAW` and the owner-draw face paints the attached
     /// brush, while buttons without a color keep the themed rendering.
     #[test]
@@ -34060,7 +34058,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-556 regression: a re-attached fill brush is created and stored
+    /// Regression: a re-attached fill brush is created and stored
     /// before the previous handle is released, so the property always names a
     /// live GDI object. The failure half - a replacement that cannot be
     /// created leaves the previous brush attached - is pinned by
@@ -34119,7 +34117,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-457 regression evidence: the built-in demo cube is registered as a
+    /// Regression evidence: the built-in demo cube is registered as a
     /// window property, so a repaint after `draw_demo_cube` replays the cube
     /// instead of erasing it with the canvas class background.
     #[test]
@@ -34257,7 +34255,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// W13 / B-1589: `WM_CTLCOLORSTATIC` for a trackbar must answer with the
+    /// W13: `WM_CTLCOLORSTATIC` for a trackbar must answer with the
     /// window (COLOR_WINDOW) background, not the default COLOR_BTNFACE grey
     /// band. The class-name buffer must be long enough for
     /// `msctls_trackbar32`.
@@ -34329,7 +34327,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1623: shrinking an unfocused single-line edit with a long string
+    /// Shrinking an unfocused single-line edit with a long string
     /// must keep the start of the text in view, not the tail.
     #[test]
     #[cfg(feature = "widgets-text")]
@@ -34378,7 +34376,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-230: `set_theme` records the resolved tokens as
+    /// Runtime evidence: `set_theme` records the resolved tokens as
     /// the window properties the `WM_ERASEBKGND`/`WM_CTLCOLOR*` answers
     /// consume, typography reaches the native control font, per-widget
     /// overrides win over the theme and survive a mode switch, clearing falls
@@ -34490,7 +34488,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-1286 (THEME-005): Win32 dark theme attaches dark
+    /// Runtime evidence: Win32 dark theme attaches dark
     /// background brush to `Container`, dispatches `LVM_SETBKCOLOR` and
     /// `LVM_SETTEXTCOLOR` to `SysListView32`, and styles `DataGrid` custom cell
     /// paint with theme background, text, and border colors.
@@ -34512,7 +34510,7 @@ mod tests {
         ui.attach(container, list).expect("attach list");
         ui.attach(container, grid).expect("attach grid");
 
-        // Set columns to swap list to SysListView32 (B-562)
+        // Set columns to swap list to SysListView32
         ui.set_list_columns(list, &[ColumnSpec::new("Name").with_width(120)])
             .expect("columns");
 
@@ -34596,7 +34594,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-1389 (GALLERY-074): Win32 `set_combo_box_items` updates
+    /// Runtime evidence: Win32 `set_combo_box_items` updates
     /// native ComboBox items via CB_RESETCONTENT and CB_ADDSTRING, selects the first item,
     /// and dark theme scrollbar styling applies to `SysListView32` and `WM_CTLCOLORSCROLLBAR`.
     #[test]
@@ -34619,7 +34617,7 @@ mod tests {
         ui.attach(container, list).expect("attach list");
         ui.attach(container, combo).expect("attach combo");
 
-        // Set columns to swap list to SysListView32 (B-562)
+        // Set columns to swap list to SysListView32
         ui.set_list_columns(list, &[ColumnSpec::new("Name").with_width(120)])
             .expect("columns");
 
@@ -34684,7 +34682,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-231: the backend advertises system detection and
+    /// Runtime evidence: the backend advertises system detection and
     /// change events, `system_theme_mode` resolves the Windows app theme from
     /// the registry (matching a direct probe), and a `WM_SETTINGCHANGE`
     /// broadcast only reports an actual light/dark transition.
@@ -34732,7 +34730,7 @@ mod tests {
             None
         );
 
-        // B-840: Inverting high_contrast while keeping mode constant must also fire ThemeChanged
+        // Inverting high_contrast while keeping mode constant must also fire ThemeChanged
         let current_hc = backend.system_high_contrast();
         backend.last_system_theme = Some((current, !current_hc));
         assert_eq!(
@@ -35101,7 +35099,7 @@ mod tests {
             .expect("re-applying the current orientation is a no-op");
 
         // A declarative vertical spec becomes a `CCS_VERT` toolbar, created
-        // through the public spec-based entry point (B-400).
+        // through the public spec-based entry point.
         let vertical = ui
             .create_with(WidgetKind::Toolbar, |spec| {
                 spec.parent = Some(window);
@@ -35140,7 +35138,7 @@ mod tests {
         );
     }
 
-    /// B-1744 regression: Win32 toolbars must enable `TBSTYLE_EX_DRAWDDARROWS`
+    /// Regression: Win32 toolbars must enable `TBSTYLE_EX_DRAWDDARROWS`
     /// via `TB_SETEXTENDEDSTYLE` so `BTNS_DROPDOWN` items draw their dropdown
     /// chevron and reserve chevron width in native button rects.
     #[test]
@@ -35238,7 +35236,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1580: every backend thread runs its controls on Common Controls v6.
+    /// Every backend thread runs its controls on Common Controls v6.
     /// The window classes of a button, edit, check box, combo box, progress
     /// bar and track bar must come from a comctl32 whose `DllGetVersion`
     /// reports 6, and the backend's own comctl32 calls (image lists,
@@ -35298,7 +35296,7 @@ mod tests {
         );
     }
 
-    /// ARTPROV-UI-005 (B-586) runtime evidence: a live button carries the
+    /// ARTPROV-UI-005 runtime evidence: a live button carries the
     /// art-provider icon through an image list (`BCM_GETIMAGELIST`), which is
     /// the mapping that keeps the caption visible (`Button_SetImageList`; the
     /// `BM_SETIMAGE` route was measured to need `BS_ICON`, which hides the
@@ -35307,7 +35305,7 @@ mod tests {
     /// share the mapping.
     ///
     /// `Button_SetImageList` is a v6 API. `Win32Backend::new` puts the thread
-    /// on Common Controls v6 itself (B-1580), so no per-test activation
+    /// on Common Controls v6 itself, so no per-test activation
     /// context is needed.
     #[test]
     fn button_icons_attach_replace_and_detach_native_handles() {
@@ -35411,7 +35409,7 @@ mod tests {
         );
     }
 
-    /// B-1576 follow-up (W10): a directional stand-in caption (`"<"`, `"→"`)
+    /// A directional stand-in caption (`"<"`, `"→"`)
     /// next to a `NavigateBack` / `NavigateForward` image list would draw as
     /// a doubled glyph. The backend hides the stand-in, centres the icon,
     /// and keeps the glyph as the tooltip / accessible name when the caller
@@ -35513,7 +35511,7 @@ mod tests {
         );
     }
 
-    /// B-483 runtime evidence: a toolbar whose tools carry `IconRole`s builds
+    /// Runtime evidence: a toolbar whose tools carry `IconRole`s builds
     /// an `ILC_COLOR32` image list at the DPI-scaled small-icon edge, each
     /// tool points at its raster (or `I_IMAGENONE`), `TextOnly` ignores a
     /// configured icon, and only tools that actually show art consume a slot.
@@ -35571,7 +35569,7 @@ mod tests {
         let dpi =
         // SAFETY: hwnd is the live test toolbar and GetDpiForWindow consumes only its scalar handle, returning a scalar DPI value.
         unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);
-        // B-1633: the real scale, so 150 % gets 24 px rather than 16 px.
+        // The real scale, so 150 % gets 24 px rather than 16 px.
         let expected = ((16.0 * f64::from(dpi) / 96.0).round() as i32).clamp(16, 64);
         assert_eq!(
             (edge_x, edge_y),
@@ -35656,7 +35654,7 @@ mod tests {
         );
     }
 
-    /// Runtime evidence for B-721: dynamic accessibility notifications through
+    /// Runtime evidence: dynamic accessibility notifications through
     /// the Win32 backend emit native `NotifyWinEvent` announcements (for value,
     /// text, focus, selection, and system alerts) and trigger UI Automation bridge
     /// updates while maintaining the shared `AccessibleNotification` contract.
@@ -35737,7 +35735,7 @@ mod tests {
         }
     }
 
-    /// Runtime evidence for B-721: dynamic MSAA NotifyWinEvent and UIA helper
+    /// Runtime evidence: dynamic MSAA NotifyWinEvent and UIA helper
     /// routines operate safely on live HWNDs without COM or Win32 fault.
     #[test]
     fn win32_dynamic_accessibility_win_event_and_uia_hooks() {
@@ -35905,7 +35903,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1518: CAP-009 Win32 native drag session capabilities, source/target options,
+    /// CAP-009 Win32 native drag session capabilities, source/target options,
     /// monotonic session ID generation, ordered lifecycle event delivery, and cancellation.
     #[test]
     fn test_win32_native_drag_sessions_suite() {
@@ -36233,7 +36231,7 @@ mod tests {
         // Inside 500px width: b1 (200) + gap (8) + b2 (200) = 408 <= 500 (row 1).
         // b3 (200) does not fit on row 1 (408 + 8 + 200 = 616 > 500), so b3 wraps to row 2.
         // The plan is in device pixels: every logical length above is scaled
-        // by the window DPI (B-1630); the identity at 100 %.
+        // by the window DPI; the identity at 100 %.
         let scale = hwnd_layout_scale(ui.backend().widgets.get(&window).unwrap().hwnd);
         let px = |value: i32| logical_to_device(value, scale);
         let (placements, (_w, h)) = ui
@@ -37176,7 +37174,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// B-1709: post-show `Tabs` switch, `DataList` refill, `GroupBox` resize,
+    /// Post-show `Tabs` switch, `DataList` refill, `GroupBox` resize,
     /// and `DataGrid` model update must invalidate cleanly and paint in full
     /// when flushed with `RDW_ALLCHILDREN | RDW_UPDATENOW` (`0x0180`, no `RDW_ERASE`).
     #[test]

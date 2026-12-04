@@ -1,4 +1,4 @@
-//! Action showcase tours and sample document fixtures for editor apps (B-1037 / B-1040).
+//! Action showcase tours and sample document fixtures for editor apps.
 //!
 //! Provides rich, realistic sample content and action tours for:
 //! - Notepad (`gui_notepad`): multi-paragraph technical document with keyword search/replace

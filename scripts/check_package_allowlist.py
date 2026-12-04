@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package-content allowlist checker (backlog B-824).
+"""Package-content allowlist checker.
 
 Verifies that ``cargo package --list`` for every publishable workspace crate
 matches the checked-in allowlist in ``scripts/package-allowlist.txt``, so that

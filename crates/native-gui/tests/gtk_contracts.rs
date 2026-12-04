@@ -50,7 +50,7 @@ fn gtk_native_contracts() {
 #[path = "support/layout_shell.rs"]
 mod layout_shell;
 
-/// B-1381: TextArea in a vertical container with a toolbar and status bar encapsulates
+/// TextArea in a vertical container with a toolbar and status bar encapsulates
 /// its own scrolling inside a `GtkScrolledWindow`, keeping the toolbar pinned at the top.
 fn gtk_text_editor_keeps_toolbar_pinned_b1381() {
     gtk::init().expect("GTK test display must be available");
@@ -129,7 +129,7 @@ fn gtk_text_editor_keeps_toolbar_pinned_b1381() {
     );
 }
 
-/// B-1383: Verifies that GTK file drop targets accept external file manager drags
+/// Verifies that GTK file drop targets accept external file manager drags
 /// (Thunar, Nautilus, Dolphin) via GdkFileList, GFile, and String formats with COPY|MOVE actions,
 /// and support clean controller unregistration when disabled.
 fn gtk_file_drop_target_contracts_b1383() {
@@ -163,7 +163,7 @@ fn gtk_file_drop_target_contracts_b1383() {
         .expect("enable file drop target on text_area");
     assert!(ui.backend().has_file_drop_target(text_area_id));
 
-    // Verify registered actions include COPY and MOVE (B-1383: Thunar initiates MOVE or COPY|MOVE)
+    // Verify registered actions include COPY and MOVE (Thunar initiates MOVE or COPY|MOVE)
     let actions = ui
         .backend()
         .file_drop_target_actions(text_area_id)
@@ -210,7 +210,7 @@ fn gtk_file_drop_target_contracts_b1383() {
     assert!(ui.backend().has_file_drop_target(text_area_id));
 }
 
-/// B-1516: GTK4 native drag session lifecycle and event ordering contract.
+/// GTK4 native drag session lifecycle and event ordering contract.
 fn gtk_drag_and_drop_session_contracts_b1516() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(&format!(
@@ -590,7 +590,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
         .unwrap();
     assert_eq!(entry_element.text(&driver).unwrap(), "native-only");
 
-    // E2E Driver screenshot integration on GTK4 (B-945)
+    // E2E Driver screenshot integration on GTK4
     let shot = driver
         .screenshot(native_gui::e2e::CaptureTarget::Element(Locator::id(button)))
         .unwrap();
@@ -650,7 +650,7 @@ fn gtk_color_and_font_dialog_contracts() {
     ui.remove(window).expect("remove window cascades");
 }
 
-/// THEOREM-001b (B-529): GTK native contract verification.
+/// THEOREM-001b: GTK native contract verification.
 ///
 /// Asserts that the GTK backend honors the refusal taxonomy and tree invariants
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
@@ -755,7 +755,7 @@ fn gtk_native_contract_invariants() {
     .expect("install data grid rows");
     ui.set_data_grid_selection(grid, &[(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)])
         .expect("install 5-column selection on data grid");
-    // B-1594: GTK applies per-column width overrides (keeping 120 px fallback
+    // GTK applies per-column width overrides (keeping 120 px fallback
     // for unset columns) while per-row height metrics remain unsupported.
     ui.set_data_grid_col_width(grid, 0, 180)
         .expect("apply data grid column width override on GTK");
@@ -1169,7 +1169,7 @@ fn gtk_native_inspection_primitives_b949() {
         .expect("some text");
     assert_eq!(updated_text, "GTK Injected Text");
 
-    // 5. B-948: capture_window_rgba on dialog widget
+    // 5. capture_window_rgba on dialog widget
     let (dw, dh, d_pixels) = ui
         .backend()
         .capture_window_rgba(dialog, false)
@@ -1265,7 +1265,7 @@ fn gtk_clipboard_contracts_b963() {
     assert_eq!(text2.as_deref(), Some("updated_payload_b963"));
 }
 
-/// B-969: a `ProgressBar` created without an authored size must occupy the
+/// A `ProgressBar` created without an authored size must occupy the
 /// shared/Win32 control footprint. Win32 creates every progress bar at its
 /// `default_widget_size` (240x24); GTK previously measured the bare
 /// `GtkProgressBar` natural size (152x4 here) and laid out a degenerate strip
@@ -1330,7 +1330,7 @@ fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
     ui.remove(window).ok();
 }
 
-/// B-970: a stretched flow child of a positioning container must stay at the
+/// A stretched flow child of a positioning container must stay at the
 /// shared layout's computed position instead of filling the flow overlay over
 /// the positioned layer. Before the fix the flow child painted its background
 /// across the whole container, so `gui_keyboard` rendered only the top 57 px
@@ -1426,7 +1426,7 @@ fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
     ui.remove(window).ok();
 }
 
-/// CAP-006 (B-958, B-987): Linux GTK StatusNotifierItem system tray contract.
+/// CAP-006: Linux GTK StatusNotifierItem system tray contract.
 ///
 /// Mirrors the structure of `win32_system_tray_contract` in `crates/native-gui/tests/win32_contracts.rs`.
 /// The refusal path is deterministic on any Linux host by toggling `NATIVE_GUI_DISABLE_SYSTEM_TRAY=1`.
@@ -1484,7 +1484,7 @@ fn gtk_system_tray_contracts() {
         .expect("attach menu");
     assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(Some(menu)));
 
-    // CAP-006 / B-1378: verify DBusMenu and stock tray icon on D-Bus session bus.
+    // CAP-006: verify DBusMenu and stock tray icon on D-Bus session bus.
     if let Ok(conn) =
         gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
     {
@@ -1582,7 +1582,7 @@ fn gtk_system_tray_contracts() {
             );
         }
 
-        // Verify DBusMenu GetGroupProperties returns populated item properties (B-1387)
+        // Verify DBusMenu GetGroupProperties returns populated item properties
         if let Ok(group_res) = conn.call_sync(
             Some(unique.as_str()),
             &menu_path,
@@ -1622,7 +1622,7 @@ fn gtk_system_tray_contracts() {
             );
         }
 
-        // Verify DBusMenu GetProperty returns individual item property (B-1387)
+        // Verify DBusMenu GetProperty returns individual item property
         if let Ok(prop_res) = conn.call_sync(
             Some(unique.as_str()),
             &menu_path,
@@ -1691,7 +1691,7 @@ fn gtk_system_tray_contracts() {
         Err(GuiError::WidgetNotFound(424_242))
     ));
 
-    // Pixel swap (CAP-006, B-1007): valid RGBA raster updates spec and backend.
+    // Pixel swap (CAP-006): valid RGBA raster updates spec and backend.
     let valid_rgba = [0, 0, 255, 255].repeat(4); // 2x2 blue raster
     ui.set_tray_icon_icon(tray_id, Some(valid_rgba.clone()))
         .expect("update tray icon pixels");

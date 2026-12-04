@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Content-mass shrink guard (backlog B-888).
+"""Content-mass shrink guard.
 
 Detects in-place gutting: a commit that removes most of a tracked text file's
 lines without deleting the file, renaming it, or hand-writing a comparable
@@ -111,7 +111,7 @@ def parse_log(out: str) -> list[dict]:
 def load_allowlist(repo: Path) -> list[tuple[str, str | None, str]]:
     """Map commit sha (and optional path) -> reason for incidents already triaged.
 
-    Supports path-scoped entries: `<commit-sha> <path> <reason>` (B-901)
+    Supports path-scoped entries: `<commit-sha> <path> <reason>`
     as well as legacy commit-wide entries: `<commit-sha> <reason>`.
     """
     path = repo / "scripts" / ALLOWLIST_NAME
@@ -347,7 +347,7 @@ def run_self_test() -> int:
             problems.append("a short allowlist prefix suppressed a real finding")
         (repo / "scripts" / ALLOWLIST_NAME).unlink()
 
-        # B-901: Path-scoped allowlisting in multi-file commits.
+        # Path-scoped allowlisting in multi-file commits.
         # Create a commit that guts two files: gutted_a.rs and gutted_b.rs.
         (repo / "gutted_a.rs").write_text("".join(f"a_{i} = 1\n" for i in range(100)), encoding="utf-8")
         (repo / "gutted_b.rs").write_text("".join(f"b_{i} = 1\n" for i in range(100)), encoding="utf-8")

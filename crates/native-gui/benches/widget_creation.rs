@@ -1,6 +1,6 @@
 //! Widget creation and mutation throughput on the Mock backend.
 //!
-//! Backlog B-326 (DEFENSE-001), target (a): trees of 100 / 1K / 10K nodes.
+//! Target (a): trees of 100 / 1K / 10K nodes.
 //! Also measures a single `set_text` mutation on an existing 10,000-node tree,
 //! which maps directly to the PRD section 8.3 budget "individual widget graph
 //! mutations complete in under 100 us on Mock with 10,000 nodes".

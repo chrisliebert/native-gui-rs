@@ -1,4 +1,4 @@
-//! Native paint application shell (PA-101b / B-273).
+//! Native paint application shell (PA-101b).
 //!
 //! MS Paint-style editor built on the shared API: a toolbar with tools, brush
 //! size and a palette; a `Canvas` that displays the document through
@@ -13,7 +13,7 @@
 //! - `NATIVE_GUI_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.
 //! - `NATIVE_GUI_PAINT_SELF_SAVE=<out.(png|jpg)>` saves the edited document.
 //! - `NATIVE_GUI_DRAWING_BOARD_AUTOCLOSE_MS=<ms>` closes the window automatically; the
-//!   shared `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback works too (B-442).
+//!   shared `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback works too.
 
 #![cfg_attr(
     not(any(
@@ -615,7 +615,7 @@ struct DrawingBoardShell {
 ))]
 fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) -> DrawingBoardShell {
     // Window and root column.
-    // B-1462: Root column is strictly non-scrolling so window decorations (toolbar and status)
+    // Root column is strictly non-scrolling so window decorations (toolbar and status)
     // is never scrolled off-screen when interacting with the canvas.
     let window = ui
         .create(WidgetKind::Window, Some("Drawing Board"))
@@ -715,7 +715,7 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
     };
 
     // Toolbar: tools, brush size, open chooser.
-    // B-1720: Enable wrapping so wider native controls (e.g. GTK4 Adwaita
+    // Enable wrapping so wider native controls (e.g. GTK4 Adwaita
     // buttons and horizontal GtkSpinButtons) flow onto a second line instead
     // of clipping "Open Image" past the right window edge at 1280 px.
     let toolbar = ui
@@ -731,7 +731,7 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
         .expect("toolbar non-scrolling");
     ui.attach(root, toolbar).expect("attach toolbar");
 
-    // B-1335: pin floors so Win32 proportional shrink cannot clip icon+label
+    // Pin floors so Win32 proportional shrink cannot clip icon+label
     // buttons ("Undo"/"Clear") or the Size caption ("Si…").
     let btn_new = ui
         .create(WidgetKind::Button, Some("New"))
@@ -893,7 +893,7 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
     ui.attach(toolbar, open_chooser).expect("attach chooser");
 
     // Scrollable document area with the canvas.
-    // B-1462: Only the inner document area scrolls. Toolbar and status remain outside
+    // Only the inner document area scrolls. Toolbar and status remain outside
     // any scrolling container. The scroll container has a bounded minimum size
     // and flex_grow so the outer window never scrolls off the toolbar.
     let scroll = ui
@@ -913,11 +913,11 @@ fn build_drawing_board_shell<B: Backend>(ui: &mut Ui<B>, doc: &PaintDocument) ->
     ui.attach(scroll, canvas).expect("attach canvas");
     let _ = ui.set_accessible_name(canvas, "Drawing canvas");
 
-    // B-1696: Wrap the status label in a dedicated non-scrolling horizontal
+    // Wrap the status label in a dedicated non-scrolling horizontal
     // status bar container with horizontal/uniform padding so `"800x600 · ..."`
     // clears the bottom-left window edge/corner (`x >= 8`), while keeping
     // `scroll` full-bleed inside `root` and `status` outside any scrolling
-    // container per B-1462.
+    // container.
     let status_bar = ui
         .create(WidgetKind::Container, None)
         .expect("status bar container");
@@ -1091,7 +1091,7 @@ fn native_main() {
         let (title, status_text) = paint_shell_core::shell_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
-        // B-306: state-dependent menu items grey out instead of looking
+        // State-dependent menu items grey out instead of looking
         // actionable (typed unsupported on lanes without a mapping).
         let _ = ui.set_menu_item_enabled(menu_items.undo, doc.can_undo());
         let _ = ui.set_menu_item_enabled(menu_items.redo, doc.can_redo());
@@ -1118,7 +1118,7 @@ fn native_main() {
         doc.stroke_to(doc.width() as i32 - 8, doc.height() as i32 - 8);
         let _ = doc.end_stroke();
     } else {
-        // B-1152: Seed initial canvas with representative artwork showing multiple tools
+        // Seed initial canvas with representative artwork showing multiple tools
         // (shapes, lines, brush strokes) and colors so screenshots and initial launches
         // show populated, meaningful content rather than a blank empty sheet.
         seed_representative_artwork(&mut doc);
@@ -1736,7 +1736,7 @@ fn native_main() {
                         }
                     }
                     // Chooser cancel must be visible and leave the document
-                    // untouched (B-249 status feedback).
+                    // untouched.
                     None => {
                         let _ = ui.set_text(status, "Open cancelled");
                     }
@@ -2332,7 +2332,7 @@ mod layout_tests {
         let palette_rect = ui.layout_rect(shell.palette_row).expect("palette rect");
         let scroll_rect = ui.layout_rect(shell.scroll).expect("scroll rect");
 
-        // B-1335 minimum width floors remain intact.
+        // Minimum width floors remain intact.
         for (name, id, min_w) in [
             ("btn_new", shell.btn_new, 72.0),
             ("btn_save", shell.btn_save, 80.0),

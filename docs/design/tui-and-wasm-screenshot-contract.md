@@ -2,10 +2,10 @@
 
 > **Spec type:** Capture-lane contract; load-bearing for the generated visual
 > gallery, manifest, and L4 screenshot evidence.
-> **Date:** 2026-10-18 UTC. **Author:** Lane L1 contract-gallery (dispatch wave 65).
+> **Date:** 2026-10-18 UTC.
 > **Decision owner:** Native GUI maintainer.
-> **Status:** Design baseline for B-1182. The `web` lane has partial captures;
-> the `tui` lane has no committed captures until B-1188/B-1190 land. This
+> **Status:** Design baseline. The `web` lane has partial captures;
+> the `tui` lane has no committed captures yet. This
 > document is normative for both capture scripts and the gallery generator.
 > **Companions:** [WASM/DOM backend](wasm-dom-backend.md),
 > [testing matrix](../quality/testing-matrix.md),
@@ -18,7 +18,7 @@
 The shared visual gallery must compare every application, demo, and widget
 across five lanes: Windows, macOS, Linux, Web, and TUI. The Web and TUI lanes
 are not desktop window servers, so a shared capture contract is required to
-keep their evidence honest and mechanically comparable with the three native
+keep their evidence accurate and mechanically comparable with the three native
 desktop lanes.
 
 This contract fixes:
@@ -33,8 +33,7 @@ This contract fixes:
 - the rule that generated gallery and manifest files are never hand-edited.
 
 It does not claim that the `tui` lane or its captures exist. The TUI backend,
-headless runner, and capture script are tracked separately (B-1183, B-1188,
-B-1190). Until they land, every TUI cell remains `in-development`.
+headless runner, and capture script are tracked separately. Until they land, every TUI cell remains `in-development`.
 
 ## 2. Lane identity and output paths
 
@@ -92,7 +91,7 @@ padding, scrollbars, and host window decorations are excluded.
 | `tui` | headless runner `--bare --example <id>` | 80 x 24 cells, rasterized at 8 x 16 px per cell to 640 x 384 px |
 
 The Web image is clipped to the bounding box of the example's window
-(`#app-root .ng-window`) inside the fixed viewport (B-1550). The page around
+(`#app-root .ng-window`) inside the fixed viewport. The page around
 the window is presentation shell, so a full 1280 x 800 frame was mostly empty
 page; the clip keeps the image the size of the app, like the desktop lanes'
 window captures. The viewport the example lays out in does not change.
@@ -205,7 +204,7 @@ application code and widget model the interactive TUI backend uses.
 A lane that cannot implement a capability must say so in the image. Drawing a
 native-looking control, a fake dialog, a fake tray, or an ASCII imitation of
 a GPU surface is prohibited. For this contract, only the following capability
-classes may render an honest labeled placeholder:
+classes may render a clearly labeled placeholder:
 
 | Capability / widget kind | TUI lane | Web lane (when no real browser surface exists) |
 |---|---|---|
@@ -289,9 +288,9 @@ policy mounts the labeled placeholder through the shared `Ui` API.
   promoted by copying a Web/desktop image or by a hand-written manifest row.
 - No placeholder may be counted as native parity evidence in documentation.
 
-### 8.5 Picker capability progression path (RFC CAP-029 / B-1488)
+### 8.5 Picker capability progression path (RFC CAP-029)
 
-Under normative RFC `CAP-029` (tracked in the internal planning archive),
+Under normative RFC `CAP-029`,
 picker dialogs (`FontDialog` on Web; `ColorDialog`, `FontDialog`, `FileChooserDialog`
 on TUI) progress from static `[degraded capability placeholder]` frames to
 standard platform affordances:
@@ -352,8 +351,7 @@ A lane change is complete only when all of the following pass:
 - No terminal-emulator-specific font metrics; the embedded bitmap font is the
   only raster source.
 - No claim that a labeled placeholder implements the capability.
-- No automatic TUI capture job until the headless runner and script land
-  (B-1188/B-1190); CI wiring is B-1200.
+- No automatic TUI capture job until the headless runner and script land.
 - The Web settle global and TUI stdout markers are design contracts for the
   upcoming capture harnesses. Existing desktop scripts are not required to
   emit them, but they must still honor the serialization lock when they are

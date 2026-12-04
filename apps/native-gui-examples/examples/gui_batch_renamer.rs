@@ -1,5 +1,5 @@
 //! Batch Renamer with optional guarded filesystem rename execution, transactional rollback,
-//! atomic backup journal, and destination collision prevention (B-1477).
+//! atomic backup journal, and destination collision prevention.
 //!
 //! - Set `NATIVE_GUI_BATCH_RENAMER_FOLDER` to an absolute directory to load it at startup.
 //! - By default, guarded filesystem execution is enabled in writable directories with explicit confirmation dialogs.

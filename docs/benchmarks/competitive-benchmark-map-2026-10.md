@@ -253,17 +253,17 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 | Independent reproduction | H | ❌ (T1) | ❌ (T1) | 🟡 community reruns (T1) | ❌ (T1) | 🚧 reviewer required (T1) | ✅ public invitation (T6) |
 
 **Current-state findings (T1):**
-- `scripts/benchmarks/apps/native-gui-form` enabled `features = ["full", "mock"]` and hardcoded `MockBackend`, while the egui, iced, Slint, and fltk form adapters use real UI toolkits. Any W1 timing comparison from that adapter was invalid (fixed in B-1234).
-- All three Native GUI adapters defaulted `observer_kind` to `"compositor-confirmed"` when the request omitted an observer, and hashed a synthetic string as "evidence." The runner cross-checks the marker against the manifest's observer, but the adapter should never manufacture the claim (fixed in B-1233).
+- `scripts/benchmarks/apps/native-gui-form` enabled `features = ["full", "mock"]` and hardcoded `MockBackend`, while the egui, iced, Slint, and fltk form adapters use real UI toolkits. Any W1 timing comparison from that adapter was invalid (since fixed).
+- All three Native GUI adapters defaulted `observer_kind` to `"compositor-confirmed"` when the request omitted an observer, and hashed a synthetic string as "evidence." The runner cross-checks the marker against the manifest's observer, but the adapter should never manufacture the claim (since fixed).
 - `scripts/benchmarks/run_comparison.ps1` is Windows-only; `comparison.md` numbers come from one loaded host.
 - CI enforces four microbenchmark budgets; there is no trend/regression tracking for the rest of the suite.
 - The contract requires 30 paired blocks across two sessions, 10,000 bootstrap resamples, and Holm α=0.05, but it does not require an A/A noise floor, a power/MDE statement, or a pre-registered analysis manifest.
 - No frame-pacing KPI exists; `visible_latency` is defined, but no calibrated observer is implemented.
 
 **Remediation status (2026-10-18):**
-- **Fixed (B-1234):** `native-gui-form` now selects `GtkBackend` on Linux when a display is present, refuses the Mock fallback for non-synthetic runs, and emits clean JSON only. Verified under Xvfb: 1,065 semantic actions, oracle pass, 84.6 ms GTK versus ~10 ms Mock.
-- **Fixed (B-1233):** Form/table/log adapters no longer default to `compositor-confirmed`; non-synthetic runs require an explicit observer descriptor, the runner passes the manifest observer to the adapter, and `evidence_sha256` now covers a real evidence JSON file. The log adapter also rejects malformed start requests.
-- **Open:** the measured Linux campaign, A/A noise floor, frame pacing, multi-platform bare-window lanes, trend tracking, public reproduction package, and generated benchmark page remain tracked as B-1235 through B-1240.
+- **Fixed:** `native-gui-form` now selects `GtkBackend` on Linux when a display is present, refuses the Mock fallback for non-synthetic runs, and emits clean JSON only. Verified under Xvfb: 1,065 semantic actions, oracle pass, 84.6 ms GTK versus ~10 ms Mock.
+- **Fixed:** Form/table/log adapters no longer default to `compositor-confirmed`; non-synthetic runs require an explicit observer descriptor, the runner passes the manifest observer to the adapter, and `evidence_sha256` now covers a real evidence JSON file. The log adapter also rejects malformed start requests.
+- **Open:** the measured Linux campaign, A/A noise floor, frame pacing, multi-platform bare-window lanes, trend tracking, public reproduction package, and generated benchmark page remain open.
 
 **GTM comparison**
 
@@ -302,14 +302,14 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 
 ### P0 — Fix integrity before publishing anything
 
-**Recommendation 1: Make the native form adapter actually native.** *(Implemented as B-1234, 2026-10-18.)*
+**Recommendation 1: Make the native form adapter actually native.** *(Implemented 2026-10-18.)*
 - **Observation** [T1]: `scripts/benchmarks/apps/native-gui-form/Cargo.toml` enabled `mock`, and `src/main.rs` hardcoded `MockBackend`; competitor form adapters use real toolkits.
 - **Implication:** A W1 comparison would measure Native GUI's headless model against competitors' real UI stacks — an invalid result that would undermine credibility.
 - **Response:** Genericize `run()` over `Backend`, select `GtkBackend` on Linux when a display exists, keep `MockBackend` only for synthetic fixture mode, and add a CI assertion that the native-adapter build links a native backend.
 - **Confidence:** H — assumes the GTK adapter can drive the same 40-field form (the table/log adapters already do).
 - **Watch:** `cargo tree -p native-gui-form --features native-adapter` includes `native-gui-gtk`; a non-synthetic run emits a real `presentation` marker only from GTK.
 
-**Recommendation 2: Never manufacture presentation evidence.** *(Implemented as B-1233, 2026-10-18.)*
+**Recommendation 2: Never manufacture presentation evidence.** *(Implemented 2026-10-18.)*
 - **Observation** [T1]: Form/table/log adapters fell back to `observer_kind: "compositor-confirmed"` and hashed a synthetic string when the request omitted an observer.
 - **Implication:** A naive run can produce a "measured" artifact with no external evidence, violating BENCH-001 §1/§4 and poisoning the first public campaign.
 - **Response:** Require an explicit observer descriptor and an evidence artifact path in the request; refuse to emit `presentation` otherwise. Extend the runner to verify that `evidence_sha256` matches a file in the immutable bundle.
@@ -320,7 +320,7 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 - **Observation** [T1]: BENCH-001/runner/reporting/adapters exist; no measured six-framework report has been published; competitors publish recurring data even when flawed.
 - **Implication:** The strongest contract in the category currently has zero citation value. The first neutral Rust GUI task benchmark is an open position.
 - **Response:** Execute the controlled Linux pilot on a quiesced host, produce the immutable bundle and report with wins/losses/ties/inconclusive cells, and link it from the README and docs index. No headline without raw data.
-- **Confidence:** M — depends on a dedicated host and Tauri adapter completion (B-780/B-781/B-775).
+- **Confidence:** M — depends on a dedicated host and Tauri adapter completion.
 - **Watch:** A report with `measured` cells for all six frameworks, version/date scope, and raw bundle links.
 
 ### P1 — Make the evidence defensible
@@ -365,7 +365,7 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 **Recommendation 9: Downgrade overclaims in the v1 performance audit.**
 - **Observation** [T1]: `docs/benchmarks/v1-performance-benchmarks.md` labels the Mock microbenchmark suite "TIER-1" and "EXCEEDS v1.0 PERFORMANCE BUDGETS," while the canonical results file explicitly says the host ran concurrent workloads and no quiesced pass exists.
 - **Implication:** A skeptical reviewer will treat the strongest-sounding claim as the weakest evidence; this undermines the credible parts of the suite.
-- **Response:** Reword to "Mock-engine budgets met; native end-to-end evidence pending," reconcile the layout figures with `benchmark-results.md`, and add a limitations box pointing to B-551/BENCH-006.
+- **Response:** Reword to "Mock-engine budgets met; native end-to-end evidence pending," reconcile the layout figures with `benchmark-results.md`, and add a limitations box.
 - **Confidence:** H — the contradiction is textual and verifiable.
 - **Watch:** `grep -n "TIER-1\|EXCEEDS" docs/benchmarks/v1-performance-benchmarks.md` returns only scoped, caveated claims.
 
@@ -404,7 +404,7 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 |---|---|---|---|---|---|
 | 1 | A neutral Rust GUI task benchmark will be cited by developers within 12 months of publication. | 7 Powers (Cornered Resource), Aggregation | M | No neutral artifact exists; Elanis/Kalbertodt citation patterns | Developers continue to cite vendor charts despite raw data. |
 | 2 | Tauri's Electron baseline stays stale long enough for Native GUI to publish first. | 7 Powers, COAP | M | Electron data ends 2023-09-24; no workflow runs Electron | Tauri refreshes the baseline and adds a gate before Native GUI publishes. |
-| 3 | A quiesced Linux host is available for the campaign. | Chasm (whole product), Recommendations 3/5 | M | B-551 and BENCH-006 are host-gated; current host is loaded | No dedicated host is funded; the campaign slips again. |
+| 3 | A quiesced Linux host is available for the campaign. | Chasm (whole product), Recommendations 3/5 | M | The quiesced-runner pass is host-gated; current host is loaded | No dedicated host is funded; the campaign slips again. |
 | 4 | Native GUI's GTK form adapter can reproduce the W1 trace with equivalent work. | Integrity fix, Win/Loss | H | Table/log adapters already run on GTK; the form uses the same `Ui` API | GTK control differences break the trace or the oracle. |
 | 5 | Frame-pacing observers can meet the 1 ms/1% calibration gate on at least one platform. | Recommendation 6 | M | Contract already sets the gate; GTK/Wayland expose presentation feedback | Observer overhead or resolution fails the gate; cell stays `unsupported`. |
 
@@ -445,7 +445,6 @@ Most developers choose frameworks on ecosystem, docs, and vibes, not benchmarks.
 - `docs/benchmarks/benchmark-results.md`, `docs/benchmarks/comparison.md`, `docs/benchmarks/comparison.json`, `docs/benchmarks/v1-performance-benchmarks.md`.
 - `scripts/benchmarks/run_comparison.ps1`, `scripts/benchmarks/check_bench_budgets.sh`, `scripts/measure_memory.sh`, `scripts/measure_binary_size.sh`.
 - `scripts/benchmarks/apps/native-gui-form/`, `native-gui-table/`, `native-gui-log/`.
-- the internal backlog B-769–B-785, B-551 (archived, gated).
 
 **Competitor primary artifacts (T1)**
 - Tauri benchmark harness and results: <https://github.com/tauri-apps/tauri/tree/dev/bench>, <https://github.com/tauri-apps/benchmark_results> (Tauri data 2026-10-15; Electron data 2023-09-24).

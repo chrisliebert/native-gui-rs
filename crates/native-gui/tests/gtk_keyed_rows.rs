@@ -1,6 +1,6 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
-//! B-569 GTK evidence: the DX-009 keyed-collection capabilities on the GTK
+//! GTK evidence: the DX-009 keyed-collection capabilities on the GTK
 //! lane. A `ListView` inside a scrolling container reports its topmost
 //! visible row through `Ui::visible_anchor` (the scrolled window's
 //! `vadjustment` mapped to the first visible row), and a keyed re-apply

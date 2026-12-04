@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conformance tests for the W4 canvas task contract (BENCH-009 / B-778).
+"""Conformance tests for the W4 canvas task contract (BENCH-009).
 
 Validates:
 1. Frozen workload constants (W4_SEED=774, 1000 primitives, 120 pans, 60 zooms, 200 hit tests, 100 mutations).

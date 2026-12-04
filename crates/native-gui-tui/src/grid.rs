@@ -226,7 +226,7 @@ impl CellGrid {
                 } else {
                     cell.style.fg
                 };
-                // CJK and kana use the generated one-cell table (B-1557);
+                // CJK and kana use the generated one-cell table;
                 // everything else uses the 5x7 font.
                 if let Some(rows) = cjk_glyph(cell.ch) {
                     for (gy, row_bits) in rows.iter().enumerate() {

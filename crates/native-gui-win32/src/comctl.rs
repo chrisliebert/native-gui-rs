@@ -1,4 +1,4 @@
-//! Common Controls v6 for every process that links the backend (B-1580).
+//! Common Controls v6 for every process that links the backend.
 //!
 //! Windows only draws themed ("visual styles") buttons, check boxes, edits,
 //! combo boxes, progress bars and track bars, and only exports the v6-only

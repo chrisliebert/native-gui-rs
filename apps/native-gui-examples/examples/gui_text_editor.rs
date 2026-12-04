@@ -209,7 +209,7 @@ fn text_editor_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem>
     ]
 }
 
-/// Widgets of the Find & Replace prompt (APP-001, B-274).
+/// Widgets of the Find & Replace prompt (APP-001).
 ///
 /// The window is created once and shown/hidden on demand — the same portable
 /// lifecycle the paint app's Save As prompt uses — so the search box keeps its
@@ -233,7 +233,7 @@ struct FindPrompt {
     status: WidgetId,
 }
 
-/// Widgets of the Open Recent picker (APP-001, B-274). It remains a capability
+/// Widgets of the Open Recent picker (APP-001). It remains a capability
 /// fallback where the native menu backend has not implemented dynamic rows.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -397,7 +397,7 @@ fn refresh_recent_list<B: Backend>(
     let _ = ui.set_text(prompt.status, &message);
 }
 
-/// Mirrors the MRU into a dynamic submenu (MENU-002, B-395). Backends that
+/// Mirrors the MRU into a dynamic submenu (MENU-002). Backends that
 /// currently return the typed capability refusal retain the picker fallback.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -818,7 +818,7 @@ fn main() {
     // Latest Open Recent picker selection (item text = path).
     let mut recent_selection: Option<String> = None;
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_NOTEPAD_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);
@@ -979,7 +979,7 @@ fn main() {
         .expect("dispatch should succeed");
 
         // Dirty guard: New and Open refuse to lose unsaved changes. A
-        // response-capable confirmation dialog is the open library gap B-032;
+        // response-capable confirmation dialog is an open library gap;
         // until then the status line explains the refusal.
         let dirty = doc.borrow().is_dirty();
 
@@ -1089,7 +1089,7 @@ fn main() {
         }
 
         // Undo/redo commit the current typing group first, so a burst of
-        // keystrokes undoes as one step (APP-001, B-274).
+        // keystrokes undoes as one step (APP-001).
         if undo_request {
             doc.borrow_mut().commit_edit();
             if doc.borrow_mut().undo() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Revision-based content recovery (backlog B-895).
+"""Revision-based content recovery.
 
 Contains content destruction: when the corruption guards have identified files
 whose bodies were replaced by stubs or summaries - whether the damage is sitting

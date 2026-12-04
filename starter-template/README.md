@@ -23,6 +23,8 @@ package name in `Cargo.toml` and `src/main.rs`. The template depends on
 native-gui = { version = "1.0", default-features = false, features = ["mock", "routes"] }
 ```
 
+> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, replace `version = "1.0"` with `git = "https://github.com/chrisliebert/native-gui-rs"`, or run `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
+
 `Cargo.lock` records the resolved version. While developing against a local
 checkout, point the dependency at the facade crate inside the workspace
 (`crates/native-gui`, not the repository root, which is a virtual workspace):

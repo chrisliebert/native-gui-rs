@@ -1,4 +1,4 @@
-# BIZ-003 comparison runner (backlog B-194)
+# BIZ-003 comparison runner
 #
 # Measures the same three numbers for Native GUI and the framework
 # comparators, with one protocol:
@@ -413,7 +413,7 @@ foreach ($target in $targets) {
     $ttw = $null
     $ws = $null
     if ($isWindowsHost) {
-        # Tree too, so WebView2's processes are counted for Tauri (B-1655).
+        # Tree too, so WebView2's processes are counted for Tauri.
         $ws = Measure-WorkingSet -ExePath $exePath -Title $target.title -TreeWorkingSet
         $status = 'measured'
         $timingJobs += [pscustomobject]@{ name = $target.name; exe = $exePath; args = @(); title = $target.title; loaded_title = $target.loaded_title }
@@ -449,7 +449,7 @@ if ($isWindowsHost) {
 }
 foreach ($r in $results) { $r | Add-Member -NotePropertyName host -NotePropertyValue $hostSpecs -Force }
 
-# --- Webview comparator cells (B-357) --------------------------------------
+# --- Webview comparator cells --------------------------------------
 # Electron and the package-level Tauri cell are measured with the same protocol
 # (time-to-window median, post-show working set) but reported separately:
 # Electron ships an npm runtime plus an app payload instead of a single release

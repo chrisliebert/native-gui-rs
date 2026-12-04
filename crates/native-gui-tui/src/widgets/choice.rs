@@ -140,8 +140,8 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
 
 /// `mark label` fitted to `width` cells. The state mark is never truncated:
 /// a cell too narrow for the label keeps the bare `[x]` / `(o)` instead of
-/// an ellipsized `[..` that hides whether the control is checked (B-1406;
-/// the shared showcase pairs a 22 px checkbox with its own text label).
+/// an ellipsized `[..` that hides whether the control is checked (the shared showcase pairs a 22 px
+/// checkbox with its own text label).
 #[cfg(feature = "widgets-choice")]
 fn mark_and_text(mark: &str, text: &str, width: usize) -> String {
     let mark_width = mark.chars().count();

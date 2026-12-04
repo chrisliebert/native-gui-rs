@@ -6,7 +6,7 @@
 //! [`Sheet::apply_edit`] so the row totals, the grand total, and the status
 //! line are recomputed in one place.
 //!
-//! Commit contract (B-061 inline editors): a backend that owns the editor
+//! Commit contract: a backend that owns the editor
 //! (Win32, GTK) writes the new text through `DataGridModel::set_value_at` and
 //! then emits [`native_gui::UiEvent::GridCellEditingFinished`]; pressing
 //! Escape tears the editor down without either, so a cancelled edit leaves
@@ -608,10 +608,10 @@ pub fn header_label(col: usize) -> &'static str {
     }
 }
 
-/// Price validation error message (B-1467).
+/// Price validation error message.
 pub const PRICE_ERROR_REASON: &str = "price must look like 89.50 or $1,234.50";
 
-/// Parses and validates a price string (B-1467, harness F-40).
+/// Parses and validates a price string (harness F-40).
 ///
 /// Accepts optional leading currency symbols (`$`, `€`, `£`, `¥`), digits with
 /// optional `,` thousands groups in valid positions only, optional `.` and up to
@@ -795,7 +795,7 @@ mod tests {
 
     #[test]
     fn parse_price_accepts_valid_and_rejects_malformed_inputs() {
-        // Valid currency formats (B-1467)
+        // Valid currency formats
         assert_eq!(parse_price("$89.50"), Ok(89.50));
         assert_eq!(parse_price("1,234.50"), Ok(1234.50));
         assert_eq!(parse_price("$1,234.50"), Ok(1234.50));
@@ -811,7 +811,7 @@ mod tests {
         assert_eq!(parse_price("1,000"), Ok(1000.00));
         assert_eq!(parse_price("100000"), Ok(100000.00));
 
-        // Malformed and edge cases per B-1467 and harness F-40
+        // Malformed and edge cases (harness F-40)
         for bad in [
             "1,5",       // Comma not in thousands grouping
             "$1$2",      // Embedded dollar sign
@@ -853,12 +853,12 @@ mod tests {
             sheet.cell_text(2, COL_TOTAL),
             format!("{:.2}", sheet.items()[1].total())
         );
-        // B-1467: $89.50 is accepted without error
+        // $89.50 is accepted without error
         let outcome_dollar = sheet.apply_edit(2, COL_PRICE, "$89.50");
         assert!(outcome_dollar.committed(), "{outcome_dollar:?}");
         assert_eq!(sheet.items()[1].price, 89.50);
 
-        // B-1467: Bad prices are rejected with readable message, not raw float errors
+        // Bad prices are rejected with readable message, not raw float errors
         let rejected = sheet.apply_edit(2, COL_PRICE, "1,5");
         assert!(matches!(rejected, EditOutcome::Rejected { .. }));
         assert!(rejected
@@ -956,21 +956,21 @@ mod csv_tests {
         assert!(Sheet::from_csv(b"item,qty,price,taxable\na,-1,4,true\n").is_err());
         assert!(Sheet::from_csv(b"wrong,headers\na,b\n").is_err());
 
-        // B-1467: CSV with $89.50 and formatted prices loads successfully
+        // CSV with $89.50 and formatted prices loads successfully
         let dollar_csv =
             b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
         let dollar_sheet = Sheet::from_csv(dollar_csv).expect("CSV with $ prices should load");
         assert_eq!(dollar_sheet.items()[0].price, 449.00);
         assert_eq!(dollar_sheet.items()[1].price, 89.50);
 
-        // B-1467: CSV with malformed price surfaces readable error without raw Rust float errors
+        // CSV with malformed price surfaces readable error without raw Rust float errors
         let bad_price_csv = b"item,qty,price,taxable\nMonitor arm,4,$89.555,false\n";
         let err = Sheet::from_csv(bad_price_csv).unwrap_err();
         assert!(err.contains("Row 2, column 3 (Price)"));
         assert!(err.contains("price must look like 89.50 or $1,234.50"));
         assert!(!err.contains("invalid float literal"));
 
-        // B-1467: CSV with malformed quantity surfaces readable error without raw Rust int errors
+        // CSV with malformed quantity surfaces readable error without raw Rust int errors
         let bad_qty_csv = b"item,qty,price,taxable\nMonitor arm,0,$89.50,false\n";
         let err_qty = Sheet::from_csv(bad_qty_csv).unwrap_err();
         assert!(err_qty.contains("Row 2, column 2 (Qty)"));

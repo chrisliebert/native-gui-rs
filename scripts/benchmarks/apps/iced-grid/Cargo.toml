@@ -1,4 +1,4 @@
-# Data-grid comparator for the grid benchmark (B-1650): iced 0.14 with its
+# Data-grid comparator for the grid benchmark: iced 0.14 with its
 # built-in `table` widget inside a `scrollable` (no virtualization).
 # Standalone crate outside the Native GUI workspace; `cargo build --release`.
 [package]

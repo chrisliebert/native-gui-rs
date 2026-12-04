@@ -28,7 +28,7 @@ conformance section below makes them release gates:
 The L0–L4 taxonomy is defined once in the [testing matrix](testing-matrix.md#test-levels);
 this plan owns the scope, suites, and conventions that apply each level.
 
-Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_text_editor`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin (EXPARITY-001, B-311) — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
+Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_text_editor`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin (EXPARITY-001) — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
 
 ### Example styling contract (DX-010)
 
@@ -38,7 +38,7 @@ Pre-implementation spec reference: design records and [widget reference](../refe
 
 The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) extends this L0-L4 taxonomy with capability-level conformance, security, accessibility, performance, and soak gates for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar.
 
-The drawing API migration spike extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`. Backlog epic B-118 tracks delivery.
+The drawing API migration spike extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`.
 
 The test plan covers Windows, Linux, macOS, and the headless Mock backend.
 
@@ -67,7 +67,7 @@ Focus:
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.
 
-### Feature-gated integration test suites & anti-vacuity contract (B-899, B-900, B-910, B-932, B-934)
+### Feature-gated integration test suites & anti-vacuity contract
 
 Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
 - `apps/native-gui-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Text Editor, Todo Board, Dialog flows). Requires `--features e2e`.
@@ -82,7 +82,7 @@ Several integration test suites in the workspace are gated by platform dependenc
 **Anti-Vacuity Rule:**
 An integration test executable must never report `running 0 tests; test result: ok. 0 passed; 0 failed`. Silent zero-test execution masks omitted features in automated tooling and local development.
 
-**Mandatory Manifest Policy (B-932, B-934):**
+**Mandatory Manifest Policy:**
 Every feature-gated integration test suite in `tests/*.rs` across all workspace crates must declare an explicit `[[test]]` block with `required-features = [...]` in the package's `Cargo.toml`. Declaring the requirement in the manifest rather than inside the gated source file ensures that invoking `cargo test --test <name>` without the required features fails loudly with exit code 101/1:
 
 ```toml
@@ -93,9 +93,9 @@ required-features = ["e2e"]
 
 With this in place, an explicit invocation without the feature fails loudly with `error: target `<name>` in package `<package>` requires the features: `<feature>`` instead of returning a false green, and the target can no longer be mistaken for executed coverage.
 
-A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "...")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
+A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "...")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in an earlier version of this guard.
 
-**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p native-gui-core --all-features` for the full native-gui-core unit and integration suite per B-912, and `cargo test -p native-gui --features e2e` for e2e_gallery_scenarios per B-910) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). native-gui-core is now fully covered on all runners.
+**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p native-gui-core --all-features` for the full native-gui-core unit and integration suite, and `cargo test -p native-gui --features e2e` for e2e_gallery_scenarios) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). native-gui-core is now fully covered on all runners.
 
 ### 3) Native backend smoke tests (manual)
 
@@ -160,7 +160,7 @@ do not replace, the native smoke checks above.
 
 ## Canvas drawing conformance
 
-This section is the canonical test contract for backlog B-118 through B-131.
+This section is the canonical test contract for the drawing API.
 The [Canvas API RFC](../design/canvas-api-rfc.md) and architecture spike define intended API
 semantics and this section defines the evidence needed to claim support.
 
@@ -298,7 +298,7 @@ Backend targets and required evidence:
 |---|---|---|
 | Mock/reference | Per-widget scene state plus selected software rasterizer | Structural revisions/invalidations and deterministic RGBA output |
 | GTK4 | Cairo geometry and Pango text | `queue_draw`/draw-callback observation plus captured Canvas pixels |
-| Win32 | GDI retained-scene renderer (`B-201`/`PA-101a`; returns `UnsupportedWidget("canvas_image")` for `Image` primitives) | Invalidated `WM_PAINT` replay, captured client pixels, DPI/device-loss coverage |
+| Win32 | GDI retained-scene renderer (returns `UnsupportedWidget("canvas_image")` for `Image` primitives) | Invalidated `WM_PAINT` replay, captured client pixels, DPI/device-loss coverage |
 | Cocoa | Core Graphics geometry and Core Text | Dirty-rect `NSView` replay, captured view pixels, flipped-coordinate/DPI coverage |
 
 Native comparisons use semantic tolerances for antialiasing and platform text.

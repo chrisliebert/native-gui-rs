@@ -1,4 +1,4 @@
-//! Headless walkthrough for the `Button` contract (ARTPROV-UI-005, B-586;
+//! Headless walkthrough for the `Button` contract (ARTPROV-UI-005;
 //! default features, CI-runnable).
 //!
 //! Mirrors `gui_widget_button.rs` on the Mock backend: the base tree, the

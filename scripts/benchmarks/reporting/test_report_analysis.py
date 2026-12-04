@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixture tests for the BENCH-001 1.1.0 analysis additions (B-1235).
+"""Fixture tests for the BENCH-001 1.1.0 analysis additions.
 
 Run from the repository root:
 

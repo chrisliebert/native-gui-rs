@@ -1,4 +1,4 @@
-//! Action showcase tours and rich sample data fixtures for data apps (B-1039).
+//! Action showcase tours and rich sample data fixtures for data apps.
 //!
 //! Provides declarative tours and realistic, populated datasets for:
 //! - Log Viewer (`gui_log_viewer` / `LogViewerApp`)
@@ -1513,7 +1513,7 @@ impl ProcessMonitorApp {
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Process monitor"))?;
         // Tall enough for every row at its natural height; at 640 the shared
-        // shrink pass squeezed the command and button rows (B-1569).
+        // shrink pass squeezed the command and button rows.
         ui.set_size(window, 680, 700)?;
 
         let root = ui.create(WidgetKind::Container, None)?;

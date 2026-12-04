@@ -20,7 +20,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 native-gui-core = { workspace = true, default-features = false }
-# Shared backend-generic gallery builders (B-1212). This is a leaf crate that
+# Shared backend-generic gallery builders. This is a leaf crate that
 # depends only on native-gui-core, so it cannot recreate the facade cycle the
 # old duplicated registry worked around.
 native-gui-showcase = { workspace = true }

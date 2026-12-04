@@ -1,10 +1,10 @@
-//! Bounded-run budgets for unattended capture and smoke harnesses (MACOS-EX-003b, B-1005).
+//! Bounded-run budgets for unattended capture and smoke harnesses (MACOS-EX-003b).
 //!
 //! A capture or CI runner has to photograph an app's window and then have the
 //! process go away *by itself*: a `TERM` from the script always looks like a
 //! hang, and it skips the app's own teardown. The convention — first
 //! established by `gui_paint`'s `NATIVE_GUI_PAINT_AUTOCLOSE_MS` and generalized by
-//! B-442 — is one environment variable carrying a millisecond budget:
+//!  is one environment variable carrying a millisecond budget:
 //!
 //! - `NATIVE_GUI_<APP>_AUTOCLOSE_MS` — this app's own budget, where `<APP>` is the
 //!   executable's file stem with a `gui_`/`mock_` prefix removed and the rest

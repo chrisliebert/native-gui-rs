@@ -12,7 +12,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # With no arguments every example below runs in order; explicit names run only
 # those. Every spawned example is torn down on all exit paths - normal
 # completion, a failing example, Ctrl+C, SIGTERM/HUP - so an interrupted run
-# cannot leave a resident walkthrough holding its binary (B-481/B-566). The
+# cannot leave a resident walkthrough holding its binary. The
 # examples are launched as their own process (built first, then started
 # directly instead of through `cargo run`), so teardown stops exactly the
 # process this runner spawned.
@@ -115,7 +115,7 @@ fi
 # `cargo run`) so this PID is exactly the example process.
 active_pid=""
 
-# Escalating stop: INT, then TERM, then KILL (B-566).
+# Escalating stop: INT, then TERM, then KILL.
 stop_example() {
   local pid="$1"
   [[ -n "${pid}" ]] || return 0

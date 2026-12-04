@@ -15,7 +15,7 @@ pub(crate) fn draw_container(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
     // A childless, colored container only a few pixels tall is a divider
     // rule. Filling a whole 16 px cell row with it painted a thick empty
     // bar (example browser's orange rule), so draw it as a one-pixel line
-    // over whatever the parent already painted (B-1560).
+    // over whatever the parent already painted.
     if let (Some(color), Some((_, height))) = (spec.background_color, spec.size) {
         if height <= 8 && painter.children_of(spec.id).is_empty() {
             for col in rect.col..rect.right() {
@@ -61,7 +61,7 @@ pub(crate) fn draw_label_with_wrap(
         let row = rect.row + offset;
         // A line wider than its cell box ends in "…" plus one blank cell
         // instead of running straight into the next widget's text, which
-        // printed SQLite Explorer's header as "READ-ONLY DATADB:" (B-1558).
+        // printed SQLite Explorer's header as "READ-ONLY DATADB:".
         let line = if line.chars().count() > rect.width && rect.width > 3 {
             fit(line, rect.width - 1)
         } else {
@@ -87,7 +87,7 @@ pub(crate) fn draw_button(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect
 
     let text = spec.text.as_deref().unwrap_or("");
     // The lane has no native button art, so an icon request renders as its
-    // stable role identifier in a labeled text stand-in (B-1217).
+    // stable role identifier in a labeled text stand-in.
     let labelled;
     let text = match spec.icon {
         Some(role) => {

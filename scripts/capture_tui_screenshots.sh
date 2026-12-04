@@ -5,7 +5,7 @@
 #
 # The capture list is driven by docs/screenshots/manifest.json: every
 # application, demo, and widget entry whose TUI cell is not `unsupported` is
-# handed to the B-1188 headless runner. The runner spawns the real example
+# handed to the headless runner. The runner spawns the real example
 # binary built with `--features tui-backend`, waits for the example's
 # `NATIVE_GUI_CAPTURE_READY <id> 80x24` line, rasterizes the settled 80x24 cell
 # grid at 8x16 px per cell (640x384), writes the PNG, and prints exactly one
@@ -15,7 +15,7 @@
 #
 # Runs are serialized with target/screenshot-capture.lock: a run that cannot
 # take the lock exits 75 without writing anything. Captures default to
-# docs/screenshots/tui; B-1196/B-1197/B-1198 own the committed assets, so a
+# docs/screenshots/tui, which holds the committed assets, so a
 # validation run should use --output-dir target/... instead.
 set -euo pipefail
 
@@ -57,7 +57,7 @@ CELL_ROWS=24
 VIEWPORT_WIDTH=$((CELL_COLS * 8))
 VIEWPORT_HEIGHT=$((CELL_ROWS * 16))
 VIEWPORT_TAG="${VIEWPORT_WIDTH}x${VIEWPORT_HEIGHT}"
-# Contract §7 / item B-1190: a capture must be a real, non-empty PNG; the
+# Contract §7: a capture must be a real, non-empty PNG; the
 # signature + IHDR + IDAT checks below carry the rest of the floor.
 MIN_PNG_BYTES=100
 SETTLE_TIMEOUT_MS="${NATIVE_GUI_CAPTURE_SETTLE_TIMEOUT_MS:-15000}"
@@ -575,7 +575,7 @@ for index in "${!SELECTED_IDS[@]}"; do
   expected_written="NATIVE_GUI_CAPTURE_WRITTEN ${example_id} ${output_path} ${VIEWPORT_TAG}"
 
   # Per-example capture state, mirroring the desktop lanes: the multi-select
-  # example starts collapsed unless NATIVE_GUI_DROPDOWN_OPEN=1 (B-1398; the
+  # example starts collapsed unless NATIVE_GUI_DROPDOWN_OPEN=1 (the
   # r6b review found the TUI cell pictured closed while Linux and Windows
   # were open).
   declare -a capture_env=()

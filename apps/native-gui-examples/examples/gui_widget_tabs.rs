@@ -58,7 +58,7 @@ fn main() {
         .expect("tab one background");
     ui.set_background_color(tab_two, Color::rgb(246, 239, 255))
         .expect("tab two background");
-    // Labels follow attached pages in attach order (B-349).
+    // Labels follow attached pages in attach order.
     ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
         .expect("set tab labels");
     ui.set_selected_index(tabs, 0).expect("select first tab");

@@ -16,7 +16,7 @@
 //! `Cargo.toml`): `rustls`/`ring` compile C code, which must not enter the
 //! shared dev-dependency graph, so the demo speaks `http://` only.
 //!
-//! Lifecycle doctrine (B-506/B-530): progress samples are coalescent lossy
+//! Lifecycle doctrine: progress samples are coalescent lossy
 //! telemetry (`UiProxy::progress` samples may be dropped under queue
 //! pressure), while the final status text, list rows, and completion token
 //! are posted losslessly with a bounded deadline.
@@ -40,7 +40,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub const READ_CHUNK_BYTES: usize = 16 * 1024;
 /// Bytes between forced progress samples when the size is unknown.
 pub const COALESCE_BYTES: u64 = 32 * 1024;
-/// Deadline for the lossless final commit (B-506 bounded-lossless contract).
+/// Deadline for the lossless final commit.
 pub const LOSSLESS_TIMEOUT: Duration = Duration::from_secs(5);
 /// Most recent completions kept in the persisted list.
 pub const MAX_COMPLETED: usize = 20;

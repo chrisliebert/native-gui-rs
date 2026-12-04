@@ -297,7 +297,7 @@ failures=0
 for example in "${examples[@]}"; do
   output_file="${OUTPUT_DIR}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
-  # B-1337: trigger-only capture on every lane.
+  # Trigger-only capture on every lane.
   auto_open_file_chooser="0"
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"

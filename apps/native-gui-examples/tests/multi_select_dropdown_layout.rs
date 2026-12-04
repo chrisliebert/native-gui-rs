@@ -5,7 +5,7 @@
 //! redesign (4abb2876, b4f4a794) puts the field and the " (n selected) ▼ "
 //! launcher on one row; this test keeps that row from squeezing the
 //! launcher and keeps the status line inside the window. The window is
-//! 440x480 so GTK's taller checkbox rows still show the sixth option (B-1597).
+//! 440x480 so GTK's taller checkbox rows still show the sixth option.
 
 #[path = "../examples/common/multi_select_dropdown_core.rs"]
 #[allow(dead_code)]

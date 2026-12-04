@@ -1,4 +1,4 @@
-//! Downstream Common Controls v6 check (B-1578).
+//! Downstream Common Controls v6 check.
 //!
 //! `scripts/check_downstream_comctl6.ps1` copies this file into a crate
 //! outside the repository and builds it there, so the binary gets none of the

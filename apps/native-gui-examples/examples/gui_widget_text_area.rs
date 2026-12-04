@@ -42,7 +42,7 @@ fn main() {
         )
         .expect("text area should be created");
 
-    // Resize handling (B-819): the text area is the window's primary
+    // Resize handling: the text area is the window's primary
     // content, so it keeps a designed minimum but grows with the window.
     ui.set_min_size(text_area, 480, 220)
         .expect("minimum size should be set");

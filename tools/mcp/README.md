@@ -10,11 +10,10 @@ verify-after-write semantics; the verification tools are exec-class with a
 fixed command allowlist; the authoring tools (MCP-004) are pure generators
 and validators that return text for the caller to apply.
 
-Backlog items: **B-281 (MCP-001)** protocol core, **B-282 (MCP-002)**
-serialized backlog coordination, **B-283 (MCP-003)** verification routing
-and execution, and **B-284 (MCP-004)** authoring and scaffolding, from
-the internal `mcp-development-acceleration` doc. The protocol core was proven
-by the `apps/native-gui-examples/examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
+The server is built from four parts: **MCP-001** protocol core, **MCP-002**
+serialized backlog coordination, **MCP-003** verification routing
+and execution, and **MCP-004** authoring and scaffolding. The protocol core was proven
+by the `apps/native-gui-examples/examples/mcp_stdio_prototype.rs` spike; this crate is its
 production home.
 
 ## Quickstart
@@ -30,7 +29,7 @@ cargo run -p native-gui-mcp -- --tool backlog_query '{"status":"open","limit":5}
 cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json
 
 # Claim a row (serialized write; one winner per row).
-cargo run -p native-gui-mcp -- --tool backlog_claim '{"id":"B-123","agent":"backlog-dev 2026-09-13 04:00 UTC"}'
+cargo run -p native-gui-mcp -- --tool backlog_claim '{"id":"<row-id>","agent":"backlog-dev 2026-09-13 04:00 UTC"}'
 
 # Which lanes does this change set need? (pure; no side effects)
 cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json
@@ -72,7 +71,7 @@ cargo test -p native-gui-mcp
 python3 scripts/mcp_stdio_smoke.py
 ```
 
-### Editor wiring and portability (MCP-005, B-285)
+### Editor wiring and portability (MCP-005)
 
 The repository's committed `.vscode/mcp.json` is host-portable: it starts
 `rust-analyzer-mcp` by name and starts the workspace server from the checkout.
@@ -275,7 +274,7 @@ Write protocol, identical for `backlog_claim`, `backlog_update`, and
 6. **Next-free id allocation** happens under the same lock, so concurrent
    appends cannot collide.
 
-Evidence (B-282): unit tests cover validation, claim/update/append, cell
+Evidence: unit tests cover validation, claim/update/append, cell
 rejection, CRLF preservation, and a threaded 8-way claim race with exactly one
 winner per row; `tests/concurrency.rs` proves the same across *processes* by
 racing six real binaries (one claim winner, five typed conflicts; five appends
@@ -284,7 +283,7 @@ validate → claim → competing claim → update through the stdio session; and
 `mcp` CI job runs `backlog_validate` as the hook that fails when a new
 malformed row appears.
 
-## Security and consent model (MCP-005, B-285)
+## Security and consent model (MCP-005)
 
 Three tool classes, each with enforced defaults (design source:
 the internal `mcp-development-acceleration` doc section 5):
@@ -320,7 +319,7 @@ identity (`agent` on claims), so the audit trail mirrors the backlog's
 `Claimed by` convention. CI runs the scripted smoke (`mcp` job) so a
 regression in the refusal paths fails the build.
 
-## Adopter guide: use Native GUI from your agent (MCP-005, B-285)
+## Adopter guide: use Native GUI from your agent (MCP-005)
 
 Application developers get the same server that maintains this repository's
 knowledge tools: point an MCP-capable agent at a checkout and let it answer
@@ -347,7 +346,7 @@ widget/parity questions and run the verification lanes CI uses.
    From a shell:
    `python3 scripts/mcp_stdio_smoke.py --binary "$(command -v native-gui-mcp)"`.
 
-4. **Distribution decision (recorded in B-285):** install from the workspace
+4. **Distribution decision:** install from the workspace
    with `cargo install --path tools/mcp` (or run it with `cargo run` inside a
    checkout). The crate stays `publish = false` - no crates.io publication and
    no separate distribution repository - until the tool schemas get a
@@ -358,7 +357,7 @@ widget/parity questions and run the verification lanes CI uses.
 The official Rust SDK `rmcp` (3.3.0 at the time of this decision) requires
 **Rust 1.88**, while this repository's MSRV was **1.81** at decision time
 (CI `msrv` job previously checked the library with `dtolnay/rust-toolchain@1.81`;
-the MSRV moved to 1.88 under TOOL-003/B-503 — unblocking the SDK — and now
+the MSRV moved to 1.88 under TOOL-003 — unblocking the SDK — and now
 stands at Rust 1.92 in `Cargo.toml`), and its default features pull an async/tokio stack
 (`tokio` io-util/codec, `schemars`, `uuid`, `pastey`) a synchronous read-only
 dev tool does not need. Such dependencies would also require a
@@ -394,7 +393,7 @@ dispatcher in `src/lib.rs` are shaped so that swap stays local.
 - End-to-end lane: `scripts/mcp_stdio_smoke.py`, wired into CI as the `mcp`
   job along with the `backlog_validate` malformed-row hook.
 
-## Authoring and scaffolding (MCP-004, B-284)
+## Authoring and scaffolding (MCP-004)
 
 Five read-only tools cover the authoring loop; all answer from library
 metadata and the checkout, and all return text the caller applies:
@@ -416,7 +415,7 @@ metadata and the checkout, and all return text the caller applies:
   the runner and doc checklist that `scripts/check_example_coverage.py`
   enforces; nothing is written to disk.
 
-**Design-schema home (decision recorded in B-284).** The executable design
+**Design-schema home.** The executable design
 model stays in `apps/native-gui-builder/src/wysiwyg/` (`document.rs` + `json.rs`):
 that crate is editor application state (document-local `NodeId`s, editor
 caps, inspector rules), not a GUI contract the library must carry, and

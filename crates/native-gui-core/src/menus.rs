@@ -32,7 +32,7 @@ impl std::fmt::Display for MenuItemId {
     }
 }
 
-/// In-memory specification and descriptor of one menu item (B-788).
+/// In-memory specification and descriptor of one menu item.
 ///
 /// Models native or simulated menu items across platforms: unique [`MenuItemId`],
 /// visible label text (with access-key mnemonics), optional keyboard accelerator

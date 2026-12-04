@@ -1,7 +1,7 @@
-//! Integration tests for the windowed lazy data-grid model (B-891) on the
+//! Integration tests for the windowed lazy data-grid model on the
 //! Mock lane: misses + repaint signals, residency after delivery through the
 //! drain handle, the paint-pass read pattern over a pinned visible band,
-//! fail-closed cancellation when the model is replaced, and the B-870/B-871
+//! fail-closed cancellation when the model is replaced, and the shared-storage
 //! invariants the windowed path must preserve.
 
 use native_gui_core::widgets::{
@@ -66,7 +66,7 @@ fn ui_installed_windowed_model_misses_then_serves_through_the_drain_handle() {
     assert_eq!(handle.hits(), 1);
     assert_eq!(repaints.count(), 1, "a hit does not re-signal");
 
-    // B-870/B-871 invariants hold on the windowed path: no row matrix, no
+    // Shared-storage invariants hold on the windowed path: no row matrix, no
     // row writes, and the model is retained as a model.
     assert!(
         ui.widget(grid)
@@ -214,7 +214,7 @@ fn replacing_the_model_closes_the_old_request_channel_fail_closed() {
     assert!(!second_handle.is_row_in_flight(2));
 }
 
-/// B-917 Mock evidence: a band pinned through the retained trait object (the
+/// Mock evidence: a band pinned through the retained trait object (the
 /// exact surface a backend paint pass brackets its reads with) refuses to
 /// evict a row mid-pass, and releasing it through the same trait restores
 /// normal LRU eviction.

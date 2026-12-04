@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task adapter for W5: Worker-to-Visible Delivery (BENCH-011 / B-781).
+"""Task adapter for W5: Worker-to-Visible Delivery (BENCH-011).
 
 Exercises worker-to-visible data delivery with 6 independent cells:
 payload (1024, 65536, 1048576 bytes) x rate (1, 10 batches/s) over 60 s.

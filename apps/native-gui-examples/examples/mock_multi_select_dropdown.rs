@@ -312,7 +312,7 @@ fn main() {
     let final_selected = multi_select.selected_items(&ui);
     assert_eq!(final_selected.len(), 5);
 
-    // 4. Verify composite accessibility instrumentation (B-1422)
+    // 4. Verify composite accessibility instrumentation
     let search_spec = ui
         .widget(multi_select.search_input)
         .expect("search_input spec");

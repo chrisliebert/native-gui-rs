@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noise-aware Criterion trend tracking and regression gates (B-1237).
+"""Noise-aware Criterion trend tracking and regression gates.
 
 A regression gate is only useful when it can distinguish a real change from
 run-to-run noise. This tool compares Criterion medians against a per-benchmark

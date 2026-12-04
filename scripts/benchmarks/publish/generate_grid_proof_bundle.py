@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate and validate immutable large-grid proof bundles (BENCH-014 / B-785).
+"""Generate and validate immutable large-grid proof bundles (BENCH-014).
 
 Implements reproducible large-grid (W2-L) proof bundles and rigorous claim
-validation according to the BENCH-001/1.1.0 contract and PRD epic B-769.
+validation according to the BENCH-001/1.1.0 contract and its PRD epic.
 
 Core Validation & Admission Rules:
 ----------------------------------

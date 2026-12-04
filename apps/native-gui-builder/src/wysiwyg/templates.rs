@@ -1,4 +1,4 @@
-//! First-run design templates and the in-app tutorial (PLAN-008 / B-299).
+//! First-run design templates and the in-app tutorial (PLAN-008).
 //!
 //! Six first-party designs cover the requested shapes — dialog form,
 //! list-detail, settings page, calculator-style grid, data-heavy table, and

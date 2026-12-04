@@ -1,6 +1,6 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
-//! B-563 GTK evidence: the WINWIDGET-012 columned `ListView` through the
+//! GTK evidence: the WINWIDGET-012 columned `ListView` through the
 //! shared `Ui`. The lane composes columns inside the shipped `gtk::ListBox`
 //! row contract (see `columned_list_view_composes_headers_and_cells` in
 //! `src/backend/linux_gtk.rs` for the native structure), so the shipped

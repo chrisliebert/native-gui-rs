@@ -1,9 +1,9 @@
-//! Mock-only prototype for DX-009 keyed collection updates (backlog B-263).
+//! Mock-only prototype for DX-009 keyed collection updates.
 //!
 //! **SUPERSEDED / RETIRED**: The DX-009 keyed collection update model is fully
 //! implemented in core (`src/widgets.rs`, `src/ui.rs`) and native backends
-//! (Win32 B-568, GTK B-569, Cocoa B-570) with live adoption in `gui_file_manager`
-//! and `gui_photo_gallery` (B-571). This prototype is retained for historical
+//! (Win32, GTK and Cocoa) with live adoption in `gui_file_manager`
+//! and `gui_photo_gallery`. This prototype is retained for historical
 //! specification reference.
 //!
 //! The design lives in `docs/roadmaps/widget-expansion-roadmap.md` ("Keyed collection

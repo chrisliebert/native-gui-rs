@@ -170,7 +170,7 @@ impl DisplayCapabilities {
 /// so a hostile or unreported scale can never amplify a coordinate.
 ///
 /// This is the shared half of the physical-to-logical input isomorphism
-/// (EVENT-009, B-526): the backend reports the scale through
+/// (EVENT-009): the backend reports the scale through
 /// [`crate::Backend::widget_scale_factor`] and [`crate::Ui`] applies this to
 /// every pointer event it dispatches, so app code always receives logical
 /// coordinates. Call it directly for a raw position that did not come through

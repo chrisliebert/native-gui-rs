@@ -1,4 +1,4 @@
-//! Native GUI owned layout types, geometry, and style specification (B-1084 / B-1080).
+//! Native GUI owned layout types, geometry, and style specification.
 //!
 //! Provides backend-agnostic layout structures for the repository-owned layout engine.
 //!
@@ -571,7 +571,7 @@ pub enum GridAutoFlow {
     Column,
 }
 
-/// Grid track sizing function (B-1094).
+/// Grid track sizing function.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TrackSizingFunction {
@@ -597,7 +597,7 @@ impl GridPlacement {
     }
 }
 
-/// Complete layout style specification (B-1084 / B-1082).
+/// Complete layout style specification.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Style {

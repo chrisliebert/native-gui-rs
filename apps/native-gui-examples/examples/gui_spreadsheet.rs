@@ -2,7 +2,7 @@
 //! line and quoted TSV clipboard copy.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 
 #[path = "common/showcase.rs"]
 #[allow(dead_code)]

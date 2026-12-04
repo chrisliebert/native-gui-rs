@@ -7,7 +7,7 @@
 - PRD: native-gui photo gallery example
 - Version: 1.0
 - Date: 2026-09-12
-- Epic design for backlog rows `B-233` (epic) and `PG-100`–`PG-117`; see the internal backlog.
+- Epic design for `PG-100`–`PG-117`.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), and the WYSIWYG editor (`GH-035`); this epic starts at `GH-036`.
 
@@ -26,9 +26,9 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 ### 1.3 Why this epic now
 
 - **It is the missing "visual media" proof.** The portfolio covers productivity (file manager, notepad), authoring (WYSIWYG, preferences), and data (DataGrid demo, controls lab). A photo gallery proves the library on image-heavy, asynchronous, keyboard-first consumer UX — the category where most GUI toolkits show their seams.
-- **It stress-tests three platform-wide systems at once:** the async UI-thread proxy (`UiProxy`, B-149), image rendering/decoding parity (Image, B-215/B-227), and keyboard/focus navigation (CAP-002). Bugs found here are bugs every image or media app would hit.
+- **It stress-tests three platform-wide systems at once:** the async UI-thread proxy (`UiProxy`), image rendering/decoding parity (Image), and keyboard/focus navigation (CAP-002). Bugs found here are bugs every image or media app would hit.
 - **It is the best marketing artifact available.** Screenshots of a native thumbnail grid, viewer, and slideshow are immediately legible to non-technical audiences and are far more persuasive than per-widget captures.
-- **It drives small, honest library additions.** The three gaps above are bounded, portable, and independently valuable; each is delivered doc-first with Mock + GTK + Win32 parity (Cocoa follows the standard Cocoa lanes).
+- **It drives small, focused library additions.** The three gaps above are bounded, portable, and independently valuable; each is delivered doc-first with Mock + GTK + Win32 parity (Cocoa follows the standard Cocoa lanes).
 
 ## 2. Goals
 
@@ -115,7 +115,7 @@ There is no authentication model. The application inherits the operating system 
 - **Collections sidebar** (Priority: P1)
   - Places (Home, Pictures, Desktop, Downloads) plus subfolders of the current library root rendered as a `TreeView` of albums with photo counts; a Favorites entry.
 - **Async pipeline** (Priority: P0)
-  - Scanning and thumbnail generation run off the UI thread through the `UiProxy` task channel (B-149); the UI thread only applies results.
+  - Scanning and thumbnail generation run off the UI thread through the `UiProxy` task channel; the UI thread only applies results.
   - Bounded work queue, per-generation cancellation, stale-result dropping, and at most two concurrent image decodes.
   - Thumbnail cache under `<app_data_dir>/native-gui/photo-gallery/cache/`; cache keys include path, source modified time, source size, and target geometry, so a changed file regenerates automatically.
 - **Error handling** (Priority: P0)
@@ -126,7 +126,7 @@ There is no authentication model. The application inherits the operating system 
   - Menus expose the same actions with accelerator labels and shortcut hints in tooltips.
 - **Native fidelity, theming, and accessibility** (Priority: P1)
   - Native menus, native folder chooser, native alerts; no custom shell.
-  - Accessible names on tiles, viewer, and controls (B-204+ contract); visible native focus; tooltips that explain the action and its key.
+  - Accessible names on tiles, viewer, and controls (per the accessibility contract); visible native focus; tooltips that explain the action and its key.
   - Shell follows the system/native theme where available; only the viewer backdrop is intentionally dark.
 - **Lightweight organize actions** (Priority: P2)
   - Open in the system viewer (`open`), reveal in the file manager, and optional delete-to-trash (`trash`) behind a native confirm dialog.
@@ -185,7 +185,7 @@ flowchart LR
 - **Failed tile**: placeholder with a warning badge; the inspector shows the decode reason.
 - **Columns**: `cols = max(2, floor((viewport_width - gap) / (tile_width + gap)))`; recomputed on `WindowResized`; the window is rebuilt row-major from the same photo order so selection stays visible.
 - **Paging**: the first 120 photos render; "Show more…" (and PageDown at the last row) appends the next page. Moving the selection beyond the rendered page extends it automatically.
-- **Scrolling**: one vertically scrollable container holds row containers (horizontal) of image cells; explicit child sizes keep GTK and Win32 consistent (the Win32 auto-layout lane B-209 is a tracked dependency for correct reflow).
+- **Scrolling**: one vertically scrollable container holds row containers (horizontal) of image cells; explicit child sizes keep GTK and Win32 consistent (Win32 automatic child layout is needed for correct reflow).
 
 ### 5.4 Viewer specification
 
@@ -198,7 +198,7 @@ flowchart LR
 
 - Controls: play/pause button (toolbar + `Space`), interval selection (2/5/10 s) and loop checkbox in the inspector (also reachable from the View menu).
 - Behavior: starts at the current photo; advances one photo per interval; with loop off, stops at the last photo and shows `End of album — Space to replay`; `Esc` exits the slideshow (first press) — a second `Esc` closes the viewer.
-- Timing: ticks are produced by a background thread (cancellable) and applied on the UI thread through `UiProxy`. On GTK/Cocoa, prompt wake-up depends on B-199; until it lands, PG-113 uses a bounded polling fallback loop and documents the difference.
+- Timing: ticks are produced by a background thread (cancellable) and applied on the UI thread through `UiProxy`. On GTK/Cocoa, prompt wake-up depends on the backend wake handle; until it is available, PG-113 uses a bounded polling fallback loop and documents the difference.
 - During playback the sidebar/inspector/toolbar are hidden; user input (any navigation key) pauses playback rather than fighting the timer.
 
 ### 5.6 Keyboard map
@@ -245,7 +245,7 @@ flowchart LR
 - Zero custom drawing: everything visible is a native control; the only styling is background colors and spacing.
 - Consistent 8 px spacing rhythm; one accent color for selection; muted placeholders that never flash white.
 - No layout shift when thumbnails arrive: reserve geometry first, replace pixels second.
-- No animation in v1 (fade/transitions belong to the motion program, B-163); the app is smooth by virtue of never blocking.
+- No animation in v1 (fade/transitions belong to the motion program); the app is smooth by virtue of never blocking.
 
 ## 6. User stories
 
@@ -316,7 +316,7 @@ Acceptance criteria:
 - Mock tests drive a fake clock and assert the exact advance sequence, including pause, resume, interval change, and end-of-album behavior.
 - `Esc` exits the slideshow, then closes the viewer on the next press.
 
-Tasks: PG-110, PG-113 (depends on B-199 for GTK/Cocoa wake-up).
+Tasks: PG-110, PG-113 (depends on the GTK/Cocoa wake handle).
 
 ### 6.6 GH-041 — Rate and favorite photos that are remembered (P1)
 
@@ -402,11 +402,11 @@ Tasks: PG-110, PG-111, PG-112, PG-114.
 Acceptance criteria:
 
 - Menus, folder chooser, alerts, and focus rings are native on GTK and Win32; there is no custom-drawn shell or webview.
-- Tiles, viewer, and controls expose accessible names/descriptions (per the B-204 model) that update with rating/favorite state.
+- Tiles, viewer, and controls expose accessible names/descriptions (per the accessibility model) that update with rating/favorite state.
 - Shell follows the native/system theme; only the viewer backdrop is intentionally dark.
 - Tooltips explain actions and their shortcuts on the toolbar, tiles, and viewer controls.
 
-Tasks: PG-112, PG-113 (consumes B-204+, B-229–B-232 where available).
+Tasks: PG-112, PG-113 (consumes the accessibility and focus APIs where available).
 
 ### 6.13 GH-048 — Prove the workflow headlessly in CI (P0)
 
@@ -538,20 +538,20 @@ sequenceDiagram
 ### 7.7 Platform notes
 
 - **GTK4**: tiles are `gtk::Picture` cells inside nested Box row containers; the grid container is a `ScrolledWindow`. Clickable images use a `GestureClick` (PG-101). Folder picking uses `FileChooserAction::SelectFolder` (PG-103).
-- **Win32**: tiles are the owner-drawn `Image` control from B-215; fitting uses the shared `ImageFit` math (PG-102); click events come from `SS_NOTIFY`/`STN_CLICKED` bridged into the event queue (PG-101). Correct child reflow depends on the in-flight B-209 auto-layout lane; PG-112 verifies the grid on Windows after it lands.
+- **Win32**: tiles are the owner-drawn `Image` control; fitting uses the shared `ImageFit` math (PG-102); click events come from `SS_NOTIFY`/`STN_CLICKED` bridged into the event queue (PG-101). Correct child reflow depends on Win32 automatic child layout; PG-112 verifies the grid on Windows.
 - **Cocoa**: the new library APIs ship with Cocoa mappings in their rows (compile-verified cross-target from Windows per the `macos-verify` skill); the gallery example itself remains in the normal example lanes and does not block on live macOS evidence.
 - **No custom drawing**: the app never uses `Canvas` in v1; the zoom/pan stretch row (PG-117) consumes the drawing program instead of inventing app-level rendering.
 
 ## 8. Library gaps (doc-first)
 
-| Gap | Why the gallery needs it | Proposed API | Parity plan | Backlog |
-|-----|--------------------------|--------------|-------------|---------|
-| Clickable/activatable `Image` | A composed thumbnail grid needs per-tile click and keyboard activation; images currently emit no events and cannot be focused | `UiEvent::Clicked` (single click) + `UiEvent::Activated { widget_id, index: 0 }` (double click/Enter) from `WidgetKind::Image`; `set_focusable` support; `Ui::on_*` unchanged | Mock records/tests; GTK `GestureClick` on `Picture`; Win32 `SS_NOTIFY` + `STN_CLICKED` bridge; Cocoa click gesture (compile-verified) | PG-101 / B-235 |
-| `ImageFit` | Freezes tile and viewer aspect semantics across backends instead of relying on per-backend defaults | `pub enum ImageFit { Contain, Cover, Fill, None }`; `WidgetSpec.image_fit`; `Ui::set_image_fit` | Mock metadata; GTK `ContentFit`; Win32 fit math in the existing owner-draw paint path; Cocoa `NSImageScaling` mapping | PG-102 / B-236 |
-| Folder-pick mode for `FileChooserDialog` | "Open Folder…" is the primary entry point; the chooser is open-file only today (GTK uses `FileChooserAction::Open`) | `pub enum FileChooserMode { OpenFile, PickFolder }`; `WidgetSpec.file_chooser_mode`; `Ui::set_file_chooser_mode` | Mock records the mode; GTK `SelectFolder` action + label; Win32 `SHBrowseForFolderW`; Cocoa `NSOpenPanel.canChooseDirectories` | PG-103 / B-237 |
-| GTK/Cocoa async wake-up (existing) | Slideshow ticks and thumbnail arrivals should apply promptly on Linux/macOS, not only at the next organic event | `Backend::wake_handle` for GTK/Cocoa | Existing row | B-199 (consume) |
-| Win32 automatic child layout (existing, in flight) | The paged grid composes row containers; Windows must honor explicit child sizes and stack rows | `reflow_from`/`reflow_children` | Existing row | B-209 (consume) |
-| Accessibility/focus contracts (existing) | Tile names, focus order, and keyboard navigation | `set_accessible_name`, `set_focusable`, `KeyDown` | Existing rows (B-204/B-223–B-225) | consume where landed |
+| Gap | Why the gallery needs it | Proposed API | Parity plan |
+|-----|--------------------------|--------------|-------------|
+| Clickable/activatable `Image` | A composed thumbnail grid needs per-tile click and keyboard activation; images currently emit no events and cannot be focused | `UiEvent::Clicked` (single click) + `UiEvent::Activated { widget_id, index: 0 }` (double click/Enter) from `WidgetKind::Image`; `set_focusable` support; `Ui::on_*` unchanged | Mock records/tests; GTK `GestureClick` on `Picture`; Win32 `SS_NOTIFY` + `STN_CLICKED` bridge; Cocoa click gesture (compile-verified) |
+| `ImageFit` | Freezes tile and viewer aspect semantics across backends instead of relying on per-backend defaults | `pub enum ImageFit { Contain, Cover, Fill, None }`; `WidgetSpec.image_fit`; `Ui::set_image_fit` | Mock metadata; GTK `ContentFit`; Win32 fit math in the existing owner-draw paint path; Cocoa `NSImageScaling` mapping |
+| Folder-pick mode for `FileChooserDialog` | "Open Folder…" is the primary entry point; the chooser is open-file only today (GTK uses `FileChooserAction::Open`) | `pub enum FileChooserMode { OpenFile, PickFolder }`; `WidgetSpec.file_chooser_mode`; `Ui::set_file_chooser_mode` | Mock records the mode; GTK `SelectFolder` action + label; Win32 `SHBrowseForFolderW`; Cocoa `NSOpenPanel.canChooseDirectories` |
+| GTK/Cocoa async wake-up (existing) | Slideshow ticks and thumbnail arrivals should apply promptly on Linux/macOS, not only at the next organic event | `Backend::wake_handle` for GTK/Cocoa | Existing row |
+| Win32 automatic child layout (existing, in flight) | The paged grid composes row containers; Windows must honor explicit child sizes and stack rows | `reflow_from`/`reflow_children` | Existing row |
+| Accessibility/focus contracts (existing) | Tile names, focus order, and keyboard navigation | `set_accessible_name`, `set_focusable`, `KeyDown` | Existing rows |
 
 Interim fallbacks if a library row is not yet done: folder picking can fall back to choosing any photo and scanning its parent folder (works on GTK/Win32 today); tile selection can be approximated by a `ListView` filmstrip; the viewer's `1:1` toggle degrades to `Fit`-only. The epic should land PG-101–PG-103 before PG-112/PG-113 so the fallbacks stay unused.
 
@@ -563,7 +563,7 @@ Interim fallbacks if a library row is not yet done: folder picking can fall back
 | B — Core & pipeline | PG-110 (gallery core), PG-111 (thumbnail pipeline) | model, scan, filter/sort, viewer/slideshow state, ratings store, layout math, cache + workers + fixtures | core unit tests ≥ 25; `cargo test`; Mock walkthrough scenarios pass incrementally |
 | C — Shell & UX | PG-112 (native shell), PG-113 (viewer + slideshow) | layout, menus/shortcuts, paged grid, inspector, dark viewer, slideshow controls | `cargo check --examples` (+ gtk-backend), native smoke, screenshots |
 | D — Proof & docs | PG-114 (mock walkthrough + tests), PG-115 (docs/scripts/screenshots) | ≥ 15 headless scenarios, runner/docs/gallery/changelog sync | full gates + `mock_photo_gallery` PASS + gallery verify |
-| E — Stretch | PG-116 (EXIF orientation + huge-image handling), PG-117 (Canvas zoom/pan) | orientation-aware thumbnails, decode-size limits, zoom/pan viewer on the drawing API | per-row gates; PG-117 additionally depends on B-118/B-122/B-125 |
+| E — Stretch | PG-116 (EXIF orientation + huge-image handling), PG-117 (Canvas zoom/pan) | orientation-aware thumbnails, decode-size limits, zoom/pan viewer on the drawing API | per-row gates; PG-117 additionally depends on the drawing API |
 
 Sub-rows PG-116/PG-117 are explicitly optional: the epic closes when Phases A–D land and GH-036–GH-048 pass.
 
@@ -595,8 +595,8 @@ Sub-rows PG-116/PG-117 are explicitly optional: the epic closes when Phases A–
 | Risk | Impact | Mitigation |
 |------|--------|------------|
 | Backend-specific image rendering differences | Tiles/viewer look different; UX suffers | Thumbnails are generated to exact fixed geometry by the app; `ImageFit` freezes viewer behavior; per-backend screenshots verify |
-| GTK/Cocoa wake-up gap (B-199) makes slideshow ticks laggy | Slideshow feels broken on Linux | PG-113 uses a bounded polling fallback and a comment pointing at B-199; the slideshow is P1, not part of the P0 flow |
-| Win32 child layout is mid-repair (B-209) | Grid composition may misrender on Windows | PG-112 verifies after B-209 lands; the grid uses only container composition and explicit sizes, the shapes B-209 targets |
+| GTK/Cocoa wake-up gap makes slideshow ticks laggy | Slideshow feels broken on Linux | PG-113 uses a bounded polling fallback and a comment pointing at the wake handle; the slideshow is P1, not part of the P0 flow |
+| Win32 child layout is mid-repair | Grid composition may misrender on Windows | PG-112 verifies on Windows; the grid uses only container composition and explicit sizes, the shapes Win32 automatic layout handles |
 | No virtualization API (no scroll-offset events) | 50k-photo folders could create too many widgets | Paged grid (120/page, bounded widget count); selection auto-extends pages; documented limitation, not a silent cap |
 | Huge images (50 MP) exhaust memory during decode | Worker OOM / slowdown | ≤ 2 concurrent decodes; PG-116 adds decode-size limits/downscale-on-load; failures contained per tile |
 | EXIF orientation ignored in v1 | Portrait photos may show sideways | Explicit v1 limitation; PG-116 adds orientation handling and regenerates thumbnails |

@@ -1,4 +1,4 @@
-// Same dataset as scripts/benchmarks/apps/grid_dataset.rs (B-1640): row i is
+// Same dataset as scripts/benchmarks/apps/grid_dataset.rs: row i is
 // computed from i alone with the same 32-bit integer hash, via Math.imul.
 "use strict";
 const GRID_COLUMNS = ["ID", "Name", "City", "Department", "Joined", "Score", "Active", "Balance"];

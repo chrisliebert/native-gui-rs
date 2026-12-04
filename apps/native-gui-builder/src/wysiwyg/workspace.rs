@@ -1,4 +1,4 @@
-//! Multi-document builder workspace (PLAN-005 / B-296).
+//! Multi-document builder workspace (PLAN-005).
 //!
 //! The workspace owns one [`EditorShell`] per open document, so every tab
 //! keeps its own undo history, selection, dirty flag, and geometry — the
@@ -10,7 +10,7 @@
 //! Single-journal note: the shared autosave journal (PLAN-003) describes the
 //! most recently active document. Switching tabs is the caller's flush point
 //! ([`EditorShell::autosave_flush`]) because the workspace has no clock;
-//! per-tab journals are a follow-up (see the B-296 row notes).
+//! per-tab journals are a follow-up.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

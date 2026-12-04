@@ -28,7 +28,7 @@ Output bytes contain no generation clock, machine path, or nondeterministic IDs.
 `FROZEN_HASHES` in [report.py](report.py) pins the SHA-256 of both contract
 files, and every run verifies them before it reads a bundle. The contract is a
 read-only input, so a deliberate change to it — including an *additive* section
-such as B-783's `w2_large_grid` (`BENCH-001/1.1.0`, section 7) or a new freeze
+such as the `w2_large_grid` (`BENCH-001/1.1.0`, section 7) or a new freeze
 date — changes the file bytes and therefore the digests. Re-pin in the same
 commit as the contract change:
 
@@ -129,7 +129,7 @@ outside Native GUI/Tauri must remain not-run.
 
 ## Analysis calibration and pre-registration (BENCH-001/1.1.0)
 
-B-1235 adds the additive contract section 8 (`analysis_pre_registration`). The
+The additive contract section 8 (`analysis_pre_registration`) covers this. The
 report verifies the pinned manifest digest before emitting any analysis block:
 
 - `preregistration_payload()` projects exactly the fields named by
@@ -203,8 +203,8 @@ python3 scripts/benchmarks/reporting/report.py --check-contract
 
 Synthetic reports never emit an evidence claim. Actual-input scoped verdicts
 still do not establish publication approval: independent rebuild/replay/report
-regeneration (B-785), adapter admission authenticity, full dataset/oracle
-materialization (B-783), scientific review and evidence freshness remain external
+regeneration, adapter admission authenticity, full dataset/oracle
+materialization, scientific review and evidence freshness remain external
 gates. Hash validation proves artifact integrity, not reviewer authenticity or
 that a claimed visible observation actually happened. `publishable` therefore
 remains false, and `winner` is always null.

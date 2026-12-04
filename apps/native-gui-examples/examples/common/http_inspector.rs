@@ -1,4 +1,4 @@
-//! Shared HTTP/API inspector core (B-709).
+//! Shared HTTP/API inspector core.
 //!
 //! Provides request composition (method, URL, headers, body), local HTTP
 //! transport with abortable mid-flight cancellation and detailed timeline

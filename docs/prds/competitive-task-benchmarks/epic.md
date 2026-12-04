@@ -1,10 +1,8 @@
 # Epic: Competitive Task Benchmarks for Rust Desktop GUIs
 
-- **Epic ID:** BENCH; planning tracker B-769, implementation B-770-B-778.
-- **Scope amendment:** B-779; required Tauri implementation B-780/B-781.
-- **Large-grid amendment:** B-782; contracts, campaign and proof bundles B-783-B-785.
+- **Epic ID:** BENCH (BENCH-001 through BENCH-014).
 - **Date:** 2026-10-03.
-- **Status:** Planned. This PRD defines measurement requirements, not measured
+- **Status:** Specification. This PRD defines measurement requirements, not measured
   results or a claim that native-gui outperforms another library.
 - **Decision:** Which Rust GUI library completes a particular desktop job with
   the best latency, resource cost, and delivery cost on a specified host?
@@ -243,8 +241,8 @@ same competitor runs; do not attribute dataset/contract/host changes to a code
 improvement or withdraw the old result.
 
 W2-L is a required deliverable of the expanded epic, with its own closeout gate
-after the base pilot. B-783 freezes contracts/feasibility, B-784 builds and
-measures the matrix, and B-785 publishes reviewed proof bundles. The base W2
+after the base pilot. BENCH-012 freezes contracts/feasibility, BENCH-013 builds and
+measures the matrix, and BENCH-014 publishes reviewed proof bundles. The base W2
 report may land earlier but must not claim million-row grid performance.
 
 #### Tauri application architecture and fair endpoints
@@ -434,7 +432,7 @@ historical bare-window reports with task results.
   Use synthetic fixtures and isolated profiles; no real personal files,
   destructive shared-cache resets, or machine-wide process termination.
 - Bound RAM, disk and run duration; pause for inadequate capacity rather than
-  deleting shared caches. The active capacity gate B-752 applies.
+  deleting shared caches.
 - Pin and disclose third-party licenses and runtime prerequisites. No
   redistribution before license review; no uploads of private application data.
 
@@ -447,7 +445,7 @@ historical bare-window reports with task results.
 | Tauri depth beyond launch | Required Native GUI/Tauri W1-W3 task/resource/build/shipping cells, loaded W3 probes, W5 delivery and W6 lifecycle curves; idle states across all six; explicit gaps do not count as measured acceptance |
 | Large-grid coverage | W2-L three row scales x two column widths x two profiles x six frameworks per measured OS; every cell shows actual result or explicit failure/gap, not extrapolation |
 | Large-grid usefulness | At 1m rows, Native GUI/Tauri plus two other alternatives complete at least one common profile at both widths with correct full-data and viewport oracles; gaps block this acceptance, not transparency |
-| Verifiable grid claims | 100% of published improvement statements have generated claim manifests/raw bundles, two-session effect gates and independent reproduction; no numerical performance claim before B-785 |
+| Verifiable grid claims | 100% of published improvement statements have generated claim manifests/raw bundles, two-session effect gates and independent reproduction; no numerical performance claim before the proof bundles are published |
 | Sampling/repeatability | Every headline cell has 30 paired blocks in each of two sessions; every performance headline passes repeat-session gates |
 | Evidence completeness | 100% of measured cells link to immutable raw samples, host/configuration, contracts, versions, commands, and oracle evidence |
 | Error transparency | 100% of failed/unsupported/invalid/incomplete attempts represented; zero substituted or invented KPI values |
@@ -465,25 +463,25 @@ cells satisfy transparency, not comparative usefulness or measured coverage.
 
 | Package / backlog | Deliverable | Prerequisites and verification |
 |---|---|---|
-| BENCH-001 / B-770 | Frozen contracts, feasibility, schema and thresholds | Reviewer signs equivalence; fixture tests reject altered tasks |
-| BENCH-002 / B-771 | Linux runner and calibrated instrumentation | B-770; timeout/process ownership and observer-overhead tests |
-| BENCH-003 / B-772 | Five form adapters and dependency locks | B-770; identical state/focus/visible checkpoints; runner needed for measured acceptance |
-| BENCH-004 / B-773 | Table/log adapters | B-772; exact output hashes and visible checkpoints; missing capability rows explicit |
-| BENCH-005 / B-774 | Analysis and report generator | B-770; seeded synthetic data plus edge-case fixtures, byte-stable regeneration |
-| BENCH-006 / B-775 | Controlled Linux desktop pilot including Tauri | B-771/B-772/B-773/B-774/B-780/B-781; capacity available; two sessions and reviewer reproduction |
-| BENCH-007 / B-776 | Windows and macOS lanes | B-775; actual native hosts, calibrated endpoints, separate report matrices |
-| BENCH-008 / B-777 | Publication and regression maintenance | Linux-scoped release after B-775; full desktop closeout after B-776; independent review and claim gates |
-| BENCH-009 / B-778 | Optional canvas comparison extension | B-775; exact scene/hit-test oracle and calibrated frame observations; does not block core publication |
-| BENCH-010 / B-780 | Required Tauri forms/table/log adapters | B-770; measured acceptance B-771; identical oracles, production assets, bounded bridge and attributable webview services |
-| BENCH-011 / B-781 | Data-delivery, loaded response and lifecycle measurements | B-770/B-771/B-772/B-780; B-774 for analysis; exact W5/W6 oracles, idle/background observations and repeated resource curves |
-| BENCH-012 / B-783 | Large-grid fixtures, profiles and feasibility | B-770; oracles, budget/extent/edit/refresh checks and six-framework equivalence review |
-| BENCH-013 / B-784 | Large-grid adapters and controlled campaign | B-783/B-771/B-773/B-780/B-774; same profiles/oracles, native hosts and repeat-session evidence |
-| BENCH-014 / B-785 | Verifiable grid proof bundles and claims | B-784/B-774; independent rebuild/replay and generated claim-manifest validation; B-777 grid messaging waits for this gate |
+| BENCH-001 | Frozen contracts, feasibility, schema and thresholds | Reviewer signs equivalence; fixture tests reject altered tasks |
+| BENCH-002 | Linux runner and calibrated instrumentation | BENCH-001; timeout/process ownership and observer-overhead tests |
+| BENCH-003 | Five form adapters and dependency locks | BENCH-001; identical state/focus/visible checkpoints; runner needed for measured acceptance |
+| BENCH-004 | Table/log adapters | BENCH-003; exact output hashes and visible checkpoints; missing capability rows explicit |
+| BENCH-005 | Analysis and report generator | BENCH-001; seeded synthetic data plus edge-case fixtures, byte-stable regeneration |
+| BENCH-006 | Controlled Linux desktop pilot including Tauri | BENCH-002/BENCH-003/BENCH-004/BENCH-005/BENCH-010/BENCH-011; capacity available; two sessions and reviewer reproduction |
+| BENCH-007 | Windows and macOS lanes | BENCH-006; actual native hosts, calibrated endpoints, separate report matrices |
+| BENCH-008 | Publication and regression maintenance | Linux-scoped release after BENCH-006; full desktop closeout after BENCH-007; independent review and claim gates |
+| BENCH-009 | Optional canvas comparison extension | BENCH-006; exact scene/hit-test oracle and calibrated frame observations; does not block core publication |
+| BENCH-010 | Required Tauri forms/table/log adapters | BENCH-001; measured acceptance BENCH-002; identical oracles, production assets, bounded bridge and attributable webview services |
+| BENCH-011 | Data-delivery, loaded response and lifecycle measurements | BENCH-001/BENCH-002/BENCH-003/BENCH-010; BENCH-005 for analysis; exact W5/W6 oracles, idle/background observations and repeated resource curves |
+| BENCH-012 | Large-grid fixtures, profiles and feasibility | BENCH-001; oracles, budget/extent/edit/refresh checks and six-framework equivalence review |
+| BENCH-013 | Large-grid adapters and controlled campaign | BENCH-012/BENCH-002/BENCH-004/BENCH-010/BENCH-005; same profiles/oracles, native hosts and repeat-session evidence |
+| BENCH-014 | Verifiable grid proof bundles and claims | BENCH-013/BENCH-005; independent rebuild/replay and generated claim-manifest validation; BENCH-008 grid messaging waits for this gate |
 
 Do not claim a whole multi-package implementation row for this PRD session.
 Runner, adapters and analysis can develop in separate scopes after contract
 freeze; live measurements run serially after all prerequisites are green.
-The planned e2e epic B-753 can supply automation after its relevant native
+The e2e feature can supply automation once its relevant native
 contracts land, but benchmark delivery does not depend on unfinished e2e APIs.
 Automation that bypasses event/presentation paths is not acceptable measurement.
 

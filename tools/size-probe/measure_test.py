@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for size-probe measurement script (B-826 / LEAN-P5)."""
+"""Unit tests for size-probe measurement script (LEAN-P5)."""
 
 from __future__ import annotations
 

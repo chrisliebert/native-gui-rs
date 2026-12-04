@@ -59,22 +59,21 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
 
 - **Win32** speaks device pixels. The lane declares Per-Monitor v2 DPI awareness
   before any window exists - the embedded application manifest for
-  examples/benches/bins (WINDPI-001/B-559) and `SetProcessDpiAwarenessContext`
+  examples/benches/bins and `SetProcessDpiAwarenessContext`
   in `Win32Backend::new` for test binaries and library hosts - so windows
   report the display's real DPI. The lane reads the hosting window's DPI
   (`GetDpiForWindow` in `data_grid_window_dpi`, `GetDeviceCaps` in `widget_dpi`) and
   scales logical metrics at the boundary — `scale_grid_metric`,
   `scaled_message_logfont` (via `SystemParametersInfoForDpi`, so metrics that the
   shell already scaled are never scaled twice) — rounding sub-pixel remainders so
-  repeated layout cannot accumulate drift. The real-scale drift run is B-548's
+  repeated layout cannot accumulate drift. The real-scale drift run is
   `win32_layout_scaling_real_dpi_end_to_end` + `dpi_awareness_is_declared_for_backend_windows`,
-  verified end-to-end at 150% display scaling (144 DPI) under B-558.
+  verified end-to-end at 150% display scaling (144 DPI).
 - **GTK4** speaks logical CSS pixels: the layout engine's output maps 1:1 and physical scaling is
   the compositor's job. The lane reads monitor scale factors for display metrics
   (`crates/native-gui-gtk/src/lib.rs`).
 
-The reverse input direction is normalized by the shared `Ui` event path (EVENT-009,
-B-526): before returning each `PointerDown`, `PointerMove`, or `PointerUp` from
+The reverse input direction is normalized by the shared `Ui` event path (EVENT-009): before returning each `PointerDown`, `PointerMove`, or `PointerUp` from
 `wait_event`/`poll_event`, it divides the backend-provided `x` and `y` by
 `max(Backend::widget_scale_factor(widget_id), 1.0)`. Applications receive widget-local
 logical pixels at the 96-DPI baseline, matching the layout space. The backend
@@ -82,8 +81,8 @@ method defaults to `1.0`; a lane that does not report physical-pixel pointer inp
 therefore leaves coordinates unchanged, and scales below `1.0` are also treated as
 identity. `Ui::logical_pointer_projection` remains available for raw positions that
 did not arrive in a `UiEvent`; applying it to event coordinates would divide twice.
-Native-lane conformance and host-gated evidence remain under B-1020, so this shared
-contract does not by itself establish native parity.
+Native-lane conformance and host-gated evidence are separate from this shared
+contract, which does not by itself establish native parity.
 
 Evidence lanes: the layout and guard-matrix suites in `crates/native-gui/tests/functional_flow.rs`;
 [testing-matrix.md](../quality/testing-matrix.md) owns the cell list and capture workflow for the
@@ -99,7 +98,7 @@ These sit beside the two invariants above:
   (`crates/native-gui-core/src/ui.rs` staged event queue).
 - **Accessibility graph homomorphism** — the semantic tree stays homomorphic to the
   layout tree across re-parenting (`crates/native-gui-core/src/access.rs`);
-  property tests tracked as ACCESS-005 (B-514).
+  property tests tracked as ACCESS-005.
 - **Monotonic identifiers and a single-parent forest** — `WidgetId`s are never
   recycled and every widget has at most one parent (`crates/native-gui-core/src/ui.rs`);
   checked by the Mock suites in `crates/native-gui/tests/functional_flow.rs`.
@@ -109,6 +108,6 @@ These sit beside the two invariants above:
 | Invariant | Canonical anchor | Where it is checked |
 |---|---|---|
 | Lossless strings / closure lifetimes | `crates/native-gui-core/src/ui.rs` & backend FFI seams | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
-| Logical → device mapping | `crates/native-gui-core/src/layout/` & DPI scaling helpers | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-558/B-559 real-DPI runs (verified at 150% / 144 DPI) |
+| Logical → device mapping | `crates/native-gui-core/src/layout/` & DPI scaling helpers | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + real-DPI runs (verified at 150% / 144 DPI) |
 | Closed-world kind set | `crates/native-gui-core/src/widgets.rs` | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
 | Single-parent forest / id monotonicity | `crates/native-gui-core/src/ui.rs` | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |

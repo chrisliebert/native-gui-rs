@@ -200,7 +200,7 @@ fn main() {
     let second = readout(&mut ui, &mut demo);
     harness.check(first == second, "re-rendering produces identical rows");
 
-    // 11. B-1760: readout_list height fits all 9 rows cleanly above status inside window bounds.
+    // 11. readout_list height fits all 9 rows cleanly above status inside window bounds.
     let window_size = ui
         .widget(widgets.window)
         .and_then(|spec| spec.size)

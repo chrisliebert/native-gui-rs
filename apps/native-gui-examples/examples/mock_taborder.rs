@@ -229,7 +229,7 @@ fn main() {
         "the event log is rendered into the list view",
     );
 
-    // 11. The fixed-geometry boxes the native capture renders (B-877): every
+    // 11. The fixed-geometry boxes the native capture renders: every
     //     pinned control has a positive box at its authored position, the
     //     boxes are pairwise disjoint, and the plan list ends above the
     //     Delete/Save row it used to paint over.

@@ -1,4 +1,4 @@
-//! Backend-agnostic photo gallery core (PG-110, backlog B-238).
+//! Backend-agnostic photo gallery core (PG-110).
 //!
 //! The module is the application core for the `gui_photo_gallery` /
 //! `mock_photo_gallery` pair. It owns the photo library model (scanning,

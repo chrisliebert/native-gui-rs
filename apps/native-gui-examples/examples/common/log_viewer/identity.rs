@@ -1,4 +1,4 @@
-//! Portable real-file identity support for desktop platforms (B-738).
+//! Portable real-file identity support for desktop platforms.
 //!
 //! On Unix (Linux, macOS), files are identified by their device number (`st_dev`)
 //! and inode number (`st_ino`).

@@ -1249,7 +1249,7 @@ fn glyph(role: IconRole) -> Vec<(Shape, Ink)> {
 mod tests {
     use super::*;
 
-    /// B-1633: a 150 % display gets a 24 px raster for a 16 px icon, and the
+    /// A 150 % display gets a 24 px raster for a 16 px icon, and the
     /// fractional path matches the integer one at whole factors.
     #[test]
     fn fractional_scale_icons_render_at_the_scaled_edge() {

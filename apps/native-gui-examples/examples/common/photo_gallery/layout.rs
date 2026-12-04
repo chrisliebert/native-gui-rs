@@ -1,4 +1,4 @@
-//! Tile-grid math and viewer zoom/pan coordinate pipeline for the photo gallery (PG-110, PG-117, B-238, B-607).
+//! Tile-grid math and viewer zoom/pan coordinate pipeline for the photo gallery (PG-110, PG-117).
 //!
 //! Pure geometry:
 //! 1. Tile grid math: how many tiles fit in a viewport, which slice of the photo
@@ -45,7 +45,7 @@ pub fn grid_shape(viewport: (u32, u32), tile: (u32, u32), gap: u32) -> GridShape
     }
 }
 
-/// Responsive tile grid for a live viewport (B-810): how many columns and
+/// Responsive tile grid for a live viewport: how many columns and
 /// rows of tiles the grid shows and the tile size that spreads those columns
 /// across the full viewport width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,7 +154,7 @@ pub fn tile_position(index: usize, columns: usize, tile: (u32, u32), gap: u32) -
 }
 
 // ---------------------------------------------------------------------------
-// PG-117: Photo Gallery Viewer Zoom and Pan on Canvas (B-607, B-245)
+// PG-117: Photo Gallery Viewer Zoom and Pan on Canvas
 // ---------------------------------------------------------------------------
 
 /// Minimum allowable zoom scale factor (25%, PG-117 section 3.1).

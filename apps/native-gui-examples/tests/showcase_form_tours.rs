@@ -1,4 +1,4 @@
-//! Action showcase tours for form and utility applications (B-1043).
+//! Action showcase tours for form and utility applications.
 //!
 //! Every documented action of gui_calculator, gui_calendar_planner, gui_preferences,
 //! gui_wizard, gui_controls_lab, gui_example_browser, and gui_socket_chat

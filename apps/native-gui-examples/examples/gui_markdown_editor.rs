@@ -1,4 +1,4 @@
-//! Native Markdown Editor word processor demo (B-801, MD-006).
+//! Native Markdown Editor word processor demo (MD-006).
 //!
 //! Provides a WordPad-style live Markdown word processor with:
 //! - RichText editor displaying styled runs (bold, italic, code, headings, etc.)
@@ -89,7 +89,7 @@ fn main() {
     let app = MarkdownEditor::with_sample();
     // `run_app` publishes the TUI/Web capture-ready signal and honours the
     // autoclose budget; the facade's `app::run` selects a backend from
-    // `native-gui`'s own features and would never print READY here (B-1216).
+    // `native-gui`'s own features and would never print READY here.
     if let Err(e) = platform_backend::run_app("NativeGuiRsMarkdownEditor", "Markdown Editor", app) {
         eprintln!("Markdown Editor error: {e}");
     }

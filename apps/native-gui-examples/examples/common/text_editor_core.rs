@@ -1,5 +1,5 @@
-//! Backend-agnostic textpad document model (defense review R-01, backlog
-//! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
+//! Backend-agnostic textpad document model (defense review R-01; polish pack APP-001). Pure Rust —
+//! no
 //! `native-gui` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 /// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
 /// rename that publishes the file stays in the same directory
-/// (PERSIST-002, B-516).
+/// (PERSIST-002).
 fn temp_sibling(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".tmp");
@@ -36,7 +36,7 @@ fn temp_sibling(path: &Path) -> PathBuf {
 
 /// Atomically writes `contents` to `path`: a sibling `.tmp` file is written
 /// first and renamed over the target, so a failure or panic mid-write can
-/// never corrupt an existing file (PERSIST-002, B-516).
+/// never corrupt an existing file (PERSIST-002).
 fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
     let temporary = temp_sibling(path);
     if let Err(error) = fs::write(&temporary, contents) {
@@ -543,7 +543,7 @@ mod test_temp {
                     .unwrap_or(0);
                 // Include sanitized module_path!() so twin test modules compiling
                 // `text_editor_core` (gui_text_editor and showcase_editors) never collide
-                // in parallel runs (B-1697, B-1726).
+                // in parallel runs.
                 let path = base.join(format!(
                     "native_gui_text_editor_{tag}_{sanitized_module}_{pid}_{seq}_{nanos}"
                 ));
@@ -655,7 +655,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "second");
     }
 
-    /// PERSIST-002 (B-516): a failed write must leave the pre-existing file
+    /// PERSIST-002: a failed write must leave the pre-existing file
     /// exactly as it was and keep the document dirty and on its old target.
     #[test]
     fn failed_save_preserves_the_existing_file_and_dirty_state() {
@@ -696,7 +696,7 @@ mod tests {
         assert!(doc.open(&missing).is_err());
     }
 
-    // --- Undo/redo (APP-001, B-274) ----------------------------------------
+    // --- Undo/redo (APP-001) ----------------------------------------
 
     #[test]
     fn typing_bursts_commit_as_one_undo_step() {
@@ -794,7 +794,7 @@ mod tests {
         assert_eq!(doc.committed_text(), Some(doc.text()));
     }
 
-    // --- Find and replace (APP-001, B-274) ---------------------------------
+    // --- Find and replace (APP-001) ---------------------------------
 
     #[test]
     fn find_next_finds_wraps_and_respects_case() {
@@ -876,7 +876,7 @@ mod tests {
         assert_eq!(doc.match_count("wörld", false), 1);
     }
 
-    // --- Recent files (APP-001, B-274) -------------------------------------
+    // --- Recent files (APP-001) -------------------------------------
 
     #[test]
     fn recent_files_dedupe_move_to_front_and_cap() {
@@ -940,7 +940,7 @@ mod tests {
         assert!(RecentFiles::load(&file).is_empty());
     }
 
-    /// B-1697 / B-1726 regression: consecutive/concurrent callers and twin
+    /// Regression: consecutive/concurrent callers and twin
     /// `#[path]` module mounts must get distinct temp directories and clean them
     /// up on drop.
     #[test]

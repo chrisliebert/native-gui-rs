@@ -47,7 +47,7 @@ Options:
   --output-dir <path>                  Output directory (default: docs/screenshots/linux)
   --delay <seconds>                    Settle delay after the example window appears (default: 2.0)
   --preview                            Also open the builder preview through the View menu
-                                       and capture it as <example>_preview.png (B-577;
+                                       and capture it as <example>_preview.png (
                                        requires xdotool and a preview-capable example)
   --showcase                           Capture every action of each example's
                                        showcase tour (NATIVE_GUI_SHOWCASE_STEP) into
@@ -239,7 +239,7 @@ fi
 
 WINDOW_TIMEOUT="15"
 
-# B-577: builder preview capture. The GTK builder's View menu is driven by
+# Builder preview capture. The GTK builder's View menu is driven by
 # coordinate clicks (the L6 probe technique): the View label sits near the
 # left end of the window's menu bar and the popup's first item is Run Preview.
 # The offsets are from the editor window's own origin - the standard Adwaita /
@@ -275,9 +275,9 @@ if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
   done
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
-    # B-968 / B-1274: mirrors the Win32 lane's widget list. Metal canvas is
+    # Mirrors the Win32 lane's widget list. Metal canvas is
     # macOS-only, so the Linux lane cannot capture it and its cell remains
-    # pending. Color and font dialogs land with GTK picker mappings (B-1316).
+    # pending. Color and font dialogs land with GTK picker mappings.
     while IFS= read -r f; do examples+=("$f"); done < <(find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_metal_canvas.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
     # gui_dialog_confirm is widget-category but does not use the gui_widget_
     # prefix, so the glob above misses it.
@@ -441,7 +441,7 @@ capture_window() {
 # Largest visible window of the PID other than the space-separated <excludes>
 # list, at least 120x120 (the View menu popup is 148x108, so it can never
 # win), or an empty string. Used to pick up the builder preview window
-# (B-577). xdotool only.
+# . xdotool only.
 secondary_window_for_pid() {
   local pid="$1" excludes="$2"
   local best="" best_area=0 wid geometry width height area
@@ -470,7 +470,7 @@ secondary_window_for_pid() {
   printf '%s' "${best}"
 }
 
-# B-577: opens the builder preview through the View menu (coordinate clicks,
+# Opens the builder preview through the View menu (coordinate clicks,
 # offsets from the editor's own origin) and captures the window it opens
 # beside the cell as <example>_preview.png. Skipped paths - examples outside
 # PREVIEW_EXAMPLES, a non-xdotool window tool, or no second window - print a
@@ -563,7 +563,7 @@ graceful_stop() {
 failures=0
 profile_dir=""
 app_pid=""
-# B-1405: the File Manager capture browses a short, fixed fixture home so the
+# The File Manager capture browses a short, fixed fixture home so the
 # toolbar path and breadcrumb read the same on every run instead of showing a
 # truncated random mktemp name (`/tmp/native-gui-linux-capture.Bqnyw7sY`).
 FILE_MANAGER_HOME="/tmp/sample-home"
@@ -645,9 +645,9 @@ prepare_batch_renamer_fixture() {
   touch -t 202401010000.00 "${fixture}" "${fixture}"/*.txt
 }
 
-# GALLERY-021/B-450: `gui_photo_gallery` scans a folder pinned through
+# GALLERY-021: `gui_photo_gallery` scans a folder pinned through
 # `NATIVE_GUI_GALLERY_FOLDER`; seed the same deterministic sample set the
-# Windows and macOS lanes use (B-363, scripts/make_gallery_samples.py) so
+# Windows and macOS lanes use (scripts/make_gallery_samples.py) so
 # the Linux cell shows the gallery instead of the empty-library state and
 # the "Sample N" captions use the same smooth font. Fixtures and persisted
 # settings are private per run.
@@ -667,7 +667,7 @@ for example in "${examples[@]}"; do
   fi
   log_file="${LOG_DIR}/${example}.log"
 
-  # B-1337: capture the trigger-only state on every lane (Win/macOS already do).
+  # Capture the trigger-only state on every lane (Win/macOS already do).
   # Opening the GTK modal under Xvfb made the Linux atlas cell incomparable.
   auto_open_file_chooser="0"
 
@@ -738,7 +738,7 @@ for example in "${examples[@]}"; do
       prepare_gallery_fixture
       fixture_env+=("NATIVE_GUI_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
     elif [[ "${example}" == "gui_multi_select_dropdown" ]]; then
-      # B-1398: picture the open option list (Rust/Python checked) like the
+      # Picture the open option list (Rust/Python checked) like the
       # Win32 and TUI cells; the example starts collapsed otherwise.
       fixture_env+=("NATIVE_GUI_DROPDOWN_OPEN=1")
     fi

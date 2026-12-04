@@ -6,7 +6,7 @@ Use this checklist before tagging a release.
 - [ ] Confirm target version in `Cargo.toml`.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
-- [ ] **Claim-evidence review (IRB-001):** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against the statuses in `docs/quality/testing-matrix.md` and `docs/quality/claim-evidence-ledger.md`: macOS claims never exceed the evidence `MATRIX-007` records (compile plus the headless unit/bridge suite; live runtime evidence where it exists) plus the captures that actually exist, and gallery copy marks pending cells instead of implying full coverage.
+- [ ] **Claim-evidence review:** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against the statuses in `docs/quality/testing-matrix.md` and `docs/quality/claim-evidence-ledger.md`: macOS claims never exceed the evidence `MATRIX-007` records (compile plus the headless unit/bridge suite; live runtime evidence where it exists) plus the captures that actually exist, and gallery copy marks pending cells instead of implying full coverage.
 - [ ] If adding new widget families, follow the closed-world checklist in `CONTRIBUTING.md` (`ALL_KINDS`, `WidgetSpec`, `WidgetProperty` applicability, `gui_widget_*`/`mock_widget_*` pairs) and update `docs/reference/widget-reference.md` before code/examples/tests.
 - [ ] Update `ADOPTERS.md` if new production adopters are known (PRD metric 7.2).
 
@@ -27,7 +27,7 @@ Use this checklist before tagging a release.
 - [ ] `cargo check --examples --features windows-backend`
 - [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`
 
-### Builder evidence (PLAN-011 / B-302)
+### Builder evidence
 - [ ] Refresh the builder's editor captures on every lane you can run: `powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor` (Windows) and `bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor` (Linux/Xvfb); macOS stays Mac-gated.
 - [ ] Capture the builder preview on each lane (`View > Run Preview` opens a second window) and keep the editor + preview pair with the release evidence (capture procedure: `docs/quality/testing-matrix.md#screenshots-and-visual-regression`).
 - [ ] View-check every builder capture: panes visible/resizable/DPI-correct, token-correct contrast, no stale frame.

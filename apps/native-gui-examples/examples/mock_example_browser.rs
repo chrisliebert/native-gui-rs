@@ -324,7 +324,7 @@ fn check_app(root: &Path, report: &mut Report) {
         text(&ui, ids.count),
     );
 
-    // B-1452: Pressing Enter in search selects first visible match and focuses the list;
+    // Pressing Enter in search selects first visible match and focuses the list;
     // it MUST NOT spawn cargo run or record a launch.
     send(
         &mut browser,
@@ -346,7 +346,7 @@ fn check_app(root: &Path, report: &mut Report) {
         ),
     );
 
-    // B-1452 / F-10: with Launch disabled (simulate headless build), list Activated spawns nothing.
+    // F-10: with Launch disabled (simulate headless build), list Activated spawns nothing.
     browser.native_backend_override = Some(false);
     if let Some(r) = row {
         browser.select_row(&mut ui, Some(r));
@@ -420,7 +420,7 @@ fn check_app(root: &Path, report: &mut Report) {
             browser.launched.join(" | "),
         );
 
-        // B-1452: while an example is running, it cannot be launched again
+        // While an example is running, it cannot be launched again
         browser.running.insert(TaskId(1), "Button".to_owned());
         browser.refresh_launch_button(&mut ui);
         report.check(

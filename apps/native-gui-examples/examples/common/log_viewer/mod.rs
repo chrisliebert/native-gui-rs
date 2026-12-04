@@ -7,9 +7,9 @@
 //! exceeding the entry budget mark the retained entry incomplete.
 //!
 //! The std-only source detects shorter files and changed creation-time/prefix
-//! fingerprints. Portable verified file identity (B-738) is supported via
+//! fingerprints. Portable verified file identity is supported via
 //! `FileIdentity` (device + inode on Unix, volume + file index on Windows).
-//! No native shell is supplied until portable end-of-viewport/anchor guarantees land (B-737).
+//! No native shell is supplied until portable end-of-viewport/anchor guarantees land.
 //! Worker cancellation interrupts its condition-variable wait, not an OS file
 //! read/open. The small-file lane does not certify hung network filesystems or
 //! a pathname replaced with a special file between metadata and open.
@@ -44,7 +44,7 @@ pub const FILTER_BYTES: usize = 256;
 const PREFIX_BYTES: usize = 64;
 
 /// Replaces C0 control characters (except `\t` and `\n`) and DEL with visible
-/// symbols from Unicode Control Pictures (U+2400 block) or U+FFFD (B-1455).
+/// symbols from Unicode Control Pictures (U+2400 block) or U+FFFD.
 pub fn sanitize_c0_char(c: char) -> char {
     match c {
         '\t' | '\n' => c,
@@ -55,7 +55,7 @@ pub fn sanitize_c0_char(c: char) -> char {
 }
 
 /// Sanitizes a log line so that embedded NUL bytes and C0 control characters are
-/// replaced by visible symbols, preventing backend rejection (e.g. B-1160 / B-1455).
+/// replaced by visible symbols, preventing backend rejection.
 pub fn sanitize_line(text: &str) -> String {
     if !text
         .chars()
@@ -808,7 +808,7 @@ impl Worker {
                                 if e.kind() == io::ErrorKind::NotFound
                                     || e.kind() == io::ErrorKind::PermissionDenied =>
                             {
-                                // B-1443: During log rotation (rename-then-recreate), the file is
+                                // During log rotation (rename-then-recreate), the file is
                                 // momentarily absent or locked while the new file is being written.
                                 // Treat as temporarily empty so the worker thread survives the
                                 // rotation gap and catches the new file on the next poll tick.

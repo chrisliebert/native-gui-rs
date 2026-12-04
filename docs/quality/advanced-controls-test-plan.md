@@ -8,20 +8,21 @@ Navigation: [documentation map](../README.md) | [general test plan](test-plan.md
 
 This plan verifies the portable equivalents of:
 
-- wxPropertyGrid as `PropertyGrid` (backlog B-071 through B-076; capabilities P1-P10).
-- wxStyledTextCtrl as `StyledText` (B-077 through B-083; S1-S18).
-- wxWebView as optional `WebView` (B-084 through B-090; W1-W12).
-- wxColourDialog as `ColorDialog` (B-091 through B-095; C1-C3).
-- wxFontDialog as `FontDialog` (B-091 through B-093 and B-096 through B-097; F1-F3).
-- wxToolBar as `Toolbar` (B-091 through B-092 and B-098 through B-099; T1-T4).
-- Shared advanced-control lifecycle, capabilities, asynchronous operations, policy decisions, batching, conformance, packaging, and release evidence (B-067 through B-070 and B-100).
+- wxPropertyGrid as `PropertyGrid` (capabilities P1-P10).
+- wxStyledTextCtrl as `StyledText` (capabilities S1-S18).
+- wxWebView as optional `WebView` (capabilities W1-W12).
+- wxColourDialog as `ColorDialog` (capabilities C1-C3).
+- wxFontDialog as `FontDialog` (capabilities F1-F3).
+- wxToolBar as `Toolbar` (capabilities T1-T4).
+- Shared advanced-control lifecycle, capabilities, asynchronous operations, policy decisions, batching, conformance, packaging, and release evidence.
 
 The plan covers the Mock, GTK4, Win32, and Cocoa backends. It verifies behavioral equivalence by capability group, not method-for-method compatibility with wxWidgets.
 
 ### Implementation state & historical conformance specification
 
-This document originated in September 2026 as the `ADV-003` conformance specification before the six control families shipped:
-- `PropertyGrid`, `StyledText`, `WebView`, `ColorDialog`, `FontDialog`, and `Toolbar` are now implemented in `native-gui` v1.0.0 with runtime coverage tracked in [Platform Testing Matrix](testing-matrix.md) and [Widget Reference](../reference/widget-reference.md).
+This document originated in September 2026 as the `ADV-003` conformance specification for six control families. Their state in `native-gui` v1.0.0:
+- `ColorDialog`, `FontDialog`, and `Toolbar` are implemented, with runtime coverage tracked in [Platform Testing Matrix](testing-matrix.md) and [Widget Reference](../reference/widget-reference.md).
+- `PropertyGrid`, `StyledText`, and `WebView` are not implemented. The sections below that cover them are the target specification for future work, not a description of shipped behavior.
 - Sections 14, 16, 22, and 23 below specify the target JSON manifest schema, runtime capability snapshot schema, and standalone verification script layout (`docs/quality/manifests/`, `docs/quality/provider-metadata.json`, `scripts/check_capability_manifest.py`, `scripts/verify_runtime_snapshot.py`, `tests/advanced_controls/`) proposed under that specification; those standalone schema files and scripts are not shipped in the current workspace, where verification runs through `cargo test`, `scripts/check_all.py`, and the crate contract suites.
 
 ## 2. Result Vocabulary
@@ -46,7 +47,7 @@ Rules:
 
 ### Entry criteria for an implementation slice
 
-1. Its capability group is specified in the internal advanced-controls roadmap or the `B-092` doc-first addendum.
+1. Its capability group is specified in a design document.
 2. The public model, error semantics, backend mappings, and events are documented in the widget expansion roadmap.
 3. Mock fixtures and oracles are agreed before native code is treated as authoritative.
 4. Required provider SDK/runtime versions and licences are pinned or bounded.
@@ -66,7 +67,7 @@ Rules:
 - 100% of the family's portable capability rows below pass on Mock, GTK4, Win32, and Cocoa.
 - Zero severity-1 accessibility defects, critical/high security findings, known crashes, or undocumented provider differences remain.
 - The family passes a 24-hour native soak on each supported OS when it owns an external engine or long-lived native resource.
-- Two external pilots pass for PropertyGrid and StyledText. WebView additionally requires the three-adopter entry evidence from B-085.
+- Two external pilots pass for PropertyGrid and StyledText. WebView additionally requires the three-adopter entry evidence.
 - Provider version, runtime requirements, deployment instructions, SBOM/licence notices, and upgrade/rollback runbooks are published.
 
 ## 4. Test Levels and Suites
@@ -94,7 +95,7 @@ Cross-cutting suites supplement, rather than replace, L0-L4:
 
 ## 5. Platform and Feature Matrix
 
-| Cell | Host | Backend/provider | Required levels | Planned feature combinations |
+| Cell | Host | Backend/provider | Required levels | Feature combinations |
 |---|---|---|---|---|
 | MATRIX-001 | Linux | Mock | L0-L2 | default, each family alone, all advanced families together |
 | MATRIX-002 | Linux X11 | GTK4 plus Scintilla GTK/WebKitGTK | L0-L4 | `gtk-backend` plus each optional family and aggregate |
@@ -104,7 +105,7 @@ Cross-cutting suites supplement, rather than replace, L0-L4:
 | MATRIX-006 | macOS | Mock | L0-L2 | default, each family alone, all advanced families together |
 | MATRIX-007 | macOS | Cocoa plus Scintilla Cocoa/WKWebView | L0 initially, L1-L3 before family GA | `cocoa-backend` plus each optional family and aggregate |
 
-Planned independent features are `property-grid`, `styled-text`, and `webview`. ColorDialog, FontDialog, and Toolbar may remain in the native backend features if their doc-first design finds no external dependency; B-092 records the decision. `advanced-controls`, if added, is an aggregate only. Default features remain free of Scintilla and browser dependencies.
+The independent features are `property-grid`, `styled-text`, and `webview`. ColorDialog, FontDialog, and Toolbar may remain in the native backend features if their doc-first design finds no external dependency. `advanced-controls`, if added, is an aggregate only. Default features remain free of Scintilla and browser dependencies.
 
 Every pairwise family combination compiles in CI. The full Cartesian feature set is unnecessary unless a conflict is discovered; all-families-together is mandatory.
 
@@ -112,16 +113,16 @@ Every pairwise family combination compiles in CI. The full Cartesian feature set
 
 | ID | Level/suite | Scenario and oracle | Activation |
 |---|---|---|---|
-| ADV-CAP-001 | L1/L2 CCT | Query compile-time and runtime capabilities; names, provider versions, required/optional flags, and unavailable reasons are deterministic and serializable. | B-069 |
-| ADV-CAP-002 | L0/L2 | Call an optional unsupported operation; receive `GuiError::UnsupportedCapability` with family/operation/provider context and no state mutation. | B-069 |
-| ADV-OP-001 | L1/L2 CCT | Start concurrent operations, complete out of order, and prove each terminal event has the correct unique `OperationId`. | B-069 |
-| ADV-OP-002 | L2/L3 STRESS | Cancel before start, during work, after completion, and during parent teardown; exactly one terminal result is observable and late callbacks are ignored safely. | B-069 |
-| ADV-DEC-001 | L1/L2 CCT/SEC | Accept, deny, duplicate, unknown, and expired `DecisionToken`; exactly one valid response is consumed and timeout uses the documented default. | B-069 |
-| ADV-BATCH-001 | L1/L2 CCT | Nested batch/freeze scopes coalesce redraw and intermediate events, preserve final state, and recover after an error or panic boundary. | B-069 |
-| ADV-LIFE-001 | L2/L3 STRESS | Create, attach, show, hide, reparent where supported, remove, recreate, and destroy parent first; no callback targets a freed object. | B-069/B-070 |
-| ADV-THREAD-001 | L1/L3 | Wrong-thread calls return the documented error; approved UI-thread marshalling preserves operation/event order. | B-069 |
+| ADV-CAP-001 | L1/L2 CCT | Query compile-time and runtime capabilities; names, provider versions, required/optional flags, and unavailable reasons are deterministic and serializable. | — |
+| ADV-CAP-002 | L0/L2 | Call an optional unsupported operation; receive `GuiError::UnsupportedCapability` with family/operation/provider context and no state mutation. | — |
+| ADV-OP-001 | L1/L2 CCT | Start concurrent operations, complete out of order, and prove each terminal event has the correct unique `OperationId`. | — |
+| ADV-OP-002 | L2/L3 STRESS | Cancel before start, during work, after completion, and during parent teardown; exactly one terminal result is observable and late callbacks are ignored safely. | — |
+| ADV-DEC-001 | L1/L2 CCT/SEC | Accept, deny, duplicate, unknown, and expired `DecisionToken`; exactly one valid response is consumed and timeout uses the documented default. | — |
+| ADV-BATCH-001 | L1/L2 CCT | Nested batch/freeze scopes coalesce redraw and intermediate events, preserve final state, and recover after an error or panic boundary. | — |
+| ADV-LIFE-001 | L2/L3 STRESS | Create, attach, show, hide, reparent where supported, remove, recreate, and destroy parent first; no callback targets a freed object. | — |
+| ADV-THREAD-001 | L1/L3 | Wrong-thread calls return the documented error; approved UI-thread marshalling preserves operation/event order. | — |
 | ADV-FEAT-001 | L0 COMPAT | Default, single-family, native-plus-family, pairwise, aggregate, examples, doctests, and MSRV combinations compile as specified. | First family feature |
-| ADV-MANIFEST-001 | L1 | Every declared portable capability maps to at least one active test ID per required backend; no stale or duplicate IDs. | B-070 |
+| ADV-MANIFEST-001 | L1 | Every declared portable capability maps to at least one active test ID per required backend; no stale or duplicate IDs. | — |
 
 ## 7. PropertyGrid Cases
 
@@ -823,7 +824,7 @@ Compile-time feature flags indicate which APIs are present in the binary, but th
       "unsupported_operations": [
         {
           "id": "property_grid_virtualization_10k",
-          "reason": "Large model virtualization pending B-075 engine optimization"
+          "reason": "Large model virtualization is not optimized yet"
         }
       ]
     },
@@ -884,7 +885,7 @@ Compile-time feature flags indicate which APIs are present in the binary, but th
 2. **Automated Diffing (`scripts/verify_runtime_snapshot.py`):**
    - The verification script loads the canonical manifest `advanced_capabilities.v1.json` and the generated runtime snapshot.
    - **Check 1: Portable Parity Guarantee.** Every capability marked `tier: "portable"` in the manifest MUST have `"capabilities": { "<id>": true }` in the snapshot. Any `false` value immediately triggers a build-breaking conformance failure.
-   - **Check 2: Gated Capability Honesty.** Every capability with `"capabilities": { "<id>": false }` MUST appear in `unsupported_operations` with an identifier exactly matching `unsupported_identifier` from the manifest.
+   - **Check 2: Gated Capability Accuracy.** Every capability with `"capabilities": { "<id>": false }` MUST appear in `unsupported_operations` with an identifier exactly matching `unsupported_identifier` from the manifest.
    - **Check 3: Zero Silent Dropping.** If an operation is invoked at runtime that is listed as unsupported, the test asserts that `GuiError::UnsupportedCapability("<id>")` is returned.
 
 ---
@@ -1136,7 +1137,7 @@ Each executable test function begins with its lowercase capability test ID, for 
 
 ### Advanced-Control Program Updates (2026-09-14 through 2026-09-28)
 
-1. **ADV-002 Substrate Spike (2026-09-14, B-358 / B-359):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/native-gui-core/src/ui.rs` and `crates/native-gui-mock/src/lib.rs` / `windows_win32.rs`.
-2. **PG-001 & PG-002 (2026-09-14 - 2026-09-16, B-072 / B-073):** Delivered `crates/native-gui-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
-3. **NPC-001 through NPC-003 (2026-09-14 - 2026-09-16, B-092 - B-094):** Delivered `crates/native-gui-core/src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
-4. **ADV-003 Conformance Specification (2026-09-28, B-070):** Established complete versioned capability manifest specification (`capability_manifest.v1.schema.json`), reusable generic backend contract suites architecture (`AdvancedControlContractFixture`), runtime capability snapshot format (`runtime_snapshot.v1.schema.json`), async/policy/batch test harnesses, performance budgets, accessibility bridges, SBOM requirements, and CI matrix configuration.
+1. **ADV-002 Substrate Spike (2026-09-14):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/native-gui-core/src/ui.rs` and `crates/native-gui-mock/src/lib.rs` / `windows_win32.rs`.
+2. **PG-001 & PG-002 (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
+3. **NPC-001 through NPC-003 (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
+4. **ADV-003 Conformance Specification (2026-09-28):** Established complete versioned capability manifest specification (`capability_manifest.v1.schema.json`), reusable generic backend contract suites architecture (`AdvancedControlContractFixture`), runtime capability snapshot format (`runtime_snapshot.v1.schema.json`), async/policy/batch test harnesses, performance budgets, accessibility bridges, SBOM requirements, and CI matrix configuration.

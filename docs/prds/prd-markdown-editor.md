@@ -7,13 +7,13 @@
 - PRD: native-gui MarkPad (live Markdown editor)
 - Version: 1.0
 - Date: 2026-10-03
-- Epic design for backlog rows `B-792` (epic) and `MD-001`–`MD-008` (`B-793`–`B-803`); see the internal backlog.
+- Epic design for `MD-001`–`MD-008`.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) and the sibling PRDs; the highest id in use is `GH-072`, so this epic starts at `GH-073`.
 
 ### 1.2 Product summary
 
-MarkPad is a **WordPad-style word processor whose file format is plain Markdown**. The user types into a single document surface that is *rendered while it is edited*: headings are large, bold text is bold, links are coloured, code is monospaced, and the Markdown syntax that produced the formatting fades into the background instead of disappearing behind a separate preview pane. Saving writes the exact `.md` text the user sees, byte for byte — there is no hidden rich model.
+MarkPad is a **WordPad-style word processor whose file format is plain Markdown**. The user types into a single document surface that is *rendered while it is edited*: headings are large, bold text is bold, links are colored, code is monospaced, and the Markdown syntax that produced the formatting fades into the background instead of disappearing behind a separate preview pane. Saving writes the exact `.md` text the user sees, byte for byte — there is no hidden rich model.
 
 The application is built on genuine native text controls — `GtkTextView` on Linux, RichEdit 4.1 on Windows, `NSTextView` on macOS — with native menus, a native toolbar using ArtProvider icons, and the library theme system for light/dark appearance. No webview, no custom-drawn text engine.
 
@@ -90,7 +90,7 @@ Single-user desktop app; no roles.
   - Status bar: word count, character count, `Ln x, Col y`, dirty marker, file name.
   - Close guard prompts to save unsaved changes; title shows `name.md — MarkPad` with `•` when dirty.
 - **Theming (Priority: P1)**
-  - Uses `Theme::light()` / `Theme::dark()` and `ThemeMode`; style colours (links, code background, dimmed markers, quote bar) derive from `ThemeColors` so both modes are legible.
+  - Uses `Theme::light()` / `Theme::dark()` and `ThemeMode`; style colors (links, code background, dimmed markers, quote bar) derive from `ThemeColors` so both modes are legible.
 
 ## 5. User experience
 
@@ -104,7 +104,7 @@ Single-user desktop app; no roles.
 │                                                            │
 │   # Heading            (large, bold, `#` dimmed)           │
 │   Some **bold** and *italic* text with a [link](…).        │
-│   > quoted paragraph   (indented, quote colour)            │
+│   > quoted paragraph   (indented, quote color)            │
 │   - [x] task item                                          │
 │   ![diagram](assets/diagram.png)   (image below, MD-005)   │
 │                                                            │
@@ -121,7 +121,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 2. **Format by toolbar:** select text, click **B** → `**…**` wraps the selection, the text renders bold, markers dim, selection is preserved around the content.
 3. **Drop an image:** drag `diagram.png` from the file manager onto a paragraph → `` `![diagram](diagram.png)` `` is inserted at the drop point and (MD-005) the image renders inline.
 4. **Drop a link:** drag a URL from a browser → `<https://…>` (or `` `[selection](https://…)` `` when text is selected).
-5. **Theme switch:** View ▸ Dark → shell and document colours swap; the document text is untouched.
+5. **Theme switch:** View ▸ Dark → shell and document colors swap; the document text is untouched.
 
 ### 5.3 Live-preview editing specification
 
@@ -151,7 +151,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 - The native text control supplies screen-reader access; style runs never replace text.
 - Toolbar tools have tooltips and accelerators; every toolbar action is also in a menu.
-- Colour contrast for dimmed markers stays ≥ 3:1 against the background in both themes.
+- Color contrast for dimmed markers stays ≥ 3:1 against the background in both themes.
 
 ## 6. User stories
 
@@ -193,7 +193,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 ### 6.7 GH-079 — Themes (P1)
 
-- **Acceptance criteria:** light, dark, and follow-system modes recolour shell and document styles; screenshots exist for both.
+- **Acceptance criteria:** light, dark, and follow-system modes recolor shell and document styles; screenshots exist for both.
 
 ### 6.8 GH-080 — Headless proof (P0)
 

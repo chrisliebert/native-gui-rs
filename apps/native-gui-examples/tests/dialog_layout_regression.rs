@@ -1,5 +1,5 @@
 //! Stateful layout regression test suite for secondary windows, dialogs,
-//! and dynamic visibility (backlog B-647).
+//! and dynamic visibility.
 //!
 //! Provides reusable geometry assertions in a common window coordinate space:
 //! 1. Positive width/height for all visible children.
@@ -571,7 +571,7 @@ pub struct TestDialog {
 }
 
 impl TestDialog {
-    /// Builds a dialog with uncomputed layout (the pre-B-646 defect baseline).
+    /// Builds a dialog with uncomputed layout (the earlier defect baseline).
     pub fn build_uncomputed(ui: &mut Ui<MockBackend>) -> Self {
         let window = ui
             .create(WidgetKind::Window, Some("File Manager dialog"))
@@ -747,7 +747,7 @@ fn test_overlapping_sibling_action_buttons_rejected() {
 
 #[test]
 fn test_message_label_overlapping_buttons_rejected() {
-    // The exact B-646 regression: message label expands vertically into the button area.
+    // The exact regression: message label expands vertically into the button area.
     let mut ui = Ui::new(MockBackend::default());
     let dialog = TestDialog::build_properly_laid_out(
         &mut ui,
@@ -1034,7 +1034,7 @@ fn test_empty_and_childless_tabs_preserve_minimum_height() {
         following_y
     );
 
-    // 2. Tabs strip with empty container pages (WYSIWYG editor scenario B-657)
+    // 2. Tabs strip with empty container pages (WYSIWYG editor scenario)
     let page1 = ui.create(WidgetKind::Container, None).unwrap();
     let page2 = ui.create(WidgetKind::Container, None).unwrap();
     ui.attach(tab_strip, page1).unwrap();
@@ -1348,7 +1348,7 @@ fn test_wysiwyg_recovery_prompt_dialog_layout() {
 
 #[test]
 fn test_wysiwyg_editor_left_column_layout() {
-    // Regression test for B-660: WYSIWYG editor's left-column list controls
+    // Regression test: WYSIWYG editor's left-column list controls
     // (Palette, Tree, Recents) must have non-overlapping bounds, positive heights,
     // and be contained within the left pane bounds without recents obscuring the rest.
     let mut ui = Ui::new(MockBackend::default());
@@ -1616,7 +1616,7 @@ fn test_dynamic_toolbar_panel_visibility() {
 }
 
 // ============================================================================
-// 8. Scenario & State Coverage Inventory (B-647 Acceptance Criteria)
+// 8. Scenario & State Coverage Inventory
 // ============================================================================
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1791,7 +1791,7 @@ fn test_calculator_app_layout() {
                 )
                 .child(
                     // Status line: transient menu feedback lives here, never
-                    // in the calculator display (B-036).
+                    // in the calculator display.
                     Container::horizontal()
                         .min_size(388.0, 20.0)
                         .flex_grow(0.08)

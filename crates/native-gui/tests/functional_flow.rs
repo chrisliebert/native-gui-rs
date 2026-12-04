@@ -42,7 +42,7 @@ fn functional_invalid_widget_errors() {
     assert_eq!(err, GuiError::WidgetNotFound(1234));
 }
 
-/// B-883: `Ui::set_min_size` records the floor on the shared model and
+/// `Ui::set_min_size` records the floor on the shared model and
 /// forwards it to the backend (Win32 applies it as a size floor in its
 /// automatic layout), and `(0, 0)` clears it on both.
 #[test]
@@ -69,7 +69,7 @@ fn functional_set_min_size_forwards_the_floor_to_the_backend() {
     );
 }
 
-/// WINWIDGET-012 (B-528): the columned list contract round-trips through the
+/// WINWIDGET-012: the columned list contract round-trips through the
 /// shared model and the Mock reference lane, rows stay ragged as given, and
 /// clearing the columns returns to the shipped single-column row contract.
 #[test]
@@ -158,7 +158,7 @@ fn functional_accessible_metadata_round_trips_on_mock() {
     assert_eq!(err, GuiError::WidgetNotFound(4242));
 }
 
-/// ACCESS-005 (B-514) test-side view of one accessibility node, derived only
+/// ACCESS-005 test-side view of one accessibility node, derived only
 /// from the public model (`Ui::accessibility` and the widget spec): the
 /// `name` relation and `described_by` relation the AT bridge will announce.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -232,7 +232,7 @@ fn parent_chain_reaches(ui: &Ui<MockBackend>, node: WidgetId, target: WidgetId) 
     false
 }
 
-/// ACCESS-005 (B-514) property: the derived AT view is a graph homomorphism
+/// ACCESS-005 property: the derived AT view is a graph homomorphism
 /// of the layout tree.
 ///
 /// - every live widget exposes one AT node and no removed widget answers;
@@ -568,7 +568,7 @@ fn functional_theme_tokens_round_trip_on_mock() {
     assert!(ui.theme_overrides(button).is_empty());
 }
 
-/// B-230 semantics: a theme switch replaces the resolved tokens but keeps the
+/// Theme semantics: a theme switch replaces the resolved tokens but keeps the
 /// per-widget overrides registered, so the native backends can re-apply them
 /// on top of the new theme (the Win32 runtime test asserts the visual half).
 #[test]
@@ -609,7 +609,7 @@ fn functional_theme_switch_keeps_widget_overrides() {
     );
 }
 
-/// B-231: the Mock never reads the operating system. A fresh instance
+/// The Mock never reads the operating system. A fresh instance
 /// advertises no detection; injection models a system transition
 /// deterministically and queues the matching `UiEvent::ThemeChanged`.
 #[test]
@@ -701,7 +701,7 @@ fn functional_all_widget_kinds_create_attach_show() {
     let root = ui.create(WidgetKind::Container, None).unwrap();
     ui.attach(window, root).unwrap();
 
-    // `ALL_KINDS` is the shared kind list (B-380); it must enumerate every
+    // `ALL_KINDS` is the shared kind list; it must enumerate every
     // variant, so a new kind lands here and in the guard matrix at once.
     for &kind in ALL_KINDS {
         let id = ui.create(kind, Some("matrix")).unwrap();
@@ -1021,7 +1021,7 @@ fn functional_canvas_input_events_preserve_order() {
     ));
 }
 
-/// Mock oracle for the CAP-002c keyboard contract (B-225): a typed stroke is
+/// Mock oracle for the CAP-002c keyboard contract: a typed stroke is
 /// `KeyDown` -> committed `Char` -> `KeyUp`, and an IME composition reports
 /// its preedit updates followed by one commit `Char` and the closing `None`.
 /// Native lanes must reproduce this stream (Win32 runtime evidence lives in
@@ -1778,7 +1778,7 @@ fn functional_close_guard_run_with_confirms_before_closing_on_mock() {
     });
 }
 
-/// One canonical setter per [`WidgetProperty`] row (THEOREM-001, B-505).
+/// One canonical setter per [`WidgetProperty`] row (THEOREM-001).
 ///
 /// Shared by the guard matrix, the unknown-id sweep, and the transactional
 /// refusal tests, so those views of the contract cannot drift apart.
@@ -1900,14 +1900,14 @@ fn setter_for(property: WidgetProperty) -> Setter {
     }
 }
 
-/// B-380: every kind-restricted `Ui::set_*` derives its guard from the shared
+/// Every kind-restricted `Ui::set_*` derives its guard from the shared
 /// [`WidgetProperty`] applicability table.
 ///
 /// The matrix drives every property row against every [`WidgetKind`] and
 /// asserts the exhaustive runtime contract: kinds outside the row fail with
 /// `UnsupportedWidget` naming the setter, and kinds inside the row never fail
 /// with a kind error. A drifted `matches!` list or a stale table row therefore
-/// fails this test instead of shipping. With THEOREM-001 (B-505) the matrix
+/// fails this test instead of shipping. With THEOREM-001 the matrix
 /// also asserts the refusal path is transactional (no mutation on either
 /// side) and that the shared spec mirrors the Mock native record exactly.
 #[test]
@@ -1955,7 +1955,7 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
     }
 }
 
-/// THEOREM-001 (B-505): every property setter refuses an unknown widget id
+/// THEOREM-001: every property setter refuses an unknown widget id
 /// with the typed `WidgetNotFound` error and mutates nothing while doing so.
 #[test]
 fn functional_unknown_ids_are_rejected_transactionally_across_all_setters() {
@@ -2004,7 +2004,7 @@ impl Lcg {
     }
 }
 
-/// THEOREM-001 (B-505): the tree stays a strict forest (every parent link is
+/// THEOREM-001: the tree stays a strict forest (every parent link is
 /// live, no self-links, no cycles) and the shared spec mirrors the Mock
 /// native record exactly for every live widget.
 fn assert_tree_contract(ui: &Ui<MockBackend>, live: &[WidgetId]) {
@@ -2404,7 +2404,7 @@ fn canvas_surface_presentation_is_monotonic_and_tear_free() {
     assert_eq!(ui.backend().last_canvas_surface(), Some(&surface2));
 }
 
-/// EVENT-009 (B-526): the physical-to-logical input isomorphism round-trips
+/// EVENT-009: the physical-to-logical input isomorphism round-trips
 /// through the shared model and the Mock reference lane. A display fixture
 /// with a 125 % scale makes `Ui::logical_pointer_projection` invert the OS
 /// scaling matrix (physical -> logical), while a lane with no fixture reports
@@ -2458,7 +2458,7 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
     );
 }
 
-/// EVENT-009 (B-526): pointer input is isomorphic across lanes — the shared
+/// EVENT-009: pointer input is isomorphic across lanes — the shared
 /// `Ui` inverts the display scale before dispatch, so an app hit-tests against
 /// the same logical space the layout engine lays out on every backend. A lane that reports
 /// physical pixels (Win32 under Per-Monitor v2, simulated here by a Mock
@@ -2667,7 +2667,7 @@ fn functional_multiple_layout_roots_recompute_independently() {
         let _ = ui.layout_tree.set_style(node, style);
     }
 
-    // 3. Register both windows as layout roots (B-648)
+    // 3. Register both windows as layout roots
     ui.set_layout_root(main_window)
         .expect("main layout root set");
     ui.add_layout_root(dialog_window)
@@ -2748,7 +2748,7 @@ fn functional_multiple_layout_roots_recompute_independently() {
     );
 }
 
-/// Theorem 3 / B-681: Bounded Task Liveness and headless event-loop wake drainage.
+/// Theorem 3: Bounded Task Liveness and headless event-loop wake drainage.
 ///
 /// Verifies that:
 /// 1. `MockBackend`'s wake hook reliably unblocks `ui.wait_event()` when background
@@ -2987,7 +2987,7 @@ fn functional_async_proxy_task_drainage_and_wake_liveness() {
     assert_eq!(ui.poll_event().expect("final poll"), None);
 }
 
-/// Theorem 3.1 / B-681: TaskToken contention, atomic TaskId allocation uniqueness,
+/// Theorem 3.1: TaskToken contention, atomic TaskId allocation uniqueness,
 /// and lossless task completion under queue pressure.
 ///
 /// Verifies:
@@ -3324,7 +3324,7 @@ fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
     ui.show(window).unwrap();
     ui.show(dialog).unwrap();
 
-    // B-948: capture_window_rgba supports dialog kinds
+    // Capture_window_rgba supports dialog kinds
     let (dw, dh, d_pixels) = ui
         .capture_window_rgba(dialog, false)
         .expect("dialog capture");
@@ -3333,7 +3333,7 @@ fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
     assert_eq!(d_pixels.len(), (dw * dh * 4) as usize);
     assert!(d_pixels.iter().any(|&b| b > 0));
 
-    // B-950: Ui::native_read_text with backend read and spec fallback
+    // Ui::native_read_text with backend read and spec fallback
     let btn_text = ui
         .native_read_text(button)
         .expect("read text")
@@ -3345,14 +3345,14 @@ fn functional_dialog_capture_and_ui_native_e2e_accessors_b948_b950() {
         .expect("some text");
     assert_eq!(input_text, "Initial Text");
 
-    // B-950: Ui::native_read_checked
+    // Ui::native_read_checked
     let is_checked = ui
         .native_read_checked(checkbox)
         .expect("read checked")
         .expect("some checked");
     assert!(is_checked);
 
-    // B-950: Ui::native_click and native_type_text
+    // Ui::native_click and native_type_text
     let clicked = ui.native_click(button).expect("click");
     assert!(clicked);
     let typed = ui
@@ -3492,7 +3492,7 @@ fn functional_toolbar_accessible_names_round_trip_to_the_backend() {
 
     let tools = vec![
         // Icon-only tool: the visible text is empty, so the accessible name
-        // comes from the explicit label (DEFENSE2-003, B-412).
+        // comes from the explicit label (DEFENSE2-003).
         ToolbarItem::Tool(
             ToolSpec::new(ToolId(1), "")
                 .with_icon(IconRole::Save)
@@ -3614,9 +3614,9 @@ fn functional_tray_icon_bytes_reach_the_backend() {
 #[test]
 fn functional_autoclose_env_contract_bounds_a_mock_run() {
     // The capture and smoke runners export the app-specific variable plus the
-    // shared fallback for every example they launch (B-442; see
+    // shared fallback for every example they launch (see
     // `scripts/capture_macos_screenshots.sh`), so the library bootstrap has to
-    // answer the same names without any script change (MACOS-EX-003b, B-1005).
+    // answer the same names without any script change (MACOS-EX-003b).
     fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let map: std::collections::HashMap<String, String> = pairs
             .iter()
@@ -3676,7 +3676,7 @@ fn functional_autoclose_env_contract_bounds_a_mock_run() {
     assert_eq!(stop, RunStop::TimedOut);
 }
 
-/// Mock geometry regression test for B-1143: toolbar button labels and input labels
+/// Mock geometry regression test: toolbar button labels and input labels
 /// must have sufficient allocated width across toolbars and dialog triggers so
 /// their text labels ("Open CSV…", "Export visible…", "🗑 Clear / Reset", "Args (space-separated):")
 /// are never clipped or truncated.
@@ -3733,7 +3733,7 @@ fn functional_toolbar_button_labels_sufficient_geometry_b_1143() {
     assert!(args_spec.size.unwrap().0 >= 180);
 }
 
-/// Boundary tests for MAX_LAYOUT_DEPTH (128) on Ui::attach / reparent (B-1250).
+/// Boundary tests for MAX_LAYOUT_DEPTH (128) on Ui::attach / reparent.
 /// Depth 128 is accepted; depth 129 is rejected before any mutation.
 #[test]
 fn functional_attach_max_layout_depth_boundary_b_1250() {
@@ -3776,7 +3776,7 @@ fn functional_attach_max_layout_depth_boundary_b_1250() {
     );
 }
 
-/// B-1482: Typed async request-response bridge for Tauri invoke() migration:
+/// Typed async request-response bridge for Tauri invoke() migration:
 /// 1. `Ui::spawn_task_with_callback` executes background computation on worker thread.
 /// 2. Completion callback receives typed result directly on UI thread.
 /// 3. Updates UI without manual TaskToken-to-request bookkeeping maps.
@@ -3833,7 +3833,7 @@ fn functional_async_spawn_task_with_callback_typed_payload_delivery() {
     );
 }
 
-/// B-1482: TaskHandle cancellation suppresses the completion callback.
+/// TaskHandle cancellation suppresses the completion callback.
 #[test]
 fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() {
     let mut ui = Ui::new(MockBackend::default());
@@ -3874,7 +3874,7 @@ fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() 
     );
 }
 
-/// B-1485: Worker panic inside `spawn_task_with_callback` is isolated:
+/// Worker panic inside `spawn_task_with_callback` is isolated:
 /// 1. The panic does not bring down the application.
 /// 2. The completion callback is safely dropped without executing.
 /// 3. The `TaskHandle` is marked finished.
@@ -3949,7 +3949,7 @@ fn functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans
     );
 }
 
-/// B-1485: `try_spawn_task_with_callback` succeeds under normal operation and returns Ok(TaskHandle).
+/// `try_spawn_task_with_callback` succeeds under normal operation and returns Ok(TaskHandle).
 #[test]
 fn functional_async_try_spawn_task_with_callback_success() {
     let mut ui = Ui::new(MockBackend::default());
@@ -3960,7 +3960,8 @@ fn functional_async_try_spawn_task_with_callback_success() {
     assert!(!handle.is_cancelled());
 }
 
-/// B-1491: `TaskToken::sleep_or_cancelled` enables background workers to abort long sleeps promptly upon handle cancellation.
+/// `TaskToken::sleep_or_cancelled` enables background workers to abort long sleeps promptly upon
+/// handle cancellation.
 #[test]
 fn functional_async_spawn_task_with_callback_interruptible_sleep_on_cancel() {
     let mut ui = Ui::new(MockBackend::default());

@@ -1,4 +1,4 @@
-//! Constrained flex layout engine supporting single-line and multi-line wrapping (B-1092, B-1093 / B-1080).
+//! Constrained flex layout engine supporting single-line and multi-line wrapping.
 //!
 //! Provides:
 //! - Single-line flex layout (`FlexDirection::Row`, `Column`, `RowReverse`, `ColumnReverse`).
@@ -235,7 +235,7 @@ pub fn compute_single_line_flex(
     Ok(placements)
 }
 
-/// Computes multi-line flex layout (`FlexWrap::Wrap` or `FlexWrap::WrapReverse`, B-1093).
+/// Computes multi-line flex layout (`FlexWrap::Wrap` or `FlexWrap::WrapReverse`).
 pub fn compute_multi_line_flex(
     container_style: &Style,
     container_inner: Size<f32>,

@@ -1,4 +1,4 @@
-//! Action showcase tours (B-1037 / B-1038).
+//! Action showcase tours.
 //!
 //! A tour lists every user-facing action of one app example as a [`Step`].
 //! A step is a short script of real inputs (menu picks, button clicks, typed

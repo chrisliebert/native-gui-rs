@@ -878,9 +878,7 @@ Need help evaluating Native GUI, preparing a release, investigating an integrati
 
 ### AI-Augmented Development
 
-Native GUI was conceived, architected, and engineered by Chris Liebert. To tackle the massive surface area required for true native desktop fidelity across Windows, Linux, and macOS (plus Web and TUI targets), the project actively leverages modern AI-augmented workflows and autonomous agent pipelines as engineering force multipliers.
-
-AI tooling is employed to accelerate mechanical and repetitive tasks—such as expanding test fixture variations, tracking multi-platform screenshot baselines, running adversarial review simulations, and keeping documentation synchronized with code. Every architectural invariant, low-level FFI binding, safety boundary, and design decision remains strictly human-led and verified, ensuring authentic platform craftsmanship and rock-solid reliability.
+Native GUI is designed and built by Chris Liebert, who makes every architecture and design decision. AI tools help with routine work such as test fixtures, screenshot baselines and keeping the docs in sync with the code, and everything they produce goes through review and CI before it lands.
 
 ---
 

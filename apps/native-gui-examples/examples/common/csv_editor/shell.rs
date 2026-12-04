@@ -1083,7 +1083,7 @@ impl CsvEditorApp {
             .document
             .as_mut()
             .ok_or_else(|| "Confirm an import before pasting".to_owned())?;
-        // The bounds check needs an exact record total (B-1038).
+        // The bounds check needs an exact record total.
         if !document.is_complete() {
             document
                 .index_all(&CancellationToken::new())
@@ -1323,8 +1323,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;
         // A lane without close interception (TUI/Web) degrades to a direct
-        // close; the typed unsupported capability must not abort the app
-        // (B-1216).
+        // close; the typed unsupported capability must not abort the app.
         match ui.set_close_guard(window, true) {
             Ok(()) => {}
             Err(GuiError::UnsupportedCapability(_)) => {}

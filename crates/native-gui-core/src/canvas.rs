@@ -1,6 +1,6 @@
 //! Canvas damage, repaint scheduling, and surface update efficiency helpers.
 //!
-//! # Architecture & Background (PA-101g / DRAW-009 / B-307)
+//! # Architecture & Background (PA-101g / DRAW-009)
 //!
 //! Drawing surfaces (`WidgetKind::Canvas`) support retained display-list scenes
 //! and raw RGBA raster surfaces (`CanvasSurface`). In high-frequency interactive

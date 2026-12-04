@@ -658,7 +658,7 @@ impl Database {
 }
 
 // ---------------------------------------------------------------------------
-// Canvas ER diagram layout (B-1372 follow-up: whole schema, no ASCII stack).
+// Canvas ER diagram layout (follow-up: whole schema, no ASCII stack).
 // ---------------------------------------------------------------------------
 
 /// Outer margin; also the routing gutter for same-column connectors.
@@ -1222,7 +1222,7 @@ pub fn unquote_identifier(name: &str) -> &str {
 }
 
 /// Splits SQL text by semicolons that occur outside of single quotes, double quotes,
-/// backticks, or square brackets (B-1472).
+/// backticks, or square brackets.
 pub fn split_statements(sql: &str) -> Vec<&str> {
     let mut stmts = Vec::new();
     let mut in_single = false;
@@ -1277,7 +1277,7 @@ fn check_single_statement_mutation(stmt: &str) -> Result<(), SqlError> {
     }
 }
 
-/// Checks whether any statement in a query starts with a forbidden mutating keyword (B-1472).
+/// Checks whether any statement in a query starts with a forbidden mutating keyword.
 pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
     let statements = split_statements(sql);
     if statements.is_empty() {
@@ -1310,7 +1310,7 @@ fn execution_duration_for(screenshot_mode: bool, measured: Duration) -> Duration
     }
 }
 
-/// Formats execution duration human-readably, avoiding misleading 0.00ns display (B-1472).
+/// Formats execution duration human-readably, avoiding misleading 0.00ns display.
 pub fn format_execution_duration(d: Duration) -> String {
     let effective = d.max(Duration::from_micros(1));
     format!("{:.2?}", effective)
@@ -1332,7 +1332,7 @@ pub fn execute_query(
         }
     }
 
-    // Enforce read-only constraint on all statements in the input (B-1472)
+    // Enforce read-only constraint on all statements in the input
     check_mutation_forbidden(sql)?;
 
     let statements = split_statements(sql);
@@ -1340,7 +1340,7 @@ pub fn execute_query(
         return Ok(QueryResult::empty());
     }
 
-    // Refuse multiple non-empty statements: only one statement can run at a time (B-1472)
+    // Refuse multiple non-empty statements: only one statement can run at a time
     if statements.len() > 1 {
         return Err(SqlError::SyntaxError(
             "Only one statement can run at a time".into(),
@@ -1666,7 +1666,7 @@ fn parse_select(sql: &str) -> Result<SelectStatement, SqlError> {
         }
     }
 
-    // Reject trailing unparsed tokens (B-1472)
+    // Reject trailing unparsed tokens
     while i < tokens.len() && tokens[i] == ";" {
         i += 1;
     }
@@ -2093,7 +2093,7 @@ fn match_like(text: &str, pattern: &str) -> bool {
     t_lower == p_lower
 }
 
-/// Parses a COUNT aggregate expression, returning (canonical_name, display_name) if matched (B-1472).
+/// Parses a COUNT aggregate expression, returning (canonical_name, display_name) if matched.
 pub fn parse_count_aggregate(expr: &str) -> Option<(String, String)> {
     let trimmed = expr.trim();
     let upper = trimmed.to_uppercase();
@@ -2136,7 +2136,7 @@ fn project_columns(
         return Ok((names, rows.to_vec()));
     }
 
-    // Check count aggregate query (B-1472)
+    // Check count aggregate query
     if selected_cols.len() == 1 {
         if let Some((_canonical, display_name)) = parse_count_aggregate(&selected_cols[0]) {
             return Ok((
@@ -2385,7 +2385,7 @@ pub enum SchemaViewMode {
     Diagram,
 }
 
-/// Menu bar identifiers for the explorer shell (B-990).
+/// Menu bar identifiers for the explorer shell.
 ///
 /// The menu is built by the shared app, so every backend inherits the same
 /// bar, and the headless `mock_sqlite_explorer` path gets it too.
@@ -2514,7 +2514,7 @@ pub struct SqliteExplorerApp {
     recent_store: Option<PathBuf>,
 }
 
-/// Pure, unit-testable budget-planning algorithm for SQLite grid column widths (B-1144, B-1432).
+/// Pure, unit-testable budget-planning algorithm for SQLite grid column widths.
 ///
 /// Allocates column widths so that results fit within `available_px` without clipping or container
 /// overflow where possible, while honoring per-column minimums and expanding readable columns
@@ -2579,7 +2579,7 @@ mod user_path;
 
 /// Maximum displayed path characters in `status_label` so single-line export
 /// confirmations stay inside `right_pane` (~683 px at `WINDOW_WIDTH = 1100`)
-/// without right-edge clipping (B-1727).
+/// without right-edge clipping.
 const MAX_EXPORT_STATUS_PATH_CHARS: usize = 72;
 
 fn display_user_path(path: &std::path::Path) -> String {
@@ -2791,7 +2791,7 @@ impl SqliteExplorerApp {
         ui.attach(header, db_info)?;
 
         // Application menu bar: the same commands as the toolbar, so every
-        // backend shows a menu (B-990).
+        // backend shows a menu.
         self.build_menu(ui, window)?;
 
         // Split Pane (Horizontal split: Left schema 35% ~385px, Right query & results 65% ~715px)
@@ -2819,7 +2819,7 @@ impl SqliteExplorerApp {
         let _ = ui.set_selected_index(table_list, 0);
         // Tall enough for all six sample tables on GTK's ~24 px rows; at
         // 115 px the sixth table ("tricky identifiers & logs") needed a
-        // scroll to be seen (B-1399).
+        // scroll to be seen.
         ui.set_size(table_list, 330, TABLE_LIST_HEIGHT)?;
         ui.set_min_size(table_list, 330, TABLE_LIST_HEIGHT)?;
 
@@ -3005,7 +3005,7 @@ impl SqliteExplorerApp {
         // Recent databases live in the header row, not as a bare full-width
         // bar under the split, and stay hidden until there is something to
         // reopen: an empty combo rendered as a stray "(None)" strip at the
-        // bottom of the GTK window (B-1399).
+        // bottom of the GTK window.
         let recent_list = ui.create(WidgetKind::ComboBox, Some("Recent databases"))?;
         ui.set_accessible_name(recent_list, "Recent databases (select to open)")?;
         ui.set_min_size(recent_list, 160, 28)?;
@@ -3024,7 +3024,7 @@ impl SqliteExplorerApp {
     }
 
     /// Pushes the recent-database paths into the header combo and shows it
-    /// only while there is at least one path to reopen (B-1399).
+    /// only while there is at least one path to reopen.
     fn sync_recent_list<B: Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
         let Some(list) = self.recent_list else {
             return Ok(());
@@ -3075,11 +3075,11 @@ impl SqliteExplorerApp {
         let item_about = ui.add_menu_item(help_menu, "About SQLite Explorer")?;
 
         ui.attach_menu_to_window(window, bar)?;
-        // B-878 / B-1303: re-apply size after attaching menu so the client area
+        // Re-apply size after attaching menu so the client area
         // is not reduced by the menu bar height on Win32. Re-apply the same
         // default size `build` asked for: a hard-coded 1024x700 here undid the
         // 1100x760 default the canvas ER layout needs, so lanes that honour
-        // this second call (Win32) clipped the right-hand controls (B-1399).
+        // this second call (Win32) clipped the right-hand controls.
         ui.set_size(window, WINDOW_WIDTH, WINDOW_HEIGHT)?;
 
         self.menu_ids = Some(ExplorerMenuIds {
@@ -3149,7 +3149,7 @@ impl SqliteExplorerApp {
                 let table_name = selected
                     .or_else(|| index.and_then(|idx| self.db.table_order.get(idx).cloned()));
                 if let Some(t) = table_name {
-                    // Only reload and reset query if the selected table actually changed (B-1356).
+                    // Only reload and reset query if the selected table actually changed.
                     if self.selected_table.as_deref() != Some(t.as_str()) {
                         self.selected_table = Some(t.clone());
                         self.update_schema_view(ui)?;
@@ -3212,7 +3212,7 @@ impl SqliteExplorerApp {
                 self.current_query = text;
             }
 
-            // Enter key runs the query from the query input (B-1472)
+            // Enter key runs the query from the query input
             UiEvent::TextSubmitted { widget_id, text } if widget_id == ids.query_input => {
                 self.current_query = text;
                 self.pagination.first_page();
@@ -3491,7 +3491,7 @@ impl SqliteExplorerApp {
     }
 
     /// Greys out menu commands whose action is currently impossible, the same
-    /// way the toolbar's affordances follow app state (B-990).
+    /// way the toolbar's affordances follow app state.
     fn sync_menu_state<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         let Some(menu) = self.menu_ids else {
             return Ok(());
@@ -3504,7 +3504,7 @@ impl SqliteExplorerApp {
 
         // A lane without a menu surface (TUI/Web) returns the typed
         // unsupported error; refreshing affordances must not abort the app.
-        // The sibling menu-driven examples degrade the same way (B-1216).
+        // The sibling menu-driven examples degrade the same way.
         let _ = ui.set_menu_item_enabled(menu.item_export, has_rows);
         let _ = ui.set_menu_item_enabled(menu.item_schema_details, has_table);
         let _ = ui.set_menu_item_enabled(menu.item_er_diagram, has_table);
@@ -3580,7 +3580,7 @@ impl SqliteExplorerApp {
                 ui.set_size(ids.er_canvas, scene_w, scene_h)?;
                 ui.set_canvas_scene(ids.er_canvas, &scene)?;
                 // The diagram shows every table, so the table list steps
-                // aside and the pane widens to fit the card grid (B-1372).
+                // aside and the pane widens to fit the card grid.
                 ui.set_visible(ids.schema_info, false)?;
                 ui.set_visible(ids.schema_title, false)?;
                 ui.set_visible(ids.table_list, false)?;
@@ -3654,7 +3654,7 @@ impl SqliteExplorerApp {
         let rows = self.pagination.format_grid_rows(&self.query_result);
         ui.set_data_grid_rows(ids.results_grid, &rows)?;
 
-        // Apply column widths so all columns fit without clipping or ellipsis (B-1144, B-1432).
+        // Apply column widths so all columns fit without clipping or ellipsis.
         let available_px = ui
             .layout_rect(ids.results_grid)
             .ok()
@@ -4784,7 +4784,7 @@ mod polish_tests {
     }
     #[test]
     fn layout_keeps_default_size_all_tables_visible_and_no_empty_recent_bar() {
-        // B-1399: the menu re-size must keep the 1100x760 default, the table
+        // The menu re-size must keep the 1100x760 default, the table
         // list must be tall enough for all six sample tables, and an empty
         // recent-databases combo must not render as a stray bar.
         let dir = IsolatedTempDir::new("no_recent", module_path!());
@@ -4883,7 +4883,7 @@ mod polish_tests {
         fs::remove_file(&csv).unwrap();
     }
 
-    /// B-1726 regression: consecutive/concurrent callers and twin `#[path]`
+    /// Regression: consecutive/concurrent callers and twin `#[path]`
     /// module mounts must get distinct temp directories and clean them up on drop.
     #[test]
     fn isolated_temp_dir_isolates_concurrent_and_twin_module_dirs_b1726() {
@@ -4955,7 +4955,7 @@ mod polish_tests {
         app.build(&mut ui).unwrap();
         let ids = app.ids.unwrap();
 
-        // 1. Pagination buttons must not have redundant arrow characters (B-1432).
+        // 1. Pagination buttons must not have redundant arrow characters.
         let text_of = |id| {
             ui.widget(id)
                 .and_then(|w| w.text.clone())

@@ -1,4 +1,4 @@
-//! DX research prototype (backlog B-246) — an app-facing layer built on top of
+//! DX research prototype — an app-facing layer built on top of
 //! the current public API only, proving the ergonomics targeted by
 //! `docs/spikes/app-authoring-dx-research.md`.
 //!

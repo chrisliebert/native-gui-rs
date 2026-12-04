@@ -2,7 +2,7 @@
 //! echo server (ASYNC-006).
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
-//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1676).
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
 //!
 //! The session worker owns the socket and never touches `Ui`: incoming lines
 //! and the UI outbox are drained on one loop and published to the transcript

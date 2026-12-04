@@ -1,5 +1,5 @@
 //! Gallery state: filter/search/sort, selection, paging, viewer and the
-//! slideshow machine (PG-110, B-238).
+//! slideshow machine (PG-110).
 
 use super::library::{Album, Photo, PhotoId};
 

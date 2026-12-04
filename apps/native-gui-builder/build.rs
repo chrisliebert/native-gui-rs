@@ -12,7 +12,7 @@
 //!    manifest declaring `requestedExecutionLevel` - to treat it as an
 //!    installer. The example `gui_event_dispatch` contains `patch`, so shells
 //!    could refuse an unelevated launch with an elevation prompt/error, which
-//!    hangs the Windows screenshot-capture lane (backlog B-220/B-222).
+//!    hangs the Windows screenshot-capture lane.
 //!    Declaring `requestedExecutionLevel level='asInvoker'` removes the
 //!    heuristic's manifest condition: the example simply runs in the caller's
 //!    (unelevated) context. Nothing is elevated and no security setting is
@@ -24,7 +24,7 @@
 //!    `/MANIFESTINPUT`), plus `supportedOS` entries. Why: without the v6
 //!    activation context, every user32/comctl32 control renders in the classic
 //!    (pre-XP) style - boxy borders, MS Sans Serif, no themed scrollbars or
-//!    buttons - which makes the examples look like Windows 95 (backlog B-482).
+//!    buttons - which makes the examples look like Windows 95.
 //!    The v6 dependency turns on visual styles for buttons, edits, list
 //!    boxes, progress bars, track bars, and friends, and restores the
 //!    modern system font. It also registers the `SysLink` window class.
@@ -34,7 +34,7 @@
 //!    declaration Windows runs the process DPI-unaware, so `GetDpiForWindow`
 //!    reports the virtualized 96, the lane's DPI-scaled metrics never scale,
 //!    and scaled displays get a bitmap-stretched (blurry) app - the
-//!    WINDPI-001 gap filed as backlog B-559. Test binaries and downstream
+//!    WINDPI-001 gap filed. Test binaries and downstream
 //!    apps carry no manifest, so `Win32Backend::new` also declares the same
 //!    context at runtime.
 //!
@@ -50,9 +50,6 @@
 //!   `scripts/capture_windows_screenshots.ps1`), its benches, and its bins are
 //!   affected.
 //! * The build script is dependency-free and does nothing on any other target.
-//!
-//! See `docs/backlog.md` B-222 and B-482 for the investigations and
-//! verification.
 
 use std::path::PathBuf;
 

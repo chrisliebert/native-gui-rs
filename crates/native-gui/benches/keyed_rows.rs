@@ -1,4 +1,4 @@
-//! Keyed row update benchmarks on Mock backend (PERF-016, B-1249).
+//! Keyed row update benchmarks on Mock backend (PERF-016).
 //!
 //! Measures no-op, one-cell edit, one-insert, and one-remove on a 5,000 x 8 DataGrid.
 

@@ -6,7 +6,7 @@
 //!
 //! Opens the Northwind Outfitters showcase database. `NATIVE_GUI_SHOWCASE_LIST=1`
 //! prints the documented actions; `NATIVE_GUI_SHOWCASE_STEP=<id>` (for example
-//! `er-diagram`) starts in that action's result state (B-1038).
+//! `er-diagram`) starts in that action's result state.
 //!
 //! Run with:
 //! - Linux: `cargo run --features gtk-backend --example gui_sqlite_explorer`
@@ -79,7 +79,7 @@ use sqlite_explorer::SqliteExplorerApp;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() -> GuiResult<()> {
-    // B-1038: NATIVE_GUI_SHOWCASE_LIST prints the action catalog; NATIVE_GUI_SHOWCASE_STEP
+    // NATIVE_GUI_SHOWCASE_LIST prints the action catalog; NATIVE_GUI_SHOWCASE_STEP
     // replays one documented action before the first frame.
     let tour = showcase_sqlite::tour();
     let step = match showcase::mode_from_env() {
@@ -125,7 +125,7 @@ fn main() -> GuiResult<()> {
     // not linger in the queue.
     while let Ok(Some(_)) = ui.poll_event() {}
 
-    // B-442: a capture/smoke runner can bound this run with
+    // A capture/smoke runner can bound this run with
     // NATIVE_GUI_SQLITE_EXPLORER_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     loop {
@@ -139,7 +139,7 @@ fn main() -> GuiResult<()> {
         match event {
             UiEvent::WindowClosed { widget_id } if widget_id == window => break,
             event => {
-                // B-1356: In showcase replay step mode, initial synthetic/stale event loop noise
+                // In showcase replay step mode, initial synthetic/stale event loop noise
                 // from Cocoa (such as SelectionChanged or TextChanged) must not overwrite
                 // the replayed tour state.
                 if !is_showcase_step {

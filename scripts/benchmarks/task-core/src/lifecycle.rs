@@ -1,6 +1,6 @@
 //! W6: Lifecycle and Sustained Responsiveness workload model and independent oracle.
 //!
-//! Defined in BENCH-001/1.0.0 Section 3.5 (BENCH-011 / B-781).
+//! Defined in BENCH-001/1.0.0 Section 3.5 (BENCH-011).
 //! Persistent parent retains the seed-773 identity and W2 10000x8 resident dataset.
 //! 100 cycles: each opens a real secondary view, populates, acknowledges first
 //! action, filters `r mod 10 == 0`, sorts (column 3 asc, column 0 desc, ID asc),

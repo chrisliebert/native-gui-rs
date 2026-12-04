@@ -1,4 +1,4 @@
-//! Action-showcase tours (B-1038): every documented action of the showcased
+//! Action-showcase tours: every documented action of the showcased
 //! apps replays headlessly on Mock, lands in its expected state, and the
 //! committed catalog `docs/screenshots/showcase.json` matches the tours.
 //!

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conformance tests for the W5/W6 data-delivery and lifecycle contracts (BENCH-011 / B-781).
+"""Conformance tests for the W5/W6 data-delivery and lifecycle contracts (BENCH-011).
 
 Cross-checks ``scripts/benchmarks/adapters/common.py``,
 ``scripts/benchmarks/adapters/delivery_adapter.py``, and

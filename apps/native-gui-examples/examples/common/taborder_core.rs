@@ -127,7 +127,7 @@ impl TabOrderDemo {
         ui.attach(root, plan_list)?;
         ui.set_position(plan_list, 140, 186)?;
         ui.set_min_size(plan_list, 280, 86)?;
-        // The box is pinned as well as floored (B-877): a lane that sizes
+        // The box is pinned as well as floored: a lane that sizes
         // fixed geometry from `set_size` or the control's natural size (the
         // Win32 automatic layout) ignores a minimum on its own and would
         // paint the list over the Delete/Save row below it.
@@ -210,7 +210,7 @@ impl TabOrderDemo {
         ui.set_min_size(log_list, 740, 76)?;
         // Pinned for the same reason as the plan list: without an explicit
         // box the list takes its natural height and runs past the window's
-        // bottom edge instead of stopping at the authored row (B-877). 740 is
+        // bottom edge instead of stopping at the authored row. 740 is
         // the form's content width (780 px window, 20 px padding per side).
         ui.set_size(log_list, 740, 76)?;
         ui.set_flex_grow(log_list, 1.0)?;
@@ -421,7 +421,7 @@ fn pinned_rect<B: Backend>(ui: &Ui<B>, widget_id: WidgetId) -> Option<(i32, i32,
 /// One pinned control: its id, display name, and authored `(x, y, width, height)` box.
 type PinnedBox = (WidgetId, &'static str, (i32, i32, i32, i32));
 
-/// Reports every violation of the form's fixed-geometry contract (B-877).
+/// Reports every violation of the form's fixed-geometry contract.
 ///
 /// The demo authors every control's box by hand, so a control the form pins
 /// with [`Ui::set_size`] must resolve to a positive rectangle at its authored

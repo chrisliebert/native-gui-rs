@@ -1,6 +1,6 @@
 //! W5: Worker-to-Visible Delivery workload model and independent oracle.
 //!
-//! Defined in BENCH-001/1.0.0 Section 3.4 (BENCH-011 / B-781).
+//! Defined in BENCH-001/1.0.0 Section 3.4 (BENCH-011).
 //! Exercises worker-to-visible data delivery with 6 independent cells:
 //! payload (1024, 65536, 1048576 bytes) x rate (1, 10 batches/s) over 60 s.
 

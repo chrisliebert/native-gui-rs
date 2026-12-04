@@ -18,7 +18,7 @@
 # a launch refusal fails the capture loudly instead of prompting or copying.
 # The desktop is never saved as a fallback; use -FullScreen to request it.
 # With -Preview the example's builder preview window is captured beside the
-# cell as <example>_preview.png (B-577).
+# cell as <example>_preview.png.
 
 [CmdletBinding()]
 param(
@@ -26,7 +26,7 @@ param(
     [string]$Category = 'All',
 
     # One or more example names (`-Example a,b` or repeated); explicit names
-    # override -Category (B-451).
+    # override -Category.
     [string[]]$Example = @(),
 
     [double]$Delay = 2.0,
@@ -39,7 +39,7 @@ param(
 
     [switch]$FullScreen,
 
-    # B-577: also capture the example's builder preview where one exists.
+    # Also capture the example's builder preview where one exists.
     # After the main capture the example's own menu is driven: a design
     # template is seeded when the example offers one (an empty design previews
     # blank), then the preview command is invoked, and the second window it
@@ -48,7 +48,7 @@ param(
     # the cell capture.
     [switch]$Preview,
 
-    # B-1042: capture action showcase tour steps
+    # Capture action showcase tour steps
     [switch]$Showcase,
     [string[]]$Step = @(),
 
@@ -70,7 +70,7 @@ function Wait-CargoProcess([System.Diagnostics.Process]$Process) {
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-# Restores per-example capture-hook environment (GALLERY-013 / B-363).
+# Restores per-example capture-hook environment (GALLERY-013).
 function Restore-CaptureEnv {
     param([hashtable]$Map)
     foreach ($name in $Map.Keys) {
@@ -87,7 +87,7 @@ function Restore-CaptureEnv {
 # exit paths - normal completion, a failed example, a terminating error,
 # Ctrl+C - so an interrupted capture cannot leave a resident example holding
 # target\debug\examples\<name>.exe and blocking the next link step (LNK1104
-# "cannot open file"; B-481/B-566). Diagnose leftovers with
+# "cannot open file"). Diagnose leftovers with
 # `scripts/check_stale_target_processes.ps1` (add -Kill to stop them).
 $script:LaunchedExamples = New-Object System.Collections.Generic.List[object]
 
@@ -365,7 +365,7 @@ public class Win32Capture {
         }
         // Flush only pending dirty regions across children (RDW_ALLCHILDREN | RDW_UPDATENOW);
         // avoid RDW_INVALIDATE | RDW_ERASE (0x0585) cross-process, which erases ListBox,
-        // DataGrid, GroupBox, and Tabs mid-render (B-1709).
+        // DataGrid, GroupBox, and Tabs mid-render.
         RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero, 0x0180);
         UpdateWindow(hWnd);
     }
@@ -407,7 +407,7 @@ public class Win32Capture {
 
     /// <summary>
     /// Posts WM_COMMAND for the first menu item matching the label substring,
-    /// exactly as a real menu click would (B-577). Returns the invoked
+    /// exactly as a real menu click would. Returns the invoked
     /// "label (id N)" description, or null when no item matches.
     /// </summary>
     public static string PostMenuItem(IntPtr hWnd, string match) {
@@ -423,7 +423,7 @@ public class Win32Capture {
     /// <summary>
     /// Largest visible non-console top-level window of the process other than
     /// <paramref name="exclude"/> - used to pick up the builder preview window
-    /// the preview command opens (B-577). A window whose class starts with
+    /// the preview command opens. A window whose class starts with
     /// "NativeGuiRs" is preferred, mirroring FindWindowForProcess.
     /// </summary>
     public static IntPtr FindSecondaryWindowForProcess(uint processId, IntPtr exclude) {
@@ -743,7 +743,7 @@ function Capture-PrintWindowBitmap {
 }
 
 # Renders one window into its own bitmap via PrintWindow
-# (PW_RENDERFULLCONTENT) and saves it as PNG (B-577). Used for the builder
+# (PW_RENDERFULLCONTENT) and saves it as PNG. Used for the builder
 # preview window, which may sit behind the editor window - a screen copy could
 # pick up whatever overlaps it. Returns $false when the window is unreasonably
 # small or renders blank.
@@ -769,19 +769,19 @@ function Save-PrintWindowCapture {
 $SuccessCount = 0
 $FailCount = 0
 
-# B-566: the capture loop runs inside a try/finally so every tracked example
+# The capture loop runs inside a try/finally so every tracked example
 # process is stopped on all exit paths, including Ctrl+C (finally blocks still
 # run while the pipeline stops).
 try {
 foreach ($ex in $TargetExamples) {
     Write-Host "`n>>> Processing [$ex]..." -ForegroundColor Yellow
 
-    # E2E Scenario-driven capture (B-764): delegate dialog & multi-state flows to native-gui-e2e
+    # E2E Scenario-driven capture: delegate dialog & multi-state flows to native-gui-e2e
     $e2eScenarios = @()
     if ($ex -in $e2eScenarios) {
         Write-Host "  Executing E2E scenario capture for $ex..."
         # The seeder writes the canonical apps/ or widgets/ asset and nothing
-        # at the lane root (B-977); verify exactly what it produced.
+        # at the lane root; verify exactly what it produced.
         $e2eSubfolder = if ($ex -in $AppExamples) { $AppsOutDir } elseif ($ex -eq 'gui_gpu_paint') { $DemosOutDir } else { $WidgetsOutDir }
         $e2eDest = Join-Path $e2eSubfolder "$ex.png"
         try {
@@ -799,7 +799,7 @@ foreach ($ex in $TargetExamples) {
     }
 
     # Examples that enable deterministic screenshot mode across every platform
-    # lane (B-1334, B-1746; mirrors capture_linux_screenshots.sh).
+    # lane (mirrors capture_linux_screenshots.sh).
     $screenshotModeExamples = @(
         'gui_gpu_paint',
         'gui_todo_board',
@@ -810,7 +810,7 @@ foreach ($ex in $TargetExamples) {
 
     # Decouple extra settle intervals from env/fixture setup so examples like
     # gui_download_manager, gui_socket_chat, and gui_sqlite_explorer still get
-    # NATIVE_GUI_SCREENSHOT_MODE=1 (B-1746).
+    # NATIVE_GUI_SCREENSHOT_MODE=1.
     $extraSettle = switch ($ex) {
         'gui_photo_gallery'    { 4 }
         'gui_download_manager' { 1 }
@@ -880,7 +880,7 @@ foreach ($ex in $TargetExamples) {
         continue
     }
 
-    # GALLERY-013 / B-363: the photo-gallery example documents
+    # GALLERY-013: the photo-gallery example documents
     # `NATIVE_GUI_GALLERY_FOLDER` as the capture hook (its header, lines 11-14), so
     # seed a deterministic synthetic sample set and pin APPDATA before
     # launch. A documented re-capture must never scan (or commit) the
@@ -898,7 +898,7 @@ foreach ($ex in $TargetExamples) {
     }
 
     if ($ex -eq 'gui_tray_icon') {
-        # B-1746: mirror headless Linux/CI tray capability override
+        # Mirror headless Linux/CI tray capability override
         # (`crates/native-gui-win32/src/tray.rs:259`), cleanly scoped per child.
         # Note: on shell-less sessions without Explorer (`Shell_TrayWnd`),
         # `Shell_NotifyIconW(NIM_ADD)` in `tray.rs:392` still gates on a live shell.
@@ -907,7 +907,7 @@ foreach ($ex in $TargetExamples) {
     }
 
     if ($ex -eq 'gui_multi_select_dropdown') {
-        # B-1398: the example starts collapsed; picture the open option list
+        # The example starts collapsed; picture the open option list
         # (Rust/Python checked) on every lane.
         $envRestore['NATIVE_GUI_DROPDOWN_OPEN'] = $env:NATIVE_GUI_DROPDOWN_OPEN
         $env:NATIVE_GUI_DROPDOWN_OPEN = '1'
@@ -928,7 +928,7 @@ foreach ($ex in $TargetExamples) {
     }
     elseif ($ex -eq 'gui_download_manager') {
         # Isolate APPDATA so stale completed-download logs cannot suppress the
-        # deterministic screenshot-mode history seed (B-1746).
+        # deterministic screenshot-mode history seed.
         $fixture = Join-Path $RootDir "target\capture-appdata\download-manager"
         if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $fixture | Out-Null
@@ -936,7 +936,7 @@ foreach ($ex in $TargetExamples) {
         $env:APPDATA = $fixture
     }
     elseif ($ex -eq 'gui_file_manager') {
-        # GALLERY-016 / B-366: the file manager defaults to the machine's real
+        # GALLERY-016: the file manager defaults to the machine's real
         # home directory; seed a deterministic fixture tree and pin APPDATA
         # (bookmarks live under it) so captures contain no personal state and
         # stay reproducible across machines. The fixture lives under the
@@ -1041,8 +1041,8 @@ foreach ($ex in $TargetExamples) {
         # build.rs), so UAC installer detection cannot treat keyword-bearing names
         # such as "gui_event_dispatch" ("patch") as installers and the original
         # path launches in this unelevated context. Nothing is ever elevated and no
-        # security setting is changed; a launch refusal is a hard failure (B-222
-        # removed the former neutral-name-copy workaround).
+        # security setting is changed; a launch refusal is a hard failure (the former
+        # neutral-name-copy workaround was removed).
         $proc = $null
         $launchError = $null
         try {
@@ -1126,7 +1126,7 @@ foreach ($ex in $TargetExamples) {
                 # Bring the window forward and flush only genuinely pending invalid
                 # regions (RDW_ALLCHILDREN | RDW_UPDATENOW = 0x0180) without
                 # RDW_INVALIDATE | RDW_ERASE (0x0585) which wipes already-painted
-                # child surfaces right before capture (B-1709).
+                # child surfaces right before capture.
                 [Win32Capture]::BringToFront($hWnd)
                 [Win32Capture]::RedrawWindow($hWnd, [IntPtr]::Zero, [IntPtr]::Zero, 0x0180) | Out-Null
                 [Win32Capture]::UpdateWindow($hWnd) | Out-Null
@@ -1186,7 +1186,7 @@ foreach ($ex in $TargetExamples) {
         else {
             $SuccessCount++
 
-            # B-577: the builder evidence wants an editor + preview pair per
+            # The builder evidence wants an editor + preview pair per
             # lane. The preview is opened through the example's own menu - a
             # design template first when the example offers one (an empty
             # design previews blank), then the preview command - and the
@@ -1244,10 +1244,10 @@ foreach ($ex in $TargetExamples) {
         Restore-CaptureEnv $stepEnvRestore
     }
     }
-    # Restore any per-example capture-hook environment (B-363).
+    # Restore any per-example capture-hook environment.
     Restore-CaptureEnv $envRestore
     # The file-manager fixture is scratch state; leave no trace
-    # (GALLERY-016 / B-366).
+    # (GALLERY-016).
     if ($ex -eq 'gui_file_manager' -or $ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor' -or $ex -eq 'gui_download_manager') {
         if ($fixture) {
             Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
@@ -1256,7 +1256,7 @@ foreach ($ex in $TargetExamples) {
 }
 }
 finally {
-    # B-566: nothing this script launched may survive it.
+    # Nothing this script launched may survive it.
     Stop-LaunchedExamples
 }
 

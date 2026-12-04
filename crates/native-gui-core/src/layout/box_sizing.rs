@@ -1,4 +1,4 @@
-//! Box sizing, box model constraints, intrinsic measurement, and numerical rules (B-1091 / B-1080).
+//! Box sizing, box model constraints, intrinsic measurement, and numerical rules.
 //!
 //! Provides:
 //! - Complete box model geometry (`BoxDimensions`: content, padding, border, margin boxes).

@@ -113,7 +113,7 @@ fn test_wasm_browser_dom_window_and_hierarchy() {
     assert!(backend.remove(win_id).is_ok());
 }
 
-/// B-1203: every flow parent that owns absolute child coordinates must be an
+/// Every flow parent that owns absolute child coordinates must be an
 /// explicit positioning context. Without `position: relative`, a child's
 /// `left`/`top` resolve against the root Window and nested layouts collapse.
 #[cfg(target_arch = "wasm32")]
@@ -171,7 +171,7 @@ fn test_wasm_browser_owned_layout_parents_are_positioning_contexts() {
     assert!(backend.remove(window_id).is_ok());
 }
 
-/// B-1204: text measurement reuses one persistent hidden probe and an LRU
+/// Text measurement reuses one persistent hidden probe and an LRU
 /// cache. Repeated measurements must not append/remove DOM nodes or force a
 /// fresh geometry read for every layout pass.
 #[cfg(target_arch = "wasm32")]
@@ -237,7 +237,7 @@ fn test_wasm_browser_text_measurement_is_cached_and_leaves_dom_stable() {
     assert_eq!(probes.length(), 1);
 }
 
-/// B-1206: window keydown/keyup are translated to logical key names and
+/// Window keydown/keyup are translated to logical key names and
 /// queued as `UiEvent::KeyDown` / `KeyUp`.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen_test]
@@ -282,7 +282,7 @@ fn test_wasm_browser_keyboard_events_reach_the_queue() {
     ));
 }
 
-/// B-1206: canvas pointer events are mapped to the existing Pointer* variants
+/// Canvas pointer events are mapped to the existing Pointer* variants
 /// with canvas-relative logical coordinates.
 #[cfg(all(target_arch = "wasm32", feature = "widgets-canvas"))]
 #[wasm_bindgen_test]
@@ -350,7 +350,7 @@ fn test_wasm_browser_canvas_pointer_events_reach_the_queue() {
     ));
 }
 
-/// B-1206: pagehide/beforeunload are forwarded as WindowClosed.
+/// Pagehide/beforeunload are forwarded as WindowClosed.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen_test]
 fn test_wasm_browser_window_lifecycle_reaches_the_queue() {
@@ -1097,7 +1097,7 @@ fn test_host_backend_geometry_and_container_config() {
 }
 
 // ---------------------------------------------------------------------------
-// B-1213: WebBackend setter mappings for the gallery scenes
+// WebBackend setter mappings for the gallery scenes
 // ---------------------------------------------------------------------------
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1333,7 +1333,7 @@ fn test_host_tree_completion_theme_and_image_setters_cover_the_showcase_build() 
 }
 
 // ---------------------------------------------------------------------------
-// B-1213: visible content for the repaired gallery scenes (browser DOM)
+// Visible content for the repaired gallery scenes (browser DOM)
 // ---------------------------------------------------------------------------
 
 #[cfg(target_arch = "wasm32")]

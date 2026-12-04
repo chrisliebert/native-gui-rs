@@ -65,14 +65,14 @@ impl CssGeometry {
     }
 }
 
-/// Window lifecycle DOM events mapped to `UiEvent::WindowClosed` (B-1206).
+/// Window lifecycle DOM events mapped to `UiEvent::WindowClosed`.
 ///
 /// `pagehide` covers navigation, tab close, and bfcache entry; `beforeunload`
 /// covers a hard unload where `pagehide` may not fire first. Both are
 /// registered once per Window widget.
 pub const WINDOW_LIFECYCLE_EVENTS: &[&str] = &["pagehide", "beforeunload"];
 
-/// Canvas pointer phase for one DOM pointer event (B-1206).
+/// Canvas pointer phase for one DOM pointer event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerPhase {
     /// `pointerdown`.
@@ -209,12 +209,12 @@ impl WebTrayPlaceholder {
     }
 }
 
-/// Upper bound for the text-measurement cache (B-1204).
+/// Upper bound for the text-measurement cache.
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 const TEXT_MEASURE_CACHE_CAPACITY: usize = 512;
 
 /// Height in CSS pixels of the menu bar a window draws above its content
-/// when the app attaches a menu (B-1546).
+/// when the app attaches a menu.
 pub const MENU_BAR_HEIGHT: i32 = 28;
 
 /// Width or height in CSS pixels of the visible divider sash rendered inside a
@@ -338,19 +338,19 @@ pub struct WebBackend {
     event_queue: Rc<RefCell<VecDeque<UiEvent>>>,
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_items: HashMap<MenuItemId, String>,
-    /// Top-level menu titles, keyed by the submenu's slot in its parent menu
-    /// (B-1546). The menu bar renders these titles.
+    /// Top-level menu titles, keyed by the submenu's slot in its parent menu.
+    /// The menu bar renders these titles.
     submenu_titles: HashMap<MenuItemId, String>,
-    /// Menu bar titles attached to each window (B-1546).
+    /// Menu bar titles attached to each window.
     window_menu_titles: HashMap<WidgetId, Vec<String>>,
-    /// Content host below a window's menu bar (B-1546). Children of a window
+    /// Content host below a window's menu bar. Children of a window
     /// with a menu bar mount here, so the layout's `top: 0` lands under the
     /// bar instead of behind it.
     window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
     closures: EventClosures,
     list_items: HashMap<WidgetId, Vec<String>>,
     row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
-    /// Last `scroll_to_row` index for list widgets (DX-009 / B-1620).
+    /// Last `scroll_to_row` index for list widgets (DX-009).
     list_scroll_anchors: HashMap<WidgetId, usize>,
     tab_items: HashMap<WidgetId, Vec<String>>,
     selected_indices: HashMap<WidgetId, usize>,
@@ -361,41 +361,41 @@ pub struct WebBackend {
     canvas_surfaces: HashMap<WidgetId, CanvasSurface>,
     color_dialog_data: HashMap<WidgetId, ColorDialogData>,
     file_chooser_modes: HashMap<WidgetId, FileChooserMode>,
-    /// B-1213: DataGrid render state (rows, frozen panes, widths, selection).
+    /// DataGrid render state (rows, frozen panes, widths, selection).
     data_grids: HashMap<WidgetId, widgets_remaining::DataGridState>,
-    /// B-1213: Calendar render state (selected dates, bounds, week start).
+    /// Calendar render state (selected dates, bounds, week start).
     calendars: HashMap<WidgetId, widgets_remaining::CalendarState>,
-    /// B-1213: hierarchical TreeView items mirrored for re-rendering.
+    /// Hierarchical TreeView items mirrored for re-rendering.
     tree_items: HashMap<WidgetId, Vec<TreeItem>>,
-    /// B-1213: DatePicker values last applied.
+    /// DatePicker values last applied.
     date_values: HashMap<WidgetId, String>,
-    /// B-1213: Image sources last applied.
+    /// Image sources last applied.
     image_sources: HashMap<WidgetId, String>,
-    /// B-1213: FontDialog placeholder preferences.
+    /// FontDialog placeholder preferences.
     font_dialog_data: HashMap<WidgetId, FontDialogData>,
-    /// B-1213: TextInput completion corpus exposed as a `<datalist>`.
+    /// TextInput completion corpus exposed as a `<datalist>`.
     text_completion: HashMap<WidgetId, Vec<String>>,
-    /// B-1213: per-widget theme overrides applied to the DOM.
+    /// Per-widget theme overrides applied to the DOM.
     widget_theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     widget_fonts: HashMap<WidgetId, FontDescriptor>,
-    /// B-1213: last theme applied through `set_theme`/`set_theme_mode`.
+    /// Last theme applied through `set_theme`/`set_theme_mode`.
     theme: Option<Theme>,
     /// Widgets displaying the built-in demo cube (VulkanCanvas).
     #[allow(dead_code)]
     demo_cubes: HashSet<WidgetId>,
-    /// B-1312: checked state tracking for Checkbox and RadioButton.
+    /// Checked state tracking for Checkbox and RadioButton.
     checked_states: HashMap<WidgetId, bool>,
-    /// B-1319: radio button group name per widget.
+    /// Radio button group name per widget.
     radio_groups: HashMap<WidgetId, String>,
-    /// B-1319: member widgets per radio group name.
+    /// Member widgets per radio group name.
     group_members: HashMap<String, Vec<WidgetId>>,
-    /// B-1448: placeholder text per widget.
+    /// Placeholder text per widget.
     placeholder_texts: HashMap<WidgetId, String>,
-    /// B-1448: integer value per widget (Slider, ProgressBar, SpinBox).
+    /// Integer value per widget (Slider, ProgressBar, SpinBox).
     values: HashMap<WidgetId, i32>,
-    /// B-1448: range (min, max) per widget (Slider, ProgressBar, SpinBox).
+    /// Range (min, max) per widget (Slider, ProgressBar, SpinBox).
     ranges: HashMap<WidgetId, (i32, i32)>,
-    /// B-1448: step per widget (SpinBox).
+    /// Step per widget (SpinBox).
     steps: HashMap<WidgetId, i32>,
     rich_text_runs: HashMap<WidgetId, Vec<TextRun>>,
     rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
@@ -405,11 +405,11 @@ pub struct WebBackend {
     tray_placeholders: HashMap<TrayIconId, WebTrayPlaceholder>,
     tray_stack: Option<web_sys::HtmlElement>,
     text_measure_cache: RefCell<TextMeasureCache>,
-    /// Persistent, hidden span reused for every DOM measurement (B-1204).
+    /// Persistent, hidden span reused for every DOM measurement.
     /// Created and attached once; measuring only changes its text/style.
     #[cfg(target_arch = "wasm32")]
     text_measure_probe: RefCell<Option<web_sys::HtmlElement>>,
-    /// Retained window-level listeners (keyboard + lifecycle), B-1206.
+    /// Retained window-level listeners (keyboard + lifecycle).
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     global_closures: Vec<Closure<dyn FnMut(web_sys::Event)>>,
     /// DOM elements mapped back to widget ids so keyboard events target the
@@ -557,22 +557,22 @@ impl WebBackend {
         self.texts.get(&widget_id).map(|s| s.as_str())
     }
 
-    /// Returns the live or recorded checked state of a checkbox or radio button (B-1312).
+    /// Returns the live or recorded checked state of a checkbox or radio button.
     pub fn is_checked(&self, widget_id: WidgetId) -> Option<bool> {
         self.checked_states.get(&widget_id).copied()
     }
 
-    /// Returns the radio group name associated with a radio button, if any (B-1319).
+    /// Returns the radio group name associated with a radio button, if any.
     pub fn radio_group(&self, widget_id: WidgetId) -> Option<&str> {
         self.radio_groups.get(&widget_id).map(String::as_str)
     }
 
-    /// Returns the member widget IDs belonging to a named radio group, if any (B-1319).
+    /// Returns the member widget IDs belonging to a named radio group, if any.
     pub fn radio_group_members(&self, group_name: &str) -> Option<&[WidgetId]> {
         self.group_members.get(group_name).map(|v| v.as_slice())
     }
 
-    /// Resolves the effective HTML/DOM radio group name from a widget specification or metadata (B-1319).
+    /// Resolves the effective HTML/DOM radio group name from a widget specification or metadata.
     #[cfg(feature = "widgets-choice")]
     pub fn resolve_radio_group_name(
         widget_id: WidgetId,
@@ -588,33 +588,34 @@ impl WebBackend {
         }
     }
 
-    /// Returns the placeholder text configured for a widget, if any (B-1448).
+    /// Returns the placeholder text configured for a widget, if any.
     pub fn placeholder_text(&self, widget_id: WidgetId) -> Option<&str> {
         self.placeholder_texts.get(&widget_id).map(String::as_str)
     }
 
-    /// Returns the integer value configured for a widget, if any (B-1448).
+    /// Returns the integer value configured for a widget, if any.
     pub fn widget_value(&self, widget_id: WidgetId) -> Option<i32> {
         self.values.get(&widget_id).copied()
     }
 
-    /// Returns the range (min, max) configured for a widget, if any (B-1448).
+    /// Returns the range (min, max) configured for a widget, if any.
     pub fn widget_range(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         self.ranges.get(&widget_id).copied()
     }
 
-    /// Returns the step increment configured for a widget, if any (B-1448).
+    /// Returns the step increment configured for a widget, if any.
     pub fn widget_step(&self, widget_id: WidgetId) -> Option<i32> {
         self.steps.get(&widget_id).copied()
     }
 
-    /// Registers a radio button widget for simulated test execution without browser DOM (B-1319).
+    /// Registers a radio button widget for simulated test execution without browser DOM.
     #[cfg(feature = "widgets-choice")]
     pub fn register_test_radio(&mut self, widget_id: WidgetId, group_name: Option<&str>) {
         self.register_test_radio_scoped(widget_id, None, group_name);
     }
 
-    /// Registers a radio button widget with optional container parent scoping for simulated test execution (B-1319).
+    /// Registers a radio button widget with optional container parent scoping for simulated test
+    /// execution.
     #[cfg(feature = "widgets-choice")]
     pub fn register_test_radio_scoped(
         &mut self,
@@ -684,7 +685,7 @@ impl WebBackend {
     }
 
     /// Registers `pagehide` and `beforeunload` listeners that forward
-    /// `UiEvent::WindowClosed` for this window (B-1206).
+    /// `UiEvent::WindowClosed` for this window.
     ///
     /// The listeners live on `window`, so they survive the DOM window element
     /// being reparented or removed; each closure is retained by the backend.
@@ -711,7 +712,7 @@ impl WebBackend {
         }
     }
 
-    /// Registers one window-level keydown/keyup pair (B-1206).
+    /// Registers one window-level keydown/keyup pair.
     ///
     /// Events target the widget whose DOM element currently has focus, with
     /// the primary Window as the fallback for global shortcuts. One listener
@@ -771,7 +772,7 @@ impl WebBackend {
         }
     }
 
-    /// Registers pointerdown/pointermove/pointerup on one canvas (B-1206).
+    /// Registers pointerdown/pointermove/pointerup on one canvas.
     ///
     /// Coordinates are canvas-relative CSS pixels, which are logical 96-DPI
     /// units in the browser, matching the `UiEvent::Pointer*` contract.
@@ -970,71 +971,71 @@ impl WebBackend {
         self.file_chooser_modes.get(&widget_id).copied()
     }
 
-    /// Returns the last row values applied to a DataGrid (B-1213).
+    /// Returns the last row values applied to a DataGrid.
     pub fn data_grid_rows(&self, widget_id: WidgetId) -> Option<&[Vec<String>]> {
         self.data_grids
             .get(&widget_id)
             .map(|state| state.rows.as_slice())
     }
 
-    /// Returns the frozen-pane configuration applied to a DataGrid (B-1213).
+    /// Returns the frozen-pane configuration applied to a DataGrid.
     pub fn data_grid_frozen_panes(&self, widget_id: WidgetId) -> Option<(usize, usize)> {
         self.data_grids
             .get(&widget_id)
             .map(|state| (state.frozen_rows, state.frozen_cols))
     }
 
-    /// Returns the selected cell coordinates applied to a DataGrid (B-1213).
+    /// Returns the selected cell coordinates applied to a DataGrid.
     pub fn data_grid_selection(&self, widget_id: WidgetId) -> Option<&[(usize, usize)]> {
         self.data_grids
             .get(&widget_id)
             .map(|state| state.selection.as_slice())
     }
 
-    /// Returns the hierarchical items applied to a TreeView (B-1213).
+    /// Returns the hierarchical items applied to a TreeView.
     pub fn tree_items(&self, widget_id: WidgetId) -> Option<&[TreeItem]> {
         self.tree_items
             .get(&widget_id)
             .map(|items| items.as_slice())
     }
 
-    /// Returns the selected dates of a Calendar, if any (B-1213).
+    /// Returns the selected dates of a Calendar, if any.
     pub fn calendar_selected_dates(&self, widget_id: WidgetId) -> Option<&[CalendarDate]> {
         self.calendars
             .get(&widget_id)
             .map(|state| state.selected_dates.as_slice())
     }
 
-    /// Returns the DatePicker value last applied, if any (B-1213).
+    /// Returns the DatePicker value last applied, if any.
     pub fn date_value(&self, widget_id: WidgetId) -> Option<&str> {
         self.date_values.get(&widget_id).map(String::as_str)
     }
 
-    /// Returns the Image source last applied, if any (B-1213).
+    /// Returns the Image source last applied, if any.
     pub fn image_source(&self, widget_id: WidgetId) -> Option<&str> {
         self.image_sources.get(&widget_id).map(String::as_str)
     }
 
-    /// Returns the FontDialog placeholder preferences (B-1213).
+    /// Returns the FontDialog placeholder preferences.
     pub fn font_dialog_data(&self, widget_id: WidgetId) -> Option<&FontDialogData> {
         self.font_dialog_data.get(&widget_id)
     }
 
-    /// Returns the TextInput completion corpus (B-1213).
+    /// Returns the TextInput completion corpus.
     pub fn text_completion_items(&self, widget_id: WidgetId) -> Option<&[String]> {
         self.text_completion
             .get(&widget_id)
             .map(|items| items.as_slice())
     }
 
-    /// Returns the per-widget theme overrides applied by the backend (B-1213).
+    /// Returns the per-widget theme overrides applied by the backend.
     pub fn theme_overrides(&self, widget_id: WidgetId) -> Option<&[ThemeOverride]> {
         self.widget_theme_overrides
             .get(&widget_id)
             .map(|overrides| overrides.as_slice())
     }
 
-    /// Returns the last theme applied through `set_theme`, if any (B-1213).
+    /// Returns the last theme applied through `set_theme`, if any.
     pub fn active_theme(&self) -> Option<&Theme> {
         self.theme.as_ref()
     }
@@ -1081,7 +1082,7 @@ impl WebBackend {
     /// Returns the number of cached text measurements.
     ///
     /// A browser test uses this to prove repeated layout passes hit the
-    /// (text, constraint) cache instead of creating DOM probes (B-1204).
+    /// (text, constraint) cache instead of creating DOM probes.
     pub fn cached_text_measurements(&self) -> usize {
         self.text_measure_cache.borrow().len()
     }
@@ -1119,7 +1120,7 @@ impl WebBackend {
     }
 
     /// Width of the box and gap a checkbox or radio button draws before its
-    /// text; zero for every other kind (B-1533).
+    /// text; zero for every other kind.
     fn choice_chrome_width(&self, widget_id: WidgetId) -> f32 {
         #[cfg(feature = "widgets-choice")]
         if matches!(
@@ -1136,7 +1137,7 @@ impl WebBackend {
     ///
     /// A cache miss is the only path that reads geometry from the browser
     /// (`getBoundingClientRect`); repeat measurements of the same string under
-    /// the same wrapping constraint never force a synchronous layout (B-1204).
+    /// the same wrapping constraint never force a synchronous layout.
     #[cfg(target_arch = "wasm32")]
     pub fn measure_dom_text(
         &self,
@@ -1180,7 +1181,7 @@ impl WebBackend {
                 } else {
                     let _ = style.remove_property("max-width");
                     // `pre` keeps explicit line breaks without wrapping, so a
-                    // multi-line label measures every line (B-1548).
+                    // multi-line label measures every line.
                     let _ = style.set_property("white-space", "pre");
                 }
                 probe.set_text_content(Some(text));
@@ -1272,7 +1273,7 @@ impl WebBackend {
         Ok(())
     }
 
-    /// Re-renders a DataGrid `<table>` from the backend's grid state (B-1213).
+    /// Re-renders a DataGrid `<table>` from the backend's grid state.
     fn refresh_data_grid(
         &self,
         widget_id: WidgetId,
@@ -1292,7 +1293,7 @@ impl WebBackend {
         Ok(())
     }
 
-    /// Re-renders a TreeView / Calendar element from stored state (B-1213).
+    /// Re-renders a TreeView / Calendar element from stored state.
     fn refresh_tree_view(
         &self,
         widget_id: WidgetId,
@@ -1331,7 +1332,7 @@ impl WebBackend {
         Ok(())
     }
 
-    /// True when `widget_id` is a page of a `Tabs` widget (B-1547).
+    /// True when `widget_id` is a page of a `Tabs` widget.
     fn is_tab_page(&self, widget_id: WidgetId) -> bool {
         #[cfg(feature = "widgets-containers")]
         {
@@ -1346,8 +1347,8 @@ impl WebBackend {
         }
     }
 
-    /// Menu bar titles attached to `window_id` with mnemonics removed
-    /// (B-1546). Empty when the window has no menu bar.
+    /// Menu bar titles attached to `window_id` with mnemonics removed.
+    /// Empty when the window has no menu bar.
     pub fn menu_bar_titles(&self, window_id: WidgetId) -> &[String] {
         self.window_menu_titles
             .get(&window_id)
@@ -1355,7 +1356,7 @@ impl WebBackend {
             .unwrap_or(&[])
     }
 
-    /// Draws the window's menu bar above a content host (B-1546).
+    /// Draws the window's menu bar above a content host.
     #[cfg(target_arch = "wasm32")]
     fn render_menu_bar(&mut self, window_id: WidgetId, titles: &[String]) -> GuiResult<()> {
         let Some(window_el) = self.elements.get(&window_id).cloned() else {
@@ -1430,7 +1431,7 @@ impl WebBackend {
         format!("rgb({}, {}, {})", color.r, color.g, color.b)
     }
 
-    /// Applies one themed property to a live DOM element (B-1213).
+    /// Applies one themed property to a live DOM element.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn apply_theme_override(element: &web_sys::HtmlElement, theme_override: &ThemeOverride) {
         let style = element.style();
@@ -1570,7 +1571,7 @@ impl WebBackend {
                     // `pos` is the text box's top-left, as on Win32, Cocoa
                     // and the TUI. Canvas `textBaseline = "top"` uses the em
                     // square, whose extra leading sat the glyphs too low in
-                    // the WYSIWYG Welcome/Continue boxes (B-1639). Draw from
+                    // the WYSIWYG Welcome/Continue boxes. Draw from
                     // the alphabetic baseline, offset by the tight ink ascent,
                     // so the visible letters start at `pos.y`.
                     ctx.set_text_baseline("alphabetic");
@@ -1599,12 +1600,12 @@ impl WebBackend {
         // fills every device pixel; drop any scene scale left on the context.
         let _ = ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
 
-        // B-1273: Fill canvas surface background with white (matching Win32/Web canvas presentation),
+        // Fill canvas surface background with white (matching Win32/Web canvas presentation),
         // eliminating transparent gutters where the window background shows through unpainted.
         ctx.set_fill_style_str("#ffffff");
         ctx.fill_rect(0.0, 0.0, width, height);
 
-        // Shared far-to-near painter (B-1622). Keep this on
+        // Shared far-to-near painter. Keep this on
         // `native_gui_core::project_demo_cube` so the Web, Win32, and GTK
         // fallback cubes stay aligned.
         for face in native_gui_core::project_demo_cube(width, height) {
@@ -2337,7 +2338,7 @@ impl TextMeasure for WebBackend {
         available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
     ) -> Option<native_gui_core::layout::Size<f32>> {
         let text = self.widget_text_or_fallback(widget_id)?;
-        // B-1533: a checkbox or radio button draws its 13 px box and a gap
+        // A checkbox or radio button draws its 13 px box and a gap
         // left of the text. Measuring the text alone gave the layout a box
         // exactly as wide as the words, so the label wrapped its last word.
         let chrome = self.choice_chrome_width(widget_id);
@@ -2352,7 +2353,7 @@ impl TextMeasure for WebBackend {
             known_dimensions.height,
         );
         // Nowrap labels keep their natural width so a heading cannot wrap
-        // its last word into the next row (B-1564).
+        // its last word into the next row.
         let available_space = if wrap.is_wrapping() {
             native_gui_core::layout::Size::new(
                 match available_space.width {
@@ -2419,7 +2420,7 @@ fn apply_list_scroll_top_now(el: &web_sys::HtmlElement, index: usize) {
 
 /// `set_selected_index` and the first layout can snap a `<select size>` to the
 /// selected option. Re-apply after this frame and the next so `scroll_to_row`
-/// sticks once the list has a viewport (B-1620).
+/// sticks once the list has a viewport.
 #[cfg(target_arch = "wasm32")]
 fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
     apply_list_scroll_top_now(el, index);
@@ -2550,7 +2551,7 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
-                // B-1203: owned layout writes absolute left/top for every
+                // Owned layout writes absolute left/top for every
                 // child, so each flow parent is its own containing block.
                 // Without this, absolute children escape nested containers
                 // and anchor to the root Window instead.
@@ -2615,8 +2616,8 @@ impl Backend for WebBackend {
                 })?;
                 #[cfg(target_arch = "wasm32")]
                 apply_base_typography(&html_el);
-                // Default LabelWrap::None must not wrap into the next row
-                // (B-1564). `pre` keeps explicit line breaks (B-1548) without
+                // Default LabelWrap::None must not wrap into the next row.
+                // `pre` keeps explicit line breaks without
                 // wrapping long lines. Wrapping modes add .ng-label-wrap.
                 apply_label_wrap_styles(&html_el, spec.label_wrap);
                 self.label_wraps.insert(spec.id, spec.label_wrap);
@@ -2922,7 +2923,7 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
-                // B-1203: GroupBox children are positioned by owned layout,
+                // GroupBox children are positioned by owned layout,
                 // so the fieldset is an explicit containing block.
                 let _ = style.set_property("position", "relative");
                 let _ = style.set_property("display", "flex");
@@ -3319,7 +3320,7 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
-                // B-1203: each pane is a positioning context so owned-layout
+                // Each pane is a positioning context so owned-layout
                 // children stay inside the pane that owns them.
                 let _ = style.set_property("position", "relative");
                 let _ = style.set_property("display", "flex");
@@ -3391,13 +3392,13 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
-                // Bare-mode capture (B-1213): a closed `<dialog>` renders
+                // Bare-mode capture: a closed `<dialog>` renders
                 // nothing, so the gallery frame was blank. The showcase mounts
                 // the alert inline instead: `open` plus static positioning
                 // makes the real alert content visible without a modal.
                 let _ = html_el.set_attribute("open", "");
                 let _ = style.set_property("position", "relative");
-                // B-1549: message and OK share one row. The stacked layout
+                // Message and OK share one row. The stacked layout
                 // (message, then a 12 px gap, then OK) needed about 95 px per
                 // alert, so three alerts in the example's window squeezed
                 // each box and pushed its OK button under the next one.
@@ -3478,7 +3479,7 @@ impl Backend for WebBackend {
                 // A real `<input type=file>` stays behind a button-styled
                 // label so the capture shows "Open Log File" instead of the
                 // browser's raw "Browse… No file selected" chrome, while the
-                // picker itself remains a native control (contract §8, B-1213).
+                // picker itself remains a native control (contract §8).
                 let label = document.create_element("label").map_err(|e| {
                     GuiError::Backend(format!("create_element label failed: {:?}", e))
                 })?;
@@ -4254,7 +4255,7 @@ impl Backend for WebBackend {
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        // B-1547: the shared layout keeps every Tabs page as a child of the
+        // The shared layout keeps every Tabs page as a child of the
         // Tabs row and places pages after the first beyond the visible box
         // (see `Ui::style_tab_page`). Each page lives in the tab body, so it
         // always starts at the body's origin; otherwise the selected page of
@@ -4378,7 +4379,7 @@ impl Backend for WebBackend {
                         canvas.set_width(new_w);
                         canvas.set_height(new_h);
                     }
-                    // B-1556: resizing a <canvas> clears it, and the layout
+                    // Resizing a <canvas> clears it, and the layout
                     // pass resizes every canvas after it was painted, so the
                     // demo cube and retained scenes vanished from the frame.
                     #[cfg(feature = "widgets-canvas")]
@@ -4552,7 +4553,7 @@ impl Backend for WebBackend {
     }
 
     fn min_compressed_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
-        // B-1553: a one-line control squeezed below its text height draws
+        // A one-line control squeezed below its text height draws
         // its text over the next row (Spin Control's "Spinning: on" over
         // "Basic spin controls", the checkbox over its label). Keep these
         // leaves at their natural height; long lists, text areas and
@@ -4602,7 +4603,7 @@ impl Backend for WebBackend {
     }
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
-        // B-1533: a checkbox's box is sized by the layout after the first
+        // A checkbox's box is sized by the layout after the first
         // pass, so reading its bounding box fed the squeezed width back in
         // and its label wrapped by a word. Measure the element at
         // `max-content` (its own font, box and gap included) and restore the
@@ -4711,8 +4712,8 @@ impl Backend for WebBackend {
                 self.widget_kinds.get(&widget_id),
                 Some(WidgetKind::Checkbox | WidgetKind::RadioButton)
             ) {
-                // The box (13 px) plus the 6 px gap sit left of the text
-                // (B-1533); without them the label wrapped by one word.
+                // The box (13 px) plus the 6 px gap sit left of the text;
+                // without them the label wrapped by one word.
                 w += 20;
                 h = h.max(20);
             }
@@ -4879,7 +4880,7 @@ impl Backend for WebBackend {
         {
             return Err(GuiError::WidgetNotFound(window_id.0));
         }
-        // B-1546: the Web lane used to accept the menu and draw nothing, so
+        // The Web lane used to accept the menu and draw nothing, so
         // every Web capture of an app with a desktop menu bar lost it.
         let titles: Vec<String> = self
             .menus
@@ -6130,7 +6131,7 @@ pub fn start_web_demo(_root_element_id: Option<String>) -> Result<(), String> {
 /// `?mode=bare`); `name` is the shell's fallback when the query omits
 /// `example`. The scene registry, bare-mode handling, and the
 /// `window.__NATIVE_GUI_CAPTURE_READY__` settle hook live in
-/// [`showcase`] (B-1187).
+/// [`showcase`].
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn start_web_widget(
@@ -6587,7 +6588,7 @@ mod tests {
             WidgetKind::ColorDialog,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas,
-            // B-1185 mappings:
+            // Remaining kind mappings:
             #[cfg(feature = "widgets-data")]
             WidgetKind::DataGrid,
             #[cfg(feature = "widgets-data")]
@@ -6645,7 +6646,7 @@ mod tests {
             );
             assert!(label.contains(reason), "label missing reason: {label}");
         }
-        // FontDialog has graduated to a real semantic affordance mapping per RFC CAP-029 (B-1488).
+        // FontDialog has graduated to a real semantic affordance mapping per RFC CAP-029.
         #[cfg(feature = "widgets-pickers")]
         assert!(
             crate::widgets_remaining::placeholder_label(WidgetKind::FontDialog).is_none(),
@@ -7318,7 +7319,7 @@ mod tests {
     #[cfg(feature = "widgets-choice")]
     #[test]
     fn checkbox_measure_includes_its_box_and_gap() {
-        // B-1533: measuring only the text let the label wrap its last word.
+        // Measuring only the text let the label wrap its last word.
         use native_gui_core::layout::{AvailableSpace, Size};
         let mut backend = WebBackend::new();
         let (check, label) = (WidgetId(7), WidgetId(8));

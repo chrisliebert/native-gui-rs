@@ -25,7 +25,7 @@ use native_gui_tui::TuiBackend;
 #[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
 use native_gui_web::WebBackend;
 
-// Backend precedence (B-1186). A build can enable more than one selector, so
+// Backend precedence. A build can enable more than one selector, so
 // the alias below must be unambiguous:
 //
 // 1. desktop: `gtk-backend` on Linux, `windows-backend` on Windows, and
@@ -63,7 +63,7 @@ pub fn make_backend(app_id: &str) -> GuiResult<NativeBackend> {
 }
 
 /// Creates the fixed 80x24 cell grid the TUI capture contract specifies,
-/// or an interactive terminal backend when stdout is a TTY outside capture runs (B-1474).
+/// or an interactive terminal backend when stdout is a TTY outside capture runs.
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "tui-backend",
@@ -93,7 +93,7 @@ pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
     Ok(WebBackend::new())
 }
 
-/// Example-side half of the capture settle contract (B-1186).
+/// Example-side half of the capture settle contract.
 ///
 /// `docs/design/tui-and-wasm-screenshot-contract.md` defines one ready signal
 /// per non-desktop lane. This module publishes the half the example owns; the
@@ -101,7 +101,7 @@ pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
 ///
 /// * TUI: one stdout line,
 ///   `NATIVE_GUI_CAPTURE_READY <example-id> <cols>x<rows>`, after the cell
-///   grid has been rendered twice. The headless runner (B-1188) is
+///   grid has been rendered twice. The headless runner is
 ///   responsible for the matching `NATIVE_GUI_CAPTURE_WRITTEN` line and PNG.
 /// * Web: `window.__NATIVE_GUI_CAPTURE_READY__ = true` once the example has
 ///   had two animation frames to lay out. The Web shell still resets the flag
@@ -266,7 +266,7 @@ pub fn configure_gpu_degradation(ui: &mut Ui<NativeBackend>) {
 /// The TUI and Web capture contracts treat any stderr line as a failed
 /// capture (`docs/design/tui-and-wasm-screenshot-contract.md`), so an
 /// expected degradation on those lanes goes to stdout; the desktop lanes keep
-/// stderr so their logs stay conventional (B-1216).
+/// stderr so their logs stay conventional.
 #[allow(dead_code)]
 pub fn report_degraded(message: impl std::fmt::Display) {
     #[cfg(any(
@@ -698,13 +698,13 @@ where
 /// Runs a single-window example until its window closes (or its budget ends).
 ///
 /// Every backend drives the shared `Ui` event pump rather than a raw native
-/// loop, so layout roots re-run their layout on resize (B-819) and callbacks
+/// loop, so layout roots re-run their layout on resize and callbacks
 /// registered through `Ui::on_*` fire. Without an autoclose budget,
 /// `run_until_closed` blocks in `wait_event` until the backend has an event
 /// (no polling). With `NATIVE_GUI_<APP>_AUTOCLOSE_MS` /
 /// [`AUTOCLOSE_FALLBACK_VAR`] set, the loop polls instead and returns once
 /// the budget elapses, so capture and CI smoke runs of the example terminate
-/// deterministically (B-442).
+/// deterministically.
 #[allow(dead_code)]
 #[allow(unused_mut)]
 pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
@@ -855,11 +855,11 @@ fn run_web_event_loop(mut ui: Ui<WebBackend>, autoclose: Autoclose) -> GuiResult
     Ok(())
 }
 
-/// Runs an [`App`] on the platform-selected backend (B-1215).
+/// Runs an [`App`] on the platform-selected backend.
 ///
 /// The facade's `app::run` picks its backend from the `native-gui` features,
-/// and this package's `tui-backend` feature wires the leaf crate directly
-/// (B-1186), so TUI-capable examples that are written as `App`s need this
+/// and this package's `tui-backend` feature wires the leaf crate directly,
+/// so TUI-capable examples that are written as `App`s need this
 /// entry point instead. It has the same lifecycle as `app::run` — build,
 /// title, show, bounded/blocking loop, `App::finish` — and reuses
 /// [`run_until_closed_with`], so it also publishes the capture-ready signal

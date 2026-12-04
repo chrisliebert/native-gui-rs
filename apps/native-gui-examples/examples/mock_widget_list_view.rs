@@ -1,16 +1,16 @@
-//! Headless walkthrough for the columned `ListView` contract (WINWIDGET-012,
-//! B-565; default features, CI-runnable).
+//! Headless walkthrough for the columned `ListView` contract (WINWIDGET-012; default features,
+//! CI-runnable).
 //!
 //! Mirrors `gui_widget_list_view.rs` on the Mock backend. The shipped
 //! single-column path (`set_data_list_items` + selection) runs first; the
-//! shared column model (B-528) is layered on top: column headers with width
+//! shared column model is layered on top: column headers with width
 //! preferences, ragged and over-long rows stored verbatim for the documented
 //! cell rule (missing trailing cells render empty, cells beyond the column
 //! count are ignored), selection over the columned display, and the
 //! empty-column reset back to the single-column contract.
 //!
 //! Lane status: Cocoa renders `list_columns` when non-empty (compile-verified
-//! off-Mac, B-564); the GTK and Win32 mappings are B-563/B-562.
+//! off-Mac); GTK and Win32 map the columns too.
 
 use native_gui::backend::mock::MockBackend;
 use native_gui::{ColumnSpec, Ui, UiEvent, WidgetKind};

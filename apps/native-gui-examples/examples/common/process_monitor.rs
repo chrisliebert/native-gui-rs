@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+/// Deadline for worker lifecycle completions.
 pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Log lines kept in the log widget at once (older lines scroll away).

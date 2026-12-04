@@ -1,7 +1,7 @@
 //! Thumbnail pipeline: deterministic cache keys, 320x240 cover-crop JPEGs,
-//! and a bounded worker pool (PG-111, B-239; PRD sections 7.3-7.4).
+//! and a bounded worker pool (PG-111; PRD sections 7.3-7.4).
 //! Also implements EXIF orientation-aware processing, affine matrix
-//! calculations, decode-size limits, and orientation cache keys (PG-116, B-606).
+//! calculations, decode-size limits, and orientation cache keys (PG-116).
 //!
 //! The cache lives under an injected root (the shell passes
 //! `Ui::app_data_dir()`); nothing here touches a `Ui` directly. Workers post
@@ -115,7 +115,7 @@ mod standalone_stubs {
     }
 }
 
-/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+/// Deadline for worker lifecycle completions.
 pub const THUMB_WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Long edge geometry of every cached thumbnail (PRD section 7.4: 2x the
@@ -1700,7 +1700,7 @@ mod tests {
 
     #[test]
     fn temp_root_isolates_concurrent_and_twin_module_dirs() {
-        // B-1686 regression: concurrent callers (and twin module mounts such as
+        // Regression: concurrent callers (and twin module mounts such as
         // `photo_gallery` vs `showcase_utils::photo_gallery` inside
         // `gui_photo_gallery`) must never collide on PID-only temp paths, and
         // each guard must clean up its directory on drop.
@@ -1922,7 +1922,7 @@ mod tests {
 
     #[test]
     fn first_generation_drains_as_fresh_after_the_adoption_call() {
-        // B-473 regression: the shell adopts generation 1 before its first
+        // Regression: the shell adopts generation 1 before its first
         // render; if the pool is not told, every startup result is discarded
         // as stale and the grid stays hidden while the status line counts the
         // photos (the pool starts at generation 0).

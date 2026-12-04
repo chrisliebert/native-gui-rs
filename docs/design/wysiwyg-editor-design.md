@@ -1,6 +1,6 @@
 # WYSIWYG Editor Detailed Design
 
-Targets `docs/prds/prd-core.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first (design/reference docs updated alongside Mock + GTK + Win32 parity) before example code consumes them.
+Targets `docs/prds/prd-core.md` (GH-035). Library additions described here must land doc-first (design/reference docs updated alongside Mock + GTK + Win32 parity) before example code consumes them.
 
 > **Historical note:** this file remains the v1 design baseline; long-range post-v1 feature ideas live in the maintainer planning docs.
 
@@ -300,7 +300,7 @@ The editor shell owns two `Ui` instances of the same backend type: the editor `U
 - Text primitives use a single font cache; above 5,000 primitives the grid-dot overlay switches off automatically.
 - Preview refresh is a full rebuild on Run; per-edit diffing (only `set_*` for changed nodes) is v2.
 
-### 4.11 Autosave journal and recovery (`journal.rs`, PLAN-003 / B-294)
+### 4.11 Autosave journal and recovery (`journal.rs`)
 
 Every committed edit is protected against a kill or crash by a versioned journal stored next to the design file under `Ui::app_data_dir()` (`native-gui/wysiwyg-editor/autosave.native-gui-journal.json`).
 

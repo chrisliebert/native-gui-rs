@@ -1,4 +1,4 @@
-//! Headless verification tests for the HTTP/API inspector (B-709).
+//! Headless verification tests for the HTTP/API inspector.
 
 #[path = "common/http_inspector.rs"]
 mod http_inspector;

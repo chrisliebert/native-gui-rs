@@ -1,4 +1,4 @@
-//! Real example scenes for the Web capture lane (B-1187).
+//! Real example scenes for the Web capture lane.
 //!
 //! The Web screenshot lane mounts a *named gallery example* through
 //! `index.html?example=<id>&mode=bare`. Before this module the shell mounted a
@@ -9,7 +9,7 @@
 //! This module is the Web-side registry for those scenes. Builders that have
 //! moved to the backend-generic [`native_gui_showcase`] leaf crate are
 //! delegated there; the desktop, Web, and TUI lanes therefore mount one
-//! implementation instead of drifting copies (B-1212). The remaining
+//! implementation instead of drifting copies. The remaining
 //! builders are generic over [`Backend`] and mirror the corresponding
 //! `apps/native-gui-examples/examples/gui_*.rs` construction (same window
 //! title, same widget kinds, same labels, sizes, and initial properties), so
@@ -49,7 +49,7 @@
 
 use native_gui_core::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 // The failure scene still uses the shared container/attach helpers; every
-// gallery builder itself now lives in `native-gui-showcase` (B-1226).
+// gallery builder itself now lives in `native-gui-showcase`.
 use native_gui_showcase::{attach, container};
 
 /// Example mounted when the URL carries no `example` query parameter.
@@ -466,7 +466,7 @@ pub fn start(fallback_example: &str, root_element_id: Option<String>) -> Result<
     // The Web lane has no GPU surface. Opt into the shared diagnostic
     // placeholder policy so VulkanCanvas/MetalCanvas scenes mount the labeled
     // `Web lane` placeholder instead of failing with `UnsupportedCapability`
-    // (B-1192 degradation policy, wired for the showcase by B-1213).
+    // (degradation policy, wired for the showcase).
     ui.set_gpu_degradation_policy(native_gui_core::GpuDegradationPolicy::DiagnosticPlaceholder);
     match build_scene(&mut ui, &request.example) {
         Ok(scene) => {
@@ -935,7 +935,7 @@ mod tests {
             .widget(grid)
             .map(|spec| spec.data_grid_rows.clone())
             .expect("grid rows");
-        // B-1407: a header row plus the desktop example's five tasks.
+        // A header row plus the desktop example's five tasks.
         assert_eq!(rows.len(), 6);
         assert_eq!(rows[0], ["ID", "Task", "Owner", "Status", "Priority"]);
         assert_eq!(rows[1][2], "Mina");
@@ -974,7 +974,7 @@ mod tests {
     #[cfg(feature = "widgets-data")]
     fn tree_view_scene_populates_hierarchical_items() {
         // An empty `tree_items` renders an empty `<ul>`; the capture was blank
-        // before the scene described the real Root/Child hierarchy (B-1213).
+        // before the scene described the real Root/Child hierarchy.
         let (ui, _) = build("gui_widget_tree_view");
         let tree = find_kind(&ui, WidgetKind::TreeView).expect("tree");
         let items = ui.widget(tree).map(|spec| spec.tree_items.clone()).unwrap();
@@ -999,7 +999,7 @@ mod tests {
             .widget(image)
             .and_then(|spec| spec.image_source.as_deref())
             .expect("image source");
-        // B-1552: the scene embeds the desktop example's own picture
+        // The scene embeds the desktop example's own picture
         // (examples/assets/image.png) as a data URI, because the Web shell
         // cannot serve that path; the old stand-in SVG showed a different
         // image from every other lane.
@@ -1012,7 +1012,7 @@ mod tests {
 
     #[test]
     fn menu_scene_attaches_its_menu_bar_to_the_window() {
-        // B-1546: the Web lane drew no menu bar; the scene must hand both
+        // The Web lane drew no menu bar; the scene must hand both
         // menus to the backend so the bar can be rendered.
         let (ui, scene) = build("gui_menu_example");
         let submenus = ui.backend().menu_submenu_slots.len();

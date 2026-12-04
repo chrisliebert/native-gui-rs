@@ -5,9 +5,9 @@ Turn screenshot capture into regression evidence: every covered capture under
 `docs/screenshots/baselines/<lane>.json`, and drift fails CI until it is
 reviewed and the baseline is re-blessed.
 
-This closes IRB-003 / **B-429** (baseline workflow, thresholds, artifact
-retention, update review, per-platform exceptions) and DEFENSE-004 / **B-329**
-(automated perceptual comparison of the Linux/GTK screenshots). It extends the
+This covers the baseline workflow, thresholds, artifact
+retention, update review and per-platform exceptions, plus automated
+perceptual comparison of the Linux/GTK screenshots. It extends the
 existing manifest check - `scripts/verify_screenshot_manifest.sh` proves a
 capture *exists and is not empty*; this policy proves it still *looks like what
 was blessed*, which is what catches a widget that renders at half size, with
@@ -146,9 +146,9 @@ evidence of what changed when.
 
 | Lane / directory | Status | Rationale | Re-instatement |
 |---|---|---|---|
-| `macos` | blocking | Graduated to blocking lane (B-1142); 279 captures guarded against content drift | Active blocking lane |
-| `blog` | exempt | Marketing composites assembled out of captures (B-344), not lane output | Not planned; re-bless manually if it ever becomes automated |
-| `brand` | exempt | Brand art, not application captures | Not planned |
+| `macos` | blocking | Graduated to blocking lane; 279 captures guarded against content drift | Active blocking lane |
+| `blog` | exempt | Marketing composites assembled out of captures, not lane output | Re-bless manually if it ever becomes automated |
+| `brand` | exempt | Brand art, not application captures | — |
 | `logs` | n/a | Capture logs, not images | Not applicable |
 | `docs/screenshots/baselines/**` | never compared | Holds the baselines themselves | Not applicable |
 
@@ -223,10 +223,10 @@ CI always uses the policy table above.
   dimension change, and drives the full CLI through pass/fail/missing/new
   scenarios in a temporary tree. It also pins this document's table to the
   checker constants.
-- **Detector proof (B-329 acceptance)**: mode A - the checker passes on the
+- **Detector proof (acceptance)**: mode A - the checker passes on the
   unchanged committed tree; mode B - a scratch copy of one lane with a
   seeded horizontal flip and a crop fails with `changed` and `dimensions`
-  statuses in `report.json`. Both runs are recorded in the B-329 backlog row.
+  statuses in `report.json`. Both runs are recorded with the change that introduced the checker.
 - **Manifest complement**: `scripts/verify_screenshot_manifest.sh` still owns
   existence/size/gallery integrity; this policy owns content drift.
 
@@ -237,4 +237,3 @@ CI always uses the policy table above.
 - `docs/screenshot-gallery.md` - the single generated visual gallery.
 - `docs/quality/release-checklist.md` - release gating; run this checker before
   tagging so a stale lane cannot ship as "current".
-- the internal backlog - B-329, B-429, B-441, B-447 for the open capture work.

@@ -1,8 +1,8 @@
 //! File-operation UI helpers shared by the GUI shell and the mock walkthrough.
 //!
-//! This module (FS-004, backlog B-025) is deliberately self-contained: it
+//! This module (FS-004) is deliberately self-contained: it
 //! builds dialog widgets and formatting helpers against the public `Ui` API
-//! only, so `gui_file_manager.rs` (owned by FS-003/B-024) can consume it
+//! only, so `gui_file_manager.rs` (owned by FS-003) can consume it
 //! without this module knowing anything about the shell's widget graph.
 
 #![allow(dead_code)]
@@ -79,7 +79,7 @@ pub fn folder_label(path: &Path) -> String {
 /// Home is labeled "Home" and follows the session's Home folder, so the
 /// capture fixture keeps the sidebar, the Home button, and the tree root on
 /// one folder. Bookmarks carry the `*` pin marker (ASCII, so it survives on
-/// fonts without pictographs - B-482) and dedupe against the quick places.
+/// fonts without pictographs) and dedupe against the quick places.
 pub fn place_rows(home: &Path, bookmarks: &[PathBuf]) -> Vec<Place> {
     let mut rows: Vec<Place> = Vec::new();
     for place in places() {
@@ -322,7 +322,7 @@ pub fn progress_percent(done: u64, total: u64) -> u8 {
 ///
 /// Deliberately plain ASCII: the Win32 file grid is a classic GDI list box
 /// with no color-emoji fallback, so the earlier emoji set (folder/picture/
-/// note glyphs) rendered as tofu boxes on the Windows lane (B-482). Tags read
+/// note glyphs) rendered as tofu boxes on the Windows lane. Tags read
 /// the same on every backend.
 pub fn type_tag(name: &str, is_dir: bool) -> &'static str {
     if is_dir {
@@ -1003,7 +1003,7 @@ mod tests {
         );
     }
 
-    /// B-1726 regression: consecutive/concurrent callers and twin `#[path]`
+    /// Regression: consecutive/concurrent callers and twin `#[path]`
     /// module mounts must get distinct temp directories and clean them up on drop.
     #[test]
     fn isolated_temp_dir_isolates_concurrent_and_twin_module_dirs_b1726() {

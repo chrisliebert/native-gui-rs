@@ -1,6 +1,6 @@
 # DataGrid Model Storage Tiers and Lazy Loading
 
-Status: **design record, 2026-10-05** (backlog B-875, B-866 child 6). This
+Status: **design record, 2026-10-05**. This
 document describes *how* a lazy and file-backed `DataGridModel` could be built
 and *what each backend would have to guarantee*. It is deliberately **not**
 an implementation and states **no performance result**. Every capacity number
@@ -46,18 +46,18 @@ Out of scope (explicit non-goals):
 
 Every line below was read for this record. Anchors name the symbol (or the
 enclosing function) rather than a line number, so an edit above them cannot
-invalidate the evidence; re-verified against the 2026-10-06 tree under B-1012,
+invalidate the evidence; re-verified against the 2026-10-06 tree,
 after every line number this table originally carried had drifted.
 
 | Layer | Evidence | What it does |
 |---|---|---|
 | Model trait | `crates/native-gui-core/src/widgets.rs` — `trait DataGridModel` | `DataGridModel` with `row_count`, `col_count`, `value_at`, plus optional `get_attr`/`set_value_at`/`get_editor`/`get_renderer`/`cell_span`. Object-safe, **no `Send`/`Sync` bound, no I/O hooks**. |
 | In-memory model | `crates/native-gui-core/src/widgets.rs` — `SimpleDataGridModel`, and its `col_count` | `SimpleDataGridModel { rows: Vec<Vec<String>> }`. `col_count` reads only the first row (`rows.first()`), so ragged rows under-count. |
-| Spec field | `crates/native-gui-core/src/widgets.rs` — `WidgetSpec::data_grid_rows` | `data_grid_rows: Arc<Vec<Vec<String>>>` — one shared eager matrix between the manager and the backend (B-870). |
+| Spec field | `crates/native-gui-core/src/widgets.rs` — `WidgetSpec::data_grid_rows` | `data_grid_rows: Arc<Vec<Vec<String>>>` — one shared eager matrix between the manager and the backend. |
 | Manager row path | `crates/native-gui-core/src/ui.rs` — `Ui::set_data_grid_rows` | `Ui::set_data_grid_rows` clones the caller's slice once into the `Arc`, stores it on the spec, and forwards the same `Arc` to the backend. |
 | Manager model path | `crates/native-gui-core/src/ui.rs` — `Ui::set_data_grid_model` | `Ui::set_data_grid_model` **moves** the `Box<dyn DataGridModel>` to the backend and stores nothing on the spec; `WidgetSpec` has no model slot. |
 | `Backend` contract | `crates/native-gui-core/src/ui.rs` — `Backend::set_data_grid_rows`, `Backend::set_data_grid_model` | `set_data_grid_rows(Arc<…>)` and `set_data_grid_model(Box<dyn …>)`; both are UI-thread methods on a `!Send` manager. |
-| Mock | `crates/native-gui-mock/src/lib.rs` — `RetainedDataGridModel`; `MockBackend::data_grid_model`, `::data_grid_model_row_count`, `::data_grid_model_col_count` | Retains the boxed model in `RetainedDataGridModel`, exposes `data_grid_model` / `data_grid_model_row_count` / `_col_count`, and never materialises it into `data_grid_rows` (B-871). |
+| Mock | `crates/native-gui-mock/src/lib.rs` — `RetainedDataGridModel`; `MockBackend::data_grid_model`, `::data_grid_model_row_count`, `::data_grid_model_col_count` | Retains the boxed model in `RetainedDataGridModel`, exposes `data_grid_model` / `data_grid_model_row_count` / `_col_count`, and never materialises it into `data_grid_rows`. |
 | GTK | `crates/native-gui-gtk/src/lib.rs` — `NativeDataGrid`; the `WidgetKind::DataGrid` arm's `DrawingArea::set_draw_func` closure; `data_grid_content_extent`; `Backend::set_data_grid_rows`/`set_data_grid_model` | `NativeDataGrid` is a custom-painted `gtk::DrawingArea`; the draw func is clip-culled (only visible cells call `value_at`), and both setters clone rows into a `SimpleDataGridModel` for the legacy path. |
 | Win32 | `crates/native-gui-win32/src/lib.rs` — `DataGridState` (`GWLP_USERDATA`); `data_grid_window_proc`'s `WM_PAINT` cell pass; `partition_point`; `GridMetrics` and `data_grid_prefix_tops` | `DataGridState` holds the model in `GWLP_USERDATA`; the `WM_PAINT` loop culls with `partition_point` over `GridMetrics` prefix sums, so only visible cells call `value_at`; `GridMetrics` rebuilds `row_heights`/`row_tops`/`col_tops` as full `Vec<i32>`. |
 | Cocoa | `crates/native-gui-cocoa/src/lib.rs` — `NativeGuiTableBridge`, `table_number_of_rows`, `table_object_value` | `NSTableView` is driven by the `NativeGuiTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
@@ -215,7 +215,7 @@ resident metric arrays.
 
 - Today: retains the model and exposes `row_count`/`col_count`/`value_at`
   (`crates/native-gui-mock/src/lib.rs`, `MockBackend::data_grid_model`), never
-  materialises it (B-871).
+  materialises it.
 - Feasibility: **fully testable headlessly.** A Mock fixture can install a
   T1/T2 model and assert access counts, eviction order, resident-window
   bounds, and re-entrancy without a display. This is where the lazy contract
@@ -240,7 +240,7 @@ resident metric arrays.
   lower-risk host. `GtkTreeModel`'s own lazy idiom (`GTK_TREE_MODEL_ITERS_PERSIST` +
   on-demand children) does not fit a flat grid well.
 - The real GTK blocker is the **`i32` extent cast**: `set_content_height`
-  silently wraps above ~89.4M rows at 24 px (the GTK half of B-873, gated on a
+  silently wraps above ~89.4M rows at 24 px (gated on a
   Linux host). A lazy model narrower than that range is unaffected.
 - Required guarantee: `row_count` is cheap and stable (the extent is computed
   once per install), and `value_at` is non-blocking.
@@ -259,7 +259,7 @@ resident metric arrays.
 - The cost that must be bounded is the **resident metric arrays**: `GridMetrics`
   rebuilds `row_heights`, `col_tops`, and `row_tops` as full
   `Vec<i32>` per build (`data_grid_prefix_tops`), an `O(rows)`
-  allocation independent of the model tier (B-872 cached the *rebuild*, not
+  allocation independent of the model tier (cached the *rebuild*, not
   the `O(rows)` memory). Uniform default heights can be represented as a
   scalar; per-row overrides stay small. **Capacity is a target to be
   measured, not a result.**
@@ -282,7 +282,7 @@ resident metric arrays.
   AppKit calls it during its own layout/draw; a miss must be resolved without
   blocking, and the model must be safe to call from the main thread only
   (which matches the existing `SAFETY:` contract on every `msg_send!`).
-- Note: B-874 lifted the read-only limit. A grid's cells get
+- Note: the read-only limit is lifted. A grid's cells get
   `NSTextFieldCell::setEditable:` set to `is_grid` in `sync_columns`
   (`crates/native-gui-cocoa/src/lib.rs`);
   `tableView:willDisplayCell:forTableColumn:row:` (`table_will_display_cell`)
@@ -330,17 +330,16 @@ trait-surface decision the implementation row owns.
 |---|---|---|
 | L1 Mock unit | access counts, eviction order, byte/count bounds, miss→repaint, drop-cancels-fetch | Any host (headless), CI |
 | L2 Mock functional | install a T1/T2 fixture, paint-equivalent read pass touches only the visible band | Any host (headless), CI |
-| L3 GTK contract | `row_count`/extent math, cull behaviour, `i32` guard past the representable range (B-873) | Linux + GTK4 (CI `ubuntu-latest` or WSL) |
+| L3 GTK contract | `row_count`/extent math, cull behaviour, `i32` guard past the representable range | Linux + GTK4 (CI `ubuntu-latest` or WSL) |
 | L3 Win32 contract | cull correctness, hit-test at culled edges, metric-array bound | Windows (CI `windows-latest`) |
-| L3 Cocoa contract | data-source call pattern, main-thread safety, cell formatting and the edit gate (B-874) | macOS (CI `macos-latest`); lib/examples compile off-Mac |
+| L3 Cocoa contract | data-source call pattern, main-thread safety, cell formatting and the edit gate | macOS (CI `macos-latest`); lib/examples compile off-Mac |
 | L4 benchmark | resident bytes and per-operation budgets versus the resident profile | Each measured OS, per the W2-L contract |
 
 **Verifiable on this Windows host:** Mock L1/L2, Win32 L3, and the off-Mac
 compile of the Cocoa/GTK changes. **Not verifiable here:** GTK runtime (needs
-Linux + GTK4) and Cocoa runtime (needs macOS). Those lanes stay gated, exactly
-as B-873/B-874 are.
+Linux + GTK4) and Cocoa runtime (needs macOS). Those lanes stay gated.
 
-## 10. Honesty and limits
+## 10. Limits
 
 - **No performance or row-count result is claimed here.** Any number in this
   document is a design target. The only admissible proof of large-grid support
@@ -354,7 +353,7 @@ as B-873/B-874 are.
 - Win32's custom paint path is a strength for laziness but a liability for
   resident metric arrays; both statements must be measured before either
   becomes a claim.
-- Cocoa can host a lazy model today, and B-874 gave its grid per-cell
+- Cocoa can host a lazy model today, and its grid has per-cell
   formatting and model-backed editing; both paths are still
   runtime-unverified, so a Cocoa laziness claim would need a Mac capture.
 
@@ -375,7 +374,7 @@ as B-873/B-874 are.
 
 ## 12. Implementation follow-up
 
-### 12.1 Landed: core adapter and Mock evidence (B-891, 2026-10-05)
+### 12.1 Landed: core adapter and Mock evidence (2026-10-05)
 
 The T1 windowed adapter from §11 item 2 is now implemented as a
 library-owned type in `crates/native-gui-core/src/widgets.rs`:
@@ -420,7 +419,7 @@ library-owned type in `crates/native-gui-core/src/widgets.rs`:
   bounds, pinning, refusal outcomes, and drop-cancellation; no GTK, Win32,
   or Cocoa runtime behaviour was exercised.
 
-**Production wiring (design intent, not built in B-891).** The app constructs
+**Production wiring (design intent, not built).** The app constructs
 the model with hooks that post toward a worker through the cloneable
 `Send + Sync` `UiProxy` (`crates/native-gui-core/src/async_ui.rs`) and signal a
 repaint (a post wakes a parked `wait_event` via the backend wake hook, and
@@ -430,11 +429,11 @@ when a worker result arrives, the drain applies it with
 `handle.deliver_row(row, cells)`, and the next paint reads the resident row
 through `value_at`. There is no `TaskCommand` row-fetch variant yet, so the
 worker protocol (and whether the fetch posts via `TaskCommand` or a
-model-owned slot) is deliberately left to B-917 - this record only fixes the
+model-owned slot) is deliberately left open - this record only fixes the
 model-side contract: non-blocking `value_at`, a repaint signal, and an
 apply-through-handle drain path.
 
-### 12.2 Landed: native band bracketing and worker protocol decision (B-917, 2026-10-05)
+### 12.2 Landed: native band bracketing and worker protocol decision (2026-10-05)
 
 - **Trait surface.** `DataGridModel` gains two defaulted methods:
   `pin_visible_band(first_row, count)` and `clear_pinned_band()`. The
@@ -479,7 +478,7 @@ apply-through-handle drain path.
   model contract free of `Ui` vocabulary and keeps `TaskCommand` focused on
   widget mutations; a typed row-fetch variant stays a deliberate
   non-decision until adoption shows a need for library-owned delivery.
-- **Honesty.** No capacity or performance claim is attached. The GTK
+- **Claims.** No capacity or performance claim is attached. The GTK
   runtime evidence ran under Xvfb and the Win32 evidence natively; Cocoa
   runtime evidence and the W2-L measurement bundle remain outstanding, as
   recorded below.
@@ -502,13 +501,10 @@ apply-through-handle drain path.
 - `crates/native-gui-core/src/widgets.rs` — `DataGridModel`, `SimpleDataGridModel`.
 - `crates/native-gui-core/src/ui.rs` — `set_data_grid_rows`, `set_data_grid_model`.
 - `crates/native-gui-core/src/async_ui.rs` — `UiProxy`, `TaskCommand`.
-- `crates/native-gui-mock/src/lib.rs` — retained-model accessors (B-871).
+- `crates/native-gui-mock/src/lib.rs` — retained-model accessors.
 - `crates/native-gui-gtk/src/lib.rs` — custom-painted `DataGrid`, culled draw.
 - `crates/native-gui-win32/src/lib.rs` — `DataGridState`, `GridMetrics`, paint cull.
 - `crates/native-gui-cocoa/src/lib.rs` — `NativeGuiTableBridge` data source.
 - `docs/prds/competitive-task-benchmarks/contract-v1.md` §7 — W2-L rules and
   the source audit this record extends.
 - the internal `widget-expansion-roadmap` doc — DataGrid/TreeGrid boundaries.
-- the internal backlog B-866 (parent), B-870 (shared rows), B-871 (Mock
-  retention), B-872 (Win32 metric cache), B-873 (GTK extent guards),
-  B-874 (Cocoa formatting/editing).

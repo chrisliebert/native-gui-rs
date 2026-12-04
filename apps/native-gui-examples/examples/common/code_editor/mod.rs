@@ -1,4 +1,4 @@
-//! Backend-agnostic piecewise line buffer and code editor core (backlog B-610).
+//! Backend-agnostic piecewise line buffer and code editor core.
 //!
 //! Pure-Rust document buffer (`buffer`) per the `st-002-styledtext-document-core.md` decision record.
 //! Implements a piece table with piecewise line indexing, UTF-8 boundary validation,
