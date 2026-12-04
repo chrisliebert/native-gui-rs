@@ -366,7 +366,7 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 
 ### 5.3 Graph mutation
 
-- `Ui::remove_widget(widget_id)` destroys the native control and drops the spec (no removal API exists today).
+- `Ui::remove_widget(widget_id)` (shipped as `Ui::remove(widget_id)`) destroys the native control and drops the spec (no removal API exists today).
 - `Ui::reparent(widget_id, new_parent)` detaches and re-attaches a child (today only `attach` exists, with no detach).
 - Both repeat backend kind guards and are covered in `crates/native-gui/tests/functional_flow.rs`.
 

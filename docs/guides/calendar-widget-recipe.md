@@ -97,12 +97,12 @@ Any attempt by the user to click dates outside this range is dropped by the plat
 
 ## Declarative Widget Construction
 
-You can build a calendar widget declaratively using [`WidgetSpec::builder`](../../crates/native-gui-core/src/widgets.rs):
+You can configure a calendar widget declaratively at creation time using [`Ui::create_with`](../../crates/native-gui-core/src/ui.rs) and [`WidgetSpec`](../../crates/native-gui-core/src/widgets.rs):
 
-```rust
+```rust,no_run
 use native_gui::prelude::*;
 use native_gui::widgets::{
-    CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, WidgetKind, WidgetSpec,
+    CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, WidgetKind,
 };
 
 fn create_booking_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
@@ -110,14 +110,13 @@ fn create_booking_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let min_date = CalendarDate::new(2026, 10, 1);
     let max_date = CalendarDate::new(2027, 3, 31);
 
-    let spec = WidgetSpec::builder(WidgetKind::Calendar)
-        .with_calendar_selection_mode(CalendarSelectionMode::Range)
-        .with_calendar_first_day_of_week(CalendarFirstDayOfWeek::Monday)
-        .with_calendar_bounds(Some(min_date), Some(max_date))
-        .with_calendar_selected_dates(vec![today])
-        .build();
-
-    let cal = ui.create_with(spec)?;
+    let cal = ui.create_with(WidgetKind::Calendar, |spec| {
+        spec.calendar_selection_mode = CalendarSelectionMode::Range;
+        spec.calendar_first_day_of_week = CalendarFirstDayOfWeek::Monday;
+        spec.calendar_min_date = Some(min_date);
+        spec.calendar_max_date = Some(max_date);
+        spec.calendar_selected_dates = vec![today];
+    })?;
     Ok(cal)
 }
 ```
@@ -273,12 +272,11 @@ flowchart TD
 
 Below is a complete, copy-pasteable example of an interactive date range booking application implementing the [`App<B>`](../../crates/native-gui/src/app.rs) trait. It displays an embedded Calendar, listens for selection and month-navigation events, and updates informational labels dynamically.
 
-```rust
+```rust,no_run
 use native_gui::app::{self, App, AppFlow};
 use native_gui::prelude::*;
 use native_gui::widgets::{
     CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ContainerDirection, WidgetKind,
-    WidgetSpec,
 };
 
 pub struct ReservationApp {
@@ -306,26 +304,21 @@ impl ReservationApp {
 impl<B: Backend> App<B> for ReservationApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         // 1. Root Window
-        let window = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Window)
-                .text("Hotel Reservation & Date Planner")
-                .size(500, 480)
-                .build(),
-        )?;
+        let window = ui.create_with(WidgetKind::Window, |spec| {
+            spec.text = Some("Hotel Reservation & Date Planner".to_owned());
+            spec.size = Some((500, 480));
+        })?;
 
         // 2. Main vertical layout container
-        let container = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Container)
-                .with_container_direction(ContainerDirection::Vertical)
-                .build(),
-        )?;
+        let container = ui.create_with(WidgetKind::Container, |spec| {
+            spec.container_direction = Some(ContainerDirection::Vertical);
+        })?;
         ui.attach(window, container)?;
 
         // 3. Header title label
-        let header = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Label)
-                .text("Select your reservation check-in and check-out dates:")
-                .build(),
+        let header = ui.create(
+            WidgetKind::Label,
+            Some("Select your reservation check-in and check-out dates:"),
         )?;
         ui.attach(container, header)?;
 
@@ -334,31 +327,25 @@ impl<B: Backend> App<B> for ReservationApp {
         let min_bound = CalendarDate::new(2026, 10, 1);
         let max_bound = CalendarDate::new(2027, 4, 30);
 
-        let calendar_spec = WidgetSpec::builder(WidgetKind::Calendar)
-            .size(320, 240)
-            .with_calendar_selection_mode(CalendarSelectionMode::Range)
-            .with_calendar_first_day_of_week(CalendarFirstDayOfWeek::Monday)
-            .with_calendar_bounds(Some(min_bound), Some(max_bound))
-            .with_calendar_selected_dates(vec![today])
-            .build();
-
-        let calendar = ui.create_with(calendar_spec)?;
+        let calendar = ui.create_with(WidgetKind::Calendar, |spec| {
+            spec.size = Some((320, 240));
+            spec.calendar_selection_mode = CalendarSelectionMode::Range;
+            spec.calendar_first_day_of_week = CalendarFirstDayOfWeek::Monday;
+            spec.calendar_min_date = Some(min_bound);
+            spec.calendar_max_date = Some(max_bound);
+            spec.calendar_selected_dates = vec![today];
+        })?;
         ui.attach(container, calendar)?;
         self.calendar_id = calendar;
 
         // 5. Status feedback labels
-        let status = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Label)
-                .text("Active Month: October 2026")
-                .build(),
-        )?;
+        let status = ui.create(WidgetKind::Label, Some("Active Month: October 2026"))?;
         ui.attach(container, status)?;
         self.status_label_id = status;
 
-        let summary = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Label)
-                .text("Selection: 2026-10-01 (Single date)")
-                .build(),
+        let summary = ui.create(
+            WidgetKind::Label,
+            Some("Selection: 2026-10-01 (Single date)"),
         )?;
         ui.attach(container, summary)?;
         self.range_summary_id = summary;
@@ -465,7 +452,8 @@ mod tests {
         ui.set_calendar_selected_dates(cal, &[CalendarDate::new(2026, 5, 1)]).unwrap();
         assert_eq!(ui.poll_event().unwrap(), None);
 
-        // 3. User interaction emits CalendarDateSelected
+        // 3. Clear step 2's selection, then verify user clicks emit CalendarDateSelected
+        ui.set_calendar_selected_dates(cal, &[]).unwrap();
         let click_d1 = CalendarDate::new(2026, 6, 10);
         let click_d2 = CalendarDate::new(2026, 6, 15);
         ui.backend_mut().click_calendar_date(cal, click_d1).unwrap();

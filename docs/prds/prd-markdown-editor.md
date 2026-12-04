@@ -145,7 +145,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 - **Empty:** new untitled document with a dimmed placeholder hint.
 - **Dirty:** `•` in title and status bar; close guard armed.
-- **Error:** open/save failures surface through `Ui::show_alert` with the OS error text; the buffer is never lost.
+- **Error:** open/save failures surface through `AlertDialog` (and in-window status feedback) with the OS error text; the buffer is never lost.
 
 ### 5.6 Accessibility and visual polish
 

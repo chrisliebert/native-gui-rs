@@ -70,7 +70,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` (`crates/native-gui-core/src/widget
 ### 3.1 Interface Contracts
 - **`Ui<B: Backend>` Manager**: All widget operations route through `Ui`, enforcing consistent property validation, widget lifetime rules, and event dispatch before reaching backend adapters.
 - **`Backend` Trait Invariants**: Backends implement the engine trait in `crates/native-gui-core/src/ui.rs`. Additive capabilities are provided with default trait methods returning typed error variants, guaranteeing that external backend implementations do not suffer breaking build failures on minor updates.
-- **`WidgetSpec` Builder Ergonomics**: Flat specification (`WidgetSpec::new(id, kind)` / `WidgetSpec::builder(WidgetKind)`) with deterministic defaults across platforms.
+- **`WidgetSpec` Builder Ergonomics**: Flat specification (`WidgetSpec::new(id, kind)` / `Ui::create_with(kind, |spec| ...)`) with chainable `.with_*` helpers and deterministic defaults across platforms.
 - **Zero-Unsafe Application Boundary**: Downstream consumer applications require zero `unsafe` blocks for GUI logic (`unsafe` in `apps/native-gui-examples` is restricted to direct Vulkan/Metal GPU rendering demos and OS-specific helper modules). All native Win32 message pumps, GTK GLib main loops, and AppKit run loops are encapsulated inside `app::run()`.
 
 ### 3.2 Property & Event Model Integrity

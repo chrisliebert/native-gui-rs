@@ -59,8 +59,8 @@ The returned `VulkanCanvasHandle` is an enum capturing the active windowing syst
 pub enum VulkanCanvasHandle {
     Win32 { hwnd: usize, hinstance: usize },
     Wayland { surface: usize, display: usize },
-    X11 { window: usize, display: usize },
-    Mock { id: usize },
+    X11 { window: u64, display: usize },
+    Mock { token: usize },
 }
 ```
 

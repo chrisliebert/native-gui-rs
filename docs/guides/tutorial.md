@@ -533,7 +533,13 @@ returned `DesignDocument` through the shared preview pipeline:
 ```rust,ignore
 let source = std::fs::read_to_string("design.native-gui-design.json")?;
 let document = native_gui_builder::wysiwyg::json::load(&source)
-    .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;
+    .map_err(|errors| {
+        errors
+            .into_iter()
+            .map(|error| format!("{}: {}", error.path, error.message))
+            .collect::<Vec<_>>()
+            .join("; ")
+    })?;
 let widget_ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut ui, &document)?;
 println!("imported {} node(s)", widget_ids.len());
 ```

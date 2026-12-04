@@ -159,7 +159,7 @@ The abstraction layer supports six first-party backends:
 
 ### 4.10 Graphics, Vulkan, Apple Metal, and Raw Window Handle (Priority: P1)
 
-- `VulkanCanvas` exposes backend-native surface handles (Win32 HWND/HINSTANCE, Wayland/X11 display surfaces, or Cocoa layer).
+- `VulkanCanvas` exposes backend-native surface handles on Windows and Linux (Win32 HWND/HINSTANCE, Wayland/X11 display surfaces; Cocoa returns `UnsupportedCapability("vulkan_surface")`).
 - `MetalCanvas` binds native `CAMetalLayer` surfaces on macOS for Apple Silicon GPU acceleration.
 - Pre-flight capability discovery (`Ui::supports_capability`) and typed degradation policies (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) gracefully manage environments without GPU acceleration.
 - The `raw-window-handle` feature implements `raw-window-handle` 0.6 `HasWindowHandle` and `HasDisplayHandle` on `Ui::window_handle`, enabling direct interop with `wgpu`, `softbuffer`, and Vulkan crates.
@@ -484,7 +484,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 - **ID**: GH-011
 - **Description**: As a graphics developer, I want `VulkanCanvas` and `MetalCanvas` widgets that expose platform-native graphics handles for hardware-accelerated rendering.
 - **Acceptance criteria**:
-  - `VulkanCanvas` is sizable, attachable, and exposes backend-native handles (Win32 HWND/HINSTANCE, Wayland/X11 display surface, or Cocoa layer).
+  - `VulkanCanvas` is sizable, attachable, and exposes backend-native handles on Windows and Linux (Win32 HWND/HINSTANCE, Wayland/X11 display surface; Cocoa returns `UnsupportedCapability("vulkan_surface")`).
   - `MetalCanvas` exposes native `CAMetalLayer` instances on macOS for Apple Metal pipelines.
   - Capability queries (`Ui::supports_capability`) report availability and support graceful degradation without panicking.
   - The `vulkan-demo` feature gates renderer examples so core builds remain dependency-light.

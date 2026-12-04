@@ -455,7 +455,7 @@ impl LocalizedWindow {
 
 Here is a complete, standalone, runnable application demonstrating the full localization workflow using `native_gui::app::App`. It features runtime switching across English, German, Polish, and Arabic, dynamic plural count manipulation, locale-formatted price calculations, formatted ISO dates, and BiDi text isolation:
 
-```rust
+```rust,no_run
 use native_gui::app::{App, AppFlow};
 use native_gui::error::GuiResult;
 use native_gui::events::UiEvent;
@@ -463,7 +463,7 @@ use native_gui::i18n::{
     is_rtl_locale, isolate_text, Locale, Localizer, MessageCatalog, PluralCategory,
 };
 use native_gui::ui::{Backend, Ui};
-use native_gui::widgets::{ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
+use native_gui::widgets::{ContainerDirection, WidgetId, WidgetKind};
 
 pub struct InventoryApp {
     localizer: Localizer,
@@ -603,12 +603,10 @@ impl InventoryApp {
 
 impl<B: Backend> App<B> for InventoryApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-        let window = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Window)
-                .text("Stock & Inventory Manager")
-                .size(650, 420)
-                .build(),
-        )?;
+        let window = ui.create_with(WidgetKind::Window, |spec| {
+            spec.text = Some("Stock & Inventory Manager".to_owned());
+            spec.size = Some((650, 420));
+        })?;
         self.window = window;
 
         let root = ui.create(WidgetKind::Container, None)?;
@@ -663,7 +661,7 @@ impl<B: Backend> App<B> for InventoryApp {
 
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         match event {
-            UiEvent::ButtonClicked { widget_id } => {
+            UiEvent::Clicked { widget_id } => {
                 if widget_id == self.btn_add {
                     self.items_count += 1;
                     self.render_ui_strings(ui)?;
@@ -692,7 +690,7 @@ impl<B: Backend> App<B> for InventoryApp {
 }
 
 fn main() -> GuiResult<()> {
-    native_gui::app::run(InventoryApp::new())
+    native_gui::app::run("Stock & Inventory Manager", InventoryApp::new())
 }
 ```
 

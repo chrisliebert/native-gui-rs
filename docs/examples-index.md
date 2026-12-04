@@ -228,7 +228,7 @@ cargo run --example mock_file_manager
 cargo run --example mock_wysiwyg_editor
 ```
 
-Run a native example on Windows with PowerShell and on Linux with GTK4:
+Run a native example on Windows with PowerShell, on Linux with GTK4, or on macOS with Cocoa:
 
 ```powershell
 cargo run --features windows-backend --example gui_todo_board
@@ -236,11 +236,14 @@ cargo run --features windows-backend --example gui_todo_board
 
 ```bash
 cargo run --features gtk-backend --example gui_todo_board
+cargo run --features cocoa-backend --example gui_todo_board
 ```
 
 For a small widget smoke test, replace `gui_todo_board` with
-`gui_widget_button`. Native examples need a display; Cocoa remains in
-development while its capture lane is offline.
+`gui_widget_button`. Native examples need a display; see the
+[Testing Matrix](quality/testing-matrix.md) and
+[Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) for current
+platform coverage.
 
 Before committing an example or index change, type-check the examples and
 verify the generated references:

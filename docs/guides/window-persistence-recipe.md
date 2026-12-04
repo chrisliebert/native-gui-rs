@@ -26,10 +26,10 @@ The geometry types and display-clamping helpers remain available with
 
 The window persistence engine lives in `native_gui::window_state` and provides:
 
-- **[`WindowGeometry`](../../crates/native-gui-core/src/window_state.rs)**: Portable record containing normal restore rectangle, show state (`Normal`, `Maximized`, `Minimized`), and optional target display id.
-- **[`WindowShowState`](../../crates/native-gui-core/src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`).
+- **[`WindowGeometry`](../../crates/native-gui-core/src/window_state.rs)**: Portable record containing floating (restored) rectangle (`floating_bounds`), show state (`Normal`, `Maximized`, `Minimized`, `Fullscreen`), optional target display id, and `schema_version`.
+- **[`WindowShowState`](../../crates/native-gui-core/src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`, `Fullscreen`).
 - **[`RectGeometry`](../../crates/native-gui-core/src/window_state.rs)**: Top-left oriented bounding box `(x, y, width, height)`.
-- **[`clamp_to_displays`](../../crates/native-gui-core/src/window_state.rs)**: Clamping oracle that validates normal bounds against available display work areas, ensuring at least 120×80 px of the title bar remains accessible, or recentering onto the primary monitor if the previous monitor no longer exists.
+- **[`clamp_to_displays`](../../crates/native-gui-core/src/window_state.rs)**: Clamping oracle that validates floating bounds against available display work areas, ensuring at least `min(100, width / 2)` px of the title bar remains accessible (with a minimum `24` px titlebar strip), or recentering onto the primary monitor if the previous monitor no longer exists.
 - **Atomic Persistence**: [`save_window_geometry_to_path`](../../crates/native-gui-core/src/window_state.rs) and [`load_window_geometry_from_path`](../../crates/native-gui-core/src/window_state.rs) serialize to structured JSON using atomic file replacement (write-to-temp then atomic rename), preventing file truncation on unexpected power loss or crashes.
 
 ---
@@ -40,45 +40,26 @@ During application bootstrap (inside `App::build`), load the persisted geometry 
 
 ```rust
 use native_gui::prelude::*;
-use native_gui::window_state::{
-    clamp_to_displays, load_window_geometry_from_path, WindowGeometry, WindowShowState,
-};
-use std::path::PathBuf;
+use native_gui::window_state::{clamp_to_displays, load_window_geometry_from_path};
+use std::path::Path;
 
 fn restore_window_geometry<B: Backend>(
     ui: &mut Ui<B>,
-    config_path: &PathBuf,
-    default_width: i32,
-    default_height: i32,
+    config_path: &Path,
 ) -> GuiResult<WidgetId> {
     // 1. Enumerate connected monitors and their available work areas
     let displays = ui.displays()?;
 
-    // 2. Load stored geometry or fall back to centered default
-    let stored = load_window_geometry_from_path(config_path)
-        .ok()
-        .flatten()
-        .unwrap_or_else(|| {
-            WindowGeometry::default_centered(&displays, default_width, default_height)
-        });
+    // 2. Load stored geometry (defaults safely if missing/corrupt) and clamp bounds
+    let stored = load_window_geometry_from_path(config_path, &displays);
+    let bounds = clamp_to_displays(&stored.floating_bounds, &displays, 32);
 
-    // 3. Clamp against current display geometry (guards against disconnected monitors)
-    let validated = clamp_to_displays(&stored, &displays);
-
-    // 4. Create window with normal restore bounds
-    let window = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Window)
-            .text("Persistent Window Application")
-            .position(validated.normal_bounds.x, validated.normal_bounds.y)
-            .size(validated.normal_bounds.width, validated.normal_bounds.height)
-            .build(),
-    )?;
-
-    // 5. If saved as maximized, apply maximized state
-    if validated.show_state == WindowShowState::Maximized {
-        // Platform backend handles maximize state transition
-        ui.set_window_maximized(window, true)?;
-    }
+    // 3. Create window with validated restore bounds
+    let window = ui.create_with(WidgetKind::Window, |spec| {
+        spec.text = Some("Persistent Window Application".to_owned());
+        spec.position = Some((bounds.x, bounds.y));
+        spec.size = Some((bounds.width as i32, bounds.height as i32));
+    })?;
 
     Ok(window)
 }
@@ -107,23 +88,24 @@ impl PersistenceManager {
     fn handle_resize(&mut self, is_maximized: bool, x: i32, y: i32, width: i32, height: i32) {
         self.is_maximized = is_maximized;
         // Only track normal bounds when not maximized or minimized
-        if !is_maximized {
-            self.normal_bounds = RectGeometry::new(x, y, width, height);
+        if !is_maximized && width > 0 && height > 0 {
+            self.normal_bounds = RectGeometry::new(x, y, width as u32, height as u32);
         }
     }
 
     fn save_on_close(&self) -> GuiResult<()> {
         let geometry = WindowGeometry {
-            normal_bounds: self.normal_bounds,
             show_state: if self.is_maximized {
                 WindowShowState::Maximized
             } else {
                 WindowShowState::Normal
             },
+            floating_bounds: self.normal_bounds,
             display_id: None,
+            schema_version: 1,
         };
 
-        save_window_geometry_to_path(&geometry, &self.config_path)
+        save_window_geometry_to_path(&self.config_path, &geometry)
     }
 }
 ```
@@ -134,11 +116,11 @@ impl PersistenceManager {
 
 Below is a complete, copy-pasteable example implementing the [`App`](../../crates/native-gui/src/app.rs) trait with window persistence:
 
-```rust
+```rust,no_run
 use native_gui::prelude::*;
 use native_gui::window_state::{
-    clamp_to_displays, load_window_geometry_from_path, save_window_geometry_to_path,
-    RectGeometry, WindowGeometry, WindowShowState,
+    load_window_geometry_from_path, save_window_geometry_to_path, RectGeometry,
+    WindowGeometry, WindowShowState,
 };
 use std::path::PathBuf;
 
@@ -168,29 +150,24 @@ impl<B: Backend> App<B> for PersistentApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let displays = ui.displays()?;
 
-        // Load persisted state or default to 800x600 centered
-        let initial = load_window_geometry_from_path(&self.config_path)
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| WindowGeometry::default_centered(&displays, 800, 600));
-
-        // Enforce boundary safety
-        let validated = clamp_to_displays(&initial, &displays);
-        self.normal_bounds = validated.normal_bounds;
+        // Load persisted state (clamped to active displays, or default on missing/corrupt file)
+        let validated = load_window_geometry_from_path(&self.config_path, &displays);
+        self.normal_bounds = validated.floating_bounds;
         self.is_maximized = validated.show_state == WindowShowState::Maximized;
 
-        let window = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Window)
-                .text("Geometry Persistence Demo")
-                .position(validated.normal_bounds.x, validated.normal_bounds.y)
-                .size(validated.normal_bounds.width, validated.normal_bounds.height)
-                .build(),
-        )?;
+        let window = ui.create_with(WidgetKind::Window, |spec| {
+            spec.text = Some("Geometry Persistence Demo".to_owned());
+            spec.position = Some((validated.floating_bounds.x, validated.floating_bounds.y));
+            spec.size = Some((
+                validated.floating_bounds.width as i32,
+                validated.floating_bounds.height as i32,
+            ));
+        })?;
 
         // Attach interior demo widgets
         let label = ui.create(
             WidgetKind::Label,
-            Some("Move or resize this window, then close it. It will remember its geometry!"),
+            Some("Resize this window, then close it. It will remember its dimensions!"),
         )?;
         ui.attach(window, label)?;
 
@@ -203,28 +180,22 @@ impl<B: Backend> App<B> for PersistentApp {
             UiEvent::WindowClosed { widget_id } if widget_id == self.window_id => {
                 // Save geometry atomically on window close
                 let record = WindowGeometry {
-                    normal_bounds: self.normal_bounds,
                     show_state: if self.is_maximized {
                         WindowShowState::Maximized
                     } else {
                         WindowShowState::Normal
                     },
+                    floating_bounds: self.normal_bounds,
                     display_id: None,
+                    schema_version: 1,
                 };
-                let _ = save_window_geometry_to_path(&record, &self.config_path);
+                let _ = save_window_geometry_to_path(&self.config_path, &record);
                 Ok(AppFlow::Exit)
             }
             UiEvent::WindowResized { widget_id, width, height } if widget_id == self.window_id => {
-                if !self.is_maximized {
-                    self.normal_bounds.width = width;
-                    self.normal_bounds.height = height;
-                }
-                Ok(AppFlow::Continue)
-            }
-            UiEvent::WindowMoved { widget_id, x, y } if widget_id == self.window_id => {
-                if !self.is_maximized {
-                    self.normal_bounds.x = x;
-                    self.normal_bounds.y = y;
+                if !self.is_maximized && width > 0 && height > 0 {
+                    self.normal_bounds.width = width as u32;
+                    self.normal_bounds.height = height as u32;
                 }
                 Ok(AppFlow::Continue)
             }
@@ -238,7 +209,7 @@ impl<B: Backend> App<B> for PersistentApp {
 }
 
 fn main() -> GuiResult<()> {
-    native_gui::app::run(PersistentApp::new())
+    native_gui::app::run("Geometry Persistence Demo", PersistentApp::new())
 }
 ```
 
@@ -250,9 +221,9 @@ fn main() -> GuiResult<()> {
 |---|---|---|
 | **Secondary monitor disconnected** | Window previously on secondary monitor (`x: 2560`) launches when only primary (`0..1920`) is connected. | `clamp_to_displays` moves the window into the primary monitor's work area, preventing invisible off-screen windows. |
 | **Resolution lowered** | Window size (`1600x1200`) exceeds new display resolution (`1366x768`). | Width and height are clamped to the display's usable work area, keeping the window manageable. |
-| **Closed while Minimized** | User closed application via taskbar/dock while minimized. | Saved show state converts `Minimized` to `Normal` on load, preventing windows from launching invisible. |
-| **Corrupt JSON or Disk Full** | File contains malformed bytes or was interrupted during power outage. | `load_window_geometry_from_path` falls back to `default_centered` without crashing. `save_window_geometry_to_path` writes to a sibling `.tmp` file and executes an atomic OS rename. |
-| **Zero Dimension Attack** | JSON specifies `width: 0, height: 0`. | Clamping enforces minimum geometry (`min_width: 200, min_height: 120`). |
+| **Closed while Minimized** | Application inspects `WindowShowState` on restore before positioning the window. | Persisting `floating_bounds` separately from `show_state` keeps restore coordinates intact (`WindowGeometry::default()` fallback on invalid files). |
+| **Corrupt JSON or Disk Full** | File contains malformed bytes or was interrupted during power outage. | `load_window_geometry_from_path` falls back to `WindowGeometry::default()` without crashing. `save_window_geometry_to_path` writes to a sibling `.tmp.<pid>` file and executes an atomic OS rename. |
+| **Zero Dimension Attack** | JSON specifies `width: 0, height: 0`. | Clamping enforces minimum geometry (`MIN_WIDTH = 200, MIN_HEIGHT = 150`). |
 
 ---
 

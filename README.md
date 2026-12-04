@@ -451,7 +451,7 @@ flowchart TB
 - Container direction control (`Vertical` / `Horizontal`)
 - Container scroll control (`set_container_scroll` for vertical/horizontal scroll)
 - Dialog widget APIs (`FileChooserDialog`, `AlertDialog`, `set_alert_level`)
-- Portable colour picker (`ColorDialog`): shared RGBA model, `ColorDialogData` preferences, live `ColorChanged` preview and `ColorSelected` accept/cancel events, deterministic Mock injection; native on Cocoa (`NSColorPanel`) with unified multi-backend data structures
+- Portable color picker (`ColorDialog`): shared RGBA model, `ColorDialogData` preferences, live `ColorChanged` preview and `ColorSelected` accept/cancel events, deterministic Mock injection; native on Cocoa (`NSColorPanel`) with unified multi-backend data structures
 - Portable font picker (`FontDialog`): shared `FontDescriptor`/`FontEffects` model, clamped size ranges, live `FontChanged` preview, `FontSelected` accept/cancel and `HelpRequested` events, deterministic Mock injection; native on Cocoa (`NSFontPanel`)
 - Portable toolbar (`Toolbar`): stable `ToolId`s that survive rebuilds, separators, art-provider tool icons via `IconRole` (`IconAndText`/`IconOnly`/`TextOnly` display modes), checkable and exclusive radio tools, `ToolUpdate` patches, silent programmatic `set_tool_state`, and `ToolActivated`/`ToolToggled`/`ToolDropdown`/`ToolHovered`/`ToolContext` events with deterministic Mock injection — native Win32, GTK4, and Cocoa compositions
 - Button art: `Ui::set_icon(widget_id, Some(IconRole))` renders a stock-art role beside a `Button` or `FileChooserDialog` label on supported backends (GTK child composition, Win32 `Button_SetImageList`, Cocoa `NSButton.image`)
@@ -481,7 +481,7 @@ Native GUI delegates file picking, alerts, color selection, and font choices to 
 |---|---|---|---|
 | **`FileChooserDialog`** | Win32 `IFileDialog`<br>GTK4 `GtkFileDialog`<br>Cocoa `NSOpenPanel` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))`<br>`ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected, index }` |
 | **`AlertDialog`** | Win32 `MessageBoxW`<br>GTK4 `GtkAlertDialog`<br>Cocoa `NSAlert` | `ui.create(WidgetKind::AlertDialog, Some("Message"))`<br>`ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` | Native system dialog with severity icon |
-| **`ColorDialog`** | Win32 `ChooseColorW`<br>GTK4 `gtk::ColorDialog`<br>Cocoa `NSColorPanel` | `ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))`<br>`ui.set_color_dialog_data(..., ColorDialogData { .. })` | `UiEvent::ColorChanged { color }`<br>`UiEvent::ColorSelected { color }` |
+| **`ColorDialog`** | Win32 `ChooseColorW`<br>GTK4 `gtk::ColorDialog`<br>Cocoa `NSColorPanel` | `ui.create(WidgetKind::ColorDialog, Some("Pick color…"))`<br>`ui.set_color_dialog_data(..., ColorDialogData { .. })` | `UiEvent::ColorChanged { color }`<br>`UiEvent::ColorSelected { color }` |
 | **`FontDialog`** | Win32 `ChooseFontW`<br>GTK4 `gtk::FontDialog`<br>Cocoa `NSFontPanel` | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))`<br>`ui.set_font_dialog_data(..., FontDialogData { .. })` | `UiEvent::FontChanged { descriptor }`<br>`UiEvent::FontSelected`<br>`UiEvent::HelpRequested` |
 
 ### Toolbars (`Toolbar`)

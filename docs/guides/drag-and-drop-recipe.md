@@ -20,7 +20,7 @@ This recipe provides a complete end-to-end guide to implementing, customizing, v
 
 The drag-and-drop lifecycle transitions from native operating system gesture recognition through the `native-gui` backend bridge into the unified application event loop:
 
-```
+```text
 [OS Window Manager]
   │  (User drags file from Explorer/Finder or presses & moves row)
   ▼
@@ -64,9 +64,9 @@ Any widget with an underlying window or native control handle (such as `WidgetKi
 #### Imperative Registration
 
 ```rust
-use native_gui::{GuiResult, Ui, WidgetId};
+use native_gui::{Backend, GuiResult, Ui, WidgetId};
 
-fn setup_drop_zone<B: native_gui::backend::Backend>(ui: &mut Ui<B>, drop_panel: WidgetId) -> GuiResult<()> {
+fn setup_drop_zone<B: Backend>(ui: &mut Ui<B>, drop_panel: WidgetId) -> GuiResult<()> {
     // Enable shell file drop recognition on this widget
     ui.set_file_drop_target(drop_panel, true)?;
     Ok(())
@@ -76,10 +76,10 @@ fn setup_drop_zone<B: native_gui::backend::Backend>(ui: &mut Ui<B>, drop_panel: 
 #### Declarative Specification
 
 ```rust
-use native_gui::widgets::{WidgetKind, WidgetSpec};
+use native_gui::widgets::{WidgetId, WidgetKind, WidgetSpec};
 
 // Mark widget as accepting external file drops during spec authoring
-let spec = WidgetSpec::new(WidgetKind::Container)
+let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Container)
     .with_file_drop_target(true);
 ```
 
@@ -147,7 +147,7 @@ Attempting to call `Ui::set_row_drag` on an incompatible widget (such as `Widget
 
 The method `Ui::set_row_drag` takes two boolean flags:
 
-```rust
+```rust,ignore
 ui.set_row_drag(widget_id, source: bool, target: bool)?;
 ```
 
@@ -165,7 +165,7 @@ ui.set_row_drag(category_tree_id, false, true)?;
 Alternatively, configure the metadata declaratively using builder methods on `WidgetSpec`:
 
 ```rust
-let list_spec = WidgetSpec::new(WidgetKind::ListView)
+let list_spec = WidgetSpec::new(WidgetId(1), WidgetKind::ListView)
     .with_row_drag_source(true)
     .with_row_drop_target(true);
 ```
@@ -259,7 +259,7 @@ When dragging data between separate applications or specialized controls, operat
 
 ### Platform Format Standards
 
-```
+```text
 ┌─────────────────┬───────────────────────────────┬──────────────────────────────┐
 │ Platform        │ Data Format System            │ Standard File / Text Type    │
 ├─────────────────┼───────────────────────────────┼──────────────────────────────┤
@@ -325,11 +325,13 @@ Clear visual feedback during drag-and-drop operations prevents user errors and a
 Keep users informed of drag status via a persistent status label:
 
 ```rust
-fn update_drag_status<B: native_gui::backend::Backend>(
+use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId};
+
+fn update_drag_status<B: Backend>(
     ui: &mut Ui<B>,
     status_label: WidgetId,
     event: &UiEvent,
-) -> native_gui::GuiResult<()> {
+) -> GuiResult<()> {
     match event {
         UiEvent::DragStarted { indices, .. } => {
             ui.set_text(status_label, &format!("Dragging {} item(s)...", indices.len()))?;
@@ -360,7 +362,7 @@ The following complete, standalone example demonstrates a full desktop file orga
 - A right **File List** supporting multi-selection, file drop importing, and row reordering.
 - A bottom **Status Bar** displaying live feedback.
 
-```rust
+```rust,no_run
 //! Complete Runnable File Organizer Example
 //! Demonstrates:
 //! 1. External file drop targets (`Ui::set_file_drop_target`, `UiEvent::FilesDropped`)
@@ -425,19 +427,19 @@ impl FileOrganizerApp {
     }
 
     /// Refreshes the ListView control with filenames for the active category.
-    fn refresh_file_list<B: native_gui::backend::Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
+    fn refresh_file_list<B: native_gui::Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
         let active = self.active_category_files();
         let display_names: Vec<String> = active
             .iter()
             .map(|(_, f)| f.name.clone())
             .collect();
 
-        ui.set_list_items(self.file_list_id, &display_names)?;
+        ui.set_data_list_items(self.file_list_id, &display_names)?;
         Ok(())
     }
 
     /// Adds external files into the currently selected category.
-    fn import_paths<B: native_gui::backend::Backend>(
+    fn import_paths<B: native_gui::Backend>(
         &mut self,
         ui: &mut Ui<B>,
         paths: Vec<String>,
@@ -470,8 +472,8 @@ impl FileOrganizerApp {
     }
 }
 
-impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
-    fn init(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+impl<B: native_gui::Backend> App<B> for FileOrganizerApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         // 1. Root Window
         let win = ui.create(WidgetKind::Window, Some("Native GUI File Organizer"))?;
         ui.set_size(win, 800, 520)?;
@@ -499,7 +501,7 @@ impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
 
         // 5. Left: Categories List (Drop target for moving files between categories)
         let cat_list = ui.create(WidgetKind::ListView, Some("Categories"))?;
-        ui.set_list_items(cat_list, &self.categories)?;
+        ui.set_data_list_items(cat_list, &self.categories)?;
         // Enable as row drop target, but not a drag source
         ui.set_row_drag(cat_list, false, true)?;
         ui.attach(content_box, cat_list)?;
@@ -520,7 +522,7 @@ impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
         self.status_label_id = status;
 
         ui.show(win)?;
-        Ok(())
+        Ok(win)
     }
 
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
@@ -554,12 +556,15 @@ impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
                     // Scenario A: Rows dropped onto a category -> Move files to that category
                     if target_index < self.categories.len() {
                         let new_cat = self.categories[target_index].clone();
-                        let active = self.active_category_files();
-                        
+                        let active_global_indices: Vec<usize> = self
+                            .active_category_files()
+                            .into_iter()
+                            .map(|(g, _)| g)
+                            .collect();
+
                         let mut moved_count = 0;
                         for &idx in &source_indices {
-                            if idx < active.len() {
-                                let global_idx = active[idx].0;
+                            if let Some(&global_idx) = active_global_indices.get(idx) {
                                 self.files[global_idx].category = new_cat.clone();
                                 moved_count += 1;
                             }
@@ -576,7 +581,7 @@ impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
                     let active = self.active_category_files();
                     let active_global_indices: Vec<usize> = active.iter().map(|(g, _)| *g).collect();
 
-                    let mut valid_sources: Vec<usize> = source_indices
+                    let valid_sources: Vec<usize> = source_indices
                         .iter()
                         .filter_map(|&src| active_global_indices.get(src).copied())
                         .collect();
@@ -601,9 +606,9 @@ impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
             }
 
             // Category selection changed
-            UiEvent::SelectionChanged { widget_id, selected_index } => {
+            UiEvent::SelectionChanged { widget_id, index, .. } => {
                 if widget_id == self.categories_list_id {
-                    if let Some(idx) = selected_index {
+                    if let Some(idx) = index {
                         if idx < self.categories.len() {
                             self.selected_category = self.categories[idx].clone();
                             self.refresh_file_list(ui)?;
@@ -751,7 +756,8 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let list = ui.create(WidgetKind::ListView, Some("Tasks")).unwrap();
-        ui.set_list_items(list, &["Task A", "Task B", "Task C"]).unwrap();
+        let tasks = vec!["Task A".to_owned(), "Task B".to_owned(), "Task C".to_owned()];
+        ui.set_data_list_items(list, &tasks).unwrap();
         ui.set_row_drag(list, true, true).unwrap();
 
         // Simulate dragging row 2 (Task C) to target slot 0 (before Task A)

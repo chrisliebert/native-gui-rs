@@ -78,7 +78,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 | **THREAT-IMG-01** | Truncated / corrupt image headers | `probe_image_dimensions_from_bytes` | Panic on out-of-bounds byte slicing | Safe slice bounds checking, fail-closed `ThumbnailError::InvalidHeader` |
 | **THREAT-IMG-02** | Decompression bomb (billion-pixel image) | `validate_dimensions` in photo gallery | Out-of-memory crash (OOM panic) during allocation of decode buffer | Ratio heuristics: total pixels vs. file size check, `HARD_DIMENSION_CEILING = 16,384` |
 | **THREAT-IMG-03** | Malformed EXIF orientation tags | `extract_exif_orientation_from_bytes` | Out-of-bounds pointer reads in TIFF IFD offset tables | Zero-panic TIFF parser, bounded directory offsets, fallback to `ExifOrientation::Normal` |
-| **THREAT-EVT-01** | High-frequency synthetic event injection | `Ui::dispatch_event` / platform event queue | Main thread latency spikes, unbounded event queue memory growth | Single-threaded synchronous dispatch, non-blocking polling, queue draining |
+| **THREAT-EVT-01** | High-frequency synthetic event injection | `Ui::dispatch_events` / platform event queue | Main thread latency spikes, unbounded event queue memory growth | Single-threaded synchronous dispatch, non-blocking polling, queue draining |
 | **THREAT-EVT-02** | Re-entrant callback echo storm | `UiEvent` listener mutating emitting widget | Stack overflow via mutual recursion between event and setter | `&mut Ui` exclusive compile-time borrow semantics, native echo suppression |
 | **THREAT-EVT-03** | Asynchronous worker flooding | `UiProxy` command channel (`crates/native-gui-core/src/async_ui.rs`) | Memory exhaustion of unbounded IPC queues, UI thread starvation | Bounded sync channel (`DEFAULT_TASK_QUEUE_CAPACITY = 256`), lossy/lossless drop policy |
 
@@ -131,7 +131,7 @@ Container hierarchies must form directed acyclic graphs (trees rooted at a `Wind
 - **Destruction Cascades**: In `Ui::remove(widget_id)`, teardown traverses descendant trees in post-order ($O(N)$ depth-first). A cycle in the tree would cause infinite recursion and stack overflow.
 - **Audit Verification**:
   - The shared core maintains explicit parent-to-child and child-to-parent mappings.
-  - Cycle detection tests in `crates/native-gui/tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidHierarchy` or are rejected before corrupting internal maps.
+  - Cycle detection tests in `crates/native-gui/tests/functional_flow.rs` confirm that cyclic attachment attempts return `GuiError::InvalidParentChild` or are rejected before corrupting internal maps.
   - Maximum hierarchy depth is naturally bounded by available stack and memory, scaling linearly up to 10,000 nodes without degradation.
 
 ### 3.4 Idempotency & Repeatability Verification
@@ -479,7 +479,7 @@ fuzz_target!(|data: &[u8]| {
 
 ### 6.1 Event Dispatch Pipeline & Re-Entrancy Invariants
 
-Event dispatch in `native-gui` is mediated by `Ui::dispatch_event` and high-level runners (`Ui::run_until_closed_with`, `Ui::dispatch_events_with`).
+Event dispatch in `native-gui` is mediated by `Ui::dispatch_events` and high-level runners (`Ui::run_until_closed_with`, `Ui::dispatch_events_with`).
 
 ```mermaid
 flowchart TD
@@ -663,7 +663,7 @@ fn test_regression_cyclic_json_parent_pointers() {
 | **ROBUST-009** | Image Parser | Natural dimensions exceeding `HARD_DIMENSION_CEILING = 16,384` return `ImageExceedsSafeDimensionLimit`. | Verified in `validate_dimensions` test suite. | **PASS** |
 | **ROBUST-010** | Image Parser | Pixel ratios exceeding 50 Megapixels with file size $< 100\text{ KB}$ return `DecompressionBombDetected`. | Verified in `pg116_011_decompression_bomb_rejection`. | **PASS** |
 | **ROBUST-011** | EXIF Parser | `extract_exif_orientation_from_bytes` returns `Normal` for corrupted, missing, truncated, or unmapped tags without panicking. | Verified in `pg116_013` and `pg116_014` test suites. | **PASS** |
-| **ROBUST-012** | Event Dispatch | `Ui::dispatch_event` tolerates arbitrary streams of synthetic, disordered, or out-of-lifecycle events without panicking. | Verified across 5.0M iterations with `fuzz_event_dispatch`. | **PASS** |
+| **ROBUST-012** | Event Dispatch | `Ui::dispatch_events` tolerates arbitrary streams of synthetic, disordered, or out-of-lifecycle events without panicking. | Verified across 5.0M iterations with `fuzz_event_dispatch`. | **PASS** |
 | **ROBUST-013** | Event Dispatch | Programmatic widget modifications do not trigger re-entrant change events (echo loop suppression). | Verified via native backend `echo_suppression` flags. | **PASS** |
 | **ROBUST-014** | Async Backpressure | `UiProxy` command channels enforce a strict bound of 256 items, returning `TaskSendError::Full` on overflow. | Verified in `lifecycle_tokens_survive_a_saturated_task_queue`. | **PASS** |
 | **ROBUST-015** | Async Teardown | Commands posted to deleted or invalid `WidgetId`s reject cleanly without panicking, emitting `TaskEvent::Aborted`. | Verified in `Ui::drain_task_commands` rejection tests. | **PASS** |

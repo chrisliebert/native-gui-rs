@@ -19,5 +19,5 @@ Changes merged to `main` are expected to satisfy:
 
 - `cargo test` (core + Mock + host crates) and `cargo test --doc`
 - `cargo clippy --all-targets -- -D warnings`
-- `python3 scripts/check_all.py` (backlog, claim-evidence, safety comments, allowlists, mojibake, and doc drift)
+- `python3 scripts/check_all.py` (backlog, claim-evidence, safety comments, mojibake, content shrink, skill parity, agent guidance, and example coverage), plus `python3 scripts/check_doc_drift.py` and `python3 scripts/check_package_allowlist.py`
 - Platform compilation/runtime verification for affected native backends per [`docs/quality/testing-matrix.md`](docs/quality/testing-matrix.md).

@@ -65,7 +65,7 @@ python scripts/update_screenshot_gallery.py
   project export, destination confirmation, collision refusal and explicit
   capability diagnostics; generated commands are instructions, not executed
   by the exporter.
-- [Agent verification contract](guides/agent-verification-contract.md) — Rules every coding agent follows before marking work done: the owning test target, no weakened expectations, visual evidence at actual size, accurate per-platform status, book PDF checks, and the done-report template (B-1445).
+- [Agent verification contract](guides/agent-verification-contract.md) — Rules every coding agent follows before marking work done: the owning test target, no weakened expectations, visual evidence at actual size, accurate per-platform status, and the done-report template (B-1445).
 - [High-DPI Displays](guides/high-dpi.md) — How Native GUI scales windows, fonts, icons and canvases on 125%, 150%, 200% and Retina screens, what app code needs to do, and how to test each platform, with side-by-side screenshots.
 - [Resize Guidelines](guides/resize-guidelines.md) — Rules R1–R6 every example follows when its window grows or shrinks (layout root, flex-grow content, min sizes, re-flow, no clipping) plus the `audit_example_resize.py` audit (B-819).
 - [Window Persistence Recipe](guides/window-persistence-recipe.md) — Practical guide for geometry restore on launch, multi-monitor clamping, and atomic save on close (B-603).
@@ -86,7 +86,7 @@ python scripts/update_screenshot_gallery.py
 - [WebAssembly / DOM Backend Architecture](design/wasm-dom-backend.md) — Delivered
   WebAssembly substrate (Epic B-1166): semantic HTML5 DOM mapping, non-blocking rAF event loop,
   owned flexbox layout integration, 2D Canvas, and browser test harness.
-- [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
+- [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) — Design record for lazy and file-backed `DataGridModel` tiers, eviction, the `!Send` threading contract, and per-backend feasibility (B-875). Design only — no performance claim.
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
@@ -180,8 +180,10 @@ python scripts/update_screenshot_gallery.py
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Code Editor Recipe](guides/code-editor-recipe.md) | Guides | Piece-table buffer, incremental lexer, and line-gutter editor recipe |
 | [Competitive Benchmark Map](benchmarks/competitive-benchmark-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
+| [Competitive Task Benchmark Contract v1](prds/competitive-task-benchmarks/contract-v1.md) | PRDs | Benchmark task methodology, pairing, and evidence contract specification |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Core Platform PRD](prds/prd-core.md) | PRDs | Core Native GUI v1.0 product requirements and milestones |
+| [Criterion Trends](benchmarks/criterion-trends.md) | Benchmarks | Historical Criterion microbenchmark regression tracking |
 | [Custom Canvas Drawing Recipe](guides/custom-canvas-drawing-recipe.md) | Guides | Retained display-list architecture and custom 2D drawing recipes |
 | [Custom Widget Authoring Recipe](guides/custom-widget-authoring-recipe.md) | Guides | Composing reusable custom controls from shared primitives |
 | [Data Grid Comparison](benchmarks/data-grid-comparison.md) | Benchmarks | Populated 500- and 5,000-row DataGrid comparison on Windows 11 x64 and ARM64 |
@@ -205,6 +207,7 @@ python scripts/update_screenshot_gallery.py
 | [MarkPad PRD](prds/prd-markdown-editor.md) | PRDs | Live Markdown word processor product requirements |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
+| [Quiesced Runner Profile](benchmarks/quiesced-runner-profile.md) | Benchmarks | Host quiescing procedure and variance controls for startup/memory benchmarks |
 | [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
 | [Resize Guidelines](guides/resize-guidelines.md) | Guides | Rules R1–R6 for responsive window resizing across backends |
 | [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |

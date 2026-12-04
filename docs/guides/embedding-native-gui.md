@@ -113,8 +113,14 @@ fn test_app_widget_hierarchy_and_visibility() -> GuiResult<()> {
 
     // 4. Assert widget tree state synchronously
     assert_eq!(ui.widget_count(), 5);
-    assert_eq!(ui.widget(label)?.parent, Some(container));
-    assert_eq!(ui.widget(save_btn)?.text.as_deref(), Some("Save"));
+    assert_eq!(
+        ui.widget(label).expect("label spec").parent,
+        Some(container)
+    );
+    assert_eq!(
+        ui.widget(save_btn).expect("button spec").text.as_deref(),
+        Some("Save")
+    );
 
     // 5. Inspect backend record
     assert_eq!(ui.backend().shown, vec![window]);

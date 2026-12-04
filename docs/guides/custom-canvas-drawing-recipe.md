@@ -108,7 +108,7 @@ The delivered `(x, y)` coordinates are **already transformed into the Canvas wid
 The portable display list is composed of [`CanvasPrimitive`](../../crates/native-gui-core/src/widgets.rs) variants:
 
 ```rust
-use native_gui::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+use native_gui::{CanvasRect, Color};
 
 pub enum CanvasPrimitive {
     Rect {
@@ -291,12 +291,12 @@ impl DiagramEditor {
                     // Check nodes in reverse order (topmost first)
                     self.drag_mode = DragMode::None;
                     for node in self.nodes.iter_mut().rev() {
-                        if node.hit_test(*x, *y) {
+                        if node.hit_test(*x as i32, *y as i32) {
                             node.is_selected = true;
                             self.drag_mode = DragMode::MovingNode {
                                 node_id: node.id,
-                                offset_x: *x - node.rect.x,
-                                offset_y: *y - node.rect.y,
+                                offset_x: (*x as i32) - node.rect.x,
+                                offset_y: (*y as i32) - node.rect.y,
                             };
                             break;
                         } else {
@@ -310,8 +310,8 @@ impl DiagramEditor {
             UiEvent::PointerMove { widget_id, x, y } if *widget_id == self.canvas_id => {
                 if let DragMode::MovingNode { node_id, offset_x, offset_y } = self.drag_mode {
                     if let Some(node) = self.nodes.iter_mut().find(|n| n.id == node_id) {
-                        node.rect.x = *x - offset_x;
-                        node.rect.y = *y - offset_y;
+                        node.rect.x = (*x as i32) - offset_x;
+                        node.rect.y = (*y as i32) - offset_y;
                         self.render(ui)?;
                     }
                 }
@@ -612,7 +612,7 @@ Specified in `native-gui-docs/decisions/draw-009-canvas-damage-scheduling.md`, D
 
 The following complete, standalone example creates a native window containing an interactive Canvas drawing surface. Users can click to spawn particles and watch them animate at 60 FPS with real-time physics.
 
-```rust
+```rust,no_run
 use native_gui::prelude::*;
 use native_gui::{
     CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, UiEvent,
@@ -679,13 +679,13 @@ fn run_app<B: Backend>(mut ui: Ui<B>) -> GuiResult<()> {
                     // Spawn new ball at click position
                     let speed = 130.0;
                     balls.push(Ball {
-                        x: x as f32,
-                        y: y as f32,
+                        x,
+                        y,
                         vx: ((balls.len() as f32 * 37.0) % 200.0) - 100.0,
                         vy: speed,
                         color: Color::rgb(
-                            (x * 17 % 200 + 40) as u8,
-                            (y * 31 % 200 + 40) as u8,
+                            (x as i32 * 17).rem_euclid(200) as u8 + 40,
+                            (y as i32 * 31).rem_euclid(200) as u8 + 40,
                             210,
                         ),
                     });

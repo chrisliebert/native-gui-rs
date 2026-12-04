@@ -282,7 +282,7 @@ buf.end_undo_action(token).unwrap();
 assert_eq!(buf.get_text(), "qux bar qux baz");
 
 // A single undo reverts both replacements
-assert!(buf.undo().unwrap());
+assert!(buf.undo().unwrap().is_some());
 assert_eq!(buf.get_text(), "foo bar foo baz");
 ```
 
@@ -373,6 +373,29 @@ impl RustLexer {
         "Result", "Some", "None", "Ok", "Err", "Vec", "Box", "Rc", "Arc",
     ];
 
+    fn scan_block_comment(
+        bytes: &[u8],
+        mut idx: usize,
+        mut depth: usize,
+    ) -> (LineState, usize) {
+        let len = bytes.len();
+        while idx < len {
+            if idx + 1 < len && bytes[idx] == b'/' && bytes[idx + 1] == b'*' {
+                depth += 1;
+                idx += 2;
+            } else if idx + 1 < len && bytes[idx] == b'*' && bytes[idx + 1] == b'/' {
+                depth -= 1;
+                idx += 2;
+                if depth == 0 {
+                    return (LineState::Normal, idx);
+                }
+            } else {
+                idx += 1;
+            }
+        }
+        (LineState::InBlockComment { depth }, idx)
+    }
+
     /// Tokenizes a single line of source code, returning the exit state and token spans.
     pub fn tokenize_line(line: &str, start_state: LineState) -> (LineState, Vec<Token>) {
         let mut tokens = Vec::new();
@@ -383,27 +406,10 @@ impl RustLexer {
 
         while idx < len {
             // 1. Handle active block comment state
-            if let LineState::InBlockComment { mut depth } = state {
+            if let LineState::InBlockComment { depth } = state {
                 let start = idx;
-                while idx < len {
-                    if idx + 1 < len && bytes[idx] == b'/' && bytes[idx + 1] == b'*' {
-                        depth += 1;
-                        idx += 2;
-                    } else if idx + 1 < len && bytes[idx] == b'*' && bytes[idx + 1] == b'/' {
-                        depth -= 1;
-                        idx += 2;
-                        if depth == 0 {
-                            state = LineState::Normal;
-                            break;
-                        }
-                    } else {
-                        idx += 1;
-                    }
-                }
+                (state, idx) = Self::scan_block_comment(bytes, idx, depth);
                 tokens.push(Token { kind: TokenType::Comment, start, end: idx });
-                if state != LineState::Normal {
-                    state = LineState::InBlockComment { depth };
-                }
                 continue;
             }
 
@@ -426,7 +432,9 @@ impl RustLexer {
 
             // 4. Block Comment Start (/*...)
             if idx + 1 < len && bytes[idx] == b'/' && bytes[idx + 1] == b'*' {
-                state = LineState::InBlockComment { depth: 1 };
+                let start = idx;
+                (state, idx) = Self::scan_block_comment(bytes, idx + 2, 1);
+                tokens.push(Token { kind: TokenType::Comment, start, end: idx });
                 continue;
             }
 
@@ -551,6 +559,7 @@ impl LexerCache {
     /// localizing the performance cost of single-line edits.
     pub fn retokenize_from(&mut self, buf: &PieceTableBuffer, from_line: usize) {
         let total_lines = buf.line_count();
+        let line_count_changed = total_lines != self.lines.len();
         self.resize(total_lines);
 
         let mut current_state = if from_line == 0 {
@@ -571,8 +580,9 @@ impl LexerCache {
 
             current_state = next_state;
 
-            // Invalidation stops if exit state converged and we passed the modified line
-            if !state_changed && line_idx > from_line {
+            // Invalidation stops when line count didn't shift, exit state converged,
+            // and we passed the modified line
+            if !line_count_changed && !state_changed && line_idx > from_line {
                 break;
             }
         }
@@ -713,9 +723,9 @@ Below is a self-contained, runnable desktop code editor that integrates the piec
 
 ```rust
 use native_gui::widgets::{
-    CanvasScene, CanvasRect, CanvasPrimitive, ContainerDirection, WidgetKind,
+    CanvasPrimitive, CanvasRect, CanvasScene, ContainerDirection, WidgetKind,
 };
-use native_gui::{Color, Ui, UiEvent, KeyCode, Modifiers, WindowOptions};
+use native_gui::{Color, Ui, UiEvent, WidgetId};
 use native_gui_code_editor::buffer::{PieceTableBuffer, TextPosition, Selection, LineColumn};
 use std::time::Instant;
 
@@ -763,12 +773,12 @@ impl CodeEditorState {
     }
 
     /// Handles keyboard input events.
-    pub fn handle_key_down(&mut self, key: KeyCode, modifiers: Modifiers) -> bool {
+    pub fn handle_key_down(&mut self, key: &str, ctrl: bool, shift: bool) -> bool {
         let mut modified = false;
 
-        match (modifiers, key) {
+        match (ctrl, shift, key) {
             // Undo: Ctrl+Z
-            (m, KeyCode::KeyZ) if m.control && !m.shift => {
+            (true, false, "z" | "Z" | "U+005A") => {
                 if self.buffer.can_undo() {
                     let _ = self.buffer.undo();
                     self.lexer_cache.retokenize_from(&self.buffer, 0);
@@ -776,7 +786,7 @@ impl CodeEditorState {
                 }
             }
             // Redo: Ctrl+Y or Ctrl+Shift+Z
-            (m, KeyCode::KeyY) if m.control => {
+            (true, _, "y" | "Y" | "U+0059") | (true, true, "z" | "Z" | "U+005A") => {
                 if self.buffer.can_redo() {
                     let _ = self.buffer.redo();
                     self.lexer_cache.retokenize_from(&self.buffer, 0);
@@ -784,7 +794,7 @@ impl CodeEditorState {
                 }
             }
             // Navigation: Left Arrow
-            (_, KeyCode::ArrowLeft) => {
+            (_, _, "Left" | "U+0025") => {
                 let pos = self.buffer.caret_position().0;
                 if pos > 0 {
                     let mut prev = pos - 1;
@@ -796,7 +806,7 @@ impl CodeEditorState {
                 }
             }
             // Navigation: Right Arrow
-            (_, KeyCode::ArrowRight) => {
+            (_, _, "Right" | "U+0027") => {
                 let pos = self.buffer.caret_position().0;
                 let len = self.buffer.len();
                 if pos < len {
@@ -809,7 +819,7 @@ impl CodeEditorState {
                 }
             }
             // Navigation: Up Arrow
-            (_, KeyCode::ArrowUp) => {
+            (_, _, "Up" | "U+0026") => {
                 let pos = self.buffer.caret_position();
                 if let Ok(line_col) = self.buffer.line_column_from_position(pos) {
                     if line_col.line > 0 {
@@ -826,7 +836,7 @@ impl CodeEditorState {
                 }
             }
             // Navigation: Down Arrow
-            (_, KeyCode::ArrowDown) => {
+            (_, _, "Down" | "U+0028") => {
                 let pos = self.buffer.caret_position();
                 if let Ok(line_col) = self.buffer.line_column_from_position(pos) {
                     if line_col.line + 1 < self.buffer.line_count() {
@@ -843,7 +853,7 @@ impl CodeEditorState {
                 }
             }
             // Backspace: Delete character or selection
-            (_, KeyCode::Backspace) => {
+            (_, _, "BackSpace" | "Backspace" | "U+0008") => {
                 if !self.buffer.selection().is_collapsed() {
                     let range = self.buffer.selection().range();
                     let _ = self.buffer.delete(range.start.0, range.end.0);
@@ -865,11 +875,11 @@ impl CodeEditorState {
                 }
             }
             // Enter: Auto-indentation
-            (_, KeyCode::Enter) => {
+            (_, _, "Return" | "KP_Enter" | "U+000D") => {
                 let caret = self.buffer.caret_position().0;
                 let cur_line = self.buffer.byte_to_line(caret).unwrap_or(0);
                 let line_text = self.buffer.get_line_content(cur_line).unwrap_or_default();
-                
+
                 // Preserve leading spaces/tabs
                 let indent_len = line_text.chars().take_while(|c| c.is_whitespace()).count();
                 let indent = &line_text[..indent_len];
@@ -890,7 +900,7 @@ impl CodeEditorState {
                 modified = true;
             }
             // Tab: Insert 4 spaces
-            (_, KeyCode::Tab) => {
+            (_, _, "Tab" | "U+0009") => {
                 let caret = self.buffer.caret_position().0;
                 let _ = self.buffer.insert(caret, "    ");
                 let line = self.buffer.byte_to_line(caret).unwrap_or(0);
@@ -937,14 +947,16 @@ impl CodeEditorState {
         let mut scene = CanvasScene::new(self.viewport_width, self.viewport_height);
 
         // 1. Editor Canvas Background Fill
-        scene.push_rect(CanvasRect {
-            x: 0.0,
-            y: 0.0,
-            width: self.viewport_width,
-            height: self.viewport_height,
-            fill_color: Some(self.theme.background),
-            stroke_color: None,
-            stroke_width: 0.0,
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 0,
+                y: 0,
+                width: self.viewport_width as i32,
+                height: self.viewport_height as i32,
+            },
+            fill: Some(self.theme.background),
+            stroke: None,
+            stroke_width: 0,
         });
 
         // Compute visible line range
@@ -960,14 +972,16 @@ impl CodeEditorState {
         // 2. Active Caret Line Highlight
         if caret_line >= first_line && caret_line <= last_line {
             let active_y = (caret_line as f32 * self.line_height) - self.scroll_y;
-            scene.push_rect(CanvasRect {
-                x: gutter_width,
-                y: active_y,
-                width: self.viewport_width - gutter_width,
-                height: self.line_height,
-                fill_color: Some(self.theme.active_line_background),
-                stroke_color: None,
-                stroke_width: 0.0,
+            scene.primitives.push(CanvasPrimitive::Rect {
+                rect: CanvasRect {
+                    x: gutter_width as i32,
+                    y: active_y as i32,
+                    width: (self.viewport_width - gutter_width) as i32,
+                    height: self.line_height as i32,
+                },
+                fill: Some(self.theme.active_line_background),
+                stroke: None,
+                stroke_width: 0,
             });
         }
 
@@ -994,21 +1008,23 @@ impl CodeEditorState {
                 let sel_x = gutter_width + (start_col as f32 * self.char_width) - self.scroll_x;
                 let sel_w = (end_col.saturating_sub(start_col) as f32) * self.char_width;
 
-                scene.push_rect(CanvasRect {
-                    x: sel_x.max(gutter_width),
-                    y: line_y,
-                    width: sel_w,
-                    height: self.line_height,
-                    fill_color: Some(self.theme.selection_background),
-                    stroke_color: None,
-                    stroke_width: 0.0,
+                scene.primitives.push(CanvasPrimitive::Rect {
+                    rect: CanvasRect {
+                        x: sel_x.max(gutter_width) as i32,
+                        y: line_y as i32,
+                        width: sel_w as i32,
+                        height: self.line_height as i32,
+                    },
+                    fill: Some(self.theme.selection_background),
+                    stroke: None,
+                    stroke_width: 0,
                 });
             }
         }
 
         // 4. Code Syntax Token Text Runs
         for line_idx in first_line..=last_line {
-            let line_y = (line_idx as f32 * self.line_height) - self.scroll_y + 14.0;
+            let line_y = (line_idx as f32 * self.line_height) - self.scroll_y;
             let line_text = self.buffer.get_line_content(line_idx).unwrap_or_default();
 
             if let Some(tokens) = self.lexer_cache.get_tokens(line_idx) {
@@ -1034,11 +1050,21 @@ impl CodeEditorState {
                         _ => self.theme.default_text,
                     };
 
-                    scene.push_text(token_x, line_y, token_str, color, self.font_size);
+                    scene.primitives.push(CanvasPrimitive::Text {
+                        pos: (token_x as i32, line_y as i32),
+                        text: token_str.to_owned(),
+                        color,
+                        size: self.font_size as u8,
+                    });
                 }
             } else {
                 let text_x = gutter_width - self.scroll_x;
-                scene.push_text(text_x, line_y, &line_text, self.theme.default_text, self.font_size);
+                scene.primitives.push(CanvasPrimitive::Text {
+                    pos: (text_x as i32, line_y as i32),
+                    text: line_text,
+                    color: self.theme.default_text,
+                    size: self.font_size as u8,
+                });
             }
         }
 
@@ -1048,49 +1074,58 @@ impl CodeEditorState {
                 if line_col.line >= first_line && line_col.line <= last_line {
                     let caret_x = gutter_width + (line_col.column as f32 * self.char_width) - self.scroll_x;
                     let caret_y = (line_col.line as f32 * self.line_height) - self.scroll_y;
-                    scene.push_rect(CanvasRect {
-                        x: caret_x,
-                        y: caret_y + 1.0,
-                        width: 2.0,
-                        height: self.line_height - 2.0,
-                        fill_color: Some(self.theme.caret_color),
-                        stroke_color: None,
-                        stroke_width: 0.0,
+                    scene.primitives.push(CanvasPrimitive::Rect {
+                        rect: CanvasRect {
+                            x: caret_x as i32,
+                            y: (caret_y + 1.0) as i32,
+                            width: 2,
+                            height: (self.line_height - 2.0) as i32,
+                        },
+                        fill: Some(self.theme.caret_color),
+                        stroke: None,
+                        stroke_width: 0,
                     });
                 }
             }
         }
 
         // 6. Line Number Gutter Background Fill
-        scene.push_rect(CanvasRect {
-            x: 0.0,
-            y: 0.0,
-            width: gutter_width,
-            height: self.viewport_height,
-            fill_color: Some(self.theme.gutter_background),
-            stroke_color: None,
-            stroke_width: 0.0,
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 0,
+                y: 0,
+                width: gutter_width as i32,
+                height: self.viewport_height as i32,
+            },
+            fill: Some(self.theme.gutter_background),
+            stroke: None,
+            stroke_width: 0,
         });
 
         // 7. Gutter Vertical Divider Line
-        scene.push_line(
-            gutter_width, 0.0,
-            gutter_width, self.viewport_height,
-            self.theme.gutter_divider,
-            1.0,
-        );
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (gutter_width as i32, 0),
+            to: (gutter_width as i32, self.viewport_height as i32),
+            color: self.theme.gutter_divider,
+            width: 1,
+        });
 
         // 8. Line Number Text Rendering
         let digits = if total_lines < 100 { 3 } else { (total_lines as f32).log10().floor() as usize + 1 };
         for line_idx in first_line..=last_line {
-            let line_y = (line_idx as f32 * self.line_height) - self.scroll_y + 14.0;
+            let line_y = (line_idx as f32 * self.line_height) - self.scroll_y;
             let line_num_str = format!("{:>width$}", line_idx + 1, width = digits);
             let color = if line_idx == caret_line {
                 self.theme.caret_color
             } else {
                 self.theme.gutter_foreground
             };
-            scene.push_text(10.0, line_y, &line_num_str, color, self.font_size);
+            scene.primitives.push(CanvasPrimitive::Text {
+                pos: (10, line_y as i32),
+                text: line_num_str,
+                color,
+                size: self.font_size as u8,
+            });
         }
 
         scene
@@ -1135,8 +1170,8 @@ impl<B: Backend> App<B> for EditorApp {
 
     fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
         match event {
-            UiEvent::KeyDown { key, modifiers, .. } => {
-                if self.state.handle_key_down(key, modifiers) {
+            UiEvent::KeyDown { key, ctrl, shift, .. } => {
+                if self.state.handle_key_down(&key, ctrl, shift) {
                     let scene = self.state.render_scene();
                     ui.set_canvas_scene(self.canvas, &scene)?;
 
@@ -1271,7 +1306,7 @@ mod tests {
         assert!(buf.is_dirty());
 
         // Single undo reverts entire transaction
-        assert!(buf.undo().unwrap());
+        assert!(buf.undo().unwrap().is_some());
         assert_eq!(buf.get_text(), "initial text");
         assert!(!buf.is_dirty()); // Returned to durable save point!
     }
@@ -1285,7 +1320,7 @@ mod tests {
         assert_eq!(buf.get_text(), "let a = 42; let b = 42; let c = 42;");
 
         // Single undo reverts all three replacements
-        assert!(buf.undo().unwrap());
+        assert!(buf.undo().unwrap().is_some());
         assert_eq!(buf.get_text(), "let a = 1; let b = 1; let c = 1;");
     }
 }

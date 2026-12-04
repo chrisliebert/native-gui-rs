@@ -76,7 +76,7 @@ async fn fetch_user(user_id: u32) -> Result<User, String> {
 use native_gui::prelude::*;
 
 // 1. Trigger the background operation directly from your event loop or button click:
-fn on_load_clicked<B: Backend>(ui: &mut Ui<B>, user_id: u32, label: WidgetId) {
+fn on_load_clicked<B: Backend>(ui: &mut Ui<B>, user_id: u32, label: WidgetId) -> GuiResult<()> {
     ui.set_text(label, "Fetching user...")?;
 
     ui.spawn_task_with_callback(
@@ -93,6 +93,8 @@ fn on_load_clicked<B: Backend>(ui: &mut Ui<B>, user_id: u32, label: WidgetId) {
             Ok(())
         },
     );
+
+    Ok(())
 }
 ```
 
@@ -150,17 +152,18 @@ In Tauri apps, large tables rendered in the DOM often degrade scrolling frame ra
 #### In Native GUI:
 ```rust
 use native_gui::prelude::*;
+use native_gui::ColumnSpec;
 
 fn setup_data_grid<B: Backend>(ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<WidgetId> {
     let grid = ui.create(WidgetKind::DataGrid, None)?;
     ui.attach(parent, grid)?;
 
     // Configure columns
-    ui.set_list_columns(grid, &[
-        ColumnSpec::new("ID", 60),
-        ColumnSpec::new("User", 180),
-        ColumnSpec::new("Role", 120),
-        ColumnSpec::new("Status", 100),
+    ui.set_data_grid_columns(grid, &[
+        ColumnSpec::new("ID").with_width(60),
+        ColumnSpec::new("User").with_width(180),
+        ColumnSpec::new("Role").with_width(120),
+        ColumnSpec::new("Status").with_width(100),
     ])?;
 
     // Load rows dynamically:
@@ -168,7 +171,7 @@ fn setup_data_grid<B: Backend>(ui: &mut Ui<B>, parent: WidgetId) -> GuiResult<Wi
         vec!["101".into(), "Alice Smith".into(), "Admin".into(), "Active".into()],
         vec!["102".into(), "Bob Jones".into(), "Engineer".into(), "Away".into()],
     ];
-    ui.set_data_grid_rows(grid, rows)?;
+    ui.set_data_grid_rows(grid, &rows)?;
 
     Ok(grid)
 }
@@ -197,9 +200,15 @@ fn build_form<B: Backend>(ui: &mut Ui<B>, state: &FormState, window: WidgetId) -
     ui.attach(window, input)?;
     ui.attach(window, checkbox)?;
 
-    // Bind state directly:
-    state.name.bind(ui, input);
-    state.remember_me.bind(ui, checkbox);
+    // Sync state into widgets via Signal listeners + UiProxy (or Bindings for change-only writes):
+    let proxy = ui.task_proxy();
+    let proxy_remember = ui.task_proxy();
+    state.name.subscribe(move |name| {
+        let _ = proxy.set_text(input, name.clone());
+    });
+    state.remember_me.subscribe(move |checked| {
+        let _ = proxy_remember.set_checked(checkbox, *checked);
+    });
 
     Ok(())
 }

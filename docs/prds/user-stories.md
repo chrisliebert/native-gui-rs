@@ -185,7 +185,7 @@ As a CLI developer or DevOps engineer, I want a cell-grid TUI backend so my appl
 As a graphics engine developer, I want to host hardware-accelerated Vulkan and Metal viewports inside my window hierarchy and interoperate with external renderers via `raw-window-handle` 0.6.
 
 ### Acceptance criteria
-- `VulkanCanvas` provides platform-native surface handles (Win32 HWND, Wayland/X11 surface, or Cocoa layer) for Vulkan renderers.
+- `VulkanCanvas` provides platform-native surface handles on Windows and Linux (Win32 HWND or Wayland/X11 surface; Cocoa reports `UnsupportedCapability("vulkan_surface")`) for Vulkan renderers.
 - `MetalCanvas` exposes native `CAMetalLayer` instances for Apple Metal pipelines.
 - Enabling `--features raw-window-handle` provides `Ui::window_handle` implementing `HasWindowHandle` and `HasDisplayHandle` for seamless `wgpu`, `softbuffer`, and Vulkan integration.
 - Hardware capability queries (`Ui::supports_capability`) provide graceful fallback degradation when GPUs are unavailable.

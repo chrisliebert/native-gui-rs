@@ -119,14 +119,12 @@ The accessible name is the primary text announced by screen readers when navigat
 - **Naming Rule**: **Never include the role in the accessible name.** Say `"Save"`, never `"Save Button"`. Assistive technology announces the role automatically based on `AccessibleRole`. Repeating the role results in verbose, confusing announcements like `"Save Button, button"`.
 
 ```rust
-// Spec builder configuration:
-let save_btn = ui.create_with(
-    WidgetSpec::builder(WidgetKind::Button)
-        .with_icon(IconRole::Save)
-        .with_accessible_name("Save document")
-        .with_accessible_description("Writes the active document to disk")
-        .build()
-)?;
+// Creation-time configuration with `Ui::create_with`:
+let save_btn = ui.create_with(WidgetKind::Button, |spec| {
+    spec.icon = Some(IconRole::Save);
+    spec.accessibility.name = Some("Save document".to_owned());
+    spec.accessibility.description = Some("Writes the active document to disk".to_owned());
+})?;
 
 // Dynamic runtime modification:
 ui.set_accessible_name(save_btn, "Save document (modified)")?;
@@ -214,10 +212,10 @@ Users with low vision, cataracts, macular degeneration, or photophobia rely on O
 
 ### 4.1 Following the System Theme (`crate::theme`)
 
-The shipped CAP-004c contract reports the OS **light/dark** preference. It does not yet report whether high contrast is on. That detection is tracked as a follow-up backlog item; until it lands, let users choose a high-contrast preset in your app's settings.
+The shipped CAP-004c contract exposes `ui.theme_capabilities()` so apps can gate system theme integration cleanly: `system_detection` and `system_theme_mode()` report the OS light/dark preference, `high_contrast_detection` and `system_high_contrast()` report OS high-contrast mode where supported (such as Windows and GTK4), and `change_events` delivers `UiEvent::ThemeChanged { mode, high_contrast }`.
 
 ```rust
-use native_gui::{ThemeMode, UiEvent};
+use native_gui::{HighContrastPreset, Theme, ThemeMode, UiEvent};
 
 // Gate follow-the-system logic on real backend support.
 if ui.theme_capabilities().system_detection {
@@ -227,8 +225,12 @@ if ui.theme_capabilities().system_detection {
 }
 
 // Later, in the event loop (only when `theme_capabilities().change_events`):
-if let UiEvent::ThemeChanged { mode } = event {
-    ui.set_theme_mode(mode)?;
+if let UiEvent::ThemeChanged { mode, high_contrast } = event {
+    if high_contrast {
+        ui.set_theme(Theme::high_contrast(HighContrastPreset::WhiteOnBlack))?;
+    } else {
+        ui.set_theme_mode(mode)?;
+    }
 }
 ```
 
@@ -275,7 +277,7 @@ Under DRAW-011 Canvas Accessibility Semantics:
 3. **Live Status Announcer Pattern**:
    Pair dynamic canvases with an off-screen or adjacent accessible `Label` acting as a live status readout. When the user navigates items within the canvas via keyboard, update the label's text:
    ```rust
-   ui.set_text(status_label, format!("Selected Q{}: ${}M revenue", quarter, amount))?;
+   ui.set_text(status_label, &format!("Selected Q{}: ${}M revenue", quarter, amount))?;
    ```
 
 ---
@@ -290,123 +292,104 @@ This recipe demonstrates building an accessible form featuring:
 - Checkbox controls linked to dynamic enablement.
 - Proper focus traversal.
 
-```rust
+```rust,no_run
+use native_gui::artprov::IconRole;
 use native_gui::prelude::*;
 
 pub fn build_accessible_account_form<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let window = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Window)
-            .text("Account Settings")
-            .size(600, 480)
-            .build(),
-    )?;
+    let window = ui.create_with(WidgetKind::Window, |spec| {
+        spec.text = Some("Account Settings".to_owned());
+        spec.size = Some((600, 480));
+    })?;
 
     let root = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(root, ContainerDirection::Vertical)?;
     ui.attach(window, root)?;
 
     // 1. Heading Label
-    let heading = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Label)
-            .text("Security & Profile Settings")
-            .position(24, 20)
-            .size(550, 28)
-            .build(),
-    )?;
+    let heading = ui.create_with(WidgetKind::Label, |spec| {
+        spec.text = Some("Security & Profile Settings".to_owned());
+        spec.position = Some((24, 20));
+        spec.size = Some((550, 28));
+    })?;
     ui.attach(root, heading)?;
 
     // 2. Text Input with Programmatic Accessibility
-    let email_label = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Label)
-            .text("Email Address:")
-            .position(24, 60)
-            .size(140, 24)
-            .build(),
-    )?;
+    let email_label = ui.create_with(WidgetKind::Label, |spec| {
+        spec.text = Some("Email Address:".to_owned());
+        spec.position = Some((24, 60));
+        spec.size = Some((140, 24));
+    })?;
     ui.attach(root, email_label)?;
 
-    let email_input = ui.create_with(
-        WidgetSpec::builder(WidgetKind::TextInput)
-            .text("user@example.com")
-            .position(170, 58)
-            .size(380, 28)
-            .with_accessible_name("Email Address")
-            .with_accessible_description("Primary login and notification email address")
-            .build(),
-    )?;
+    let email_input = ui.create_with(WidgetKind::TextInput, |spec| {
+        spec.text = Some("user@example.com".to_owned());
+        spec.position = Some((170, 58));
+        spec.size = Some((380, 28));
+        spec.accessibility.name = Some("Email Address".to_owned());
+        spec.accessibility.description = Some("Primary login and notification email address".to_owned());
+    })?;
     ui.attach(root, email_input)?;
 
     // 3. Two-Factor Authentication Checkbox
-    let mfa_checkbox = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Checkbox)
-            .text("Enable Two-Factor Authentication (2FA)")
-            .position(170, 100)
-            .size(380, 24)
-            .with_accessible_name("Enable Two-Factor Authentication")
-            .with_accessible_description("Requires a hardware security key or authenticator app on sign-in")
-            .build(),
-    )?;
+    let mfa_checkbox = ui.create_with(WidgetKind::Checkbox, |spec| {
+        spec.text = Some("Enable Two-Factor Authentication (2FA)".to_owned());
+        spec.position = Some((170, 100));
+        spec.size = Some((380, 24));
+        spec.accessibility.name = Some("Enable Two-Factor Authentication".to_owned());
+        spec.accessibility.description = Some("Requires a hardware security key or authenticator app on sign-in".to_owned());
+    })?;
     ui.attach(root, mfa_checkbox)?;
     ui.set_checked(mfa_checkbox, true)?;
 
     // 4. Volume / Notification Slider
-    let vol_label = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Label)
-            .text("Alert Volume:")
-            .position(24, 140)
-            .size(140, 24)
-            .build(),
-    )?;
+    let vol_label = ui.create_with(WidgetKind::Label, |spec| {
+        spec.text = Some("Alert Volume:".to_owned());
+        spec.position = Some((24, 140));
+        spec.size = Some((140, 24));
+    })?;
     ui.attach(root, vol_label)?;
 
-    let volume_slider = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Slider)
-            .position(170, 138)
-            .size(380, 30)
-            .with_accessible_name("Alert Volume")
-            .with_accessible_description("Adjust notification volume level between 0 and 100 percent")
-            .build(),
-    )?;
+    let volume_slider = ui.create_with(WidgetKind::Slider, |spec| {
+        spec.position = Some((170, 138));
+        spec.size = Some((380, 30));
+        spec.accessibility.name = Some("Alert Volume".to_owned());
+        spec.accessibility.description = Some("Adjust notification volume level between 0 and 100 percent".to_owned());
+    })?;
     ui.attach(root, volume_slider)?;
     ui.set_range(volume_slider, 0, 100)?;
     ui.set_value(volume_slider, 75)?;
 
     // 5. Action Buttons with Stock Icons
     // CRITICAL: Icon-only or combined buttons MUST have an accessible name!
-    let save_btn = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Button)
-            .text("Save Changes")
-            .position(170, 200)
-            .size(160, 32)
-            .with_icon(IconRole::Save)
-            .with_accessible_name("Save Changes")
-            .with_accessible_description("Writes profile updates to your local system configuration")
-            .build(),
-    )?;
+    let save_btn = ui.create_with(WidgetKind::Button, |spec| {
+        spec.text = Some("Save Changes".to_owned());
+        spec.position = Some((170, 200));
+        spec.size = Some((160, 32));
+        spec.icon = Some(IconRole::Save);
+        spec.accessibility.name = Some("Save Changes".to_owned());
+        spec.accessibility.description = Some("Writes profile updates to your local system configuration".to_owned());
+    })?;
     ui.attach(root, save_btn)?;
 
-    let delete_btn = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Button)
-            .text("Delete Account")
-            .position(350, 200)
-            .size(160, 32)
-            .with_icon(IconRole::Delete)
-            .with_accessible_name("Delete Account")
-            .with_accessible_description("Permanently removes account data; disabled until confirmed")
-            .build(),
-    )?;
+    let delete_btn = ui.create_with(WidgetKind::Button, |spec| {
+        spec.text = Some("Delete Account".to_owned());
+        spec.position = Some((350, 200));
+        spec.size = Some((160, 32));
+        spec.icon = Some(IconRole::Delete);
+        spec.accessibility.name = Some("Delete Account".to_owned());
+        spec.accessibility.description = Some("Permanently removes account data; disabled until confirmed".to_owned());
+    })?;
     ui.attach(root, delete_btn)?;
     ui.set_enabled(delete_btn, false)?; // Starts disabled (announces as unavailable)
 
     // 6. Live Status Announcement Region
-    let status_label = ui.create_with(
-        WidgetSpec::builder(WidgetKind::Label)
-            .text("Ready")
-            .position(24, 260)
-            .size(550, 24)
-            .with_accessible_name("Status readout")
-            .build(),
-    )?;
+    let status_label = ui.create_with(WidgetKind::Label, |spec| {
+        spec.text = Some("Ready".to_owned());
+        spec.position = Some((24, 260));
+        spec.size = Some((550, 24));
+        spec.accessibility.name = Some("Status readout".to_owned());
+    })?;
     ui.attach(root, status_label)?;
 
     Ok(window)
@@ -632,13 +615,11 @@ mod accessibility_tests {
         let mut ui = Ui::new(backend);
 
         // 1. Create a button with explicit accessibility metadata
-        let save_btn = ui.create_with(
-            WidgetSpec::builder(WidgetKind::Button)
-                .text("Save")
-                .with_accessible_name("Save document")
-                .with_accessible_description("Persists active file")
-                .build(),
-        ).expect("create button");
+        let save_btn = ui.create_with(WidgetKind::Button, |spec| {
+            spec.text = Some("Save".to_owned());
+            spec.accessibility.name = Some("Save document".to_owned());
+            spec.accessibility.description = Some("Persists active file".to_owned());
+        }).expect("create button");
 
         // 2. Assert role is derived accurately
         let meta = ui.accessibility(save_btn).expect("accessibility metadata exists");
@@ -722,14 +703,12 @@ Use this checklist during code review and QA release gating:
 ### Anti-Pattern 2: The Unlabeled Icon Button Trap
 - **Bad**: Adding an icon button without text or accessible name:
   ```rust
-  let btn = ui.create_with(
-      WidgetSpec::builder(WidgetKind::Button)
-          .with_icon(IconRole::Settings)
-          .build()
-  )?;
+  let btn = ui.create_with(WidgetKind::Button, |spec| {
+      spec.icon = Some(IconRole::Preferences);
+  })?;
   ```
 - **Announcement**: VoiceOver/NVDA announces *"unlabeled button"*.
-- **Fix**: Always specify `.with_accessible_name("Preferences")`.
+- **Fix**: Always set `spec.accessibility.name = Some("Preferences".to_owned())` (or `ui.set_accessible_name(btn, "Preferences")?`).
 
 ### Anti-Pattern 3: Trapping Focus in Layout Containers
 - **Bad**: Marking layout containers as focusable:
