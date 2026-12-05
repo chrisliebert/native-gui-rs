@@ -23,7 +23,7 @@ include = [
 # Opt out at the workspace definition too: otherwise Cargo ignores this flag.
 native-gui-core = { workspace = true, default-features = false }
 native-gui-mock = { workspace = true, optional = true, default-features = false }
-criterion = { workspace = true, optional = true }
+criterion = { version = "0.8.2", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 native-gui-gtk = { workspace = true, optional = true, default-features = false }

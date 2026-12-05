@@ -77,12 +77,12 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 One shared widget API, six backends:
 
-- 🪟 **Windows** — real Win32 controls via `windows-rs` (`user32.dll` / `comctl32.dll`)
-- 🍎 **macOS** — real Cocoa / AppKit controls via modern `objc2` with Apple Silicon support, Metal graphics surface, and native window decorations (see [macOS platform docs](docs/guides/macos-cocoa.md))
-- 🐧 **Linux** — real GTK4 controls via `gtk4-rs` with Vulkan surface support (Wayland and X11)
-- 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
-- 🌐 **Web** — WebAssembly / HTML5 DOM backend (`native-gui-web`)
-- 🖥️ **TUI** — draws the UI as a grid of text cells for terminals and headless checks (`native-gui-tui`)
+- 🪟 **Windows** — real Win32 controls via `windows-rs` (`user32.dll` / `comctl32.dll`) (see the [Windows platform guide](docs/guides/windows-win32.md))
+- 🍎 **macOS** — real Cocoa / AppKit controls via modern `objc2` with Apple Silicon support, Metal graphics surface, and native window decorations (see the [macOS platform guide](docs/guides/macos-cocoa.md))
+- 🐧 **Linux** — real GTK4 controls via `gtk4-rs` with Vulkan surface support (Wayland and X11) (see the [Linux platform guide](docs/guides/linux-gtk4.md))
+- 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server (see the [Mock backend guide](docs/guides/mock.md))
+- 🌐 **Web** — WebAssembly / HTML5 DOM backend (`native-gui-web`) (see the [Web platform guide](docs/guides/web-dom.md))
+- 🖥️ **TUI** — draws the UI as a grid of text cells for terminals and headless checks (`native-gui-tui`) (see the [TUI platform guide](docs/guides/tui.md))
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) shows every app, demo and widget side by side on Windows, Linux, macOS, Web and TUI.
 

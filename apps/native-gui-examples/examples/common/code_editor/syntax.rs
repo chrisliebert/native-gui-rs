@@ -1564,7 +1564,7 @@ impl TokenStream {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn test_token_type_predicates_and_styles() {
@@ -1949,11 +1949,11 @@ mod tests {
         let elapsed = start.elapsed();
 
         assert_eq!(cache.line_count(), 501); // 500 lines + trailing newline
-        // The lexing budget: Incremental Lexing Latency (p95) <= 100 ms for 500-line blocks
+        // Tight 100 ms cap locally; CI uses the shared duration multiplier.
+        let limit = native_gui::test_budget::duration_budget(Duration::from_millis(100));
         assert!(
-            elapsed.as_millis() <= 100,
-            "Lexing 500 lines took {} ms, exceeding 100 ms budget!",
-            elapsed.as_millis()
+            elapsed <= limit,
+            "Lexing 500 lines took {elapsed:?}, exceeding the {limit:?} budget"
         );
     }
 

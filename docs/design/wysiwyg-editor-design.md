@@ -1,6 +1,6 @@
 # WYSIWYG Editor Detailed Design
 
-Targets `docs/prds/prd-core.md` (GH-035). Library additions described here must land doc-first (design/reference docs updated alongside Mock + GTK + Win32 parity) before example code consumes them.
+Targets `docs/prds/prd-core.md` (the visual designer story). Library additions described here must land doc-first (design/reference docs updated alongside Mock + GTK + Win32 parity) before example code consumes them.
 
 > **Historical note:** this file remains the v1 design baseline; long-range post-v1 feature ideas live in the maintainer planning docs.
 

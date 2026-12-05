@@ -5,7 +5,7 @@ shared widgets onto AppKit, how it is tested, and how to work on it with a Mac.
 
 ## Requirements
 
-The v1.0 requirements and user stories live in `docs/prds/prd-core.md` (`GH-005`); this document covers the Cocoa backend specifically.
+The shared v1.0 requirements live in [`docs/prds/prd-core.md`](../prds/prd-core.md). This page covers the Cocoa backend specifically.
 
 ### Overview
 The macOS backend renders `native-gui` applications with real AppKit controls. It talks to AppKit through `objc2`, `objc2-foundation` and `objc2-app-kit`.
@@ -133,8 +133,8 @@ real Mac.
 
 - The full test suite passes on Apple Silicon, with live AppKit windows, event
   loops and control interactions across the core and collection widgets.
-  [MATRIX-007 in the testing matrix](../quality/testing-matrix.md) lists the
-  commands.
+  The [testing matrix](../quality/testing-matrix.md) lists the commands for
+  the `cocoa-macos` cell.
 - `crates/native-gui/tests/cocoa_contracts.rs` holds live AppKit contract
   tests, including `automatic_flow_layout`, `link_and_toolbar_affordances`,
   `separator_and_grid_stacking`, `split_pane_side_by_side` and
@@ -188,11 +188,12 @@ step (doctests included). It covers:
 ### 3. CI Integration
 Two `macos-latest` cells cover the lane today (`.github/workflows/ci.yml`):
 
-- `mock-macos` - the Mock suite and example checks on macOS (MATRIX-006).
+- `mock-macos` — the Mock suite and example checks on macOS.
 - `cocoa-macos` - `cargo nextest run --profile ci --no-default-features
   --features cocoa-backend`, an explicit `cargo test --features cocoa-backend`
   pass (doctests included), `cargo check --examples --features
-  cocoa-backend`, and clippy (MATRIX-007, recorded L0-L2 headless).
+  cocoa-backend`, and clippy. The [testing matrix](../quality/testing-matrix.md)
+  records this cell as L0–L2 headless.
 
 The `cocoa-macos` CI cell is a compile, test and clippy lane; it doesn't open
 windows or take screenshots. Screenshots come from the manual capture lane

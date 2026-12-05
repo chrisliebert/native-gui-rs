@@ -34,6 +34,7 @@ mod win32_evidence {
     use native_gui::backend::windows_win32::Win32Backend;
     use native_gui::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
     use std::path::PathBuf;
+    use native_gui::test_budget;
     use std::time::{Duration, Instant};
 
     /// Runtime-verify `gui_example_browser` on Win32
@@ -331,8 +332,8 @@ mod win32_evidence {
         println!("Win32 view refresh under burst load: {:?}", refresh_elapsed);
 
         // Interactive target is 50ms. GitHub-hosted Windows runners are noisy
-        // (75ms was observed on a loaded CI machine), so allow 100ms of slop.
-        const FEEDBACK_BUDGET: Duration = Duration::from_millis(100);
+        // Tight 100 ms cap locally; CI uses the shared duration multiplier.
+        let feedback_budget = test_budget::duration_budget(Duration::from_millis(100));
 
         // 3. Measure input feedback latency for filter text change
         let t_input = Instant::now();
@@ -349,8 +350,8 @@ mod win32_evidence {
         assert!(matches!(flow_filter, AppFlow::Continue));
         println!("Win32 filter input feedback latency: {:?}", input_latency);
         assert!(
-            input_latency < FEEDBACK_BUDGET,
-            "Filter input feedback latency must be <{FEEDBACK_BUDGET:?}, was {:?}",
+            input_latency < feedback_budget,
+            "Filter input feedback latency must be <{feedback_budget:?}, was {:?}",
             input_latency
         );
 
@@ -368,8 +369,8 @@ mod win32_evidence {
         assert!(matches!(flow_btn, AppFlow::Continue));
         println!("Win32 button feedback latency: {:?}", btn_latency);
         assert!(
-            btn_latency < FEEDBACK_BUDGET,
-            "Button feedback latency must be <{FEEDBACK_BUDGET:?}, was {:?}",
+            btn_latency < feedback_budget,
+            "Button feedback latency must be <{feedback_budget:?}, was {:?}",
             btn_latency
         );
 
@@ -686,12 +687,14 @@ mod win32_evidence {
         ui.remove(window).ok();
     }
 
-    /// Regression: narrowing and clearing a 256-row burst filter on Win32
-    /// must keep both hide-tail (`TextChanged "ERROR"`) and restore-rows (`TextChanged ""`)
-    /// responsive under `FEEDBACK_BUDGET`, including after repeating the cycle.
+    /// Narrowing and clearing a 256-row burst filter on Win32 must keep both
+    /// hide-tail (`TextChanged "ERROR"`) and restore-rows (`TextChanged ""`)
+    /// within the 100 ms feedback cap (wider in CI), including after repeating
+    /// the cycle.
     #[test]
     fn test_b1786_log_viewer_filter_burst_and_restore_win32() {
-        const FEEDBACK_BUDGET: Duration = Duration::from_millis(100);
+        // Tight 100 ms cap locally; CI uses the shared duration multiplier.
+        let feedback_budget = test_budget::duration_budget(Duration::from_millis(100));
         let backend = Win32Backend::new("native_gui.test.b1786_log_burst").expect("win32 backend");
         let mut ui = Ui::new(backend);
 
@@ -741,12 +744,12 @@ mod win32_evidence {
 
         println!("narrow={:?}, restore={:?}", narrow_elapsed, restore_elapsed);
         assert!(
-            narrow_elapsed < FEEDBACK_BUDGET,
-            "narrow filter must stay under {FEEDBACK_BUDGET:?}, was {narrow_elapsed:?}"
+            narrow_elapsed < feedback_budget,
+            "narrow filter must stay under {feedback_budget:?}, was {narrow_elapsed:?}"
         );
         assert!(
-            restore_elapsed < FEEDBACK_BUDGET,
-            "restore filter must stay under {FEEDBACK_BUDGET:?}, was {restore_elapsed:?}"
+            restore_elapsed < feedback_budget,
+            "restore filter must stay under {feedback_budget:?}, was {restore_elapsed:?}"
         );
         assert_eq!(app.model.visible_ids().len(), RING_ENTRIES);
 

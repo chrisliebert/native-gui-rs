@@ -2,7 +2,7 @@
 
 > Document Version: 1.0.0  
 > Evaluation Target: `Native GUI` (`native-gui`) v1.0 Architecture & Distribution Profile  
-> Canonical Benchmark Evidence: [Framework Comparison](comparison.md) (BIZ-003)  
+> Canonical Benchmark Evidence: [Framework Comparison](comparison.md)  
 > Raw Benchmark Datasets: [comparison.json](comparison.json) & [comparison-webview.json](comparison-webview.json)  
 > Core Engine Benchmarks: [Benchmark Results](benchmark-results.md)  
 > Performance Audit Reference: [v1.0 Performance Benchmarks](v1-performance-benchmarks.md)  
@@ -228,7 +228,7 @@ strip = true           # Strip all debug symbols and symbol tables
 
 ---
 
-## 5. Cross-Framework Benchmark (BIZ-003)
+## 5. Cross-Framework Benchmark
 
 ### 5.1 Full Comparative Results Scorecard
 All comparators were compiled in release mode and evaluated under identical conditions on the ARM64 reference testbed:

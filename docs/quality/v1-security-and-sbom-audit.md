@@ -2,7 +2,6 @@
 
 > Document Version: 1.0.0
 > Target: `Native GUI` (`native-gui`) v1.0.0 GA
-> Reference Tracking: `GH-008`
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)
 > Release Readiness Reference: [v1.0 Release Readiness Audit](v1-release-readiness-audit.md)
@@ -116,7 +115,7 @@ Example and tooling dependencies live strictly in unpublished workspace members 
 
 ## 3. Zero-Unsafe Application Boundary
 
-A foundational architectural requirement of `native-gui` (`GH-008`) is that **downstream GUI applications write 100% safe Rust**.
+A foundational architectural requirement of `native-gui` is that **downstream GUI applications write 100% safe Rust**.
 
 ### 3.1 Public Surface Safety Guarantee
 

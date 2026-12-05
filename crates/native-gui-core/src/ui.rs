@@ -14696,9 +14696,10 @@ mod tests {
         let dur2 = start2.elapsed().as_nanos().max(1);
 
         let ratio = (dur2 as f64) / (dur1 as f64);
+        let limit = crate::test_budget::teardown_ratio_limit();
         assert!(
-            ratio < 3.2,
-            "Teardown ratio for 2N vs N must scale linearly (< 3.2x vs 4x+ quadratic), got {ratio:.2}x (dur1={dur1}ns, dur2={dur2}ns)"
+            ratio < limit,
+            "Teardown ratio for 2N vs N must scale linearly (< {limit}x vs 4x+ quadratic), got {ratio:.2}x (dur1={dur1}ns, dur2={dur2}ns)"
         );
         assert!(ui1.widgets.is_empty());
         assert!(ui2.widgets.is_empty());
@@ -14723,11 +14724,12 @@ mod tests {
         let start = std::time::Instant::now();
         ui.attach(current_parent, leaf).expect("attach leaf");
         let elapsed = start.elapsed();
-        // O(1) leaf check should take well under 100 microseconds (typically < 5 us)
+        // O(1) leaf check should take well under 100 microseconds locally
+        // (typically under 5 us). CI gets the shared duration multiplier.
+        let limit = crate::test_budget::duration_budget(std::time::Duration::from_micros(500));
         assert!(
-            elapsed.as_micros() < 500,
-            "Leaf attach took too long: {:?}",
-            elapsed
+            elapsed < limit,
+            "Leaf attach took too long: {elapsed:?} (limit {limit:?})"
         );
 
         // However, attempting to close a cycle (making root a child of current_parent) is rejected

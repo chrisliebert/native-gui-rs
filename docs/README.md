@@ -1,8 +1,8 @@
 # Documentation Map
 
-This is the map of the `native-gui` 1.0 docs: guides, the API reference, design notes, product requirements, test plans and the screenshot gallery, for Windows (Win32), Linux (GTK4) and macOS (Cocoa) plus the headless `Mock` backend. If you want to know exactly what runs where, the generated [gallery](screenshot-gallery.md) has the capture counts, and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) spell out what each platform supports.
+This is the map of the `native-gui` 1.0 docs: guides, the API reference, design notes, product requirements, test plans and the screenshot gallery, for Windows (Win32), Linux (GTK4) and macOS (Cocoa), plus the headless Mock, Web and TUI backends. If you want to know exactly what runs where, the generated [gallery](screenshot-gallery.md) has the capture counts, and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) spell out what each platform supports.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide, macOS Cocoa runbook), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `screenshots/` (capture assets), and `benchmarks/`.
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend development, and a platform guide for each backend), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `screenshots/` (capture assets), and `benchmarks/`.
 
 
 ---
@@ -44,7 +44,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 |---|---|---|
 | **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across Windows, Linux, macOS, Web, and TUI captures where they exist, pending cells marked. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](examples-index.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
-| **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
+| **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (the `mock-*`, `gtk-ubuntu`, `win32-windows` and `cocoa-macos` jobs), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 | **[Visual Regression Policy](quality/visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
 
 ```bash
@@ -97,12 +97,12 @@ python scripts/update_screenshot_gallery.py
 
 ## 📋 Product Requirements Documents (PRDs)
 
-- [Core Platform PRD](prds/prd-core.md) — Core Native GUI v1.0 product requirements, backend scope, and milestones (`GH-001`–`GH-019`, `GH-035`, `GH-081`–`GH-090`).
+- [Core Platform PRD](prds/prd-core.md) — Core Native GUI v1.0 product requirements, backend scope, and milestones.
 - [Competitive Task Benchmark Epic](prds/competitive-task-benchmarks/epic.md) — Specification for equivalent-task comparisons against egui, iced, Slint, fltk-rs and Tauri, including loaded responsiveness, data delivery, idle cost and lifecycle growth.
-- [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
-- [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
-- [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`).
-- [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
+- [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria.
+- [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration.
+- [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming.
+- [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store.
 
 ---
 
@@ -116,9 +116,16 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## 🍎 macOS Subsystem (Cocoa)
+## Platform backends
 
-- [macOS (Cocoa) Backend](guides/macos-cocoa.md) — Everything macOS in one document: requirements (`GH-005`), how the `objc2` backend maps widgets onto AppKit, what has been verified on Apple Silicon, the test plan, and the contributor runbook.
+Each backend has a guide with the widget mapping, build and run commands, tests, and the gaps that are explicit in the code:
+
+- [Windows (Win32)](guides/windows-win32.md)
+- [Linux (GTK4)](guides/linux-gtk4.md)
+- [macOS (Cocoa)](guides/macos-cocoa.md) — how the `objc2` backend maps widgets onto AppKit, what has been verified on Apple Silicon, the test plan, and the contributor runbook
+- [Web (DOM / WebAssembly)](guides/web-dom.md)
+- [TUI (cell grid)](guides/tui.md)
+- [Mock (headless)](guides/mock.md)
 
 ---
 
@@ -199,8 +206,10 @@ python scripts/update_screenshot_gallery.py
 | [Framework Comparison (macOS)](benchmarks/comparison-macos.md) | Benchmarks | Bare-window startup, memory, and size comparison on macOS Cocoa |
 | [High-DPI Displays](guides/high-dpi.md) | Guides | Display scaling per backend, what apps need to do, and how to test it |
 | [i18n and l10n Recipe](guides/i18n-and-l10n-recipe.md) | Guides | Formatting, pluralization, collation, and RTL layout with `native_gui::i18n` |
-| [macOS (Cocoa) Backend](guides/macos-cocoa.md) | macOS | Requirements, design, verification, test plan, and runbook in one document |
+| [Linux (GTK4) Backend](guides/linux-gtk4.md) | Guides | Requirements, widget mapping, tests, and runbook for the GTK4 backend |
+| [macOS (Cocoa) Backend](guides/macos-cocoa.md) | Guides | Requirements, design, verification, test plan, and runbook in one document |
 | [MarkPad PRD](prds/prd-markdown-editor.md) | PRDs | Live Markdown word processor product requirements |
+| [Mock Backend](guides/mock.md) | Guides | Headless in-memory backend for tests and CI |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
 | [Quiesced Runner Profile](benchmarks/quiesced-runner-profile.md) | Benchmarks | Host quiescing procedure and variance controls for startup/memory benchmarks |
@@ -212,6 +221,7 @@ python scripts/update_screenshot_gallery.py
 | [Tauri Migration Cookbook](guides/tauri-migration-cookbook.md) | Guides | Migrating from Tauri webview apps to Native GUI |
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
+| [TUI (Cell-Grid) Backend](guides/tui.md) | Guides | In-memory cell grid, PNG capture, and the interactive terminal runner |
 | [TUI and Web Screenshot Contract](design/tui-and-wasm-screenshot-contract.md) | Architecture | Capture contract for headless TUI and WebAssembly DOM lanes |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
@@ -221,8 +231,10 @@ python scripts/update_screenshot_gallery.py
 | [v1.0 Startup & Binary Size Audit](benchmarks/v1-startup-and-binary-size-benchmarks.md) | Benchmarks | Startup phase breakdown and stripped binary size anatomy |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
 | [Vulkan Surface Guide](guides/vulkan-surface.md) | Guides | Integrating `VulkanCanvas` with `ash` and handling capability fallbacks |
+| [Web (DOM) Backend](guides/web-dom.md) | Guides | WebAssembly / HTML5 DOM backend: widget mapping, build, and limits |
 | [Widget Reference](reference/widget-reference.md) | Guides | API reference for every shared widget |
 | [Window Persistence Recipe](guides/window-persistence-recipe.md) | Guides | Geometry restore, multi-monitor clamping, and atomic save on close |
+| [Windows (Win32) Backend](guides/windows-win32.md) | Guides | Requirements, widget mapping, tests, and runbook for the Win32 backend |
 | [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
 | [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
 

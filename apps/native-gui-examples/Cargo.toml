@@ -64,7 +64,7 @@ trash = "5"
 # dependency of this package (Rust 2018 extern prelude) and stays optional so
 # default builds are dependency-light. The renderer is a desktop
 # surface, so `ash` is not built for wasm32.
-ash = { workspace = true, optional = true }
+ash = { version = "0.38", optional = true }
 
 # The shared backend entry point initializes GTK directly.
 [target.'cfg(target_os = "linux")'.dependencies]
