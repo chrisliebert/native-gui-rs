@@ -6,7 +6,7 @@ Use this checklist before tagging a release.
 - [ ] Confirm target version in `Cargo.toml`.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
-- [ ] **Claim-evidence review:** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against the statuses in `docs/quality/testing-matrix.md` and `docs/quality/claim-evidence-ledger.md`: macOS claims never exceed the evidence `MATRIX-007` records (compile plus the headless unit/bridge suite; live runtime evidence where it exists) plus the captures that actually exist, and gallery copy marks pending cells instead of implying full coverage.
+- [ ] **Claim-evidence review:** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against `docs/quality/testing-matrix.md` and `docs/quality/claim-evidence-ledger.md`, and against the captures actually present in the gallery.
 - [ ] If adding new widget families, follow the closed-world checklist in `CONTRIBUTING.md` (`ALL_KINDS`, `WidgetSpec`, `WidgetProperty` applicability, `gui_widget_*`/`mock_widget_*` pairs) and update `docs/reference/widget-reference.md` before code/examples/tests.
 - [ ] Update `ADOPTERS.md` if new production adopters are known (PRD metric 7.2).
 

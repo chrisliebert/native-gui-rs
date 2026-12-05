@@ -220,7 +220,7 @@ fn build_form<B: Backend>(ui: &mut Ui<B>, state: &FormState, window: WidgetId) -
 
 1. **Phase 1: Domain Crate Isolation**
    - Move all business logic, database clients, and network APIs into an independent `core` crate without any Tauri dependencies.
-2. **Phase 2: UI Prototype with `MockBackend`**
+2. **Phase 2: UI on `MockBackend`**
    - Build your initial window hierarchy using `App<B>` and `MockBackend`.
    - Write automated unit walkthroughs asserting widget properties, values, and flow.
 3. **Phase 3: Connect Async Tasks**

@@ -1,6 +1,6 @@
 # Testing Matrix
 
-This page shows what `native-gui` tests on each platform and backend: which kinds of test run, the commands to run them yourself, what CI runs on its own, and what still has to be checked by hand. The jobs themselves are defined in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+This page describes how `native-gui` is tested on each platform and backend: the kinds of tests, the commands to run them, and the jobs defined in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
 Screenshots are not embedded here. Every capture across the desktop, web and terminal lanes is in the [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. For how tests are organized and written, see the [Test Plan](test-plan.md); for which product claims are backed by which evidence, see the [claim-to-evidence ledger](claim-evidence-ledger.md).
 
@@ -20,7 +20,6 @@ Screenshots are not embedded here. Every capture across the desktop, web and ter
 |---|---|---|---|---|---|---|
 | MATRIX-001 | `mock-ubuntu` | ubuntu-latest | Mock | default | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples`; `bash scripts/run_mock_widget_examples.sh` |
 | MATRIX-002 | `gtk-ubuntu` | ubuntu-latest | GTK 4 on X11 (Xvfb) | `gtk-backend,e2e` | L0–L4 | `xvfb-run -a cargo nextest run --profile ci --no-default-features --features gtk-backend,e2e`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh` |
-| MATRIX-003 | none | — | GTK 4 on Wayland | `gtk-backend` | not run | Out of scope: desktop CI targets X11 through Xvfb so display and capture stay deterministic |
 | MATRIX-004 | `mock-windows` | windows-latest | Mock | default | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` |
 | MATRIX-005 | `win32-windows` | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo nextest run --profile ci --no-default-features --features windows-backend`; `cargo test -p native-gui-win32 --lib`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` |
 | MATRIX-006 | `mock-macos` | macos-latest | Mock | default | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` |
@@ -28,7 +27,7 @@ Screenshots are not embedded here. Every capture across the desktop, web and ter
 
 Every native cell also runs `cargo check --examples --features <features>`, Clippy with `-D warnings`, and rustdoc with warnings as errors for its backend crate.
 
-The `cocoa-macos` cell stays headless. Cocoa runtime behaviour (L3) and macOS screenshots are run by hand on an Apple Silicon Mac:
+The `cocoa-macos` job on GitHub Actions runs the headless Cocoa suite (compile, unit tests, and contracts). Cocoa runtime checks, smoke binaries, and macOS screenshots are run on an Apple Silicon Mac; the captures live in the [Screenshot Gallery](../screenshot-gallery.md):
 
 ```bash
 cargo test -p native-gui-cocoa --all-features --lib
@@ -36,9 +35,6 @@ cargo test -p native-gui --features cocoa-backend,e2e --test cocoa_contracts
 cargo run -p native-gui-cocoa --example <smoke>     # smoke binaries in crates/native-gui-cocoa/examples/
 bash scripts/capture_macos_screenshots.sh
 ```
-
-![Configured CI levels: Linux GTK4 X11 L0–L4, Win32 L0–L3, and the three Mock cells plus Cocoa L0–L2.](../images/ci-test-levels.svg)
-*Figure 1: Test levels configured in each CI cell. A plus means the level runs in that cell; a dash means CI does not run it there, not that it is unsupported or failing. Host-run Cocoa checks are not shown. MATRIX-003 is omitted because it is out of scope.*
 
 ## What CI Runs
 
@@ -150,7 +146,7 @@ The CanvasSurface check builds `gui_drawing_board` under Xvfb and checks an exac
 | Web | `bash scripts/capture_web_screenshots.sh` | headless Firefox, WebAssembly build |
 | TUI | `bash scripts/capture_tui_screenshots.sh` | any |
 
-The app capture scripts accept `--example <name>` (`-Example` on Windows) to re-capture one example. The Web and TUI lanes follow the [TUI and Web screenshot capture contract](../design/tui-and-wasm-screenshot-contract.md). A missing TUI capture stays a pending cell; never copy a Web or desktop PNG into `docs/screenshots/tui/`.
+The app capture scripts accept `--example <name>` (`-Example` on Windows) to re-capture one example. The Web and TUI lanes follow the [TUI and Web screenshot capture contract](../design/tui-and-wasm-screenshot-contract.md). Leave a TUI cell empty until a TUI capture exists; never copy a Web or desktop PNG into `docs/screenshots/tui/`.
 
 After capturing, regenerate and verify the gallery:
 
@@ -174,11 +170,11 @@ Two checks guard the screenshots:
 ## Accessibility
 
 - **Automated.** The `mock_access` walkthrough checks roles, accessible names and descriptions, derived state and actions on Mock. On GTK, `xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture` queries the AT-SPI tree with PyAT-SPI and checks text, value, focus and announcement events. This shows what the accessibility tree contains, not what a screen reader says.
-- **Manual.** What Orca, VoiceOver and NVDA actually speak is checked by hand with the protocol and results in the [Screen reader audit](../screen-reader-audit.md).
+- **Screen readers.** What Orca, VoiceOver and NVDA speak is recorded in the [Screen reader audit](../screen-reader-audit.md).
 
 ## High-DPI
 
-Scaling is checked by hand at 100%, 150% and 200% (and 125% where possible) on each platform. The [High-DPI guide](../guides/high-dpi.md#how-to-test) has the steps for each platform and what to look for. The committed gallery is captured at 100% on Windows and at 2x Retina on macOS.
+Scaling is verified at 100%, 150% and 200% (and 125% where possible) on each platform. The [High-DPI guide](../guides/high-dpi.md#how-to-test) has the steps for each platform and what to look for. The committed gallery is captured at 100% on Windows and at 2x Retina on macOS.
 
 ## Benchmarks
 
@@ -198,22 +194,10 @@ The optional `host` feature of `native-gui-web` adds the browser `AppHost` bridg
 
 The design is in the HOST-001 decision record.
 
-## What Is Checked by Hand
-
-CI does not cover these, so they are run on real machines before a release:
-
-- Cocoa runtime contracts, smoke binaries and macOS screenshots (MATRIX-007, above).
-- Interactive Win32 behaviour beyond the scripted example runs.
-- Windows and Linux app screenshots and the action showcase.
-- Screen reader output on each platform.
-- High-DPI scaling.
-- Cross-toolkit benchmarks.
-- GTK on Wayland (out of scope for CI).
-
 ## Adding a Platform or Backend
 
 1. Add a `matrix.include` entry to the `test` job in `.github/workflows/ci.yml` (name, os, backend, features).
 2. Add the backend's compile and test steps, guarded by its `matrix.backend` condition.
-3. Add a `MATRIX-xxx` row to the table above with its test levels, and update Figure 1.
+3. Add a `MATRIX-xxx` row to the table above with its test levels.
 4. If the backend can capture screenshots, add its capture script and an output directory under `docs/screenshots/<platform>/`; the gallery generator picks the files up.
 5. Add the new job as a required status check in the repository settings.

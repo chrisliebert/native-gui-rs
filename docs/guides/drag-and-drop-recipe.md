@@ -807,7 +807,7 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 
 ---
 
-## 9. Troubleshooting & Platform Caveats
+## 9. Troubleshooting and Platform Notes
 
 ### Windows (Win32)
 

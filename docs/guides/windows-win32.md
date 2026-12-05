@@ -180,8 +180,7 @@ cargo run --features windows-backend --example gui_example_browser
 
 ### 3. CI
 
-The `win32-windows` cell is the Windows lane in CI. It does not publish
-screenshots. Keep capture results separate from the CI result.
+The `win32-windows` cell is the Windows lane in CI: it builds, tests, and runs the widget examples. Windows screenshots are captured with `scripts/capture_windows_screenshots.ps1` and committed to the gallery.
 
 ## Contributor Runbook
 

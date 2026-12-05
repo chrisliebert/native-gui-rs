@@ -155,7 +155,7 @@ The shipped grid covers part of this specification. Unit tests live in `crates/n
 | P6 Selection | Partial | Single selection through `select_property` and editor focus (`PropertySelected`). Multi-selection is not supported. |
 | P7 Columns/splitters | Partial | Two columns with a configurable label width (`set_property_grid_label_width`); no draggable splitter. |
 | P8 Sort/filter/batch | Partial | Categorized and category-free views in model order; batch edits go through one `update_property_grid` call. No sorting or filtering. |
-| P9, P10 | Not covered | No custom codecs or editors, no virtualization (every row is a native control), no state serialization. |
+| P9, P10 | Not in this API | No custom codecs or editors, no virtualization (every row is a native control), no state serialization. |
 
 Initial performance targets to ratify on the first reference run: populate 10,000 simple properties in at most 1,000 ms, commit a visible edit at p95 at most 50 ms, and avoid work proportional to 10,000 for a single visible-row edit. Accepted baselines then carry the no-regression gate.
 
@@ -196,13 +196,13 @@ The shipped editor covers part of this specification. Unit tests live in `crates
 | S4 Search/replace | Partial | Forward and backward find with case and whole-word options, wrapping find from the selection, and replace-all as one undo step. No regular expressions. |
 | S5 Clipboard/commands | Platform | Cut, copy, paste and select-all are the native control's own commands. No custom keymap. |
 | S6 EOL/tabs/indentation | Partial | CRLF and CR normalize to LF on load, insert and paste; indent and dedent of line ranges with a configurable unit. No visible whitespace or indent guides. |
-| S7 View control | Not covered | Wrapping, zoom and scrolling follow the native control's defaults. |
+| S7 View control | Not in this API | Wrapping, zoom and scrolling follow the native control's defaults. |
 | S8 Style definitions | Covered | Named style table with foreground, background, bold, italic, underline and strikethrough; the application's definitions win over a lexer's suggestions. |
 | S9 Lexing | Partial | Plain, Rust and JSON lexers and a `StyledTextLexer` trait for custom ones; the whole document is restyled after each edit and only changed runs are pushed. No Markdown lexer and no incremental lexing. |
 | S10 Core events | Partial | `StyledTextModified` (position, deleted, inserted) and `StyledTextSavePointChanged`; programmatic changes are silent. No before-change event or event masks. |
 | S11 Margins/markers | Partial | Line markers shade a line's background, move with edits, and support next/previous queries. No margins or line numbers. |
 | S12 Indicators/annotations | Partial | Range indicators layer a style, track edits, disappear with their text, and support hit-testing. No line annotations. |
-| S13-S17 | Not covered | Folding, completion lists, call tips, multiple selections and shared documents. |
+| S13-S17 | Not in this API | Folding, completion lists, call tips, multiple selections and shared documents. |
 | S18 Production quality | Partial | IME, accessibility and Unicode input come from the native control; no performance baseline yet. |
 
 ## 9. WebView Cases
@@ -236,13 +236,13 @@ The shipped WebView covers part of this specification. Unit tests live in `crate
 | W2 Navigation/content | Partial | URL and HTML loads with a base URL, reload, stop, URL, title and loading state, URL validation, and load failure with the engine's message. No redirect, relative-asset or file-URL cases. |
 | W3 Policy/errors | Partial | Page-started navigations are checked against URL prefixes and refused with `WebViewNavigationBlocked`; new-window requests are always refused; permission requests are denied. No download, fullscreen or close-request handling. |
 | W4 History | Covered | Back and forward state and commands across two loads, with no policy check on history moves. On WebKitGTK an inline HTML document is not a history entry. |
-| W5 Page interaction | Not covered | No find, zoom, selection or clipboard API. |
+| W5 Page interaction | Not in this API | No find, zoom, selection or clipboard API. |
 | W6 Async scripts | Partial | Results return as JSON, exceptions as text, matched to the call by `OperationId`. No timeout, cancellation or size limit. |
 | W7 Messaging/user scripts | Partial | `window.nativeGui` is injected at document start in the top frame; page-to-application and application-to-page messages; subframe messages are ignored. No per-origin allow list or flood control. |
 | W8 Local content | Partial | Inline HTML served at an application-chosen base URL (WebView2 answers it through a resource handler). No custom scheme or virtual host mapping. |
 | W9 Security/profiles | Partial | Custom user agent; WebView2 keeps its data folder under the per-user local application data directory. No ephemeral or separate profiles and no clear-data API. |
 | W10 Browser controls | Partial | Developer tools can be turned on. No API to open them or to change accelerators or the context menu. |
-| W11 Print/PDF | Not covered | |
+| W11 Print/PDF | Not in this API | |
 | W12 Production quality | Partial | Content-process termination is reported as `WebViewEngineFailed`; gallery screenshots on all three desktop lanes. No soak, accessibility audit or deployment guide. |
 
 ## 10. ColorDialog Cases

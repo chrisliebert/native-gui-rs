@@ -438,14 +438,14 @@ Every widget carries portable accessibility metadata:
 - `Backend::post_accessible_notification(widget_id, notification)` posts a dynamic
   state or focus notification; `AccessibleNotification` includes value/text
   changes, focus changes, and text announcements. The trait default is a
-  documented best-effort no-op because some native controls announce their own
-  changes and notification delivery is not a portable capability result. Mock
+  no-op: some native controls announce their own
+  changes, and notification delivery is not a portable capability result. Mock
   records calls; Win32 maps them to `NotifyWinEvent` and UIA notifications,
   GTK4 maps them via `gtk::Accessible` properties and announcements, and Cocoa
   maps them to AppKit `NSAccessibility` notifications; Web and TUI inherit the
   trait no-op.
 
-Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions; Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no fitting role — captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)); GTK applies `Label` and `Description` through `gtk::Accessible::update_property` at creation and through the live setters, with AT-SPI tree evidence still pending on the Linux lane.
+Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions; Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no fitting role — captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)); GTK applies `Label` and `Description` through `gtk::Accessible::update_property` at creation and through the live setters, with AT-SPI tree evidence from the GTK contracts suite (PyAT-SPI text, value, focus, and announcement checks).
 
 Example pair: `gui_access` / `mock_access` label a form's controls with accessible names/descriptions and render the live inspector readout — role, announced name, projected state, and the role's action vocabulary — with the Delete row flipping between available and unavailable as the disable toggle drives `set_enabled`; the Mock walkthrough is the CI oracle for the metadata and state-projection rules.
 
@@ -1546,7 +1546,7 @@ match event {
   1. `accessible_label` when it is set and not blank;
   2. otherwise the visible `label` when it is not blank — the visible text doubles as the accessible name;
   3. otherwise `tool <id>` (for example `tool 7` for `ToolId(7)`), so an icon-only tool with no label still announces something stable instead of reaching a screen reader unlabelled.
-  The result is never empty. This resolver lives in the shared model; the native lanes that still build their tool buttons from `label` alone are not covered by this resolver yet.
+  The result is never empty. The resolver lives in the shared model, so any lane that announces a tool through `ToolSpec::accessible_name()` uses the same text.
 - Icons & display modes: `ToolSpec.icon` resolves through the art provider
   (`IconRole`, `IconSize::Small`, active theme). `IconAndText` shows both;
   `IconOnly` keeps the label as a tooltip; `TextOnly` ignores the icon. A tool
@@ -2081,9 +2081,9 @@ match event {
     data under it. Selection events still report raw rows: use
     `Ui::data_grid_data_row(id, raw)` to map one to a data row (`None` for the
     header), and `Ui::select_data_grid_row(id, Some(i))` to select a data row. Column widths
-    (`ColumnSpec::with_width`) are a hint applied best-effort via
-    `set_data_grid_col_width` across Mock, Win32, GTK4, Cocoa, Web, and TUI;
-    any lane reporting `UnsupportedCapability` keeps its default widths.
+    (`ColumnSpec::with_width`) are applied through
+    `set_data_grid_col_width` on Mock, Win32, GTK4, Cocoa, Web, and TUI;
+    a lane that returns `UnsupportedCapability` keeps its default widths.
   - `Ui::set_data_grid_rows(...)`
   - `Ui::set_rows_keyed(...)` (keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (follow-tail check: whether the last row is inside the viewport)
