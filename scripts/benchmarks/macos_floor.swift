@@ -1,6 +1,6 @@
 // Minimal AppKit floor app used to measure Cocoa + WindowServer launch
 // cost on the macOS comparison lane. Timed with `macos_time_launch` the
-// same way as the cargo comparators. See docs/benchmarks/comparison-macos.md
+// same way as the cargo comparators. See BENCHMARKS.md
 // ("Cocoa launch floor").
 //
 //   xcrun swiftc -O -framework AppKit -o /tmp/floor scripts/benchmarks/macos_floor.swift

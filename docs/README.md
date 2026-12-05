@@ -131,9 +131,7 @@ Each backend has a guide with the widget mapping, build and run commands, tests,
 
 ## 📊 Audits, Benchmarks & Industry Comparisons
 
-- [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
-- [Framework Comparison](benchmarks/comparison.md) — Same-protocol bare-window benchmark comparing `native-gui` with Tauri, Electron, egui, Slint, GPUI and iced; regenerate with `scripts/benchmarks/run_comparison.ps1`.
-- [Competitive Benchmark Map (2026-10)](benchmarks/competitive-benchmark-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, and recommendations for making Native GUI's benchmarks easy to check and reproduce.
+- [Benchmarks](../BENCHMARKS.md) — Startup, memory, binary size, and data-grid comparisons with Tauri, Electron, egui, Slint, GPUI, and iced, plus the test machines and how to reproduce a run.
 - [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. No measured results.
 - [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Specification for 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles. It makes no large-grid performance claim.
 
@@ -178,18 +176,15 @@ Each backend has a guide with the widget mapping, build and run commands, tests,
 | [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants |
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backend Trait Split Proposal](design/backend-trait-split.md) | Architecture | Proposal (not implemented) for splitting `Backend` into capability traits |
-| [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
+| [Benchmarks](../BENCHMARKS.md) | Benchmarks | Startup, memory, size, and data-grid comparisons |
 | [Calendar Widget Recipe](guides/calendar-widget-recipe.md) | Guides | Embedding and configuring `WidgetKind::Calendar` across backends |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Code Editor Recipe](guides/code-editor-recipe.md) | Guides | Piece-table buffer, incremental lexer, and line-gutter editor recipe |
-| [Competitive Benchmark Map](benchmarks/competitive-benchmark-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
 | [Competitive Task Benchmark Contract v1](prds/competitive-task-benchmarks/contract-v1.md) | PRDs | Benchmark task methodology, pairing, and evidence contract specification |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Core Platform PRD](prds/prd-core.md) | PRDs | Core Native GUI v1.0 product requirements and milestones |
-| [Criterion Trends](benchmarks/criterion-trends.md) | Benchmarks | Historical Criterion microbenchmark regression tracking |
 | [Custom Canvas Drawing Recipe](guides/custom-canvas-drawing-recipe.md) | Guides | Retained display-list architecture and custom 2D drawing recipes |
 | [Custom Widget Authoring Recipe](guides/custom-widget-authoring-recipe.md) | Guides | Composing reusable custom controls from shared primitives |
-| [Data Grid Comparison](benchmarks/data-grid-comparison.md) | Benchmarks | Populated 500- and 5,000-row DataGrid comparison on Windows 11 x64 and ARM64 |
 | [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) | Architecture | Lazy/file-backed `DataGridModel` tiers, eviction, and per-backend feasibility |
 | [Designer Export](guides/designer-export.md) | Guides | Validated Rust and checkout-local project export from the WYSIWYG designer |
 | [Desktop Packaging Recipe](guides/desktop-packaging-recipe.md) | Guides | Installers, bundles, manifests, and code signing for Windows, Linux, and macOS |
@@ -200,10 +195,6 @@ Each backend has a guide with the widget mapping, build and run commands, tests,
 | [Embedding Native GUI](guides/embedding-native-gui.md) | Guides | Lean Cargo manifests, release profiles, and binary size guardrails |
 | [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
-| [Framework Comparison (x64)](benchmarks/comparison.md) | Benchmarks | Bare-window startup, memory, and size comparison on Windows 11 x64 |
-| [Framework Comparison (ARM64)](benchmarks/comparison-arm64.md) | Benchmarks | Bare-window startup, memory, and size comparison on Windows 11 ARM64 |
-| [Framework Comparison (Linux)](benchmarks/comparison-linux.md) | Benchmarks | Bare-window startup, memory, and size comparison on Linux GTK4 (X11) |
-| [Framework Comparison (macOS)](benchmarks/comparison-macos.md) | Benchmarks | Bare-window startup, memory, and size comparison on macOS Cocoa |
 | [High-DPI Displays](guides/high-dpi.md) | Guides | Display scaling per backend, what apps need to do, and how to test it |
 | [i18n and l10n Recipe](guides/i18n-and-l10n-recipe.md) | Guides | Formatting, pluralization, collation, and RTL layout with `native_gui::i18n` |
 | [Linux (GTK4) Backend](guides/linux-gtk4.md) | Guides | Requirements, widget mapping, tests, and runbook for the GTK4 backend |
@@ -212,7 +203,6 @@ Each backend has a guide with the widget mapping, build and run commands, tests,
 | [Mock Backend](guides/mock.md) | Guides | Headless in-memory backend for tests and CI |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
-| [Quiesced Runner Profile](benchmarks/quiesced-runner-profile.md) | Benchmarks | Host quiescing procedure and variance controls for startup/memory benchmarks |
 | [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
 | [Resize Guidelines](guides/resize-guidelines.md) | Guides | Rules R1–R6 for responsive window resizing across backends |
 | [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary |
@@ -225,10 +215,8 @@ Each backend has a guide with the widget mapping, build and run commands, tests,
 | [TUI and Web Screenshot Contract](design/tui-and-wasm-screenshot-contract.md) | Architecture | Capture contract for headless TUI and WebAssembly DOM lanes |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
-| [v1.0 Performance Benchmarks](benchmarks/v1-performance-benchmarks.md) | Benchmarks | Engine microbenchmarks and historical baseline audit |
 | [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) | Testing | 34-widget parity scorecard, SemVer stability, and GA sign-off audit |
 | [v1.0 Security & SBOM Audit](quality/v1-security-and-sbom-audit.md) | Testing | Dependency inventory, FFI quarantine, and safety boundary audit |
-| [v1.0 Startup & Binary Size Audit](benchmarks/v1-startup-and-binary-size-benchmarks.md) | Benchmarks | Startup phase breakdown and stripped binary size anatomy |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
 | [Vulkan Surface Guide](guides/vulkan-surface.md) | Guides | Integrating `VulkanCanvas` with `ash` and handling capability fallbacks |
 | [Web (DOM) Backend](guides/web-dom.md) | Guides | WebAssembly / HTML5 DOM backend: widget mapping, build, and limits |

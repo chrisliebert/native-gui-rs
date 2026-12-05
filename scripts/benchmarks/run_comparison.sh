@@ -27,7 +27,7 @@
 #
 #   --runs N              cold launches for time-to-window (default 5)
 #   --skip-build          re-measure existing release artifacts
-#   --output-dir DIR      lane output directory (default target/bench-comparison/<lane>)
+#   --output-dir DIR      lane output directory (default target/bench-results/<lane>)
 #   --target LIST         comma-separated subset of: native-gui,egui,iced,tauri
 #   --profile NAME        host-profile label; `auto` (default) records the
 #                         assessment from the observed load metadata
@@ -39,9 +39,9 @@
 # Examples:
 #   bash scripts/benchmarks/run_comparison.sh --target native-gui
 #   xvfb-run -a bash scripts/benchmarks/run_comparison.sh \
-#       --target native-gui --runs 5 --output-dir target/bench-comparison/linux-gtk
+#       --target native-gui --runs 5 --output-dir target/bench-results/linux-gtk
 #   bash scripts/benchmarks/run_comparison.sh \
-#       --profile-file docs/benchmarks/quiesced-runner-profile.example.json
+#       --profile-file scripts/benchmarks/quiesced-runner-profile.example.json
 
 set -euo pipefail
 
@@ -221,7 +221,7 @@ PY
 fi
 
 if [[ -z "$OUTPUT_DIR" ]]; then
-    OUTPUT_DIR="$ROOT_DIR/target/bench-comparison/$LANE"
+    OUTPUT_DIR="$ROOT_DIR/target/bench-results/$LANE"
 elif [[ "$OUTPUT_DIR" != /* ]]; then
     OUTPUT_DIR="$ROOT_DIR/$OUTPUT_DIR"
 fi

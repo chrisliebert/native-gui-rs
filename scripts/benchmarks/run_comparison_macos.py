@@ -9,9 +9,9 @@ sampled 3 s after the window appears.
 
 This script writes:
 
-    docs/benchmarks/comparison-macos.json
-    docs/benchmarks/comparison-macos.md
-    docs/benchmarks/comparison-webview-macos.json
+    target/bench-results/comparison-macos.json
+    target/bench-results/comparison-macos.md
+    target/bench-results/comparison-webview-macos.json
 
 Cells are not comparable with the Windows or Linux lanes: window show time
 and memory follow the macOS display path, scheduler, allocator, and system
@@ -41,7 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HELPER_SRC = Path(__file__).resolve().parent / "macos_time_launch.swift"
 HELPER_BIN = ROOT / "target" / "bench-macos" / "macos_time_launch"
-OUT_DEFAULT = ROOT / "docs" / "benchmarks"
+OUT_DEFAULT = ROOT / "target" / "bench-results"
 MIB = 1048576
 
 
@@ -660,17 +660,12 @@ def write_markdown(path: Path, rows: list[dict], web_rows: list[dict], host: dic
         "",
         "## Charts",
         "",
-        "Drawn from `comparison-macos.json` and `comparison-webview-macos.json` by",
-        "`scripts/benchmarks/generate_comparison_charts.py --label macos`.",
+        "The macOS sample-spread chart on [BENCHMARKS.md](../../BENCHMARKS.md#macos-macbook-air-m4)",
+        "is `docs/images/startup-samples-macos.svg`, drawn from this JSON by",
+        "`scripts/benchmarks/generate_comparison_charts.py`.",
         "",
-        "[![Release exe size, working set and median time to first window on macOS](../visualizations/competitive-benchmark-matrix-macos.svg)](../visualizations/competitive-benchmark-matrix-macos.svg)",
-        "",
-        "[![Working set of each bare-window app on macOS, with Electron's main process and process tree](../visualizations/process-memory-breakdown-macos.svg)](../visualizations/process-memory-breakdown-macos.svg)",
-        "",
-        "macOS reports one physical-footprint figure per process, so the thin private",
-        "bar in the memory chart is the same number as the working set.",
-        "",
-        "[![Release executable size on macOS](../visualizations/release-executable-size-macos.svg)](../visualizations/release-executable-size-macos.svg)",
+        "macOS reports one physical-footprint figure per process, so the private",
+        "sample is the same number as the working set.",
         "",
         "## Webview comparator cells",
         "",

@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Build the data-grid comparison report from the JSON that
+"""Build the data-grid charts on BENCHMARKS.md from the JSON that
 scripts/benchmarks/run_grid_comparison.ps1 writes.
 
-Reads docs/benchmarks/grid-comparison.json (x64) and, when present,
-grid-comparison-arm64.json, plus the screenshots in
-docs/benchmarks/grid-screens/<x64|arm64>/. Writes:
-
-    docs/benchmarks/data-grid-comparison.md
-    docs/visualizations/grid-render-time.svg, grid-memory.svg  (x64 + ARM64 bars)
-    docs/benchmarks/grid-screens/side-by-side-<x64|arm64>.png
+Reads scripts/benchmarks/chart-data/grid-comparison.json (x64) and, when
+present, grid-comparison-arm64.json. Writes grid-render-time.svg and
+grid-memory.svg into docs/images/. With screenshots in
+target/bench-results/grid-screens/<x64|arm64>/, also writes
+docs/images/grid-side-by-side-<x64|arm64>.png.
 
 Every number, including the host fine print, comes from the JSON or the
 screenshots; nothing is typed in by hand. "Rows visible" is counted from the
 populated screenshot: lines of dark text in the first column, minus the
 header line, counting only lines whose full height is on screen.
 
-    python scripts/benchmarks/generate_grid_report.py
+    python3 scripts/benchmarks/generate_grid_report.py --no-images
 """
 
 from __future__ import annotations
@@ -29,7 +27,7 @@ import generate_comparison_charts as cc
 ROOT = cc.ROOT
 BENCH = cc.BENCH
 VIS = cc.OUT
-SCREENS = BENCH / "grid-screens"
+SCREENS = ROOT / "target" / "bench-results" / "grid-screens"
 ORDER_HINT = ["native-gui"]  # native-gui first, the rest in JSON order
 
 APPROACH = {
@@ -304,7 +302,7 @@ def markdown(runs: list[dict]) -> str:
 def charts(x, a) -> dict[str, str]:
     runs = [r for r in (x, a) if r]
     hosts = [("x64" if r["_label"] == "x64" else "ARM64", cc.short_host(r["host"])) for r in runs]
-    sources = " + ".join(f"docs/benchmarks/{r['_file']}" for r in runs)
+    sources = " + ".join(r["_file"] for r in runs)
     p = runs[0]["protocol"]
     foot = (f"Measured by scripts/benchmarks/run_grid_comparison.ps1: {p['launch_runs']} launches after {p['warmup_runs']} warm-ups, "
             f"round-robin; {p['sessions']} sessions × {p['trials_per_session']} trials. Release builds.")
@@ -315,7 +313,7 @@ def charts(x, a) -> dict[str, str]:
         lab = "x64" if r["_label"] == "x64" else "ARM64"
         for f in r["frameworks"]:
             if f.get("status") != "measured":
-                missing.append(f"{f['name']} on {lab}: {f['status']} (details in docs/benchmarks/data-grid-comparison.md).")
+                missing.append(f"{f['name']} on {lab}: {f['status']}.")
 
     def kind(n):
         return "native" if n == "native-gui" else ("web" if n == "Tauri" else "other")
@@ -395,7 +393,7 @@ def side_by_side(run, rows=500) -> Path | None:
         d.text((cx, cy + 8), f"{n}  ·  {rows} rows" + (f"  ·  {rv} rows visible" if rv is not None else ""),
                fill=(29, 78, 216) if n == "native-gui" else (30, 41, 59), font=font)
         canvas.paste(im, (cx, cy + top))
-    out = SCREENS / f"side-by-side-{lab}.png"
+    out = VIS / f"grid-side-by-side-{lab}.png"
     canvas.save(out, optimize=True)
     return out
 
@@ -403,14 +401,18 @@ def side_by_side(run, rows=500) -> Path | None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-images", action="store_true")
+    ap.add_argument("--markdown-out", type=Path, default=None,
+                    help="optional path for a detailed markdown report (not written by default)")
     args = ap.parse_args()
     x, a = load(""), load("arm64")
     runs = [r for r in (x, a) if r]
     if not runs:
-        raise SystemExit("no grid-comparison*.json found in docs/benchmarks")
-    md = BENCH / "data-grid-comparison.md"
-    md.write_text(markdown(runs), encoding="utf-8", newline="\n")
-    print(f"wrote {md}")
+        raise SystemExit("no grid-comparison*.json found in scripts/benchmarks/chart-data")
+    if args.markdown_out:
+        args.markdown_out.parent.mkdir(parents=True, exist_ok=True)
+        args.markdown_out.write_text(markdown(runs), encoding="utf-8", newline="\n")
+        print(f"wrote {args.markdown_out}")
+    VIS.mkdir(parents=True, exist_ok=True)
     for name, svg in charts(x, a).items():
         (VIS / name).write_text(svg, encoding="utf-8", newline="\n")
         print(f"wrote {VIS / name}")

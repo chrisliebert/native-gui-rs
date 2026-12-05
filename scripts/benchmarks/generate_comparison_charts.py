@@ -1,21 +1,15 @@
 #!/usr/bin/env python3
-"""Draw the framework-comparison SVG charts in docs/visualizations from the
-JSON files that scripts/benchmarks/run_comparison.ps1 writes.
+"""Draw the framework-comparison SVG charts on README.md and BENCHMARKS.md
+from the JSON in scripts/benchmarks/chart-data/.
 
-Every number on a chart, including the fine-print host line, is read from
-the JSON; nothing is typed in by hand. Re-run after a new comparison run:
+Every number on a chart, including the host line, is read from the JSON.
+With no arguments, writes the charts those pages use into docs/images/:
 
-    python scripts/benchmarks/generate_comparison_charts.py            # ARM64 run
-    python scripts/benchmarks/generate_comparison_charts.py --label "" # x64 files
-    python3 scripts/benchmarks/generate_comparison_charts.py --label linux --no-combined --out /tmp/linux-charts
+    python3 scripts/benchmarks/generate_comparison_charts.py
 
-Charts written (overwritten in place):
-    release-executable-size.svg, process-memory-breakdown.svg,
-    startup-samples.svg, competitive-benchmark-matrix.svg   (one run, --label)
-    comparison-time-to-first-window.svg, comparison-working-set.svg,
-    comparison-binary-size.svg, comparison-memory.svg       (x64 + ARM64 side
-    by side, read from comparison.json, comparison-arm64.json and both
-    comparison-webview*.json files; shown at the top of README.md)
+Copy a fresh measurement run's JSON into scripts/benchmarks/chart-data/
+first (the runners write to target/bench-results/ by default). Optional
+single-lane charts: --label macos|linux|arm64|"" with --no-combined.
 """
 
 from __future__ import annotations
@@ -28,8 +22,8 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[2]
-BENCH = ROOT / "docs" / "benchmarks"
-OUT = ROOT / "docs" / "visualizations"
+BENCH = ROOT / "scripts" / "benchmarks" / "chart-data"
+OUT = ROOT / "docs" / "images"
 MIB = 1024 * 1024
 
 FONT = "system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
@@ -55,9 +49,8 @@ SOFTWARE_NOTE = (
     "in the startup profile that single call (eglMakeCurrent) took about 35 ms of a 112 ms launch. "
     "Tauri's window appears before its web content renders, so it does not pay that cost before the window shows. "
     "With NATIVE_GUI_GTK_RENDERER=software, GTK4 skips OpenGL and draws with Cairo on the CPU, so the GPU driver is not touched at all. "
-    "In that separate run ({run}) the software window showed after {sw:.1f} ms. "
-    "Trade-off: every frame after launch is drawn on the CPU, and it is an opt-in setting at runtime. The GPU renderer stays the Linux default. "
-    "The rest of that run is left out: its GPU rows were inflated by an NVIDIA driver stall that morning, and Tauri's window is shown once, from the run above."
+    "The software-renderer window showed after {sw:.1f} ms. "
+    "Trade-off: every frame after launch is drawn on the CPU, and it is an opt-in setting at runtime. The GPU renderer stays the Linux default."
 )
 WEB_ENGINES = ("webview", "chromium", "webkit", "gecko")
 
@@ -114,19 +107,19 @@ def load(label: str) -> tuple[list[dict], list[dict], str]:
         rows = [rows]
     if isinstance(web, dict):
         web = [web]
-    sources = [f"docs/benchmarks/{rows_path.name}"]
+    sources = [rows_path.name]
     if web:
-        sources.append(f"docs/benchmarks/{web_path.name}")
+        sources.append(web_path.name)
     return rows, web, " + ".join(sources)
 
 
 def separate_software_run(label: str) -> dict | None:
     """Software-renderer launches from the Linux startup-options run.
 
-    The software renderer did not exist in the main comparison run, so its
-    31 launches come from docs/benchmarks/comparison-<label>-startup-options.json
-    (one round-robin run). Returns None when that file or the row is missing,
-    and the chart is drawn without it.
+    The software-renderer launches come from
+    comparison-<label>-startup-options.json in the chart-data directory.
+    Returns None when that file or the row is missing, and the chart is
+    drawn without it.
     """
     path = BENCH / f"comparison-{label}-startup-options.json" if label else None
     if not path or not path.exists():
@@ -136,8 +129,7 @@ def separate_software_run(label: str) -> dict | None:
     sw = row(suite, "native-gui software")
     if not (sw and sw.get("ttw")):
         return None
-    return {"file": f"docs/benchmarks/{path.name}", "run": data.get("run", "").split(" suite")[0],
-            "software": sw["ttw"]}
+    return {"file": path.name, "software": sw["ttw"]}
 
 
 def row(rows: list[dict], name: str) -> dict | None:
@@ -201,7 +193,6 @@ def fine_print_lines(host: dict, runs: int | None, warmup: int | None) -> list[s
     rustc = (host.get("rustc") or "").split()
     if len(rustc) > 1:
         sw.append(f"Rust {rustc[1]}")
-    sw.append(f"run {host['run_date']}")
     if runs:
         sw.append(f"{runs} launches each after {warmup} warm-ups")
     return wrap(["Measured on " + hw[0], *hw[1:], *sw])
@@ -326,7 +317,6 @@ def build(label: str) -> dict[str, str]:
         machine = " ".join(part for part in (os_name, arch) if part)
     else:
         machine = "Windows 11 ARM64" if arch == "ARM64" else "Windows 11 x64"
-    run_date = host["run_date"]
     is_macos = "macOS" in os_name or "Mac OS" in os_name
     is_linux = bool(host.get("kernel"))
     written_by = (
@@ -371,12 +361,12 @@ def build(label: str) -> dict[str, str]:
         note = "baseline" if r is native else f"{ratio(v, base)} larger" + (f" (excl. {runtime_short(r)})" if is_web(r) else "")
         items.append((label_of(r), v, NATIVE if r is native else OTHER, note, r is native, None))
     body = [text(24, 34, "Bare-window release executable size", 20, "700"),
-            text(24, 54, f"{machine} | {run_date} | single release exe, not a full install", 13, None, MUTED)]
+            text(24, 54, f"{machine} | single release exe, not a full install", 13, None, MUTED)]
     panel, h = bar_panel(68, "RELEASE EXECUTABLE (lower is better)", size_caption, items, "MiB", lambda v: f"{v:.2f} MiB")
     body += panel
     f, fh = footer(68 + h + 22, fp, rows_source, written_by)
     body += f
-    desc = f"{machine}, {run_date}. " + "; ".join(f"{l}: {v:.2f} MiB" for l, v, *_ in items) + f". {fp_desc}"
+    desc = f"{machine}. " + "; ".join(f"{l}: {v:.2f} MiB" for l, v, *_ in items) + f". {fp_desc}"
     charts["release-executable-size.svg"] = svg(68 + h + 22 + fh + 8, "Bare-window release executable size", desc, body)
 
     # 2. Working set and private commit.
@@ -395,7 +385,7 @@ def build(label: str) -> dict[str, str]:
         if ews.get("tree_working_set_bytes"):
             items.append((f"{label_of(electron)} (tree)", ews["tree_working_set_bytes"] / MIB, WEBVIEW, f"main + {ews['child_count']} child processes", False, None))
     body = [text(24, 34, "Bare-window memory after the window appears", 20, "700"),
-            text(24, 54, f"{machine} | {run_date} | working set sampled 3 s after the window shows", 13, None, MUTED)]
+            text(24, 54, f"{machine} | working set sampled 3 s after the window shows", 13, None, MUTED)]
     priv_caption = (
         "wide bar: whole-process resident set; thin dark bar: private (anonymous) memory, not shared with any other process"
         if is_linux else
@@ -405,7 +395,7 @@ def build(label: str) -> dict[str, str]:
     body += panel
     f, fh = footer(68 + h + 22, fp, source, written_by)
     body += f
-    desc = f"{machine}, {run_date}. Working set 3 s after the window appears. " + "; ".join(
+    desc = f"{machine}. Working set 3 s after the window appears. " + "; ".join(
         f"{l}: {v:.2f} MiB" + (f" ({o:.2f} MiB private)" if o is not None else "") for l, v, _, _, _, o in items) + f". {fp_desc}"
     charts["process-memory-breakdown.svg"] = svg(68 + h + 22 + fh + 8, "Bare-window working set and private commit", desc, body)
 
@@ -422,7 +412,7 @@ def build(label: str) -> dict[str, str]:
     sep = separate_software_run(label) if is_linux else None
     extra = []
     if sep:
-        extra = [("native-gui, software", sep["software"], "#16a34a", True, "separate run, see note")]
+        extra = [("native-gui, software", sep["software"], "#16a34a", True, "opt-in software renderer")]
     gap = 34 if extra else 0
     everything = series + [e[:4] for e in extra]
     lo = min(min(s["samples_ms"]) for _, s, _, _ in everything)
@@ -434,7 +424,7 @@ def build(label: str) -> dict[str, str]:
     def lx(v):
         return x0 + (math.log10(v) - math.log10(lmin)) / (math.log10(lmax) - math.log10(lmin)) * (x1 - x0)
     body = [text(24, 34, "Time to first window: every timed launch", 20, "700"),
-            text(24, 54, f"{machine} | {run_date} | {native['ttw']['runs']} launches per row after {native['ttw'].get('warmup_runs')} warm-ups, round-robin", 13, None, MUTED)]
+            text(24, 54, f"{machine} | {native['ttw']['runs']} launches per row after {native['ttw'].get('warmup_runs')} warm-ups, round-robin", 13, None, MUTED)]
     top = 72
     rows_h = 40 * len(everything) + gap
     body.append(f'<rect x="20" y="{top}" width="800" height="{rows_h + 70}" rx="8" fill="#f8fafc" stroke="{GRID}" stroke-width="1"/>')
@@ -452,7 +442,7 @@ def build(label: str) -> dict[str, str]:
     if extra:
         dy = gy0 + 40 * len(series) + gap / 2
         body.append(f'<line x1="26" y1="{dy:.0f}" x2="814" y2="{dy:.0f}" stroke="#94a3b8" stroke-dasharray="4 3"/>')
-        body.append(text(34, dy - 4, f"Separate run, {sep['run']}: same 31-launch round-robin; the software option was not in the run above", 10.5, "600", "#475569"))
+        body.append(text(34, dy - 4, "native-gui with NATIVE_GUI_GTK_RENDERER=software, same 31-launch protocol", 10.5, "600", "#475569"))
     subs = {len(series) + k: e[4] for k, e in enumerate(extra)}
     for i, (lab, s, color, bold) in enumerate(everything):
         cy = gy0 + 20 + 40 * i + (gap if i >= len(series) else 0)
@@ -472,22 +462,21 @@ def build(label: str) -> dict[str, str]:
     if sep:
         y += 24
         body.append(text(24, y, "Why the software-renderer row is shorter", 12, "700", "#334155"))
-        for ln in textwrap.wrap(SOFTWARE_NOTE.format(sw=sep["software"]["median_ms"], run=sep["run"]), 138):
+        for ln in textwrap.wrap(SOFTWARE_NOTE.format(sw=sep["software"]["median_ms"]), 138):
             y += 15
             body.append(text(24, y, ln, 10.5, None, "#334155"))
         y += 6
         source = f"{source} + {sep['file']}"
-        written_by = written_by.replace("One machine, one run.", "One machine; the row under the divider comes from a second run.")
     f, fh = footer(y + 16, fp, source, written_by)
     body += f
-    desc = f"{machine}, {run_date}. Time from process start to the first visible window. " + "; ".join(
-        f"{lab}: median {s['median_ms']:.1f} ms, P10 {s['p10_ms']:.1f}, P90 {s['p90_ms']:.1f}, n={s['runs']}" + (" (separate run)" if k >= len(series) else "")
+    desc = f"{machine}. Time from process start to the first visible window. " + "; ".join(
+        f"{lab}: median {s['median_ms']:.1f} ms, P10 {s['p10_ms']:.1f}, P90 {s['p90_ms']:.1f}, n={s['runs']}" + (" (software renderer)" if k >= len(series) else "")
         for k, (lab, s, _, _) in enumerate(everything)) + f". {fp_desc}"
     charts["startup-samples.svg"] = svg(y + 16 + fh + 8, "Time to first window, every timed launch", desc, body)
 
     # 4. Matrix: three panels.
     body = [text(24, 34, "Bare-window comparison: size, memory, startup", 20, "700"),
-            text(24, 54, f"{machine} | {run_date} | single-window release builds | lower is better in every panel", 13, None, MUTED)]
+            text(24, 54, f"{machine} | single-window release builds | lower is better in every panel", 13, None, MUTED)]
     y = 68
     size_items = [(label_of(r), r["size"] / MIB, NATIVE if r is native else OTHER,
                    "baseline" if r is native else f"{ratio(r['size'], native['size'])} larger", r is native, None) for r in present]
@@ -514,7 +503,7 @@ def build(label: str) -> dict[str, str]:
     y += h + 22
     f, fh = footer(y, fp, rows_source, written_by)
     body += f
-    desc = (f"{machine}, {run_date}. Release exe: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in size_items)
+    desc = (f"{machine}. Release exe: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in size_items)
             + ". Working set: " + "; ".join(f"{l} {v:.2f} MiB" for l, v, *_ in ws_items)
             + ". Time to first window, median: " + "; ".join(f"{l} {v:.1f} ms" for l, v, *_ in t_items) + f". {fp_desc}")
     charts["competitive-benchmark-matrix.svg"] = svg(y + fh + 8, "Bare-window comparison: size, memory, startup", desc, body)
@@ -539,7 +528,7 @@ def half_up(v: float, places: int) -> float:
 
 def short_host(host: dict) -> str:
     """One spec line read from the run's JSON: CPU, RAM, GPU, OS drive, Windows
-    build, Rust version and run date (every chart carries all of them)."""
+    build, and Rust version."""
     cpu = host["cpu"].replace("(R)", "").replace("(TM)", "").replace("12th Gen ", "")
     cpu = cpu.split(" - ")[0] + (" " + cpu.split(" - ")[1] if " - " in cpu else "")
     cpu = " ".join(cpu.replace("Intel Core", "Core").split())
@@ -563,9 +552,6 @@ def short_host(host: dict) -> str:
     rustc = (host.get("rustc") or "").split()
     if len(rustc) > 1:
         parts.append(f"Rust {rustc[1]}")
-    if host.get("source_commit"):
-        parts.append(f"commit {host['source_commit']}")
-    parts.append(f"run {host['run_date']}")
     return " · ".join(parts)
 
 
@@ -642,11 +628,12 @@ def grouped_chart(title, subtitle, groups, unit, fmt, notes, sources, hosts, leg
         for line in wrap(f"{lab}: {h}".split(" · "), 104):
             body.append(text(20, y, line, 10.5, None, MUTED))
             y += 14
-    files = [f.strip().removeprefix("docs/benchmarks/") for f in sources.split("+")]
+    files = [f.strip() for f in sources.split("+")]
     for lab, _ in hosts:
         mine = [f for f in files if ("arm64" in f) == (lab == "ARM64")]
-        body.append(text(20, y, f"{lab} data: docs/benchmarks/{', '.join(mine)}", 10.5, None, MUTED))
-        y += 14
+        if mine:
+            body.append(text(20, y, f"{lab} data: {', '.join(mine)}", 10.5, None, MUTED))
+            y += 14
     foot = footer_line or "Measured by scripts/benchmarks/run_comparison.ps1, one run per machine. Release builds, bare windows."
     for line in textwrap.wrap(foot, 104):
         body.append(text(20, y, line, 10.5, None, MUTED))
@@ -764,7 +751,7 @@ def build_combined() -> dict[str, str]:
         "Time to first window", f"median of {runs} launches after {warm} warm-ups · lower is better",
         groups, "ms", ms,
         [f"Process start to the app's first visible window. {web_names} show an empty window first; "
-         "the native-gui window already holds its real controls. P10/P90 spread: docs/benchmarks/comparison*.md.",
+         "the native-gui window already holds its real controls. P10/P90 spread is in BENCHMARKS.md.",
          *arm_notes, *missing],
         sources, hosts, footer_line=foot)
     charts["comparison-time-to-first-window.svg"] = combined_svg(h, f"Time to first window, {on}", desc_of(groups, ms), body)
@@ -840,14 +827,25 @@ def build_combined() -> dict[str, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--label", default="arm64", help="run label used by run_comparison.ps1 -Label ('' for the unlabelled x64 files)")
+    ap.add_argument("--label", default=None, help="single-lane label (macos, linux, arm64, or '' for x64). Default: the charts used by README.md and BENCHMARKS.md")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--no-combined", action="store_true", help="skip the x64 + ARM64 README charts (comparison-*.svg)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    charts = build(args.label) if args.label is not None else {}
-    if not args.no_combined:
+    charts: dict[str, str] = {}
+    if args.label is None:
         charts.update(build_combined())
+        for label in ("macos", "linux"):
+            lane = build(label)
+            if "startup-samples.svg" in lane:
+                charts[f"startup-samples-{label}.svg"] = lane.pop("startup-samples.svg")
+    else:
+        lane = build(args.label)
+        if args.label in ("macos", "linux") and "startup-samples.svg" in lane:
+            lane[f"startup-samples-{args.label}.svg"] = lane.pop("startup-samples.svg")
+        charts.update(lane)
+        if not args.no_combined:
+            charts.update(build_combined())
     for name, content in charts.items():
         (args.out / name).write_text(content, encoding="utf-8", newline="\n")
         print(f"wrote {args.out / name}")

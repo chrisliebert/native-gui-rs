@@ -28,9 +28,9 @@ than application work:
 
 - `run_comparison.ps1` — builds every comparator plus the Native GUI
   `gui_widget_window` example (windows-backend) and rewrites
-  `docs/benchmarks/comparison.md` + `docs/benchmarks/comparison.json`.
+  `target/bench-results/comparison.md` and `comparison.json`.
 - `generate_comparison_charts.py` — draws the comparison SVGs in
-  `docs/visualizations/` from those JSON files.
+  `docs/images/` from the JSON in `scripts/benchmarks/chart-data/`.
 - `apps/egui-min/` — eframe/egui minimal app (glow renderer).
 - `apps/iced-min/` — iced minimal app (wgpu + tiny-skia features).
 - `apps/tauri-min/` — tauri 2 minimal app with static assets embedded
@@ -65,7 +65,7 @@ laptop with:
 powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -Label arm64
 ```
 
-which writes `docs/benchmarks/comparison-arm64.md`, `comparison-arm64.json`
+which writes `target/bench-results/comparison-arm64.md`, `comparison-arm64.json`
 and `comparison-webview-arm64.json`. Every row records the PE machine type of
 the exe it launched (`pe_machine`), and the host block records the OS
 architecture, AC or battery power and the Windows power mode, so the report
@@ -76,7 +76,7 @@ One way is a scheduled task, which starts `powershell.exe` natively.
 ### macOS
 
 `run_comparison_macos.py` is the Cocoa / AppKit lane (also started by
-`run_comparison.sh` on Darwin). It writes `docs/benchmarks/comparison-macos.md`,
+`run_comparison.sh` on Darwin). It writes `target/bench-results/comparison-macos.md`,
 `comparison-macos.json`, and `comparison-webview-macos.json`, using
 `macos_time_launch.swift` to time process start to the first visible titled
 window. The protocol matches the Windows lane: release builds, median of 31
@@ -89,7 +89,7 @@ python3 scripts/benchmarks/run_comparison_macos.py
 python3 scripts/benchmarks/generate_comparison_charts.py --label macos --no-combined --out /tmp/macos-charts
 ```
 
-The `--label macos` charts should be copied to `docs/visualizations/*-macos.svg`
+The macOS sample-spread chart used on [BENCHMARKS.md](../../BENCHMARKS.md) is `docs/images/startup-samples-macos.svg`
 so the Windows `startup-samples.svg` and combined README charts are not
 overwritten. GPUI needs a working `xcrun metal` (Xcode Metal Toolchain). The
 data-grid harness (`run_grid_comparison.ps1`) is Windows-only.
@@ -98,7 +98,7 @@ A minimal Swift `NSWindow` floor app (`macos_floor.swift`) times the Cocoa +
 WindowServer launch cost with the same helper. On this host a bundled
 `Floor.app` shows in 128.4 ms (median of 31 after 3 warm-ups), just under
 native-gui's 137.9 ms. See the Cocoa launch floor section in
-`docs/benchmarks/comparison-macos.md`.
+`target/bench-results/comparison-macos.md`.
 
 `macos_startup_profile.py` splits that launch into stages (spawn, dynamic
 linker, AppKit init, WindowServer connection, window creation, widget setup,
@@ -116,7 +116,7 @@ python3 scripts/benchmarks/macos_startup_profile.py --runs 31 --warmups 3
 ### Linux
 
 `run_comparison_linux.py` is the GTK4 lane. It writes
-`docs/benchmarks/comparison-linux.md`, `comparison-linux.json`, and
+`target/bench-results/comparison-linux.md`, `comparison-linux.json`, and
 `comparison-webview-linux.json`, using `linux_time_launch.c` (compiled on
 demand; needs `libx11-dev` and `libxres-dev`) to time process start until the
 app's own titled top-level window is mapped. The helper waits on X events and
@@ -142,11 +142,11 @@ python3 scripts/benchmarks/run_comparison_linux.py
 python3 scripts/benchmarks/generate_comparison_charts.py --label linux --no-combined --out /tmp/linux-charts
 ```
 
-Copy the `--label linux` charts to `docs/visualizations/*-linux.svg`. Tauri
+The Linux sample-spread chart used on BENCHMARKS.md is `docs/images/startup-samples-linux.svg`. Tauri
 needs `libwebkit2gtk-4.1-dev`; GPUI needs the xkbcommon, X11-xcb, fontconfig,
 and Vulkan headers. `linux_floor.c` is a one-window GTK4 floor app timed with
 the same helper (see the GTK4 launch floor section in
-`docs/benchmarks/comparison-linux.md`).
+`target/bench-results/comparison-linux.md`).
 
 `linux_startup_profile.py` breaks a launch down for native-gui and the floor
 app. It reruns both with an `LD_PRELOAD` shim (`linux_startup_profile_shim.c`)
@@ -159,7 +159,7 @@ accessibility, GVfs and EGL-vendor switches, and with the NVIDIA user-space
 driver kept out of the process (Mesa llvmpipe/lavapipe via glvnd and Vulkan
 loader variables); `--no-trace` times plain launches only. It writes
 `linux-startup-profile.json` (checked-in copy:
-`docs/benchmarks/linux-startup-profile.json`); nothing in the library is
+`target/bench-results/linux-startup-profile.json`); nothing in the library is
 changed. `--apps native-gui,floor,tauri` adds Tauri's blank window
 (GTK3 + WebKitGTK; the shim also stamps GTK3 realize/map and the WebKit
 context and view calls), and the `NATIVE_GUI_GTK_RENDERER=software`,
@@ -187,7 +187,7 @@ checks; the Linux numbers in this report come from `run_comparison_linux.py`.
 ### Charts
 
 `generate_comparison_charts.py` redraws the four comparison charts in
-`docs/visualizations/` (`release-executable-size.svg`,
+`docs/images/` (`release-executable-size.svg`,
 `process-memory-breakdown.svg`, `startup-samples.svg`,
 `competitive-benchmark-matrix.svg`) from the JSON, fine-print host line
 included. It reads the ARM64 files by default; `--label ""` reads the
@@ -236,7 +236,7 @@ The report's *Webview comparator cells* section is produced by the same script:
 - Every cell is **measured or `not-run` with a reason** — never estimated.
 - No cross-framework latency comparison: event/layout numbers are only
   meaningful inside each framework's own event model. The Native GUI side is
-  `docs/benchmarks/benchmark-results.md`.
+  [BENCHMARKS.md](../../BENCHMARKS.md).
 - Tauri's exe excludes the WebView2 system runtime, and its window appears
   before the page finishes loading — both caveats are printed in the report.
 - The report is regenerated by the script, including host specs (CPU, RAM,

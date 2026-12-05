@@ -10,9 +10,9 @@ viewable titled window owned by the launched process, working set sampled
 
 This script writes:
 
-    docs/benchmarks/comparison-linux.json
-    docs/benchmarks/comparison-linux.md
-    docs/benchmarks/comparison-webview-linux.json
+    target/bench-results/comparison-linux.json
+    target/bench-results/comparison-linux.md
+    target/bench-results/comparison-webview-linux.json
 
 Cells are not comparable with the Windows or macOS lanes: window show time
 and memory follow the Linux display path (X server, window manager,
@@ -50,7 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HELPER_SRC = Path(__file__).resolve().parent / "linux_time_launch.c"
 HELPER_BIN = ROOT / "target" / "bench-linux" / "linux_time_launch"
-OUT_DEFAULT = ROOT / "docs" / "benchmarks"
+OUT_DEFAULT = ROOT / "target" / "bench-results"
 MIB = 1048576
 
 

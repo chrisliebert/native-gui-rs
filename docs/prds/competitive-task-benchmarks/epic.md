@@ -24,9 +24,9 @@ subject to version, licensing, and task-feasibility review in BENCH-001.
 
 ### Problem
 
-The [framework comparison](../../benchmarks/comparison.md) measures bare
+The [framework comparison](../../../BENCHMARKS.md#windows-11-bare-window) measures bare
 windows, not completed application jobs, and makes no cross-framework
-interaction-latency claim. The [engine benchmarks](../../benchmarks/benchmark-results.md)
+interaction-latency claim. The [engine microbenchmarks](../../../BENCHMARKS.md#machines-and-how-to-reproduce)
 isolate native-gui's Mock graph operations and cannot establish native application
 response time against another library. Developers need measured, reproducible
 deltas for the tasks they actually ship, not framework-floor numbers extrapolated
@@ -540,9 +540,9 @@ than rewriting methodology to improve a score.
 
 ### Existing evidence and boundaries
 
-- [Framework comparison](../../benchmarks/comparison.md): measured
-  bare-window baseline, dated 2026-09-25; not a task-performance result.
-- [Benchmark results](../../benchmarks/benchmark-results.md): native-gui engine and
+- [Framework comparison](../../../BENCHMARKS.md#windows-11-bare-window): measured
+  bare-window baseline; not a task-performance result.
+- [BENCHMARKS.md](../../../BENCHMARKS.md): native-gui engine and
   footprint evidence; Mock internals are not cross-framework native timings.
 - [Runner documentation](../../../scripts/benchmarks/README.md): existing
   standalone comparator layout and reproduction protocol.

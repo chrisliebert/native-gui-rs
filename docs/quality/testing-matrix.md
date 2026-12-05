@@ -183,7 +183,7 @@ Scaling is checked by hand at 100%, 150% and 200% (and 125% where possible) on e
 ## Benchmarks
 
 - **In CI.** The `bench-budgets` job enforces the PRD performance budgets for the Mock engine, and the Mock cell runs `cargo bench --features bench --benches -- --test` as a smoke test.
-- **By hand.** Startup, memory, binary size and data grid comparisons with other toolkits run on dedicated machines with the scripts in `scripts/benchmarks/`. Results and methods are in [BENCHMARKS.md](../../BENCHMARKS.md) and [docs/benchmarks/](../benchmarks/benchmark-results.md).
+- **By hand.** Startup, memory, binary size and data grid comparisons with other toolkits run on dedicated machines with the scripts in `scripts/benchmarks/`. Results and methods are in [BENCHMARKS.md](../../BENCHMARKS.md).
 
 ## Application host services
 

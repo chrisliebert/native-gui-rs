@@ -21,7 +21,7 @@
 # cannot be exercised is reported as `not-run` with a reason - never estimated.
 #
 # Usage: powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
-#        [-Runs 31] [-WarmupRuns 3] [-SkipBuild] [-OutputDir docs/benchmarks]
+#        [-Runs 31] [-WarmupRuns 3] [-SkipBuild] [-OutputDir BENCHMARKS.md]
 #        [-Label arm64]
 #
 # -Label adds a suffix to the output files so a second host does not
@@ -34,7 +34,7 @@ param(
     [int]$Runs = 31,
     [int]$WarmupRuns = 3,
     [switch]$SkipBuild,
-    [string]$OutputDir = 'docs\benchmarks',
+    [string]$OutputDir = 'target\bench-results',
     [string]$Label = ''
 )
 $fileSuffix = if ($Label) { '-' + $Label } else { '' }
@@ -883,12 +883,12 @@ standalone crates and are deliberately outside the Native GUI workspace, so
 On non-Windows hosts the script still regenerates the binary-size column and
 marks window-based cells `not-run (window measurement is Windows-only)`; GTK /
 Cocoa numbers for the Native GUI lane belong to those platforms' own lanes,
-matching the per-lane evidence rules in `docs/benchmarks/benchmark-results.md`.
+matching the per-lane evidence rules in `BENCHMARKS.md/benchmark-results.md`.
 
 ## What this does *not* claim
 
 - No cross-framework **latency** comparison: event-dispatch and layout numbers
-  are only meaningful inside each framework's own event model. The Native GUI side lives in `docs/benchmarks/benchmark-results.md`.
+  are only meaningful inside each framework's own event model. The Native GUI side lives in `BENCHMARKS.md/benchmark-results.md`.
 - Electron runtime + minimal app are measured in the section above (added
   2026-09-25). Electron packaging beyond npm (electron-builder/forge
   installers, install-time memory) and the Tauri MSI (WiX) bundle stay

@@ -21,17 +21,17 @@
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="BENCHMARKS.md"><img src="docs/visualizations/comparison-time-to-first-window.svg" alt="Median time to first window on Windows 11 x64 and ARM64: native-gui 12.5 / 14.1 ms, Electron 90.4 / 93.7 ms, egui 137.1 / 115.0 ms, Slint 148.3 / 286.6 ms, Tauri page loaded 204.7 / 253.5 ms, GPUI 335.2 / 136.6 ms, iced 473.6 / 348.1 ms" width="100%"></a>
+<a href="BENCHMARKS.md"><img src="docs/images/comparison-time-to-first-window.svg" alt="Median time to first window on Windows 11 x64 and ARM64: native-gui 12.5 / 14.1 ms, Electron 90.4 / 93.7 ms, egui 137.1 / 115.0 ms, Slint 148.3 / 286.6 ms, Tauri page loaded 204.7 / 253.5 ms, GPUI 335.2 / 136.6 ms, iced 473.6 / 348.1 ms" width="100%"></a>
 <br>A <code>native-gui</code> window shows its real controls <b>12.5 ms</b> after launch on x64 and <b>14.1 ms</b> on ARM64. Electron takes 90.4 / 93.7 ms, egui 137.1 / 115.0 ms, Slint 148.3 / 286.6 ms, GPUI 335.2 / 136.6 ms, iced 473.6 / 348.1 ms, and Tauri's window stays blank until its page loads at 204.7 / 253.5 ms.
 </td>
 <td width="50%" valign="top">
-<a href="BENCHMARKS.md"><img src="docs/visualizations/grid-render-time.svg" alt="Time until a populated 500 or 5,000-row data grid is on screen on Windows 11 x64: native-gui 88.2 and 88.7 ms, the others 194.9 to 675.2 ms" width="100%"></a>
+<a href="BENCHMARKS.md"><img src="docs/images/grid-render-time.svg" alt="Time until a populated 500 or 5,000-row data grid is on screen on Windows 11 x64: native-gui 88.2 and 88.7 ms, the others 194.9 to 675.2 ms" width="100%"></a>
 <br>Load a 5,000-row data grid on x64 and <code>native-gui</code> has it on screen in <b>88.7 ms</b> using <b>16.1 MiB</b>. The next fastest, Slint, needs 205.4 ms, and the next leanest, GPUI, uses 61.5 MiB. On ARM64 it takes 78.4 ms and 20.7 MiB, and scrolls at 60 fps with no dropped frames. The release exe is 1.19 MiB on x64 (1.03 MiB on ARM64).
 </td>
 </tr>
 </table>
 
-<sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite, for bare-window startup and the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead. Hardware, builds and run dates are listed there too. The same bare-window protocol was also run on macOS 27 (MacBook Air M4) on 2026-11-30; see <a href="BENCHMARKS.md">BENCHMARKS.md</a> and <a href="docs/benchmarks/comparison-macos.md">comparison-macos.md</a>. Those cells are not comparable with the Windows figures.</sub>
+<sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite, for bare-window startup and the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead. Hardware, builds and method are listed there too. The same bare-window protocol was also run on macOS 27 (MacBook Air M4); see <a href="BENCHMARKS.md#macos-macbook-air-m4">BENCHMARKS.md</a>. Those cells are not comparable with the Windows figures.</sub>
 
 ## Same code, three native systems
 
@@ -574,7 +574,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 | **GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa) | ✅ | ✅ | WGPU textures (unstable) or OpenGL under the UI [S6][S7] | ✅ (web) | `canvas` element for custom painting [G3]; raw GPU surface not verified |
 | **Binary footprint (measured)** | **1.19 MiB** | 10.30 MiB | 4.02 MiB | 11.35 MiB | 7.88 MiB + WebView2 | 10.16 MiB |
 
-<sub>Binary footprint: the bare-window release exe on x64, from <a href="docs/benchmarks/comparison.json">comparison.json</a>; system runtimes (WebView2) not included. Machine, build and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>. GPUI and Slint cells come from their docs (links below); "not verified" means we could not confirm it there.</sub>
+<sub>Binary footprint: the bare-window release exe on x64, from the Windows comparison on <a href="BENCHMARKS.md">BENCHMARKS.md</a>; system runtimes (WebView2) not included. Machine, build and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>. GPUI and Slint cells come from their docs (links below); "not verified" means we could not confirm it there.</sub>
 
 Sources for the GPUI and Slint cells:
 
@@ -600,10 +600,10 @@ Sources for the GPUI and Slint cells:
 Adding a window to a system tool, a CLI utility or a background service shouldn't mean shipping a browser engine. `native-gui` calls the system libraries (`user32.dll`, GTK4, AppKit) directly:
 
 - **Small binaries:** the bare-window exe is **1.19 MiB** with the default release profile on Windows x64, inside the `< 2 MB` budget that `scripts/measure_binary_size.sh` checks. With the size-optimized `release-small` profile (`opt-level = "s"`, LTO, abort, strip), a minimal button app stays under the 0.90 MB budget that `tools/size-probe` checks on Linux GTK4.
-- **Low runtime overhead:** Measured at **11.8 MiB working set** and **12.5 ms** median from launch to first window on x64 (**16.2 MiB** and **14.1 ms** on ARM64; [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md)), and **16.1 MiB** with a 5,000-row grid on screen on x64 ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), with no multi-process browser engine behind it.
+- **Low runtime overhead:** Measured at **11.8 MiB working set** and **12.5 ms** median from launch to first window on x64 (**16.2 MiB** and **14.1 ms** on ARM64; [x64](BENCHMARKS.md), [ARM64](BENCHMARKS.md#windows-11-bare-window)), and **16.1 MiB** with a 5,000-row grid on screen on x64 ([BENCHMARKS.md](BENCHMARKS.md#windows-11-populated-data-grid)), with no multi-process browser engine behind it.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
-<sub>Release builds on Windows 11 (x64 and ARM64), medians of 31 launches after 3 warm-ups, run 2026-11-30. Machines, builds and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>.</sub>
+<sub>Release builds on Windows 11 (x64 and ARM64), medians of 31 launches after 3 warm-ups. Machines, builds and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>.</sub>
 
 See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
 
@@ -615,10 +615,10 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 
 Startup, memory, and size on each platform, with links to the full comparisons. Charts, method, and hardware notes are in [BENCHMARKS.md](BENCHMARKS.md).
 
-- **Windows:** a bare window is on screen 12.5 ms after launch on x64 with an 11.8 MiB working set (**14.1 ms** and 16.2 MiB on ARM64). A bare Tauri 2 window appears at 18.2 ms using 24.5 MiB (330.4 MiB counting its WebView2 processes), but its page doesn't finish loading until 204.7 ms (253.5 ms on ARM64). See the [x64](docs/benchmarks/comparison.md) and [ARM64](docs/benchmarks/comparison-arm64.md) comparisons.
-- **macOS:** the same test shows a usable window in 137.9 ms with a 16.11 MiB footprint. That's close to the AppKit launch floor: a minimal Swift `NSWindow` app (`Floor.app`) takes 128.4 ms on the same helper ([macOS comparison](docs/benchmarks/comparison-macos.md)).
-- **Linux:** on GTK4 under X11 (same x64 machine, CPU locked at its top turbo clocks) the window shows in 102.4 ms, near the 93.0 ms a plain C GTK4 window needs. Tauri's blank window appears sooner, at 68.1 ms, but its page loads at 857.7 ms. With the opt-in software renderer, `native-gui` shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)).
-- **Data grid:** in a 5,000-row grid on x64, an F2 edit is on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
+- **Windows:** a bare window is on screen 12.5 ms after launch on x64 with an 11.8 MiB working set (**14.1 ms** and 16.2 MiB on ARM64). A bare Tauri 2 window appears at 18.2 ms using 24.5 MiB (330.4 MiB counting its WebView2 processes), but its page doesn't finish loading until 204.7 ms (253.5 ms on ARM64). See the [Windows comparison](BENCHMARKS.md#windows-11-bare-window).
+- **macOS:** the same test shows a usable window in 137.9 ms with a 16.11 MiB footprint. That's close to the AppKit launch floor: a minimal Swift `NSWindow` app (`Floor.app`) takes 128.4 ms on the same helper ([BENCHMARKS.md](BENCHMARKS.md#macos-macbook-air-m4)).
+- **Linux:** on GTK4 under X11 (same x64 machine, CPU locked at its top turbo clocks) the window shows in 102.4 ms, near the 93.0 ms a plain C GTK4 window needs. Tauri's blank window appears sooner, at 68.1 ms, but its page loads at 857.7 ms. With the opt-in software renderer, `native-gui` shows in 21.2 ms against Tauri's 50.3 ms in the same run ([BENCHMARKS.md](BENCHMARKS.md#linux-chris-rtx-gtk4-on-x11)).
+- **Data grid:** in a 5,000-row grid on x64, an F2 edit is on screen one display frame (16 ms) later ([BENCHMARKS.md](BENCHMARKS.md#windows-11-populated-data-grid)).
 
 ## Visual Gallery and Runnable Examples
 

@@ -34,8 +34,8 @@
 #        [-Rows 500,5000] [-LaunchRuns 31] [-Warmup 3] [-Sessions 5]
 #        [-WarmupSessions 1] [-Trials 7] [-SkipBuild] [-Label arm64]
 #        [-Frameworks native-gui,Tauri,...]
-# Output: docs/benchmarks/grid-comparison[-<label>].json and screenshots in
-# docs/benchmarks/grid-screens/<label or x64>/. The markdown and charts are
+# Output: BENCHMARKS.md/grid-comparison[-<label>].json and screenshots in
+# BENCHMARKS.md/grid-screens/<label or x64>/. The markdown and charts are
 # generated from the JSON by scripts/benchmarks/generate_grid_report.py.
 
 [CmdletBinding()]
@@ -48,7 +48,7 @@ param(
     [int]$Trials = 7,
     [switch]$SkipBuild,
     [switch]$SkipScreenshots,
-    [string]$OutputDir = 'docs\benchmarks',
+    [string]$OutputDir = 'target\bench-results',
     [string]$Label = '',
     [string[]]$Frameworks = @()
 )

@@ -1,7 +1,0 @@
-== PRD section 8.3 budget check: cargo bench --features bench --bench widget_creation --bench event_dispatch -- mutation/(set_text_on_10k_tree|set_background_on_10k_tree)|event_dispatch/poll_(empty_queue|one_queued_event) --warm-up-time 0.5 --measurement-time 1 --sample-size 20 --noplot ==
-raw capture: target/bench-budget/last-run.txt
-PASS  mutation/set_text_on_10k_tree              median     98.369 ns   budget < 100 us (widget-graph mutation, 10k nodes) [87.695 ns .. 121.31 ns]
-PASS  mutation/set_background_on_10k_tree        median     21.458 ns   budget < 100 us (widget-graph mutation, 10k nodes) [21.404 ns .. 21.525 ns]
-PASS  event_dispatch/poll_empty_queue            median     55.149 ns   budget < 1 ms (poll_event, empty queue)       [55.084 ns .. 55.211 ns]
-PASS  event_dispatch/poll_one_queued_event       median     89.883 ns   budget < 1 ms (poll_event, one queued event)  [89.255 ns .. 90.645 ns]
-RESULT: PASS (all 4 PRD section 8.3 budgets within threshold)

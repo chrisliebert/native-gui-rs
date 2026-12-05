@@ -1,0 +1,154 @@
+{
+ "suite": {
+  "rows": [
+   {
+    "name": "native-gui software",
+    "status": "measured",
+    "size": 2084192,
+    "ttw": {
+     "median_ms": 21.24,
+     "p10_ms": 19.41,
+     "p90_ms": 26.92,
+     "min_ms": 18.71,
+     "max_ms": 28.63,
+     "runs": 31,
+     "warmup_runs": 3,
+     "samples_ms": [
+      20.55,
+      26.0,
+      21.0,
+      19.41,
+      21.24,
+      23.0,
+      23.9,
+      20.98,
+      24.7,
+      28.63,
+      25.79,
+      22.0,
+      27.54,
+      20.95,
+      22.1,
+      20.85,
+      18.71,
+      20.49,
+      19.19,
+      22.07,
+      20.25,
+      19.19,
+      26.21,
+      20.16,
+      24.83,
+      26.92,
+      19.85,
+      23.86,
+      19.91,
+      27.72,
+      20.12
+     ]
+    },
+    "ws": {
+     "working_set_bytes": 35934208,
+     "peak_working_set_bytes": 35934208,
+     "private_bytes": 6983680,
+     "tree_working_set_bytes": 35934208,
+     "child_count": 0
+    },
+    "note": "gui_widget_window example with NATIVE_GUI_GTK_RENDERER=software (GTK cairo renderer, GDK OpenGL/Vulkan off)",
+    "runtime": "none",
+    "pe_machine": "x86_64",
+    "host": {
+     "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+     "cores": 16,
+     "threads": 24,
+     "ram_bytes": 34359738368,
+     "mem_total_bytes": 33373978624,
+     "gpu": "NVIDIA GeForce RTX 3090 Ti (driver 615.71.09)",
+     "os_disk": {
+      "model": "Samsung SSD 970 EVO Plus 500GB",
+      "bus": "NVMe",
+      "media": "SSD",
+      "size_bytes": 500107862016
+     },
+     "os": "Linux Mint",
+     "os_display_version": "22.3 (Zena)",
+     "os_base": "Ubuntu 24.04",
+     "kernel": "7.0.0-44-generic",
+     "arch": "x86_64",
+     "os_arch": "x86_64",
+     "desktop": "XFCE on X11 (xfwm4, compositing on)",
+     "power_source": null,
+     "power_plan": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off",
+     "cpu_power": {
+      "governors": [
+       "performance"
+      ],
+      "epp": [
+       "performance"
+      ],
+      "turbo": true,
+      "frequency_locked": true,
+      "core_groups": [
+       {
+        "cpuinfo_max_khz": 5500000,
+        "count": 4,
+        "scaling_min_khz": [
+         5500000
+        ],
+        "scaling_max_khz": [
+         5500000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 5200000,
+        "count": 12,
+        "scaling_min_khz": [
+         5200000
+        ],
+        "scaling_max_khz": [
+         5200000
+        ],
+        "base_khz": 3400000
+       },
+       {
+        "cpuinfo_max_khz": 4000000,
+        "count": 8,
+        "scaling_min_khz": [
+         4000000
+        ],
+        "scaling_max_khz": [
+         4000000
+        ],
+        "base_khz": 2600000
+       }
+      ],
+      "idle_states": [
+       "POLL",
+       "C1E",
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "idle_states_disabled": [
+       "C6",
+       "C8",
+       "C10"
+      ],
+      "summary": "CPU governor performance, EPP performance, turbo on, locked at 5.5 / 5.2 / 4.0 GHz (4 / 12 / 8 threads), idle states C6/C8/C10 off"
+     },
+     "display": "2560x1440 @ 60 Hz",
+     "display_scale_percent": 100,
+     "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+     "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
+     "graphics_env": {},
+     "visible_windows_at_start": []
+    },
+    "label": "native-gui (software)",
+    "env": {
+     "NATIVE_GUI_GTK_RENDERER": "software"
+    }
+   }
+  ]
+ }
+}

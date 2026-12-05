@@ -1,0 +1,1112 @@
+{
+ "host": {
+  "cpu": "12th Gen Intel(R) Core(TM) i9-12900KS",
+  "cores": 16,
+  "threads": 24,
+  "ram_bytes": 34359738368,
+  "ram_modules": 2,
+  "ram_type": "DDR5",
+  "ram_mts": 4800,
+  "gpu": "NVIDIA GeForce RTX 3090 Ti",
+  "os_disk": {
+   "model": "NVMe Samsung SSD 980 PRO 2TB",
+   "bus": "NVMe",
+   "media": "SSD",
+   "size_bytes": 2000398934016
+  },
+  "os": "Microsoft Windows 11 Pro",
+  "os_display_version": "26H2",
+  "os_build": "26300.10075",
+  "arch": "AMD64",
+  "os_arch": "AMD64",
+  "power_source": null,
+  "battery_percent": null,
+  "power_mode": "Best performance",
+  "power_plan": "Ultimate Performance",
+  "display": "2560x1440 @ 59 Hz",
+  "text_scale_percent": 100,
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "launch_priority": "Normal priority class, memory priority 5, I/O priority Normal",
+  "display_scale_percent": 100,
+  "harness_dpi_awareness": "process per-monitor v2"
+ },
+ "protocol": {
+  "launch_runs": 31,
+  "warmup_runs": 3,
+  "sessions": 5,
+  "warmup_sessions": 1,
+  "trials_per_session": 7,
+  "rows": [
+   500,
+   5000
+  ],
+  "refresh_hz": 59,
+  "jank_threshold_ms": 25.42,
+  "wheel_notch_interval_ms": 8,
+  "scroll_cap_ms": 12000
+ },
+ "frameworks": [
+  {
+   "name": "native-gui",
+   "note": "native-gui DataGrid widget (owner-drawn Win32 grid), paints only visible rows",
+   "status": "measured",
+   "build_error": null,
+   "exe_bytes": 1221632,
+   "pe_machine": null
+  },
+  {
+   "name": "Tauri",
+   "note": "Tauri 2 + WebView2, plain HTML <table> with every row in the DOM (no virtualization library)",
+   "status": "measured",
+   "build_error": null,
+   "exe_bytes": 8615936,
+   "pe_machine": null
+  },
+  {
+   "name": "iced",
+   "note": "iced 0.14 table widget in a scrollable, a widget per cell (no virtualization)",
+   "status": "measured",
+   "build_error": null,
+   "exe_bytes": 11014656,
+   "pe_machine": null
+  },
+  {
+   "name": "Slint",
+   "note": "Slint 1.19 ListView of row components (virtualized), default winit + FemtoVG renderer",
+   "status": "measured",
+   "build_error": null,
+   "exe_bytes": 14805504,
+   "pe_machine": null
+  },
+  {
+   "name": "GPUI",
+   "note": "GPUI 0.2.2 uniform_list (virtualized), DirectX 11 renderer",
+   "status": "measured",
+   "build_error": null,
+   "exe_bytes": 10920448,
+   "pe_machine": null
+  }
+ ],
+ "cells": [
+  {
+   "framework": "GPUI",
+   "rows": 500,
+   "note": "GPUI 0.2.2 uniform_list (virtualized), DirectX 11 renderer",
+   "title": "Grid Benchmark 500 63ed9964",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 780,
+    "Y": 412,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 331.49,
+    "p10": 327.72,
+    "p90": 333.78,
+    "min": 327.04,
+    "max": 335.98,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 373.79,
+    "p10": 372.83,
+    "p90": 375.91,
+    "min": 370.34,
+    "max": 391.15,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 16.76,
+    "p10": 16.67,
+    "p90": 33.44,
+    "min": 16.43,
+    "max": 34.11,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.7,
+    "p10": 16.44,
+    "p90": 17.41,
+    "min": 15.24,
+    "max": 33.33,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 59.25,
+    "p10": 59.1,
+    "p90": 59.63,
+    "min": 59.08,
+    "max": 59.69,
+    "n": 5,
+    "samples": [
+     59.25,
+     59.69,
+     59.12,
+     59.08,
+     59.55
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 59.25,
+    "p10": 59.1,
+    "p90": 59.63,
+    "min": 59.08,
+    "max": 59.69,
+    "n": 5,
+    "samples": [
+     59.25,
+     59.69,
+     59.12,
+     59.08,
+     59.55
+    ]
+   },
+   "scroll_fps": {
+    "median": 60,
+    "p10": 59.94,
+    "p90": 60,
+    "min": 59.9,
+    "max": 60,
+    "n": 5,
+    "samples": [
+     60,
+     60,
+     59.9,
+     60,
+     60
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.67,
+    "p10": 16.61,
+    "p90": 16.75,
+    "min": 15.32,
+    "max": 18.11,
+    "n": 475
+   },
+   "scroll_jank_frames": 0,
+   "scroll_frames": 480,
+   "scroll_reached_end": 5
+  },
+  {
+   "framework": "iced",
+   "rows": 500,
+   "note": "iced 0.14 table widget in a scrollable, a widget per cell (no virtualization)",
+   "title": "Grid Benchmark 500 63ed9964",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 164,
+    "Y": 187,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 486.31,
+    "p10": 481.18,
+    "p90": 494.98,
+    "min": 476.85,
+    "max": 506.79,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 528.28,
+    "p10": 525.14,
+    "p90": 557.31,
+    "min": 523.97,
+    "max": 561.26,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 16.98,
+    "p10": 16.49,
+    "p90": 33.16,
+    "min": 16.16,
+    "max": 35.33,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.94,
+    "p10": 16.37,
+    "p90": 17.5,
+    "min": 16.28,
+    "max": 17.95,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 179.01,
+    "p10": 178.48,
+    "p90": 179.38,
+    "min": 178.48,
+    "max": 179.54,
+    "n": 5,
+    "samples": [
+     179.01,
+     178.48,
+     179.54,
+     178.48,
+     179.15
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 179.01,
+    "p10": 178.48,
+    "p90": 179.38,
+    "min": 178.48,
+    "max": 179.54,
+    "n": 5,
+    "samples": [
+     179.01,
+     178.48,
+     179.54,
+     178.48,
+     179.15
+    ]
+   },
+   "scroll_fps": {
+    "median": 60,
+    "p10": 59.94,
+    "p90": 60,
+    "min": 59.9,
+    "max": 60,
+    "n": 5,
+    "samples": [
+     59.9,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.67,
+    "p10": 16.59,
+    "p90": 16.76,
+    "min": 14.59,
+    "max": 17.44,
+    "n": 497
+   },
+   "scroll_jank_frames": 0,
+   "scroll_frames": 502,
+   "scroll_reached_end": 5
+  },
+  {
+   "framework": "native-gui",
+   "rows": 500,
+   "note": "native-gui DataGrid widget (owner-drawn Win32 grid), paints only visible rows",
+   "title": "Grid Benchmark 500 63ed9964",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 60,
+    "Y": 83,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 9.87,
+    "p10": 9.06,
+    "p90": 14.27,
+    "min": 8.64,
+    "max": 14.59,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 88.17,
+    "p10": 64.32,
+    "p90": 90.05,
+    "min": 57.73,
+    "max": 90.75,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 33.19,
+    "p10": 17.36,
+    "p90": 34.3,
+    "min": 17.07,
+    "max": 50.26,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 17.2,
+    "p10": 15.98,
+    "p90": 33.53,
+    "min": 15.88,
+    "max": 34.1,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 14.38,
+    "p10": 14.35,
+    "p90": 14.41,
+    "min": 14.35,
+    "max": 14.43,
+    "n": 5,
+    "samples": [
+     14.43,
+     14.38,
+     14.36,
+     14.38,
+     14.35
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 14.38,
+    "p10": 14.35,
+    "p90": 14.41,
+    "min": 14.35,
+    "max": 14.43,
+    "n": 5,
+    "samples": [
+     14.43,
+     14.38,
+     14.36,
+     14.38,
+     14.35
+    ]
+   },
+   "scroll_fps": {
+    "median": 59.7,
+    "p10": 59.2,
+    "p90": 59.88,
+    "min": 59.2,
+    "max": 60,
+    "n": 5,
+    "samples": [
+     59.2,
+     60,
+     59.2,
+     59.7,
+     59.7
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.62,
+    "p10": 16.19,
+    "p90": 17.27,
+    "min": 14.11,
+    "max": 33.61,
+    "n": 1128
+   },
+   "scroll_jank_frames": 8,
+   "scroll_frames": 1133,
+   "scroll_reached_end": 5
+  },
+  {
+   "framework": "Slint",
+   "rows": 500,
+   "note": "Slint 1.19 ListView of row components (virtualized), default winit + FemtoVG renderer",
+   "title": "Grid Benchmark 500 63ed9964",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 294,
+    "Y": 317,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 157.84,
+    "p10": 155.18,
+    "p90": 162.31,
+    "min": 154.08,
+    "max": 163.66,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 194.9,
+    "p10": 192.17,
+    "p90": 208.5,
+    "min": 190.92,
+    "max": 223.91,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 16.95,
+    "p10": 16.37,
+    "p90": 33.49,
+    "min": 16.23,
+    "max": 33.95,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.76,
+    "p10": 16.21,
+    "p90": 17.75,
+    "min": 16.05,
+    "max": 17.9,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 78.39,
+    "p10": 78.37,
+    "p90": 78.46,
+    "min": 78.37,
+    "max": 78.49,
+    "n": 5,
+    "samples": [
+     78.41,
+     78.37,
+     78.39,
+     78.38,
+     78.49
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 78.39,
+    "p10": 78.37,
+    "p90": 78.46,
+    "min": 78.37,
+    "max": 78.49,
+    "n": 5,
+    "samples": [
+     78.41,
+     78.37,
+     78.39,
+     78.38,
+     78.49
+    ]
+   },
+   "scroll_fps": {
+    "median": 60,
+    "p10": 59.64,
+    "p90": 60,
+    "min": 59.4,
+    "max": 60,
+    "n": 5,
+    "samples": [
+     60,
+     60,
+     60,
+     59.4,
+     60
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.68,
+    "p10": 16.41,
+    "p90": 16.92,
+    "min": 14.78,
+    "max": 32.28,
+    "n": 459
+   },
+   "scroll_jank_frames": 1,
+   "scroll_frames": 464,
+   "scroll_reached_end": 5
+  },
+  {
+   "framework": "Tauri",
+   "rows": 500,
+   "note": "Tauri 2 + WebView2, plain HTML <table> with every row in the DOM (no virtualization library)",
+   "title": "Grid Benchmark 500 63ed9964",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 86,
+    "Y": 109,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 17.11,
+    "p10": 15.58,
+    "p90": 20.2,
+    "min": 14.78,
+    "max": 22.6,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 358.04,
+    "p10": 355.88,
+    "p90": 389.61,
+    "min": 352.97,
+    "max": 391.11,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 16.38,
+    "p10": 15.97,
+    "p90": 32.8,
+    "min": 15.74,
+    "max": 34.92,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.48,
+    "p10": 15.98,
+    "p90": 17.42,
+    "min": 15.4,
+    "max": 34.11,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 26.32,
+    "p10": 26.29,
+    "p90": 26.33,
+    "min": 26.28,
+    "max": 26.33,
+    "n": 5,
+    "samples": [
+     26.28,
+     26.32,
+     26.33,
+     26.3,
+     26.32
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 397.39,
+    "p10": 395.02,
+    "p90": 398.15,
+    "min": 394.88,
+    "max": 398.43,
+    "n": 5,
+    "samples": [
+     397.72,
+     397.39,
+     394.88,
+     398.43,
+     395.22
+    ]
+   },
+   "scroll_fps": {
+    "median": 34,
+    "p10": 33.44,
+    "p90": 34,
+    "min": 33.4,
+    "max": 34,
+    "n": 5,
+    "samples": [
+     33.4,
+     34,
+     34,
+     33.5,
+     34
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.765,
+    "p10": 16.61,
+    "p90": 50.07,
+    "min": 15.15,
+    "max": 50.98,
+    "n": 148
+   },
+   "scroll_jank_frames": 60,
+   "scroll_frames": 153,
+   "scroll_reached_end": 5
+  },
+  {
+   "framework": "GPUI",
+   "rows": 5000,
+   "note": "GPUI 0.2.2 uniform_list (virtualized), DirectX 11 renderer",
+   "title": "Grid Benchmark 5000 b1ba2dec",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 780,
+    "Y": 412,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 335.87,
+    "p10": 332.85,
+    "p90": 341.56,
+    "min": 329.91,
+    "max": 342.8,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 374.52,
+    "p10": 372.66,
+    "p90": 404.73,
+    "min": 371.14,
+    "max": 407.72,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 16.79,
+    "p10": 16.66,
+    "p90": 33.37,
+    "min": 16.5,
+    "max": 50.05,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.69,
+    "p10": 16.58,
+    "p90": 17.44,
+    "min": 15.97,
+    "max": 33.42,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 61.48,
+    "p10": 61.28,
+    "p90": 61.75,
+    "min": 61.27,
+    "max": 61.86,
+    "n": 5,
+    "samples": [
+     61.3,
+     61.27,
+     61.59,
+     61.86,
+     61.48
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 61.48,
+    "p10": 61.28,
+    "p90": 61.75,
+    "min": 61.27,
+    "max": 61.86,
+    "n": 5,
+    "samples": [
+     61.3,
+     61.27,
+     61.59,
+     61.86,
+     61.48
+    ]
+   },
+   "scroll_fps": {
+    "median": 60,
+    "p10": 59.94,
+    "p90": 60,
+    "min": 59.9,
+    "max": 60,
+    "n": 5,
+    "samples": [
+     60,
+     60,
+     60,
+     60,
+     59.9
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.68,
+    "p10": 16.6,
+    "p90": 16.76,
+    "min": 15.02,
+    "max": 33.28,
+    "n": 3589
+   },
+   "scroll_jank_frames": 1,
+   "scroll_frames": 3594,
+   "scroll_reached_end": 0
+  },
+  {
+   "framework": "iced",
+   "rows": 5000,
+   "note": "iced 0.14 table widget in a scrollable, a widget per cell (no virtualization)",
+   "title": "Grid Benchmark 5000 b1ba2dec",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 294,
+    "Y": 317,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 595.61,
+    "p10": 589.44,
+    "p90": 605.17,
+    "min": 586.66,
+    "max": 611.62,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 675.15,
+    "p10": 660.66,
+    "p90": 679.41,
+    "min": 644.65,
+    "max": 691.38,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 33.93,
+    "p10": 33.32,
+    "p90": 50.35,
+    "min": 32.2,
+    "max": 50.85,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 50.27,
+    "p10": 49.77,
+    "p90": 50.84,
+    "min": 49.67,
+    "max": 51.95,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 333.42,
+    "p10": 332.85,
+    "p90": 333.55,
+    "min": 332.63,
+    "max": 333.61,
+    "n": 5,
+    "samples": [
+     333.19,
+     333.61,
+     333.42,
+     332.63,
+     333.45
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 333.42,
+    "p10": 332.85,
+    "p90": 333.55,
+    "min": 332.63,
+    "max": 333.61,
+    "n": 5,
+    "samples": [
+     333.19,
+     333.61,
+     333.42,
+     332.63,
+     333.45
+    ]
+   },
+   "scroll_fps": {
+    "median": 60,
+    "p10": 59.94,
+    "p90": 60,
+    "min": 59.9,
+    "max": 60,
+    "n": 5,
+    "samples": [
+     60,
+     60,
+     60,
+     60,
+     59.9
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.68,
+    "p10": 16.63,
+    "p90": 16.73,
+    "min": 14.93,
+    "max": 18.2,
+    "n": 3595
+   },
+   "scroll_jank_frames": 0,
+   "scroll_frames": 3600,
+   "scroll_reached_end": 0
+  },
+  {
+   "framework": "native-gui",
+   "rows": 5000,
+   "note": "native-gui DataGrid widget (owner-drawn Win32 grid), paints only visible rows",
+   "title": "Grid Benchmark 5000 b1ba2dec",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 190,
+    "Y": 213,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 12.94,
+    "p10": 11.55,
+    "p90": 16.23,
+    "min": 11.22,
+    "max": 17.87,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 88.67,
+    "p10": 71.73,
+    "p90": 89.72,
+    "min": 57.88,
+    "max": 91.68,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 17.95,
+    "p10": 17.07,
+    "p90": 33.83,
+    "min": 16.79,
+    "max": 50.25,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.47,
+    "p10": 16.04,
+    "p90": 33.27,
+    "min": 15.93,
+    "max": 34.04,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 16.14,
+    "p10": 16.12,
+    "p90": 16.16,
+    "min": 16.11,
+    "max": 16.16,
+    "n": 5,
+    "samples": [
+     16.14,
+     16.11,
+     16.16,
+     16.14,
+     16.16
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 16.14,
+    "p10": 16.12,
+    "p90": 16.16,
+    "min": 16.11,
+    "max": 16.16,
+    "n": 5,
+    "samples": [
+     16.14,
+     16.11,
+     16.16,
+     16.14,
+     16.16
+    ]
+   },
+   "scroll_fps": {
+    "median": 59.7,
+    "p10": 59.64,
+    "p90": 59.9,
+    "min": 59.6,
+    "max": 59.9,
+    "n": 5,
+    "samples": [
+     59.7,
+     59.6,
+     59.9,
+     59.7,
+     59.9
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.63,
+    "p10": 16.2,
+    "p90": 17.27,
+    "min": 14.43,
+    "max": 33.6,
+    "n": 3583
+   },
+   "scroll_jank_frames": 12,
+   "scroll_frames": 3588,
+   "scroll_reached_end": 0
+  },
+  {
+   "framework": "Slint",
+   "rows": 5000,
+   "note": "Slint 1.19 ListView of row components (virtualized), default winit + FemtoVG renderer",
+   "title": "Grid Benchmark 5000 b1ba2dec",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 86,
+    "Y": 109,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 162.16,
+    "p10": 159.79,
+    "p90": 164.92,
+    "min": 158.16,
+    "max": 171.96,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 205.44,
+    "p10": 194.13,
+    "p90": 225.6,
+    "min": 193.35,
+    "max": 230.59,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 16.94,
+    "p10": 16.3,
+    "p90": 33.5,
+    "min": 15.95,
+    "max": 33.9,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 16.77,
+    "p10": 16.29,
+    "p90": 17.55,
+    "min": 16.13,
+    "max": 17.71,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 81.94,
+    "p10": 81.86,
+    "p90": 81.95,
+    "min": 81.85,
+    "max": 81.95,
+    "n": 5,
+    "samples": [
+     81.95,
+     81.95,
+     81.85,
+     81.94,
+     81.88
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 81.94,
+    "p10": 81.86,
+    "p90": 81.95,
+    "min": 81.85,
+    "max": 81.95,
+    "n": 5,
+    "samples": [
+     81.95,
+     81.95,
+     81.85,
+     81.94,
+     81.88
+    ]
+   },
+   "scroll_fps": {
+    "median": 59.7,
+    "p10": 59.54,
+    "p90": 59.86,
+    "min": 59.5,
+    "max": 59.9,
+    "n": 5,
+    "samples": [
+     59.6,
+     59.7,
+     59.9,
+     59.5,
+     59.8
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 16.68,
+    "p10": 16.39,
+    "p90": 16.96,
+    "min": 14.78,
+    "max": 32.67,
+    "n": 3581
+   },
+   "scroll_jank_frames": 14,
+   "scroll_frames": 3586,
+   "scroll_reached_end": 0
+  },
+  {
+   "framework": "Tauri",
+   "rows": 5000,
+   "note": "Tauri 2 + WebView2, plain HTML <table> with every row in the DOM (no virtualization library)",
+   "title": "Grid Benchmark 5000 b1ba2dec",
+   "dataset_digest_ok": true,
+   "client": {
+    "X": 216,
+    "Y": 239,
+    "W": 1000,
+    "H": 640
+   },
+   "misses": 0,
+   "window_ms": {
+    "median": 18.15,
+    "p10": 15.4,
+    "p90": 21,
+    "min": 14.82,
+    "max": 22.06,
+    "n": 31
+   },
+   "ready_ms": {
+    "median": 626.81,
+    "p10": 623.18,
+    "p90": 657.43,
+    "min": 621.02,
+    "max": 659.74,
+    "n": 31
+   },
+   "click_ms": {
+    "median": 32.54,
+    "p10": 16.06,
+    "p90": 49.75,
+    "min": 15.83,
+    "max": 50.26,
+    "n": 35
+   },
+   "edit_ms": {
+    "median": 49.91,
+    "p10": 49.34,
+    "p90": 65.71,
+    "min": 49.08,
+    "max": 67.31,
+    "n": 35
+   },
+   "memory_main_mib": {
+    "median": 26.33,
+    "p10": 26.24,
+    "p90": 26.36,
+    "min": 26.23,
+    "max": 26.38,
+    "n": 5,
+    "samples": [
+     26.25,
+     26.38,
+     26.33,
+     26.23,
+     26.33
+    ]
+   },
+   "memory_tree_mib": {
+    "median": 684.44,
+    "p10": 680.4,
+    "p90": 684.9,
+    "min": 678.72,
+    "max": 685.2,
+    "n": 5,
+    "samples": [
+     684.46,
+     684.44,
+     678.72,
+     685.2,
+     682.93
+    ]
+   },
+   "scroll_fps": {
+    "median": 21.1,
+    "p10": 20.9,
+    "p90": 21.2,
+    "min": 20.9,
+    "max": 21.2,
+    "n": 5,
+    "samples": [
+     20.9,
+     21.2,
+     21.2,
+     20.9,
+     21.1
+    ]
+   },
+   "scroll_frame_ms": {
+    "median": 50.03,
+    "p10": 33.11,
+    "p90": 65.88,
+    "min": 15.87,
+    "max": 83.54,
+    "n": 961
+   },
+   "scroll_jank_frames": 892,
+   "scroll_frames": 966,
+   "scroll_reached_end": 5
+  }
+ ]
+}

@@ -61,7 +61,7 @@ def load_font(size: int, bold: bool = False) -> ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-COMPARISON_JSON = Path(__file__).resolve().parent.parent / "docs/benchmarks/comparison.json"
+COMPARISON_JSON = Path(__file__).resolve().parent / "benchmarks" / "chart-data" / "comparison.json"
 
 
 ARM64_JSON = COMPARISON_JSON.with_name("comparison-arm64.json")

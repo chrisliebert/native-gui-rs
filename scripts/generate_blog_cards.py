@@ -84,10 +84,130 @@ def build(out: Path) -> None:
     print(f"Generated {out.relative_to(ROOT)} ({W}x{H})")
 
 
+
+# Capture cards for the launch-post screenshot tour. Inner windows come from
+# the current Windows gallery (captured after Common Controls v6).
+CAPTURES = [
+    {
+        "out": ROOT / "docs/screenshots/blog/native-window.png",
+        "accent": CYAN,
+        "title": "REAL NATIVE WINDOWS",
+        "subtitle": "One shared Rust API. The controls belong to the operating system.",
+        "footer": "WINDOWS (WIN32)",
+        "shots": [ROOT / "docs/screenshots/windows/apps/gui_controls_lab.png"],
+        "layout": "one",
+    },
+    {
+        "out": ROOT / "docs/screenshots/blog/data-grid.png",
+        "accent": (52, 211, 153),
+        "title": "DATA THAT FEELS AT HOME",
+        "subtitle": "Tables, rows, selection, activation, and updates in one portable model.",
+        "footer": "BUILD TOOLS, NOT TOY SCREENS",
+        "shots": [ROOT / "docs/screenshots/windows/widgets/gui_widget_data_grid.png"],
+        "layout": "one",
+    },
+    {
+        "out": ROOT / "docs/screenshots/blog/desktop-composition.png",
+        "accent": (251, 146, 60),
+        "title": "COMPOSE THE WHOLE DESKTOP",
+        "subtitle": "Split panes, tabs, navigation, and content surfaces share one widget graph.",
+        "footer": "NATIVE COMPOSITION WITHOUT PER-OS UI TREES",
+        "shots": [
+            ROOT / "docs/screenshots/windows/widgets/gui_widget_split_pane.png",
+            ROOT / "docs/screenshots/windows/widgets/gui_widget_tabs.png",
+        ],
+        "layout": "row",
+    },
+    {
+        "out": ROOT / "docs/screenshots/blog/widget-vocabulary.png",
+        "accent": (192, 132, 252),
+        "title": "THE WIDGET VOCABULARY KEEPS GROWING",
+        "subtitle": "Dialogs, inputs, progress, and hierarchy are not afterthoughts. They are the product.",
+        "footer": "MORE NATIVE SURFACES. MORE REUSABLE BUILDING BLOCKS.",
+        "shots": [
+            ROOT / "docs/screenshots/windows/widgets/gui_widget_combo_box.png",
+            ROOT / "docs/screenshots/windows/widgets/gui_widget_text_input.png",
+            ROOT / "docs/screenshots/windows/widgets/gui_widget_progress_bar.png",
+        ],
+        "layout": "row",
+        # The text-input example is tall; keep the chrome, field, and themed buttons.
+        "crops": {1: ((0, 0, 1, 0.40), (0, 0.81, 1, 1.0))},
+    },
+]
+
+
+def framed_shot(path: Path, max_w: int, max_h: int, crop=None) -> Image.Image:
+    im = Image.open(path).convert("RGB")
+    if crop and isinstance(crop, tuple) and crop and isinstance(crop[0], tuple):
+        # Several vertical bands, stacked, so a tall example can keep its
+        # chrome and themed buttons without the empty space in between.
+        bands = [im.crop((int(im.width * l), int(im.height * t), int(im.width * r), int(im.height * b))) for l, t, r, b in crop]
+        h = sum(b.height for b in bands)
+        stacked = Image.new("RGB", (im.width, h), (255, 255, 255))
+        y = 0
+        for b in bands:
+            stacked.paste(b, (0, y))
+            y += b.height
+        im = stacked
+    elif crop:
+        l, t, r, b = crop
+        im = im.crop((int(im.width * l), int(im.height * t), int(im.width * r), int(im.height * b)))
+    border = 7
+    scale = min((max_w - 2 * border) / im.width, (max_h - 2 * border) / im.height)
+    nw, nh = max(1, int(im.width * scale)), max(1, int(im.height * scale))
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGB", (nw + 2 * border, nh + 2 * border), (15, 18, 28))
+    canvas.paste(im, (border, border))
+    return canvas
+
+
+def build_capture(spec: dict) -> None:
+    img = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(img)
+    accent = spec["accent"]
+    d.rounded_rectangle((48, 48, W - 48, H - 40), radius=24, fill=CARD, outline=CARD_EDGE, width=2)
+    d.rectangle((48, 40, W - 48, 50), fill=accent)
+    d.text((86, 80), spec["title"], font=font(40, True), fill=TEXT)
+    d.text((88, 132), spec["subtitle"], font=font(21), fill=SUB)
+
+    area = (80, 200, W - 80, 720)
+    aw, ah = area[2] - area[0], area[3] - area[1]
+    shots = spec["shots"]
+    crops = spec.get("crops") or {}
+    frames = [framed_shot(p, (aw - 20 * (len(shots) - 1)) // len(shots) if spec["layout"] == "row" else aw,
+                           ah, crops.get(i)) for i, p in enumerate(shots)]
+    if spec["layout"] == "one":
+        fr = frames[0]
+        x = area[0] + (aw - fr.width) // 2
+        y = area[1] + (ah - fr.height) // 2
+        img.paste(fr, (x, y))
+    else:
+        gap = 20
+        total = sum(fr.width for fr in frames) + gap * (len(frames) - 1)
+        x = area[0] + (aw - total) // 2
+        for fr in frames:
+            y = area[1] + (ah - fr.height) // 2
+            img.paste(fr, (x, y))
+            x += fr.width + gap
+
+    d.text((86, 752), spec["footer"], font=font(22, True), fill=accent)
+    out = spec["out"]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out, "PNG", optimize=True)
+    print(f"Generated {out.relative_to(ROOT)} ({W}x{H})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--output", type=Path, default=OUT)
-    build(ap.parse_args().output)
+    ap.add_argument("--output", type=Path, default=OUT, help="architecture card output path")
+    ap.add_argument("--captures", action="store_true", help="also refresh the four launch-tour capture cards")
+    ap.add_argument("--captures-only", action="store_true", help="refresh only the four launch-tour capture cards")
+    args = ap.parse_args()
+    if not args.captures_only:
+        build(args.output)
+    if args.captures or args.captures_only:
+        for spec in CAPTURES:
+            build_capture(spec)
 
 
 if __name__ == "__main__":

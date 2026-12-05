@@ -14,7 +14,7 @@ Some desktop apps just feel right. Their menus act like the system's menus. Text
 
 ---
 
-## Why Native GUI exists
+## Why Native GUI Exists
 
 Rust has earned its place as a systems language. People write operating systems, compilers, databases, and fast network services in it. They pick it because it's memory-safe without a garbage collector, and because you stay in charge of what your program costs at runtime.
 
@@ -26,14 +26,14 @@ Native GUI takes a third path. Rust talks to the operating system's own controls
 
 ---
 
-## The problem
+## The Problem
 
 Until now, a desktop GUI in Rust has meant picking one of two compromises:
 
 1. **A webview wrapper (Tauri, Electron).** The app embeds a browser engine, renders HTML and CSS, and sends UI events back to Rust over an IPC channel. Tauri 2 uses the system webview instead of bundling Chromium, but the browser model is still there. State updates get serialized, cross a process boundary, and turn into DOM work. Native menus, accessibility trees, font rendering, and high-DPI behavior all have to be bridged.
 2. **A custom GPU renderer (egui, iced).** The app draws its own buttons, text boxes, menus, and scrollbars with OpenGL, Vulkan, or WebGPU. Your logic stays in Rust, but the library has to rebuild every platform behavior itself: input methods for East Asian text, spellcheck, bidirectional text, screen reader support, and all the small details people notice the moment they're missing.
 
-You can measure these trade-offs in binary size, memory, and launch time. Here's a bare window, built in release mode on a Windows 11 x64 machine (full method and raw data in [`BENCHMARKS.md`](../../BENCHMARKS.md) and [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md)):
+You can measure these trade-offs in binary size, memory, and launch time. Here's a bare window, built in release mode on a Windows 11 x64 machine (full method and raw data in [`BENCHMARKS.md`](../../BENCHMARKS.md)):
 
 | Framework | Release binary | Time to window (median) | Working set (own process) |
 |---|---|---|---|
@@ -50,7 +50,7 @@ On a MacBook Air (M4), a Native GUI window with AppKit controls appears 137.9 ms
 
 ---
 
-## The idea: one shared model, real OS controls
+## The Idea: One Shared Model, Real OS Controls
 
 Native GUI compiles one backend-agnostic widget model down to each platform's own controls. Nothing sits in between: no rendering engine, no embedded browser.
 
@@ -67,7 +67,7 @@ A Rust trait marks the line between your app and the platform. `Ui<B: Backend>` 
 
 ---
 
-## The Mock backend
+## The Mock Backend
 
 Desktop UI tests usually need a real display: `xvfb-run`, an interactive Windows session, or a macOS WindowServer connection. That makes them slow and fragile, and plenty of projects give up on UI tests altogether.
 
@@ -85,7 +85,7 @@ So a file manager can test navigation, selection, and copy/move. A text editor c
 
 ---
 
-## The visual designer
+## The Visual Designer
 
 Native GUI comes with a WYSIWYG designer, `apps/native-gui-builder`, and it's built with Native GUI itself. Drag widgets onto a canvas, arrange the hierarchy, edit properties in an inspector, undo and redo, and watch a live preview. Designs save as `native-gui-design` JSON. **File > Export Rust source** and **Export runnable project** check the design first, show you the files and any capability warnings before writing anything, and won't overwrite existing files.
 
@@ -99,7 +99,7 @@ The [designer export guide](../../docs/guides/designer-export.md) covers backend
 
 ---
 
-## A screenshot tour
+## A Screenshot Tour
 
 ![Real native desktop window decorations and controls](../../docs/screenshots/blog/native-window.png)
 
@@ -125,7 +125,7 @@ You'll find all 81 runnable gallery examples in the [Screenshot Gallery](../../d
 
 ---
 
-## A small API
+## A Small API
 
 Here's a complete counter app:
 
@@ -182,7 +182,7 @@ fn main() -> GuiResult<()> {
 
 ---
 
-## What's in the box
+## What's in the Box
 
 | Item | Count | Where it lives |
 |---|---|---|
@@ -202,7 +202,7 @@ fn main() -> GuiResult<()> {
 
 ---
 
-## How to help
+## How to Help
 
 - **Contribute:** native macOS parity work, conformance tests, and canvas fixtures are all welcome. Start with the [contributing guide](../../CONTRIBUTING.md), then open an issue or a pull request on GitHub.
 - **Sponsor:** help pay for parity work, accessibility checks, and release infrastructure through [GitHub Sponsors](https://github.com/sponsors/chrisliebert).
@@ -210,7 +210,7 @@ fn main() -> GuiResult<()> {
 
 ---
 
-## Getting started
+## Getting Started
 
 Add Native GUI to your project:
 

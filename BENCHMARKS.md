@@ -1,10 +1,10 @@
 # Benchmarks
 
-> Measured in December 2026. Raw data is in the [public claim bundles](docs/benchmarks/public/benchmarks.md).
+> Measured in December 2026.
 
 How `native-gui` compares with Tauri, Electron, egui, Slint, GPUI, and iced on startup, memory, binary size, and a populated data grid. Figures from different operating systems are not comparable. [Back to the README](README.md).
 
-## Windows 11: bare window
+## Windows 11: Bare Window
 
 | Framework | Exe size (x64 / ARM64) | Time to first window (x64 / ARM64) | Working set, main (x64 / ARM64) | Memory, process tree (x64 / ARM64) |
 |---|---|---|---|---|
@@ -17,34 +17,32 @@ How `native-gui` compares with Tauri, Electron, egui, Slint, GPUI, and iced on s
 | **GPUI** (`DirectX`, 0.2.2) | 10.16 / 8.60 MiB | 335.2 / 136.6 ms | 49.32 / 39.27 MiB | 49.32 / 39.27 MiB |
 | **iced** (`wgpu`, 0.14) | 10.30 / 8.91 MiB | 473.6 / 348.1 ms | 150.93 / 119.87 MiB | 150.93 / 119.87 MiB |
 
-CyberRTX (x64, Core i9-12900KS) and YogaCL (ARM64, Snapdragon X Elite), Windows 11, release builds, median of 31 launches after 3 warm-ups, 2026-11-30. native-gui P10–P90 is 9.9–14.2 ms on x64 (one of 31 launches took 47.9 ms) and 12.2–17.0 ms on ARM64; Tauri's blank window is 16.2–21.5 ms and 18.4–26.4 ms. Electron's unpacked npm runtime is 367.4 / 366.2 MiB. Full method and raw data: [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md).
+CyberRTX (x64, Core i9-12900KS) and YogaCL (ARM64, Snapdragon X Elite), Windows 11, release builds, median of 31 launches after 3 warm-ups. native-gui P10–P90 is 9.9–14.2 ms on x64 (one of 31 launches took 47.9 ms) and 12.2–17.0 ms on ARM64; Tauri's blank window is 16.2–21.5 ms and 18.4–26.4 ms. Electron's unpacked npm runtime is 367.4 / 366.2 MiB.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-time-to-first-window.svg"><img src="docs/visualizations/comparison-time-to-first-window.svg" alt="Median time to first window on Windows 11 x64 and ARM64 for native-gui, Tauri, Electron, egui, Slint, GPUI and iced" width="100%"></a>
+<a href="docs/images/comparison-time-to-first-window.svg"><img src="docs/images/comparison-time-to-first-window.svg" alt="Median time to first window on Windows 11 x64 and ARM64 for native-gui, Tauri, Electron, egui, Slint, GPUI and iced" width="100%"></a>
 </td>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-working-set.svg"><img src="docs/visualizations/comparison-working-set.svg" alt="Working set of each app's own process on Windows 11 x64 and ARM64" width="100%"></a>
+<a href="docs/images/comparison-working-set.svg"><img src="docs/images/comparison-working-set.svg" alt="Working set of each app's own process on Windows 11 x64 and ARM64" width="100%"></a>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-binary-size.svg"><img src="docs/visualizations/comparison-binary-size.svg" alt="Release executable size on Windows 11 x64 and ARM64" width="100%"></a>
+<a href="docs/images/comparison-binary-size.svg"><img src="docs/images/comparison-binary-size.svg" alt="Release executable size on Windows 11 x64 and ARM64" width="100%"></a>
 </td>
 <td width="50%" valign="top">
-<a href="docs/visualizations/comparison-memory.svg"><img src="docs/visualizations/comparison-memory.svg" alt="Memory of each app plus its child processes on Windows 11 x64 and ARM64" width="100%"></a>
+<a href="docs/images/comparison-memory.svg"><img src="docs/images/comparison-memory.svg" alt="Memory of each app plus its child processes on Windows 11 x64 and ARM64" width="100%"></a>
 </td>
 </tr>
 </table>
 
-<sub>Data: <a href="docs/benchmarks/comparison.json">x64</a> + <a href="docs/benchmarks/comparison-webview.json">webview</a>, <a href="docs/benchmarks/comparison-arm64.json">ARM64</a> + <a href="docs/benchmarks/comparison-webview-arm64.json">webview</a>.</sub>
+## Windows 11: Populated Data Grid
 
-## Windows 11: populated data grid
+Five apps show the same 8-column table in a 1000×640 window. The harness watches the screen and injects real mouse and keyboard input.
 
-Five apps show the same 8-column table in a 1000×640 window. The harness watches the screen and injects real mouse and keyboard input. Full breakdown: [data-grid-comparison.md](docs/benchmarks/data-grid-comparison.md).
-
-### Render time and memory
+### Render Time and Memory
 
 | Framework | 500 rows, x64 (ms / MiB) | 5,000 rows, x64 (ms / MiB) | 500 rows, ARM64 (ms / MiB) | 5,000 rows, ARM64 (ms / MiB) |
 |---|---|---|---|---|
@@ -56,7 +54,7 @@ Five apps show the same 8-column table in a 1000×640 window. The harness watche
 
 The grid exe is 1.17 MiB on x64 (1.02 MiB on ARM64) for native-gui, against 8.22 to 14.12 MiB on x64 and 6.93 to 12.50 MiB on ARM64. Tauri memory includes WebView2.
 
-### Click, F2 edit, and scroll at 5,000 rows
+### Click, F2 Edit, and Scroll at 5,000 Rows
 
 | Framework | Click, x64 | F2, x64 | Scroll, x64 | Click, ARM64 | F2, ARM64 | Scroll, ARM64 |
 |---|---|---|---|---|---|---|
@@ -68,20 +66,20 @@ The grid exe is 1.17 MiB on x64 (1.02 MiB on ARM64) for native-gui, against 8.22
 
 At 500 rows on x64, a native-gui row click takes 33.2 ms (one display refresh longer). YogaCL's Windows text size is 175%, so Tauri's WebView2 rows are 40 px tall and 15 fit on screen, against 24–25 for the others.
 
-Same machines and date as the bare-window table; 31 launches per app and row count after 3 warm-ups, plus 5 interaction sessions after 1 warm-up. Data: [grid-comparison.json](docs/benchmarks/grid-comparison.json), [grid-comparison-arm64.json](docs/benchmarks/grid-comparison-arm64.json).
+Same machines as the bare-window table; 31 launches per app and row count after 3 warm-ups, plus 5 interaction sessions after 1 warm-up.
 
 <p align="center">
-  <a href="docs/benchmarks/grid-screens/side-by-side-x64.png"><img src="docs/benchmarks/grid-screens/side-by-side-x64.png" alt="The five grid apps side by side on Windows 11 x64, each showing the same 500-row table" width="100%"></a>
-  <a href="docs/benchmarks/grid-screens/side-by-side-arm64.png"><img src="docs/benchmarks/grid-screens/side-by-side-arm64.png" alt="The five grid apps side by side on Windows 11 ARM64, each showing the same 500-row table" width="100%"></a>
+  <a href="docs/images/grid-side-by-side-x64.png"><img src="docs/images/grid-side-by-side-x64.png" alt="The five grid apps side by side on Windows 11 x64, each showing the same 500-row table" width="100%"></a>
+  <a href="docs/images/grid-side-by-side-arm64.png"><img src="docs/images/grid-side-by-side-arm64.png" alt="The five grid apps side by side on Windows 11 ARM64, each showing the same 500-row table" width="100%"></a>
 </p>
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/visualizations/grid-render-time.svg"><img src="docs/visualizations/grid-render-time.svg" alt="Time from process start until the populated grid is on screen, 500 and 5,000 rows" width="100%"></a>
+<a href="docs/images/grid-render-time.svg"><img src="docs/images/grid-render-time.svg" alt="Time from process start until the populated grid is on screen, 500 and 5,000 rows" width="100%"></a>
 </td>
 <td width="50%" valign="top">
-<a href="docs/visualizations/grid-memory.svg"><img src="docs/visualizations/grid-memory.svg" alt="Working set of each grid app and its child processes" width="100%"></a>
+<a href="docs/images/grid-memory.svg"><img src="docs/images/grid-memory.svg" alt="Working set of each grid app and its child processes" width="100%"></a>
 </td>
 </tr>
 </table>
@@ -99,10 +97,10 @@ Same machines and date as the bare-window table; 31 launches per app and row cou
 | Slint 1.19 | 10.52 MiB | 277.7 ms | 67.83 / 67.83 MiB |
 | GPUI 0.2.2 | not-run | not-run (Metal toolchain missing) | not-run |
 
-MacBook Air M4, macOS 27.2.1, 2026-11-30, 12:27–12:33 AM PT, same 31-launch protocol. Not comparable with the Windows figures (different display path, scheduler, and memory metric). native-gui P10–P90 is 132.0–140.5 ms; iced is 139.1–147.4 ms. A minimal Swift `NSWindow` app (`Floor.app`), timed the same way, took 128.4 ms (P10 121.0 / P90 130.6 ms). Report: [comparison-macos.md](docs/benchmarks/comparison-macos.md). Data: [comparison-macos.json](docs/benchmarks/comparison-macos.json), [webview](docs/benchmarks/comparison-webview-macos.json).
+MacBook Air M4, macOS 27.2.1, same 31-launch protocol. Not comparable with the Windows figures (different display path, scheduler, and memory metric). native-gui P10–P90 is 132.0–140.5 ms; iced is 139.1–147.4 ms. A minimal Swift `NSWindow` app (`Floor.app`), timed the same way, took 128.4 ms (P10 121.0 / P90 130.6 ms).
 
 <p align="center">
-  <a href="docs/visualizations/startup-samples-macos.svg"><img src="docs/visualizations/startup-samples-macos.svg" alt="Time-to-first-window sample spreads on macOS for native-gui, iced, egui, Tauri, Electron, and Slint" width="100%"></a>
+  <a href="docs/images/startup-samples-macos.svg"><img src="docs/images/startup-samples-macos.svg" alt="Time-to-first-window sample spreads on macOS for native-gui, iced, egui, Tauri, Electron, and Slint" width="100%"></a>
 </p>
 
 ## Linux (chris-rtx, GTK4 on X11)
@@ -118,10 +116,10 @@ MacBook Air M4, macOS 27.2.1, 2026-11-30, 12:27–12:33 AM PT, same 31-launch pr
 | iced 0.14 | 12.81 MiB | 217.8 ms | 212.40 / 212.40 MiB |
 | **Tauri 2** (page loaded) | 6.43 MiB *(excl. system WebKitGTK)* | 857.7 ms | 196.62 / 472.44 MiB |
 
-Same Core i9-12900KS machine as the Windows x64 column, Linux Mint 22.3 on X11, 2026-11-30, 9:08–9:10 AM PT, same 31-launch protocol, CPU locked with turbo on. Not comparable with Windows or macOS. native-gui P10–P90 is 89.3–103.8 ms; a plain C GTK4 window took 93.0 ms (P10 90.9 / P90 96.1 ms). Of native-gui's 151.46 MiB working set, 27.21 MiB is private. In a separate run the same day (10:52–10:54 AM PT, same lock), the opt-in software renderer showed the native-gui window in 21.2 ms (P10 19.41 / P90 26.92 ms, 34.27 MiB working set). With the CPU at its 3.4 GHz base clock, native-gui took 113.7 ms (floor 109.1 ms); with stock `powersave` settings, 91.0 ms (floor 93.7 ms). With the NVIDIA user-space driver kept out (Mesa), GTK's cairo renderer was 76.6 ms and Mesa software GL 129.5 ms. Report: [comparison-linux.md](docs/benchmarks/comparison-linux.md). Data: [comparison-linux.json](docs/benchmarks/comparison-linux.json), [webview](docs/benchmarks/comparison-webview-linux.json), [startup options](docs/benchmarks/comparison-linux-startup-options.json).
+Same Core i9-12900KS machine as the Windows x64 column, Linux Mint 22.3 on X11, same 31-launch protocol, CPU locked with turbo on. Not comparable with Windows or macOS. native-gui P10–P90 is 89.3–103.8 ms; a plain C GTK4 window took 93.0 ms (P10 90.9 / P90 96.1 ms). Of native-gui's 151.46 MiB working set, 27.21 MiB is private. With the opt-in software renderer, the native-gui window showed in 21.2 ms (P10 19.41 / P90 26.92 ms, 34.27 MiB working set). With the CPU at its 3.4 GHz base clock, native-gui took 113.7 ms (floor 109.1 ms); with stock `powersave` settings, 91.0 ms (floor 93.7 ms). With the NVIDIA user-space driver kept out (Mesa), GTK's cairo renderer was 76.6 ms and Mesa software GL 129.5 ms.
 
 <p align="center">
-  <a href="docs/visualizations/startup-samples-linux.svg"><img src="docs/visualizations/startup-samples-linux.svg" alt="Time-to-first-window sample spreads on Linux for native-gui, egui, iced, Tauri, Slint, GPUI, and Electron, plus native-gui with the opt-in software renderer from a separate run" width="100%"></a>
+  <a href="docs/images/startup-samples-linux.svg"><img src="docs/images/startup-samples-linux.svg" alt="Time-to-first-window sample spreads on Linux for native-gui, egui, iced, Tauri, Slint, GPUI, and Electron, plus native-gui with the opt-in software renderer" width="100%"></a>
 </p>
 
 ## Linux (YogaCL, ARM64, GTK4 on X11)
@@ -133,11 +131,11 @@ Same Core i9-12900KS machine as the Windows x64 column, Linux Mint 22.3 on X11, 
 | **Tauri 2** (blank window) | 5.82 MiB *(excl. system WebKitGTK 2.52.6)* | 102.4 ms *(blank; `88.2 / 110.7 ms`, `n=31`)* | 209.01 / 498.80 MiB (`2` children) | 209.01 / 91.05 MiB |
 | **Tauri 2** (page loaded) | 5.82 MiB *(excl. system WebKitGTK 2.52.6)* | 733.3 ms (`720.0 / 758.4 ms`, `n=31`) | 209.01 / 498.80 MiB (`2` children) | 209.01 / 91.05 MiB |
 | **Tauri package** | not-run | not-run *(NSIS is Windows-only; no `.deb`/AppImage cell)* | not-run | not-run |
-| Electron, egui, Slint, GPUI, iced, GTK4 floor | not-run | not-run *(not included in `529e11e6` capture)* | not-run | not-run |
+| Electron, egui, Slint, GPUI, iced, GTK4 floor | not-run | not-run | not-run | not-run |
 
-YogaCL, Ubuntu 26.04.1 LTS on X11, commit `529e11e6`, 2026-12-02 17:57 UTC, on battery, same 31-launch protocol. Not comparable with the Windows, macOS, or Linux x64 columns. Raw data: [comparison-linux-arm64.json](docs/benchmarks/comparison-linux-arm64.json), [comparison-linux-arm64.md](docs/benchmarks/comparison-linux-arm64.md), [webview](docs/benchmarks/comparison-webview-linux-arm64.json).
+YogaCL, Ubuntu 26.04.1 LTS on X11, on battery, same 31-launch protocol. Not comparable with the Windows, macOS, or Linux x64 columns.
 
-## Startup profiling (macOS and Linux)
+## Startup Profiling (macOS and Linux)
 
 Where time to first window goes, stage by stage, for `native-gui`'s bare window and each platform's floor app (a Swift `NSWindow` `Floor.app` on macOS, a plain C `GtkApplicationWindow` on Linux). Cells are the median in ms, then the share of that app's median time to detection. The stages are not identical on the two systems; read each column against its own floor.
 
@@ -174,7 +172,7 @@ On Linux, `main()` to the show call took 63.8 ms (57.0%) for native-gui and 59.6
 
 Inside the WindowServer connection, the main thread mostly waits on IPC: 40.74 ms of 42.27 ms for native-gui, and 40.16 of 41.72 ms for the floor. The longest waits are about 14 ms in `CGSGetEventShmem` and about 9–10 ms in a TCC (privacy) check.
 
-Measured 2026-11-30. The Linux profile used a base-clock lock (turbo off, 3.4 / 2.6 GHz), so it is not the turbo-on headline run above. Data: [macos-startup-profile.json](docs/benchmarks/macos-startup-profile.json), [linux-startup-profile.json](docs/benchmarks/linux-startup-profile.json). Detail: [comparison-macos.md](docs/benchmarks/comparison-macos.md#cocoa-launch-floor), [comparison-linux.md](docs/benchmarks/comparison-linux.md#startup-breakdown).
+The Linux profile used a base-clock lock (turbo off, 3.4 / 2.6 GHz), so it is not the turbo-on headline run above.
 
 Linux switch timings, same helper, 21 launches after 3 warm-ups, round-robin, under that base-clock lock:
 
@@ -188,8 +186,12 @@ Linux switch timings, same helper, 21 launches after 3 warm-ups, round-robin, un
 
 NVIDIA-only EGL saves 17.3 ms for native-gui and 13.4 ms for the floor (a system setting). `GIO_USE_VFS=local` saves 6.4 ms for native-gui and nothing for the floor. The cairo renderer saves another 33.0 ms for native-gui and 30.0 ms for the floor, at the cost of software rendering.
 
-## More results
+## Machines and How to Reproduce
 
-- **Core engine microbenchmarks and CI budgets:** [Benchmark Results](docs/benchmarks/benchmark-results.md) (Criterion `MockBackend` on Windows 11 ARM64; PRD §8.3 budgets in CI: `< 100 µs` widget-graph mutation on 10,000 nodes, `< 1 ms` event dispatch).
-- **Per-OS stripped binary size:** [v1.0 Startup & Binary Size Audit](docs/benchmarks/v1-startup-and-binary-size-benchmarks.md).
-- **Pinned claim bundles and reproduction checks:** [Public Benchmark Claims](docs/benchmarks/public/benchmarks.md) (includes the 2026-12-05 Windows ARM64 rerun).
+Figures above were measured on:
+
+- **CyberRTX** — Windows 11 and Linux (chris-rtx), Core i9-12900KS
+- **YogaCL** — Windows 11 ARM64 and Linux ARM64, Snapdragon X Elite
+- **MacBook Air M4** — macOS 27.2.1
+
+The measurement scripts live in `scripts/benchmarks/`. They write to `target/bench-results/` (gitignored). Use `run_comparison.ps1` for the Windows bare-window comparison, `run_grid_comparison.ps1` for the data-grid comparison, and `run_comparison_macos.py` / `run_comparison_linux.py` for those platforms. After a run, copy the JSON into `scripts/benchmarks/chart-data/` and refresh the charts on this page with `generate_comparison_charts.py` and `generate_grid_report.py`. CI also runs Criterion microbenchmarks on the Mock backend (`check_bench_budgets.sh`).
