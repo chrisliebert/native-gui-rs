@@ -220,6 +220,10 @@ The report's *Webview comparator cells* section is produced by the same script:
   runtime (needs Node.js + network); the cells cover the unpacked runtime size,
   the app payload, time-to-window, and the working set for the main process and
   for its Chromium process tree.
+  `run_comparison.ps1` starts every timed or sampled app inside a Windows job
+  object that kills on close, and ends it when the sample is done, so Electron's
+  renderer, GPU and utility processes do not outlive the launched process or
+  keep a redirected stdout pipe open.
 - **Tauri package**: the script runs
   `npx --yes @tauri-apps/cli@2 build --bundles nsis` in `apps/tauri-min/` and
   sizes the produced NSIS installer (WebView2 is a system prerequisite, not

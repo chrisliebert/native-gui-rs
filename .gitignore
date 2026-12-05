@@ -12,3 +12,8 @@ crates/native-gui-web/web/pkg/native_gui_web_bg.wasm
 scratch/
 memories/
 .copilot-tracking/
+
+# tauri-build rewrites these editor-completion schemas on every build (and adds
+# a per-platform file such as macOS-schema.json), so the benchmark apps do not
+# keep them in the repository.
+scripts/benchmarks/apps/tauri-*/gen/schemas/

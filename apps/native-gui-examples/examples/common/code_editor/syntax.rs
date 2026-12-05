@@ -424,10 +424,10 @@ impl SyntaxRules {
 
         // Built-in types and standard library core types (KeywordBank::TYPES)
         const RUST_BUILTIN_TYPES: &[&str] = &[
-            "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128",
-            "isize", "f32", "f64", "bool", "char", "str", "String", "Option", "Result", "Some",
-            "None", "Ok", "Err", "Vec", "Box", "Rc", "Arc", "Cell", "RefCell", "Duration",
-            "Instant", "HashMap", "HashSet", "BTreeMap", "BTreeSet", "Ordering", "Path", "PathBuf",
+            "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
+            "f32", "f64", "bool", "char", "str", "String", "Option", "Result", "Some", "None",
+            "Ok", "Err", "Vec", "Box", "Rc", "Arc", "Cell", "RefCell", "Duration", "Instant",
+            "HashMap", "HashSet", "BTreeMap", "BTreeSet", "Ordering", "Path", "PathBuf",
         ];
         for t in RUST_BUILTIN_TYPES {
             rules.types.insert((*t).to_string());
@@ -589,7 +589,11 @@ impl<'a> Lexer<'a> {
             }
 
             // 4. Strings: "..." or b"..."
-            if b == b'"' || (b == b'b' && self.pos + 1 < self.bytes.len() && self.bytes[self.pos + 1] == b'"') {
+            if b == b'"'
+                || (b == b'b'
+                    && self.pos + 1 < self.bytes.len()
+                    && self.bytes[self.pos + 1] == b'"')
+            {
                 let is_byte = b == b'b';
                 if is_byte {
                     self.pos += 1;
@@ -599,7 +603,11 @@ impl<'a> Lexer<'a> {
             }
 
             // 5. Character literals vs Lifetimes: 'c' vs 'a (including b'c')
-            if b == b'\'' || (b == b'b' && self.pos + 1 < self.bytes.len() && self.bytes[self.pos + 1] == b'\'') {
+            if b == b'\''
+                || (b == b'b'
+                    && self.pos + 1 < self.bytes.len()
+                    && self.bytes[self.pos + 1] == b'\'')
+            {
                 let is_byte = b == b'b';
                 let char_start = if is_byte { start + 1 } else { start };
                 if let Some(mut token) = self.try_lex_char_or_lifetime(char_start) {
@@ -671,8 +679,12 @@ impl<'a> Lexer<'a> {
 
         // Reached end of line without closing
         self.state = LexerState::InBlockComment { depth, is_doc };
-        self.tokens
-            .push(Token::with_style(TokenType::Comment, start, self.pos, style));
+        self.tokens.push(Token::with_style(
+            TokenType::Comment,
+            start,
+            self.pos,
+            style,
+        ));
     }
 
     fn resume_raw_string(&mut self, hashes: u8, is_byte: bool) {
@@ -747,8 +759,12 @@ impl<'a> Lexer<'a> {
         } else {
             StyleId::COMMENT_LINE
         };
-        self.tokens
-            .push(Token::with_style(TokenType::Comment, start, self.pos, style));
+        self.tokens.push(Token::with_style(
+            TokenType::Comment,
+            start,
+            self.pos,
+            style,
+        ));
     }
 
     fn lex_block_comment(&mut self, start: usize) {
@@ -795,8 +811,12 @@ impl<'a> Lexer<'a> {
 
         // Unfinished at EOL -> multiline comment
         self.state = LexerState::InBlockComment { depth, is_doc };
-        self.tokens
-            .push(Token::with_style(TokenType::Comment, start, self.pos, style));
+        self.tokens.push(Token::with_style(
+            TokenType::Comment,
+            start,
+            self.pos,
+            style,
+        ));
     }
 
     fn try_lex_raw_string(&mut self) -> Option<Token> {
@@ -982,7 +1002,9 @@ impl<'a> Lexer<'a> {
             } else if next == b'b' || next == b'B' {
                 cur += 2;
                 while cur < self.bytes.len()
-                    && (self.bytes[cur] == b'0' || self.bytes[cur] == b'1' || self.bytes[cur] == b'_')
+                    && (self.bytes[cur] == b'0'
+                        || self.bytes[cur] == b'1'
+                        || self.bytes[cur] == b'_')
                 {
                     cur += 1;
                 }
@@ -1149,9 +1171,7 @@ impl<'a> Lexer<'a> {
 
         // 1-char operators
         let b = self.bytes[start];
-        const OP1: &[u8] = &[
-            b'+', b'-', b'*', b'/', b'%', b'&', b'|', b'^', b'!', b'=', b'<', b'>', b'?',
-        ];
+        const OP1: &[u8] = b"+-*/%&|^!=<>?";
         if OP1.contains(&b) {
             self.pos += 1;
             self.tokens.push(Token::with_style(
@@ -1332,8 +1352,10 @@ impl IncrementalLexerCache {
     /// Marks a range of lines dirty `[start_line, end_line]`.
     pub fn invalidate_line_range(&mut self, start_line: usize, end_line: usize) {
         let max = end_line.min(self.lines.len().saturating_sub(1));
-        for idx in start_line..=max {
-            self.lines[idx].dirty = true;
+        if start_line <= max {
+            for line in &mut self.lines[start_line..=max] {
+                line.dirty = true;
+            }
         }
     }
 
@@ -1370,7 +1392,8 @@ impl IncrementalLexerCache {
 
         // Ensure at least one line remains
         if self.lines.is_empty() {
-            self.lines.push(LineLexResult::dirty_placeholder(LexerState::Normal));
+            self.lines
+                .push(LineLexResult::dirty_placeholder(LexerState::Normal));
         } else if at_line < self.lines.len() {
             self.lines[at_line].dirty = true;
         }
@@ -1502,7 +1525,7 @@ pub struct TokenStream;
 
 impl TokenStream {
     /// Finds the token at a specific byte offset within a line's token stream.
-    pub fn find_token_at_offset<'a>(tokens: &'a [Token], offset: usize) -> Option<&'a Token> {
+    pub fn find_token_at_offset(tokens: &[Token], offset: usize) -> Option<&Token> {
         tokens.iter().find(|t| t.contains_offset(offset))
     }
 
@@ -1549,10 +1572,7 @@ impl TokenStream {
     }
 
     /// Filters tokens matching a specific `TokenType`.
-    pub fn filter_by_type<'a>(
-        tokens: &'a [Token],
-        token_type: TokenType,
-    ) -> impl Iterator<Item = &'a Token> {
+    pub fn filter_by_type(tokens: &[Token], token_type: TokenType) -> impl Iterator<Item = &Token> {
         tokens.iter().filter(move |t| t.token_type == token_type)
     }
 }
@@ -1581,7 +1601,10 @@ mod tests {
         assert_eq!(TokenType::Comment.default_style_id(), StyleId::COMMENT);
         assert_eq!(TokenType::String.default_style_id(), StyleId::STRING);
         assert_eq!(TokenType::Literal.default_style_id(), StyleId::NUMBER);
-        assert_eq!(TokenType::Identifier.default_style_id(), StyleId::IDENTIFIER);
+        assert_eq!(
+            TokenType::Identifier.default_style_id(),
+            StyleId::IDENTIFIER
+        );
         assert_eq!(TokenType::Operator.default_style_id(), StyleId::OPERATOR);
     }
 
@@ -1631,7 +1654,10 @@ mod tests {
         let line = "for i in 0..10 {";
         let (tokens, _) = lex_line(&rules, line, LexerState::Normal);
 
-        let op = tokens.iter().find(|t| t.token_type == TokenType::Operator).unwrap();
+        let op = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::Operator)
+            .unwrap();
         assert_eq!(op.slice(line), "..");
 
         let numbers: Vec<&str> = tokens
@@ -1674,7 +1700,10 @@ mod tests {
         let (tokens, state) = lex_line(&rules, line, LexerState::Normal);
         assert_eq!(state, LexerState::Normal);
 
-        let comment = tokens.iter().find(|t| t.token_type == TokenType::Comment).unwrap();
+        let comment = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::Comment)
+            .unwrap();
         assert_eq!(comment.slice(line), "/* outer /* inner */ outer */");
     }
 
@@ -1720,7 +1749,10 @@ mod tests {
         let (tokens, state) = lex_line(&rules, line, LexerState::Normal);
         assert_eq!(state, LexerState::Normal);
 
-        let str_tok = tokens.iter().find(|t| t.token_type == TokenType::String).unwrap();
+        let str_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::String)
+            .unwrap();
         assert_eq!(str_tok.slice(line), r#""Hello \"World\" \n \t""#);
     }
 
@@ -1733,8 +1765,14 @@ mod tests {
         let (tokens, state) = lex_line(&rules, line, LexerState::Normal);
         assert_eq!(state, LexerState::Normal);
 
-        let raw_tok = tokens.iter().find(|t| t.token_type == TokenType::String).unwrap();
-        assert_eq!(raw_tok.slice(line), r##"r#"raw "quotes" and \backslashes"#"##);
+        let raw_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::String)
+            .unwrap();
+        assert_eq!(
+            raw_tok.slice(line),
+            r##"r#"raw "quotes" and \backslashes"#"##
+        );
 
         // Multi-line raw string
         let r_line1 = r##"let multiline = r##"line 1"##;
@@ -1937,10 +1975,13 @@ mod tests {
     #[test]
     fn test_performance_budget_500_lines_under_100ms() {
         let rules = SyntaxRules::rust();
-        let template_line = "    let mut sum: u64 = calculate_value(index * 2, true, \"benchmark\");\n";
+        let template_line =
+            "    let mut sum: u64 = calculate_value(index * 2, true, \"benchmark\");\n";
         let mut document = String::with_capacity(template_line.len() * 500);
         for i in 0..500 {
-            document.push_str(&format!("    let mut sum_{i}: u64 = calculate_value(index * 2, true, \"benchmark_{i}\");\n"));
+            document.push_str(&format!(
+                "    let mut sum_{i}: u64 = calculate_value(index * 2, true, \"benchmark_{i}\");\n"
+            ));
         }
 
         let start = Instant::now();
@@ -1949,7 +1990,7 @@ mod tests {
         let elapsed = start.elapsed();
 
         assert_eq!(cache.line_count(), 501); // 500 lines + trailing newline
-        // Tight 100 ms cap locally; CI uses the shared duration multiplier.
+                                             // Tight 100 ms cap locally; CI uses the shared duration multiplier.
         let limit = native_gui::test_budget::duration_budget(Duration::from_millis(100));
         assert!(
             elapsed <= limit,
@@ -1964,10 +2005,16 @@ mod tests {
         let (tokens, state) = lex_line(&rules, line, LexerState::Normal);
         assert_eq!(state, LexerState::Normal);
 
-        let str_tok = tokens.iter().find(|t| t.token_type == TokenType::String).unwrap();
+        let str_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::String)
+            .unwrap();
         assert_eq!(str_tok.slice(line), r#""こんにちは世界 🦀""#);
 
-        let comment_tok = tokens.iter().find(|t| t.token_type == TokenType::Comment).unwrap();
+        let comment_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::Comment)
+            .unwrap();
         assert_eq!(comment_tok.slice(line), "// Комментарий на русском");
     }
 
@@ -1977,7 +2024,10 @@ mod tests {
         let line = "#[derive(Debug, Clone)]";
         let (tokens, _) = lex_line(&rules, line, LexerState::Normal);
 
-        let hash_tok = tokens.iter().find(|t| t.token_type == TokenType::Punctuation && t.style_id() == StyleId::ATTRIBUTE).unwrap();
+        let hash_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::Punctuation && t.style_id() == StyleId::ATTRIBUTE)
+            .unwrap();
         assert_eq!(hash_tok.slice(line), "#");
     }
 
@@ -1987,10 +2037,16 @@ mod tests {
         let line = r#"let b_str = b"hello\0"; let b_char = b'x';"#;
         let (tokens, _) = lex_line(&rules, line, LexerState::Normal);
 
-        let str_tok = tokens.iter().find(|t| t.token_type == TokenType::String).unwrap();
+        let str_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::String)
+            .unwrap();
         assert_eq!(str_tok.slice(line), r#"b"hello\0""#);
 
-        let char_tok = tokens.iter().find(|t| t.token_type == TokenType::Literal).unwrap();
+        let char_tok = tokens
+            .iter()
+            .find(|t| t.token_type == TokenType::Literal)
+            .unwrap();
         assert_eq!(char_tok.slice(line), "b'x'");
     }
 
@@ -2027,7 +2083,13 @@ mod tests {
         cache.invalidate_line(2);
         assert!(cache.is_line_dirty(2));
 
-        let lines = ["let a = 1;", "let b = 2;", "let c = 300;", "let d = 4;", "let e = 5;"];
+        let lines = [
+            "let a = 1;",
+            "let b = 2;",
+            "let c = 300;",
+            "let d = 4;",
+            "let e = 5;",
+        ];
         let relexed = cache.ensure_viewport_lexed(0, 3, |idx| lines.get(idx).copied());
         assert_eq!(relexed, 1); // only line 2 relexed
         assert!(!cache.is_line_dirty(2));
@@ -2047,4 +2109,3 @@ mod tests {
         assert_eq!(spans[0].length_bytes, 1); // 't' from "let"
     }
 }
-

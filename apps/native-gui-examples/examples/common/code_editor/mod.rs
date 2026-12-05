@@ -12,6 +12,6 @@ pub use buffer::{
     TextPosition, TextRange, UndoTransactionToken,
 };
 pub use syntax::{
-    IncrementalLexerCache, KeywordBank, Lexer, LexerProperties, LexerState, LineLexResult,
-    StyleId, StyleSpan, SyntaxRules, Token, TokenStream, TokenType,
+    IncrementalLexerCache, KeywordBank, Lexer, LexerProperties, LexerState, LineLexResult, StyleId,
+    StyleSpan, SyntaxRules, Token, TokenStream, TokenType,
 };

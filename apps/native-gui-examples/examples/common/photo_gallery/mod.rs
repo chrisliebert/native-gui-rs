@@ -21,6 +21,7 @@ pub mod ratings;
 pub mod shell;
 pub mod state;
 pub mod thumbs;
+pub mod viewer;
 
 pub use layout::{
     clamp_page, columns_for, content_size, fit_tile_grid, grid_shape, page_count, page_window,

@@ -178,7 +178,7 @@ Heap growth is linear in the number of widgets. The marginal per-widget footprin
 4. **Backend Shadow State**: The Mock backend's internal tracking maps and simulated event targets.
 
 ### 6.2 Operating System Process Footprint (Win32 Native Backend)
-Process memory was measured on 2026-12-05 on Windows 11 ARM64 for the `gui_widget_window` release binary 3.0 seconds post-display. Peak working set and sizes come from `scripts/measure_memory.sh` and `scripts/measure_binary_size.sh` ([raw output](runs/2026-12-05-win11-arm64/README.md)); `measure_memory.sh` does not report private bytes on Windows, so that row is the same 3 s sample from `scripts/benchmarks/run_comparison.ps1`.
+Process memory was measured on 2026-12-05 on Windows 11 ARM64 for the `gui_widget_window` release binary 3.0 seconds post-display. Peak working set and sizes come from `scripts/measure_memory.sh` and `scripts/measure_binary_size.sh` ([raw output](runs/2026-12-05-win11-arm64/README.md)); the 2026-12-05 `measure_memory.sh` output was taken before the script printed private bytes (it now prints `private_bytes=` on Windows), so that row is the same 3 s sample from `scripts/benchmarks/run_comparison.ps1`.
 
 | Metric | Measured Value | Definition & Architectural Context |
 |---|---|---|

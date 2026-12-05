@@ -13,12 +13,12 @@
 
 #[cfg(not(test_standalone))]
 use super::layout::{
-    apply_pan_delta, clamp_pan, clamp_zoom_scale, damage_rect_to_screen,
-    filter_mode_for_scale, forward_transform, inverse_transform, pan_for_focal_zoom,
-    reset_actual_size as layout_reset_actual_size, validate_zoom_pan_capabilities,
-    zoom_in_scale, zoom_out_scale, zoom_to_fit as layout_zoom_to_fit, CanvasCapabilities,
-    CanvasFilterMode, ViewerZoomPan, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_100_PERCENT,
-    ZOOM_LADDER, ZOOM_PERCENTAGES,
+    apply_pan_delta, clamp_pan, clamp_zoom_scale, damage_rect_to_screen, filter_mode_for_scale,
+    forward_transform, inverse_transform, pan_for_focal_zoom,
+    reset_actual_size as layout_reset_actual_size, validate_zoom_pan_capabilities, zoom_in_scale,
+    zoom_out_scale, zoom_to_fit as layout_zoom_to_fit, CanvasCapabilities, CanvasFilterMode,
+    ViewerZoomPan, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_100_PERCENT, ZOOM_LADDER,
+    ZOOM_PERCENTAGES,
 };
 
 #[cfg(test_standalone)]
@@ -28,12 +28,12 @@ mod layout;
 #[allow(unused_imports)]
 #[cfg(test_standalone)]
 use layout::{
-    apply_pan_delta, clamp_pan, clamp_zoom_scale, damage_rect_to_screen,
-    filter_mode_for_scale, forward_transform, inverse_transform, pan_for_focal_zoom,
-    reset_actual_size as layout_reset_actual_size, validate_zoom_pan_capabilities,
-    zoom_in_scale, zoom_out_scale, zoom_to_fit as layout_zoom_to_fit, CanvasCapabilities,
-    CanvasFilterMode, ViewerZoomPan, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_100_PERCENT,
-    ZOOM_LADDER, ZOOM_PERCENTAGES,
+    apply_pan_delta, clamp_pan, clamp_zoom_scale, damage_rect_to_screen, filter_mode_for_scale,
+    forward_transform, inverse_transform, pan_for_focal_zoom,
+    reset_actual_size as layout_reset_actual_size, validate_zoom_pan_capabilities, zoom_in_scale,
+    zoom_out_scale, zoom_to_fit as layout_zoom_to_fit, CanvasCapabilities, CanvasFilterMode,
+    ViewerZoomPan, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_100_PERCENT, ZOOM_LADDER,
+    ZOOM_PERCENTAGES,
 };
 
 /// Maximum GPU texture dimension (16384 x 16384 section 5.4).
@@ -65,10 +65,16 @@ impl std::fmt::Display for ViewerError {
         match self {
             Self::UnsupportedCapability(cap) => write!(f, "unsupported canvas capability: {cap}"),
             Self::DimensionLimitExceeded { width, height, max } => {
-                write!(f, "image dimensions ({width}x{height}) exceed maximum cap {max}")
+                write!(
+                    f,
+                    "image dimensions ({width}x{height}) exceed maximum cap {max}"
+                )
             }
             Self::MemoryCeilingExceeded { bytes, max } => {
-                write!(f, "texture allocation ({bytes} bytes) exceeds ceiling {max} bytes")
+                write!(
+                    f,
+                    "texture allocation ({bytes} bytes) exceeds ceiling {max} bytes"
+                )
             }
             Self::InvalidViewport { width, height } => {
                 write!(f, "invalid viewport dimensions ({width}x{height})")
@@ -187,9 +193,10 @@ pub fn map_key_to_action(key_name: &str, modifiers: KeyModifiers) -> Option<View
 }
 
 /// Interactive pointer drag gesture state machine.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum GestureState {
     /// No pointer gesture active.
+    #[default]
     Idle,
     /// Active drag pan gesture tracking starting and current coordinates.
     Dragging {
@@ -200,12 +207,6 @@ pub enum GestureState {
         current_x: f64,
         current_y: f64,
     },
-}
-
-impl Default for GestureState {
-    fn default() -> Self {
-        Self::Idle
-    }
 }
 
 impl GestureState {
@@ -228,9 +229,10 @@ impl GestureState {
 }
 
 /// Active viewer display presentation mode.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum ViewerDisplayMode {
     /// Fit-to-window mode (preserves aspect ratio, centered).
+    #[default]
     Fit,
     /// 100% natural 1:1 pixel scaling.
     ActualSize,
@@ -238,12 +240,6 @@ pub enum ViewerDisplayMode {
     CustomZoom(f64),
     /// Headless or non-accelerated fallback to fit-only.
     FallbackFitOnly,
-}
-
-impl Default for ViewerDisplayMode {
-    fn default() -> Self {
-        Self::Fit
-    }
 }
 
 /// Screen damage invalidation region.
@@ -547,7 +543,10 @@ impl ViewerInteractionBridge {
     }
 
     /// Handles high-level discrete keyboard navigation and zoom commands.
-    pub fn handle_key_action(&mut self, action: ViewerKeyAction) -> Result<ViewerDamage, ViewerError> {
+    pub fn handle_key_action(
+        &mut self,
+        action: ViewerKeyAction,
+    ) -> Result<ViewerDamage, ViewerError> {
         match action {
             ViewerKeyAction::ZoomIn => self.zoom_in(),
             ViewerKeyAction::ZoomOut => self.zoom_out(),
@@ -676,7 +675,9 @@ impl ViewerInteractionBridge {
     /// Toggles between Fit and 1:1 Actual Size.
     pub fn toggle_fit_mode(&mut self) -> Result<ViewerDamage, ViewerError> {
         if self.display_mode == ViewerDisplayMode::FallbackFitOnly {
-            return Err(ViewerError::UnsupportedCapability("canvas_affine_transforms"));
+            return Err(ViewerError::UnsupportedCapability(
+                "canvas_affine_transforms",
+            ));
         }
         match self.display_mode {
             ViewerDisplayMode::Fit => self.reset_actual_size(),
@@ -921,8 +922,12 @@ mod tests {
         let cursor = (300.0, 200.0);
         let pixel_before = bridge.screen_to_image(cursor.0, cursor.1);
 
-        bridge.zoom_in_around(cursor).expect("zoom in around cursor"); // 100% -> 150%
-        bridge.zoom_in_around(cursor).expect("zoom in around cursor"); // 150% -> 200%
+        bridge
+            .zoom_in_around(cursor)
+            .expect("zoom in around cursor"); // 100% -> 150%
+        bridge
+            .zoom_in_around(cursor)
+            .expect("zoom in around cursor"); // 150% -> 200%
         assert_eq!(bridge.scale(), 2.00);
 
         let pixel_after = bridge.screen_to_image(cursor.0, cursor.1);
@@ -1000,7 +1005,9 @@ mod tests {
         bridge.set_zoom_scale(4.0, None).expect("zoom in");
         assert_eq!(bridge.scale(), 4.0);
 
-        bridge.handle_key_action(ViewerKeyAction::ActualSize).expect("key reset");
+        bridge
+            .handle_key_action(ViewerKeyAction::ActualSize)
+            .expect("key reset");
         assert_eq!(bridge.scale(), 1.00);
         assert_eq!(bridge.display_mode, ViewerDisplayMode::ActualSize);
     }
@@ -1031,15 +1038,21 @@ mod tests {
 
         assert_eq!(
             bridge.set_zoom_scale(2.0, None),
-            Err(ViewerError::UnsupportedCapability("canvas_affine_transforms"))
+            Err(ViewerError::UnsupportedCapability(
+                "canvas_affine_transforms"
+            ))
         );
         assert_eq!(
             bridge.handle_wheel(100.0, 100.0, 1.0),
-            Err(ViewerError::UnsupportedCapability("canvas_affine_transforms"))
+            Err(ViewerError::UnsupportedCapability(
+                "canvas_affine_transforms"
+            ))
         );
         assert_eq!(
             bridge.canvas_transform_matrix_2x3(),
-            Err(ViewerError::UnsupportedCapability("canvas_affine_transforms"))
+            Err(ViewerError::UnsupportedCapability(
+                "canvas_affine_transforms"
+            ))
         );
         assert_eq!(bridge.status_line(), "Fit (Fallback)");
     }
@@ -1073,13 +1086,17 @@ mod tests {
         let cursor = (400.0, 300.0);
         let pt_before = bridge.screen_to_image(cursor.0, cursor.1);
 
-        bridge.handle_wheel(cursor.0, cursor.1, 1.0).expect("scroll up");
+        bridge
+            .handle_wheel(cursor.0, cursor.1, 1.0)
+            .expect("scroll up");
         assert_eq!(bridge.scale(), 1.50);
         let pt_after = bridge.screen_to_image(cursor.0, cursor.1);
         assert!((pt_before.0 - pt_after.0).abs() < 1e-6);
         assert!((pt_before.1 - pt_after.1).abs() < 1e-6);
 
-        bridge.handle_wheel(cursor.0, cursor.1, -1.0).expect("scroll down");
+        bridge
+            .handle_wheel(cursor.0, cursor.1, -1.0)
+            .expect("scroll down");
         assert_eq!(bridge.scale(), 1.00);
     }
 
@@ -1089,10 +1106,14 @@ mod tests {
         bridge.zoom_to_fit();
         assert_ne!(bridge.scale(), 1.00);
 
-        bridge.handle_double_click(400.0, 300.0).expect("double click into 100%");
+        bridge
+            .handle_double_click(400.0, 300.0)
+            .expect("double click into 100%");
         assert_eq!(bridge.scale(), 1.00);
 
-        bridge.handle_double_click(400.0, 300.0).expect("double click back to fit");
+        bridge
+            .handle_double_click(400.0, 300.0)
+            .expect("double click back to fit");
         assert_eq!(bridge.display_mode, ViewerDisplayMode::Fit);
     }
 

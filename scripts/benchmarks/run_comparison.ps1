@@ -129,6 +129,136 @@ public class NgrsBenchWin32 {
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint period);
     [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint period);
 
+    // A job object that ends every process in it when it is terminated or
+    // when its last handle closes. Electron starts renderer, GPU and utility
+    // children that outlive the launched process; they also inherit this
+    // script's redirected stdout, so one left running keeps a piped caller
+    // waiting for the pipe to close. Putting the launched process in a job
+    // lets cleanup end the whole tree, including children whose parent has
+    // already exited.
+    [StructLayout(LayoutKind.Sequential)]
+    struct JobBasicLimit {
+        public long PerProcessUserTimeLimit;
+        public long PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize;
+        public UIntPtr MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass;
+        public uint SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct JobIoCounters {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct JobExtendedLimit {
+        public JobBasicLimit BasicLimitInformation;
+        public JobIoCounters IoInfo;
+        public UIntPtr ProcessMemoryLimit;
+        public UIntPtr JobMemoryLimit;
+        public UIntPtr PeakProcessMemoryUsed;
+        public UIntPtr PeakJobMemoryUsed;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct JobBasicAccounting {
+        public long TotalUserTime;
+        public long TotalKernelTime;
+        public long ThisPeriodTotalUserTime;
+        public long ThisPeriodTotalKernelTime;
+        public uint TotalPageFaultCount;
+        public uint TotalProcesses;
+        public uint ActiveProcesses;
+        public uint TotalTerminatedProcesses;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObjectW(IntPtr attributes, string name);
+    [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int infoClass, IntPtr info, uint length);
+    [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int infoClass, IntPtr info, uint length, IntPtr returnLength);
+    [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+
+    const int JobObjectBasicAccountingInformation = 1;
+    const int JobObjectExtendedLimitInformation = 9;
+    const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+
+    // Returns a job whose processes are ended when it is closed, or
+    // IntPtr.Zero when the job could not be created or configured (the
+    // caller then falls back to ending the tree by parent links).
+    public static IntPtr CreateKillOnCloseJob() {
+        IntPtr job = CreateJobObjectW(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) { return IntPtr.Zero; }
+        JobExtendedLimit limit = new JobExtendedLimit();
+        limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        int size = Marshal.SizeOf(typeof(JobExtendedLimit));
+        IntPtr buffer = Marshal.AllocHGlobal(size);
+        try {
+            Marshal.StructureToPtr(limit, buffer, false);
+            if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, buffer, (uint)size)) {
+                CloseHandle(job);
+                return IntPtr.Zero;
+            }
+        } finally {
+            Marshal.FreeHGlobal(buffer);
+        }
+        return job;
+    }
+
+    // Puts a started process, and so every child it starts afterwards, in the job.
+    public static bool AssignToJob(IntPtr job, System.Diagnostics.Process process) {
+        if (job == IntPtr.Zero || process == null) { return false; }
+        try { return AssignProcessToJobObject(job, process.Handle); } catch (Exception) { return false; }
+    }
+
+    // Ends every process in the job, waits until none is left (or the wait
+    // runs out), and closes the job handle.
+    public static void KillJob(IntPtr job, int waitMs) {
+        if (job == IntPtr.Zero) { return; }
+        TerminateJobObject(job, 1);
+        int size = Marshal.SizeOf(typeof(JobBasicAccounting));
+        IntPtr buffer = Marshal.AllocHGlobal(size);
+        try {
+            System.Diagnostics.Stopwatch wait = System.Diagnostics.Stopwatch.StartNew();
+            while (wait.ElapsedMilliseconds < waitMs) {
+                if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, buffer, (uint)size, IntPtr.Zero)) { break; }
+                JobBasicAccounting info = (JobBasicAccounting)Marshal.PtrToStructure(buffer, typeof(JobBasicAccounting));
+                if (info.ActiveProcesses == 0) { break; }
+                System.Threading.Thread.Sleep(5);
+            }
+        } finally {
+            Marshal.FreeHGlobal(buffer);
+            CloseHandle(job);
+        }
+    }
+
+    // Fallback when no job is available: `taskkill /T` walks the parent
+    // links while the root is still alive. Output is redirected and drained
+    // so taskkill does not hold this script's own stdout open.
+    public static void KillTree(int pid) {
+        try {
+            System.Diagnostics.ProcessStartInfo kill = new System.Diagnostics.ProcessStartInfo("taskkill.exe", "/PID " + pid + " /T /F");
+            kill.UseShellExecute = false;
+            kill.CreateNoWindow = true;
+            kill.RedirectStandardOutput = true;
+            kill.RedirectStandardError = true;
+            using (System.Diagnostics.Process process = System.Diagnostics.Process.Start(kill)) {
+                process.StandardOutput.ReadToEnd();
+                process.StandardError.ReadToEnd();
+                process.WaitForExit(10000);
+            }
+        } catch (Exception) { }
+    }
+
     // One timed launch. The Stopwatch starts immediately before Process.Start
     // (no PowerShell Start-Process overhead inside the measurement) and the
     // window poll sleeps 1 ms with a 1 ms timer period, instead of a 20 ms
@@ -139,12 +269,15 @@ public class NgrsBenchWin32 {
         psi.WorkingDirectory = workDir;
         psi.UseShellExecute = false;
         double shown = -1, loaded = -1;
+        IntPtr job = CreateKillOnCloseJob();
         timeBeginPeriod(1);
         System.Diagnostics.Process proc = null;
+        bool inJob = false;
         try {
             System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
             sw.Start();
             proc = System.Diagnostics.Process.Start(psi);
+            inJob = AssignToJob(job, proc);
             uint pid = (uint)proc.Id;
             while (sw.ElapsedMilliseconds < timeoutMs) {
                 if (shown < 0 && FindWindowForProcess(pid, title) != IntPtr.Zero) {
@@ -160,6 +293,17 @@ public class NgrsBenchWin32 {
             }
         } finally {
             timeEndPeriod(1);
+            // End the whole tree, not just the launched process, and wait
+            // until it is gone: a child left behind keeps the stdout this
+            // script inherited open, which hangs a caller that pipes it.
+            if (inJob) {
+                KillJob(job, 10000);
+            } else {
+                if (proc != null) {
+                    try { if (!proc.HasExited) { KillTree(proc.Id); } } catch (Exception) { }
+                }
+                if (job != IntPtr.Zero) { KillJob(job, 10000); }
+            }
             if (proc != null) {
                 try { if (!proc.HasExited) { proc.Kill(); } proc.WaitForExit(5000); } catch (Exception) { }
             }
@@ -270,45 +414,70 @@ function Get-DescendantProcessIds {
     return $result
 }
 
+function Stop-ProcessTree {
+    # Ends a process and everything it started. Electron's renderer, GPU and
+    # utility processes outlive the launched process and inherit this script's
+    # stdout, so leaving one behind both leaks an Electron tree and keeps a
+    # redirected pipe open for a caller that waits on it.
+    param([int]$RootPid)
+    $descendants = @()
+    try {
+        $descendants = @(Get-DescendantProcessIds -RootPid $RootPid -AllProcesses (Get-CimInstance Win32_Process))
+    } catch { }
+    & taskkill.exe /PID $RootPid /T /F 2>&1 | Out-Null
+    foreach ($descendantPid in $descendants) {
+        Stop-Process -Id $descendantPid -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Measure-WorkingSet {
     param([string]$ExePath, [string]$Title, [string[]]$ArgumentList = @(), [switch]$TreeWorkingSet)
     $startArgs = @{ FilePath = $ExePath; WorkingDirectory = (Split-Path $ExePath); PassThru = $true }
     if ($ArgumentList.Count -gt 0) { $startArgs['ArgumentList'] = $ArgumentList }
-    $proc = Start-Process @startArgs
-    $found = $false
-    $deadline = (Get-Date).AddSeconds(20)
-    while ((Get-Date) -lt $deadline) {
-        if ($proc.HasExited) { break }
-        $hwnd = [NgrsBenchWin32]::FindWindowForProcess([uint32]$proc.Id, $Title)
-        if ($hwnd -ne [IntPtr]::Zero) { $found = $true; break }
-        Start-Sleep -Milliseconds 20
-    }
-    if (-not $found) {
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        return $null
-    }
-    Start-Sleep -Seconds 3
-    $proc.Refresh()
-    $working = $proc.WorkingSet64
-    $peak = $proc.PeakWorkingSet64
-    $private = $proc.PrivateMemorySize64
-    $tree = $null
-    $children = 0
-    if ($TreeWorkingSet) {
-        # Electron's renderer/GPU children live outside the launched process;
-        # sum them so the cell can state the real runtime floor too.
-        $all = Get-CimInstance Win32_Process
-        $descendants = @(Get-DescendantProcessIds -RootPid $proc.Id -AllProcesses $all)
-        $children = $descendants.Count
-        $descendantBytes = [long]0
-        foreach ($descendantPid in $descendants) {
-            $child = $all | Where-Object { $_.ProcessId -eq $descendantPid } | Select-Object -First 1
-            if ($null -ne $child) { $descendantBytes += [long]$child.WorkingSetSize }
+    # The launched process and all its children live in one job so cleanup can
+    # end the whole tree even after the parent has exited.
+    $job = [NgrsBenchWin32]::CreateKillOnCloseJob()
+    $proc = $null
+    try {
+        $proc = Start-Process @startArgs
+        [void][NgrsBenchWin32]::AssignToJob($job, $proc)
+        $found = $false
+        $deadline = (Get-Date).AddSeconds(20)
+        while ((Get-Date) -lt $deadline) {
+            if ($proc.HasExited) { break }
+            $hwnd = [NgrsBenchWin32]::FindWindowForProcess([uint32]$proc.Id, $Title)
+            if ($hwnd -ne [IntPtr]::Zero) { $found = $true; break }
+            Start-Sleep -Milliseconds 20
         }
-        $tree = $working + $descendantBytes
+        if (-not $found) {
+            return $null
+        }
+        Start-Sleep -Seconds 3
+        $proc.Refresh()
+        $working = $proc.WorkingSet64
+        $peak = $proc.PeakWorkingSet64
+        $private = $proc.PrivateMemorySize64
+        $tree = $null
+        $children = 0
+        if ($TreeWorkingSet) {
+            # Electron's renderer/GPU children live outside the launched process;
+            # sum them so the cell can state the real runtime floor too.
+            $all = Get-CimInstance Win32_Process
+            $descendants = @(Get-DescendantProcessIds -RootPid $proc.Id -AllProcesses $all)
+            $children = $descendants.Count
+            $descendantBytes = [long]0
+            foreach ($descendantPid in $descendants) {
+                $child = $all | Where-Object { $_.ProcessId -eq $descendantPid } | Select-Object -First 1
+                if ($null -ne $child) { $descendantBytes += [long]$child.WorkingSetSize }
+            }
+            $tree = $working + $descendantBytes
+        }
+        return [pscustomobject]@{ working_set_bytes = $working; peak_working_set_bytes = $peak; private_bytes = $private; tree_working_set_bytes = $tree; child_count = $children }
+    } finally {
+        # Runs on every exit path (window never appeared, early exit, error).
+        [NgrsBenchWin32]::KillJob($job, 10000)
+        if ($null -ne $proc) { Stop-ProcessTree -RootPid $proc.Id }
     }
-    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-    return [pscustomobject]@{ working_set_bytes = $working; peak_working_set_bytes = $peak; private_bytes = $private; tree_working_set_bytes = $tree; child_count = $children }
 }
 
 # --- Targets ----------------------------------------------------------------

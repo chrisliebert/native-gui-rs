@@ -159,8 +159,9 @@ minimal window is 2,872 bytes per widget for `flat_100`, 4,226 for `flat_1k` and
 ### Process (release example, single window)
 
 Measured three seconds after the window is shown, 2026-12-05. Working set comes
-from `scripts/measure_memory.sh`; that script does not report private bytes on
-Windows, so the private figure is the same 3 s sample taken by
+from `scripts/measure_memory.sh`; that run's output was taken before the script
+printed private bytes (it now prints `private_bytes=` on Windows), so the
+private figure is the same 3 s sample taken by
 `scripts/benchmarks/run_comparison.ps1` in the
 [2026-12-05 comparison bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.json).
 

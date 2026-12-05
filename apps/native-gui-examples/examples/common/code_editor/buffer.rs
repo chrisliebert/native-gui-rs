@@ -907,13 +907,11 @@ impl PieceTableBuffer {
         let line_text = self.get_line(line_col.line)?;
 
         let mut byte_offset = 0;
-        let mut char_count = 0;
-        for ch in line_text.chars() {
+        for (char_count, ch) in line_text.chars().enumerate() {
             if char_count == line_col.column || ch == '\n' || ch == '\r' {
                 break;
             }
             byte_offset += ch.len_utf8();
-            char_count += 1;
         }
 
         Ok(TextPosition(line_start + byte_offset))
