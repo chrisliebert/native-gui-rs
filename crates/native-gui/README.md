@@ -19,6 +19,8 @@ Default features include the core widget set and the headless `MockBackend` so `
 - WebAssembly DOM: `--features web-backend` (`wasm32-unknown-unknown`)
 - Headless cell-grid TUI: `--features tui-backend`
 
+Optional widgets are off by default: `--features property-grid`, `--features styled-text`, and `--features webview` (`advanced-controls` turns on the first two).
+
 ## Quick Start
 
 ```rust,no_run

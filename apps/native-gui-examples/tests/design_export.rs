@@ -532,7 +532,7 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .find(|file| file.path == Path::new("README.md"))
         .unwrap()
         .contents;
-    assert!(readme.contains("not being advertised as a published crates.io package"));
+    assert!(readme.contains("checkout-local path dependency"));
     assert!(readme.contains("cargo run --no-default-features --features cocoa-backend"));
 
     write(&export).expect("write project files without replacing anything");

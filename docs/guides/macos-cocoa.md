@@ -150,9 +150,9 @@ generally feature-complete; unsupported capabilities remain explicit.
   `objc2-foundation` (0.3.2), and `objc2-app-kit` (0.3.2), completely removing the
   deprecated `cocoa 0.26` and `objc 0.2` dependencies.
 - **Screenshot lane**: Eliminated the unisolated whole-desktop captures. `docs/screenshots/manifest.json`
-  currently records **75 of 76** Cocoa screenshot examples captured (the 74 examples in
-  `scripts/capture_macos_screenshots.sh --category all` plus `gui_multi_select_dropdown` via
-  `--example gui_multi_select_dropdown`); `gui_widget_vulkan_canvas` is the sole explicitly
+  currently records **80 of 81** Cocoa screenshot examples captured (the roster in
+  `scripts/capture_macos_screenshots.sh --category all`, or any one example via
+  `--example <name>`); `gui_widget_vulkan_canvas` is the sole explicitly
   unsupported entry on macOS (`UnsupportedCapability("vulkan_surface")`). CoreGraphics window
   discovery and bounds validation provide window-scoped Retina captures.
 - **System tray (`NSStatusItem`/`NSMenu`) & `tray_live_smoke` (CAP-006)**: Implemented with `NSStatusItem` /

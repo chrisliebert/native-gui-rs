@@ -7,7 +7,7 @@ estimated. Cells that could not be exercised say `not-run` and why.
 These cells are not comparable with the Windows or macOS lanes.
 
 - **Date:** 2026-12-02 17:57 UTC
-- **Host:** CPU model not recorded (12 cores / 12 threads) · 32 GB RAM · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) · XFCE on X11 (xfwm4, compositing on) · CPU governor and clocks not recorded, all idle states enabled · 2944x1840 @ 90 Hz, 100% scale · Rust 1.93.0 · built from commit 529e11e6 · run 2026-12-02
+- **Host:** Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB RAM · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) · XFCE on X11 (xfwm4, compositing on) · CPU governor and clocks not recorded, all idle states enabled · 2944x1840 @ 90 Hz, 100% scale · Rust 1.93.0 · built from commit 529e11e6 · run 2026-12-02
 - **Launch condition:** SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)
 - **CPU power:** CPU governor and clocks not recorded, all idle states enabled
 - **Measured core clock:** not sampled
@@ -37,7 +37,7 @@ These cells are not comparable with the Windows or macOS lanes.
 - **Tauri page loaded:** median 733.3 ms (P10 720.0 / P90 758.4 ms, n=31), timed in the same launches as the row above. The comparator renames its window when WebKitGTK reports the page finished loading, so this is the earliest point its content can be on screen.
 - **Executable architecture (ELF):** native-gui ARM64, native-gui software ARM64, Tauri ARM64.
 
-<sub>Measured on: CPU model not recorded (12 cores / 12 threads) · 32 GB RAM · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) · XFCE on X11 (xfwm4, compositing on) · CPU governor and clocks not recorded, all idle states enabled · 2944x1840 @ 90 Hz, 100% scale · Rust 1.93.0 · built from commit 529e11e6 · run 2026-12-02</sub>
+<sub>Measured on: Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) · 32 GB RAM · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) · Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) · XFCE on X11 (xfwm4, compositing on) · CPU governor and clocks not recorded, all idle states enabled · 2944x1840 @ 90 Hz, 100% scale · Rust 1.93.0 · built from commit 529e11e6 · run 2026-12-02</sub>
 
 Interpreting the columns:
 

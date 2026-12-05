@@ -12,7 +12,7 @@ This audit evaluates the architectural maturity, cross-platform control fidelity
 
 ### Summary Verdict: **PRE-PUBLISH RELEASE CANDIDATE (RC)**
 
-- **Widget Catalog**: **34/34** `WidgetKind` variants declared in `widgets::ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`), implemented in the shared model and validated on the headless Mock backend (`crates/native-gui/tests/functional_flow.rs`), plus Web (`native-gui-web`) and TUI (`native-gui-tui`) lanes.
+- **Widget Catalog**: **34/34** `WidgetKind` variants declared in `widgets::ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`), implemented in the shared model and validated on the headless Mock backend (`crates/native-gui/tests/functional_flow.rs`), plus Web (`native-gui-web`) and TUI (`native-gui-tui`) lanes. The opt-in `PropertyGrid`, `StyledText`, and `WebView` widgets are built on these kinds (`PropertyGrid` and `WebView` host on `Container`, `StyledText` on `RichText`), for 37 widgets in total.
 - **Core Desktop Parity**: **Tier 1 Parity** across Windows (Win32), Linux (GTK4), and macOS (Cocoa/AppKit via `objc2`), including native `ColorDialog` and `FontDialog` mappings across all three desktop backends, native `RichText` and `MultiSelect` controls, table/outline bridges, and native menu/toolbar composition.
 - **API Stability**: The public `Ui<B>`, `App<B>`, and `WidgetSpec` interfaces conform to SemVer stability requirements, with backend implementation details encapsulated behind the `Backend` trait seam (`crates/native-gui-core/src/ui.rs`).
 - **Hygiene & Verification**: Automated verification scripts enforce claim-evidence linkage (`scripts/check_claims.py`), documentation encoding (`scripts/check_mojibake.py`), `SAFETY` comment coverage (`scripts/check_safety_comments.py`), and package allowlists (`scripts/check_package_allowlist.py`).
@@ -83,10 +83,10 @@ Every widget kind in `widgets::ALL_KINDS` (`crates/native-gui-core/src/widgets.r
 | Matrix Cell | Focus | Tooling / Runtime | Gate Criteria | Platform / CI Posture |
 |---|---|---|---|---|
 | `MATRIX-001` / `004` / `006` | L0–L2 Mock & Core Tests | Cargo Test / Nextest (`MockBackend`) | 100% pass across all 34 kinds | **Live** on Linux, Windows, macOS runners |
-| `MATRIX-002` | GTK4 (X11) L0–L4 | Cargo + `xvfb-run` + Capture Scripts | Clean build, E2E + AT-SPI + 75/76 gallery | **Live** on Linux runner (off-host on macOS/Windows: `compile-only`) |
-| `MATRIX-005` | Win32 L0–L3 | Cargo + PowerShell Native Runner | Clean build, examples smoke + 75/76 gallery | **Live** on Windows runner (off-host on macOS/Linux: `compile-only`) |
-| `MATRIX-007` | Cocoa L0–L2 (CI) + L0–L3 (macOS Host) | Cargo + `objc2` `0.6.4+` + AppKit Contracts & Smokes | Unit/feature slices, `cocoa_contracts`, 5 smokes, 75/76 Retina captures | **Live** on Apple Silicon macOS (CI job runs L0–L2 headless) |
-| Web / TUI | WASM DOM & Cell-Grid Lanes | `native-gui-web` / `native-gui-tui` | Host contracts + wasm32 check + 76/76 gallery | TUI host-runnable everywhere; Web browser capture requires Firefox + BiDi |
+| `MATRIX-002` | GTK4 (X11) L0–L4 | Cargo + `xvfb-run` + Capture Scripts | Clean build, E2E + AT-SPI + 80/81 gallery | **Live** on Linux runner (off-host on macOS/Windows: `compile-only`) |
+| `MATRIX-005` | Win32 L0–L3 | Cargo + PowerShell Native Runner | Clean build, examples smoke + 80/81 gallery | **Live** on Windows runner (off-host on macOS/Linux: `compile-only`) |
+| `MATRIX-007` | Cocoa L0–L2 (CI) + L0–L3 (macOS Host) | Cargo + `objc2` `0.6.4+` + AppKit Contracts & Smokes | Unit/feature slices, `cocoa_contracts`, 5 smokes, 80/81 Retina captures | **Live** on Apple Silicon macOS (CI job runs L0–L2 headless) |
+| Web / TUI | WASM DOM & Cell-Grid Lanes | `native-gui-web` / `native-gui-tui` | Host contracts + wasm32 check + 80/81 gallery | TUI host-runnable everywhere; Web browser capture requires Firefox + BiDi |
 
 *Platform scope note (per [Agent Verification Contract](../guides/agent-verification-contract.md))*: Native runtime execution and screenshot verification only apply on the matching host OS (`ubuntu-latest`/Linux for GTK4 X11, `windows-latest` for Win32, Apple Silicon macOS for Cocoa/AppKit). On non-native hosts, sibling desktop backends are checked via cross-target compilation (`compile-only`) only.
 

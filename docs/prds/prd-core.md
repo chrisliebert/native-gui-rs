@@ -30,7 +30,7 @@ In addition to core desktop rendering, Native GUI v1.0 includes an application h
 
 - Establish Native GUI as a reliable native Rust GUI framework across desktop, web, and terminal environments by maintaining verified parity across Windows, Linux, macOS, WebAssembly, and TUI.
 - Publish a semver-stable `1.0.0` crate ecosystem on crates.io under the MIT license across the 10 publishable workspace crates (`native-gui-core`, `native-gui`, backend crates, `native-gui-host`, `native-gui-showcase`), while keeping example and designer apps (`apps/native-gui-examples`, `apps/native-gui-builder`) unpublished in the same monorepo.
-- Support production application development across diverse domains, demonstrated by 76 `gui_*` native examples (including 72 `mock_*` headless twins) such as File Manager, MarkPad, Drawing Board, Photo Gallery, CSV Workbench, SQLite Explorer, Spreadsheet, and Job Runner.
+- Support production application development across diverse domains, demonstrated by 81 `gui_*` native examples (including 77 `mock_*` headless twins) such as File Manager, MarkPad, Drawing Board, Photo Gallery, CSV Workbench, SQLite Explorer, Spreadsheet, and Job Runner.
 - Ensure lightweight deployments with compact stripped release binaries (`<= 0.90 MB` baseline for `release-small` under `tools/size-probe`).
 - Maintain rigorous engineering hygiene through automated CI matrices (`MATRIX-001`–`MATRIX-007`, levels L0–L4), visual glitch heuristics, and a binding Agent Verification Contract (`docs/guides/agent-verification-contract.md`).
 
@@ -226,7 +226,7 @@ The abstraction layer supports six first-party backends:
 - Add Native GUI to any Cargo project: `cargo add native-gui`. Default features (`default = ["full"]`) enable the core modules, all 8 widget families, and the headless `mock` backend; no native OS backend is enabled by default, so desktop builds select a backend feature such as `windows-backend`, `gtk-backend`, or `cocoa-backend`.
 - For lean applications, disable default features and pick desired families: `native-gui = { version = "1.0", default-features = false, features = ["widgets-text", "widgets-containers", "windows-backend"] }`.
 - Follow `docs/guides/tutorial.md` to construct a complete desktop window in minutes.
-- Explore 76 `gui_*` native examples (including 72 `mock_*` headless twins) in `apps/native-gui-examples/examples/`.
+- Explore 81 `gui_*` native examples (including 77 `mock_*` headless twins) in `apps/native-gui-examples/examples/`.
 
 ### 5.2 Core authoring experience
 

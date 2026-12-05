@@ -1,7 +1,7 @@
 # Widget Reference
 
 Choose a native control, see what it looks like, and find the options and events
-you need. This reference covers all 34 shared `WidgetKind` variants in `native-gui` (verified against `ALL_KINDS` in `crates/native-gui-core/src/widgets.rs`), from a push button to a retained drawing surface.
+you need. This reference covers all 34 shared `WidgetKind` variants in `native-gui` (verified against `ALL_KINDS` in `crates/native-gui-core/src/widgets.rs`), from a push button to a retained drawing surface, plus the opt-in `PropertyGrid`, `StyledText`, and `WebView` widgets built on top of them: 37 widgets in all.
 
 **Start here:** [Choose a widget](#category-index) ·
 [Native appearance](#one-api-native-appearance) ·

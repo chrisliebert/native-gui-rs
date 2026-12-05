@@ -64,7 +64,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs.
 - 🚀 **Compact binary & lean footprint:** The bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64), and about **0.9 MB** with the size-optimized `release-small` profile (Linux GTK4, tools/size-probe 2026-10-03 baseline). That is small enough for lightweight system utilities and background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
-- 📋 **PropertyGrid, StyledText, and WebView:** optional widgets. `advanced-controls` enables `PropertyGrid` and `StyledText`. The separate `webview` feature (off by default) hosts the system engine — WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux — as a widget.
+- 📋 **PropertyGrid, StyledText, and WebView:** optional widgets, enabled with the `property-grid`, `styled-text`, and `webview` features (`advanced-controls` turns on the first two). `WebView` hosts the system engine — WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux — as a widget.
 - 📜 **MIT Licensed:** No dual licensing and no commercial-use restrictions.
 
 ---

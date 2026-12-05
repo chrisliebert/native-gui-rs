@@ -12,7 +12,7 @@ for p in /opt/homebrew/bin /usr/local/bin "$HOME/.local/share/fnm/current/bin" "
 done
 
 echo "======================================================================"
-echo " Native GUI — Web Backend Verification Lane (WASM-005 / B-1171)"
+echo " Native GUI — Web Backend Verification Lane"
 echo "======================================================================"
 
 echo ""

@@ -135,7 +135,7 @@ Every example binary in `apps/native-gui-examples/examples/` has been scanned fo
 
 | Application / Example Category | Files Checked | `unsafe` Usage |
 |---|:---:|---|
-| Non-GPU Widget Examples (`apps/native-gui-examples/examples/gui_widget_*.rs`, excluding `vulkan_canvas` & `metal_canvas`) | 34 | **0** `unsafe` lines |
+| Non-GPU Widget Examples (`apps/native-gui-examples/examples/gui_widget_*.rs`, excluding `vulkan_canvas` & `metal_canvas`) | 39 | **0** `unsafe` lines |
 | Non-GPU App & Demo Examples (`gui_calculator.rs`, `gui_text_editor.rs`, `gui_todo_board.rs`, `gui_markdown_editor.rs`, `gui_wysiwyg_editor.rs`, `gui_controls_lab.rs`, etc.) | 39 | **0** `unsafe` lines in UI code* |
 | Direct GPU Rendering Demos (`gui_widget_vulkan_canvas.rs`, `gui_widget_metal_canvas.rs`, `gui_gpu_paint.rs`) | 3 | Direct Vulkan (`ash`) / Metal (`objc2`) command-encoding FFI in user renderer modules (50, 4, and 54 `unsafe` lines respectively) |
 
@@ -512,7 +512,7 @@ fuzz_target!(|text: String| {
 ### 7.2 v1.0.0 Security & Safety Release Gates
 
 - [x] **Zero-Unsafe Default Core Invariant**: Shared library core (`native-gui-core` under default features) and `MockBackend` / `WebBackend` / `native-gui-host` / `native-gui-showcase` contain 0 `unsafe` blocks (opt-in `raw-window-handle` isolates its 2 `borrow_raw` blocks to `crates/native-gui-core/src/window_handle.rs`).
-- [x] **Zero-Unsafe Application Guarantee**: All 34 non-GPU native widget examples build and execute with 0 `unsafe` lines (direct Vulkan/Metal FFI `unsafe` is isolated to `gui_widget_vulkan_canvas.rs`, `gui_widget_metal_canvas.rs`, and `gui_gpu_paint.rs`).
+- [x] **Zero-Unsafe Application Guarantee**: All 39 non-GPU native widget examples build and execute with 0 `unsafe` lines (direct Vulkan/Metal FFI `unsafe` is isolated to `gui_widget_vulkan_canvas.rs`, `gui_widget_metal_canvas.rs`, and `gui_gpu_paint.rs`).
 - [x] **Miri UB Oracle Definition**: `safety-miri` CI job and `scripts/safety_evidence.sh miri` cover core and Mock unit tests with zero external layout provenance casts.
 - [x] **FFI Safety Comment Coverage**: All 1,102 Win32, 388 Cocoa, and 19 GTK4 `unsafe {` blocks (plus 6 Cocoa `unsafe impl` blocks) carry audited `SAFETY:` comments verified by `scripts/check_safety_comments.py` (`0` missing).
 - [x] **Atomic Resource Swaps**: Create-then-swap pattern verified on Win32 GDI brush, font, and window property allocations.

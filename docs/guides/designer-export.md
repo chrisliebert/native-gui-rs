@@ -53,11 +53,10 @@ dependencies, or launch the generated project.
 ## Checkout-local dependency
 
 `Cargo.toml` points at the Native GUI checkout from which the export was made. The
-generated project and README state this explicitly: native-gui is not treated as an
-available crates.io dependency. Keep that checkout at the recorded path or
-edit the `native-gui` path dependency if you move the project or use another
-checkout. This is a local development export, not a self-contained published
-package.
+generated project builds against the same version the design was made with. Keep
+that checkout at the recorded path or edit the `native-gui` path dependency if
+you move the project or use another checkout. To use the crates.io release
+instead, replace the path with `version = "1"`.
 
 ## Capability diagnostics
 

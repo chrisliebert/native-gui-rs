@@ -18,7 +18,7 @@ Most solutions force a choice:
 - **Commercial-friendly MIT** with optional paid Assurance support.
 
 ### Real-world evidence
-- 76 widget and app examples with cross-platform screenshots across 5 platforms (Windows, Linux, macOS, Web, TUI).
+- 81 widget and app examples with cross-platform screenshots across 5 platforms (Windows, Linux, macOS, Web, TUI).
 - Internal tools (native-gui-builder, Drawing Board, CSV editor, spreadsheet, Log Viewer, Markdown Editor) already dogfood the stack.
 - The claim-evidence ledger and testing matrix record which claims have runtime evidence, and on which platforms.
 

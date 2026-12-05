@@ -74,7 +74,7 @@ Single-user desktop app; no roles.
   - Supported CommonMark + GFM constructs: ATX/Setext headings, emphasis, strong, strikethrough, inline code, fenced/indented code blocks, block quotes, ordered/unordered/task lists, links, autolinks, images, thematic breaks, tables.
 - **Live rendering (Priority: P0)**
   - The buffer text is never rewritten by rendering; styling is applied as style runs keyed by source byte ranges, so the caret and selection never jump while typing.
-  - Markdown markers (`#`, `**`, `` ` ``, `>`, and `[text](url)`) render "dimmed" (reduced contrast, smaller scale); the content they mark renders with the target style.
+  - Markdown markers (`#`, `**`, `` ` ``, `>`, and the brackets and parentheses of links) render "dimmed" (reduced contrast, smaller scale); the content they mark renders with the target style.
   - Restyling is incremental-friendly (whole-document restyle must stay under 16 ms for a 100 KB document on the Mock benchmark; native rows measure their own budget).
 - **Formatting commands (Priority: P0)**
   - Toggle bold, italic, strikethrough, inline code on the selection (or the word at the caret); toggling twice is the identity.
