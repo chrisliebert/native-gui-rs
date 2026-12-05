@@ -1,7 +1,7 @@
 # Shared Rust Task Computation
 
 This standalone crate implements the frozen W1 form computation for
-[BENCH-001/1.0.0](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
+[equivalent-workload contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
 It stays outside the default workspace.
 
 `FormState` owns ten groups of four typed fields. `Action::from_record` reads

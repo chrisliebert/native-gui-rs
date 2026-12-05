@@ -1,7 +1,6 @@
 # Benchmark Comparators
 
-Reproducible framework comparisons for the project's comparison and marketing
-claims. Every framework renders the **same bare window** and is measured with
+Reproducible framework comparisons. Every framework renders the **same bare window** and is measured with
 the **same protocol**, so the numbers isolate framework + runtime cost rather
 than application work:
 
@@ -142,6 +141,13 @@ python3 scripts/benchmarks/run_comparison_linux.py
 python3 scripts/benchmarks/generate_comparison_charts.py --label linux --no-combined --out /tmp/linux-charts
 ```
 
+This runner has no `--label`. On a second Linux host (for example ARM64), write
+to a separate directory so the default x64 files are not overwritten:
+
+```sh
+python3 scripts/benchmarks/run_comparison_linux.py --output-dir target/bench-results/linux-arm64
+```
+
 The Linux sample-spread chart used on BENCHMARKS.md is `docs/images/startup-samples-linux.svg`. Tauri
 needs `libwebkit2gtk-4.1-dev`; GPUI needs the xkbcommon, X11-xcb, fontconfig,
 and Vulkan headers. `linux_floor.c` is a one-window GTK4 floor app timed with
@@ -245,7 +251,7 @@ The report's *Webview comparator cells* section is produced by the same script:
   quoting numbers publicly. Each row of `comparison.json` carries the same
   `host` object.
 - Electron runtime + app payload and the Tauri NSIS installer are measured in
-  the report's webview cells section (landed 2026-09-25). Electron
+  the report's webview cells section. Electron
   packaging beyond npm (electron-builder/forge installers, install-time memory)
   and the Tauri MSI (WiX) bundle stay unmeasured by design.
 

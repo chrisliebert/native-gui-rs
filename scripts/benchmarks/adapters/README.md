@@ -1,7 +1,7 @@
-# BENCH-003 / BENCH-004 Benchmark Task Adapters
+# Benchmark Task Adapters
 
 This package contains deterministic workload/protocol fixtures for the competitive
-Rust GUI benchmark suite ([`BENCH-001/1.0.0`](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)).
+Rust GUI benchmark suite ([equivalent-workload contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)).
 It does not implement native form, table or log applications. The framework
 metadata below describes intended substrates, not verified adapter support.
 Native W1-W3 adapters are not implemented yet.
@@ -83,6 +83,6 @@ python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework tauri
 # Discover all compiled adapter binaries
 python3 scripts/benchmarks/runner/runner.py discover-adapters
 
-# Manifest execution via BENCH-002 runner
+# Manifest execution via the runner
 python3 scripts/benchmarks/runner/runner.py run --manifest manifest.json --output raw/run.json --synthetic
 ```

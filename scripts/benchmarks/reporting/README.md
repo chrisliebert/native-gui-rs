@@ -1,22 +1,22 @@
-# BENCH-005 Deterministic Reporting
+# Deterministic Reporting
 
 This directory owns analysis only. It never launches an adapter, gathers timings,
 approves equivalence, or chooses a framework-wide winner. The frozen
-[BENCH-001 contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
+[equivalent-workload contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
 and its [constants](../../../docs/prds/competitive-task-benchmarks/contract-v1.json)
 are read-only inputs with pinned SHA-256 digests.
 
 ```sh
 python -B scripts/benchmarks/reporting/report.py \
-  --input /path/to/immutable-bundle/bundle.json \
-  --json /path/to/immutable-bundle/report.json \
-  --markdown /path/to/immutable-bundle/report.md
+  --input /path/to/input/input.json \
+  --json /path/to/output/report.json \
+  --markdown /path/to/output/report.md
 # Drift gate: verify the pinned contract digests without running a report.
 python -B scripts/benchmarks/reporting/report.py --check-contract
 ```
 
 Outputs must be new, distinct paths; existing files are never overwritten. Keep
-the Markdown beside the bundle so relative raw-artifact links resolve. The input
+the Markdown beside the input so relative raw-artifact links resolve. The input
 must not change during analysis. Malformed input or unreadable output produces an
 explicit stderr rejection and exit 2. Semantic admission failures produce a
 diagnostic report with reasons and null statistics, not zero-valued scores.
@@ -25,7 +25,7 @@ Output bytes contain no generation clock, machine path, or nondeterministic IDs.
 ## Re-Pinning the Frozen Contract
 
 `FROZEN_HASHES` in [report.py](report.py) pins the SHA-256 of both contract
-files, and every run verifies them before it reads a bundle. The contract is a
+files, and every run verifies them before it reads an input. The contract is a
 read-only input, so a deliberate change to it — including an *additive* section
 such as the `w2_large_grid` (`BENCH-001/1.1.0`, section 7) or a new freeze
 date — changes the file bytes and therefore the digests. Re-pin in the same
@@ -48,11 +48,6 @@ re-pin command when they do not, so drift is caught before a campaign instead of
 surfacing as a bare `frozen contract hash mismatch` mid-run. The same actionable
 message is what a report run prints when it refuses a drifted contract. Pinned
 digests prove artifact integrity, not reviewer authenticity.
-
-Both in-tree Python suites resolve the repository root from their workspace
-location at `crates/native-gui/tests/benchmarks/<suite>/` using
-`Path(__file__).resolve().parents[5]`. Run them directly from the repository;
-no relocated copy or import-path workaround is needed.
 
 ## Reporting-Local Input Format
 
@@ -112,7 +107,7 @@ Every manifest entry is checked, including entries not used by a scored cell.
   and warm-up count. Ownership evidence lists creation-identified processes and
   services, OS counter semantics, unresolved services and double counting.
 
-Structural bundle errors cannot be interpreted as a campaign. For readable
+Structural input errors cannot be interpreted as a campaign. For readable
 campaigns, all attempts and their submitted statuses remain in JSON, along with
 separate invalid-validation, failed, missing and censored counts. Missing cells
 are explicitly listed across all six frameworks and every frozen base/grid
@@ -120,7 +115,7 @@ axis; their capability/status is not inferred from the initial feasibility
 queue. W4 is not admitted by this freeze. Optional W5/W6 comparator records
 outside Native GUI/Tauri must remain not-run.
 
-## Analysis Calibration and Pre-Registration (BENCH-001/1.1.0)
+## Analysis Calibration and Pre-Registration
 
 The additive contract section 8 (`analysis_pre_registration`) covers this. The
 report verifies the pinned manifest digest before emitting any analysis block:
@@ -133,7 +128,7 @@ report verifies the pinned manifest digest before emitting any analysis block:
 
 Per-host A/A calibration is a separate artifact passed with
 `--aa-input <aa.json>` (schema `BENCH-001/aa-calibration/1`). It must carry the
-bundle's exact host metadata, conditions, and at least 20 pairs
+input's exact host metadata, conditions, and at least 20 pairs
 (`block`, `framework`, `first`, `second`). The report emits the nearest-rank
 95th-percentile relative pair difference (`aa_noise`), median, max, and
 absolute p95. Fewer than 20 valid pairs yields `insufficient-pairs` with no
@@ -194,10 +189,9 @@ python3 scripts/benchmarks/reporting/report.py --check-contract
   declared primary-family slot; no extra observations are fabricated to repair
   that tension. Deterministic shipping bytes have no significance statistic.
 
-Synthetic reports never emit an evidence claim. Actual-input scoped verdicts
-still do not establish publication approval: independent rebuild/replay/report
-regeneration, adapter admission authenticity, full dataset/oracle
-materialization, scientific review and evidence freshness remain external
+Synthetic reports are not host evidence. Independent rebuild, replay, report
+regeneration, adapter admission authenticity, full dataset and oracle
+materialization, scientific review, and evidence freshness remain external
 gates. Hash validation proves artifact integrity, not reviewer authenticity or
-that a claimed visible observation actually happened. `publishable` therefore
-remains false, and `winner` is always null.
+that a visible observation actually happened. The `publishable` field remains
+false, and `winner` is always null.

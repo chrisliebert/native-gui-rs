@@ -1,7 +1,7 @@
-# BENCH-002 Runner
+# Runner
 
 This standalone Python runner consumes the frozen
-[`BENCH-001/1.0.0` contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
+[equivalent-workload contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
 as read-only input. It does not build adapters, clear shared caches, start GUI
 examples, or perform a benchmark campaign.
 
@@ -44,7 +44,7 @@ python3 scripts/benchmarks/runner/runner.py run --manifest adapter-run.json --ou
 ```
 
 Fixture-only protocol checks may add `--synthetic`; this boolean is passed to
-the child start request and cannot produce a scored result. The bundled
+the child start request and cannot produce a scored result. The in-tree
 Python and standalone form fixtures reject native admission and label
 simulated presentation `synthetic-fixture`. Real native adapters and calibrated
 presentation observers are separate prerequisites.
@@ -60,7 +60,7 @@ and event counts, correctness, and durable-output evidence. Unknown protocol
 noise, missing markers, wrong marker clocks, early exit, timeout, incomplete
 attribution, or failed cleanup prevent a complete artifact.
 
-Raw files are published by an atomic no-replace link, fsynced, and made
+Raw files are written by an atomic no-replace link, fsynced, and made
 read-only. `.pending` files are never considered complete artifacts. A result
 is marked complete only when all provenance, marker, observer, attribution,
 process-cleanup, and contract gates pass; fixture runs are synthetic and can

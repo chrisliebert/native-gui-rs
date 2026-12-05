@@ -194,4 +194,60 @@ Figures above were measured on:
 - **YogaCL** — Windows 11 ARM64 and Linux ARM64, Snapdragon X Elite
 - **MacBook Air M4** — macOS 27.2.1
 
-The measurement scripts live in `scripts/benchmarks/`. They write to `target/bench-results/` (gitignored). Use `run_comparison.ps1` for the Windows bare-window comparison, `run_grid_comparison.ps1` for the data-grid comparison, and `run_comparison_macos.py` / `run_comparison_linux.py` for those platforms. After a run, copy the JSON into `scripts/benchmarks/chart-data/` and refresh the charts on this page with `generate_comparison_charts.py` and `generate_grid_report.py`. CI also runs Criterion microbenchmarks on the Mock backend (`check_bench_budgets.sh`).
+**Prerequisites.** Rust (`cargo`) on every host, and Python 3 for the Unix runners and the chart scripts. Node.js and npm for the Electron and Tauri rows. Windows PowerShell 5.1+ for the `.ps1` runners (they compile `LaunchPriority.cs` and `GridBench.cs` with `Add-Type`; no separate .NET SDK). On macOS, Xcode or the developer tools for the Swift helpers, plus the Xcode Metal toolchain (`xcrun metal`) to build GPUI. On Linux, an X11 desktop session, `gcc`, and the GTK4, libx11, and libxres dev packages (`build-essential libgtk-4-dev libx11-dev libxres-dev` on Debian/Ubuntu); Tauri also needs `libwebkit2gtk-4.1-dev`, and GPUI needs the xkbcommon, X11-xcb, fontconfig, and Vulkan headers. Pillow is used only when regenerating grid side-by-side PNGs. Windows ARM64 runs must use a native ARM64 PowerShell.
+
+**Method.** The comparison lanes build release binaries, discard 3 warm-up launches, then report the median, P10, and P90 of 31 measured launches, round-robin across frameworks. Time to first window is process start until that process's own visible, titled window is up (1 ms polling on Windows; `macos_time_launch.swift` or `linux_time_launch.c` elsewhere). Working set is sampled 3 s after the window appears. The runners record host power and CPU state but do not change them: quiet the machine yourself, and apply any CPU governor or turbo lock before the run. `scripts/benchmarks/quiesced-runner-profile.example.json` is an advisory checklist (`run_comparison.sh --profile-file` records it); it does not change the protocol.
+
+Run these from the repository root.
+
+Windows bare window, x64:
+
+```powershell
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
+```
+
+Windows bare window, ARM64:
+
+```powershell
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -Label arm64
+```
+
+Windows data grid (add `-Label arm64` on ARM64):
+
+```powershell
+powershell -NoProfile -File scripts/benchmarks/run_grid_comparison.ps1
+```
+
+macOS:
+
+```sh
+python3 scripts/benchmarks/run_comparison_macos.py
+```
+
+Linux x64:
+
+```sh
+python3 scripts/benchmarks/run_comparison_linux.py
+```
+
+Linux ARM64 (this runner has no `--label`; use a separate output directory so an x64 run is not overwritten):
+
+```sh
+python3 scripts/benchmarks/run_comparison_linux.py --output-dir target/bench-results/linux-arm64
+```
+
+Startup profiling:
+
+```sh
+python3 scripts/benchmarks/macos_startup_profile.py --runs 31 --warmups 3
+python3 scripts/benchmarks/linux_startup_profile.py --out target/bench-linux/profile
+```
+
+After a run, copy the JSON into `scripts/benchmarks/chart-data/` and refresh the charts on this page:
+
+```sh
+python3 scripts/benchmarks/generate_comparison_charts.py
+python3 scripts/benchmarks/generate_grid_report.py
+```
+
+The comparison runners write under `target/bench-results/` (gitignored). The macOS startup profile writes `target/startup-profile/`; the Linux startup profile writes `target/bench-linux/profile/` by default. Flags, comparators, and host notes are in [scripts/benchmarks/README.md](scripts/benchmarks/README.md).
