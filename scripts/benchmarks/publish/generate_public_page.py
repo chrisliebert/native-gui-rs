@@ -393,6 +393,15 @@ def _claims_from_record(bundle: Bundle, record: dict, raw_relative: str, index: 
         )
         low, high = _bootstrap_median_ci([float(sample) for sample in samples])
         interval = f"95% bootstrap CI: [{_format_ms(low)}, {_format_ms(high)}] (n={len(samples)})"
+        p10 = ttw.get("p10_ms")
+        p90 = ttw.get("p90_ms")
+        if p10 is not None or p90 is not None:
+            _require(_is_number(p10) and _is_number(p90), f"{where}: ttw.p10_ms and ttw.p90_ms must both be numbers")
+            _require(
+                min(samples) <= p10 <= float(median) <= p90 <= max(samples),
+                f"{where}: ttw.p10_ms/p90_ms must bracket the median within the sample range",
+            )
+            interval += f"; P10–P90: [{_format_ms(float(p10))}, {_format_ms(float(p90))}]"
         add("time-to-window", "time-to-window (median)", _format_ms(float(median)), interval)
 
     ws = record.get("ws")
@@ -628,7 +637,9 @@ def _render_markdown(
         "Only the time-to-window cells have repeated samples. Their interval is a deterministic 95% "
         f"percentile-bootstrap confidence interval for the median ({BOOTSTRAP_RESAMPLES:,} resamples, "
         f"seed {BOOTSTRAP_SEED}). Single-observation cells report `n/a (n=1)`: a point value with no "
-        "interval is not evidence of run-to-run stability."
+        "interval is not evidence of run-to-run stability. When the raw record also reports P10 and P90 "
+        "launch times, the cell adds that range, which shows the spread of individual launches rather than "
+        "the uncertainty of the median."
     )
     lines.append("")
 
@@ -666,7 +677,7 @@ def _render_markdown(
             )
         lines.append("")
 
-        lines.append("| Framework | Task | Metric | Value | Host | Date | 95% CI | Status | Reproduce |")
+        lines.append("| Framework | Task | Metric | Value | Host | Date | Interval | Status | Reproduce |")
         lines.append("|---|---|---|---|---|---|---|---|---|")
         for claim in bundle.claims:
             lines.append(
@@ -796,7 +807,9 @@ def _render_html(
         "<p>Only the time-to-window cells have repeated samples. Their interval is a deterministic "
         f"95% percentile-bootstrap confidence interval for the median ({BOOTSTRAP_RESAMPLES:,} resamples, "
         f"seed {BOOTSTRAP_SEED}). Single-observation cells report <code>n/a (n=1)</code>: a point value "
-        "with no interval is not evidence of run-to-run stability.</p>"
+        "with no interval is not evidence of run-to-run stability. When the raw record also reports P10 "
+        "and P90 launch times, the cell adds that range, which shows the spread of individual launches "
+        "rather than the uncertainty of the median.</p>"
     )
 
     if claims and all(not claim.flags for claim in claims):
@@ -843,7 +856,7 @@ def _render_html(
         out.append("<table>")
         out.append(
             "<thead><tr><th>Framework</th><th>Task</th><th>Metric</th><th>Value</th><th>Host</th>"
-            "<th>Date</th><th>95% CI</th><th>Status</th><th>Reproduce</th></tr></thead>"
+            "<th>Date</th><th>Interval</th><th>Status</th><th>Reproduce</th></tr></thead>"
         )
         out.append("<tbody>")
         for claim in bundle.claims:

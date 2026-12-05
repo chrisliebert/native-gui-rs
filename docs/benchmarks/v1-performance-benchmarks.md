@@ -8,13 +8,18 @@
 
 ---
 
-> **Newer measurements (2026-11-30):** the process-footprint and cross-framework
-> figures in this audit (0.66–0.67 MiB, 16.3 MiB working set, 443.5 ms) are the
-> 2026-09 Windows 11 ARM64 runs of the old harness. The fixed harness now measures
-> a bare `native-gui` window at 12.5 ms to first window, 11.78 MiB working set and a
-> 1.19 MiB exe on Windows 11 x64 ([comparison.md](comparison.md)), and 14.1 ms,
-> 16.16 MiB and 1.03 MiB on Windows 11 ARM64 ([comparison-arm64.md](comparison-arm64.md)).
-> Use those for current numbers; [BENCHMARKS.md](../../BENCHMARKS.md) has the summary.
+> **Rerun (2026-12-05):** the process-footprint and cross-framework figures in
+> this audit were rerun on the original Windows 11 ARM64 machine with the current
+> harness (commit `fff695e7`, 31 launches after 3 warm-ups, round-robin). They
+> replace the September 2026 figures (0.66–0.67 MiB, 16.3 MiB working set,
+> 443.5 ms), which stay in the
+> [2026-09-25 bundle](public/bundles/biz-003-bare-window-2026-09-25/comparison.md)
+> as a record. The new raw data is in the
+> [2026-12-05 bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.md).
+> On Windows 11 x64, [comparison.md](comparison.md) measures 12.5 ms to first
+> window, 11.78 MiB working set and a 1.19 MiB exe;
+> [comparison-arm64.md](comparison-arm64.md) has the 2026-11-30 ARM64 run of an
+> earlier commit. [BENCHMARKS.md](../../BENCHMARKS.md) has the summary.
 
 ## 1. Executive Summary & Performance Verdict
 
@@ -29,14 +34,14 @@ This audit evaluates the performance architecture, throughput, latency character
 - **Layout Recalculation**: §4 describes the layout benchmarks and the root layout cache. Timings are not listed because the raw Criterion output is not committed; layout benchmarks measure engine time only and do not establish native 60/120 FPS behavior.
 - **Tree Construction Throughput**: Flat tree assembly scales linearly with node count (§3).
 - **Memory Scaling**: Widget-graph heap allocations scale linearly ($O(N)$) with the number of active nodes (§6.1).
-- **Process Footprint & Binary Size**: Single-window release binaries compile to **0.66 MiB** (against the `< 2 MB` target) with an operating system private commit of **2.44 MiB** and peak working set of **16.31 MiB**, delivering a ~19× working-set reduction over Electron process trees (315.36 MiB).
+- **Process Footprint & Binary Size**: The single-window release example compiles to **1.16 MiB** (against the `< 2 MB` target). In the 2026-12-05 comparison run it used **2.62 MiB** of private bytes and an **18.95 MiB** working set, about 15× less than the Electron process tree (289.98 MiB) in the same run.
 
 ### Performance Scorecard
 
 | Evaluation Pillar | Target / Budget | Measured Result | Headroom / Margin | Verdict |
 |---|---|---|---|:---:|
-| **Release Binary Size** | `< 2.0 MB` (Distribution target) | `0.66 MiB` (694,784 bytes) | 3.0× under budget | **PASS** |
-| **Process Working Set (Win32)** | Low resident memory floor | `16.31 MiB` RSS (2.44 MiB private commit) | 19.3× less than Electron | **PASS** |
+| **Release Binary Size** | `< 2.0 MB` (Distribution target) | `1.16 MiB` (1,221,120 bytes) | 1.6× under budget | **PASS** |
+| **Process Working Set (Win32)** | Low resident memory floor | `18.95 MiB` working set (2.62 MiB private bytes) | 15.3× less than the Electron process tree | **PASS** |
 
 ---
 
@@ -75,9 +80,9 @@ Performance data is captured across three complementary measurement systems:
 ### 2.3 Evaluation Environment & Host Characteristics
 All baseline measurements were recorded on a standardized reference host:
 - **CPU**: ARMv8 (64-bit) Family 8 Model 1 Revision 201 (Qualcomm Snapdragon X Elite / Compute Platform), 12 logical cores.
-- **Operating System**: Windows 11 on ARM64 (Build 26100).
+- **Operating System**: Windows 11 on ARM64 (Build 26100 for the September 2026 runs; Windows 11 Home 26H2, build 26300.10075, for the 2026-12-05 rerun).
 - **Rust Toolchain**: `rustc 1.94.1`, `cargo` bench/release profiles with full optimizations (`opt-level = 3`, LTO).
-- **Concurrent Host Load Context**: Scoped measurements were verified both under normal conditions (2026-09-13 baseline) and under severe multi-tenant development load (2026-09-25 12-lane concurrent agent wave). Timing medians varied between the two runs under heavy core contention.
+- **Concurrent Host Load Context**: Scoped measurements were verified both under normal conditions (2026-09-13 baseline) and under severe multi-tenant development load (2026-09-25 12-lane concurrent agent wave). Timing medians varied between the two runs under heavy core contention. The 2026-12-05 rerun ran on AC power with the Balanced power plan and Best performance power mode; background processes were not logged for it, so it is not recorded as a quiesced pass.
 
 ---
 
@@ -186,41 +191,47 @@ Heap growth is linear in the number of widgets. The marginal per-widget footprin
 4. **Backend Shadow State**: The Mock backend's internal tracking maps and simulated event targets.
 
 ### 6.2 Operating System Process Footprint (Win32 Native Backend)
-Process memory was measured using `scripts/measure_memory.sh` on Windows 11 ARM64 for the `gui_widget_window` release binary 3.0 seconds post-display:
+Process memory was measured on 2026-12-05 on Windows 11 ARM64 for the `gui_widget_window` release binary 3.0 seconds post-display. Peak working set and sizes come from `scripts/measure_memory.sh` and `scripts/measure_binary_size.sh` ([raw output](runs/2026-12-05-win11-arm64/README.md)); `measure_memory.sh` does not report private bytes on Windows, so that row is the same 3 s sample from `scripts/benchmarks/run_comparison.ps1`.
 
-| Metric | Measured Value | Definition & Architectural Context |
-|---|---|---|
-| **Private Commit** | **2,560,000 B (2.44 MiB)** | Actual physical and page-file memory owned exclusively by the application process. |
-| **Peak Working Set** | **17,104,896 B (16.31 MiB)** | Total physical RAM pages resident in memory, including shared OS DLLs (`user32.dll`, `comctl32.dll`, `gdi32.dll`, `ntdll.dll`). |
-| **Release Exe Size** | **694,784 B (0.66 MiB)** | Standalone executable binary size on disk with default optimizations. |
-| **Static Library (`rlib`)** | **3,540,380 B (3.38 MiB)** | Unstripped Rust archive containing all engine symbols and native bridges. |
+| Metric | Measured Value | September 2026 | Definition & Architectural Context |
+|---|---|---|---|
+| **Private Bytes** | **2,748,416 B (2.62 MiB)** | 2,560,000 B (2.44 MiB) | Memory owned by the application process itself. |
+| **Peak Working Set** | **19,935,232 B (19.01 MiB)** | 17,104,896 B (16.31 MiB) | Total physical RAM pages resident in memory, including shared OS DLLs (`user32.dll`, `comctl32.dll`, `gdi32.dll`, `ntdll.dll`). |
+| **Release Exe Size** | **1,221,120 B (1.16 MiB)** | 694,784 B (0.66 MiB) | Standalone executable binary size on disk with default optimizations. |
+| **Static Library (`rlib`)** | **86,080 B (0.08 MiB)** | 3,540,380 B (3.38 MiB) | The `native-gui` crate is now a facade over `native-gui-core` and the backend crates, so this archive no longer holds the engine and is not comparable with the September figure. |
 
 ### 6.3 Cross-Framework Comparative Benchmark
-Data captured via `scripts/benchmarks/run_comparison.ps1` comparing minimal standalone window applications across contemporary desktop GUI technologies on identical hardware:
+Data captured on 2026-12-05 via `scripts/benchmarks/run_comparison.ps1` (31 launches per framework after 3 warm-ups, round-robin) comparing minimal standalone window applications on the same Windows 11 ARM64 machine ([bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.md)). `native-gui` launch times are bimodal on this host (10 of 31 launches between 11.3 and 14.5 ms, 21 between 20.9 and 26.8 ms), so read its median with the P10–P90 range.
 
-| Framework | Architecture / Controls | Release Executable | Warm Launch (Median) | Working Set (RSS) | Memory Overhead vs. Native GUI |
-|---|---|---|---|---|:---:|
-| **`native-gui`** | **Native Win32 / Direct OS Controls** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** | **1.0× (Baseline)** |
-| **Tauri 2** | Webview Shell (WebView2 / Edge) | 6.70 MiB | 686.9 ms | 29.18 MiB | 1.8× |
-| **egui 0.32** | Immediate Mode (Glow / OpenGL) | 3.67 MiB | 1738.6 ms | 65.08 MiB | 4.0× |
-| **iced 0.13** | Retained Mode (wgpu + tiny-skia) | 8.88 MiB | 2011.2 ms | 129.00 MiB | 7.9× |
-| **Electron 44** | Full Chromium Bundle + Node.js | 216.08 MiB | 245.1 ms | 315.36 MiB (Tree) | **19.3×** |
+| Framework | Architecture / Controls | Release Executable | Time to Window (Median) | P10–P90 | Working Set | Memory vs. Native GUI |
+|---|---|---|---|---|---|:---:|
+| **`native-gui`** | **Native Win32 / Direct OS Controls** | **1.16 MiB** | **24.3 ms** | **11.8–26.6 ms** | **18.95 MiB** | **1.0× (Baseline)** |
+| **Tauri 2.11** | Webview Shell (WebView2 / Edge) | 6.68 MiB | 29.8 ms | 28.9–31.1 ms | 30.07 MiB | 1.6× |
+| **GPUI 0.2.2** | GPU UI (DirectX 11) | 8.60 MiB | 145.8 ms | 143.5–147.9 ms | 49.18 MiB | 2.6× |
+| **egui 0.32** | Immediate Mode (Glow / OpenGL) | 3.67 MiB | 127.0 ms | 112.0–130.4 ms | 66.09 MiB | 3.5× |
+| **Slint 1.19** | Retained Mode (winit + FemtoVG) | 10.17 MiB | 297.8 ms | 285.2–300.3 ms | 84.09 MiB | 4.4× |
+| **iced 0.14** | Retained Mode (wgpu + tiny-skia) | 9.01 MiB | 265.2 ms | 262.1–282.2 ms | 118.88 MiB | 6.3× |
+| **Electron 44** | Full Chromium Bundle + Node.js | 216.08 MiB (launcher exe) | 96.2 ms | 93.4–109.1 ms | 289.98 MiB (process tree) | **15.3×** |
+
+Tauri and Electron show their window before the web content loads; in the same launches the Tauri page finished loading at a median of 263.1 ms (P10–P90 260.2–265.3 ms).
 
 ```
                  Working Set Memory Comparison (MiB)
-  native-gui | 16.3 MiB
-          Tauri | === 29.2 MiB
-           egui | ======== 65.1 MiB
-           iced | ================ 129.0 MiB
-       Electron | ======================================================== 315.4 MiB
+     native-gui | ==== 18.9 MiB
+          Tauri | ====== 30.1 MiB
+           GPUI | ========== 49.2 MiB
+           egui | ============= 66.1 MiB
+          Slint | ================= 84.1 MiB
+           iced | ======================== 118.9 MiB
+       Electron | ========================================================== 290.0 MiB
                 +-----------------------------------------------------------
-                0        50       100      150      200      250     300+ MiB
+                0        50       100      150      200      250     300 MiB
 ```
 
 #### Observations on Framework Efficiency:
-1. **The Webview & Chromium Tax**: Electron requires a multi-process Chromium architecture consuming **315.36 MiB** just to present an empty window. `native-gui` accomplishes the same task in **16.34 MiB**—a **95% memory reduction**.
-2. **GPU Canvas Overhead**: Immediate-mode and GPU-rendered toolkits (egui, iced) incur heavy driver context allocations, texture buffers, and shader compilation pipelines, driving working sets to 65–129 MiB and warm startup delays to 1.7–2.0 seconds (cold launches: 1.7–2.1 seconds).
-3. **Distribution Footprint**: At **0.67 MiB**, `native-gui` binaries are 10× smaller than Tauri packages and 320× smaller than Electron distributions.
+1. **Webview & Chromium Cost**: Electron uses a multi-process Chromium architecture with a **289.98 MiB** process-tree working set to present an empty window. `native-gui` presents its window in **18.95 MiB**, about 93% less.
+2. **GPU Canvas Overhead**: The immediate-mode and GPU-rendered toolkits (GPUI, egui, Slint, iced) set up a GPU context, render surface and shaders before their first frame; in the 2026-12-05 run their working sets were 49–119 MiB and their time to window 127–298 ms.
+3. **Distribution Footprint**: At **1.16 MiB**, the `native-gui` example exe is 5.8× smaller than the Tauri release exe (6.68 MiB) and 186× smaller than Electron's launcher exe (216.08 MiB). The Tauri NSIS installer, which excludes the WebView2 runtime, is 1.51 MiB.
 
 ---
 
@@ -253,7 +264,7 @@ The figures above come from development hosts. A pass on an isolated bare-metal 
 ### 8.1 Audit Conclusions
 1. **Algorithmic Soundness**: `native-gui` avoids all quadratic ($O(N^2)$) scaling traps across tree construction, event routing, and layout calculation.
 2. **Mock-Engine Time Budgets**: Mutation and event polling are checked in CI against the PRD §8.3 budgets on `MockBackend`; native presentation and frame pacing are not measured here.
-3. **Resource Stewardship (measured scope)**: The single-window Win32 release example measured 0.66–0.67 MiB and 16.3 MiB working set; this is evidence for that example, not a universal ranking of desktop GUI solutions.
+3. **Resource Stewardship (measured scope)**: The single-window Win32 release example measured 1.16 MiB and an 18.95 MiB working set on 2026-12-05 (0.66–0.67 MiB and 16.3 MiB in September 2026); this is evidence for that example, not a universal ranking of desktop GUI solutions.
 
 ### 8.2 Developer Recommendations for High-Scale Applications
 - **Use Virtualization for Datasets > 1,000 Elements**: While the widget graph scales linearly to 10,000 instantiated nodes in memory, applications displaying large tabular datasets should utilize `WidgetKind::DataGrid` or `DataList` row virtualization rather than instantiating thousands of individual `WidgetKind::Label` or `Container` controls.

@@ -6,18 +6,23 @@ in this document is estimated.
 
 > **Benchmark program strategy:** see the [Competitive Benchmark Map](competitive-benchmark-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to make these benchmarks the neutral reference.
 
-- **Date:** 2026-09-13 (full suite); 2026-09-25 (scoped budget re-measurement)
-- **Host:** Windows 11 on ARM64, `rustc 1.94.1`, release/bench profile
+- **Date:** 2026-12-05 (budget run, process memory, binary size, widget-graph
+  memory); earlier runs on 2026-09-13 (full suite) and 2026-09-25 (scoped budget
+  re-measurement) are described below as history
+- **Host:** Windows 11 on ARM64 (Snapdragon X Elite X1E78100, 32 GB), `rustc 1.94.1`,
+  release/bench profile, commit `fff695e7`; on AC power with the Balanced power plan
+- **Raw output:** [`runs/2026-12-05-win11-arm64/`](runs/2026-12-05-win11-arm64/README.md)
 - **Suite:** `criterion 0.8.2` (MockBackend, headless — no display server needed)
 - **Enforcement:** the PRD §8.3 budgets fail CI, not documentation — the
   `bench-budgets` job runs `scripts/benchmarks/check_bench_budgets.sh`
   ([Enforcement](#enforcement-ci)).
-- **Caveat:** every timing figure here was taken while the host ran concurrent
-  development workloads (2026-09-13 agent load; 2026-09-25 a twelve-lane wave).
-  The deterministic memory numbers are unaffected; timing medians varied
-  run-to-run (see [Reproducibility](#reproducibility)). No quiesced-runner
-  pass has been run, so these figures are margin evidence, not stable published
-  medians.
+- **Caveat:** the September timing runs were taken while the host ran
+  concurrent development workloads (2026-09-13 agent load; 2026-09-25 a
+  twelve-lane wave). Background processes were not logged for the 2026-12-05
+  run, so it is not recorded as a quiesced pass either. The deterministic memory
+  numbers are unaffected; the Criterion budget medians use short scoped settings
+  and are margin evidence, not stable published medians (see
+  [Reproducibility](#reproducibility)).
 
 ## How to run
 
@@ -66,6 +71,19 @@ an artifact); `--self-test` runs five parser fixtures — pass, threshold
 violation, missing measurement, unknown unit, ANSI color — so a criterion
 capture-format drift fails loudly instead of silently passing nothing.
 
+### 2026-12-05 scoped run
+
+`bash scripts/benchmarks/check_bench_budgets.sh` (0.5 s warm-up, 1 s
+measurement, 20 samples) on the host above. The capture is committed as
+[`bench-budget-last-run.txt`](runs/2026-12-05-win11-arm64/bench-budget-last-run.txt).
+
+| Benchmark | Median | Criterion interval | Budget | Verdict |
+|---|---|---|---|---|
+| `mutation/set_text_on_10k_tree` | 98.369 ns | 87.695 – 121.31 ns | < 100 µs | **PASS** |
+| `mutation/set_background_on_10k_tree` | 21.458 ns | 21.404 – 21.525 ns | < 100 µs | **PASS** |
+| `event_dispatch/poll_empty_queue` | 55.149 ns | 55.084 – 55.211 ns | < 1 ms | **PASS** |
+| `event_dispatch/poll_one_queued_event` | 89.883 ns | 89.255 – 90.645 ns | < 1 ms | **PASS** |
+
 ### 2026-09-25 scoped re-measurement (loaded host)
 
 Two scoped runs of the budget benchmarks were made during the wave-3 dispatch
@@ -86,13 +104,13 @@ Cross-framework comparator numbers (bare windows, release builds, one protocol) 
 |---|---|---|---|
 | `docs/prds/prd-core.md` §8.3 | widget graph mutation < 100 µs on 10,000 nodes (Mock) | checked in CI by `check_bench_budgets.sh` | **Gated** |
 | `docs/prds/prd-core.md` §8.3 | `poll_event` dispatch < 1 ms | checked in CI by `check_bench_budgets.sh` | **Gated** |
-| the internal `the-webview-tax` doc | < 2 MB binary | 0.66 MiB single-window release example | **PASS** |
-| the internal `the-webview-tax` doc | < 5 MB RAM | 2.44 MiB private commit; 16.31 MiB working set | **REVISED** — claim now states the metric; see below |
+| the internal `the-webview-tax` doc | < 2 MB binary | 1.16 MiB single-window release example (2026-12-05) | **PASS** |
+| the internal `the-webview-tax` doc | < 5 MB RAM | 2.62 MiB private bytes; 19.01 MiB peak working set (2026-12-05) | **REVISED** — claim now states the metric; see below |
 
 The `< 5 MB RAM` marketing claim was replaced with measured, metric-labelled
 values (private commit vs working set) in the internal `the-webview-tax` doc and
 commercial research documentation, because working-set RSS — the metric
-used for the Electron/Tauri comparisons — is ~16 MiB, not < 5 MB.
+used for the Electron/Tauri comparisons — is ~19 MiB, not < 5 MB.
 
 ## Widget creation and mutation (Mock)
 
@@ -128,17 +146,33 @@ end-to-end frame times, and they do not describe native FPS.
 
 `memory_footprint.rs` measures live heap bytes while a tree is held, in-process,
 for a minimal window, flat trees and a nested 4×4 tree. The counts are
-deterministic, but the raw output is not committed, so they are not listed here.
-Heap use grows linearly with widget count.
+deterministic. 2026-12-05 run ([`measure_memory.txt`](runs/2026-12-05-win11-arm64/measure_memory.txt)):
+
+| Tree | Widgets | Live bytes |
+|---|---|---|
+| `minimal_window` | 2 | 9,486 |
+| `flat_100` | 102 | 296,730 |
+| `flat_1k` | 1,002 | 4,236,474 |
+| `flat_10k` | 10,002 | 37,799,346 |
+| `nested_4x4` | 598 | 2,381,914 |
+
+Baseline before the first tree is 1,024 live bytes. Marginal cost over the
+minimal window is 2,872 bytes per widget for `flat_100`, 4,226 for `flat_1k` and
+3,778 for `flat_10k`, so heap use grows roughly linearly with widget count.
 
 ### Process (release example, single window)
 
-Measured three seconds after the window is shown (`scripts/measure_memory.sh`):
+Measured three seconds after the window is shown, 2026-12-05. Working set comes
+from `scripts/measure_memory.sh`; that script does not report private bytes on
+Windows, so the private figure is the same 3 s sample taken by
+`scripts/benchmarks/run_comparison.ps1` in the
+[2026-12-05 comparison bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.json).
 
-| Metric | Value |
-|---|---|
-| Peak working set | 17,104,896 B (16.31 MiB) |
-| Private commit | 2,560,000 B (2.44 MiB) |
+| Metric | Value | September 2026 |
+|---|---|---|
+| Peak working set | 19,935,232 B (19.01 MiB) | 17,104,896 B (16.31 MiB) |
+| Working set | 19,914,752 B (18.99 MiB) | not listed |
+| Private bytes | 2,748,416 B (2.62 MiB) | 2,560,000 B (2.44 MiB, private commit) |
 
 The working set includes shared/mapped OS pages and Rust runtime mappings;
 private commit is the memory the process itself owns. Both numbers are now used
@@ -146,13 +180,17 @@ in the marketing docs instead of the previous unqualified `< 5 MB` claim.
 
 ## Release binary size (Windows, `windows-backend`)
 
-| Artifact | Bytes | MiB |
-|---|---|---|
-| `libnative_gui.rlib` (static library) | 3,540,380 | 3.38 |
-| `gui_widget_window` example (single window) | 694,784 | 0.66 |
+2026-12-05, `bash scripts/measure_binary_size.sh`
+([log](runs/2026-12-05-win11-arm64/measure_binary_size.txt)):
 
-The single-window application binary is 0.66 MiB, comfortably inside the
-`< 2 MB` budget. Run `bash scripts/measure_binary_size.sh` on Linux/macOS for
+| Artifact | Bytes | MiB | September 2026 |
+|---|---|---|---|
+| `libnative_gui.rlib` | 86,080 | 0.08 | 3,540,380 (3.38) |
+| `gui_widget_window` example (single window) | 1,221,120 | 1.16 | 694,784 (0.66) |
+
+The single-window application binary is 1.16 MiB, inside the `< 2 MB` budget.
+The `native-gui` rlib is now a small facade over the `native-gui-core` and
+backend crates, so its size is no longer comparable with the September figure. Run `bash scripts/measure_binary_size.sh` on Linux/macOS for
 the GTK/Cocoa lanes.
 
 ## Reproducibility
@@ -167,6 +205,8 @@ the GTK/Cocoa lanes.
   (`mock-ubuntu` cell) so the suite always builds and runs without timing; the
   PRD §8.3 budgets are enforced separately by the CI `bench-budgets` job
   (`scripts/benchmarks/check_bench_budgets.sh`, see [Enforcement](#enforcement-ci)).
+- 2026-12-05: one scoped budget run (table above); all four budgets passed with
+  medians under 100 ns.
 - 2026-09-25 scoped runs on a loaded host: budget medians moved between runs
   and criterion flagged
   statistically significant changes against the stored 2026-09-13 baseline for

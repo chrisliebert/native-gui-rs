@@ -1,4 +1,11 @@
 {
   "schema": "nrg-bench-component-updates/1",
-  "updates": []
+  "updates": [
+    {
+      "component": "iced",
+      "version": "0.14.0",
+      "effective": "2026-11-19",
+      "reason": "The iced comparator moved from 0.13 to 0.14.0; biz-003-bare-window-2026-12-05 has the measurement with 0.14.0."
+    }
+  ]
 }

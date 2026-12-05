@@ -35,6 +35,10 @@ FIXTURE_FILES = (
     "scripts/benchmarks/apps/tauri-min/Cargo.lock",
     "scripts/benchmarks/apps/tauri-min/tauri.conf.json",
     "scripts/benchmarks/apps/electron-min/package.json",
+    "scripts/benchmarks/apps/slint-min/Cargo.toml",
+    "scripts/benchmarks/apps/slint-min/Cargo.lock",
+    "scripts/benchmarks/apps/gpui-min/Cargo.toml",
+    "scripts/benchmarks/apps/gpui-min/Cargo.lock",
 )
 
 
@@ -82,15 +86,26 @@ class RealBundleTests(unittest.TestCase):
         self.assertEqual([bundle.bundle_id for bundle in page.bundles], [
             "biz-003-bare-window-2026-09-25",
             "biz-003-webview-package-2026-09-25",
+            "biz-003-bare-window-2026-12-05",
+            "biz-003-webview-package-2026-12-05",
         ])
-        self.assertEqual(len(page.claims), 24)
-        self.assertFalse(page.flagged_claims)
-        values = {(claim.framework, claim.metric): claim.value for claim in page.claims}
-        self.assertEqual(values[("native-gui", "time-to-window (median)")], "443.5 ms")
-        self.assertEqual(values[("native-gui", "release executable size")], "703,488 B (0.67 MiB)")
-        self.assertEqual(values[("Electron", "runtime payload size")], "383,946,997 B (366.16 MiB)")
-        ttw = next(claim for claim in page.claims if claim.framework == "native-gui" and claim.metric == "time-to-window (median)")
-        self.assertIn("95% bootstrap CI:", ttw.interval)
+        self.assertEqual(len(page.claims), 62)
+        values = {(claim.bundle_id, claim.framework, claim.metric): claim for claim in page.claims}
+        september = "biz-003-bare-window-2026-09-25"
+        december = "biz-003-bare-window-2026-12-05"
+        self.assertEqual(values[(september, "native-gui", "time-to-window (median)")].value, "443.5 ms")
+        self.assertEqual(values[(september, "native-gui", "release executable size")].value, "703,488 B (0.67 MiB)")
+        self.assertEqual(values[("biz-003-webview-package-2026-09-25", "Electron", "runtime payload size")].value, "383,946,997 B (366.16 MiB)")
+        self.assertIn("95% bootstrap CI:", values[(september, "native-gui", "time-to-window (median)")].interval)
+        self.assertNotIn("P10", values[(september, "native-gui", "time-to-window (median)")].interval)
+        recent = values[(december, "native-gui", "time-to-window (median)")]
+        self.assertEqual(recent.value, "24.3 ms")
+        self.assertIn("(n=31); P10–P90: [11.8 ms, 26.6 ms]", recent.interval)
+        self.assertEqual(values[(december, "native-gui", "release executable size")].value, "1,221,120 B (1.16 MiB)")
+        # The recorded iced 0.14.0 update flags only the September iced claims.
+        flagged = {(claim.bundle_id, claim.framework) for claim in page.flagged_claims}
+        self.assertEqual(flagged, {(september, "iced")})
+        self.assertTrue(all("INVALIDATED: iced 0.13.1 -> 0.14.0" in claim.status for claim in page.flagged_claims))
 
     def test_generated_outputs_match_checked_in_page(self) -> None:
         self.assertEqual(pagegen.main(["--repo-root", str(REAL_ROOT), "--check"]), 0)
@@ -128,8 +143,10 @@ class HashVerificationTests(TempRepoTest):
 
 class FlagTests(TempRepoTest):
     def test_stale_claims_are_flagged(self) -> None:
+        self._write_updates([])
         page = pagegen.build_page(self.root, as_of="2027-01-01")
         self.assertEqual(len(page.flagged_claims), 24)
+        self.assertTrue(all(claim.bundle_id.endswith("2026-09-25") for claim in page.flagged_claims))
         self.assertTrue(all("STALE (98 d old; threshold 90 d)" in claim.status for claim in page.flagged_claims))
         self.assertIn("STALE (98 d old; threshold 90 d)", page.markdown)
 
@@ -148,7 +165,7 @@ class FlagTests(TempRepoTest):
             }
         ])
         page = pagegen.build_page(self.root)
-        egui_claims = [claim for claim in page.claims if claim.framework == "egui"]
+        egui_claims = [claim for claim in page.claims if claim.framework == "egui" and claim.bundle_id.endswith("2026-09-25")]
         native_claims = [claim for claim in page.claims if claim.framework == "native-gui"]
         self.assertTrue(egui_claims)
         self.assertTrue(native_claims)

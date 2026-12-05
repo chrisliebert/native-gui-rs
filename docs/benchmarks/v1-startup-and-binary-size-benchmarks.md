@@ -17,6 +17,33 @@
 > 11.78 MiB). Use those for current numbers; the charts in section 2 already show
 > the ARM64 run, and [BENCHMARKS.md](../../BENCHMARKS.md) has the summary.
 
+### 2026-12-05 rerun on the same machine
+
+The bare-window comparison behind this snapshot was rerun on 2026-12-05 on the
+same Windows 11 ARM64 machine (Snapdragon X Elite X1E78100, Windows 11 Home 26H2
+build 26300.10075, AC power, Balanced power plan) with the current harness:
+commit `fff695e7`, Rust 1.94.1, release builds, 31 launches per framework after
+3 warm-ups, round-robin. Raw data and conditions are in the
+[2026-12-05 bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.md);
+the September data stays in the
+[2026-09-25 bundle](public/bundles/biz-003-bare-window-2026-09-25/comparison.md).
+The September run used 5 launches with no warm-ups on a loaded host, so its
+times are not directly comparable with the rerun.
+
+| Framework | Release exe (Sep → Dec) | Time to window, Sep median of 5 | Dec median (P10–P90, n=31) | Working set (Sep → Dec) |
+|---|---|---|---|---|
+| native-gui | 0.67 → 1.16 MiB | 443.5 ms | 24.3 ms (11.8–26.6 ms) | 16.34 → 18.95 MiB |
+| egui 0.32.3 | 3.67 → 3.67 MiB | 1738.6 ms | 127.0 ms (112.0–130.4 ms) | 65.08 → 66.09 MiB |
+| iced (0.13.1 → 0.14.0) | 8.88 → 9.01 MiB | 2011.2 ms | 265.2 ms (262.1–282.2 ms) | 129.00 → 118.88 MiB |
+| Tauri 2.11.5 | 6.70 → 6.68 MiB | 686.9 ms | 29.8 ms (28.9–31.1 ms) | 29.18 → 30.07 MiB |
+| Electron 44.4.5 | 216.08 → 216.08 MiB (launcher exe) | 245.1 ms | 96.2 ms (93.4–109.1 ms) | 315.36 → 289.98 MiB (process tree) |
+
+The rerun also added Slint 1.19 (10.17 MiB, 297.8 ms, 84.09 MiB) and GPUI 0.2.2
+(8.60 MiB, 145.8 ms, 49.18 MiB). `native-gui` launch times were bimodal in the
+rerun (10 of 31 launches between 11.3 and 14.5 ms, 21 between 20.9 and 26.8 ms),
+which is why the P10–P90 range is shown with the median. The cold-launch,
+stripped-exe and `release-small` profile figures below were not rerun.
+
 ---
 
 ## 1. Executive Summary & Audit Scorecard
