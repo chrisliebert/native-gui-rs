@@ -118,4 +118,4 @@ matching the per-lane evidence rules in `docs/benchmarks/benchmark-results.md`.
   installers, install-time memory) and the Tauri MSI (WiX) bundle stay
   unmeasured; the Tauri package cell covers the NSIS installer.
 - One host, one run: these are engineering numbers for this machine, not a
-  published benchmark scoreboard. Re-run before quoting them publicly.
+  formal multi-machine scoreboard. Re-run before quoting them.

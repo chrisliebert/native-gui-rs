@@ -19,5 +19,5 @@ quotes, rerun on the same machine as the September 2026 figures.
 Cargo's `Compiling`, `Finished` and `Running` progress lines were removed from the
 logs; nothing else was changed.
 
-The cross-framework comparison from the same machine and commit is published in
+The cross-framework comparison from the same machine and commit is in
 [`biz-003-bare-window-2026-12-05`](../../public/bundles/biz-003-bare-window-2026-12-05/comparison.md).

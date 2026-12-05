@@ -63,7 +63,7 @@ Native GUI compiles one backend-agnostic widget model down to each platform's ow
 
 A push button on Windows is a real Win32 `BUTTON` window. It isn't a texture, and it isn't an HTML `<button>`. A multi-line text box on Linux is a real `GtkTextView`. Since the controls belong to the OS, they get its styling, accent colors, DPI scaling, context menus, and accessibility support for free.
 
-A Rust trait marks the line between your app and the platform. `Ui<B: Backend>` is generic over the backend: your code calls one API, and the compiler sends each call straight to the platform at build time. No runtime vtable, no duplicate scene graph. The [backend trait seam post](the-backend-trait-seam.md) goes deeper.
+A Rust trait marks the line between your app and the platform. `Ui<B: Backend>` is generic over the backend: your code calls one API, and the compiler sends each call straight to the platform at build time. No runtime vtable, no duplicate scene graph. Unsafe platform FFI stays in the backend crates, on the other side of that trait.
 
 ---
 
@@ -81,7 +81,7 @@ cargo test
 cargo test -p native-gui-examples --examples
 ```
 
-So a file manager can test navigation, selection, and copy/move. A text editor can test dirty state, undo/redo, and find-and-replace. The visual designer can test its JSON format, commands, history, and canvas clicks. You still want native smoke tests, but they no longer have to catch every regression on their own. The [mock-first testing post](mock-first-testing.md) walks through the approach.
+So a file manager can test navigation, selection, and copy/move. A text editor can test dirty state, undo/redo, and find-and-replace. The visual designer can test its JSON format, commands, history, and canvas clicks. Those tests sit in three layers: unit tests against Mock's in-memory widget tree, functional-flow tests that inject events and check state, and example walkthroughs (`cargo test -p native-gui-examples --examples`). Mock does not prove pixels, native accessibility, or compositor behavior; those still need platform smoke tests and the [screen reader audit](../../docs/screen-reader-audit.md).
 
 ---
 

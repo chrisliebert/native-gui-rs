@@ -12,7 +12,7 @@ macos_floor.swift Cocoa floor app. Every timestamp is mach_absolute_time
   AppKit milestones (swizzled methods, interposed CGS connection calls, a run
   loop observer ordered after Core Animation's commit observer).
 
-Each round launches, in order: native-gui, Floor.app (the published floor:
+Each round launches, in order: native-gui, Floor.app (the AppKit floor:
 ad-hoc signed bundle, inner exe launched like the cargo rows) and the raw
 unbundled floor executable with the probe, then native-gui and Floor.app
 without it, so the probe's own cost shows up as the gap between the probed
@@ -44,7 +44,7 @@ NG = ROOT / "target" / "release" / "examples" / "gui_widget_window"
 FLOOR_APP = OUT / "Floor.app"
 APPS = {
     "native-gui": (NG, "Window widget example"),
-    # The published floor (128.4 ms) is the ad-hoc signed bundle's inner exe.
+    # The AppKit floor (128.4 ms) is the ad-hoc signed bundle's inner exe.
     "floor": (FLOOR_APP / "Contents" / "MacOS" / "floor", "Benchmark Comparator"),
     "floor-raw": (FLOOR, "Benchmark Comparator"),
 }

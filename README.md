@@ -58,18 +58,10 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### What is Native GUI? (in 10 seconds)
 
-- ⚡ **Real OS controls, called directly:** there's no webview shell, no bundled browser and no message bridge between your Rust code and the UI. Your app calls the platform's own controls in the same process (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS through `objc2`), so it looks and behaves like the rest of the system and stays small. If you do need web content, the opt-in `webview` feature (off by default) hosts the system engine (WebView2, WKWebView or WebKitGTK) as one widget among the others.
-  - **Windows:** a bare window is on screen 12.5 ms after launch on x64 with an 11.8 MiB working set (**14.1 ms** and 16.2 MiB on ARM64). A bare Tauri 2 window appears at 18.2 ms using 24.5 MiB (330.4 MiB counting its WebView2 processes), but its page doesn't finish loading until 204.7 ms (253.5 ms on ARM64). See the [x64](docs/benchmarks/comparison.md) and [ARM64](docs/benchmarks/comparison-arm64.md) comparisons.
-  - **macOS:** the same test shows a usable window in 137.9 ms with a 16.11 MiB footprint. That's close to the AppKit launch floor: a minimal Swift `NSWindow` app (`Floor.app`) takes 128.4 ms on the same helper ([macOS comparison](docs/benchmarks/comparison-macos.md)).
-  - **Linux:** on GTK4 under X11 (same x64 machine, CPU locked at its top turbo clocks) the window shows in 102.4 ms, near the 93.0 ms a plain C GTK4 window needs. Tauri's blank window appears sooner, at 68.1 ms, but its page loads at 857.7 ms. With the opt-in software renderer, `native-gui` shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)).
-  - **Data grid:** in a 5,000-row grid on x64, an F2 edit is on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
-- 🎨 **Genuine OS controls:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). None of it is a lookalike painted onto a canvas.
-- 🔍 **Sharp on high-DPI screens:** Window layouts, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
-- 🧪 **UI tests that need no screen:** the built-in `Mock` backend keeps the whole widget tree in memory, like a flight simulator for your UI: every button and field is there, just without a display. Tests run in plain `cargo test` with no display server, virtual framebuffer (`Xvfb`) or GPU driver, and give the same result every run. You can test whole workflows, widget trees, layouts and state changes this way.
-- 🚀 **Small binaries:** the bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64). A minimal button app built with the size-optimized `release-small` profile stays under the **0.90 MB** budget that `tools/size-probe` checks on Linux GTK4. That's small enough for system utilities and background tools.
-- 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
-- 📋 **PropertyGrid, StyledText, and WebView:** optional widgets, enabled with the `property-grid`, `styled-text`, and `webview` features (`advanced-controls` turns on the first two). `WebView` hosts the system engine — WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux — as a widget.
-- 📜 **MIT Licensed:** No dual licensing and no commercial-use restrictions.
+- Real OS controls on Windows (Win32), Linux (GTK4), and macOS (AppKit), with no bundled browser.
+- Small and quick to start: your app calls those controls in the same process.
+- WebView is an opt-in widget (the `webview` feature, off by default) that hosts the system browser engine.
+- The same API also covers Web, TUI, and a headless Mock backend for tests that need no display.
 
 ---
 
@@ -88,7 +80,7 @@ One shared widget API, six backends:
 
 ---
 
-## 1-Minute Quickstart
+## Quickstart
 
 ### Quick Code Preview
 
@@ -618,6 +610,15 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 **The one-liner:** `native-gui` is a shared Rust API for native desktop controls with a headless test backend.
 
 ---
+
+## Performance
+
+Startup, memory, and size on each platform, with links to the full comparisons. Charts, method, and hardware notes are in [BENCHMARKS.md](BENCHMARKS.md).
+
+- **Windows:** a bare window is on screen 12.5 ms after launch on x64 with an 11.8 MiB working set (**14.1 ms** and 16.2 MiB on ARM64). A bare Tauri 2 window appears at 18.2 ms using 24.5 MiB (330.4 MiB counting its WebView2 processes), but its page doesn't finish loading until 204.7 ms (253.5 ms on ARM64). See the [x64](docs/benchmarks/comparison.md) and [ARM64](docs/benchmarks/comparison-arm64.md) comparisons.
+- **macOS:** the same test shows a usable window in 137.9 ms with a 16.11 MiB footprint. That's close to the AppKit launch floor: a minimal Swift `NSWindow` app (`Floor.app`) takes 128.4 ms on the same helper ([macOS comparison](docs/benchmarks/comparison-macos.md)).
+- **Linux:** on GTK4 under X11 (same x64 machine, CPU locked at its top turbo clocks) the window shows in 102.4 ms, near the 93.0 ms a plain C GTK4 window needs. Tauri's blank window appears sooner, at 68.1 ms, but its page loads at 857.7 ms. With the opt-in software renderer, `native-gui` shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)).
+- **Data grid:** in a 5,000-row grid on x64, an F2 edit is on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
 
 ## Visual Gallery and Runnable Examples
 

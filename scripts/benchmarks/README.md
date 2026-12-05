@@ -158,7 +158,7 @@ detection on the same clock. Variants rerun both apps with GTK renderer,
 accessibility, GVfs and EGL-vendor switches, and with the NVIDIA user-space
 driver kept out of the process (Mesa llvmpipe/lavapipe via glvnd and Vulkan
 loader variables); `--no-trace` times plain launches only. It writes
-`linux-startup-profile.json` (published copy:
+`linux-startup-profile.json` (checked-in copy:
 `docs/benchmarks/linux-startup-profile.json`); nothing in the library is
 changed. `--apps native-gui,floor,tauri` adds Tauri's blank window
 (GTK3 + WebKitGTK; the shim also stamps GTK3 realize/map and the WebKit
@@ -182,7 +182,7 @@ NATIVE_GUI_GTK_RENDERER=software SCENARIO=grid scripts/benchmarks/apps/native-gu
 
 The older `run_comparison.sh` Linux
 lane (five launches, four frameworks, `xdotool` polling) is kept for quick
-checks; published Linux numbers come from `run_comparison_linux.py`.
+checks; the Linux numbers in this report come from `run_comparison_linux.py`.
 
 ### Charts
 

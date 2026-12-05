@@ -287,7 +287,7 @@ def markdown(runs: list[dict]) -> str:
         "  scale, so on such a machine the Tauri rows grow and fewer fit. The native apps ignore that setting here.",
         *(
             [
-                "- ARM64 data-grid runs with recorded busy checks are not yet published; bare-window Windows 11 ARM64",
+                "- ARM64 data-grid runs with recorded busy checks are not in this report; bare-window Windows 11 ARM64",
                 "  startup results are in [comparison-arm64.md](comparison-arm64.md).",
             ]
             if not any(r["_label"] == "arm64" for r in runs)

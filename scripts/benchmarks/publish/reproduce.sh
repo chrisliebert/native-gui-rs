@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce one published benchmark cell (BENCH-021).
+# Reproduce one benchmark cell.
 #
 # Every immutable artifact is re-hashed against the bundle manifest, the local
 # host is compared with the bundle's declared host, and a mismatch produces a

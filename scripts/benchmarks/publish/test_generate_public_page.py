@@ -6,7 +6,7 @@ Run from the repository root:
     python3 -m unittest discover -s scripts/benchmarks/publish -p 'test_*.py' -v
 
 The suite renders the *real* committed bundles for a smoke check and builds a
-throw-away repository copy for the failure modes. The copy keeps the published
+throw-away repository copy for the failure modes. The copy keeps the
 bundle tree and every file its manifests pin, so the fixtures stay faithful: no
 invented measurement data is introduced.
 """

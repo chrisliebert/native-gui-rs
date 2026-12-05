@@ -1,6 +1,6 @@
 # Public benchmark discrepancy log
 
-This log records independent reproduction attempts for claims published on the
+This log records independent reproduction attempts for claims on the
 [public benchmark page](benchmarks.md), whether they confirm or contradict the
 claim. Entries are append-only: a later agreement does not erase an earlier
 contradiction.
@@ -23,9 +23,9 @@ Rules:
 ## Interpreting a result
 
 - **confirmed** — the same cell, on a comparable host, lands inside the
-  published confidence interval (or exactly matches a single-observation cell).
+  reported confidence interval (or exactly matches a single-observation cell).
 - **contradicted** — the same cell, on a comparable host, falls outside the
-  published interval or exact value. Attach the raw artifact.
+  reported interval or exact value. Attach the raw artifact.
 - **not-comparable** — the host, quiescence, or component versions differ too
   much for the rerun to speak to the claim. This is the correct result for the
-  first entry above: the published bundle was measured on Windows ARM64.
+  first entry above: the bundle was measured on Windows ARM64.

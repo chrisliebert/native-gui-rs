@@ -103,7 +103,7 @@ Caveats:
 ## Cocoa launch floor
 
 The 137.9–277.7 ms band is not a 130 ms `CGWindowList` poll lag, and it is
-not a first-launch Gatekeeper tax left in the published medians. A 50-line
+not a first-launch Gatekeeper tax left in these medians. A 50-line
 Swift AppKit program (`scripts/benchmarks/macos_floor.swift`) that shows a
 titled `NSWindow` and enters the run loop was timed with the same
 `macos_time_launch` helper, same 31-after-3 protocol, on this host
@@ -142,7 +142,7 @@ Cold first launch of a newly copied inode of the same ad-hoc
 linker-signed binary reached `main` in 70–123 ms; a second launch of that
 copy reached `main` in ~3.4 ms. The protocol already discards three
 warm-ups, so that first-launch / dyld / assessment cost is not in the
-published medians.
+reported medians.
 
 Window match is unchanged: on-screen, layer 0, alpha > 0, width and
 height ≥ 2, non-empty title; exact title preferred. The helper polls
@@ -152,7 +152,7 @@ After a warm launch the real window appears in the list ~8–10 ms after
 first draw (`Floor.app`) or ~25–31 ms after `orderFront` (`native-gui`).
 That is WindowServer commit latency, not a 130 ms measurement floor.
 
-The published native-gui 137.9 ms is therefore the Cocoa / AppKit +
+The native-gui 137.9 ms in this comparison is therefore the Cocoa / AppKit +
 WindowServer floor measured by `Floor.app` (128.4 ms) plus the
 widget-example setup above. It is not a unique native-gui tax of 130 ms,
 and it is not comparable with the Windows 12–18 ms path. The harness was

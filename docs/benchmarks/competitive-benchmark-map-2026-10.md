@@ -333,7 +333,7 @@ Incumbents cluster high on brand and ecosystem, low on independence, raw data, n
 - **Watch:** Every report includes A/A noise, MDE, and a manifest hash.
 
 **Recommendation 5: Add Linux and macOS bare-window lanes and a quiesced profile.**
-- **Observation** [T1]: `run_comparison.ps1` is Windows-only; the published numbers were taken on a host running concurrent workloads.
+- **Observation** [T1]: `run_comparison.ps1` is Windows-only; the recorded numbers were taken on a host running concurrent workloads.
 - **Implication:** The "framework floor" claim is one-platform and noisy; Linux GTK is Native GUI's primary CI lane and macOS is the #1 enterprise objection.
 - **Response:** Add `run_comparison.sh` for Linux/macOS, a quiesced-runner profile, per-lane JSON, and explicit "not comparable across OS" labels. Keep the existing Windows lane.
 - **Confidence:** H — the measurement protocol is already documented; the work is scripting and host access.

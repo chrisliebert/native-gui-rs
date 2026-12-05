@@ -1,4 +1,4 @@
-# Reproducing a published benchmark claim
+# Reproducing a benchmark claim
 
 This package makes every claim on the [public benchmark page](benchmarks.md)
 independently checkable without trusting this repository's summary numbers.

@@ -1,6 +1,6 @@
 # Native GUI Blog
 
-Technical updates, architectural deep-dives, and project announcements from Native GUI.
+Technical updates and project announcements from Native GUI.
 
 For current package, platform, and support status, see the [README](../README.md),
 the [Screenshot Gallery](../docs/screenshot-gallery.md), and the
@@ -11,14 +11,10 @@ the [Screenshot Gallery](../docs/screenshot-gallery.md), and the
 | Date | Title | Tags |
 |---|---|---|
 | 2026-12-04 | [Launching Native GUI: Real Native Desktop Controls for Rust](posts/launching-native-gui.md) | announcement, architecture, testing |
-| 2026-09-17 | [The Backend Trait Seam: How One Trait Powers Native Platforms](posts/the-backend-trait-seam.md) | architecture, deep-dive |
-| 2026-09-17 | [Mock-First Testing: A Headless Oracle for Native GUIs](posts/mock-first-testing.md) | testing, deep-dive |
 
 ## About This Blog
 
-These posts are plain Markdown files in `blog/posts/`. They follow the same evidence conventions as the rest of the project: no claim without evidence, no capability without a test level, and no promise without a boundary.
-
-The blog is for announcements, release updates, and focused deep-dives.
+Posts are plain Markdown files in `blog/posts/`. They follow the same evidence conventions as the rest of the project: no claim without evidence, no capability without a test level, and no promise without a boundary.
 
 ## Contributing
 

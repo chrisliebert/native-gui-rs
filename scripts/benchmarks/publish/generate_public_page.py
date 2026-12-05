@@ -721,7 +721,7 @@ def _render_markdown(
     lines.append("## Limits")
     lines.append("")
     lines.append("- This page does not run benchmarks. It is an auditable projection of committed raw artifacts.")
-    lines.append("- Mock microbenchmarks are engine-regression evidence and are never published here as native performance claims.")
+    lines.append("- Mock microbenchmarks are engine-regression evidence and are never presented here as native performance claims.")
     lines.append(
         f"- The evaluation date (`{as_of.isoformat()}`) comes from the page config, not the wall clock, "
         "so generated output stays deterministic."
@@ -893,7 +893,7 @@ def _render_html(
     out.append("<h2>Limits</h2>")
     out.append("<ul>")
     out.append("<li>This page does not run benchmarks. It is an auditable projection of committed raw artifacts.</li>")
-    out.append("<li>Mock microbenchmarks are engine-regression evidence and are never published here as native performance claims.</li>")
+    out.append("<li>Mock microbenchmarks are engine-regression evidence and are never presented here as native performance claims.</li>")
     out.append(
         f"<li>The evaluation date (<code>{e(as_of.isoformat())}</code>) comes from the page config, "
         "not the wall clock, so generated output stays deterministic.</li>"

@@ -142,11 +142,11 @@ into two groups, 85.6–93.6 ms (7 launches) and 101.0–106.0 ms (24
 launches). The stock-settings run was slightly faster than the turbo lock
 for native-gui (91.0 ms), with a wider spread.
 
-**Run conditions.** Every published run had all other windows minimized.
+**Run conditions.** Every run in this report had all other windows minimized.
 `run_comparison_linux.py` records which windows are on screen when a run
 starts and warns if any are. Runs taken while another window was repainting,
 or while the NVIDIA driver was stalling GL and Vulkan launches, are not
-published; the 9:08 AM run above came before those stalls.
+included; the 9:08 AM run above came before those stalls.
 
 ## GTK4 launch floor
 
@@ -282,7 +282,7 @@ Scrolling a 1600×1000 window by 48 px every frame for 600 frames, three runs ea
 
 The data grid paints with cairo either way, so the software renderer saves the GPU upload and costs half as much. Ordinary GTK widgets cost about 12× more CPU per frame without the GPU, but they still hold 60 fps at this size. Larger windows, 4K screens, heavy CSS effects (shadows, blur) and video would push it further. The GPU renderer also offloads drawing that the cairo renderer does on the main thread. Screenshots of `gui_controls_lab`, `gui_widget_data_grid`, `gui_widget_button` and `gui_widget_window` are pixel-identical between the two renderers apart from a caret. A `DataGrid` with 100,000 rows did not finish its first frames on either renderer; that is a separate grid issue and is not caused by the renderer.
 
-**Default.** The GPU renderer stays the default and the software renderer is opt-in, because the trade-off is a product decision: 21.2 ms to the first window with the software renderer, against the published 102.4 ms with the default GPU renderer, versus CPU drawing for every frame. Select it with `native_gui::backend::linux_gtk::set_renderer(GtkRenderer::Software)` before the backend is created, or with `NATIVE_GUI_GTK_RENDERER=software` (`=gpu` forces the default). A user-set `GSK_RENDERER` wins over both, and `NATIVE_GUI_GTK_KEEP_ENV=1` turns every startup tweak off. The switches are applied only while GTK initializes and the environment is restored afterwards, so processes the app starts do not inherit them.
+**Default.** The GPU renderer stays the default and the software renderer is opt-in, because the trade-off is a product decision: 21.2 ms to the first window with the software renderer, against the 102.4 ms measured with the default GPU renderer, versus CPU drawing for every frame. Select it with `native_gui::backend::linux_gtk::set_renderer(GtkRenderer::Software)` before the backend is created, or with `NATIVE_GUI_GTK_RENDERER=software` (`=gpu` forces the default). A user-set `GSK_RENDERER` wins over both, and `NATIVE_GUI_GTK_KEEP_ENV=1` turns every startup tweak off. The switches are applied only while GTK initializes and the environment is restored afterwards, so processes the app starts do not inherit them.
 
 ## Startup breakdown
 

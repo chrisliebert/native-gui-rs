@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce one published benchmark cell, or record why this host cannot.
+"""Reproduce one benchmark cell, or record why this host cannot.
 
 The package is deliberately conservative:
 
