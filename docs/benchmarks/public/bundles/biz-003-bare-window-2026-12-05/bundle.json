@@ -1,7 +1,7 @@
 {
   "schema": "nrg-bench-publish-bundle/1",
   "bundle_id": "biz-003-bare-window-2026-12-05",
-  "title": "BIZ-003 bare-window comparison (Windows on ARM64, December 2026 rerun)",
+  "title": "BIZ-003 bare-window comparison (Windows on ARM64, 2026-12-05)",
   "task": "bare window",
   "campaign": "BIZ-003",
   "measured_at": "2026-12-05T07:44:00Z",
@@ -12,7 +12,7 @@
     "arch": "ARM64",
     "quiesced": false
   },
-  "conditions": "Release builds from commit fff695e7 with Rust 1.94.1; time-to-window is the median of 31 launches per framework after 3 discarded warm-up launches, run round-robin across frameworks, with every app started at Normal priority; working set is sampled 3 s after the window appears. On AC power with the Balanced power plan and Best performance power mode; display 2944x1840 at 59 Hz, 100% scale, Windows text size 175%. Background processes were not logged during this run, so the host is not marked as quiesced. native-gui launch times are bimodal on this host (10 of 31 launches between 11.3 and 14.5 ms, 21 between 20.9 and 26.8 ms), so read its median together with its P10–P90 range. This rerun replaces the 2026-09-25 bundle, which is kept as a record.",
+  "conditions": "Release builds from commit fff695e7 with Rust 1.94.1; time-to-window is the median of 31 launches per framework after 3 discarded warm-up launches, run round-robin across frameworks, with every app started at Normal priority; working set is sampled 3 s after the window appears. On AC power with the Balanced power plan and Best performance power mode; display 2944x1840 at 59 Hz, 100% scale, Windows text size 175%. Background processes were not logged during this run, so the host is not marked as quiesced. native-gui launch times are bimodal on this host (10 of 31 launches between 11.3 and 14.5 ms, 21 between 20.9 and 26.8 ms), so read its median together with its P10–P90 range.",
   "source": {
     "runner": "scripts/benchmarks/run_comparison.ps1",
     "narrative": "docs/benchmarks/public/bundles/biz-003-bare-window-2026-12-05/comparison.md"

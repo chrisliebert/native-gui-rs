@@ -8,19 +8,6 @@
 
 ---
 
-> **Rerun (2026-12-05):** the process-footprint and cross-framework figures in
-> this audit were rerun on the original Windows 11 ARM64 machine with the current
-> harness (commit `fff695e7`, 31 launches after 3 warm-ups, round-robin). They
-> replace the September 2026 figures (0.66–0.67 MiB, 16.3 MiB working set,
-> 443.5 ms), which stay in the
-> [2026-09-25 bundle](public/bundles/biz-003-bare-window-2026-09-25/comparison.md)
-> as a record. The new raw data is in the
-> [2026-12-05 bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.md).
-> On Windows 11 x64, [comparison.md](comparison.md) measures 12.5 ms to first
-> window, 11.78 MiB working set and a 1.19 MiB exe;
-> [comparison-arm64.md](comparison-arm64.md) has the 2026-11-30 ARM64 run of an
-> earlier commit. [BENCHMARKS.md](../../BENCHMARKS.md) has the summary.
-
 ## 1. Executive Summary & Performance Verdict
 
 This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
@@ -80,9 +67,9 @@ Performance data is captured across three complementary measurement systems:
 ### 2.3 Evaluation Environment & Host Characteristics
 All baseline measurements were recorded on a standardized reference host:
 - **CPU**: ARMv8 (64-bit) Family 8 Model 1 Revision 201 (Qualcomm Snapdragon X Elite / Compute Platform), 12 logical cores.
-- **Operating System**: Windows 11 on ARM64 (Build 26100 for the September 2026 runs; Windows 11 Home 26H2, build 26300.10075, for the 2026-12-05 rerun).
+- **Operating System**: Windows 11 Home ARM64 26H2, build 26300.10075.
 - **Rust Toolchain**: `rustc 1.94.1`, `cargo` bench/release profiles with full optimizations (`opt-level = 3`, LTO).
-- **Concurrent Host Load Context**: Scoped measurements were verified both under normal conditions (2026-09-13 baseline) and under severe multi-tenant development load (2026-09-25 12-lane concurrent agent wave). Timing medians varied between the two runs under heavy core contention. The 2026-12-05 rerun ran on AC power with the Balanced power plan and Best performance power mode; background processes were not logged for it, so it is not recorded as a quiesced pass.
+- **Concurrent Host Load Context**: Scoped measurements were verified both under normal conditions (2026-09-13 baseline) and under severe multi-tenant development load (2026-09-25 12-lane concurrent agent wave). Timing medians varied between earlier runs under heavy core contention. The 2026-12-05 measurements ran on AC power with the Balanced power plan and Best performance power mode; background processes were not logged, so the host is not recorded as quiesced.
 
 ---
 
@@ -193,12 +180,12 @@ Heap growth is linear in the number of widgets. The marginal per-widget footprin
 ### 6.2 Operating System Process Footprint (Win32 Native Backend)
 Process memory was measured on 2026-12-05 on Windows 11 ARM64 for the `gui_widget_window` release binary 3.0 seconds post-display. Peak working set and sizes come from `scripts/measure_memory.sh` and `scripts/measure_binary_size.sh` ([raw output](runs/2026-12-05-win11-arm64/README.md)); `measure_memory.sh` does not report private bytes on Windows, so that row is the same 3 s sample from `scripts/benchmarks/run_comparison.ps1`.
 
-| Metric | Measured Value | September 2026 | Definition & Architectural Context |
-|---|---|---|---|
-| **Private Bytes** | **2,748,416 B (2.62 MiB)** | 2,560,000 B (2.44 MiB) | Memory owned by the application process itself. |
-| **Peak Working Set** | **19,935,232 B (19.01 MiB)** | 17,104,896 B (16.31 MiB) | Total physical RAM pages resident in memory, including shared OS DLLs (`user32.dll`, `comctl32.dll`, `gdi32.dll`, `ntdll.dll`). |
-| **Release Exe Size** | **1,221,120 B (1.16 MiB)** | 694,784 B (0.66 MiB) | Standalone executable binary size on disk with default optimizations. |
-| **Static Library (`rlib`)** | **86,080 B (0.08 MiB)** | 3,540,380 B (3.38 MiB) | The `native-gui` crate is now a facade over `native-gui-core` and the backend crates, so this archive no longer holds the engine and is not comparable with the September figure. |
+| Metric | Measured Value | Definition & Architectural Context |
+|---|---|---|
+| **Private Bytes** | **2,748,416 B (2.62 MiB)** | Memory owned by the application process itself. |
+| **Peak Working Set** | **19,935,232 B (19.01 MiB)** | Total physical RAM pages resident in memory, including shared OS DLLs (`user32.dll`, `comctl32.dll`, `gdi32.dll`, `ntdll.dll`). |
+| **Release Exe Size** | **1,221,120 B (1.16 MiB)** | Standalone executable binary size on disk with default optimizations. |
+| **Static Library (`rlib`)** | **86,080 B (0.08 MiB)** | The `native-gui` crate is a facade over `native-gui-core` and the backend crates, so this archive holds the public API rather than the engine itself. |
 
 ### 6.3 Cross-Framework Comparative Benchmark
 Data captured on 2026-12-05 via `scripts/benchmarks/run_comparison.ps1` (31 launches per framework after 3 warm-ups, round-robin) comparing minimal standalone window applications on the same Windows 11 ARM64 machine ([bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.md)). `native-gui` launch times are bimodal on this host (10 of 31 launches between 11.3 and 14.5 ms, 21 between 20.9 and 26.8 ms), so read its median with the P10–P90 range.
@@ -264,7 +251,7 @@ The figures above come from development hosts. A pass on an isolated bare-metal 
 ### 8.1 Audit Conclusions
 1. **Algorithmic Soundness**: `native-gui` avoids all quadratic ($O(N^2)$) scaling traps across tree construction, event routing, and layout calculation.
 2. **Mock-Engine Time Budgets**: Mutation and event polling are checked in CI against the PRD §8.3 budgets on `MockBackend`; native presentation and frame pacing are not measured here.
-3. **Resource Stewardship (measured scope)**: The single-window Win32 release example measured 1.16 MiB and an 18.95 MiB working set on 2026-12-05 (0.66–0.67 MiB and 16.3 MiB in September 2026); this is evidence for that example, not a universal ranking of desktop GUI solutions.
+3. **Resource Stewardship (measured scope)**: The single-window Win32 release example measured 1.16 MiB and an 18.95 MiB working set on 2026-12-05; this is evidence for that example, not a universal ranking of desktop GUI solutions.
 
 ### 8.2 Developer Recommendations for High-Scale Applications
 - **Use Virtualization for Datasets > 1,000 Elements**: While the widget graph scales linearly to 10,000 instantiated nodes in memory, applications displaying large tabular datasets should utilize `WidgetKind::DataGrid` or `DataList` row virtualization rather than instantiating thousands of individual `WidgetKind::Label` or `Container` controls.

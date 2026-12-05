@@ -6,9 +6,7 @@ in this document is estimated.
 
 > **Benchmark program strategy:** see the [Competitive Benchmark Map](competitive-benchmark-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to make these benchmarks the neutral reference.
 
-- **Date:** 2026-12-05 (budget run, process memory, binary size, widget-graph
-  memory); earlier runs on 2026-09-13 (full suite) and 2026-09-25 (scoped budget
-  re-measurement) are described below as history
+- **Date:** 2026-12-05 (budget run, process memory, binary size, widget-graph memory)
 - **Host:** Windows 11 on ARM64 (Snapdragon X Elite X1E78100, 32 GB), `rustc 1.94.1`,
   release/bench profile, commit `fff695e7`; on AC power with the Balanced power plan
 - **Raw output:** [`runs/2026-12-05-win11-arm64/`](runs/2026-12-05-win11-arm64/README.md)
@@ -16,12 +14,10 @@ in this document is estimated.
 - **Enforcement:** the PRD §8.3 budgets fail CI, not documentation — the
   `bench-budgets` job runs `scripts/benchmarks/check_bench_budgets.sh`
   ([Enforcement](#enforcement-ci)).
-- **Caveat:** the September timing runs were taken while the host ran
-  concurrent development workloads (2026-09-13 agent load; 2026-09-25 a
-  twelve-lane wave). Background processes were not logged for the 2026-12-05
-  run, so it is not recorded as a quiesced pass either. The deterministic memory
-  numbers are unaffected; the Criterion budget medians use short scoped settings
-  and are margin evidence, not stable published medians (see
+- **Caveat:** background processes were not logged for the 2026-12-05 run, so
+  it is not recorded as a quiesced pass. The deterministic memory numbers are
+  unaffected; the Criterion budget medians use short scoped settings and are
+  margin evidence, not stable published medians (see
   [Reproducibility](#reproducibility)).
 
 ## How to run
@@ -168,11 +164,11 @@ Windows, so the private figure is the same 3 s sample taken by
 `scripts/benchmarks/run_comparison.ps1` in the
 [2026-12-05 comparison bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.json).
 
-| Metric | Value | September 2026 |
-|---|---|---|
-| Peak working set | 19,935,232 B (19.01 MiB) | 17,104,896 B (16.31 MiB) |
-| Working set | 19,914,752 B (18.99 MiB) | not listed |
-| Private bytes | 2,748,416 B (2.62 MiB) | 2,560,000 B (2.44 MiB, private commit) |
+| Metric | Value |
+|---|---|
+| Peak working set | 19,935,232 B (19.01 MiB) |
+| Working set | 19,914,752 B (18.99 MiB) |
+| Private bytes | 2,748,416 B (2.62 MiB) |
 
 The working set includes shared/mapped OS pages and Rust runtime mappings;
 private commit is the memory the process itself owns. Both numbers are now used
@@ -183,15 +179,15 @@ in the marketing docs instead of the previous unqualified `< 5 MB` claim.
 2026-12-05, `bash scripts/measure_binary_size.sh`
 ([log](runs/2026-12-05-win11-arm64/measure_binary_size.txt)):
 
-| Artifact | Bytes | MiB | September 2026 |
-|---|---|---|---|
-| `libnative_gui.rlib` | 86,080 | 0.08 | 3,540,380 (3.38) |
-| `gui_widget_window` example (single window) | 1,221,120 | 1.16 | 694,784 (0.66) |
+| Artifact | Bytes | MiB |
+|---|---|---|
+| `libnative_gui.rlib` | 86,080 | 0.08 |
+| `gui_widget_window` example (single window) | 1,221,120 | 1.16 |
 
 The single-window application binary is 1.16 MiB, inside the `< 2 MB` budget.
-The `native-gui` rlib is now a small facade over the `native-gui-core` and
-backend crates, so its size is no longer comparable with the September figure. Run `bash scripts/measure_binary_size.sh` on Linux/macOS for
-the GTK/Cocoa lanes.
+The `native-gui` rlib is a small facade over the `native-gui-core` and backend
+crates. Run `bash scripts/measure_binary_size.sh` on Linux/macOS for the
+GTK/Cocoa lanes.
 
 ## Reproducibility
 

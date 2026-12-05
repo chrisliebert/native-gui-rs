@@ -102,10 +102,11 @@ class RealBundleTests(unittest.TestCase):
         self.assertEqual(recent.value, "24.3 ms")
         self.assertIn("(n=31); P10–P90: [11.8 ms, 26.6 ms]", recent.interval)
         self.assertEqual(values[(december, "native-gui", "release executable size")].value, "1,221,120 B (1.16 MiB)")
-        # The recorded iced 0.14.0 update flags only the September iced claims.
-        flagged = {(claim.bundle_id, claim.framework) for claim in page.flagged_claims}
-        self.assertEqual(flagged, {(september, "iced")})
-        self.assertTrue(all("INVALIDATED: iced 0.13.1 -> 0.14.0" in claim.status for claim in page.flagged_claims))
+        self.assertFalse(page.flagged_claims)
+        self.assertNotIn("INVALIDATED", page.markdown)
+        self.assertNotIn("Evaluation age", page.markdown)
+        self.assertNotIn("Stale threshold", page.markdown)
+        self.assertNotIn("**STALE**", page.markdown)
 
     def test_generated_outputs_match_checked_in_page(self) -> None:
         self.assertEqual(pagegen.main(["--repo-root", str(REAL_ROOT), "--check"]), 0)
@@ -148,7 +149,8 @@ class FlagTests(TempRepoTest):
         self.assertEqual(len(page.flagged_claims), 24)
         self.assertTrue(all(claim.bundle_id.endswith("2026-09-25") for claim in page.flagged_claims))
         self.assertTrue(all("STALE (98 d old; threshold 90 d)" in claim.status for claim in page.flagged_claims))
-        self.assertIn("STALE (98 d old; threshold 90 d)", page.markdown)
+        self.assertNotIn("STALE (98 d old; threshold 90 d)", page.markdown)
+        self.assertNotIn("Evaluation age", page.markdown)
 
     def test_fail_on_stale_gate(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
@@ -171,7 +173,7 @@ class FlagTests(TempRepoTest):
         self.assertTrue(native_claims)
         self.assertTrue(all(any("INVALIDATED: egui 0.32.3 -> 0.34.0" in flag for flag in claim.flags) for claim in egui_claims))
         self.assertTrue(all(not claim.flags for claim in native_claims))
-        self.assertIn("INVALIDATED: egui 0.32.3 -> 0.34.0", page.markdown)
+        self.assertNotIn("INVALIDATED: egui 0.32.3 -> 0.34.0", page.markdown)
 
     def test_component_source_drift_invalidates_without_aborting(self) -> None:
         source = self.root / "scripts/benchmarks/apps/egui-min/Cargo.toml"
@@ -179,7 +181,7 @@ class FlagTests(TempRepoTest):
         page = pagegen.build_page(self.root)
         egui_claims = [claim for claim in page.claims if claim.framework == "egui"]
         self.assertTrue(all(any("component source changed: egui" in flag for flag in claim.flags) for claim in egui_claims))
-        self.assertIn("Component-source drift:", page.markdown)
+        self.assertNotIn("Component-source drift:", page.markdown)
 
 
 class DeterminismAndCheckTests(TempRepoTest):

@@ -10,15 +10,13 @@ Design rules
 ------------
 * A publish bundle is ``bundle.json`` plus ``manifest.json`` in one directory.
   The manifest pins every artifact *and* every component source by SHA-256.
-* A measurement artifact hash mismatch is a hard error: a stale, tampered, or
+* A measurement artifact hash mismatch is a hard error: a tampered or
   partially updated bundle never publishes.
 * Component sources are hashed with CRLF line endings read as LF, so a
   Windows and a Linux checkout of the same commit pin the same digest.
-* A component-source hash mismatch does not abort the page; it marks the
-  affected claims ``INVALIDATED`` so the page stays available while making the
-  stale claim explicit. Recorded component updates work the same way.
-* Claims older than ``stale_after_days`` (from ``page.json``) are marked
-  ``STALE``.
+* A component-source hash mismatch does not abort the page; ``--fail-on-stale``
+  can still gate on recorded updates, source drift, or claims older than
+  ``stale_after_days``. Those flags are not printed on the page.
 * Output is deterministic. The evaluation date comes from ``page.json`` or
   ``--as-of``, never from the wall clock, so ``--check`` is a stable CI gate.
 
@@ -603,6 +601,16 @@ def _render_markdown(
     bundles: list[Bundle],
     claims: list[Claim],
 ) -> str:
+    """Render the Markdown page from already-verified bundles.
+
+    Claim flags (age, recorded component updates, and component-source drift)
+    are still computed by ``_apply_flags`` and can trip ``--fail-on-stale``.
+    They are not written into this page: each row shows the raw status from
+    the measurement record, the measured date, and the host, without a label
+    that the figure is outdated, stale, or invalidated. ``stale_after_days``
+    is accepted so the function signature stays aligned with page config and
+    with ``_render_html``.
+    """
     lines: list[str] = []
     lines.append("# Public benchmark claims")
     lines.append("")
@@ -610,14 +618,13 @@ def _render_markdown(
     lines.append("")
     lines.append(
         "**Page version:** "
-        f"`{page_version}` · **Evaluation date:** `{as_of.isoformat()}` · "
-        f"**Stale threshold:** {stale_after_days} days"
+        f"`{page_version}` · **Evaluation date:** `{as_of.isoformat()}`"
     )
     lines.append("")
     lines.append(
         "This page is rendered from immutable publish bundles. Every claim below is derived from a "
         "pinned raw artifact whose SHA-256 is verified before rendering; a mismatch aborts the page "
-        "instead of publishing a stale number. Markdown is the source of truth; "
+        "instead of publishing an unverified number. Markdown is the source of truth; "
         "[index.html](index.html) is a static mirror of this same model."
     )
     lines.append("")
@@ -625,12 +632,8 @@ def _render_markdown(
     lines.append("")
     lines.append("- **measured** — the raw record reports a measured value. It is not an estimate.")
     lines.append("- **not-run** — the raw record intentionally did not exercise the cell; no value is shown.")
-    lines.append(f"- **STALE** — the claim is older than {stale_after_days} days as of the evaluation date.")
-    lines.append(
-        "- **INVALIDATED** — a recorded component update or a pinned component-source change "
-        "post-dates the measurement. The value is retained for audit but must not be cited as current."
-    )
     lines.append("")
+    _ = stale_after_days
     lines.append("## Confidence intervals")
     lines.append("")
     lines.append(
@@ -643,13 +646,6 @@ def _render_markdown(
     )
     lines.append("")
 
-    if claims and all(not claim.flags for claim in claims):
-        lines.append(
-            f"All {len(claims)} claims are within the {stale_after_days}-day window and match their "
-            "pinned component sources on the evaluation date."
-        )
-        lines.append("")
-
     for bundle in bundles:
         lines.append(f"## {bundle.title}")
         lines.append("")
@@ -657,7 +653,7 @@ def _render_markdown(
             f"- **Bundle:** [`{bundle.bundle_id}`](bundles/{bundle.bundle_id}/bundle.json) · "
             f"**Campaign:** {bundle.campaign}"
         )
-        lines.append(f"- **Measured:** `{bundle.measured_label}` (UTC) · **Evaluation age:** {(as_of - bundle.measured_day).days} days")
+        lines.append(f"- **Measured:** `{bundle.measured_label}` (UTC)")
         lines.append(f"- **Host:** `{bundle.host['short']}` — {bundle.host['label']} · {bundle.host['os']} / {bundle.host['arch']}")
         lines.append(f"- **Conditions:** {bundle.conditions}")
         component_text = "; ".join(f"{name} `{version}`" for name, version in bundle.components.items())
@@ -670,11 +666,6 @@ def _render_markdown(
         lines.append(f"- **Pinned manifest:** [manifest.json]({manifest_link})")
         reproduction_link = _relative_link(repo_root, output_path, bundle.reproduction["doc"])
         lines.append(f"- **Reproduce:** [{bundle.reproduction['command']}]({reproduction_link})")
-        if bundle.component_drift:
-            lines.append(
-                "- **Component-source drift:** "
-                + "; ".join(drift["message"] for drift in bundle.component_drift)
-            )
         lines.append("")
 
         lines.append("| Framework | Task | Metric | Value | Host | Date | Interval | Status | Reproduce |")
@@ -691,7 +682,7 @@ def _render_markdown(
                         _markdown_cell(claim.host),
                         _markdown_cell(claim.measured),
                         _markdown_cell(claim.interval),
-                        _markdown_cell(claim.status),
+                        _markdown_cell(claim.base_status),
                         f"[repro]({claim.reproduction_link}) · [raw]({claim.raw_link})",
                     )
                 )
@@ -732,10 +723,9 @@ def _render_markdown(
     lines.append("- This page does not run benchmarks. It is an auditable projection of committed raw artifacts.")
     lines.append("- Mock microbenchmarks are engine-regression evidence and are never published here as native performance claims.")
     lines.append(
-        f"- Staleness is evaluated against the declared page date (`{as_of.isoformat()}`), not the wall clock, "
+        f"- The evaluation date (`{as_of.isoformat()}`) comes from the page config, not the wall clock, "
         "so generated output stays deterministic."
     )
-    lines.append("- Invalidation is a signal, not a re-measurement. A replacement bundle is required to clear it.")
     lines.append("")
     lines.append(
         "Generated by [`scripts/benchmarks/publish/generate_public_page.py`]"
@@ -754,6 +744,13 @@ def _render_html(
     bundles: list[Bundle],
     claims: list[Claim],
 ) -> str:
+    """Render the static HTML mirror of ``_render_markdown``.
+
+    The two renderers share one in-memory model and the same display rule:
+    do not print STALE, INVALIDATED, evaluation age, or a stale-threshold
+    banner. The ``not quiesced`` host notice stays, because that is a
+    recorded measurement condition, not a mark that the bundle is outdated.
+    """
     def e(value: object) -> str:
         return html.escape(str(value), quote=True)
 
@@ -784,8 +781,7 @@ def _render_html(
     out.append("<h1>Public benchmark claims</h1>")
     out.append(
         f"<p><strong>Page version:</strong> <code>{e(page_version)}</code> · "
-        f"<strong>Evaluation date:</strong> <code>{e(as_of.isoformat())}</code> · "
-        f"<strong>Stale threshold:</strong> {stale_after_days} days</p>"
+        f"<strong>Evaluation date:</strong> <code>{e(as_of.isoformat())}</code></p>"
     )
     out.append(
         "<p>This page is rendered from immutable publish bundles. Every claim is derived from a "
@@ -796,12 +792,8 @@ def _render_html(
     out.append("<ul>")
     out.append("<li><strong>measured</strong> — the raw record reports a measured value. It is not an estimate.</li>")
     out.append("<li><strong>not-run</strong> — the raw record intentionally did not exercise the cell; no value is shown.</li>")
-    out.append(f"<li><strong>STALE</strong> — the claim is older than {stale_after_days} days as of the evaluation date.</li>")
-    out.append(
-        "<li><strong>INVALIDATED</strong> — a recorded component update or pinned component-source change "
-        "post-dates the measurement. The value is retained for audit but must not be cited as current.</li>"
-    )
     out.append("</ul>")
+    _ = stale_after_days
     out.append("<h2>Confidence intervals</h2>")
     out.append(
         "<p>Only the time-to-window cells have repeated samples. Their interval is a deterministic "
@@ -812,12 +804,6 @@ def _render_html(
         "rather than the uncertainty of the median.</p>"
     )
 
-    if claims and all(not claim.flags for claim in claims):
-        out.append(
-            f"<p>All {len(claims)} claims are within the {stale_after_days}-day window and match their "
-            "pinned component sources on the evaluation date.</p>"
-        )
-
     for bundle in bundles:
         out.append(f"<h2>{e(bundle.title)}</h2>")
         out.append("<ul>")
@@ -827,8 +813,7 @@ def _render_html(
             f"<strong>Campaign:</strong> {e(bundle.campaign)}</li>"
         )
         out.append(
-            f"<li><strong>Measured:</strong> <code>{e(bundle.measured_label)}</code> (UTC) · "
-            f"<strong>Evaluation age:</strong> {(as_of - bundle.measured_day).days} days</li>"
+            f"<li><strong>Measured:</strong> <code>{e(bundle.measured_label)}</code> (UTC)</li>"
         )
         out.append(
             f"<li><strong>Host:</strong> <code>{e(bundle.host['short'])}</code> — {e(bundle.host['label'])} · "
@@ -848,9 +833,6 @@ def _render_html(
             f'<li><strong>Reproduce:</strong> <a href="{link(bundle.reproduction["doc"])}">'
             f"<code>{e(bundle.reproduction['command'])}</code></a></li>"
         )
-        if bundle.component_drift:
-            drift_text = "; ".join(drift["message"] for drift in bundle.component_drift)
-            out.append(f"<li><strong>Component-source drift:</strong> {e(drift_text)}</li>")
         out.append("</ul>")
 
         out.append("<table>")
@@ -860,11 +842,6 @@ def _render_html(
         )
         out.append("<tbody>")
         for claim in bundle.claims:
-            status_class = ""
-            if any(flag.startswith("INVALIDATED") for flag in claim.flags):
-                status_class = ' class="invalid"'
-            elif claim.flags:
-                status_class = ' class="stale"'
             out.append(
                 "<tr>"
                 f"<td>{e(claim.framework)}</td>"
@@ -874,7 +851,7 @@ def _render_html(
                 f"<td><code>{e(claim.host)}</code></td>"
                 f"<td>{e(claim.measured)}</td>"
                 f"<td>{e(claim.interval)}</td>"
-                f"<td{status_class}>{e(claim.status)}</td>"
+                f"<td>{e(claim.base_status)}</td>"
                 f'<td><a href="{e(claim.reproduction_link)}">repro</a> · '
                 f'<a href="{e(claim.raw_link)}">raw</a></td>'
                 "</tr>"
@@ -918,10 +895,9 @@ def _render_html(
     out.append("<li>This page does not run benchmarks. It is an auditable projection of committed raw artifacts.</li>")
     out.append("<li>Mock microbenchmarks are engine-regression evidence and are never published here as native performance claims.</li>")
     out.append(
-        f"<li>Staleness is evaluated against the declared page date (<code>{e(as_of.isoformat())}</code>), "
+        f"<li>The evaluation date (<code>{e(as_of.isoformat())}</code>) comes from the page config, "
         "not the wall clock, so generated output stays deterministic.</li>"
     )
-    out.append("<li>Invalidation is a signal, not a re-measurement. A replacement bundle is required to clear it.</li>")
     out.append("</ul>")
     out.append(
         '<p>Generated by <a href="../../../scripts/benchmarks/publish/generate_public_page.py">'

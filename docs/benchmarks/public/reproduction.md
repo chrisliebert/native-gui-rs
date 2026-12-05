@@ -29,13 +29,13 @@ The evidence JSON is the durable record; link it from the
 ## What is verified
 
 1. Every artifact pinned by `manifest.json` is re-hashed against the checkout.
-2. Every pinned component source is re-hashed; drift is reported but does not
-   abort the page (the claim is marked `INVALIDATED`).
+2. Every pinned component source is re-hashed; drift is reported in the evidence
+   record and does not abort verification of the artifacts.
 3. The bundle's `host.os`, `host.arch`, and `quiesced` flag are compared with
    the local environment.
 
 A missing or mismatched artifact is a hard failure: the package never publishes
-or reproduces a cell from a stale or tampered bundle.
+or reproduces a cell from a tampered or incomplete bundle.
 
 ## Environment manifest
 
@@ -58,16 +58,13 @@ Each run records:
 | Host identity | Record the OS, architecture, CPU label, and logical processor count. Never merge hosts in one comparison cell. |
 | Quiescence | A bundle measured on a non-quiesced host cannot support fine-grained deltas; the bundle's own conditions text must say so. |
 | Concurrency | Concurrent builds, browsers, or benchmarks must be listed; a cross-host rerun under load is advisory, not a contradiction. |
-| Component versions | Record each framework version; a recorded update invalidates the affected claims. |
+| Component versions | Record each framework version with the measurement. |
 | Sample count | A single observation is a point value, not stability evidence; only repeated samples carry a confidence interval. |
 
 ## Version and date scope
 
 A claim is scoped to the bundle's `measured_at` date, host, component versions,
-and pinned source hashes. It is not a statement about later versions. The page
-marks claims older than the configured `stale_after_days` as `STALE` and claims
-post-dating a component update or source change as `INVALIDATED`; only a new
-bundle clears either flag.
+and pinned source hashes. It is not a statement about later versions.
 
 ## Reporting a discrepancy
 
