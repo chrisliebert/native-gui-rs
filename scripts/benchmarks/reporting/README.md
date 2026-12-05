@@ -13,7 +13,6 @@ python -B scripts/benchmarks/reporting/report.py \
   --markdown /path/to/immutable-bundle/report.md
 # Drift gate: verify the pinned contract digests without running a report.
 python -B scripts/benchmarks/reporting/report.py --check-contract
-python -B crates/native-gui/tests/benchmarks/reporting/test_report.py
 ```
 
 Outputs must be new, distinct paths; existing files are never overwritten. Keep
@@ -60,12 +59,6 @@ no relocated copy or import-path workaround is needed.
 `BENCH-005/report-input/1` is a strict, reporting-local interchange format, **not
 a modification of shared schemas or the parallel runner's interface**. A later
 runner export/conversion must provide these fields without inventing evidence.
-The executable synthetic builder in
-[test_report.py](../../../crates/native-gui/tests/benchmarks/reporting/test_report.py)
-illustrates the full shape. Its numbers, host, admissions and calibration are
-synthetic, not runtime evidence. The immutable
-[fixture specification](../../../crates/native-gui/tests/benchmarks/reporting/fixture-v1.json)
-has a pinned checksum in the tests.
 
 The validator's exact key sets are defined in [report.py](report.py). JSON
 duplicate keys, nonfinite constants, unknown fields, path escapes, missing
