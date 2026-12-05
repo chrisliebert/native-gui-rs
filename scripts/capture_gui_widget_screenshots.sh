@@ -293,6 +293,7 @@ graceful_stop() {
 }
 
 failures=0
+declare -A skipped=()
 
 for example in "${examples[@]}"; do
   output_file="${OUTPUT_DIR}/${example}.png"
@@ -300,8 +301,21 @@ for example in "${examples[@]}"; do
   # Trigger-only capture on every lane.
   auto_open_file_chooser="0"
 
-  echo "[build] cargo build --features ${FEATURE} --example ${example}"
-  if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+  # The WebView example needs the opt-in `webview` feature and, on Linux, the
+  # WebKitGTK 6.0 development package. Hosted CI images don't ship it, so the
+  # example is skipped there rather than counted as a failure.
+  features="${FEATURE}"
+  if [[ "${example}" == "gui_widget_webview" ]]; then
+    if ! pkg-config --exists webkitgtk-6.0 2>/dev/null; then
+      echo "[skip] ${example}: webkitgtk-6.0 development package not installed"
+      skipped["${example}"]=1
+      continue
+    fi
+    features="${FEATURE},webview"
+  fi
+
+  echo "[build] cargo build --features ${features} --example ${example}"
+  if ! (cd "${ROOT_DIR}" && cargo build --features "${features}" --example "${example}") >>"${log_file}" 2>&1; then
     echo "[fail] ${example}: build failed (see ${log_file})"
     failures=$((failures + 1))
     continue
@@ -356,6 +370,8 @@ write_manifest() {
     png="${OUTPUT_DIR}/${example}.png"
     if [[ -s "${png}" ]]; then
       status="captured"
+    elif [[ -n "${skipped[${example}]:-}" ]]; then
+      status="skipped"
     else
       status="missing"
       manifest_failures=$((manifest_failures + 1))

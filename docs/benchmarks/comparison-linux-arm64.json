@@ -56,7 +56,7 @@
     "runtime": "none",
     "pe_machine": "ARM64",
     "host": {
-      "cpu": "unknown CPU",
+      "cpu": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU",
       "cores": 12,
       "threads": 12,
       "ram_bytes": 34359738368,
@@ -93,7 +93,7 @@
       "source_commit": "529e11e6",
       "run_date": "2026-12-02",
       "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
-      "fine_print": "CPU model not recorded (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
+      "fine_print": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
       "graphics_env": {},
       "visible_windows_at_start": [
         "desktop assistant app"
@@ -161,7 +161,7 @@
     "runtime": "none",
     "pe_machine": "ARM64",
     "host": {
-      "cpu": "unknown CPU",
+      "cpu": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU",
       "cores": 12,
       "threads": 12,
       "ram_bytes": 34359738368,
@@ -198,7 +198,7 @@
       "source_commit": "529e11e6",
       "run_date": "2026-12-02",
       "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
-      "fine_print": "CPU model not recorded (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
+      "fine_print": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
       "graphics_env": {},
       "visible_windows_at_start": [
         "desktop assistant app"
@@ -270,7 +270,7 @@
     "runtime": "WebKitGTK 2.52.6 (system library)",
     "pe_machine": "ARM64",
     "host": {
-      "cpu": "unknown CPU",
+      "cpu": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU",
       "cores": 12,
       "threads": 12,
       "ram_bytes": 34359738368,
@@ -307,7 +307,7 @@
       "source_commit": "529e11e6",
       "run_date": "2026-12-02",
       "launch_priority": "SCHED_OTHER, nice 0, I/O class best-effort level 4 (helper normalizes before each spawn; apps inherit it)",
-      "fine_print": "CPU model not recorded (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
+      "fine_print": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU (12 cores / 12 threads) \u00b7 32 GB RAM \u00b7 OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe SSD, 1,024 GB) \u00b7 Ubuntu 26.04.1 LTS (Resolute Raccoon) (Ubuntu 26.04 base), kernel 7.0.0-38-generic (aarch64) \u00b7 XFCE on X11 (xfwm4, compositing on) \u00b7 CPU governor and clocks not recorded, all idle states enabled \u00b7 2944x1840 @ 90 Hz, 100% scale \u00b7 Rust 1.93.0 \u00b7 built from commit 529e11e6 \u00b7 run 2026-12-02",
       "graphics_env": {},
       "visible_windows_at_start": [
         "desktop assistant app"
