@@ -119,7 +119,7 @@ Translate every finding into a concrete remediation plan:
    ```bash
    python scripts/check_mojibake.py
    ```
-3. Save the review record in the-native-contract as `native-gui-docs/defense/technical-review-<YYYY-MM-DD>.md` (or `native-gui-docs/defense/technical-review-reexamination-<YYYY-MM-DD>.md` for follow-up re-examinations). Review records no longer live in this repository.
+3. Save the review record in the planning folder as `$NATIVE_GUI_PLANNING_DIR/defense/technical-review-<YYYY-MM-DD>.md` (or `$NATIVE_GUI_PLANNING_DIR/defense/technical-review-reexamination-<YYYY-MM-DD>.md` for follow-up re-examinations). Review records no longer live in this repository.
 4. Ensure the **Adversarial Engineering Review Notice** is displayed prominently at the top of the new document.
 5. Index the new review document in `native-gui-docs/defense/README.md`.
 

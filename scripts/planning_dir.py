@@ -1,8 +1,8 @@
-"""Locate the private planning docs (backlog, roadmaps, spikes, audits).
+"""Locate optional local planning docs (backlog, roadmaps, spikes, audits).
 
-They live in the `the-native-contract` repository under `native-gui-docs/`.
-Set NATIVE_GUI_PLANNING_DIR to that directory, or clone the repository next
-to this one as `the-native-contract`.
+Set NATIVE_GUI_PLANNING_DIR to that folder, or place it next to this
+repository as `native-gui-docs`. Tooling skips these checks when the
+folder is absent.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ def planning_dir() -> Path:
     override = os.environ.get("NATIVE_GUI_PLANNING_DIR")
     if override:
         return Path(override).expanduser().resolve()
-    return (REPO_ROOT.parent / "the-native-contract" / "native-gui-docs").resolve()
+    return (REPO_ROOT.parent / "native-gui-docs").resolve()
 
 
 def backlog_path() -> Path:

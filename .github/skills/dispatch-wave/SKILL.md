@@ -1,6 +1,6 @@
 ---
 name: dispatch-wave
-description: 'Drain all host-dispatchable backlog items through conflict-free concurrent Antigravity subagent lanes, continuously refilling freed slots with newly added or unblocked work. Covers scope reservations, claim-verified handoffs, rolling refill, serialized cross-cutting work, verification, and explicit blocked-work reporting.'
+description: 'Drain all host-dispatchable backlog items through conflict-free concurrent agent-session lanes, continuously refilling freed slots with newly added or unblocked work. Covers scope reservations, claim-verified handoffs, rolling refill, serialized cross-cutting work, verification, and explicit blocked-work reporting.'
 argument-hint: 'Optional: concurrent lane limit (default 5), priority preference, or explicit single-batch mode — e.g. "10 lanes, prioritize Win32"'
 ---
 
@@ -18,7 +18,7 @@ Drains the live backlog through at most N conflict-free concurrent lanes. As a l
 
 ## Preconditions — check before designing anything
 
-1. **Host dispatch mechanism**: Prefer the host's session-creation tool when available (`invoke_subagent` in Antigravity; Copilot's native session-creation tool). Use `code chat` only when no host session tool is available; verify `code chat --help` exposes the required prompt/mode flags. A missing CLI is not a blocker when the host session tool is available.
+1. **Host dispatch mechanism**: Prefer the host's session-creation tool when available (`invoke_subagent`, `create_session`, or the host's equivalent). Use `code chat` only when no host session tool is available; verify `code chat --help` exposes the required prompt/mode flags. A missing CLI is not a blocker when the host session tool is available.
    - **CLI-only approval prerequisites** (fallback path only; keep them in `.vscode/settings.json` so future waves inherit them): `"chat.permissions.default": "autopilot"` is the critical one — `code chat`-spawned sessions never inherit the parent chat's permission picker and there is no CLI flag to override it; `"chat.defaultConfiguration": { "approvals": "allowAll" }` covers delegated/background sessions; `"chat.agent.maxRequests": 400` stops the default (50) truncating multi-item lanes.
    - **Probe the CLI pipeline before the real wave** (three disposable prompts, each verified in the session record): session creation; a terminal command (`git rev-parse --short HEAD`); a file write to `target/dispatch/`. The probes prove the pipeline but not the permission level — confirm the spawned request's level is `autopilot`, because `git log` and tiny writes pass even at Default.
    - **Hard-won CLI mechanics**: keep the bootstrap prompt short and single-line; invoke `code chat` directly from the terminal (wrapping it in a `.ps1` silently no-ops); `-m agent` and `-m backlog-dev` both work; never use `-n` (it opens an empty window with no workspace files). Verify liveness by the lane's first row turning `claimed`, never by session or transcript metadata.
@@ -34,7 +34,7 @@ If `run_in_terminal` (and `run_task`) return "Command produced no output" for ev
 - **Confirm** in `~/.vscode/logs/<latest>/main.log` for `No ptyHost heartbeat after N seconds`, and in `terminal.log` for `Shell integration failed to add capabilities` / `Using 'none' execute strategy ... result.length 0`.
 - **It is not a VS Code version regression.** The pty host death is a runtime state of a long-running window; other windows in the same install dispatch fine. Do not roll back the VS Code build to "fix" it.
 - **Fix**: reload the window (`Developer: Reload Window`) or restart VS Code to restart the pty host, then re-run the side-effect probe to confirm before dispatching.
-- **Preferred host-native dispatch.** Embed the complete self-contained lane brief in the prompt to the available session/subagent tool (`create_session` in Copilot; `invoke_subagent` in Antigravity); do not write scratch briefs to disk. Dispatch one lane at a time and verify its first-row claim before continuing.
+- **Preferred host-native dispatch.** Embed the complete self-contained lane brief in the prompt to the available session/subagent tool (`create_session`, `invoke_subagent`, or the host's equivalent); do not write scratch briefs to disk. Dispatch one lane at a time and verify its first-row claim before continuing.
 - **CLI fallback — the `code chat` CLI.** In this workspace the working dispatch (2026-09-25 wave) was `code chat` run via `run_in_terminal`, one session per lane: `code chat "You are operating Lane L<n> of the <date> backlog wave. Read the workspace file target/dispatch/L<n>-<lane>.txt and follow it exactly as your full brief. Claim <first-row> first. Work unattended." -m agent`. It returns immediately; verify liveness by the lane's first row turning `claimed`. This path is launched through the terminal, so a dead pty host blocks it too.
 
 ## Step 1 — Design conflict-free lanes
@@ -71,10 +71,10 @@ Prepare self-contained lane briefs using the structure from [`./assets/lane-brie
 
 ## Step 3 — Dispatch one lane at a time and verify by claim
 
-Use the host's native session-creation tool (`create_session` in Copilot or `invoke_subagent` in Antigravity) to dispatch one session per lane. Embed the complete self-contained brief directly in its prompt; do not write scratch briefs to disk.
+Use the host's native session-creation tool (`create_session`, `invoke_subagent`, or the host's equivalent) to dispatch one session per lane. Embed the complete self-contained brief directly in its prompt; do not write scratch briefs to disk.
 
 - In Copilot, use `relationship: "currentSession"` so each lane shares this workspace and task lifecycle. Do not request a worktree unless the user explicitly asks for one.
-- In Antigravity, use a distinct lane `Role` and the complete brief in `Prompt`.
+- In the host's agent sessions, use a distinct lane `Role` and the complete brief in `Prompt`.
 - Dispatch one lane, then verify its first row is `claimed` by that lane before dispatching the next.
 
 Hard-won mechanics:

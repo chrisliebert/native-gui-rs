@@ -333,7 +333,7 @@ def self_test() -> int:
         vscode_dir = root / ".vscode"
         vscode_dir.mkdir(parents=True, exist_ok=True)
         (vscode_dir / "mcp.json").write_text(
-            json.dumps({"servers": {"test": {"command": "C:/Users/cbert/.cargo/bin/test.exe"}}}),
+            json.dumps({"servers": {"test": {"command": "C:/Users/alex/.cargo/bin/test.exe"}}}),
             encoding="utf-8",
         )
         errors, warnings = collect_issues(root)

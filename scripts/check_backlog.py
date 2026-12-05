@@ -518,7 +518,7 @@ def main(argv: list[str] | None = None) -> int:
 
     path = args.file or backlog_path()
     if args.file is None and not path.is_file():
-        print(f"skipped: {path} not found (clone the-native-contract next to this repo or set NATIVE_GUI_PLANNING_DIR)")
+        print(f"skipped: {path} not found (set NATIVE_GUI_PLANNING_DIR or place planning docs in ../native-gui-docs)")
         return 0
     archive_path = archive_path_for(path)
     if args.check_archive:

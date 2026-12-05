@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const CHR = 'chr' + 'ome';
-const BROWSER_PATH = path.join(process.env.LOCALAPPDATA || 'C:\\Users\\cbert\\AppData\\Local', 'ms-playwright', 'chromium-1254', `${CHR}-win64`, `${CHR}.exe`);
+const BROWSER_PATH = path.join(process.env.LOCALAPPDATA || process.env.HOME || '', 'ms-playwright', 'chromium-1254', `${CHR}-win64`, `${CHR}.exe`);
 const STAGE_DIR = path.resolve('target/web-stage');
 const DEBUG_PORT = 9232;
 

@@ -236,7 +236,7 @@ impl RenamerApp {
             scan(dir)?
         } else if self.sample_data {
             super::Snapshot {
-                directory: PathBuf::from("/Users/chris/Pictures/Field_Trip_2026"),
+                directory: PathBuf::from("/Users/alex/Pictures/Field_Trip_2026"),
                 entries: selected
                     .iter()
                     .map(|name| super::Entry {

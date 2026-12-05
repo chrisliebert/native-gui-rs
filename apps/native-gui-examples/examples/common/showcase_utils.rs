@@ -1601,7 +1601,7 @@ mod tests {
     #[test]
     fn file_manager_display_path_strips_temp_and_unc_prefixes_b1746() {
         let win_root = Path::new(
-            r"\\?\C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager",
+            r"\\?\C:\Users\alex\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager",
         );
         assert_eq!(
             format_file_manager_display_path(win_root, win_root),
@@ -1609,7 +1609,7 @@ mod tests {
         );
 
         let win_docs = Path::new(
-            r"\\?\C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager\Documents",
+            r"\\?\C:\Users\alex\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager\Documents",
         );
         assert_eq!(
             format_file_manager_display_path(win_root, win_docs),
@@ -1617,7 +1617,7 @@ mod tests {
         );
 
         let non_verbatim_nested = Path::new(
-            r"C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager\Source\nested",
+            r"C:\Users\alex\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager\Source\nested",
         );
         assert_eq!(
             format_file_manager_display_path(win_root, non_verbatim_nested),
@@ -1632,14 +1632,14 @@ mod tests {
             "utility_fixtures/file_manager/Photos"
         );
 
-        let outside = Path::new(r"\\?\C:\Users\cbert\Desktop\secret");
+        let outside = Path::new(r"\\?\C:\Users\alex\Desktop\secret");
         assert_eq!(
             format_file_manager_display_path(win_root, outside),
             "utility_fixtures/file_manager"
         );
 
         let win_sibling = Path::new(
-            r"\\?\C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager_other\Documents",
+            r"\\?\C:\Users\alex\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager_other\Documents",
         );
         assert_eq!(
             format_file_manager_display_path(win_root, win_sibling),
@@ -1647,7 +1647,7 @@ mod tests {
         );
 
         let win_non_verbatim_sibling = Path::new(
-            r"C:\Users\cbert\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager_other",
+            r"C:\Users\alex\AppData\Local\Temp\native-gui-showcase-utils-2960-ThreadId(1)\file_manager_other",
         );
         assert_eq!(
             format_file_manager_display_path(win_root, win_non_verbatim_sibling),

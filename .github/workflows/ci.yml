@@ -248,7 +248,7 @@ jobs:
         run: cargo check --examples
 
       # The starter template must keep meeting the
-      # acceptance metrics from the app-authoring DX research spike (the-native-contract repo) —
+      # acceptance metrics from the app-authoring DX research spike —
       # platform-free entry point, tutorial sample budget, and a headless Mock
       # run of the rendered template.
       - name: Check DX acceptance metrics
@@ -724,10 +724,10 @@ jobs:
           import json, os, subprocess, sys
           from pathlib import Path
 
-          # The backlog lives in the private the-native-contract repository.
-          # Skip when it is not checked out next to this repository.
+          # The backlog lives in an optional local planning folder.
+          # Skip when NATIVE_GUI_PLANNING_DIR is unset and no sibling folder is present.
           planning = os.environ.get("NATIVE_GUI_PLANNING_DIR") or str(
-              Path.cwd().parent / "the-native-contract" / "native-gui-docs"
+              Path.cwd().parent / "native-gui-docs"
           )
           if not (Path(planning) / "backlog.md").is_file():
               print("skipped: planning docs not available")

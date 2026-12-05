@@ -75,7 +75,7 @@ c7689cb45 apps/native-gui-examples/tests/win32_runtime_evidence.rs 2026-11-19 re
 f7ff8f4dd  crates/native-gui-cocoa/src/lib.rs  2026-11-21 incident 19: crates/native-gui-cocoa/src/lib.rs truncated in commit (12165 lines); restored to 19051 lines from 4b71e8f4 with cocoa_image_name additions
 d24e8c4ce docs/backlog.md 2026-11-29 legitimate: scripts/archive_backlog_done.py moved 58 completed rows into docs/archive/backlog-archive.md; the one remaining open CI item stayed in the active table. Content was archived, not gutted.
 4162b9da  2026-11-29 reviewed and deliberate: docs/quality/testing-matrix.md rewritten as a current reference (609 to 219 lines); dated session evidence removed, current content kept
-21baec9f9  docs/README.md  2026-11-30 reviewed and deliberate: decision records, review records and archived planning docs moved to the-native-contract (native-gui-docs/); their entries in the docs map were replaced by two pointer lines
-bbedab5ae  CHANGELOG.md  2026-12-03 PR #84 reviewed and deliberate: reset CHANGELOG.md for 1.0 release and archived pre-1.0 development log to the-native-contract
+21baec9f9  docs/README.md  2026-11-30 reviewed and deliberate: decision records, review records and archived planning docs moved out of this repository; their entries in the docs map were replaced by two pointer lines
+bbedab5ae  CHANGELOG.md  2026-12-03 PR #84 reviewed and deliberate: reset CHANGELOG.md for 1.0 release and archived pre-1.0 development log out of this repository
 bbedab5ae  docs/README.md  2026-12-03 PR #84 reviewed and deliberate: removed moved backlog, roadmap, spike, and audit entries from docs/README.md
 4f3a664a8  docs/design/e2e-testing-framework.md  2026-12-04 reviewed and deliberate: rewritten as a public design doc checked against the test code (816 to 263 lines); owners, deadlines and work-order notes removed

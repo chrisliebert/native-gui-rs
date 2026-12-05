@@ -44,7 +44,7 @@ When a phase seems to need a git write, stop and report it as a blocker.
 | Input | Default | Notes |
 |---|---|---|
 | Iterations | 1 | Complete cycles to run sequentially (Phase 0→9 each); early-stops on a blocker or when nothing is left to do |
-| Review scope | Whole project, weighted to work landed since the newest `native-gui-docs/defense/` record in the-native-contract | Passed to `technical-review` |
+| Review scope | Whole project, weighted to work landed since the newest `$NATIVE_GUI_PLANNING_DIR/defense/` record | Passed to `technical-review` |
 | Lanes per wave | `dispatch-wave` default (~5; fewer when scopes overlap) | Never fabricate lanes to hit a count |
 | Wave cap | 8 waves | Hard stop against runaway loops; the user may raise it |
 | Stall limit | 2 consecutive waves that close zero rows | Stop and report blockers |
@@ -104,7 +104,7 @@ Never "fix" corruption by editing the stub or deleting the file — that erases 
 
 Load `technical-review` and run its full seven-step workflow on the chosen scope, using the Phase 0 matrix output as the empirical evidence. Required outputs:
 
-- `native-gui-docs/defense/technical-review-<YYYY-MM-DD>.md` in the-native-contract, with the review-panel notice, indexed in `native-gui-docs/defense/README.md`.
+- `$NATIVE_GUI_PLANNING_DIR/defense/technical-review-<YYYY-MM-DD>.md`, with the review-panel notice, indexed in `$NATIVE_GUI_PLANNING_DIR/defense/README.md`.
 - New backlog rows (next free IDs, 8-cell format), each with target files, concrete actions, measurable success criteria, and `Source: technical-review <date>`.
 
 Before filing, query `$NATIVE_GUI_PLANNING_DIR/backlog.md` **and** `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.

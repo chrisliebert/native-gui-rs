@@ -86,10 +86,10 @@ fn test_ansi_color_stripping() {
 
     // Cargo compiler message with ANSI colors
     let cargo_log =
-        "\x1b[32m   Compiling\x1b[0m Native GUI v1.0.0 (\x1b[1m/home/chris/native-gui\x1b[0m)";
+        "\x1b[32m   Compiling\x1b[0m Native GUI v1.0.0 (\x1b[1m/home/alex/native-gui\x1b[0m)";
     assert_eq!(
         strip_ansi(cargo_log),
-        "   Compiling Native GUI v1.0.0 (/home/chris/native-gui)"
+        "   Compiling Native GUI v1.0.0 (/home/alex/native-gui)"
     );
 }
 

@@ -1,4 +1,3 @@
-// filepath: /Users/chris/Documents/native-gui/examples/common/platform_backend.rs
 use native_gui::app::{App, AppFlow};
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui::GuiError;

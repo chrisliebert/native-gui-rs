@@ -72,6 +72,7 @@ native-gui-core:src/property_grid.rs
 native-gui-core:src/routes.rs
 native-gui-core:src/state.rs
 native-gui-core:src/styled_text.rs
+native-gui-core:src/test_budget.rs
 native-gui-core:src/theme.rs
 native-gui-core:src/timer.rs
 native-gui-core:src/toolbar.rs
@@ -112,6 +113,7 @@ native-gui-showcase:README.md
 native-gui-showcase:assets/image.png
 native-gui-showcase:src/advanced.rs
 native-gui-showcase:src/lib.rs
+native-gui-showcase:src/rich_canvas.rs
 native-gui-tui:LICENSE
 native-gui-tui:README.md
 native-gui-tui:src/bin/tui_capture.rs

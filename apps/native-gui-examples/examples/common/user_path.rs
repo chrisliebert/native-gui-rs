@@ -144,8 +144,8 @@ mod tests {
     fn macos_home_becomes_a_tilde() {
         assert_eq!(
             abbreviate(
-                "/Users/chris/Library/Application Support/native-gui/preferences.json",
-                &[("HOME", "/Users/chris")],
+                "/Users/alex/Library/Application Support/native-gui/preferences.json",
+                &[("HOME", "/Users/alex")],
             ),
             "~/Library/Application Support/native-gui/preferences.json"
         );
@@ -155,8 +155,8 @@ mod tests {
     fn linux_home_becomes_a_tilde() {
         assert_eq!(
             abbreviate(
-                "/home/chris/.local/share/native-gui/preferences.json",
-                &[("HOME", "/home/chris")],
+                "/home/alex/.local/share/native-gui/preferences.json",
+                &[("HOME", "/home/alex")],
             ),
             "~/.local/share/native-gui/preferences.json"
         );
@@ -184,10 +184,10 @@ mod tests {
     fn windows_appdata_uses_the_environment_variable() {
         assert_eq!(
             abbreviate(
-                r"C:\Users\chris\AppData\Roaming\native-gui\preferences.json",
+                r"C:\Users\alex\AppData\Roaming\native-gui\preferences.json",
                 &[
-                    ("APPDATA", r"C:\Users\chris\AppData\Roaming"),
-                    ("USERPROFILE", r"C:\Users\chris"),
+                    ("APPDATA", r"C:\Users\alex\AppData\Roaming"),
+                    ("USERPROFILE", r"C:\Users\alex"),
                 ],
             ),
             r"%APPDATA%\native-gui\preferences.json"
@@ -198,16 +198,16 @@ mod tests {
     fn non_windows_host_lookup_ignores_leaked_windows_env_vars_b1756() {
         let env = |key: &str| -> Option<std::ffi::OsString> {
             match key {
-                "USERPROFILE" => Some("/Users/chris".into()),
-                "APPDATA" => Some("/Users/chris/AppData".into()),
-                "LOCALAPPDATA" => Some("/Users/chris/LocalAppData".into()),
-                "TEMP" | "TMP" => Some("/Users/chris/Temp".into()),
-                "HOME" => Some("/Users/chris".into()),
+                "USERPROFILE" => Some("/Users/alex".into()),
+                "APPDATA" => Some("/Users/alex/AppData".into()),
+                "LOCALAPPDATA" => Some("/Users/alex/LocalAppData".into()),
+                "TEMP" | "TMP" => Some("/Users/alex/Temp".into()),
+                "HOME" => Some("/Users/alex".into()),
                 _ => None,
             }
         };
         let mac_prefs =
-            Path::new("/Users/chris/Library/Application Support/native-gui/preferences.json");
+            Path::new("/Users/alex/Library/Application Support/native-gui/preferences.json");
         let got = abbreviate_user_path_with(mac_prefs, |k| host_env_lookup(k, env));
         #[cfg(target_os = "windows")]
         assert_eq!(
@@ -225,11 +225,11 @@ mod tests {
     fn windows_temp_wins_over_localappdata() {
         assert_eq!(
             abbreviate(
-                r"C:\Users\cbert\AppData\Local\Temp\native-gui-sqlite-explorer-1.csv",
+                r"C:\Users\alex\AppData\Local\Temp\native-gui-sqlite-explorer-1.csv",
                 &[
-                    ("TEMP", r"C:\Users\cbert\AppData\Local\Temp"),
-                    ("LOCALAPPDATA", r"C:\Users\cbert\AppData\Local"),
-                    ("USERPROFILE", r"C:\Users\cbert"),
+                    ("TEMP", r"C:\Users\alex\AppData\Local\Temp"),
+                    ("LOCALAPPDATA", r"C:\Users\alex\AppData\Local"),
+                    ("USERPROFILE", r"C:\Users\alex"),
                 ],
             ),
             r"%TEMP%\native-gui-sqlite-explorer-1.csv"
@@ -241,7 +241,7 @@ mod tests {
         assert_eq!(
             abbreviate(
                 "/tmp/sample-home/preferences.json",
-                &[("HOME", "/Users/chris")]
+                &[("HOME", "/Users/alex")]
             ),
             "/tmp/sample-home/preferences.json"
         );
@@ -260,7 +260,7 @@ mod tests {
             abbreviate(
                 "/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/native-gui-sqlite-explorer-89621-1.csv",
                 &[
-                    ("HOME", "/Users/chris"),
+                    ("HOME", "/Users/alex"),
                     ("TMPDIR", "/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/"),
                 ],
             ),
@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(
             abbreviate(
                 "/tmp/native-gui-sqlite-explorer-89621-1.csv",
-                &[("HOME", "/Users/chris"), ("TMPDIR", "/tmp")],
+                &[("HOME", "/Users/alex"), ("TMPDIR", "/tmp")],
             ),
             "/tmp/native-gui-sqlite-explorer-89621-1.csv"
         );
@@ -277,6 +277,6 @@ mod tests {
 
     #[test]
     fn a_path_that_is_exactly_home_is_just_a_tilde() {
-        assert_eq!(abbreviate("/Users/chris", &[("HOME", "/Users/chris")]), "~");
+        assert_eq!(abbreviate("/Users/alex", &[("HOME", "/Users/alex")]), "~");
     }
 }

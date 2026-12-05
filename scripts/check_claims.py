@@ -7,7 +7,7 @@ review step in `docs/quality/release-checklist.md`. It enforces:
   * seven data cells per ledger row, unique `CL-nnn` ids;
   * the evidence-level and status vocabularies documented in the ledger;
   * every backticked path in a row exists on disk (files and directories);
-  * every backlog-row reference in the ledger resolves to a row in the planning repo's `backlog.md` (skipped when it is not checked out);
+  * every backlog-row reference in the ledger resolves to a row in the optional planning folder's `backlog.md` (skipped when it is not present);
   * policy: a `supported` row uses a runtime-backed evidence level and lists
     no open items.
 

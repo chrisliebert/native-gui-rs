@@ -1197,7 +1197,7 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
                 ScriptStep::new(
                     20,
                     StreamKind::Stdout,
-                    "\x1b[32m    Checking\x1b[0m Native GUI v1.0.0 (/home/chris/native-gui)",
+                    "\x1b[32m    Checking\x1b[0m Native GUI v1.0.0 (/home/alex/native-gui)",
                 ),
                 ScriptStep::new(
                     30,

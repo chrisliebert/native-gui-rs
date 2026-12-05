@@ -46,8 +46,8 @@ const PRIORITIES: [&str; 4] = ["P0", "P1", "P2", "P3"];
 /// A `docs/backlog.md` inside `repo_root` always wins, and a root that is not
 /// a Native GUI workspace checkout (no `tools/mcp`, such as a scratch fixture) never
 /// uses the environment override, so tests cannot touch the real backlog. For
-/// a checkout, `NATIVE_GUI_PLANNING_DIR` applies, then the sibling
-/// `the-native-contract` checkout that holds the planning docs.
+/// a checkout, `NATIVE_GUI_PLANNING_DIR` applies, then a sibling
+/// `native-gui-docs` folder if present.
 pub fn planning_dir(repo_root: &Path) -> PathBuf {
     planning_dir_with(repo_root, std::env::var_os("NATIVE_GUI_PLANNING_DIR"))
 }
@@ -62,7 +62,7 @@ fn planning_dir_with(repo_root: &Path, override_dir: Option<std::ffi::OsString>)
     }
     repo_root
         .parent()
-        .map(|parent| parent.join("the-native-contract").join("native-gui-docs"))
+        .map(|parent| parent.join("native-gui-docs"))
         .unwrap_or(local)
 }
 

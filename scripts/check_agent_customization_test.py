@@ -187,7 +187,7 @@ class McpTests(unittest.TestCase):
             path = write(
                 Path(tmp),
                 ".vscode/mcp.json",
-                '{"servers": {"test": {"command": "C:/Users/cbert/.cargo/bin/test.exe"}}}',
+                '{"servers": {"test": {"command": "C:/Users/alex/.cargo/bin/test.exe"}}}',
             )
             errors, _ = check_agent_customization.mcp_issues(path)
             self.assertTrue(any("hardcoded Windows drive path" in err for err in errors), errors)
@@ -198,7 +198,7 @@ class McpTests(unittest.TestCase):
             path = write(
                 Path(tmp),
                 ".vscode/mcp.json",
-                '{"servers": {"test": {"command": "/home/chris/.cargo/bin/test"}}}',
+                '{"servers": {"test": {"command": "/home/alex/.cargo/bin/test"}}}',
             )
             errors, _ = check_agent_customization.mcp_issues(path)
             self.assertTrue(any("hardcoded user home directory" in err for err in errors), errors)

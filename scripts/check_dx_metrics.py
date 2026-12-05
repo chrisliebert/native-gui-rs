@@ -2,7 +2,7 @@
 """DX acceptance-metric checker.
 
 Guards the section-8 acceptance metrics from
-``native-gui-docs/spikes/app-authoring-dx-research.md`` in the-native-contract that are cheap and deterministic to
+the app-authoring DX research spike that are cheap and deterministic to
 check:
 
 1. A new app's entry point contains zero ``#[cfg(...)]`` lines.

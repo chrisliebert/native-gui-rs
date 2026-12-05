@@ -1,7 +1,7 @@
 # Specification: Native GUI WebAssembly/DOM Backend (`native-gui-web`)
 
 > **Spec type:** Architecture & Platform Extension Contract  
-> **Date:** 2026-10-16 UTC. **Author:** Antigravity.  
+> **Date:** 2026-10-16 UTC. **Author:** Chris Liebert.  
 > **Decision owner:** Native GUI maintainer.  
 > **Status:** Design baseline established; `crates/native-gui-web` has since shipped across all 34 `WidgetKind` variants with host DOM contract tests, `wasm32` compile verification, and Web gallery captures (with `crates/native-gui-tui` also shipped in the workspace).
 > **Companions:** [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).

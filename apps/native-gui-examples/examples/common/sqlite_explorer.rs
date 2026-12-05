@@ -5009,7 +5009,7 @@ mod polish_tests {
         let abbreviated =
             user_path::abbreviate_user_path_with(Path::new(long_unix_tmp), |key| match key {
                 "TMPDIR" => Some("/var/folders/r8/hz64hn_s24nd34cb9qsp0_p80000gp/T/".into()),
-                "HOME" => Some("/Users/chris".into()),
+                "HOME" => Some("/Users/alex".into()),
                 _ => None,
             });
         assert_eq!(
