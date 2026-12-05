@@ -24,10 +24,9 @@ subject to version, licensing, and task-feasibility review in BENCH-001.
 
 ### Problem
 
-The existing [framework comparison](../../benchmarks/comparison.md) measures
-bare windows, not completed application jobs. It reports one Windows ARM64 host
-with five launches, concurrent-load caveats, and no cross-framework interaction
-latency claim. The [engine benchmarks](../../benchmarks/benchmark-results.md)
+The [framework comparison](../../benchmarks/comparison.md) measures bare
+windows, not completed application jobs, and makes no cross-framework
+interaction-latency claim. The [engine benchmarks](../../benchmarks/benchmark-results.md)
 isolate native-gui's Mock graph operations and cannot establish native application
 response time against another library. Developers need measured, reproducible
 deltas for the tasks they actually ship, not framework-floor numbers extrapolated

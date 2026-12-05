@@ -1041,7 +1041,7 @@
       "sample_data": "Complete 31-control catalog covering Text, Input, Choice, Data, Layout, Feedback, and Drawing portable native widgets with runtime inspection.",
       "steps": [
         {
-          "description": "Initial catalog listing all 31 portable widgets with category filters.",
+          "description": "Initial catalog listing all 32 portable widgets with category filters.",
           "id": "overview",
           "title": "Controls catalog overview",
           "trigger": "Launch"

@@ -88,10 +88,9 @@ Use isolated GTK test processes:
 xvfb-run -a cargo nextest run --profile ci --features gtk-backend -j 1
 ```
 
-Serial `cargo test` threads are not sufficient for GTK's per-process thread
-affinity. The capture continuation on this host uses a window manager inside
-the owned Xvfb display; if bare Xvfb exposes no mapped window, follow the
-capture runbook rather than capturing the whole display.
+Serial `cargo test` threads are not enough, because GTK ties itself to one
+thread per process. If a bare Xvfb display shows no mapped window, start a
+window manager inside that display rather than capturing the whole screen.
 
 ### Native unsafe review guard
 
@@ -240,8 +239,6 @@ Serialize screenshot captures across all sessions sharing the display.
 Validate documentation and repository hygiene without a Rust build:
 
 ```bash
-python scripts/check_backlog.py
-python scripts/check_backlog_test.py
 python scripts/check_example_coverage.py
 python scripts/check_mojibake.py
 python scripts/check_claims.py
@@ -277,7 +274,7 @@ unrelated native builds; validate any changed commands or examples separately.
       applicability rows) with the Mock sweep green.
 - [ ] Documentation updated for user-visible changes.
 - [ ] cargo nextest run --profile ci passes locally.
-- [ ] python scripts/check_backlog.py, python scripts/check_backlog_test.py, and python scripts/check_example_coverage.py pass.
+- [ ] python scripts/check_example_coverage.py and python scripts/check_claims.py pass.
 
 ## Community and sponsorship
 

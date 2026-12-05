@@ -22,22 +22,20 @@ dogfooding we found three practical costs:
    and window handles. An app can't express "needs a tray-capable backend"
    in a bound.
 3. **Review and docs are hard to navigate.** rustdoc renders a single page
-   of 160 methods. Every new feature, including the three added on this
-   branch, lengthens the same trait.
+   of 160 methods, and every new feature makes that page longer.
 
-## Why this PR does not split it
+## Why 1.0 keeps a single trait
 
 Moving any existing method out of `Backend` breaks every out-of-tree
 implementation, because their `impl Backend for X` blocks stop compiling.
 It also breaks every generic caller that names the method through
 `B: Backend`. The crate is 1.0, so a real split needs a 2.0 release or a
 long deprecation window. There is also a lot of mechanical churn: about 160
-methods times 6 backends. That kind of churn should not be mixed into a PR
-whose other changes need careful review. The branch therefore adds new
-functionality only as **defaulted** methods
+methods times 6 backends, which shouldn't be mixed into changes that need
+careful review. So new functionality arrives only as **defaulted** methods
 (`show_file_dialog`, `set_combo_box_items`, `native_window_handle`). Those
-are non-breaking, but they make the problem slightly bigger, which is
-another reason to plan the split explicitly.
+don't break anyone, but each one makes the trait a little bigger, which is
+why a split is worth designing on its own.
 
 ## Proposed target shape (2.0)
 
@@ -104,7 +102,7 @@ App code that goes through `Ui` doesn't change in any phase.
 
 - `NativeHandle` is an associated type, so any trait that mentions it can't
   be object-safe. Handle methods probably stay in the core trait, or return
-  the non-generic `NativeWindowHandle` added on this branch.
+  the non-generic `NativeWindowHandle`.
 - `e2e` adapters live in `native-gui-mock` behind a feature. The `E2eBackend`
   trait may need to stay feature-gated in core.
 - Should the accessors take `&mut self` everywhere? Read-only capability

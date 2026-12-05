@@ -10,10 +10,9 @@ than application work:
    and every raw sample) after 3 discarded warm-ups, launched round-robin. A
    Stopwatch starts right before .NET `Process.Start` and stops when the app's
    own visible, titled window is up (window discovered by process id). The poll
-   runs in C# with a 1 ms timer period. Earlier versions started the clock
-   before PowerShell's `Start-Process` (about 85 ms of launcher overhead) and
-   polled with `Start-Sleep -Milliseconds 20`, which Windows rounds up to two
-   15.6 ms ticks, so results fell into 31 ms buckets. For Tauri the same launch
+   runs in C# with a 1 ms timer period, so it avoids PowerShell's
+   `Start-Process` overhead (about 85 ms) and the 15.6 ms ticks that
+   `Start-Sleep` rounds to. For Tauri the same launch
    also records when WebView2 finished loading the page, because its first
    window is still a blank shell.
    Every app starts at the scheduling an app opened from Explorer gets

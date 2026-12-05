@@ -1,4 +1,4 @@
-//! Shared MarkPad application shell (PRD `docs/prds/prd-markpad.md`).
+//! Shared MarkPad application shell (PRD `docs/prds/prd-markdown-editor.md`).
 //!
 //! Backend-agnostic application shell for the live Markdown word processor:
 //!

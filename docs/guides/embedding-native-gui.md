@@ -220,12 +220,12 @@ Unlike frameworks that bundle their own rendering engines or web runtimes:
 
 ---
 
-## 5. CI Size Verification and Guardrails
+## 5. Size Checks
 
-To prevent size regressions, `native-gui` tracks binary size in automated testing:
+Two scripts catch size regressions. Neither runs in the CI workflow; run them by hand before a release:
 
-- **Example Binary Budget**: Enforced via `scripts/measure_binary_size.sh`. Verifies that single-window examples compile under `< 2.0 MB`.
-- **Size Probe Guardrail**: Built with `--no-default-features` and the platform backend under the `release-small` profile. A size increase greater than 5% over the 0.90 MB baseline requires investigation.
+- **Example binary budget**: `scripts/measure_binary_size.sh` checks that the single-window example stays under `< 2.0 MB`.
+- **Size probe**: `tools/size-probe` builds a small button app with `--no-default-features` and the platform backend under the `release-small` profile. It fails if the result is more than 5% over its committed budget (0.90 MB on Linux GTK4).
 
 To run the local size measurement script on your platform:
 

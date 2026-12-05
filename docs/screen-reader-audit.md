@@ -481,10 +481,8 @@ Follow-up on Windows (29 November 2026, same machine):
 **VoiceOver (macOS).** A live audible VoiceOver session and Accessibility
 Inspector walk were recorded on 11 October 2026 on Apple Silicon (macOS
 Darwin 27.0.1, 2× Retina). VoiceOver announced native buttons, labels,
-text fields, and text areas. That run is already closed out in the
-backlog archive (the macOS VoiceOver verification item). It does not
-replace a pass over the five examples above if those exact transcripts
-are needed later.
+text fields, and text areas. It is not a pass over the five examples
+above, so record one if you need those exact transcripts.
 
 **NVDA (Windows).** Recorded on 29 November 2026 on YogaCL with NVDA
 2026.3; see "Windows run (2026-11-29)" above.

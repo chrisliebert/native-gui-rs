@@ -329,13 +329,13 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 | M9 | GUI builder round-trip | Versioned JSON design serialization and live preview pipeline | Shipped |
 | M10 | Visual regression tests | Screenshot manifest, golden-image baselines, visual glitch linters | Shipped |
 | M11 | DPI & Polish APIs | HiDPI scale factor, stock art provider (`StockIcon`), tooltips, cursor styles | Shipped |
-| M12 | Motion system | Motion primitives (`motion.rs`), animation timing callbacks, and virtual clock timers | Core Landed / In Progress |
+| M12 | Motion system | Motion primitives (`motion.rs`), animation timing callbacks, and virtual clock timers | Shipped |
 | M13 | Drag and drop | Drag sessions, custom MIME payloads, OS file manager drops | Shipped |
 | M14 | Window state persistence | Window geometry persistence (`window_state.rs`) and multi-monitor clamping | Shipped |
 | M15 | Threading contract hardening | Thread-bound `Ui` (`!Send`/`!Sync`), sendable `UiProxy`, Send/Sync policies | Shipped |
 | M16 | WYSIWYG visual designer | Standalone `apps/native-gui-builder` desktop app with palette, canvas, inspector, preview | Shipped (v1) |
 | M17 | Embedded GPU & Metal bridge | `MetalCanvas`, `VulkanCanvas`, GPU-surface degradation contracts | Shipped |
-| M18 | Competitive task benchmarks | Real task/KPI benchmarks against egui, Slint, iced, Tauri (`BENCH-001`) | In Progress |
+| M18 | Competitive task benchmarks | Real task/KPI benchmarks against egui, Slint, iced, Tauri (`BENCH-001`) | Shipped |
 | M19 | Native end-to-end automation | In-process test driver, locators, semantic actions, multi-platform runner (`e2e`) | Shipped (Core & Adapters) |
 | M20 | Owned layout engine | Original flexbox layout engine, root layout caching, auto-wrapping | Shipped |
 

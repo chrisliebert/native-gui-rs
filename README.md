@@ -58,11 +58,15 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### What is Native GUI? (in 10 seconds)
 
-- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no bundled browser runtime, and no asynchronous IPC serialization bridge. An opt-in `webview` feature (off by default) hosts the system engine — WebView2, WKWebView, or WebKitGTK — as a widget. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, for real OS look-and-feel and a small memory footprint. A bare window uses an 11.8 MiB working set and shows up 12.5 ms after launch on x64 (**14.1 ms** and 16.2 MiB on ARM64), against 24.5 MiB (330.4 MiB with its WebView2 processes) and 18.2 ms for a bare Tauri 2 window on x64, whose page loads at 204.7 ms (253.5 ms on ARM64) ([x64 comparison](docs/benchmarks/comparison.md), [ARM64 comparison](docs/benchmarks/comparison-arm64.md)). On macOS the same protocol shows a usable window in 137.9 ms with a 16.11 MiB footprint, at the measured Cocoa / AppKit launch floor (a minimal Swift `NSWindow` `Floor.app` is 128.4 ms on the same helper) ([macOS comparison](docs/benchmarks/comparison-macos.md)). On Linux (GTK4 on X11, same x64 machine, CPU locked at its top turbo clocks) it shows in 102.4 ms, near the measured GTK4 launch floor (a plain C GTK4 window is 93.0 ms on the same helper), against a blank Tauri window at 68.1 ms whose page loads at 857.7 ms; with the opt-in software renderer it shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)). In a 5,000-row grid on x64 an F2 edit shows on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
-- 🎨 **Genuine OS controls:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
+- ⚡ **Real OS controls, called directly:** there's no webview shell, no bundled browser and no message bridge between your Rust code and the UI. Your app calls the platform's own controls in the same process (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS through `objc2`), so it looks and behaves like the rest of the system and stays small. If you do need web content, the opt-in `webview` feature (off by default) hosts the system engine (WebView2, WKWebView or WebKitGTK) as one widget among the others.
+  - **Windows:** a bare window is on screen 12.5 ms after launch on x64 with an 11.8 MiB working set (**14.1 ms** and 16.2 MiB on ARM64). A bare Tauri 2 window appears at 18.2 ms using 24.5 MiB (330.4 MiB counting its WebView2 processes), but its page doesn't finish loading until 204.7 ms (253.5 ms on ARM64). See the [x64](docs/benchmarks/comparison.md) and [ARM64](docs/benchmarks/comparison-arm64.md) comparisons.
+  - **macOS:** the same test shows a usable window in 137.9 ms with a 16.11 MiB footprint. That's close to the AppKit launch floor: a minimal Swift `NSWindow` app (`Floor.app`) takes 128.4 ms on the same helper ([macOS comparison](docs/benchmarks/comparison-macos.md)).
+  - **Linux:** on GTK4 under X11 (same x64 machine, CPU locked at its top turbo clocks) the window shows in 102.4 ms, near the 93.0 ms a plain C GTK4 window needs. Tauri's blank window appears sooner, at 68.1 ms, but its page loads at 857.7 ms. With the opt-in software renderer, `native-gui` shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)).
+  - **Data grid:** in a 5,000-row grid on x64, an F2 edit is on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
+- 🎨 **Genuine OS controls:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). None of it is a lookalike painted onto a canvas.
 - 🔍 **Sharp on high-DPI screens:** Window layouts, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
-- 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs.
-- 🚀 **Compact binary & lean footprint:** The bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64), and about **0.9 MB** with the size-optimized `release-small` profile (Linux GTK4, tools/size-probe 2026-10-03 baseline). That is small enough for lightweight system utilities and background tools.
+- 🧪 **UI tests that need no screen:** the built-in `Mock` backend keeps the whole widget tree in memory, like a flight simulator for your UI: every button and field is there, just without a display. Tests run in plain `cargo test` with no display server, virtual framebuffer (`Xvfb`) or GPU driver, and give the same result every run. You can test whole workflows, widget trees, layouts and state changes this way.
+- 🚀 **Small binaries:** the bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64). A minimal button app built with the size-optimized `release-small` profile stays under the **0.90 MB** budget that `tools/size-probe` checks on Linux GTK4. That's small enough for system utilities and background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
 - 📋 **PropertyGrid, StyledText, and WebView:** optional widgets, enabled with the `property-grid`, `styled-text`, and `webview` features (`advanced-controls` turns on the first two). `WebView` hosts the system engine — WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux — as a widget.
 - 📜 **MIT Licensed:** No dual licensing and no commercial-use restrictions.
@@ -71,16 +75,16 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### Supported Backends
 
-It provides one shared desktop widget API backed by each platform's native controls:
+One shared widget API, six backends:
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs` (`user32.dll` / `comctl32.dll`)
 - 🍎 **macOS** — real Cocoa / AppKit controls via modern `objc2` with Apple Silicon support, Metal graphics surface, and native window decorations (see [macOS platform docs](docs/guides/macos-cocoa.md))
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs` with Vulkan surface support (Wayland and X11)
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
 - 🌐 **Web** — WebAssembly / HTML5 DOM backend (`native-gui-web`)
-- 🖥️ **TUI** — headless cell-grid terminal backend (`native-gui-tui`)
+- 🖥️ **TUI** — draws the UI as a grid of text cells for terminals and headless checks (`native-gui-tui`)
 
-📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the visual comparison gallery covering every application, demonstration, and widget across the Windows, Linux, macOS, Web, and TUI lanes.
+📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) shows every app, demo and widget side by side on Windows, Linux, macOS, Web and TUI.
 
 ---
 
@@ -299,14 +303,14 @@ flowchart LR
    ```
 
 3. **Thread-Safe Background Workers (`UiProxy`)**:
-   Operating systems strictly mandate that UI widgets must only be mutated from the main application thread. Native GUI enforces this platform safety through `UiProxy`:
+   Desktop toolkits expect widgets to be changed only on the UI thread. `Ui` is not `Send`, so the compiler won't let you move it to another thread; other threads ask for changes through `UiProxy` instead:
    - `ui.task_proxy()` returns a cloneable, thread-safe (`Send + Sync`) proxy handle.
    - Background threads, worker pools, or asynchronous tasks post commands (`set_text`, `set_value`, `set_enabled`, `set_visible`, `progress`) into a bounded FIFO command queue without blocking the UI or taking locks.
    - On every tick of the event loop (`wait_event`, `poll_event`, or `dispatch_events`), `Ui` automatically drains the queued commands on the main thread and applies them directly to the native controls.
    - Post operations return `Result<(), TaskSendError>` to allow graceful handling if a queue fills or a worker outlives window teardown.
 
-4. **Zero-Framework Determinism**:
-   Because state management relies strictly on plain Rust semantics (functions, closures, standard channels, and signals), complete state flows and UI transitions can be verified headlessly using the `MockBackend` inside standard `cargo test` unit tests in milliseconds—with zero virtual display servers, browsers, or GPU dependencies.
+4. **Plain Rust, Predictable Tests**:
+   State lives in ordinary Rust (functions, closures, channels and signals), so you can check whole flows with `MockBackend` in normal `cargo test` runs. They finish in milliseconds and need no virtual display, browser or GPU.
 
 ### Layered Architecture
 
@@ -330,7 +334,7 @@ flowchart TB
     SEAM{{"Backend trait - the only platform seam"}}
 
     subgraph BACKENDS["Backends - crates/"]
-        MOCKB["MockBackend - always compiled, headless widget graph"]
+        MOCKB["MockBackend - on by default (mock feature), headless widget graph"]
         GTKB["GtkBackend - Linux + gtk-backend feature"]
         WINB["Win32Backend - Windows + windows-backend feature"]
         COCOAB["macos_cocoa - macOS + cocoa-backend"]
@@ -385,7 +389,7 @@ flowchart TD
     GATE -->|no matching native backend| FB["Fallback main() - the example still compiles under cargo check"]
 
     LIB["backend crates (crates/*/src/)"]
-    LIB --> MOCK["MockBackend - always compiled, headless widget graph on every target"]
+    LIB --> MOCK["MockBackend - on by default (mock feature), headless widget graph on every target"]
     LIB --> MAC["macos_cocoa - macOS + cocoa-backend, AppKit controls"]
     MOCK --> TESTS["cargo test / cargo nextest run --profile ci"]
 ```
@@ -561,8 +565,8 @@ Supported patterns:
 - `Alt+F4`
 - `F5`
 
-Supported modifiers: `Ctrl`, `Shift`, `Alt`.
-Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`Enter`, `Escape`, `Tab`, `Space`, `Delete`).
+Supported modifiers: `Ctrl`, `Shift`, `Alt`. On macOS, `Ctrl` becomes the Command key, which is what Mac users expect.
+Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`Enter`, `Escape`, `Tab`, `Space`, `Delete`). Win32 and GTK4 also accept the arrow keys, `Home`, `End`, `PageUp`, `PageDown`, `Insert` and `Backspace`.
 
 ---
 
@@ -575,7 +579,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 | **Cross-platform** | Windows, Linux, macOS | ✅ | ✅ | Windows, macOS, Linux, embedded, Android, iOS, web [S2][S3] | ✅ | macOS, Linux, Windows [G1] |
 | **Appearance** | **Platform controls**<br>(Win32, GTK4, AppKit) | ≈ own themes | ≈ own style | Fluent, Material, Cupertino or Cosmic look; Qt style draws with Qt [S4] | ❌ web styling | Own styling; no platform controls (not verified) |
 | **Headless testing** | ✅ built-in `Mock`<br>(no display server) | ⚠ via test harness | ✅ via egui | ⚠ preliminary testing backend, no pixels [S5] | ❌ needs browser | ⚠ `#[gpui::test]` with simulated input [G1]; display-free runs not verified |
-| **GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa, WebGL on Web) | ✅ | ✅ | WGPU textures (unstable) or OpenGL under the UI [S6][S7] | ✅ (web) | `canvas` element for custom painting [G3]; raw GPU surface not verified |
+| **GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa) | ✅ | ✅ | WGPU textures (unstable) or OpenGL under the UI [S6][S7] | ✅ (web) | `canvas` element for custom painting [G3]; raw GPU surface not verified |
 | **Binary footprint (measured)** | **1.19 MiB** | 10.30 MiB | 4.02 MiB | 11.35 MiB | 7.88 MiB + WebView2 | 10.16 MiB |
 
 <sub>Binary footprint: the bare-window release exe on x64, from <a href="docs/benchmarks/comparison.json">comparison.json</a>; system runtimes (WebView2) not included. Machine, build and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>. GPUI and Slint cells come from their docs (links below); "not verified" means we could not confirm it there.</sub>
@@ -595,16 +599,16 @@ Sources for the GPUI and Slint cells:
 
 ### Key Differentiators
 
-- **Zero-IPC, direct-FFI native control advantage:** Unlike webview wrappers (such as Tauri or Electron) that run application logic in one process and serialize state over an asynchronous IPC bridge to a multi-process browser engine, `native-gui` invokes platform controls directly via in-process FFI (`windows-rs`, `gtk4-rs`, `objc2`). There is zero IPC serialization overhead, zero DOM reconciliation latency, and no background browser process consuming hundreds of megabytes of RAM.
-- **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, [high-DPI scaling](docs/guides/high-dpi.md), and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
-- **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `native-gui` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
+- **No bridge in the middle:** webview wrappers such as Tauri or Electron run your logic in one process and pass state to a separate browser engine as messages, a bit like passing notes under a door. `native-gui` calls the platform controls directly in the same process (`windows-rs`, `gtk4-rs`, `objc2`), so there's nothing to serialize, no DOM to reconcile, and no browser process holding hundreds of megabytes of RAM.
+- **Real platform controls:** your buttons, text fields, file dialogs, menus and scrollbars are the operating system's own, drawn and run by the OS, with the usual platform keyboard shortcuts, IME text input, [high-DPI scaling](docs/guides/high-dpi.md), and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
+- **UI tests without a screen:** browser-based frameworks usually need a headless browser, a WebDriver harness or a virtual X11 server (`Xvfb`) to test their UI. A `native-gui` app can run its whole UI suite on the built-in `MockBackend` in plain `cargo test`, on ordinary CI runners, in milliseconds.
 
 ### Lean & Embeddable
 
-Embedding a GUI into a systems tool, CLI utility, or background daemon should not require shipping a browser engine. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
+Adding a window to a system tool, a CLI utility or a background service shouldn't mean shipping a browser engine. `native-gui` calls the system libraries (`user32.dll`, GTK4, AppKit) directly:
 
-- **Compact binary footprint:** The bare-window exe is **1.19 MiB** with the default release profile on Windows x64, and single-window binaries come to about **0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2 MB` budget that `scripts/measure_binary_size.sh` checks.
-- **Low runtime overhead:** Measured at **11.8 MiB working set** and **12.5 ms** median from launch to first window on x64 (**16.2 MiB** and **14.1 ms** on ARM64; [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md)), and **16.1 MiB** with a 5,000-row grid on screen on x64 ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), without a multi-process browser engine or heavyweight canvas backing store.
+- **Small binaries:** the bare-window exe is **1.19 MiB** with the default release profile on Windows x64, inside the `< 2 MB` budget that `scripts/measure_binary_size.sh` checks. With the size-optimized `release-small` profile (`opt-level = "s"`, LTO, abort, strip), a minimal button app stays under the 0.90 MB budget that `tools/size-probe` checks on Linux GTK4.
+- **Low runtime overhead:** Measured at **11.8 MiB working set** and **12.5 ms** median from launch to first window on x64 (**16.2 MiB** and **14.1 ms** on ARM64; [x64](docs/benchmarks/comparison.md), [ARM64](docs/benchmarks/comparison-arm64.md)), and **16.1 MiB** with a 5,000-row grid on screen on x64 ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)), with no multi-process browser engine behind it.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
 <sub>Release builds on Windows 11 (x64 and ARM64), medians of 31 launches after 3 warm-ups, run 2026-11-30. Machines, builds and method: see <a href="BENCHMARKS.md">BENCHMARKS.md</a>.</sub>
@@ -617,7 +621,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 
 ## Visual Gallery and Runnable Examples
 
-- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The visual comparison gallery: every application, demonstration, and widget, showing Windows (Win32), Linux (GTK4), macOS (Cocoa), Web (WASM), and TUI (cell grid) captures. Captures represent visual evidence across native and host platforms.
+- **[Screenshot Gallery](docs/screenshot-gallery.md)** — every app, demo and widget, captured on Windows (Win32), Linux (GTK4), macOS (Cocoa), Web (WASM) and TUI (cell grid).
 - **Example Browser** (`gui_example_browser`) — a branded, in-app launcher for the whole catalog: filter by Apps/Demos/Widgets or search, read each example's summary and docs, preview its screenshot, then launch it, copy its `cargo run` line, or open its source. Headless twin: `mock_example_browser`.
 - **[Examples Index](docs/examples-index.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
@@ -688,7 +692,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 - `gui_wizard` — composition-only setup wizard (no `WidgetKind::Wizard`): per-page validation, blocked forward navigation, conditional routing that skips billing for a free plan, Back mirroring the same route, and a review page whose commit finishes the flow with a masked summary. Headless twin: `mock_wizard`.
 - `gui_calendar_planner` — DatePicker-driven appointment planner with validated add/edit flows, stable duplicate-title selection, and versioned atomic persistence. Headless twin: `mock_calendar_planner`.
 - `gui_spreadsheet` — editable sheet on the DataGrid inline editors (`GridCellEditor`/`GridCellAttr`): text, number, and checkbox cells, Enter-commit/Escape-cancel, per-cell header and totals formatting, and derived row/grand totals. Headless twin: `mock_spreadsheet`.
-- `gui_folder_watcher` — a worker thread streams debounced filesystem changes (added/removed/modified) into a live log through `UiProxy`, with pause/resume, event coalescing, and stale rejection after teardown; the std-only poller keeps the crate dependency-free. Headless twin: `mock_folder_watcher`.
+- `gui_folder_watcher` — a worker thread streams debounced filesystem changes (added/removed/modified) into a live log through `UiProxy`, with pause/resume, event coalescing, and it drops any change that arrives after the watcher has stopped; it polls with the standard library only, so it adds no dependencies. Headless twin: `mock_folder_watcher`.
 - `gui_download_manager` — HTTP downloads on a worker thread through `UiProxy`: byte/percent progress, cancel (the partial file is removed) and retry, and a persisted completed-downloads list; a std-only local demo server serves three paced files (the example-level client builds without TLS). Headless twin: `mock_download_manager`.
 - `gui_socket_chat` — event-driven TCP chat against an in-process std echo server: socket reads and the UI outbox are drained on one worker loop into a transcript through `UiProxy`, with connection status, Disconnect, and Reconnect over a transcript that survives the session. Headless twin: `mock_socket_chat`.
 - `gui_drawing_board` — raster drawing editor: toolbar tools with keyboard shortcuts, brush size, a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As through the in-window prompt, and the unsaved-changes close guard. Headless twin: `mock_drawing_board`.
@@ -863,7 +867,7 @@ We follow the **doc-first** workflow: specify the widget against the shared API,
 
 This project is **MIT licensed**. You do not need a service subscription or donation to use it commercially.
 
-**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. [Contact Chris via GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues) or sponsor on GitHub. Donations do not buy support commitments or priority fixes.
+**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. [Contact Chris via GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues). Donations do not buy support commitments or priority fixes.
 
 ### Native GUI Assurance: Commercial Engineering Help
 

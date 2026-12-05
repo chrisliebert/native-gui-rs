@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. The shared GPU-surface degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
+This is the map of the `native-gui` 1.0 docs: guides, the API reference, design notes, product requirements, test plans and the screenshot gallery, for Windows (Win32), Linux (GTK4) and macOS (Cocoa) plus the headless `Mock` backend. If you want to know exactly what runs where, the generated [gallery](screenshot-gallery.md) has the capture counts, and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) spell out what each platform supports.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide, macOS Cocoa runbook), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `screenshots/` (capture assets), and `benchmarks/`.
 
@@ -56,7 +56,7 @@ python scripts/update_screenshot_gallery.py
 
 ## 🚀 Developer Guides & Core Reference
 
-- [Why Native GUI?](why-native-gui.md) — Strategic comparison against webview shells and custom-drawn renderers: authentic OS controls, tiny RSS footprint, and deterministic headless testing.
+- [Why Native GUI?](why-native-gui.md) — How it compares with webview shells and custom-drawn toolkits: real OS controls, a small memory footprint, and repeatable headless tests.
 - [Success Stories & Case Studies](success-stories.md) — Production dogfooding across the GUI Builder, Drawing Board, CSV Workbench, Log Viewer, and Markdown Editor.
 - [Tutorial](guides/tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
 - [Cookbook](guides/cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
@@ -73,18 +73,18 @@ python scripts/update_screenshot_gallery.py
 - [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
 - [Development Cycle](guides/dev-cycle.md) — The `/dev-cycle` agent workflow: preflight, adversarial review, serialized captures, gallery review, and gated `dispatch-wave` rounds until the backlog has no dispatchable rows.
 - [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
-- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 34-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist.
+- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Audit covering the 34-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist.
 - [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
 
 ## 📐 Architecture, RFCs & Design Specifications
 
-- [Original owned layout engine](design/owned-layout-engine.md) — Delivered
-  layout engine: owned API/algorithms, compatibility inventory,
-  independent geometry/performance gates, and completed dependency cutover.
-- [WebAssembly / DOM Backend Architecture](design/wasm-dom-backend.md) — Delivered
-  WebAssembly substrate: semantic HTML5 DOM mapping, non-blocking rAF event loop,
+- [Owned layout engine](design/owned-layout-engine.md) — The layout engine
+  Native GUI ships with: its API and algorithms, the compatibility inventory,
+  and the geometry and performance gates it had to pass.
+- [WebAssembly / DOM Backend Architecture](design/wasm-dom-backend.md) — The
+  WebAssembly backend: semantic HTML5 DOM mapping, non-blocking rAF event loop,
   owned flexbox layout integration, 2D Canvas, and browser test harness.
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions for vector and raster surfaces.
@@ -103,7 +103,6 @@ python scripts/update_screenshot_gallery.py
 - [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
 - [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`).
 - [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
-- *Book Screenshot Integration PRD* (`prds/prd-book-screenshot-integration.md`, archived in *The Native Contract* workflow) — Visual grounding across *The Native Contract* (`GH-062`–`GH-072`).
 
 ---
 
@@ -119,17 +118,17 @@ python scripts/update_screenshot_gallery.py
 
 ## 🍎 macOS Subsystem (Cocoa)
 
-- [macOS (Cocoa) Backend](guides/macos-cocoa.md) — The single macOS document: requirements (`GH-005`), detailed design and shipped implementation status (modern `objc2`, live Apple Silicon verification), test plan, and contributor runbook.
+- [macOS (Cocoa) Backend](guides/macos-cocoa.md) — Everything macOS in one document: requirements (`GH-005`), how the `objc2` backend maps widgets onto AppKit, what has been verified on Apple Silicon, the test plan, and the contributor runbook.
 
 ---
 
 ## 📊 Audits, Benchmarks & Industry Comparisons
 
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
-- [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
-- [Competitive Benchmark Map (2026-10)](benchmarks/competitive-benchmark-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, with a prioritized plan to make Native GUI's benchmarks the neutral reference.
+- [Framework Comparison](benchmarks/comparison.md) — Same-protocol bare-window benchmark comparing `native-gui` with Tauri, Electron, egui, Slint, GPUI and iced; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Competitive Benchmark Map (2026-10)](benchmarks/competitive-benchmark-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, and recommendations for making Native GUI's benchmarks easy to check and reproduce.
 - [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. No measured results.
-- [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Specification for 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles. No large-grid advantage claimed yet.
+- [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Specification for 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles. It makes no large-grid performance claim.
 
 ---
 
@@ -143,12 +142,6 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## 📜 Technical Reviews & Project History
-
-- Technical review records and older planning notes moved out of this repository on 2026-11-30 and are kept with the maintainers' internal notes.
-
----
-
 ## ⚡ Coordination
 
 - [User Stories](prds/user-stories.md) — Personas, user stories, and acceptance criteria.
@@ -158,7 +151,8 @@ python scripts/update_screenshot_gallery.py
 ## 📁 Visual Assets Directory Layout
 
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
-- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed.)
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs.
+- `screenshots/widgets/` — Only `manifest.json`, the GTK widget manifest that CI verifies.
 - `screenshots/macos/` — Generated macOS Cocoa captures.
 - `screenshots/web/` — Generated headless WebAssembly DOM captures (`apps/` and `widgets/`).
 - `screenshots/tui/` — Generated deterministic cell-grid TUI captures (`apps/` and `widgets/`).
@@ -176,7 +170,7 @@ python scripts/update_screenshot_gallery.py
 | [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
 | [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants |
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
-| [Backend Trait Split Proposal](design/backend-trait-split.md) | Architecture | Proposed 2.0 capability-trait split for `Backend` |
+| [Backend Trait Split Proposal](design/backend-trait-split.md) | Architecture | Proposal (not implemented) for splitting `Backend` into capability traits |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Calendar Widget Recipe](guides/calendar-widget-recipe.md) | Guides | Embedding and configuring `WidgetKind::Calendar` across backends |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
@@ -205,7 +199,7 @@ python scripts/update_screenshot_gallery.py
 | [Framework Comparison (macOS)](benchmarks/comparison-macos.md) | Benchmarks | Bare-window startup, memory, and size comparison on macOS Cocoa |
 | [High-DPI Displays](guides/high-dpi.md) | Guides | Display scaling per backend, what apps need to do, and how to test it |
 | [i18n and l10n Recipe](guides/i18n-and-l10n-recipe.md) | Guides | Formatting, pluralization, collation, and RTL layout with `native_gui::i18n` |
-| [macOS (Cocoa) Backend](guides/macos-cocoa.md) | macOS | Requirements, design, shipped status, test plan, and runbook in one document |
+| [macOS (Cocoa) Backend](guides/macos-cocoa.md) | macOS | Requirements, design, verification, test plan, and runbook in one document |
 | [MarkPad PRD](prds/prd-markdown-editor.md) | PRDs | Live Markdown word processor product requirements |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
@@ -227,7 +221,7 @@ python scripts/update_screenshot_gallery.py
 | [v1.0 Startup & Binary Size Audit](benchmarks/v1-startup-and-binary-size-benchmarks.md) | Benchmarks | Startup phase breakdown and stripped binary size anatomy |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
 | [Vulkan Surface Guide](guides/vulkan-surface.md) | Guides | Integrating `VulkanCanvas` with `ash` and handling capability fallbacks |
-| [Widget Reference](reference/widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
+| [Widget Reference](reference/widget-reference.md) | Guides | API reference for every shared widget |
 | [Window Persistence Recipe](guides/window-persistence-recipe.md) | Guides | Geometry restore, multi-monitor clamping, and atomic save on close |
 | [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
 | [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |

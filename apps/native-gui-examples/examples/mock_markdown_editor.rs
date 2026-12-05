@@ -6,7 +6,7 @@
 //! system temp directory: byte-identical open/save, live-preview spans,
 //! formatting commands, drag-and-drop translation, and undo/redo. The native
 //! shell and `RichText` styling arrive in the GUI editor.
-//! Design: `docs/prds/prd-markpad.md`.
+//! Design: `docs/prds/prd-markdown-editor.md`.
 
 #[path = "common/markdown_core.rs"]
 mod markdown_core;

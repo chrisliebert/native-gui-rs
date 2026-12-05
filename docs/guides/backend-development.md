@@ -248,8 +248,7 @@ Remember that default features enable **no backend** — code behind
 `gtk-backend`/`windows-backend`/`cocoa-backend` is invisible to the default
 lanes. Select the feature matching your target OS; enabling another host's
 feature does not exercise its backend. Cross-target checks need the target
-installed and do not link or run AppKit. The former deprecated-Cocoa
-lint workaround is no longer part of the current dependency setup.
+installed and do not link or run AppKit.
 
 ## 9. Working agreements
 
@@ -266,10 +265,10 @@ lint workaround is no longer part of the current dependency setup.
 
 ## 10. Backend trait expansion governance
 
-The trait has passed one hundred methods and keeps growing with every
-capability wave. Prompted by the review board's IND-005:
-**every new `Backend` method arrives with five declarations**, recorded in the
-method's doc comment and in the introducing backlog row or PR:
+The trait has more than a hundred methods, and every new capability adds
+more. To keep that manageable, **every new `Backend` method arrives with five
+declarations**, written in the method's doc comment and in the pull request
+that adds it:
 
 | Declaration | Question it answers |
 |---|---|
@@ -277,18 +276,18 @@ method's doc comment and in the introducing backlog row or PR:
 | **Default semantics** | Does the trait provide a default — and is it a delegate, a capability query, or a refusal? |
 | **Capability key** | The exact `UnsupportedCapability("<name>")` string (or the `UnsupportedWidget` operation name) a caller can match on |
 | **Mock expectation** | What Mock records or emits so the semantics stay testable headlessly |
-| **Native parity owner** | The backlog row tracking the remaining lane(s), with the evidence level each lane has reached |
+| **Native parity owner** | The issue tracking any backend that still lacks it, with the evidence level each backend has reached |
 
-Copyable template for the PR or backlog row:
+Copyable template for the PR:
 
 ```text
-### <method name> (<family>, <backlog ID>)
+### <method name> (<family>, <issue or PR number>)
 - Group:           <one of the method groups above>
 - Default:         <required | delegate to X | query returning Y | UnsupportedCapability("<key>")>
 - Capability key:  <"name"> (matchable) / n-a for required methods
 - Mock:            <what Mock records/emits; the test that pins it>
-- Parity owner:    <backlog row — lanes done, lanes pending, evidence level per lane>
-- Docs:            <widget-reference / roadmap / book chapter synced in the same change>
+- Parity owner:    <issue — backends done, backends pending, evidence level per backend>
+- Docs:            <widget reference and guides updated in the same change>
 ```
 
 **Worked example — the toolbar family.** The two composition

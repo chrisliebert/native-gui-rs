@@ -1,4 +1,4 @@
-//! MarkPad document engine (PRD `docs/prds/prd-markpad.md`).
+//! MarkPad document engine (PRD `docs/prds/prd-markdown-editor.md`).
 //!
 //! Backend-free semantics for the live Markdown word processor:
 //!

@@ -1,13 +1,13 @@
 # `tools/size-probe` — Native GUI Size Probe & Budget Guardrails
 
-A standalone, non-published (`publish = false`) binary and measurement tool that serves as a continuous integration size guardrail.
+A small unpublished (`publish = false`) program plus a script that measures it. Run it before a release to catch a build that has quietly grown. It is not part of the CI workflow.
 
 ## Purpose
 
-1. **Strict Binary Size Budgeting**: Builds a minimal `hello-button` application using `native-gui` with `--no-default-features` across release profiles (`release-small`, `release-fast`, `release`) and backends.
-2. **Automated CI Failure**: Fails if stripped binary size exceeds the committed budget by more than **5%**.
-3. **Dependency Graph Inspection**: Produces clean `cargo tree -e normal` snapshots of the minimal dependency graph.
-4. **Packaging Verification**: Validates crate packaging allowlists and enforces that internal tooling is never published.
+1. **Size budgets**: Builds a minimal `hello-button` application using `native-gui` with `--no-default-features` across release profiles (`release-small`, `release-fast`, `release`) and backends.
+2. **Clear failure**: The script exits with an error if the stripped binary is more than **5%** over its committed budget.
+3. **Dependency snapshot**: `--tree` prints the `cargo tree -e normal` output for the minimal build.
+4. **Package listing**: `--package-list` prints the `cargo package --list` output for the repository root, so you can see which files would be packaged.
 
 ## Committed Budgets (2026-10-03 Baseline)
 
@@ -37,7 +37,7 @@ Run the measurement script from repository root or from `tools/size-probe`:
 # Measure headless mock backend
 ./tools/size-probe/measure.sh --backend mock --profile all
 
-# Generate JSON report for CI
+# Generate a JSON report
 ./tools/size-probe/measure.sh --json
 
 # Output dependency tree snapshot

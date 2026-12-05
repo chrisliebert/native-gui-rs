@@ -1,26 +1,26 @@
 # Why Native GUI?
 
-**In short**: genuine OS controls, a headless Mock backend for deterministic testing, and an MIT license.
+**In short:** real OS controls, a headless Mock backend for repeatable tests, and an MIT license.
 
-### The Rust desktop dilemma
-Most solutions force a choice:
-- **Webview shells** (Tauri): Easy distribution but heavy runtime, web-like feel, limited native integration, and complex testing.
-- **Immediate/retained custom renderers** (iced, egui, Vello): Full control over rendering, but you reimplement accessibility, IME, theming, DPI, menus, and dialogs. Testing is visual only.
-- **Heavy frameworks** (Slint, Qt bindings): Good fidelity but larger footprint or restrictive licensing.
+### The usual trade-off
+Rust desktop toolkits tend to make you pick one of three paths:
+- **Webview shells** (Tauri): easy to ship, but the app carries a browser runtime, feels like a web page, has to reach the OS through a bridge, and is harder to test.
+- **Custom-drawn toolkits** (iced, egui, Vello-based UIs): you control every pixel, but the toolkit has to rebuild accessibility, input methods (IME), theming, DPI scaling, menus and dialogs itself, and you test with whatever tools that toolkit provides.
+- **Larger frameworks** (Slint, Qt bindings): good fidelity, but a bigger footprint, a new markup language, or licensing terms to work through.
 
-**native-gui gives you a fourth path** — one shared Rust API that maps directly to the platform's own controls (Win32, GTK4, Cocoa, Web, TUI) while the Mock backend lets you test everything in CI without a display.
+**native-gui takes a fourth path.** One Rust API maps straight onto each platform's own controls (Win32, GTK4, Cocoa), with Web and TUI backends for the browser and the terminal. The Mock backend lets you test all of it in CI without a display. It's a bit like writing a letter once and having it delivered in each country's own language, by that country's own post office.
 
-### Key advantages
-- **Authentic native behavior** out of the box (MSAA/UI Automation, AT-SPI, NSAccessibility, system fonts, scrollbars, keyboard navigation).
-- **Deterministic headless testing** — full E2E flows, layout regression, dialog interactions, canvas commands, and state machines run in `cargo test`.
-- **Small footprint**: a bare window uses 11.8 MiB of working set on Windows x64, against 330 MiB for a bare Tauri 2 window once its WebView2 processes are counted ([benchmarks](../BENCHMARKS.md)).
-- **No new language** — pure Rust, no HTML/JS or DSL required for most apps.
-- **Commercial-friendly MIT** with optional paid Assurance support.
+### What you get
+- **Native behavior out of the box:** accessibility (MSAA/UI Automation, AT-SPI, NSAccessibility), system fonts, scrollbars and keyboard navigation all come from the OS.
+- **Headless tests that give the same answer every run:** full end-to-end flows, layout checks, dialog interactions, canvas commands and state machines run in `cargo test`.
+- **A small footprint:** a bare window uses 11.8 MiB of working set on Windows x64. A bare Tauri 2 window uses 330 MiB once its WebView2 processes are counted ([benchmarks](../BENCHMARKS.md)).
+- **No new language:** it's plain Rust. Most apps need no HTML, JavaScript or UI markup.
+- **MIT licensed**, with optional paid Assurance support if you want help.
 
-### Real-world evidence
-- 81 widget and app examples with cross-platform screenshots across 5 platforms (Windows, Linux, macOS, Web, TUI).
-- Internal tools (native-gui-builder, Drawing Board, CSV editor, spreadsheet, Log Viewer, Markdown Editor) already dogfood the stack.
-- The claim-evidence ledger and testing matrix record which claims have runtime evidence, and on which platforms.
+### Where it's used
+- 81 widget and app examples, with screenshots on 5 platforms (Windows, Linux, macOS, Web and TUI).
+- The repository's own apps are built on it: the GUI builder, Drawing Board, CSV editor, spreadsheet, Log Viewer and Markdown Editor.
+- The claim-to-evidence ledger and the testing matrix record which claims have runtime evidence, and on which platforms.
 
 See the [Screenshot Gallery](screenshot-gallery.md), [ADOPTERS.md](../ADOPTERS.md), and [testing matrix](quality/testing-matrix.md).
 

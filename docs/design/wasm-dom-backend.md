@@ -31,7 +31,7 @@ Adding an official WebAssembly backend (`native-gui-web`) provides three transfo
 - Non-blocking browser event loop pump driven by `requestAnimationFrame` and DOM `EventTarget` listeners.
 - Event-driven modal dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`) conforming to `UiEvent::SelectionChanged` and `UiEvent::ColorSelected`.
 - 2D Canvas context rendering via `CanvasRenderingContext2D` for `WidgetKind::Canvas`.
-- WebGPU / WebGL2 context export for `WidgetKind::VulkanCanvas` and `WidgetKind::MetalCanvas` degradation.
+- A clearly labeled placeholder for `WidgetKind::VulkanCanvas` and `WidgetKind::MetalCanvas`; the web backend creates no WebGPU or WebGL2 surface.
 - Clipboard read/write via the asynchronous Web Clipboard API.
 
 ### 2.2 Explicit Non-Goals
@@ -127,7 +127,7 @@ Every widget in Native GUI maps to a standard HTML element maintaining full acce
 | `MultiSelect` | `<select class="ng-multi-select" size="8" multiple>` | Scrollable multi-option list | Multi-item selection, `MultiSelectionChanged` |
 | `DataGrid` | `<table>` with virtualized tbody | Column headers, row click, selection cells | Tabular data display and cell editing |
 | `Canvas` | `<canvas>` | Hardware-accelerated 2D context | 2D path rendering, line/rect/arc/text |
-| `VulkanCanvas` / `MetalCanvas` | `<canvas>` (WebGPU / WebGL2) | Canvas context export or typed refusal | High-performance 3D/shader surface |
+| `VulkanCanvas` / `MetalCanvas` | Labeled placeholder | No GPU surface is created; capability queries report it unsupported | Degradation path for 3D/shader surfaces |
 | `ColorDialog` | `<input type="color">` | Browser native OS color picker dialog | `ColorSelected`, live `ColorChanged` |
 | `FontDialog` | `<dialog>` with system font picker | Font family, size, and weight selectors | `FontSelected` |
 | `Toolbar` | `<div role="toolbar">` | Icon buttons, separators, toggle tools | Action activation, tool hover |

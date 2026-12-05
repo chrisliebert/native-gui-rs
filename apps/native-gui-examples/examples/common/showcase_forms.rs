@@ -2122,7 +2122,7 @@ pub fn controls_lab_tour() -> Tour<ShowcaseControlsLabApp> {
                 id: "overview",
                 title: "Controls catalog overview",
                 trigger: "Launch",
-                description: "Initial catalog listing all 31 portable widgets with category filters.",
+                description: "Initial catalog listing all 32 portable widgets with category filters.",
                 script: |_| Vec::new(),
                 expect: Some(Expect {
                     widget: lab_status,

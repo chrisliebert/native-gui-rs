@@ -22,7 +22,7 @@ Example: [`gui_controls_lab`](../../apps/native-gui-examples/examples/gui_contro
 
 **Trigger:** Launch · **Step id:** `overview`
 
-Initial catalog listing all 31 portable widgets with category filters.
+Initial catalog listing all 32 portable widgets with category filters.
 
 | Windows | macOS | Linux |
 |---|---|---|

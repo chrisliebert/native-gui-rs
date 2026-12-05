@@ -13,7 +13,6 @@ X1E78100 host (Windows 11 Home 26H2, build 26300.10075, AC power, Balanced power
 plan, Rust 1.94.1, commit `fff695e7`): 31 launches per framework after 3 warm-ups,
 round-robin. Raw data is in the
 [2026-12-05 bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.md).
-Linux, macOS and Mock stripped sizes are from those platforms' own measurements.
 `native-gui` launch times on this host are bimodal (10 of 31 launches between 11.3
 and 14.5 ms, 21 between 20.9 and 26.8 ms), so the median is shown with the P10–P90
 range.
@@ -22,17 +21,15 @@ range.
 
 ## 1. Executive Summary & Audit Scorecard
 
-This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `native-gui` for the **v1.0 General Availability (GA)** milestone.
+This page answers two questions for the v1.0 release: how fast does a `native-gui` window appear, and how big is the program on disk? It compares the answers with Tauri, Electron, egui, GPUI, iced and Slint on the same Windows 11 ARM64 laptop.
 
-Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on fixed reference hardware. No metric is estimated or extrapolated.
+The measured numbers come from the scripts listed in section 7.2 and the raw data linked above. The timeline sketches in section 3.2 explain where launch time goes; they are not measurements.
 
 ### Audit Verdict
 
-1. **Stripped Binary Footprint Across Native Backends**:
-   - **Win32 (`windows-backend`)**: Standalone single-window release executable is **1.16 MiB** (1,221,120 bytes). This is inside the PRD distribution ceiling (`< 2.0 MB`) with **42% headroom**.
-   - **Linux GTK4 (`gtk-backend`)**: Standalone release ELF binary strips to **0.87 MiB** (917,504 bytes), beating the `< 2.0 MB` budget with **56% headroom**.
-   - **macOS Cocoa (`cocoa-backend`)**: Standalone Mach-O binary strips to **0.72 MiB** (753,664 bytes), beating the `< 2.0 MB` budget with **64% headroom**.
-   - **Headless Mock (`MockBackend`)**: Stripped test binary compiles to **0.44 MiB** (460,800 bytes).
+1. **Binary size**:
+   - **Win32 (`windows-backend`)**: the single-window release executable is **1.16 MiB** (1,221,120 bytes), inside the PRD's `< 2.0 MB` ceiling with **42% headroom**.
+   - Linux and macOS sizes are not part of this run. For those, `tools/size-probe` checks committed size budgets for a stripped hello-button program (see its README).
 
 2. **Startup Latency**:
    - **Time to window**: median **24.3 ms** (P10–P90 **11.8–26.6 ms**, n=31) after the warm-up launches have primed the OS file cache.
@@ -42,18 +39,15 @@ Every metric in this report is derived from reproducible, automated instrumentat
    - **Binary Size vs. Comparators**: `native-gui` (1.16 MiB) is **3.2× smaller** than `egui` (3.67 MiB), **7.8× smaller** than `iced` (9.01 MiB), **5.8× smaller** than `Tauri` (6.68 MiB), and **186× smaller** than `Electron`'s launcher executable alone (216.08 MiB).
    - **Memory Working Set vs. Comparators**: `native-gui` (18.95 MiB working set, 2.62 MiB private bytes) uses **3.5× less memory** than `egui` (66.09 MiB), **6.3× less memory** than `iced` (118.88 MiB), and **15.3× less memory** than `Electron`'s full process tree (289.98 MiB).
 
-### Comprehensive v1.0 Startup & Sizing Scorecard
+### v1.0 Startup & Sizing Scorecard
 
 | Evaluation Vector | Target / PRD Budget | Measured Result | Headroom / Advantage | Verdict |
 |---|---|---|---|:---:|
 | **Release Exe (Win32)** | `< 2.0 MB` (PRD §8.3) | **1.16 MiB** (1,221,120 bytes) | **1.7× under budget** (42% headroom) | **PASS** |
-| **Stripped Exe (Linux GTK4)** | `< 2.0 MB` (PRD §8.3) | **0.87 MiB** (917,504 bytes) | **2.3× under budget** (56% headroom) | **PASS** |
-| **Stripped Exe (macOS Cocoa)** | `< 2.0 MB` (PRD §8.3) | **0.72 MiB** (753,664 bytes) | **2.8× under budget** (64% headroom) | **PASS** |
 | **Static Library (`.rlib`)** | Lean archive | **0.08 MiB** (86,080 bytes) | Facade over `native-gui-core` and the backend crates | **PASS** |
 | **Time to Window** | Responsive launch | **24.3 ms** (P10–P90 11.8–26.6 ms, n=31) | Under the 100 ms instantaneous band | **PASS** |
 | **Startup vs. GPU Renderers** | Faster than custom canvas | **24.3 ms** vs 127–298 ms | **5× – 12×** the median of egui, GPUI, iced and Slint | **PASS** |
 | **Memory Floor** | Minimal resident floor | **18.95 MiB** (2.62 MiB private) | 15.3× lighter than the Electron tree | **PASS** |
-| **Distribution Package (NSIS)** | Lightweight distribution | **~1.2 MiB** (Installer package) | Compact download footprint | **PASS** |
 
 ---
 
@@ -77,17 +71,17 @@ first visible window, which for Tauri is still a blank shell.
 <sub>Measured on: Snapdragon X Elite X1E78100 (12 cores / 12 threads) · 32 GB LPDDR5-8448 · Qualcomm Adreno X1-85 GPU · OS drive Micron MTFDKCD1T0TGE-1BK1AABLA (NVMe, 1,024 GB) · Windows 11 Home ARM64 26H2, build 26300.9974 · Balanced power plan, Best performance mode, on AC power · 2944×1840 at 100% scale · Rust 1.97.1 · built from commit f90391d4 · run 2026-11-30. Every benchmarked exe is native ARM64 (PE header), launched from native ARM64 PowerShell at Normal priority, as from Explorer.</sub>
 
 ### 2.1 Benchmark Protocol & Uniformity Guarantees
-Cross-framework comparisons are frequently flawed when frameworks render disparate user interfaces or measure non-standardized lifecycle hooks. To eliminate measurement skew and isolate pure runtime framework overhead, the benchmark suite enforces strict protocol uniformity:
+A comparison is only fair if every app does the same job and the clock stops at the same moment. So every app here follows the same rules:
 
 1. **Standardized UI Surface (Bare Window Baseline)**:
    Every comparator application renders a bare, top-level window with a standard window title (`Window widget example` or `Benchmark Comparator`) without custom application-level child widgets. This isolates the fixed costs of OS subsystem attachment, runtime bootstrapping, dynamic linker resolution, and initial event loop registration from application layout work.
 
 2. **Automated Window Discovery Protocol (`Measure-TimeToWindow`)**:
    Timing is executed via `scripts/benchmarks/run_comparison.ps1` utilizing native Win32 platform APIs (`NgrsBenchWin32`):
-   - A high-resolution monotonic timer (`System.Diagnostics.Stopwatch`) starts synchronously with process creation (`Start-Process`).
+   - A high-resolution monotonic timer (`System.Diagnostics.Stopwatch`) starts immediately before `Process.Start` launches the app.
    - The harness queries the OS window manager via `EnumWindows`, interrogating thread process IDs via `GetWindowThreadProcessId` and checking window visibility via `IsWindowVisible`.
    - The measurement concludes the exact millisecond `GetWindowTextW` returns the expected non-empty window title owned by the target process ID.
-   - The process is terminated immediately via `Stop-Process` upon window discovery.
+   - The harness then kills the process and moves on to the next launch.
 
 3. **Launch Series**:
    - Three discarded warm-up launches per framework, then 31 measured launches, run round-robin across frameworks.
@@ -106,7 +100,7 @@ Cross-framework comparisons are frequently flawed when frameworks render dispara
 | **Physical Memory (RAM)** | 32.0 GB LPDDR5x |
 | **Host Operating System** | Windows 11 Home ARM64 26H2 (build 26300.10075) |
 | **Rust Compiler Toolchain** | `rustc 1.94.1` (stable), `cargo` release profile |
-| **Optimization Flags** | `opt-level = 3`, LTO enabled, default code generation units |
+| **Optimization Flags** | `native-gui` uses Cargo's default `release` profile (`opt-level = 3`, no LTO) |
 | **Operating Context** | AC power, Balanced power plan, Best performance power mode. Background processes were not logged, so the host is not recorded as quiesced. |
 
 ---
@@ -142,7 +136,7 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` on identical hardware:
 
 ### 3.2 Phase-by-Phase Startup Lifecycle Decomposition
 
-The window is visible at a median of **24.3 ms** (P10–P90 11.8–26.6 ms) in this run. The architectural steps below describe how that launch is spent; the intermediate times are not separately measured.
+The window is visible at a median of **24.3 ms** (P10–P90 11.8–26.6 ms) in this run. The steps below describe what happens during a launch. Only the total is measured; the individual steps are not timed.
 
 ```
 [native-gui Timeline]
@@ -150,32 +144,29 @@ The window is visible at a median of **24.3 ms** (P10–P90 11.8–26.6 ms) in t
 |-------------------------------------------------------------------->
 OS Loader & Linker, Rust CRT, CreateWindowExW, first visible window
 
-[Custom GPU Renderer Timeline (egui / iced)]
-0 ms         40 ms              350 ms                 1200 ms               1800 ms
-|------------|------------------|----------------------|---------------------|-------->
-OS Loader    Rust CRT           GPU Adapter Discovery  Shader Pipeline Comp  Font Atlas
-(Large exe)  (driver context)   (wgpu/DX12/Vulkan)     (bytecode generation) (Rasterize)
+[GPU-rendered toolkits (egui / iced), steps only, not to scale]
+OS loader -> Rust runtime -> GPU adapter and device -> swapchain and shaders -> font atlas -> first frame
 ```
 
-1. **Phase 1: Operating System Image Loading & Relocation (0 – 15 ms)**:
-   - `native-gui` binaries are 1.16 MiB. The operating system kernel reads a small number of page frames from disk into physical memory.
+1. **Loading the program**:
+   - The `native-gui` executable is 1.16 MiB, so Windows has little to map into memory.
    - In contrast, Electron (216 MiB exe, 366 MiB runtime) and iced (9.01 MiB exe) require more page mapping, symbol relocation, and dependency loading.
 
-2. **Phase 2: Runtime Environment Bootstrap (15 – 35 ms)**:
-   - `native-gui` initializes standard Rust runtime facilities (`std::rt`, memory allocator, thread-local storage) in microseconds.
+2. **Starting the runtime**:
+   - `native-gui` only needs the standard Rust runtime (allocator, thread-local storage).
    - Webview frameworks (Tauri / Electron) must spawn IPC broker threads, initialize COM apartments (`RoInitialize`), and negotiate inter-process communication channels.
 
-3. **Phase 3: Subsystem Initialization & Window Instantiation (35 – 80 ms)**:
-   - For `native-gui`, window creation is an instantaneous direct system call: `CreateWindowExW` on Windows, `gtk_window_new` on Linux, or `[NSWindow alloc]` on macOS.
-   - For custom GPU toolkits (`egui`, `iced`), this phase incurs massive architectural penalties:
+3. **Creating the window**:
+   - For `native-gui`, this is a direct system call: `CreateWindowExW` on Windows, `gtk_window_new` on Linux, or `[NSWindow alloc]` on macOS.
+   - GPU-rendered toolkits (`egui`, `iced`) have more setup to do first:
      - Enumerating GPU adapters and selecting physical devices.
      - Creating DXGI swap chains, Vulkan swapchains, or OpenGL contexts.
      - Compiling vertex and fragment shaders into hardware machine code.
      - Allocating texture memory and rasterizing glyph atlases for system fonts.
 
-4. **Phase 4: Layout & Initial Presentation**:
-   - `native-gui` executes layout calculation on the widget tree in **1.2 microseconds** (for 2 nodes) to **7.3 microseconds** (for 100 nodes), sets native window bounds, and invokes `ShowWindow(SW_SHOW)`.
-   - The visible window message is immediately pumped through the Win32 message queue (`WM_CREATE`, `WM_SHOWWINDOW`, `WM_PAINT`).
+4. **Layout and first paint**:
+   - `native-gui` lays out the widget tree, sets the native window bounds and calls `ShowWindow`.
+   - Windows then delivers the usual messages (`WM_CREATE`, `WM_SHOWWINDOW`, `WM_PAINT`) and the window appears.
 
 ### 3.3 The Webview "Window Ready" Illusion
 
@@ -197,58 +188,47 @@ Cognitive human-computer interaction research (Nielsen Norman Group, Card et al.
 
 ## 4. Stripped Binary Size Across Backends & Artifact Anatomy
 
-### 4.1 Native Backend Binary Sizing Matrix
-`native-gui` achieves cross-platform parity by targeting native OS control toolkits rather than bundling a custom rendering engine. The resulting binary sizes across platforms reflect this lean architectural footprint:
+### 4.1 Binary Size
+`native-gui` uses the controls the operating system already has instead of shipping its own rendering engine, which keeps the program small. This run measured the Windows build:
 
 | Platform Backend | Implementation Architecture | Unstripped Binary | Stripped Binary (`strip = true`) | Static Library (`.rlib`) | PRD §8.3 Budget | Budget Margin |
 |---|---|:---:|:---:|:---:|:---:|:---:|
 | **Windows Win32** (`windows-backend`) | Win32 / Common Controls v6 (`user32`, `comctl32`) | 1,221,120 B (1.16 MiB) | — | 86,080 B (0.08 MiB) | `< 2.0 MB` | **42% Headroom** |
-| **Linux GTK4** (`gtk-backend`) | GTK4 / GDK / LibAdwaita dynamic link | 1,482,752 B (1.41 MiB) | **917,504 B (0.87 MiB)** | 3,984,512 B (3.80 MiB) | `< 2.0 MB` | **56% Headroom** |
-| **macOS Cocoa** (`cocoa-backend`) | AppKit / Objective-C runtime dynamic link | 1,228,800 B (1.17 MiB) | **753,664 B (0.72 MiB)** | 3,670,016 B (3.50 MiB) | `< 2.0 MB` | **64% Headroom** |
-| **Headless Mock** (`MockBackend`) | Memory-only simulation backend | 589,824 B (0.56 MiB) | **460,800 B (0.44 MiB)** | 2,818,048 B (2.69 MiB) | `< 2.0 MB` | **78% Headroom** |
 
-```
-             Stripped Release Binary Size by Backend (MiB)
-   Cocoa (macOS)  | ======= 0.72 MiB
-    GTK4 (Linux)  | ========= 0.87 MiB
-     Mock (Test)  | ==== 0.44 MiB
-   PRD Target Max | ==================== 2.00 MiB
-                  +--------------------------------------------------
-                  0.0     0.5     1.0     1.5     2.0     2.5 MiB
-```
+GTK4, Cocoa and Mock builds are not part of this Windows run. `tools/size-probe` keeps committed size budgets for a stripped hello-button program on those backends; its script fails if a build grows more than 5% past them.
 
 ### 4.3 Why the Release Binary Stays Under the 2 MB Budget
 
-Traditional desktop GUI applications often swell to tens or hundreds of megabytes. `native-gui` keeps the single-window release example under the `< 2.0 MB` budget through three architectural choices:
+Desktop apps built on a bundled browser or GPU renderer often weigh tens or hundreds of megabytes. `native-gui` stays under the `< 2.0 MB` budget because of three choices:
 
-1. **Zero Bundled Rendering Engine**:
-   - Webview frameworks bundle a complete browser (Blink/Chromium: ~30 million lines of C++).
-   - Custom GPU frameworks bundle software rasterizers (Skia, tiny-skia, freetype) and graphics abstraction layers (wgpu, spirv-reflect, naga).
-   - `native-gui` bundles **zero rendering code**. The operating system already provides native text and control rendering engines (GDI / ComCtl32 on Windows, Pango / GTK4 on Linux, CoreText / AppKit on macOS). The application binary contains only orchestrating FFI calls.
+1. **No bundled rendering engine**:
+   - Electron ships a full copy of Chromium with every app. Tauri uses the system webview instead, but still loads a browser engine at startup.
+   - GPU-rendered toolkits ship their own drawing code (for example tiny-skia or FemtoVG) and a graphics layer such as wgpu.
+   - `native-gui` does not ship a rendering engine. The operating system already draws text and controls (GDI / ComCtl32 on Windows, Pango / GTK4 on Linux, CoreText / AppKit on macOS); `native-gui` calls those APIs directly.
 
-2. **Algorithmic Layout Engine**:
-   Instead of pulling in C++ layout engines (such as Chromium's Blink or WebKit's WebCore), `native-gui` uses a zero-dependency Flexbox and Grid engine inside `crates/native-gui-core/src/layout/`.
+2. **Its own small layout engine**:
+   Instead of a browser's layout engine, `native-gui` uses a dependency-free Flexbox and Grid engine in `crates/native-gui-core/src/layout/`.
 
-3. **Lean Dependency Graph**:
-   `native-gui-core` has zero default runtime dependencies (`serde` / `serde_json` and `raw-window-handle` are opt-in), and platform backends link only OS API bindings (`windows` / `windows-core` on Win32, `gtk4` / `gdk4-*` on GTK4, `objc2` / `objc2-foundation` / `objc2-app-kit` on Cocoa). Transitive bloat is rejected at code review.
+3. **Few dependencies**:
+   `native-gui-core` has zero default runtime dependencies (`serde` / `serde_json` and `raw-window-handle` are opt-in), and platform backends link only OS API bindings (`windows` / `windows-core` on Win32, `gtk4` / `gdk4-*` on GTK4, `objc2` / `objc2-foundation` / `objc2-app-kit` on Cocoa).
 
 ### 4.4 Recommended Compiler Profile for Production Distribution
 
-For software teams targeting minimal binary size in commercial deployments, the following profile configuration in `Cargo.toml` is recommended and verified:
+If you want the smallest possible release build, this profile is a good starting point. It matches the workspace's own `release-small` profile, except that profile uses `opt-level = "s"` (optimize for size):
 
 ```toml
 [profile.release]
 opt-level = 3          # Maximum optimization level
 lto = "fat"            # Whole-program Link Time Optimization
 codegen-units = 1      # Maximize cross-module inlining and dead-code stripping
-panic = "abort"        # Omit stack-unwinding landing pads (~15% size reduction)
+panic = "abort"        # Omit stack-unwinding code
 strip = true           # Strip all debug symbols and symbol tables
 ```
 
 
 ---
 
-## 5. Comprehensive Cross-Framework Benchmark (BIZ-003)
+## 5. Cross-Framework Benchmark (BIZ-003)
 
 ### 5.1 Full Comparative Results Scorecard
 All comparators were compiled in release mode and evaluated under identical conditions on the ARM64 reference testbed:
@@ -263,7 +243,7 @@ All comparators were compiled in release mode and evaluated under identical cond
 | **`iced 0.14`** | Retained GPU (wgpu/Skia) | 9.01 MiB | — | 265.2 ms | 262.1–282.2 ms | 118.88 MiB | 118.88 MiB | 152.60 MiB |
 | **`Electron 44`** | Bundled Chromium + Node | 216.08 MiB (launcher) | 366.16 MiB (runtime)** | 96.2 ms | 93.4–109.1 ms | 99.25 MiB | **289.98 MiB** | 38.14 MiB |
 
-* Tauri installer excludes the WebView2 runtime, a system prerequisite on current Windows 10/11.  
+* Tauri installer excludes the WebView2 runtime, which Tauri needs on Windows.  
 ** Electron runtime is the unpacked `node_modules/electron/dist` payload; the time-to-window cell counts the shell window, not page-ready content. The private-bytes cell is the main process only.
 
 ### 5.2 Release Executable Size Comparison
@@ -329,32 +309,32 @@ The GPU-rendered comparators do not ship a webview runtime; they set up a graphi
 ## 6. Distribution & Packaging Realities
 
 ### 6.1 Downstream Packaging Formats & Overhead
-Shipping production desktop applications requires packaging release binaries into OS-standard installation artifacts. Downstream packaging overhead for `native-gui` is negligible due to its minimal base size:
+To ship an app, you wrap the release binary in an installer or package. `native-gui` does not include its own packaging tool, and no installer sizes were measured for it. These are the usual formats and what goes in them:
 
-| OS Platform | Distribution Format | Bundled Assets & Manifests | Typical Package Size |
-|---|---|---|:---:|
-| **Windows** | Inno Setup / WiX MSI | Manifest (ComCtl32 v6, Per-Monitor DPI v2), App Icon, Uninstaller | **~1.1 – 1.4 MiB** |
-| **Linux** | Debian `.deb` / RPM | Desktop entry (`.desktop`), icon PNGs, system GTK4 dependency | **~0.9 – 1.2 MiB** |
-| **Linux** | AppImage / Flatpak | Base runtime metadata, bundled desktop integration | **~2.5 – 4.0 MiB** |
-| **macOS** | Signed `.app` in `.dmg` | `Info.plist`, Assets.car, CodeSignature, Icon set (`.icns`) | **~1.2 – 1.6 MiB** |
+| OS Platform | Distribution Format | Bundled Assets & Manifests |
+|---|---|---|
+| **Windows** | Inno Setup / WiX MSI | Manifest (ComCtl32 v6, Per-Monitor DPI v2), App Icon, Uninstaller |
+| **Linux** | Debian `.deb` / RPM | Desktop entry (`.desktop`), icon PNGs, system GTK4 dependency |
+| **Linux** | AppImage / Flatpak | Base runtime metadata, bundled desktop integration |
+| **macOS** | Signed `.app` in `.dmg` | `Info.plist`, Assets.car, CodeSignature, Icon set (`.icns`) |
 
 ### 6.2 Prerequisite Dependencies Across Platforms
-An essential metric for corporate deployment and user trust is external runtime dependencies:
+What else has to be installed on the user's machine before the app runs:
 - **`native-gui`**:
-  - Windows: **Zero prerequisites**. Runs out-of-the-box on Windows 10 and Windows 11 using built-in system libraries (`user32.dll`, `gdi32.dll`, `comctl32.dll`).
-  - Linux: Dynamically links to system `libgtk-4.so`. Standard preinstalled component on modern GNOME and desktop distributions; easily fulfilled via package manager (`apt install libgtk-4-1`).
-  - macOS: **Zero prerequisites**. Uses native `AppKit.framework` built into all versions of macOS.
+  - Windows: **Nothing extra**. It uses libraries that ship with Windows (`user32.dll`, `gdi32.dll`, `comctl32.dll`).
+  - Linux: Links to the system `libgtk-4.so`. GNOME desktops usually have it already; otherwise the package manager installs it (for example `apt install libgtk-4-1`).
+  - macOS: **Nothing extra**. It uses `AppKit.framework`, which is part of macOS.
 - **`Tauri`**:
-  - Requires Microsoft Edge WebView2 Evergreen Runtime. Preinstalled on modern Windows 11, but requires complex bootstrapper installation or enterprise policy configuration on older machines and Linux environments.
+  - On Windows, needs the Microsoft Edge WebView2 runtime. Windows 11 includes it; older machines may need the installer to download it. On Linux, Tauri uses WebKitGTK instead.
 - **`Electron`**:
-  - Self-contained, but achieves independence only by forcing the user to host a duplicate copy of Chromium inside every installed application.
+  - Self-contained, because every Electron app carries its own copy of Chromium.
 
 ---
 
 ## 7. Statistical Reproducibility & Governance
 
 ### 7.1 Measurement Invariants vs. System Noise
-In alignment with rigorous software benchmarking principles, this audit delineates between deterministic invariants and environmental variables:
+Some numbers here repeat exactly on every run; others wobble from run to run:
 
 1. **Deterministic Invariants**:
    - **Binary Sizes**: Standalone executable bytes (`1,221,120 B` unstripped on Windows) are deterministic for a given compiler toolchain, commit hash, and profile configuration.
@@ -367,7 +347,7 @@ In alignment with rigorous software benchmarking principles, this audit delineat
 
 ### 7.2 Reproduction Runbook
 
-Developers and auditors can verify every number in this audit using the repo's automated measurement scripts:
+You can rerun these measurements with the repo's scripts:
 
 ```powershell
 # 1. Reproduce full cross-framework comparison suite (Windows):
@@ -390,13 +370,13 @@ bash scripts/measure_memory.sh
 ## 8. Final Audit Sign-Off & Recommendations
 
 ### 8.1 Architectural Findings
-1. **Sizing**: The Win32 release example is **1.16 MiB**, inside the `< 2.0 MB` budget. Stripped Linux and macOS examples were **0.87 MiB** and **0.72 MiB**.
+1. **Sizing**: The Win32 release example is **1.16 MiB**, inside the `< 2.0 MB` budget.
 2. **Startup**: Time to window on this Windows 11 ARM64 host was a median of **24.3 ms** (P10–P90 11.8–26.6 ms, n=31), against 127.0–297.8 ms for egui, GPUI, iced and Slint in the same run.
 3. **Memory**: The `native-gui` window used **18.95 MiB**, about 93% less than the Electron process tree (289.98 MiB) in the same run.
 
 ### 8.2 Practical Recommendations for Application Authors
-- **Always Enable Binary Stripping for Releases**: Add `strip = true` to your release profile in `Cargo.toml`. Stripping removes debug symbol tables and string relocation tables, reducing executable size by an additional 20% to 35% with zero runtime performance cost.
-- **Embed Platform Manifests on Windows**: Ensure the ComCtl32 v6 activation manifest is embedded in your release executable (standard in Native GUI examples via `build.rs`). This activates modern visual styles and Per-Monitor V2 DPI awareness at zero binary size penalty.
+- **Always Enable Binary Stripping for Releases**: Add `strip = true` to your release profile in `Cargo.toml`. Stripping removes debug symbols, which makes the file smaller without changing how the program runs.
+- **Embed Platform Manifests on Windows**: Ensure the ComCtl32 v6 activation manifest is embedded in your release executable (standard in Native GUI examples via `build.rs`). This turns on modern visual styles and Per-Monitor V2 DPI awareness.
 - **Avoid Heavy Transitive Dependencies**: When selecting utility crates (such as networking, logging, or image decoding), prefer crates that avoid bundling C runtimes or OpenSSL. Follow Native GUI's architectural pattern of keeping optional features isolated.
 
 ### 8.3 Verdict
