@@ -28,6 +28,11 @@ const SUITE_NAME: &str = "webview_native";
 
 const BASE: &str = "https://contract.native-gui.invalid/";
 
+/// Engines may add or drop a trailing slash on the document URL.
+fn is_base_url(url: &str) -> bool {
+    url.trim_end_matches('/') == BASE.trim_end_matches('/') || url.starts_with(BASE)
+}
+
 const PAGE: &str = r#"<!doctype html>
 <html>
 <head>
@@ -108,7 +113,12 @@ fn run_contract<B: E2eBackend + WebViewBackend>(
     let wait_for = |driver: &mut Driver<B, _>, what: &str, test: &dyn Fn(&UiEvent) -> bool| {
         driver
             .wait_until(wait, |_| Ok(has(&events, test)))
-            .unwrap_or_else(|e| panic!("{platform}: {what}: {e}"));
+            .unwrap_or_else(|e| {
+                panic!(
+                    "{platform}: {what}: {e}; recorded events: {:?}",
+                    events.borrow()
+                )
+            });
     };
 
     // The document loads at its base URL, reports its title, and its
@@ -116,11 +126,11 @@ fn run_contract<B: E2eBackend + WebViewBackend>(
     wait_for(
         &mut driver,
         "document loaded",
-        &|event| matches!(event, UiEvent::WebViewLoadFinished { url, .. } if url.starts_with(BASE)),
+        &|event| matches!(event, UiEvent::WebViewLoadFinished { url, .. } if is_base_url(url)),
     );
     assert!(has(&events, |event| matches!(
         event,
-        UiEvent::WebViewLoadStarted { url, .. } if url.starts_with(BASE)
+        UiEvent::WebViewLoadStarted { url, .. } if is_base_url(url)
     )));
     page(
         driver.ui_mut(),
@@ -128,7 +138,7 @@ fn run_contract<B: E2eBackend + WebViewBackend>(
     );
     wait_for(&mut driver, "ready message", &|event| {
         matches!(event, UiEvent::WebViewMessage { body, source, .. }
-            if body == "ready:WebView contract" && source.starts_with(BASE))
+            if body == "ready:WebView contract" && is_base_url(source))
     });
     driver
         .wait_until(wait, |driver| {
@@ -136,10 +146,7 @@ fn run_contract<B: E2eBackend + WebViewBackend>(
         })
         .unwrap_or_else(|e| panic!("{platform}: title: {e}"));
     let state = driver.ui().webview_state(view).unwrap();
-    assert!(state
-        .url
-        .as_deref()
-        .is_some_and(|url| url.starts_with(BASE)));
+    assert!(state.url.as_deref().is_some_and(is_base_url));
     assert!(!state.can_go_forward);
     exercised.push("load");
 

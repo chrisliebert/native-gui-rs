@@ -32,9 +32,9 @@ mod win32_evidence {
     use super::platform_backend;
     use native_gui::app::{App, AppFlow};
     use native_gui::backend::windows_win32::Win32Backend;
+    use native_gui::test_budget;
     use native_gui::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetKind};
     use std::path::PathBuf;
-    use native_gui::test_budget;
     use std::time::{Duration, Instant};
 
     /// Runtime-verify `gui_example_browser` on Win32

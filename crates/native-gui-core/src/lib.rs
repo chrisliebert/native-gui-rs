@@ -91,11 +91,11 @@ pub mod routes;
 pub mod state;
 #[cfg(feature = "styled-text")]
 pub mod styled_text;
-pub mod theme;
-pub mod timer;
 /// Wall-clock test budgets that stay tight locally and widen in CI.
 #[doc(hidden)]
 pub mod test_budget;
+pub mod theme;
+pub mod timer;
 pub mod toolbar;
 pub mod tray;
 pub mod ui;
