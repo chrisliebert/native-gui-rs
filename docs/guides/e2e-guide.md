@@ -61,7 +61,7 @@ fn login_flow() -> GuiResult<()> {
 # fn main() { login_flow().unwrap(); }
 ```
 
-### Named scenarios and reports: `ScenarioRegistry`
+### Named Scenarios and Reports: `ScenarioRegistry`
 
 [`ScenarioRegistry`] runs named scenarios on a fresh Mock `Driver` each, records
 the steps and events, writes failure artifacts, and produces a JUnit/JSON

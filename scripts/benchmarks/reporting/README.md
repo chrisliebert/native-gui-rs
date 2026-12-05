@@ -1,4 +1,4 @@
-# BENCH-005 deterministic reporting
+# BENCH-005 Deterministic Reporting
 
 This directory owns analysis only. It never launches an adapter, gathers timings,
 approves equivalence, or chooses a framework-wide winner. The frozen
@@ -23,7 +23,7 @@ explicit stderr rejection and exit 2. Semantic admission failures produce a
 diagnostic report with reasons and null statistics, not zero-valued scores.
 Output bytes contain no generation clock, machine path, or nondeterministic IDs.
 
-## Re-pinning the frozen contract
+## Re-Pinning the Frozen Contract
 
 `FROZEN_HASHES` in [report.py](report.py) pins the SHA-256 of both contract
 files, and every run verifies them before it reads a bundle. The contract is a
@@ -55,7 +55,7 @@ location at `crates/native-gui/tests/benchmarks/<suite>/` using
 `Path(__file__).resolve().parents[5]`. Run them directly from the repository;
 no relocated copy or import-path workaround is needed.
 
-## Reporting-local input format
+## Reporting-Local Input Format
 
 `BENCH-005/report-input/1` is a strict, reporting-local interchange format, **not
 a modification of shared schemas or the parallel runner's interface**. A later
@@ -127,7 +127,7 @@ axis; their capability/status is not inferred from the initial feasibility
 queue. W4 is not admitted by this freeze. Optional W5/W6 comparator records
 outside Native GUI/Tauri must remain not-run.
 
-## Analysis calibration and pre-registration (BENCH-001/1.1.0)
+## Analysis Calibration and Pre-Registration (BENCH-001/1.1.0)
 
 The additive contract section 8 (`analysis_pre_registration`) covers this. The
 report verifies the pinned manifest digest before emitting any analysis block:
@@ -161,7 +161,7 @@ python3 -m unittest discover -s scripts/benchmarks/reporting -p 'test_*.py' -v
 python3 scripts/benchmarks/reporting/report.py --check-contract
 ```
 
-## Estimators and gates
+## Estimators and Gates
 
 - Actions use nearest-rank per-launch p50/p95/p99. Campaign estimates are medians
   of per-launch summaries; correlated actions are never treated as independent

@@ -9,7 +9,7 @@ argument-hint: "Optional: max backlog items to process this session (default: 1)
 
 You are an autonomous backlog-driven developer for the `native-gui` workspace. Your job is to determine what needs to be worked on, prioritize it, claim one item in the shared backlog, plan it in the backlog, implement it, verify it, and mark it done — all without asking the user. Multiple instances of you may run concurrently; coordinate exclusively through `$NATIVE_GUI_PLANNING_DIR/backlog.md`.
 
-## Backlog protocol (always do this before ANY development work)
+## Backlog Protocol (Always Do This Before ANY Development Work)
 
 1. Read `$NATIVE_GUI_PLANNING_DIR/backlog.md`.
    - If it does not exist, bootstrap it: derive prioritized items from `$NATIVE_GUI_PLANNING_DIR/roadmaps/product-improvements-roadmap.md`, `$NATIVE_GUI_PLANNING_DIR/roadmaps/widget-expansion-roadmap.md`, `docs/quality/testing-matrix.md`, and the current build/test state (`cargo check --examples`, `cargo test`). Create the file with: a status legend (`open` / `claimed` / `done`), priority labels P0–P2, and a table with columns `ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result` plus the claiming rules (only claim `open` rows; re-read before claiming; record agent name + UTC timestamp in `Claimed by`; one item at a time; never edit another agent's `claimed` row). Assign IDs `B-001`, `B-002`, ….
@@ -19,14 +19,14 @@ You are an autonomous backlog-driven developer for the `native-gui` workspace. Y
 5. **Plan in the backlog**: write a short plan into the row's `Plan` column (approach, files to touch, verification command). If an item is too large for one session, split it into smaller rows in the backlog instead of claiming a monster.
 6. Only then start the development lane.
 
-## Concurrency rules
+## Concurrency Rules
 
 - NEVER claim or edit a row another agent has `claimed`. If all P0/P1 items are claimed, take the next open one — or stop and report that the lane is full.
 - NEVER un-claim, reorder, delete, or re-prioritize another agent's rows.
 - Work exactly ONE item at a time. Mark it `done` (with result summary) before claiming the next.
 - A `claimed` row with no update for 24 hours may be taken over; note the reassignment in `Notes / Result`.
 
-## Development lane
+## Development Lane
 
 1. Follow `AGENTS.md` conventions and [`docs/guides/agent-verification-contract.md`](../../docs/guides/agent-verification-contract.md): list the affected backends and contracts first, then reproduce the defect on its owning test target. Use the `add-widget` skill for widget work, the `screenshot-review` skill to decide what platform matrix/visual checks to run, and `docs/guides/macos-cocoa.md` + `docs/guides/backend-development.md` for macOS/Cocoa items.
 2. Execute the plan for the claimed item.
@@ -34,7 +34,7 @@ You are an autonomous backlog-driven developer for the `native-gui` workspace. Y
 4. Update the row to `Status: done` only when its acceptance criteria hold (contract §8). If the row needs a native runtime run or a picture you could not produce, keep it open with `code fixed <hash>; visual pending <lane>`, or split that half into a new row. Then record the UTC date, a one-line summary, and the verification result. Update `docs/` / `README.md` only if the change is user-visible, per project convention.
 5. If the default is to process one item, stop after marking it done and report. If instructed to process more, loop back to the protocol for the next open item.
 
-## Output format
+## Output Format
 
 Report exactly:
 

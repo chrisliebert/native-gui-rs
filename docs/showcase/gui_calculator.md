@@ -8,19 +8,19 @@ Example: [`gui_calculator`](../../apps/native-gui-examples/examples/gui_calculat
 
 ## Actions
 
-- [Calculator initial state](#overview) — *Launch*
-- [Enter arithmetic expression](#enter-expression) — *Keypad › 4 2 × 1 5 + 3 0*
-- [Evaluate computed expression](#compute-result) — *Keypad › ＝*
-- [Compute scientific square root](#scientific-square-root) — *Keypad › 1 4 4 √*
-- [Compute scientific square](#scientific-square) — *Keypad › 2 5 x²*
-- [Division by zero error](#division-by-zero) — *Keypad › 4 2 ÷ 0 ＝*
-- [Clear display](#clear-display) — *Keypad › Clear*
-- [About feedback](#about-menu) — *Help › About*
-- [Switch to standard mode](#standard-mode) — *View › Standard*
+- [Calculator Initial State](#overview) — *Launch*
+- [Enter Arithmetic Expression](#enter-expression) — *Keypad › 4 2 × 1 5 + 3 0*
+- [Evaluate Computed Expression](#compute-result) — *Keypad › ＝*
+- [Compute Scientific Square Root](#scientific-square-root) — *Keypad › 1 4 4 √*
+- [Compute Scientific Square](#scientific-square) — *Keypad › 2 5 x²*
+- [Division by Zero Error](#division-by-zero) — *Keypad › 4 2 ÷ 0 ＝*
+- [Clear Display](#clear-display) — *Keypad › Clear*
+- [About Feedback](#about-menu) — *Help › About*
+- [Switch to Standard Mode](#standard-mode) — *View › Standard*
 
 <a id="overview"></a>
 
-## Calculator initial state
+## Calculator Initial State
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -32,7 +32,7 @@ Initial keypad and display showing 0 with scientific functions active.
 
 <a id="enter-expression"></a>
 
-## Enter arithmetic expression
+## Enter Arithmetic Expression
 
 **Trigger:** Keypad › 4 2 × 1 5 + 3 0 · **Step id:** `enter-expression`
 
@@ -44,7 +44,7 @@ Accumulated arithmetic expression displayed in the main display.
 
 <a id="compute-result"></a>
 
-## Evaluate computed expression
+## Evaluate Computed Expression
 
 **Trigger:** Keypad › ＝ · **Step id:** `compute-result`
 
@@ -56,7 +56,7 @@ Evaluates the arithmetic expression 42 × 15 + 30 yielding result 660.
 
 <a id="scientific-square-root"></a>
 
-## Compute scientific square root
+## Compute Scientific Square Root
 
 **Trigger:** Keypad › 1 4 4 √ · **Step id:** `scientific-square-root`
 
@@ -68,7 +68,7 @@ Evaluates square root of 144 yielding 12.
 
 <a id="scientific-square"></a>
 
-## Compute scientific square
+## Compute Scientific Square
 
 **Trigger:** Keypad › 2 5 x² · **Step id:** `scientific-square`
 
@@ -80,7 +80,7 @@ Evaluates square of 25 yielding 625.
 
 <a id="division-by-zero"></a>
 
-## Division by zero error
+## Division by Zero Error
 
 **Trigger:** Keypad › 4 2 ÷ 0 ＝ · **Step id:** `division-by-zero`
 
@@ -92,7 +92,7 @@ Evaluates illegal division by zero resulting in Error display.
 
 <a id="clear-display"></a>
 
-## Clear display
+## Clear Display
 
 **Trigger:** Keypad › Clear · **Step id:** `clear-display`
 
@@ -104,7 +104,7 @@ Clears display and intermediate state returning to 0.
 
 <a id="about-menu"></a>
 
-## About feedback
+## About Feedback
 
 **Trigger:** Help › About · **Step id:** `about-menu`
 
@@ -116,7 +116,7 @@ Menu command displays version information in the status line.
 
 <a id="standard-mode"></a>
 
-## Switch to standard mode
+## Switch to Standard Mode
 
 **Trigger:** View › Standard · **Step id:** `standard-mode`
 

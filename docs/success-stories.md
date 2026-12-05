@@ -10,7 +10,7 @@ Applications built with Native GUI. Right now these are the reference apps in th
 - **MarkPad / Markdown Editor (`gui_markdown_editor.rs`)**: Structured Markdown word processor with live heading outline, table formatting, clipboard image paste, native spell checking where the control has it, HTML export, and PDF through the browser's print dialog.
 - **Terminal TUI Suite (`native-gui-tui`)**: the example suite drawn in terminal character cells, using the terminal's alternate screen, restoring the terminal's normal mode on exit or panic, and driven entirely from the keyboard.
 
-## Community (add yours!)
+## Community (Add Yours!)
 - None listed yet.
 
 See the [Examples Index](examples-index.md) and [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) for the matching example binaries, test suites, and current support status.

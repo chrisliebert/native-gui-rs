@@ -8,16 +8,16 @@ Example: [`gui_text_editor`](../../apps/native-gui-examples/examples/gui_text_ed
 
 ## Actions
 
-- [Document overview](#overview) — *Launch*
-- [Find first match](#find-first) — *Edit › Find…*
-- [Find next match](#find-next) — *Edit › Find Next*
-- [Replace all occurrences](#replace-all) — *Edit › Replace All*
-- [Undo replacement](#undo-replace) — *Edit › Undo*
-- [Open Recent dialog](#open-recent-dialog) — *File › Open Recent…*
+- [Document Overview](#overview) — *Launch*
+- [Find First Match](#find-first) — *Edit › Find…*
+- [Find Next Match](#find-next) — *Edit › Find Next*
+- [Replace All Occurrences](#replace-all) — *Edit › Replace All*
+- [Undo Replacement](#undo-replace) — *Edit › Undo*
+- [Open Recent Dialog](#open-recent-dialog) — *File › Open Recent…*
 
 <a id="overview"></a>
 
-## Document overview
+## Document Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -29,7 +29,7 @@ The editor window with multi-paragraph sample text loaded, showing character cou
 
 <a id="find-first"></a>
 
-## Find first match
+## Find First Match
 
 **Trigger:** Edit › Find… · **Step id:** `find-first`
 
@@ -41,7 +41,7 @@ Finds the first occurrence of 'native' in the document, reporting byte offset an
 
 <a id="find-next"></a>
 
-## Find next match
+## Find Next Match
 
 **Trigger:** Edit › Find Next · **Step id:** `find-next`
 
@@ -53,7 +53,7 @@ Advances the find cursor to the second occurrence of 'native' (match 2 of 4).
 
 <a id="replace-all"></a>
 
-## Replace all occurrences
+## Replace All Occurrences
 
 **Trigger:** Edit › Replace All · **Step id:** `replace-all`
 
@@ -65,7 +65,7 @@ Replaces all occurrences of 'native' with 'NATIVE-GUI', updating dirty state and
 
 <a id="undo-replace"></a>
 
-## Undo replacement
+## Undo Replacement
 
 **Trigger:** Edit › Undo · **Step id:** `undo-replace`
 
@@ -77,7 +77,7 @@ Undoes the batch replacement, reverting the document text to its original conten
 
 <a id="open-recent-dialog"></a>
 
-## Open Recent dialog
+## Open Recent Dialog
 
 **Trigger:** File › Open Recent… · **Step id:** `open-recent-dialog`
 

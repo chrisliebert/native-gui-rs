@@ -4,7 +4,7 @@ description: 'Drain all host-dispatchable backlog items through conflict-free co
 argument-hint: 'Optional: concurrent lane limit (default 5), priority preference, or explicit single-batch mode — e.g. "10 lanes, prioritize Win32"'
 ---
 
-# Dispatch Wave — concurrent backlog workstreams
+# Dispatch Wave — Concurrent Backlog Workstreams
 
 Drains the live backlog through at most N conflict-free concurrent lanes. As a lane finishes, verify it and refill its slot from the latest backlog without waiting for unrelated lanes. Newly added rows and newly satisfied dependencies join the same run. By default, continue until all host-dispatchable work is verified complete, not just the initial queues. Read the newest dispatch section first; the 2026-09-24 archived wave is historical reference, not a current queue.
 
@@ -16,7 +16,7 @@ Drains the live backlog through at most N conflict-free concurrent lanes. As a l
 - burning down a large open backlog with several agents in parallel without file conflicts
 - resuming/extending an existing wave (start from its newest dispatch section; take the NEXT unclaimed queue item)
 
-## Preconditions — check before designing anything
+## Preconditions — Check Before Designing Anything
 
 1. **Host dispatch mechanism**: Prefer the host's session-creation tool when available (`invoke_subagent`, `create_session`, or the host's equivalent). Use `code chat` only when no host session tool is available; verify `code chat --help` exposes the required prompt/mode flags. A missing CLI is not a blocker when the host session tool is available.
    - **CLI-only approval prerequisites** (fallback path only; keep them in `.vscode/settings.json` so future waves inherit them): `"chat.permissions.default": "autopilot"` is the critical one — `code chat`-spawned sessions never inherit the parent chat's permission picker and there is no CLI flag to override it; `"chat.defaultConfiguration": { "approvals": "allowAll" }` covers delegated/background sessions; `"chat.agent.maxRequests": 400` stops the default (50) truncating multi-item lanes.
@@ -27,7 +27,7 @@ Drains the live backlog through at most N conflict-free concurrent lanes. As a l
 4. **Terminal / pty host alive (CLI fallback only)**: If using `code chat`, `run_in_terminal` must actually execute a command — verify with a side-effect probe (write a scratch file, read it back). If every command returns "Command produced no output" and probe files are never created, the window's **pty host is dead**; see the section below. Do not use the CLI path on a dead terminal. Host session tools do not depend on the terminal pty.
 5. **Clean working tree**: `git status` must be clean before starting a wave. Never launch concurrent lanes when the workspace has uncommitted or dirty files; uncommitted local changes risk agent clashes and leave the user's editor with unsaved buffers prompting "Do you want to save...".
 
-## Terminal / pty host — when every command returns no output
+## Terminal / PTY Host — When Every Command Returns No Output
 
 If `run_in_terminal` (and `run_task`) return "Command produced no output" for every command, and a side-effect probe (e.g. `Set-Content`/`echo ... > file` to a scratch path) never creates the file, the window's **pty host process is dead** — commands are not executing at all. This diagnosis only blocks the CLI fallback, not a working host session-creation tool.
 
@@ -37,7 +37,7 @@ If `run_in_terminal` (and `run_task`) return "Command produced no output" for ev
 - **Preferred host-native dispatch.** Embed the complete self-contained lane brief in the prompt to the available session/subagent tool (`create_session`, `invoke_subagent`, or the host's equivalent); do not write scratch briefs to disk. Dispatch one lane at a time and verify its first-row claim before continuing.
 - **CLI fallback — the `code chat` CLI.** In this workspace the working dispatch (2026-09-25 wave) was `code chat` run via `run_in_terminal`, one session per lane: `code chat "You are operating Lane L<n> of the <date> backlog wave. Read the workspace file target/dispatch/L<n>-<lane>.txt and follow it exactly as your full brief. Claim <first-row> first. Work unattended." -m agent`. It returns immediately; verify liveness by the lane's first row turning `claimed`. This path is launched through the terminal, so a dead pty host blocks it too.
 
-## Step 1 — Design conflict-free lanes
+## Step 1 — Design Conflict-Free Lanes
 
 The invariant: **no two lanes ever edit the same file.** Partition open rows by their primary file scope:
 
@@ -58,7 +58,7 @@ Rules:
 - Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `$NATIVE_GUI_PLANNING_DIR/backlog.md`: mode and concurrency limit; lane/batch IDs, session owners, reserved scopes and queues; pending cross-cutting work; gated/dependency-blocked rows with reasons; confirmed claims; verification and refill history; stop reason. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
 - Reserve the full edit scope, including tests, examples, documentation, and generated files, before launch. Coordinator edits must also stay outside reserved scopes. Backlog row operations are the sole shared-write exception: use the lock-backed `backlog_claim`, `backlog_update`, and `backlog_append` tools when available; never rewrite the whole backlog to change a claim. A row claim alone does not protect files used by another row.
 
-## Step 2 — Prepare lane briefs
+## Step 2 — Prepare Lane Briefs
 
 For host session/subagent tools, embed the full brief directly in the prompt and do not create scratch files. For CLI fallback, either embed the full brief or write it under `target/dispatch/` and use a short prompt that points to it.
 
@@ -69,7 +69,7 @@ Prepare self-contained lane briefs using the structure from [`./assets/lane-brie
 - Explicit **file scope + DO-NOT-TOUCH list**
 - Verification expectations and house rules (never run git write commands; re-read files before editing; ignore cross-lane noise)
 
-## Step 3 — Dispatch one lane at a time and verify by claim
+## Step 3 — Dispatch One Lane at a Time and Verify by Claim
 
 Use the host's native session-creation tool (`create_session`, `invoke_subagent`, or the host's equivalent) to dispatch one session per lane. Embed the complete self-contained brief directly in its prompt; do not write scratch briefs to disk.
 
@@ -85,7 +85,7 @@ Hard-won mechanics:
 - **No host session tool?** Fall back to the `code chat` CLI path only if `code` is available and its help shows the prompt/mode flags.
 - **Retries must not create duplicate writers.** Keep an unconfirmed launch's scope reserved: lack of a claim is not proof the session stopped. Send a same-task follow-up to the known session first. Before replacement, obtain confirmation that the old session stopped or acknowledged cancellation. If that cannot be established, mark the handoff blocked and retain its reservation. Include lane, batch, and distinct session labels in claimants; a late duplicate must stop, not skip to another row in that scope.
 
-## Step 4 — Operate a rolling drain
+## Step 4 — Operate a Rolling Drain
 
 Repeat this scheduler loop on lane completion, row release/blocker, or handoff failure; also refresh the backlog during short status checks while agents run. Do not wait for all initial lanes to finish before checking for refill.
 
@@ -118,7 +118,7 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - Large concurrent edits to `$NATIVE_GUI_PLANNING_DIR/backlog.md` can drop your dispatch section. If it vanishes, re-add it (per-row claims are the durable coordination record) and note the loss in your report.
 - Close items exactly as the briefs say: `done` + dated one-line result + real verification output. Split off any half that needs another lane's files into a new row (next free id) instead of stretching scope.
 
-## Step 5 — Verify before declaring the drain done
+## Step 5 — Verify Before Declaring the Drain Done
 
 - Per lane: the brief's verification commands, with recorded output in the row (exact command, target, passed/failed/ignored; `not run (<reason>)` for skipped platforms).
 - Capture lanes: freshness sweep (every file dated today, zero stale) + image-level comparison of changed cells against the example source.
@@ -127,7 +127,7 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - Run the applicable repo-wide verification lanes for the accumulated changed paths (`verification_plan` / `screenshot-review`) once writers have quiesced. A failing gate returns the scheduler to repair work or an explicit blocked partial result; it never produces a success report.
 - After gates pass, perform Step 4's final full rescan. Report batches completed, rows verified closed/released/added, final concurrency state, and each remaining row's reason. State clearly whether this was a complete host-dispatchable drain or an early stop.
 
-## Quality gates
+## Quality Gates
 
 - [ ] All live/reserved lanes have disjoint full file scopes; cross-cutting rows receive a conflict-free turn.
 - [ ] Every dispatched lane was claim-confirmed, or explicitly reported as undelivered with its reservation retained until stopped.
@@ -137,7 +137,7 @@ Example: with a limit of 10, if five lanes finish and pass verification while fi
 - [ ] Gated rows and stop reason are recorded; checkers pass; no lane committed or edited another owner's files.
 - [ ] Working tree is clean (`git status` reports nothing to commit); no lane left dirty uncommitted files or open unsaved editor buffers.
 
-## Related skills and assets
+## Related Skills and Assets
 
 - [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) — the lane brief skeleton used by wave 1.
 - `screenshot-review` — per-platform verification cells (`L0`–`L4`), capture delta scan, and visual-defect triage conventions for wave lanes and gates.

@@ -17,7 +17,7 @@
   <em>Same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with native Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls — browse <a href="docs/screenshot-gallery.md">81 examples in the Screenshot Gallery</a>.</em>
 </p>
 
-## Startup, memory and size, measured
+## Startup, Memory and Size, Measured
 
 <table>
 <tr>
@@ -34,7 +34,7 @@
 
 <sub>Release builds on Windows 11 (x64 Core i9-12900KS and ARM64 Snapdragon X Elite, for bare-window startup and the data grid), medians of 31 launches. See <a href="BENCHMARKS.md">BENCHMARKS.md</a> for every chart, the full method, and the spots where other toolkits come out ahead. Hardware, builds and method are listed there too. The same bare-window protocol was also run on macOS 27 (MacBook Air M4); see <a href="BENCHMARKS.md#macos-macbook-air-m4">BENCHMARKS.md</a>. Those cells are not comparable with the Windows figures.</sub>
 
-## Same code, three native systems
+## Same Code, Three Native Systems
 
 <table>
 <tr>
@@ -57,7 +57,7 @@
 
 If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the genuine native backend.
 
-### What is Native GUI? (in 10 seconds)
+### What Is Native GUI? (in 10 Seconds)
 
 - Real OS controls on Windows (Win32), Linux (GTK4), and macOS (AppKit), with no bundled browser.
 - Small and quick to start: your app calls those controls in the same process.

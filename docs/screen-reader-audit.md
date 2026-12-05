@@ -1,4 +1,4 @@
-# Screen reader audit
+# Screen Reader Audit
 
 This page is the test protocol and the Linux evidence for Native GUI's
 screen reader support. It is meant to be re-run on each platform with the
@@ -96,7 +96,7 @@ missing name, description, or action), **silent**, or **wrong**.
 - If NVDA misses the first foreground change (the log says "Foreground
   took too long to change"), switch to another window and back once.
 
-## Linux run (2026-11-29)
+## Linux Run (2026-11-29)
 
 - **Host:** chris-rtx, Ubuntu 24.04 LTS, XFCE on X11 (`DISPLAY=:0`).
 - **Commit:** `4305664a`.
@@ -233,7 +233,7 @@ The File, Categories, and Help menus are in the tree as named, focusable
 menu items. A push button whose description is "Restore default preview
 values" had an empty accessible name.
 
-## Cross-cutting Linux findings
+## Cross-Cutting Linux Findings
 
 **Announced correctly**
 
@@ -268,7 +268,7 @@ values" had an empty accessible name.
   the todo board, because an already-open Display dialog took focus.
   They remain in the AT-SPI tree as described above.
 
-## Linux re-run after fixes (2026-11-29)
+## Linux Re-Run After Fixes (2026-11-29)
 
 - **Host and tools:** the same as the first run (chris-rtx, Orca 46.1,
   GTK 4.14.5, at-spi2-core 2.52.0).
@@ -324,7 +324,7 @@ Follow-up on Linux (29 November 2026, chris-rtx, GTK 4.14.5, Orca):
   List with 3 items." and "Event log. List with 1 item." in
   `gui_controls_lab`.
 
-## Windows run (2026-11-29)
+## Windows Run (2026-11-29)
 
 - **Host:** YogaCL, Windows 11 26H2 (build 26300) on ARM64. The first
   pass ran at 150% display scale; the second pass ran at 100%, where the
@@ -347,7 +347,7 @@ Follow-up on Linux (29 November 2026, chris-rtx, GTK 4.14.5, Orca):
   NVDA took them as numeric keypad review commands, which is where the
   "Bottom", "blank" toolbar speech below came from.
 
-### Gaps found and fixed in the Windows backend
+### Gaps Found and Fixed in the Windows Backend
 
 | Gap | Effect under NVDA | Fix |
 |-----|-------------------|-----|
@@ -365,7 +365,7 @@ Tests in `crates/native-gui-win32`: `tab_key_moves_focus_between_tab_stops`,
 `standard_controls_raise_a_single_focus_event`, and
 `attach_order_is_sibling_order`.
 
-### What NVDA speaks (second pass)
+### What NVDA Speaks (Second Pass)
 
 Speech is quoted from the NVDA log, with NVDA's separate speech items
 joined by commas.
@@ -434,7 +434,7 @@ and a list box, built with no backend code, reads "Plan:, list", "Team",
 then one for its row; NVDA moves the first to the row and reads the row
 for each. The backend lists now match that native behaviour exactly.
 
-### Windows findings by control type
+### Windows Findings by Control Type
 
 | Control | Name | Role | State / value | Description | Default action (MSAA) |
 |---------|------|------|---------------|-------------|-----------------------|
@@ -476,7 +476,7 @@ Follow-up on Windows (29 November 2026, same machine):
   in release. The test's 50 ms limit is meant for a machine with no
   screen reader and no other heavy load running.
 
-## Other platforms
+## Other Platforms
 
 **VoiceOver (macOS).** A live audible VoiceOver session and Accessibility
 Inspector walk were recorded on 11 October 2026 on Apple Silicon (macOS
@@ -487,7 +487,7 @@ above, so record one if you need those exact transcripts.
 **NVDA (Windows).** Recorded on 29 November 2026 on YogaCL with NVDA
 2026.3; see "Windows run (2026-11-29)" above.
 
-## Related pages
+## Related Pages
 
 - [Accessibility conformance recipe](guides/accessibility-conformance-recipe.md)
   for how to set names, descriptions, roles, and state, and for Accerciser

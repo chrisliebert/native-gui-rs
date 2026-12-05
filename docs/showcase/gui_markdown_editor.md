@@ -8,16 +8,16 @@ Example: [`gui_markdown_editor`](../../apps/native-gui-examples/examples/gui_mar
 
 ## Actions
 
-- [Markdown document overview](#overview) — *Launch*
-- [Toggle theme](#toggle-theme) — *View › Toggle Theme*
-- [Insert table](#insert-table) — *Insert › Table (3x3)*
-- [Insert horizontal rule](#insert-rule) — *Insert › Horizontal Rule*
-- [Toggle word wrap](#word-wrap) — *View › Word Wrap*
-- [About dialog](#about) — *Help › About Markdown Editor*
+- [Markdown Document Overview](#overview) — *Launch*
+- [Toggle Theme](#toggle-theme) — *View › Toggle Theme*
+- [Insert Table](#insert-table) — *Insert › Table (3x3)*
+- [Insert Horizontal Rule](#insert-rule) — *Insert › Horizontal Rule*
+- [Toggle Word Wrap](#word-wrap) — *View › Word Wrap*
+- [About Dialog](#about) — *Help › About Markdown Editor*
 
 <a id="overview"></a>
 
-## Markdown document overview
+## Markdown Document Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -29,7 +29,7 @@ Markdown Editor opened with rich formatted markdown text, showing word count and
 
 <a id="toggle-theme"></a>
 
-## Toggle theme
+## Toggle Theme
 
 **Trigger:** View › Toggle Theme · **Step id:** `toggle-theme`
 
@@ -41,7 +41,7 @@ Toggles between Light and Dark themes, updating rich text runs with theme stylin
 
 <a id="insert-table"></a>
 
-## Insert table
+## Insert Table
 
 **Trigger:** Insert › Table (3x3) · **Step id:** `insert-table`
 
@@ -53,7 +53,7 @@ Inserts a 3x3 markdown table template, recomputing text spans and word count.
 
 <a id="insert-rule"></a>
 
-## Insert horizontal rule
+## Insert Horizontal Rule
 
 **Trigger:** Insert › Horizontal Rule · **Step id:** `insert-rule`
 
@@ -65,7 +65,7 @@ Appends a horizontal divider rule to the document.
 
 <a id="word-wrap"></a>
 
-## Toggle word wrap
+## Toggle Word Wrap
 
 **Trigger:** View › Word Wrap · **Step id:** `word-wrap`
 
@@ -77,7 +77,7 @@ Toggles word wrapping in the editor view.
 
 <a id="about"></a>
 
-## About dialog
+## About Dialog
 
 **Trigger:** Help › About Markdown Editor · **Step id:** `about`
 

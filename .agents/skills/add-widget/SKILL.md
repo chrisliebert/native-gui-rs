@@ -8,13 +8,13 @@ argument-hint: '[widget-name]'
 
 Adds a shared widget end-to-end (or ports one to a missing backend) following the checklist `CONTRIBUTING.md` requires: Mock first, then native parity, examples, tests, docs, screenshot capture, and cross-platform visual inspection.
 
-## Before you start
+## Before You Start
 
 Read `$NATIVE_GUI_PLANNING_DIR/roadmaps/widget-expansion-roadmap.md` — it is the source of truth for widget design: GTK4/Win32 control mapping, metadata fields, event expectations, and example/test plans. Do not invent API that is not listed there.
 
 Query the read-only tools first: `widget_catalog` (the portable kinds) and `example_parity` (current `gui_*`/`mock_*` twin coverage) — `cargo run -p native-gui-mcp -- --tool widget_catalog`; see `tools/mcp/README.md` for the full tool surface.
 
-## Files to touch, in order
+## Files to Touch, in Order
 
 1. **`crates/native-gui-core/src/widgets.rs`** — add a `WidgetKind` variant. Add `WidgetSpec` fields only if the widget needs state the struct does not already model (e.g. `range`, `value`, `tab_items`, `selected_index`, `image_source`, `date_value`, `link_url`).
 2. **`crates/native-gui-core/src/ui.rs`** — add `Ui::set_*` accessors for configurable state. Follow the existing pattern: look up the `WidgetSpec`, validate the kind (return `GuiError::UnsupportedWidget`), update the field, then `self.backend.set_*(...)`.
@@ -49,7 +49,7 @@ Cocoa is an active first-class `objc2` backend alongside Mock, GTK4, and Win32 (
 - macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` (works off-Mac) and `cargo test -p native-gui --features cocoa-backend,e2e --test cocoa_contracts` (live macOS; details in `screenshot-review`)
 - Screenshot & gallery verification: `python scripts/update_screenshot_gallery.py --verify`
 
-## Verified GTK4 mappings (from `crates/native-gui-gtk/src/lib.rs`)
+## Verified GTK4 Mappings (from `crates/native-gui-gtk/src/lib.rs`)
 
 | `WidgetKind` | GTK4 widget | Event |
 |---|---|---|

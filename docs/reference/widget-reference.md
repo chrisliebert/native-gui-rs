@@ -20,7 +20,7 @@ you need. This reference covers all 34 shared `WidgetKind` variants in `native-g
 > complete five-lane inventory; the [Testing Matrix](../quality/testing-matrix.md)
 > owns support status.
 
-## Category index
+## Category Index
 
 Start with the job your interface needs to do. Each link leads to the widget's
 purpose, metadata, setter APIs, events, example source, a short code example,
@@ -46,7 +46,7 @@ and a five-platform native preview where captures exist.
 frame. `Tabs` switches pages; `SplitPane` keeps two panes visible. `Image`
 displays a source; `Canvas` paints an application-owned scene or raster layer.
 
-## One API, native appearance
+## One API, Native Appearance
 
 The same `WidgetKind::Button` and `UiEvent::Clicked` contract produces a control
 with the host platform's styling. Native appearance is not pixel-identical
@@ -61,7 +61,7 @@ appearance: window decorations, spacing, fonts, and control geometry can differ.
 Every preview below follows the same layout: one capture per platform, side by
 side, so you can compare native appearance across desktop, web, and terminal at a glance.
 
-## Compose a widget tree
+## Compose a Widget Tree
 
 Controls become an interface when you attach them to parents. This schematic
 shows a possible settings window, not a new layout API: each arrow represents
@@ -88,7 +88,7 @@ use `GroupBox`; for two simultaneously visible work areas, use `SplitPane`.
 See [Container](#container), [Tabs](#tabs), and [SplitPane](#splitpane) for their
 specific rules.
 
-### Lifecycle at a glance
+### Lifecycle at a Glance
 
 ```mermaid
 flowchart LR
@@ -104,7 +104,7 @@ flowchart LR
 *Figure 3: The common create-attach-show path. Hiding preserves identity;
 removing destroys the widget subtree. This is a usage guide, not a formal state machine.*
 
-## Portable window, drag and timer foundations
+## Portable Window, Drag and Timer Foundations
 
 Window options, drag sessions and timers have shared vocabulary, deterministic Mock behavior,
 and native implementations on desktop backends where
@@ -114,7 +114,7 @@ feature flags disabled; unsupported sub-features and non-desktop backends
 `GuiError::UnsupportedCapability` refusals without removing their existing
 window, row-drag, or file-drop behavior.
 
-### Window options and popup sessions
+### Window Options and Popup Sessions
 
 `Ui::{window_capabilities,set_window_options,window_options,dismiss_popup}`
 operate on `Window` widgets. `WindowOptions` describes role, transient owner,
@@ -136,7 +136,7 @@ tests); GTK4 supports `transient_ownership`, `undecorated`, and
 `WindowCapabilities::none()`. Unsupported options return typed
 `GuiError::UnsupportedCapability`.
 
-### Text and custom-MIME drag sessions
+### Text and Custom-MIME Drag Sessions
 
 `Ui::{drag_capabilities,set_drag_source,set_drag_target_options}` configure
 `DragSourceOptions` and `DragTargetOptions`. Text and custom-MIME payloads are
@@ -153,7 +153,7 @@ ordered drag session events; Web and TUI report `DragCapabilities::none()`. Drag
 image previews remain unavailable natively (`preview: false`) despite the Mock
 resource foundation, not path substitutes.
 
-### Bounded RGBA image resources
+### Bounded RGBA Image Resources
 
 `ImageData::from_rgba(width,height,pixels)` accepts positive dimensions and
 exact row-major RGBA8 bytes, with checked arithmetic. Each resource is bounded
@@ -167,7 +167,7 @@ Mock retains pixels for readback; Win32, GTK4, Cocoa, Web, and TUI inherit
 paths, `Image` binding, and drag previews are separate specialized consumers,
 distinct from raw byte resource allocation.
 
-### UI timers and virtual time
+### UI Timers and Virtual Time
 
 `Ui::{timer_capabilities,start_timer,start_widget_timer,cancel_timer}` allocate
 stable `TimerId`s. `TimerSpec` supplies `first_delay`, optional nonzero `interval`
@@ -197,7 +197,7 @@ Core and Mock unit tests live in
 and `crates/native-gui-mock`, alongside the desktop backend capability
 contracts in `crates/native-gui/tests/{win32,gtk,cocoa}_contracts.rs`.
 
-## Shared option model
+## Shared Option Model
 
 Most widgets can use these shared APIs:
 - `Ui::set_size(widget_id, width, height)`
@@ -249,7 +249,7 @@ Event surface (`UiEvent`) relevant to widgets:
 - `Char` — committed text (direct typing or IME result), one event per commit. Standard text controls report IME commits too: Win32 reads the composition result string and GTK observes the control's own input-method context instead of installing a second one.
 - `CompositionChanged` — IME preedit lifecycle: `Some(preedit)` while composing, one `None` when the composition ends.
 
-### From interaction to application state
+### From Interaction to Application State
 
 ```mermaid
 flowchart LR
@@ -286,13 +286,13 @@ optional routing translates events into application messages.*
 > (`Ui::clear_selection` and `Ui::focus` are the sole documented exceptions; see the
 > formal contract below).
 
-#### Programmatic-echo suppression contract
+#### Programmatic-Echo Suppression Contract
 
 The shared event architecture strictly separates **user intent** from **programmatic mutation**:
 - **User intent:** Signals generated by physical input (keystrokes, mouse clicks, slider drags, stepper presses) or accessibility assistive technologies produce `UiEvent`s delivered to `Ui::wait_event` / `Ui::poll_event` and registered callbacks.
 - **Programmatic mutation:** APIs on `Ui` (e.g. `Ui::set_text`, `Ui::set_value`, `Ui::set_checked`, `Ui::set_selected_index`, `Ui::set_selected_indices`, `Ui::set_range`, `Ui::set_step`, `Ui::set_date_value`) execute application-directed state synchronization. Because the application already initiated the change, emitting an event back creates reentrant feedback loops, cursor position resets, and spurious validation triggers.
 
-##### Setter vs. event contract matrix
+##### Setter vs. Event Contract Matrix
 
 | Setter API | Target widget(s) | Associated event | Contract | Reason |
 |---|---|---|---|---|
@@ -308,7 +308,7 @@ The shared event architecture strictly separates **user intent** from **programm
 | `Ui::focus` / `Backend::set_focus` | Any focusable widget | `FocusChanged` | **Emits event** | Focus transition is an environmental shift; Mock and Win32 report programmatic focus changes; GTK/Cocoa emit native focus transitions |
 | `Backend::activate` | `Button`, `Dialog` | `Clicked`, dialog events | **Emits event** | Test and automation simulation helper explicitly modeling user activation |
 
-##### Platform implementation and alignment status
+##### Platform Implementation and Alignment Status
 
 1. **Headless Mock (`native-gui-mock`):** Canonical reference implementation. All programmatic setters (`set_text`, `set_value`, `set_checked`, `set_selected_index`, etc.) update internal `WidgetSpec` records with zero event emissions. Verified by unit tests in `native-gui-mock`.
 2. **macOS Cocoa (`native-gui-cocoa`):** Naturally compliant. AppKit distinguishes target-action selectors (`action` on `NSSlider`, `NSButton`, `NSStepper`) and delegate callbacks (`controlTextDidChange:`) from programmatic mutators (`setStringValue:`, `setDoubleValue:`, `setState:`). Programmatic mutations do not invoke delegate methods or target actions.
@@ -369,7 +369,7 @@ core is the reference adopter: its former per-column dirty flags are now
 `Bindings`, with `mock_todo_board` asserting zero idle writes before and after
 mutations.
 
-### Reading current values
+### Reading Current Values
 
 `Ui` mirrors user edits and programmatic writes into its widget model, so you
 can read a control's current value without tracking every event yourself:
@@ -377,7 +377,7 @@ can read a control's current value without tracking every event yourself:
 `Ui::value` and `Ui::date_value`. Each returns `GuiError::WidgetNotFound` for
 an unknown id.
 
-### Debugging layout
+### Debugging Layout
 
 `Ui::debug_layout(root)` returns an indented text dump of the computed layout:
 id, kind, text, position and size. It flags `[ZERO-SIZE]` and `[hidden]`
@@ -387,7 +387,7 @@ a row collapses. For headless layout assertions,
 natural size (for example, a button is 32 px high), so containers measure
 their children the way native lanes do.
 
-## Layout Node Field Mapping (native-gui → layout engine → wxSizer equivalent)
+## Layout Node Field Mapping (native-gui → Layout Engine → wxSizer Equivalent)
 
 The declarative layout API (`native_gui::declarative::Node`, rendered via `DeclarativeUi::render`) combines flexbox and CSS Grid layout algorithms (backed by the repository-owned layout engine) with native container property forwarding. Desktop developers familiar with wxWidgets sizers (`wxBoxSizer`, `wxWrapSizer`, `wxGridBagSizer`, `wxFlexGridSizer`) can map concepts directly to `Node` fields and builder methods:
 
@@ -418,7 +418,7 @@ The declarative layout API (`native_gui::declarative::Node`, rendered via `Decla
 | `Spacer::fixed(w, h)` | `Container` with `size(w, h)` | `wxSizer::AddSpacer(size)` | Non-expanding spacer with fixed logical pixel dimensions. |
 | `Grid::new()` / `Container::grid()` / `Node::grid()` | `Container` with `display = Display::Grid` | `wxGridBagSizer` / `wxFlexGridSizer` | CSS Grid container for tabular and cell-oriented layout structures. |
 
-## Error contract
+## Error Contract
 
 Operations that fail natively map to the shared `GuiError` enum:
 - `UnsupportedWidget`: the backend has no mapping for the widget kind.
@@ -426,7 +426,7 @@ Operations that fail natively map to the shared `GuiError` enum:
 - `ResourceExhausted`: the OS or backend refused an allocation due to resource pressure (e.g. GDI handles, window limits, canvas size limits). Callers can test for this with `error.is_resource_exhaustion()`. Backends may also report this as a `GuiError::Backend` string containing "OS resources exhausted" before they fully migrate.
 - `Backend`: a native failure that does not fit the above categories.
 
-## Accessibility metadata
+## Accessibility Metadata
 
 Every widget carries portable accessibility metadata:
 - `WidgetSpec.accessibility: AccessibilitySpec { name, description, role }` — the role is derived from the widget kind at creation time (`AccessibleRole::for_kind`); `name`/`description` start empty and native mappings fall back to the control's visible text where the platform derives one.
@@ -449,7 +449,7 @@ Backend contract: `Backend::set_accessible_name`/`set_accessible_description` de
 
 Example pair: `gui_access` / `mock_access` label a form's controls with accessible names/descriptions and render the live inspector readout — role, announced name, projected state, and the role's action vocabulary — with the Delete row flipping between available and unavailable as the disable toggle drives `set_enabled`; the Mock walkthrough is the CI oracle for the metadata and state-projection rules.
 
-## Focus and tab order
+## Focus and Tab Order
 
 Portable focus model:
 - `Ui::set_focusable(widget_id, focusable)` — overrides the per-kind focusability default (`WidgetSpec.focusable`).
@@ -463,7 +463,7 @@ Backend contract: `Backend::set_focus`/`set_focusable` default to a typed `GuiEr
 
 Example pair: `gui_taborder` / `mock_taborder` demonstrate creation-order traversal, disabled-widget and disabled-subtree skipping, `set_focusable(false)` overrides, wrap-around in both directions, focus gain/loss logging, and focus removal; the Mock walkthrough is the CI oracle for the traversal rules.
 
-## Keyboard, char, IME, and accelerator precedence
+## Keyboard, Char, IME, and Accelerator Precedence
 
 Portable keyboard contract:
 - `UiEvent::KeyDown` / `KeyUp { widget_id, key, ctrl, shift, alt }` — raw strokes for every focusable widget the backend owns; `key` is a backend-defined logical name, not committed text.
@@ -484,7 +484,7 @@ Example pair: `gui_keyboard` / `mock_keyboard` show the live stream — `KeyDown
 
 Caret contract (documentation only): caret geometry for custom editors is owned by the text/Canvas work — `Canvas` text layout and `StyledText` supply caret position and metrics; the keyboard events above are the input half, and no caret engine or caret event exists in the shared API yet.
 
-## Theme tokens
+## Theme Tokens
 
 Portable theming model:
 - `Ui::set_theme(theme)` / `Ui::set_theme_mode(ThemeMode::Light | ThemeMode::Dark)` — replaces the active resolved token set; `Ui::theme()` / `Ui::theme_mode()` read it back.
@@ -503,7 +503,7 @@ System light/dark detection:
 - `Ui::system_theme_mode()` reads the OS preference: Win32 `AppsUseLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, GTK `gtk-theme-name` / `gtk-application-prefer-dark-theme`, Cocoa `NSApp.effectiveAppearance`. The Mock never reads the OS: `MockBackend::inject_system_theme_mode(mode)` records a mode, flips the capability flags on, and queues the transition event.
 - `UiEvent::ThemeChanged { mode }` reports real light/dark transitions (backends de-duplicate): Win32 re-reads the registry on `WM_SETTINGCHANGE`, GTK listens to `gtk-theme-name` / `gtk-application-prefer-dark-theme` notifications, and Cocoa observes `AppleInterfaceThemeChangedNotification`. The event is informational — the active `Theme` is unchanged until the app decides to follow the system with `Ui::set_theme_mode`.
 
-## Stock art and icon provider
+## Stock Art and Icon Provider
 
 Role-based icon lookup with DPI variants and theme-aware resolution:
 
@@ -516,7 +516,7 @@ Role-based icon lookup with DPI variants and theme-aware resolution:
 
 Example pair: `gui_artprov` / `mock_artprov` show ten roles in both DPI variants at 2x, Light/Dark buttons that re-resolve every preview, and ten native-tier probes (the shell-backed object/action roles plus the severities) that render the system icon where one exists and the typed capability message otherwise; the Mock walkthrough runs 21 scenarios over role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability error contract.
 
-## Widget details
+## Widget Details
 
 Each entry keeps the same lookup pattern: **purpose → options → APIs → events
 → source → code example → preview**. Previews reuse canonical assets without creating a second capture
@@ -2469,7 +2469,7 @@ match event {
 
 *Preview: The tray icon example window (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_tray_icon`). The icon itself sits in the system tray or menu bar, outside the captured window. The Linux capture runs on a headless display with no tray host, so the example reports that and stays window-only; the Web and TUI lanes have no notification area and show a labeled placeholder.*
 
-## Try a widget
+## Try a Widget
 
 Run a preview on its matching desktop host from the repository root:
 
@@ -2488,7 +2488,7 @@ For an interactive catalog rather than one widget at a time, run
 `gui_controls_lab` with the same host feature. Its preview, property controls,
 and event log help you connect the options above to actual interactions.
 
-## Related examples and docs
+## Related Examples and Docs
 
 - [Controls Lab](../../apps/native-gui-examples/examples/gui_controls_lab.rs): browse widgets interactively.
 - [Composite baseline](../../apps/native-gui-examples/examples/gui_multi_widget.rs): combine several controls.

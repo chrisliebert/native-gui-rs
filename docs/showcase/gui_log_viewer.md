@@ -8,23 +8,23 @@ Example: [`gui_log_viewer`](../../apps/native-gui-examples/examples/gui_log_view
 
 ## Actions
 
-- [Live tail overview](#overview) — *Launch*
-- [Inspect multiline error detail](#select-entry) — *Log entries › Row selection*
-- [Copy entry details to clipboard](#copy-details) — *Copy Details*
-- [Filter by Error severity](#filter-error) — *Toolbar › Error*
-- [Filter by Warn severity](#filter-warn) — *Toolbar › Warn*
-- [Filter by Info severity](#filter-info) — *Toolbar › Info*
-- [Reset severity filter](#filter-all) — *Toolbar › All*
-- [Search logs by text](#filter-text) — *Toolbar › Filter input*
-- [Pause live tail](#pause-stream) — *Toolbar › Pause*
-- [Seek to start of file](#nav-start) — *Toolbar › Start*
-- [Page to older lines](#nav-older) — *Toolbar › Older*
-- [Page to newer lines](#nav-newer) — *Toolbar › Newer*
-- [Jump to live tail](#nav-tail) — *Toolbar › Tail*
+- [Live Tail Overview](#overview) — *Launch*
+- [Inspect Multiline Error Detail](#select-entry) — *Log entries › Row selection*
+- [Copy Entry Details to Clipboard](#copy-details) — *Copy Details*
+- [Filter by Error Severity](#filter-error) — *Toolbar › Error*
+- [Filter by Warn Severity](#filter-warn) — *Toolbar › Warn*
+- [Filter by Info Severity](#filter-info) — *Toolbar › Info*
+- [Reset Severity Filter](#filter-all) — *Toolbar › All*
+- [Search Logs by Text](#filter-text) — *Toolbar › Filter input*
+- [Pause Live Tail](#pause-stream) — *Toolbar › Pause*
+- [Seek to Start of File](#nav-start) — *Toolbar › Start*
+- [Page to Older Lines](#nav-older) — *Toolbar › Older*
+- [Page to Newer Lines](#nav-newer) — *Toolbar › Newer*
+- [Jump to Live Tail](#nav-tail) — *Toolbar › Tail*
 
 <a id="overview"></a>
 
-## Live tail overview
+## Live Tail Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -36,7 +36,7 @@ Multi-level log entries loaded into the live-tail buffer with status bar summary
 
 <a id="select-entry"></a>
 
-## Inspect multiline error detail
+## Inspect Multiline Error Detail
 
 **Trigger:** Log entries › Row selection · **Step id:** `select-entry`
 
@@ -48,7 +48,7 @@ Selecting a database timeout error displays the full multiline stack trace in th
 
 <a id="copy-details"></a>
 
-## Copy entry details to clipboard
+## Copy Entry Details to Clipboard
 
 **Trigger:** Copy Details · **Step id:** `copy-details`
 
@@ -60,7 +60,7 @@ Copies the selected entry's multiline content to the system clipboard.
 
 <a id="filter-error"></a>
 
-## Filter by Error severity
+## Filter by Error Severity
 
 **Trigger:** Toolbar › Error · **Step id:** `filter-error`
 
@@ -72,7 +72,7 @@ Limits displayed log entries strictly to Error severity.
 
 <a id="filter-warn"></a>
 
-## Filter by Warn severity
+## Filter by Warn Severity
 
 **Trigger:** Toolbar › Warn · **Step id:** `filter-warn`
 
@@ -84,7 +84,7 @@ Limits displayed log entries strictly to Warning severity.
 
 <a id="filter-info"></a>
 
-## Filter by Info severity
+## Filter by Info Severity
 
 **Trigger:** Toolbar › Info · **Step id:** `filter-info`
 
@@ -96,7 +96,7 @@ Limits displayed log entries strictly to Informational severity.
 
 <a id="filter-all"></a>
 
-## Reset severity filter
+## Reset Severity Filter
 
 **Trigger:** Toolbar › All · **Step id:** `filter-all`
 
@@ -108,7 +108,7 @@ Clears severity filtering to show all log lines.
 
 <a id="filter-text"></a>
 
-## Search logs by text
+## Search Logs by Text
 
 **Trigger:** Toolbar › Filter input · **Step id:** `filter-text`
 
@@ -120,7 +120,7 @@ Filters logs matching the query substring 'timed out'.
 
 <a id="pause-stream"></a>
 
-## Pause live tail
+## Pause Live Tail
 
 **Trigger:** Toolbar › Pause · **Step id:** `pause-stream`
 
@@ -132,7 +132,7 @@ Pauses live stream consumption; toolbar button reflects Resume state.
 
 <a id="nav-start"></a>
 
-## Seek to start of file
+## Seek to Start of File
 
 **Trigger:** Toolbar › Start · **Step id:** `nav-start`
 
@@ -144,7 +144,7 @@ Re-windows to the first lines of the open log without loading the whole file.
 
 <a id="nav-older"></a>
 
-## Page to older lines
+## Page to Older Lines
 
 **Trigger:** Toolbar › Older · **Step id:** `nav-older`
 
@@ -156,7 +156,7 @@ Moves the loaded window one page toward earlier lines in the file.
 
 <a id="nav-newer"></a>
 
-## Page to newer lines
+## Page to Newer Lines
 
 **Trigger:** Toolbar › Newer · **Step id:** `nav-newer`
 
@@ -168,7 +168,7 @@ Moves the loaded window one page toward later lines in the file.
 
 <a id="nav-tail"></a>
 
-## Jump to live tail
+## Jump to Live Tail
 
 **Trigger:** Toolbar › Tail · **Step id:** `nav-tail`
 

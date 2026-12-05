@@ -1,4 +1,4 @@
-# BENCH-001: equivalent-workload contract v1.1.0
+# BENCH-001: Equivalent-Workload Contract v1.1.0
 
 Base freeze date: 2026-10-03 UTC. Base contract ID: `BENCH-001/1.0.0`.
 Addendum freeze: 2026-10-18 UTC. Addendum release ID: `BENCH-001/1.1.0`.
@@ -25,7 +25,7 @@ W4 is an optional post-core extension and is not frozen/scored by this version.
 W1-W3 apply to all six frameworks. W5-W6 are required for Native GUI and Tauri;
 the other four must remain explicit `not-run` optional cells.
 
-## 1. Immutable identity and admission
+## 1. Immutable Identity and Admission
 
 The JSON constants and this document are jointly normative. Disagreement,
 unknown keys in result records, changed traces, or missing fixture evidence
@@ -65,7 +65,7 @@ per batch, with sequence acknowledgements. Viewport responses contain at most
 No JS framework is required; idiomatic React/Vue/etc. is a separate track.
 Native adapters consume the same core outputs and producer envelopes.
 
-## 2. Geometry, representation and deterministic inputs
+## 2. Geometry, Representation and Deterministic Inputs
 
 All sizes are logical pixels; record actual display scale and refresh.
 W2/W2-L/W3/W5 use a 1200 x 800 client viewport, 40 visible data rows,
@@ -123,7 +123,7 @@ may replace disk reads in lazy runs. Generate files/oracles before scoring;
 record encoded bytes, decoded logical bytes, length distribution and compression
 ratio (uncompressed/compressed bytes with named compressor/options).
 
-## 3. Exact traces and correctness
+## 3. Exact Traces and Correctness
 
 Indices below start at zero. Expand and hash each semantic trace before replay.
 Replay through genuine UI navigation, keyboard/pointer controls and supported
@@ -145,7 +145,7 @@ its supported view path. Wheel/drag behavior is a separately labeled extension,
 not a replacement measurement. Unreachable ordinals fail feasibility rather
 than rounding the requested work differently across frameworks.
 
-### W1: settings form
+### W1: Settings Form
 
 40 fields: for group `g=0..9`, IDs `4g..4g+3` are text, checkbox, integer,
 choice. Initial values: `"seed17-g"`, false, 0, `"A"`. Choices A/B/C.
@@ -176,7 +176,7 @@ Traversal records are `["focus",0]`, `["tab",id]` for IDs 1..40,
 final record is `["save",40]`. There are exactly 1065 semantic records.
 Its independently computed fixture fingerprint is `742fc84974d9cfeb`.
 
-### W2: base data browser, 10k and 100k x 8, resident
+### W2: Base Data Browser, 10k and 100k X 8, Resident
 
 Reset seed 770, ascending ID order. One compound trace:
 filter `r mod 10==0`; stable sort by column 3 ascending, column 0 descending,
@@ -192,7 +192,7 @@ Export all matching rows in that frozen sort order; validate count, full ordered
 ID digest, edit map, bytes and visible `"Exported <M>"`. No sort key is edited.
 The independent oracle must not use the adapter's ordering/index implementation.
 
-### W3: log viewer, 100k and 1m initial lines
+### W3: Log Viewer, 100k and 1m Initial Lines
 
 Line `i` is `"<i>:<ERROR if i mod 100==0 else INFO>:seed771"` plus LF.
 Each line has a stable sequential u64 ID. Retention capacity is
@@ -216,7 +216,7 @@ After drain verify first/middle/last rows, full line bytes/digest, final search
 count and every batch sequence. Queue timestamps and missed probe deadlines
 remain in raw records. No feed-pausing to improve response.
 
-### W5: worker-to-visible delivery, Native GUI/Tauri required
+### W5: Worker-to-Visible Delivery, Native GUI/Tauri Required
 
 Six independent cells: payload 1024/65536/1048576 bytes x 1/10 batches/s,
 60 s each, total 60/600 batches. Batch `i` body is ASCII `"x"` repeated
@@ -240,7 +240,7 @@ body digest, exact count/sequence, final bytes = size*rate*60 and viewport.
 Report goodput = verified body bytes / (last verified completion - first offered
 timestamp), including drain; timestamps never use integer-second truncation.
 
-### W6: lifecycle, Native GUI/Tauri required
+### W6: Lifecycle, Native GUI/Tauri Required
 
 Persistent parent retains the seed-773 identity and W2 10000x8 resident dataset
 once; never reload it per cycle. Fresh secondary view has default ID order.
@@ -259,7 +259,7 @@ Parent must remain responsive and view resources released; caches/allocator
 retention are recorded, not automatically called leaks. Record primitive,
 per-cycle reopen latency, resource handles and process identities.
 
-### W2-L: independent large-grid scenarios
+### W2-L: Independent Large-Grid Scenarios
 
 Every 10k/100k/1m x 8/32 x resident/lazy cell is required on each measured OS
 for all six frameworks. No implied support from row_count. Each operation
@@ -288,7 +288,7 @@ scroll extents, overflow checks, refresh and selection behavior. Independent
 full-data oracle plus viewport observer is mandatory; a screenshot/model count
 alone is inadequate. Synthetic generation is diagnostic only for lazy profile.
 
-## 4. KPI protocol, limits and practical margins
+## 4. KPI Protocol, Limits and Practical Margins
 
 Normative KPI units/endpoints/floors are in the JSON. All timestamp durations
 use calibrated monotonic ns internally, reported ms or seconds as specified.
@@ -336,7 +336,7 @@ bundled-runtime and compressed-installer bytes separately; prerequisites named.
 Never compare compressed vs installed sizes or charge system webview only to
 Tauri. No LOC-to-productivity or CPU-to-battery claims.
 
-## 5. Sampling, estimators and verdicts
+## 5. Sampling, Estimators and Verdicts
 
 One unscored warm-up launch per cell/session. Exactly 30 independent paired
 blocks per session, two distinct same-host sessions; each framework once per
@@ -381,7 +381,7 @@ must be finer than the claimed effect; observer overhead must be <=1% of task
 and clock/observation error <=1 ms for latency, otherwise cell diagnostic.
 No composite winner, extrapolated scale or framework-wide headline.
 
-## 6. Feasibility matrix and publication rejection
+## 6. Feasibility Matrix and Publication Rejection
 
 The explicit base matrix and every grid axis cell are in
 [contract-v1.json](contract-v1.json). All required adapter cells initially
@@ -432,7 +432,7 @@ Report all six comparators, every scale/profile and loss, not only fast successe
 Independent report regeneration and rebuild/replay precede publication; claims
 revalidate within 90 days and after material webview/renderer/host changes.
 
-## 7. W2-L large-grid addendum 1.1.0 and Native GUI feasibility audit
+## 7. W2-L Large-Grid Addendum 1.1.0 and Native GUI Feasibility Audit
 
 This addendum freezes the W2-L large-grid fixtures, per-cell limits and admission rules
 **additively**. The machine constants live in a new top-level
@@ -448,7 +448,7 @@ comparative result exists, and no million-row or performance claim is permitted
 from it.** Scale completion and KPI numbers come from the native campaigns;
 publishable claims need proof bundles.
 
-### 7.1 Seeded ground-truth fixtures
+### 7.1 Seeded Ground-Truth Fixtures
 
 `scripts/benchmarks/adapters/common.py` extends the shared generator with
 `generate_w2l_trace`, `w2l_oracle` and the closed-form operation helpers; the
@@ -476,7 +476,7 @@ column bands at `8*(i mod (C/8))`, `(i*7919) mod N` edits distinct, `(j*7919)
 mod N` updates last-write-wins, filter counts `0 / N/100 / N/10 / N`) are
 asserted for every 10k/100k/1m × 8/32 axis.
 
-### 7.2 Admission rules
+### 7.2 Admission Rules
 
 A W2-L cell is admissible only when its result record carries the frozen
 identity plus real correctness evidence. The decisive rule, enforced in both
@@ -497,7 +497,7 @@ decoded rows 1,000,000, lazy LRU cache 4096 rows **and** 16 MiB, 64-bit indices,
 and a 32-bit scroll extent that still covers 1m rows at 24 px but wraps at
 89,478,485 rows.
 
-### 7.3 native-gui source audit (what is and is not supported today)
+### 7.3 native-gui Source Audit (What Is and Is Not Supported Today)
 
 Source-read evidence, not speculation. Nothing below is a performance result.
 
@@ -521,7 +521,7 @@ and editing are implemented but carry no macOS runtime evidence yet.
 The 12 `grid_feasibility` cells therefore stay `not-implemented` in 1.0.0 and
 must remain so until a native campaign supplies evidence.
 
-### 7.4 Library gaps filed for follow-on work (not fixed here)
+### 7.4 Library Gaps Filed for Follow-On Work (Not Fixed Here)
 
 This addendum covers fixtures and rules only and does not change `crates/native-gui-core`;
 these gaps were found during the audit:
@@ -546,7 +546,7 @@ these gaps were found during the audit:
 6. **No lazy/file-backed `DataGridModel`** implementation or I/O hooks:
    design an optional lazy model trait/adaptor before any lazy-profile claim.
 
-## 8. Analysis calibration, power and pre-registration addendum 1.1.0
+## 8. Analysis Calibration, Power and Pre-Registration Addendum 1.1.0
 
 This addendum freezes the analysis protocol **additively** in the top-level JSON key
 `analysis_pre_registration`, whose identity is `BENCH-001/1.1.0` and whose
@@ -556,7 +556,7 @@ answers three questions section 5 previously left to judgment: how much noise th
 measurement itself contains, what effect the design can detect, and which
 analysis decisions were fixed before timing.
 
-### 8.1 Per-host A/A null-pair calibration (at least 20 pairs)
+### 8.1 Per-Host A/A Null-Pair Calibration (at Least 20 Pairs)
 
 Before a scored campaign on a host, run **A/A null pairs**: the same framework,
 build, renderer, host, power mode and configuration measured twice in independent
@@ -581,7 +581,7 @@ so the 95th percentile is not an extreme order statistic.
   evidence that either arm is faster. A/A instrumentation never establishes a
   performance difference by itself.
 
-### 8.2 Power and minimum detectable effect at 80% power
+### 8.2 Power and Minimum Detectable Effect at 80% Power
 
 For a paired design with `n` whole-block differences, estimate
 `sd = stdev(block_i native - block_i comparator)` and state:
@@ -603,7 +603,7 @@ interval, Holm or practical-margin gates. MDE and A/A noise are reported from th
 raw run data by `scripts/benchmarks/reporting/report.py`; a dedicated A/A
 calibration file can be supplied with `--aa-input`.
 
-### 8.3 Hashed pre-registration manifest
+### 8.3 Hashed Pre-Registration Manifest
 
 The `analysis_pre_registration` JSON object freezes, before timing:
 
@@ -626,7 +626,7 @@ itself, so the digest is reproducible. This freeze pins
 Changing any frozen field requires a new manifest identity/freeze date and a fresh
 paired campaign; a changed hash is not a version bump by itself.
 
-### 8.4 Calibration status
+### 8.4 Calibration Status
 
 **No A/A null pairs were measured for this freeze on the authoring host.** The
 contract therefore records `host_calibrations: []` and

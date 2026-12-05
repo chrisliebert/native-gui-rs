@@ -8,17 +8,17 @@ Example: [`gui_drawing_board`](../../apps/native-gui-examples/examples/gui_drawi
 
 ## Actions
 
-- [Canvas overview](#overview) — *Launch*
-- [Select brush tool](#select-brush) — *Toolbar › Brush tool*
-- [Select color swatch](#select-color) — *Palette › Color swatch*
-- [Draw stroke](#draw-stroke) — *Canvas drag*
-- [Undo stroke](#undo-stroke) — *Edit › Undo*
-- [Save As dialog](#save-as-dialog) — *File › Save As…*
-- [About dialog](#about) — *Help › About Paint*
+- [Canvas Overview](#overview) — *Launch*
+- [Select Brush Tool](#select-brush) — *Toolbar › Brush tool*
+- [Select Color Swatch](#select-color) — *Palette › Color swatch*
+- [Draw Stroke](#draw-stroke) — *Canvas drag*
+- [Undo Stroke](#undo-stroke) — *Edit › Undo*
+- [Save As Dialog](#save-as-dialog) — *File › Save As…*
+- [About Dialog](#about) — *Help › About Paint*
 
 <a id="overview"></a>
 
-## Canvas overview
+## Canvas Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -30,7 +30,7 @@ Paint opened with the pre-drawn landscape illustration on an 800×600 canvas.
 
 <a id="select-brush"></a>
 
-## Select brush tool
+## Select Brush Tool
 
 **Trigger:** Toolbar › Brush tool · **Step id:** `select-brush`
 
@@ -42,7 +42,7 @@ Selects the freehand brush tool from the toolbar.
 
 <a id="select-color"></a>
 
-## Select color swatch
+## Select Color Swatch
 
 **Trigger:** Palette › Color swatch · **Step id:** `select-color`
 
@@ -54,7 +54,7 @@ Selects a color from the 16-color palette row.
 
 <a id="draw-stroke"></a>
 
-## Draw stroke
+## Draw Stroke
 
 **Trigger:** Canvas drag · **Step id:** `draw-stroke`
 
@@ -66,7 +66,7 @@ Applies a brush stroke across canvas coordinates.
 
 <a id="undo-stroke"></a>
 
-## Undo stroke
+## Undo Stroke
 
 **Trigger:** Edit › Undo · **Step id:** `undo-stroke`
 
@@ -78,7 +78,7 @@ Undoes the last stroke from history.
 
 <a id="save-as-dialog"></a>
 
-## Save As dialog
+## Save As Dialog
 
 **Trigger:** File › Save As… · **Step id:** `save-as-dialog`
 
@@ -90,7 +90,7 @@ Opens the modal Save As prompt with filename input.
 
 <a id="about"></a>
 
-## About dialog
+## About Dialog
 
 **Trigger:** Help › About Paint · **Step id:** `about`
 

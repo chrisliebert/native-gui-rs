@@ -1,8 +1,8 @@
 # PRD: native-gui File Manager Example
 
-## 1. Product overview
+## 1. Product Overview
 
-### 1.1 Document title and version
+### 1.1 Document Title and Version
 
 - PRD: native-gui file manager example
 - Version: 1.0
@@ -10,7 +10,7 @@
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`) and start at `GH-020`.
 
-### 1.2 Product summary
+### 1.2 Product Summary
 
 This epic delivers a flagship example application for `native-gui`: a fully functioning, cross-platform file manager that a user could adopt as a daily replacement for Thunar on Linux or Windows Explorer on Windows. It is built exclusively on the shared, backend-agnostic API, so the same example source renders as genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widgets.
 
@@ -20,14 +20,14 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 
 ## 2. Goals
 
-### 2.1 Business goals
+### 2.1 Business Goals
 
 - Prove that `native-gui` can build a real, daily-drivable application, not just per-widget demos.
 - Create a showcase application for the README, the screenshot gallery, and launch materials.
 - Exercise all 26 widgets in the initial catalog (now expanded to 34 in v1.0) in one realistic app, exposing library gaps as prioritized, doc-first roadmap items.
 - Attract contributors and adopters by shipping a file manager that feels native and polished on Linux and Windows.
 
-### 2.2 User goals
+### 2.2 User Goals
 
 - Browse, open, and manage files and folders with the same familiarity as Thunar or Windows Explorer.
 - Perform common operations (open, copy, delete, rename, new folder) in a few clicks or a single shortcut.
@@ -35,7 +35,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 - Get native look and feel on every platform: GTK4 on Linux, Win32 on Windows.
 - Never lose data accidentally: destructive operations confirm first and delete through the OS trash.
 
-### 2.3 Non-goals
+### 2.3 Non-Goals
 
 - No rewrite or fork of Thunar, Explorer, or any existing file manager internals; no shell extensions, file-system watchers, or FUSE integration in v1.
 - No webview, HTML/CSS rendering, or custom-drawn widget set; native controls only.
@@ -44,9 +44,9 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 - No privilege elevation; the application operates with the current OS user's permissions.
 - No packaged binary distribution in v1; the app ships as a cargo example.
 
-## 3. User personas
+## 3. User Personas
 
-### 3.1 Key user types
+### 3.1 Key User Types
 
 - Linux desktop user
 - Windows desktop user
@@ -54,7 +54,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 - Rust developer evaluating the library
 - Library maintainer and contributor
 
-### 3.2 Basic persona details
+### 3.2 Basic Persona Details
 
 - **Linux desktop user**: Runs a GTK-based desktop and wants a Thunar-style manager with native dialogs, trash, and familiar shortcuts.
 - **Windows desktop user**: Expects Explorer-style navigation with a menu bar, breadcrumbs, a tree pane, and the Windows recycle bin.
@@ -62,7 +62,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 - **Rust developer evaluating the library**: Reads the example to learn how to compose a real app from `WidgetKind`, `Ui::set_*`, `UiEvent`, menus, and the Mock backend.
 - **Library maintainer and contributor**: Uses the epic to drive doc-first library additions through the Mock-first parity gate.
 
-### 3.3 Role-based access
+### 3.3 Role-Based Access
 
 - **End user**: Uses the app with OS user permissions; can read, create, rename, and trash files they have access to, and gets clear errors when the OS denies an operation.
 - **Developer**: Uses the public backend-agnostic API and the paired examples; can swap the `Fs` implementation for tests.
@@ -70,7 +70,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 
 There is no authentication model; the application inherits the operating system account's permissions, and no operation is performed under elevated privileges.
 
-## 4. Functional requirements
+## 4. Functional Requirements
 
 - **File browsing and navigation** (Priority: P0)
   - List the current folder in a tabular view with name, size, type, and modified time, sorted by name ascending by default with column sorting.
@@ -115,15 +115,15 @@ There is no authentication model; the application inherits the operating system 
 - **Headless Mock and testable core** (Priority: P0)
   - All application logic lives in a backend-agnostic core behind an `Fs` trait with real and in-memory implementations, exercised through `mock_file_manager` and functional tests.
 
-## 5. User experience
+## 5. User Experience
 
-### 5.1 Entry points & first-time user flow
+### 5.1 Entry Points & First-Time User Flow
 
 - Run `cargo run --features gtk-backend --example gui_file_manager` on Linux or `cargo run --features windows-backend --example gui_file_manager` on Windows.
 - Run `cargo run --example mock_file_manager` headlessly anywhere for the Mock walkthrough.
 - On first launch the app opens at the user's home folder with the places sidebar and an empty selection.
 
-### 5.2 Core experience
+### 5.2 Core Experience
 
 - **Land in a familiar layout**: Menu bar, places sidebar, file list in a resizable split pane, breadcrumb bar, and status bar.
   - Matches Explorer and Thunar layout expectations, so users are productive immediately.
@@ -134,7 +134,7 @@ There is no authentication model; the application inherits the operating system 
 - **Get feedback**: Copy and search show progress bars; the status bar reflects the selection; errors appear as native alert dialogs.
   - The user always knows what the app is doing and whether it succeeded.
 
-### 5.3 Advanced features & edge cases
+### 5.3 Advanced Features & Edge Cases
 
 - Empty folders show a clear empty state; permission-denied and missing folders show a native error alert without crashing.
 - Hidden files respect the toggle; Unicode and spaced filenames work end-to-end.
@@ -144,7 +144,7 @@ There is no authentication model; the application inherits the operating system 
 - Symlink loops are guarded during recursive operations.
 - Tabs preserve independent state; closing the last tab keeps one tab open.
 
-### 5.4 UI/UX highlights
+### 5.4 UI/UX Highlights
 
 - Genuine native fidelity: real GTK4 and Win32 controls, menus, dialogs, and icons, with no custom-drawn decorations.
 - Keyboard-first: shortcuts for open, refresh, rename, delete, copy, cut, paste, new folder, and new tab.
@@ -155,22 +155,22 @@ There is no authentication model; the application inherits the operating system 
 
 A Linux user launches the file manager and lands in their home folder with a familiar sidebar, breadcrumbs, and file list. They filter as they type, jump to Downloads through the places sidebar, and copy a large folder with a progress bar that never freezes the window. They rename a file with F2, open a document with a double-click, and delete junk into the trash with a single confirmation. The same binary-quality experience runs unchanged on Windows with native Win32 controls and the recycle bin, because every behavior is expressed through the shared widget and event API. The app doubles as the library's flagship example: developers read it to learn real application composition, and the maintainers run its headless Mock twin in CI to prove the entire workflow without a display.
 
-## 7. Success metrics
+## 7. Success Metrics
 
-### 7.1 User-centric metrics
+### 7.1 User-Centric Metrics
 
 - Open a file in two interactions or fewer from launch; navigate to any visited folder in two or fewer steps.
 - Copy, delete, rename, and new-folder each complete in three interactions or fewer.
 - A folder of 10,000 entries lists within one second on an SSD, with sorting and filtering remaining responsive.
 - Large copies show progress updates at least once per second and keep the UI interactive.
 
-### 7.2 Business metrics
+### 7.2 Business Metrics
 
 - The file manager becomes the README's flagship example with screenshots in the gallery and launch material.
 - All P0 and P1 acceptance criteria pass on Linux GTK4 and Windows Win32 before milestone close.
 - At least one external demo or article features the example.
 
-### 7.3 Technical metrics
+### 7.3 Technical Metrics
 
 - `cargo check --examples` passes with default features and with the GTK backend enabled.
 - `mock_file_manager` runs headlessly and the functional tests cover at least 10 file-manager scenarios via the Mock backend and in-memory `Fs`.
@@ -178,9 +178,9 @@ A Linux user launches the file manager and lands in their home folder with a fam
 - Core model unit-test coverage of at least 90% for filesystem and clipboard logic.
 - No new runtime dependencies beyond `open`, `trash`, and `dirs` added as dev-dependencies for examples.
 
-## 8. Technical considerations
+## 8. Technical Considerations
 
-### 8.1 Integration points
+### 8.1 Integration Points
 
 - `apps/native-gui-examples/examples/common/platform_backend.rs` for backend selection and the event loop, following the notepad/calculator pattern.
 - Existing shared model: `WidgetKind`, `WidgetSpec`, `Ui` accessors (`set_data_grid_rows`, `set_data_list_items`, `set_selected_index`, `set_text`, `set_value`, clipboard), `UiEvent`, and `menus.rs` for the menu bar and shortcuts.
@@ -188,20 +188,20 @@ A Linux user launches the file manager and lands in their home folder with a fam
 - Backends: implementations live in `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, and `crates/native-gui-cocoa/src/lib.rs`.
 - Tests follow `crates/native-gui/tests/functional_flow.rs` conventions, and the example pair follows the `gui_*` / `mock_*` naming convention.
 
-### 8.2 Data storage & privacy
+### 8.2 Data Storage & Privacy
 
 - The application reads the local file system only and performs no telemetry, no network calls, and no logging of file contents.
 - Deletions go through the OS trash via a cross-platform trash crate so they remain recoverable.
 - Only paths are held in memory and on the clipboard; file contents are never buffered whole during copy.
 - Bookmarks and window state (P2) persist as JSON in the platform configuration directory via a user-directories helper.
 
-### 8.3 Scalability & performance
+### 8.3 Scalability & Performance
 
 - Folder listings cap at 10,000 entries with incremental population; sorting and filtering run in the core model without blocking native calls.
 - Copy and recursive search operate in chunks with progress updates and event-loop pumping between chunks.
 - File handles are opened per chunk and closed immediately; directory traversal uses iterators instead of collecting the whole tree into memory.
 
-### 8.4 Potential challenges
+### 8.4 Potential Challenges
 
 - Parity drift for the new tree, multi-select, and popup-menu APIs across Mock, GTK4, and Win32; mitigated by the doc-first parity gate and functional tests.
 - GTK4 and Win32 differ in list-view columns, icons, and selection models; differences must be contained inside backends.
@@ -209,17 +209,17 @@ A Linux user launches the file manager and lands in their home folder with a fam
 - Keeping the event loop pumping during long copies requires the chunked-operation design from day one.
 - The example must remain backend-agnostic so the Mock twin and Cocoa adoption stay possible.
 
-## 9. Milestones & sequencing
+## 9. Milestones & Sequencing
 
-### 9.1 Project estimate
+### 9.1 Project Estimate
 
 - Large: about 8 weeks for the full epic scope across all three milestones.
 
-### 9.2 Team size & composition
+### 9.2 Team Size & Composition
 
 - One Rust engineer plus a part-time reviewer, with the maintainer approving library API additions.
 
-### 9.3 Suggested phases
+### 9.3 Suggested Phases
 
 - **Phase 1**: Browsing core and headless foundation, about 3 weeks.
   - Key deliverables: `gui_file_manager` v0.1 on GTK4 and Win32 with navigation, places, breadcrumbs, open, new folder, rename, trash delete, copy/move, filter, status bar, and shortcuts; the backend-agnostic core model with an `Fs` trait and in-memory implementation; `mock_file_manager`; functional tests.
@@ -228,9 +228,9 @@ A Linux user launches the file manager and lands in their home folder with a fam
 - **Phase 3**: Replacement polish, about 2 weeks.
   - Key deliverables: context menus, drag-and-drop, dual-pane mode, bookmarks persistence, native file-type icons, screenshot gallery refresh, and README and launch material updates.
 
-## 10. User stories
+## 10. User Stories
 
-### 10.1. Browse folders and navigate
+### 10.1. Browse Folders and Navigate
 
 - **ID**: GH-020
 - **Description**: As a desktop user, I want to see the contents of any folder with name, size, type, and modified time, and navigate with double-click, Enter, breadcrumbs, and history, so I can find my files quickly.
@@ -241,7 +241,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Empty folders show a clear empty state, and inaccessible folders show an error alert without crashing.
   - The same behavior is verifiable headlessly through `mock_file_manager`.
 
-### 10.2. Open files with the default application
+### 10.2. Open Files with the Default Application
 
 - **ID**: GH-021
 - **Description**: As a desktop user, I want to open a file with the operating system's default application, so I can work with documents immediately.
@@ -250,7 +250,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - The open command is dispatched from the core model, so the Mock backend verifies the correct command without launching anything.
   - Opening a folder enters it rather than launching an external handler.
 
-### 10.3. Create, rename, and delete to trash
+### 10.3. Create, Rename, and Delete to Trash
 
 - **ID**: GH-022
 - **Description**: As a desktop user, I want to create folders, rename entries, and delete to the operating system's trash, so I can organize my files without losing data.
@@ -261,7 +261,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - If the trash is unavailable, a separate confirmation for permanent deletion appears before anything is removed.
   - Failed operations surface a native error alert and leave the file system unchanged.
 
-### 10.4. Copy and move files with progress
+### 10.4. Copy and Move Files with Progress
 
 - **ID**: GH-023
 - **Description**: As a desktop user, I want to copy and move files with visible progress, so large transfers stay informative and safe.
@@ -272,7 +272,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Cancelling mid-operation leaves no partial target files behind.
   - The full copy, move, and collision flow is testable headlessly with the in-memory `Fs`.
 
-### 10.5. Filter and search files
+### 10.5. Filter and Search Files
 
 - **ID**: GH-024
 - **Description**: As a desktop user, I want to filter as I type and run a recursive search from the current folder, so I can find files fast.
@@ -282,7 +282,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Search respects hidden-file visibility and does not block the UI.
   - The search pipeline is implemented in the core model and covered by headless tests.
 
-### 10.6. Use places, breadcrumbs, and the status bar
+### 10.6. Use Places, Breadcrumbs, and the Status Bar
 
 - **ID**: GH-025
 - **Description**: As a desktop user, I want a places sidebar, breadcrumb navigation, and a status bar, so navigation matches the Explorer and Thunar experience.
@@ -291,7 +291,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Breadcrumb segments are clickable buttons, and an editable path text input navigates on Enter.
   - The status bar shows the entry count, the selection size, and the current operation state.
 
-### 10.7. Browse with multiple tabs
+### 10.7. Browse with Multiple Tabs
 
 - **ID**: GH-026
 - **Description**: As a power user, I want multiple tabs with independent folders and history, so I can work across locations.
@@ -301,7 +301,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Duplicating a tab opens the same folder in a new tab.
   - Tab state is part of the core model and verifiable in the Mock twin.
 
-### 10.8. Browse a hierarchical folder tree
+### 10.8. Browse a Hierarchical Folder Tree
 
 - **ID**: GH-027
 - **Description**: As a desktop user, I want a hierarchical folder tree in the sidebar, so I can jump across the file system quickly.
@@ -311,7 +311,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - The current folder's tree node is highlighted and expands to follow navigation.
   - `set_tree_items` works on Mock, GTK4, and Win32, and its behavior is covered by functional tests.
 
-### 10.9. Select multiple entries for bulk operations
+### 10.9. Select Multiple Entries for Bulk Operations
 
 - **ID**: GH-028
 - **Description**: As a power user, I want to select multiple entries and run operations on the selection, so I can manage files in bulk.
@@ -321,7 +321,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - The status bar shows the combined count and size of the selection.
   - The multi-select metadata and event are implemented at Mock, GTK, and Win32 parity with functional tests.
 
-### 10.10. Inspect properties and metadata
+### 10.10. Inspect Properties and Metadata
 
 - **ID**: GH-029
 - **Description**: As a desktop user, I want a properties dialog, so I can inspect names, paths, types, sizes, and dates.
@@ -330,7 +330,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - For folders it additionally shows the contained item count.
   - The dialog is built from existing widgets and is driven entirely by core model data.
 
-### 10.11. Use context menus
+### 10.11. Use Context Menus
 
 - **ID**: GH-030
 - **Description**: As a desktop user, I want right-click context menus with the same actions as the menu bar, so I can operate on the thing I clicked.
@@ -339,7 +339,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - The popup-menu capability is a documented library addition implemented at Mock, GTK, and Win32 parity.
   - Menu actions behave identically to their menu-bar and shortcut equivalents.
 
-### 10.12. Use drag-and-drop
+### 10.12. Use Drag-and-Drop
 
 - **ID**: GH-031
 - **Description**: As a desktop user, I want to move entries by dragging them onto folders, so organizing files feels direct.
@@ -348,7 +348,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Native OS file drag-and-drop works on GTK4 and Win32 on a best-effort basis and never blocks the app.
   - Invalid drop targets show no action rather than failing.
 
-### 10.13. Operate the app by keyboard alone
+### 10.13. Operate the App by Keyboard Alone
 
 - **ID**: GH-032
 - **Description**: As a keyboard-driven user, I want full keyboard operation with shortcuts and visible focus, so I can work without a mouse.
@@ -358,7 +358,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Every interactive element exposes an assistive label for screen readers.
   - The same shortcuts work on Linux and Windows through the shared menu shortcut parser.
 
-### 10.14. Verify everything headlessly and protect user data
+### 10.14. Verify Everything Headlessly and Protect User Data
 
 - **ID**: GH-033
 - **Description**: As a maintainer, I want the file manager's complete workflow testable headlessly, and as a user I want destructive operations confirmed, so correctness is proven and data is never lost accidentally.
@@ -368,7 +368,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
   - Functional tests cover at least 10 scenarios using the Mock backend and the in-memory `Fs`.
   - Every destructive operation requires an explicit confirmation, and deletes go through the OS trash.
 
-### 10.15. Stay native and cross-platform
+### 10.15. Stay Native and Cross-Platform
 
 - **ID**: GH-034
 - **Description**: As a cross-platform user, I want the same file manager to look and feel native on Linux and Windows, so it can replace Thunar or Explorer.

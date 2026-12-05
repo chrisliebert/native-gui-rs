@@ -4,7 +4,7 @@ This page shows what `native-gui` tests on each platform and backend: which kind
 
 Screenshots are not embedded here. Every capture across the desktop, web and terminal lanes is in the [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. For how tests are organized and written, see the [Test Plan](test-plan.md); for which product claims are backed by which evidence, see the [claim-to-evidence ledger](claim-evidence-ledger.md).
 
-## Test levels
+## Test Levels
 
 | Level | Name | What it verifies |
 |---|---|---|
@@ -14,7 +14,7 @@ Screenshots are not embedded here. Every capture across the desktop, web and ter
 | L3 | Native backend smoke | The native feature builds, and `gui_*` examples launch and run to completion on the real toolkit |
 | L4 | Screenshot capture | One screenshot per `gui_widget_*` example, checked against the manifest |
 
-## Platform and backend matrix
+## Platform and Backend Matrix
 
 | Cell | CI job | Runner | Backend | Features | Levels in CI | Main commands |
 |---|---|---|---|---|---|---|
@@ -37,10 +37,10 @@ cargo run -p native-gui-cocoa --example <smoke>     # smoke binaries in crates/n
 bash scripts/capture_macos_screenshots.sh
 ```
 
-![Configured CI levels: Linux GTK4 X11 L0–L4, Win32 L0–L3, and the three Mock cells plus Cocoa L0–L2.](../visualizations/ci-test-levels.svg)
+![Configured CI levels: Linux GTK4 X11 L0–L4, Win32 L0–L3, and the three Mock cells plus Cocoa L0–L2.](../images/ci-test-levels.svg)
 *Figure 1: Test levels configured in each CI cell. A plus means the level runs in that cell; a dash means CI does not run it there, not that it is unsupported or failing. Host-run Cocoa checks are not shown. MATRIX-003 is omitted because it is out of scope.*
 
-## What CI runs
+## What CI Runs
 
 `ci.yml` runs on every push and pull request to `main`, nightly at 05:17 UTC, and on demand from the Actions tab. All jobs run on every trigger except `screenshot-capture`, which only runs nightly or when started by hand with `screenshot_capture` set.
 
@@ -59,7 +59,7 @@ bash scripts/capture_macos_screenshots.sh
 
 The separate [`screenshots.yml`](../../.github/workflows/screenshots.yml) workflow re-captures the gallery on every backend and builds a comparison report. It never runs on push or pull request; start it by hand as described in the [Visual Regression Policy](visual-regression.md#fresh-captures-on-every-backend-manual-workflow).
 
-## Running the tests locally
+## Running the Tests Locally
 
 Most of CI can be reproduced from a checkout. On Linux:
 
@@ -81,7 +81,7 @@ GTK tests need process isolation, not only `--test-threads=1`: GTK must be initi
 
 On Windows, run the Win32 cell's commands from the matrix above. Native runtime and capture checks need the matching host: Windows for Win32, Linux with Xvfb for GTK 4, and a Mac for Cocoa. Installed Rust cross-targets can still check the libraries, examples and tests from another machine, but that only proves the code compiles.
 
-### Stale example processes on Windows
+### Stale Example Processes on Windows
 
 A `gui_*` example that is still running holds `target\debug\examples\<name>.exe`, and the next build fails with `LNK1104: cannot open file`. The walkthrough runners and the Windows capture script close every example they start, including on failure and Ctrl+C. If one survives anyway (for example after an editor's stop button):
 
@@ -92,7 +92,7 @@ powershell -NoProfile -File scripts\check_stale_target_processes.ps1 -Kill    # 
 
 The checker lists every process whose executable lives under `target/` and spares editor-started `native-gui-mcp` servers unless `-IncludeEditorServers` is passed. On Linux, `pkill -f 'target/debug/examples'` does the same job.
 
-## In-process E2E driver
+## In-Process E2E Driver
 
 The opt-in `e2e` feature adds an in-process driver: locators over the shared widget graph, session-bound handles, per-operation capabilities, and a refusal when an action cannot be performed with the requested input fidelity. On Mock, actions are reported as `Simulated`. On GTK, button clicks, committed text and checkbox changes go through the native controls and signals and are reported as `SemanticNative`. Win32 supports button clicks only, Cocoa returns explicit unsupported errors, and hardware input is not supported. See the [E2E guide](../guides/e2e-guide.md) for writing scenarios.
 
@@ -100,7 +100,7 @@ The opt-in `e2e` feature adds an in-process driver: locators over the shared wid
 
 The same commands are available to agent tooling as `native-gui-mcp` lanes: `e2e_lib_tests`, `e2e_reference_suites`, `e2e_examples_check` and the Linux-only `gtk_e2e_contract`.
 
-## Example walkthroughs
+## Example Walkthroughs
 
 Every app example ships as a pair: a native `gui_*` shell and a headless `mock_*` walkthrough that drives the same app code on Mock. A walkthrough must exercise the workflows its native shell offers and exit non-zero when an assertion fails, so the docs cannot describe behaviour the examples never run. `python3 scripts/check_example_coverage.py` checks that every pair exists and is wired into the runners, and the Linux Mock cell runs every walkthrough with `scripts/run_mock_widget_examples.sh`. The [Examples Index](../examples-index.md) lists the pairs.
 
@@ -113,7 +113,7 @@ cargo run --example mock_<app>
 
 A few native demos have no walkthrough because each shows a single feature already covered elsewhere; the coverage checker reports them as notes rather than errors.
 
-### Action showcase
+### Action Showcase
 
 A launch screenshot shows only an app's first frame. The action showcase gives each user-facing action its own capture, on sample data rich enough to show the result.
 
@@ -122,9 +122,9 @@ A launch screenshot shows only an app's first frame. The action showcase gives e
 - **Native capture (L3).** `NATIVE_GUI_SHOWCASE_LIST=1 <binary>` prints the step ids and `NATIVE_GUI_SHOWCASE_STEP=<id> <binary>` starts in that step's result. `bash scripts/capture_macos_screenshots.sh --showcase` captures every step into `docs/screenshots/macos/showcase/<app>/<step>.png`; add `--example <app> --step <id>` to re-capture single steps. `scripts/capture_linux_screenshots.sh` takes the same options, and the Windows script takes `-Showcase` and `-Step`.
 - **Docs.** `python3 scripts/update_screenshot_gallery.py` renders [docs/showcase/](../showcase/README.md), one page per app.
 
-## Rendering and GPU surfaces
+## Rendering and GPU Surfaces
 
-### Canvas paint evidence
+### Canvas Paint Evidence
 
 A stored canvas scene does not prove anything was drawn. These checks read back real pixels across show, replace, invalidate and resize:
 
@@ -136,11 +136,11 @@ A stored canvas scene does not prove anything was drawn. These checks read back 
 
 The CanvasSurface check builds `gui_drawing_board` under Xvfb and checks an exact-color stroke, a region that must match `apps/native-gui-examples/examples/assets/image.png` pixel for pixel, and an `xdotool` click that must paint at exactly the clicked pixel.
 
-### GPU surface capability status
+### GPU Surface Capability Status
 
 `VulkanCanvas` hosts a native Vulkan surface on Win32 and GTK 4; on macOS, `MetalCanvas` provides native Metal rendering. Capability discovery, diagnostic placeholders and the 2D fallback follow the GPU-surface decision record. Applications call `Ui::gpu_surface_capabilities(...)` to see which GPU surface kinds a backend offers. See the [Vulkan surface guide](../guides/vulkan-surface.md) for usage.
 
-## Screenshots and visual regression
+## Screenshots and Visual Regression
 
 | Lane | Capture command | Host |
 |---|---|---|
@@ -165,7 +165,7 @@ Two checks guard the screenshots:
 - **Existence and integrity.** `scripts/verify_screenshot_manifest.sh` checks `docs/screenshots/widgets/manifest.json`: every `gui_widget_*.rs` example has exactly one entry, every captured entry has a valid PNG, and every gallery reference resolves. Only `gui_widget_metal_canvas` may stay `pending` on GTK, because Metal is macOS-only. The deliberately bare `gui_widget_window` capture may be a blank 640x480 frame.
 - **Content drift.** The `visual-regression` job compares each committed capture with its blessed baseline in `docs/screenshots/baselines/`. The [Visual Regression Policy](visual-regression.md) covers thresholds, how to re-bless after an intended change, and local use.
 
-### Adding a widget screenshot
+### Adding a Widget Screenshot
 
 1. Add `apps/native-gui-examples/examples/gui_widget_<name>.rs` (backend-feature-gated, with a fallback `main()`) and its `mock_widget_<name>.rs` twin.
 2. Run `bash scripts/capture_gui_widget_screenshots.sh`. It needs GTK 4 development libraries, Xvfb, ImageMagick and `xdotool` or `wmctrl`, refuses to run outside Xvfb, and captures only the example's own window, so no other window can leak into the image. It writes the PNG and updates the manifest.
@@ -185,7 +185,7 @@ Scaling is checked by hand at 100%, 150% and 200% (and 125% where possible) on e
 - **In CI.** The `bench-budgets` job enforces the PRD performance budgets for the Mock engine, and the Mock cell runs `cargo bench --features bench --benches -- --test` as a smoke test.
 - **By hand.** Startup, memory, binary size and data grid comparisons with other toolkits run on dedicated machines with the scripts in `scripts/benchmarks/`. Results and methods are in [BENCHMARKS.md](../../BENCHMARKS.md).
 
-## Application host services
+## Application Host Services
 
 The optional `host` feature of `native-gui-web` adds the browser `AppHost` bridge. It is off by default; the base WebAssembly lane does not compile it.
 
@@ -198,7 +198,7 @@ The optional `host` feature of `native-gui-web` adds the browser `AppHost` bridg
 
 The design is in the HOST-001 decision record.
 
-## What is checked by hand
+## What Is Checked by Hand
 
 CI does not cover these, so they are run on real machines before a release:
 
@@ -210,7 +210,7 @@ CI does not cover these, so they are run on real machines before a release:
 - Cross-toolkit benchmarks.
 - GTK on Wayland (out of scope for CI).
 
-## Adding a platform or backend
+## Adding a Platform or Backend
 
 1. Add a `matrix.include` entry to the `test` job in `.github/workflows/ci.yml` (name, os, backend, features).
 2. Add the backend's compile and test steps, guarded by its `matrix.backend` condition.

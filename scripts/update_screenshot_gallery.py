@@ -26,6 +26,9 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from title_case_headings import title_case_heading
+
 # Root workspace directory
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DOCS_DIR = ROOT_DIR / "docs"
@@ -742,7 +745,7 @@ def generate_matrix_markdown(
     lines.append("- **Web**: WebAssembly / HTML5 DOM (`native-gui-web`)")
     lines.append("- **TUI**: Cell-grid terminal substrate (`native-gui-tui`)")
     lines.append("")
-    lines.append("### How to read this gallery")
+    lines.append("### How to Read This Gallery")
     lines.append("")
     lines.append("- A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.")
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
@@ -884,7 +887,7 @@ def generate_matrix_markdown(
     lines.append("./scripts/capture_web_screenshots.sh")
     lines.append("```")
     lines.append("")
-    lines.append("#### TUI (cell grid)")
+    lines.append("#### TUI (Cell Grid)")
     lines.append("To capture headless PNGs rasterized from the cell-grid frame buffer:")
     lines.append("```bash")
     lines.append("./scripts/capture_tui_screenshots.sh")
@@ -1041,7 +1044,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
         index.append(f"| [{app['title']}]({app_id}.md) | {len(steps)} | {' / '.join(counts)} |")
 
         page = [
-            f"# {app['title']} — Action Showcase",
+            f"# {title_case_heading(app['title'])} — Action Showcase",
             "",
             GENERATED_NOTE,
             "",
@@ -1054,12 +1057,12 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
             "",
         ]
         for st in steps:
-            page.append(f"- [{st['title']}](#{st['id']}) — *{st['trigger']}*")
+            page.append(f"- [{title_case_heading(st['title'])}](#{st['id']}) — *{st['trigger']}*")
         page.append("")
         for st in steps:
             page.append(f'<a id="{st["id"]}"></a>')
             page.append("")
-            page.append(f"## {st['title']}")
+            page.append(f"## {title_case_heading(st['title'])}")
             page.append("")
             page.append(f"**Trigger:** {st['trigger']} · **Step id:** `{st['id']}`")
             page.append("")
@@ -1173,7 +1176,7 @@ def verify_gallery_and_manifest(
                     "the screenshot gallery owns all visuals"
                 )
             # Screenshot-gallery rows link back to these anchor headings.
-            for heading in ("## App-style applications", "## Application and API demonstrations"):
+            for heading in ("## App-Style Applications", "## Application and API Demonstrations"):
                 if heading not in text:
                     errors.append(f"Examples index is missing the heading '{heading}'")
             # Every generated source link must resolve, and the file must carry

@@ -8,18 +8,18 @@ Example: [`gui_preferences`](../../apps/native-gui-examples/examples/gui_prefere
 
 ## Actions
 
-- [Preferences dialog overview](#overview) — *Launch*
-- [Set application theme](#select-theme) — *General tab › Theme combo › Light*
-- [Toggle automatic update check](#toggle-updates) — *General tab › Checkbox*
-- [Customize editor font size](#customize-font) — *Editor tab › Font spin*
-- [Font size validation error](#validation-error) — *Editor tab › Font size 40*
-- [Toggle advanced options section](#expand-advanced) — *Advanced tab › Toggle button*
-- [Save preferences](#save-preferences) — *Actions › Save*
-- [Reset to default settings](#reset-defaults) — *Actions › Reset Defaults*
+- [Preferences Dialog Overview](#overview) — *Launch*
+- [Set Application Theme](#select-theme) — *General tab › Theme combo › Light*
+- [Toggle Automatic Update Check](#toggle-updates) — *General tab › Checkbox*
+- [Customize Editor Font Size](#customize-font) — *Editor tab › Font spin*
+- [Font Size Validation Error](#validation-error) — *Editor tab › Font size 40*
+- [Toggle Advanced Options Section](#expand-advanced) — *Advanced tab › Toggle button*
+- [Save Preferences](#save-preferences) — *Actions › Save*
+- [Reset to Default Settings](#reset-defaults) — *Actions › Reset Defaults*
 
 <a id="overview"></a>
 
-## Preferences dialog overview
+## Preferences Dialog Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -31,7 +31,7 @@ Initial preferences dialog loaded with customized user settings.
 
 <a id="select-theme"></a>
 
-## Set application theme
+## Set Application Theme
 
 **Trigger:** General tab › Theme combo › Light · **Step id:** `select-theme`
 
@@ -43,7 +43,7 @@ Updates theme preference marking document dirty.
 
 <a id="toggle-updates"></a>
 
-## Toggle automatic update check
+## Toggle Automatic Update Check
 
 **Trigger:** General tab › Checkbox · **Step id:** `toggle-updates`
 
@@ -55,7 +55,7 @@ Toggles update checking behavior.
 
 <a id="customize-font"></a>
 
-## Customize editor font size
+## Customize Editor Font Size
 
 **Trigger:** Editor tab › Font spin · **Step id:** `customize-font`
 
@@ -67,7 +67,7 @@ Sets editor font size to 18pt within allowed bounds.
 
 <a id="validation-error"></a>
 
-## Font size validation error
+## Font Size Validation Error
 
 **Trigger:** Editor tab › Font size 40 · **Step id:** `validation-error`
 
@@ -79,7 +79,7 @@ Attempting to exceed maximum font size 32 displays validation error message.
 
 <a id="expand-advanced"></a>
 
-## Toggle advanced options section
+## Toggle Advanced Options Section
 
 **Trigger:** Advanced tab › Toggle button · **Step id:** `expand-advanced`
 
@@ -91,7 +91,7 @@ Expands or collapses diagnostic options container.
 
 <a id="save-preferences"></a>
 
-## Save preferences
+## Save Preferences
 
 **Trigger:** Actions › Save · **Step id:** `save-preferences`
 
@@ -103,7 +103,7 @@ Saves customized preferences to disk.
 
 <a id="reset-defaults"></a>
 
-## Reset to default settings
+## Reset to Default Settings
 
 **Trigger:** Actions › Reset Defaults · **Step id:** `reset-defaults`
 

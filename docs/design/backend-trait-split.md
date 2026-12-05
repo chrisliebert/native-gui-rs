@@ -1,4 +1,4 @@
-# Design: splitting the `Backend` trait
+# Design: Splitting the `Backend` Trait
 
 Status: proposal, not implemented (from a dogfooding report). The counts
 below were checked against `Backend` in December 2026: 160 methods,
@@ -24,7 +24,7 @@ dogfooding we found three practical costs:
 3. **Review and docs are hard to navigate.** rustdoc renders a single page
    of 160 methods, and every new feature makes that page longer.
 
-## Why 1.0 keeps a single trait
+## Why 1.0 Keeps a Single Trait
 
 Moving any existing method out of `Backend` breaks every out-of-tree
 implementation, because their `impl Backend for X` blocks stop compiling.
@@ -37,7 +37,7 @@ careful review. So new functionality arrives only as **defaulted** methods
 don't break anyone, but each one makes the trait a little bigger, which is
 why a split is worth designing on its own.
 
-## Proposed target shape (2.0)
+## Proposed Target Shape (2.0)
 
 ```rust
 /// Required core: what every lane must provide to show a window of widgets.
@@ -77,7 +77,7 @@ Why accessors instead of supertraits:
   `B: Backend + DialogBackend`. This works because in-tree lanes also
   implement the capability traits directly.
 
-## Migration plan
+## Migration Plan
 
 | Phase | Release | Change | Breaking? |
 |---|---|---|---|
@@ -87,7 +87,7 @@ Why accessors instead of supertraits:
 
 App code that goes through `Ui` doesn't change in any phase.
 
-## Verification for each phase
+## Verification for Each Phase
 
 - Keep the trait inventory snippet on `Backend` (method count and table)
   accurate in every commit, as today.
@@ -98,7 +98,7 @@ App code that goes through `Ui` doesn't change in any phase.
 - Add `cargo check --target` for Win32 and Cocoa in each phase, and run the
   existing GTK/Win32/Cocoa CI cells.
 
-## Open questions
+## Open Questions
 
 - `NativeHandle` is an associated type, so any trait that mentions it can't
   be object-safe. Handle methods probably stay in the core trait, or return

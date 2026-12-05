@@ -24,7 +24,7 @@ use native_gui::prelude::*;
 8. [Theming](#theming)
 9. [Accessibility and focus](#accessibility-and-focus)
 
-## Bootstrap: one `main` for every platform
+## Bootstrap: One `main` for Every Platform
 
 Implement `App` once; `app::run` picks the backend for the build and owns the
 window and the event loop.
@@ -98,7 +98,7 @@ fn main() -> GuiResult<()> {
 logs and diagnostics. See `apps/native-gui-examples/examples/first_app.rs` for the checked-in version
 of this skeleton.
 
-## Route events to typed messages
+## Route Events to Typed Messages
 
 `Routes<M>` maps widget and menu ids to application-defined messages, so
 `update` never matches every event variant or compares widget ids. Translation
@@ -187,7 +187,7 @@ Notes:
 - `routes.translate(&event)` is a pure function: use it in unit tests, or the
   non-blocking `ui.dispatch_routed(&routes, handler)` in a manual loop.
 
-## Keep widgets in sync without busy writes
+## Keep Widgets in Sync Without Busy Writes
 
 `Bindings` memoizes the last value written per widget and skips unchanged
 writes, so a render/sync step can run as often as you like:
@@ -352,7 +352,7 @@ ui.attach(root, alert)?;
 Clicking the alert shows the platform-native dialog for its level; there is
 no response event because the dialog has a single dismiss action.
 
-### Confirm (Yes/No with a response)
+### Confirm (Yes/No with a Response)
 
 ```rust
 # use native_gui::prelude::*;
@@ -412,7 +412,7 @@ On the Mock backend the request is recorded
 whole flow is headless-testable. Always compare `token` before acting, and
 never chain dependent writes from both callbacks of the same dialog.
 
-### Open and save dialogs (function style)
+### Open and Save Dialogs (Function Style)
 
 For "Open…" and "Save As…" commands, show a dialog directly. You don't need
 to create a widget. `show_file_dialog` returns a token, and the answer
@@ -454,7 +454,7 @@ Supported on GTK and Mock. Other lanes return
 `GuiError::UnsupportedCapability("file_dialog")`; fall back to the widget
 form below there.
 
-### File and folder chooser widget
+### File and Folder Chooser Widget
 
 ```rust
 # use native_gui::prelude::*;
@@ -511,7 +511,7 @@ routes.on_event(chooser, |event| match event {
 # }
 ```
 
-### Prompt windows (create once, show/hide)
+### Prompt Windows (Create Once, Show/Hide)
 
 For a short in-app prompt (new-folder name, Save As target), create the window
 and its widgets once, then toggle visibility instead of rebuilding:
@@ -570,7 +570,7 @@ ui.hide(prompt)?;
 Escape cancels, errors keep the prompt open). Top-level windows are not
 re-parented by `attach`, so the create-once pattern is safe.
 
-### Unsaved-changes guard
+### Unsaved-Changes Guard
 
 ```rust
 # use native_gui::prelude::*;
@@ -798,7 +798,7 @@ Every app in this repository follows the same shape — see
 surfacing. Save after a short idle debounce (the TODO board uses 500 ms) so a
 typing burst does not write on every keystroke.
 
-## Background work
+## Background Work
 
 Worker threads never touch `Ui` or `Signal`: they post bounded commands
 through a `UiProxy`, and the UI thread applies them in FIFO order on its next
@@ -966,7 +966,7 @@ if let UiEvent::ThemeChanged { mode, .. } = event {
 - Backends without a specific theme capability return `GuiError::UnsupportedCapability`
   rather than applying an unrequested fallback.
 
-## Accessibility and focus
+## Accessibility and Focus
 
 ```rust
 # use native_gui::prelude::*;
@@ -1023,7 +1023,7 @@ let _ = ui.focus_previous()?;    // non-focusable and disabled widgets
 - `gui_access` / `mock_access` is the runnable reference for names,
   descriptions, roles, and states.
 
-## Where to go next
+## Where to Go Next
 
 - [Tutorial](tutorial.md) — the first app and the widget-level tour.
 - [Widget reference](../reference/widget-reference.md) — every widget, setter, and event.

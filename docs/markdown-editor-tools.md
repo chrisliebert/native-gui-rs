@@ -1,4 +1,4 @@
-# Markdown editor tools
+# Markdown Editor Tools
 
 The editor keeps one live Markdown source control; it does not add a split
 preview, page-layout engine, or another parser dependency.
@@ -27,7 +27,7 @@ preview, page-layout engine, or another parser dependency.
   are not automatically reloaded. Carets are restored when a document reopens.
   Zoom, spell-check and autosave toggles are session settings.
 
-## Native support
+## Native Support
 
 NSTextView uses continuous spell checking; Windows RichEdit uses the OS's
 `IMF_SPELLCHECKING` option where available. GTK4's GtkTextView has no built-in
@@ -37,7 +37,7 @@ HTML handler depend on backend support. Native Cocoa/Win32 code can be
 cross-checked on Linux, but interactive spell checking, screenshot paste and
 print dialogs still need tests on those operating systems.
 
-## Large files
+## Large Files
 
 Analysis spans are cached/shared, undo stores patches rather than document
 snapshots, and native text edits use a UTF-8-safe common-prefix/suffix diff.

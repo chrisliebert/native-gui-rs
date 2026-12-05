@@ -1,15 +1,15 @@
-# Best practices (project-aware)
+# Best Practices (Project-Aware)
 
 Stack signals: **Cargo**  
 Languages: **Rust**
 
-## For humans + Grok
+## For Humans + Grok
 - Small, reviewable changes.
 - Tests for non-trivial logic.
 - Document public entrypoints and env vars in README.
 - Keep AGENTS.md in sync when layout/commands change.
 
-## Stack notes
+## Stack Notes
 
 
 

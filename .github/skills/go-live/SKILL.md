@@ -4,7 +4,7 @@ description: 'Resume and drive the Native GUI single-repo go-live: prepare chris
 argument-hint: '(none — detects the current phase) or a phase number to inspect'
 ---
 
-# Go-live (Single-Repository Launch & Crates.io Publish)
+# Go-Live (Single-Repository Launch & Crates.io Publish)
 
 One command, resumable: every invocation detects where the launch stands, executes the
 next safe chunk of work, and ends with a concise verification report. **Detect, act,

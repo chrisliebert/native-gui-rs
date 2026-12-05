@@ -15,7 +15,7 @@ All status, visual-evidence, and closing claims follow [`docs/guides/agent-verif
 
 ---
 
-## Sources of truth & tooling
+## Sources of Truth & Tooling
 
 | Artifact / Script | Role |
 |---|---|
@@ -49,7 +49,7 @@ Never hand-edit a generated manifest or gallery file — run `scripts/update_scr
 
 Determine which `MATRIX-001`…`MATRIX-007` cells run on the current host, run every runnable level locally, and record the actual platform state (`runtime-verified`, `compile-only`, `ci-only`, or `not run (<reason>)`). Unless `--matrix-only` was requested, continue into Parts B and C after verifying the host build/test baseline.
 
-### A1. Detect platform & tooling
+### A1. Detect Platform & Tooling
 
 ```bash
 uname -s                 # Linux | Darwin | MINGW* / MSYS* / CYGWIN*
@@ -71,7 +71,7 @@ fi
 ```
 A test that passes only on retry (nextest `ci` profile `retries = 1` marks it `FLAKY`) is a finding to record per `docs/guides/agent-verification-contract.md` §6, not a clean pass.
 
-### A2. Platform matrix map & `native-gui-mcp` shortcut
+### A2. Platform Matrix Map & `native-gui-mcp` Shortcut
 
 | OS | Runnable locally | CI-only / other-host |
 |---|---|---|
@@ -81,7 +81,7 @@ A test that passes only on retry (nextest `ci` profile `retries = 1` marks it `F
 
 `native-gui-mcp` mirrors these lane rules in data: `verification_plan {changed_paths}` selects lanes for a diff and `run_lane`, `example_run`, and `gallery_verify` run them with capped logs (`cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json`).
 
-### A3. Run runnable levels in order
+### A3. Run Runnable Levels in Order
 
 Stop at the first failure, fix or record it per `docs/guides/agent-verification-contract.md` §2 and §11, and always run the owning target for example/backend changes (plain `cargo test` compiles `examples/*.rs` without executing their `#[test]` functions; a filter reporting `0 passed` ran nothing).
 
@@ -129,7 +129,7 @@ Stop at the first failure, fix or record it per `docs/guides/agent-verification-
 > 2. **Silent Content Collapses:** A capture can keep identical outer bounds while the client area turns blank white/black (`gui_batch_renamer` empty list, `gui_gpu_paint` unpainted canvas) or leaves an unrendered gray preview block (`gui_markdown_editor`, `gui_sqlite_explorer` / `gui_csv_editor` pagination).
 > 3. **Frozen Showcase Steps:** Multi-step tour captures can fail to advance state and write byte-identical frames across distinct step PNGs (`gui_log_viewer`).
 
-### B1. Serialized screenshot collection rules
+### B1. Serialized Screenshot Collection Rules
 
 - **Never run two capture scripts concurrently** (system-wide display/focus ownership causes overlapping windows and contaminated frames). Check `pgrep -fl "capture_|gui_"` on Unix or `scripts/check_stale_target_processes.ps1` on Windows first.
 - **Canonical vs. scratch destination:**
@@ -161,7 +161,7 @@ Or recollect, normalize, discard unchanged frames, and audit in one pass:
 python scripts/inspect_screenshots.py --recollect --discard-unchanged
 ```
 
-### B2. Discard unchanged frames & scan automated defect classes
+### B2. Discard Unchanged Frames & Scan Automated Defect Classes
 
 `scripts/inspect_screenshots.py --discard-unchanged` crops inner client areas (stripping OS title/border frames), filters sub-0.15% caret/clock noise, reverts bit-identical client-area captures back to `HEAD` (never discarding genuinely changed pixels or unrelated user edits outside captures), and flags four programmatic defect signatures:
 
@@ -185,7 +185,7 @@ If `--verify` created timestamp-only churn on `docs/screenshots/manifest.json` o
 
 ## Part C — 5-Lane Gallery Sweep & Cross-Platform Comparative Triage
 
-### C1. 5-Lane inventory
+### C1. 5-Lane Inventory
 
 Every example is evaluated across **all 5 captured lanes** (coverage metadata counts are derived from `--stats`, never guessed):
 1. **`windows` (Win32):** Native Win32 controls (BUTTON, EDIT, STATIC, COMBOBOX, SysListView32, SysTreeView32).
@@ -194,7 +194,7 @@ Every example is evaluated across **all 5 captured lanes** (coverage metadata co
 4. **`web` (WASM):** Semantic HTML5 DOM controls (`<button>`, `<input>`, `<select>`, `<canvas>`, flexbox) captured at 1280×800 CSS DPR 1 (`widgets/` tightly cropped to `.ng-window`).
 5. **`tui` (Cell Grid):** Terminal cell-grid UI (UTF-8 box drawing, ANSI attributes, half-block/ASCII graphics).
 
-### C2. Visual defect taxonomy & per-capture checklist
+### C2. Visual Defect Taxonomy & Per-Capture Checklist
 
 Open changed or suspect PNGs **at actual size** across peer platforms (`docs/screenshots/{windows,linux,macos,web,tui}/`).
 
@@ -228,7 +228,7 @@ Per-capture checklist: title matches intent; 5-platform lane completeness; no la
 
 Decision rule: preserve native HIG fidelity for True Platform Differences; verify and file every Layout Glitch / Parity Bug.
 
-### C4. Scratch re-capture triage (stale asset vs. current-code bug)
+### C4. Scratch Re-Capture Triage (Stale Asset vs. Current-Code Bug)
 
 Never overwrite committed gallery screenshots while triaging; inspect into scratch storage (`target/screenshot-review`):
 

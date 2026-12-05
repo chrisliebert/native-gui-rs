@@ -1,8 +1,8 @@
-# PRD: MarkPad — a live-rendered Markdown word processor
+# PRD: MarkPad — A Live-Rendered Markdown Word Processor
 
-## 1. Product overview
+## 1. Product Overview
 
-### 1.1 Document title and version
+### 1.1 Document Title and Version
 
 - PRD: native-gui MarkPad (live Markdown editor)
 - Version: 1.0
@@ -11,7 +11,7 @@
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) and the sibling PRDs; the highest id in use is `GH-072`, so this epic starts at `GH-073`.
 
-### 1.2 Product summary
+### 1.2 Product Summary
 
 MarkPad is a **WordPad-style word processor whose file format is plain Markdown**. The user types into a single document surface that is *rendered while it is edited*: headings are large, bold text is bold, links are colored, code is monospaced, and the Markdown syntax that produced the formatting fades into the background instead of disappearing behind a separate preview pane. Saving writes the exact `.md` text the user sees, byte for byte — there is no hidden rich model.
 
@@ -19,7 +19,7 @@ The application is built on genuine native text controls — `GtkTextView` on Li
 
 It ships as a paired native and headless example (`gui_markpad` + `mock_markpad` in this PRD; shipped in `apps/native-gui-examples/examples/` as `gui_markdown_editor` + `mock_markdown_editor`) over a backend-agnostic core in `apps/native-gui-examples/examples/common/` (`markdown_core.rs` for document semantics, and `markdown_editor.rs` for the app core), following the same split as the notepad, paint, and file-manager apps.
 
-### 1.3 Why this epic now
+### 1.3 Why This Epic Now
 
 - **It forces the library's most-requested missing control.** native-gui has `TextArea` (plain text) but no styled-text widget; the `StyledText` advanced family is only a stub. A `RichText` widget with offset-stable style runs is the smallest native primitive that unlocks editors, log viewers, chat transcripts, and syntax highlighting.
 - **It exercises drag-and-drop for real.** `UiEvent::FilesDropped` exists, but browsers drag URLs and text, not files. A Markdown editor is the canonical consumer for URL/text drop and clipboard image paste.
@@ -28,20 +28,20 @@ It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`
 
 ## 2. Goals
 
-### 2.1 Business goals
+### 2.1 Business Goals
 
 - Ship a credible daily-driver Markdown editor that looks at home on GNOME and Windows 11.
 - Land a reusable `RichText` widget with Mock + GTK + Win32 parity (Cocoa following) as a library capability, not an example hack.
 - Produce flagship gallery screenshots (light and dark) for the README and book.
 
-### 2.2 User goals
+### 2.2 User Goals
 
 - Write formatted documents without learning Markdown, while still producing clean, portable `.md` files.
 - Drag an image from the file manager or a link from a browser straight into the document.
 - Use familiar word-processor affordances: toolbar buttons, Format menu, keyboard shortcuts, undo/redo, unsaved-changes prompt.
 - Switch between light and dark themes, or follow the system.
 
-### 2.3 Non-goals
+### 2.3 Non-Goals
 
 - WYSIWYG fidelity for HTML embedded in Markdown, footnotes, math, or Mermaid in v1.
 - A hidden rich-text document model or `.rtf`/`.docx` export (export may be filed later).
@@ -49,24 +49,24 @@ It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`
 - Collaborative editing, cloud sync, or plugins.
 - Spell checking beyond what the native control provides for free.
 
-## 3. User personas
+## 3. User Personas
 
-### 3.1 Key user types
+### 3.1 Key User Types
 
 - **Writers** who want formatting without syntax.
 - **Developers** who keep READMEs, notes, and docs in Markdown and want a fast native editor.
 - **Library adopters** evaluating Native GUI who need a convincing rich-text example to copy from.
 
-### 3.2 Basic persona details
+### 3.2 Basic Persona Details
 
 - **Ana, technical writer:** drafts in Markdown for a docs site; wants headings and tables to look right while typing and screenshots to drop in as images.
 - **Sam, developer:** opens `README.md` from a terminal, fixes a list and a link, saves, closes. Wants keyboard-first editing and zero format drift in diffs.
 
-### 3.3 Role-based access
+### 3.3 Role-Based Access
 
 Single-user desktop app; no roles.
 
-## 4. Functional requirements
+## 4. Functional Requirements
 
 - **Document model (Priority: P0)**
   - The document is a UTF-8 Markdown string; it is the only source of truth.
@@ -92,7 +92,7 @@ Single-user desktop app; no roles.
 - **Theming (Priority: P1)**
   - Uses `Theme::light()` / `Theme::dark()` and `ThemeMode`; style colors (links, code background, dimmed markers, quote bar) derive from `ThemeColors` so both modes are legible.
 
-## 5. User experience
+## 5. User Experience
 
 ### 5.1 Layout
 
@@ -115,7 +115,7 @@ Single-user desktop app; no roles.
 
 The editor surface is a single `RichText` widget filling the window, with a comfortable readable measure (padding from `ThemeSpacing`).
 
-### 5.2 Core flows
+### 5.2 Core Flows
 
 1. **Open → edit → save:** File ▸ Open (or drop a `.md` on the window) loads the document, the editor styles it, the user types, the dirty marker appears, Ctrl+S writes it.
 2. **Format by toolbar:** select text, click **B** → `**…**` wraps the selection, the text renders bold, markers dim, selection is preserved around the content.
@@ -123,13 +123,13 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 4. **Drop a link:** drag a URL from a browser → `<https://…>` (or `` `[selection](https://…)` `` when text is selected).
 5. **Theme switch:** View ▸ Dark → shell and document colors swap; the document text is untouched.
 
-### 5.3 Live-preview editing specification
+### 5.3 Live-Preview Editing Specification
 
 - **Offset stability invariant:** the widget text equals the Markdown source at all times. Rendering only produces `TextRun { range: Range<usize>, style: TextStyle }`. Any implementation that rewrites text to render it violates the contract.
 - **Marker treatment:** marker ranges use `TextStyle::dimmed` (and optionally a smaller scale). When "Show syntax" is off, markers outside the caret's current block are additionally rendered at minimum scale (Typora-style concealment) — still present in the buffer, so copy/paste and caret motion remain exact.
 - **Restyle cadence:** restyle after each `TextChanged`, coalesced to one restyle per event-loop turn.
 
-### 5.4 Keyboard map
+### 5.4 Keyboard Map
 
 | Shortcut | Action |
 |---|---|
@@ -147,47 +147,47 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 - **Dirty:** `•` in title and status bar; close guard armed.
 - **Error:** open/save failures surface through `AlertDialog` (and in-window status feedback) with the OS error text; the buffer is never lost.
 
-### 5.6 Accessibility and visual polish
+### 5.6 Accessibility and Visual Polish
 
 - The native text control supplies screen-reader access; style runs never replace text.
 - Toolbar tools have tooltips and accelerators; every toolbar action is also in a menu.
 - Color contrast for dimmed markers stays ≥ 3:1 against the background in both themes.
 
-## 6. User stories
+## 6. User Stories
 
-### 6.1 GH-073 — Open, edit, and save Markdown without format drift (P0)
+### 6.1 GH-073 — Open, Edit, and Save Markdown Without Format Drift (P0)
 
 - **Description:** As a writer, I open an existing `.md`, edit it, and save it, and the file changes only where I typed.
 - **Acceptance criteria:**
   - Loading then saving an untouched file is byte-identical (including CRLF files).
   - Dirty tracking and the close guard follow edits and saves.
 
-### 6.2 GH-074 — See formatting while typing (P0)
+### 6.2 GH-074 — See Formatting While Typing (P0)
 
 - **Description:** As a writer, headings, emphasis, code, quotes, lists, and links render styled as I type, with syntax dimmed.
 - **Acceptance criteria:**
   - Every supported construct yields style runs whose ranges match the source spans exactly (engine tests).
   - The caret never moves as a side effect of restyling (native widget tests).
 
-### 6.3 GH-075 — Format with toolbar, menus, and shortcuts (P0)
+### 6.3 GH-075 — Format with Toolbar, Menus, and Shortcuts (P0)
 
 - **Acceptance criteria:**
   - Toggle commands are involutions on the same selection.
   - Heading/list/quote commands operate on every line touched by the selection.
   - Toolbar checked state reflects the formatting at the caret.
 
-### 6.4 GH-076 — Drop images, files, and links (P0 files / P1 URLs and text)
+### 6.4 GH-076 — Drop Images, Files, and Links (P0 Files / P1 URLs and Text)
 
 - **Acceptance criteria:**
   - Dropped image paths become image Markdown, relative to the document directory when one exists.
   - Dropped URLs become autolinks or wrap the selection.
   - Drop inserts at the drop offset and is a single undo step.
 
-### 6.5 GH-077 — Paste screenshots (P1)
+### 6.5 GH-077 — Paste Screenshots (P1)
 
 - **Acceptance criteria:** a clipboard image is written to `assets/` beside the document and inserted as image Markdown; unsaved documents prompt to save first.
 
-### 6.6 GH-078 — Inline images (P2)
+### 6.6 GH-078 — Inline Images (P2)
 
 - **Acceptance criteria:** image Markdown whose target resolves to a local file renders the picture in-flow below the source span, scaled to the editor width; editing the path updates the image.
 
@@ -195,13 +195,13 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 - **Acceptance criteria:** light, dark, and follow-system modes recolor shell and document styles; screenshots exist for both.
 
-### 6.8 GH-080 — Headless proof (P0)
+### 6.8 GH-080 — Headless Proof (P0)
 
 - **Acceptance criteria:** `mock_markpad` runs open → format → drop → undo → save → reopen on the Mock backend and prints a PASS/FAIL summary; it runs in CI.
 
 ## 7. Architecture
 
-### 7.1 Module layout
+### 7.1 Module Layout
 
 | Piece | Location |
 |---|---|
@@ -215,7 +215,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 The parser is `pulldown-cmark` (pure Rust, offset iterator) as an example-level dev-dependency; the library stays parser-free.
 
-### 7.2 Shared types (sketch, finalised with the Mock API)
+### 7.2 Shared Types (Sketch, Finalised with the Mock API)
 
 ```rust
 pub struct TextStyle {
@@ -244,7 +244,7 @@ impl<B: Backend> Ui<B> {
 
 Runs may overlap; later runs layer over earlier ones field-by-field. Ranges must lie on UTF-8 boundaries; backends convert to their native units (GTK char offsets, RichEdit UTF-16 positions, `NSRange` UTF-16).
 
-### 7.3 Native mapping
+### 7.3 Native Mapping
 
 | Concern | GTK4 | Win32 | Cocoa |
 |---|---|---|---|
@@ -259,7 +259,7 @@ Runs may overlap; later runs layer over earlier ones field-by-field. Ranges must
 
 The engine owns undo/redo as snapshots of `(text, selection)` coalesced per typing burst; native control undo is disabled for `RichText` so menu, toolbar, and shortcut undo are identical on every backend and testable on Mock.
 
-## 8. Test plan
+## 8. Test Plan
 
 | Level | Coverage |
 |---|---|
@@ -268,7 +268,7 @@ The engine owns undo/redo as snapshots of `(text, selection)` coalesced per typi
 | L3 native smoke | `gui_markpad` headless GTK run (`scripts/run_widget_examples_headless.sh`), Win32 runtime on a Windows host |
 | L4 visual | Light/dark gallery captures |
 
-## 9. Milestones and sequencing
+## 9. Milestones and Sequencing
 
 1. This PRD → the Markdown engine (in parallel with the Mock `RichText` API and the formatting icon roles).
 2. Mock `RichText` API → GTK and Win32 implementations in parallel → Cocoa implementation.

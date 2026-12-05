@@ -12,7 +12,7 @@ The examples are executable reference applications for the shared `Ui` and
 on macOS when the matching feature is enabled. Mock twins exercise application
 flows without opening a window; they do not verify native rendering or OS events.
 
-## Reading this index
+## Reading This Index
 
 `Native` names the native example binary, `Headless twin` names its Mock
 counterpart (a dash means the flow has no dedicated headless walkthrough —
@@ -41,7 +41,7 @@ integration tests instead of adding Mock binaries. Register metadata in the
 generator, wire the native runner, then regenerate and verify; do not hand-edit
 the generated rows.
 
-## Authoring styles: before and after
+## Authoring Styles: Before and After
 
 The older examples below were written before the developer-experience
 bootstrap landed; a new app starts much smaller. A minimal app, two eras:
@@ -104,7 +104,7 @@ by the [tutorial](guides/tutorial.md) and [cookbook](guides/cookbook.md). Existi
 examples remain valid: manual `Ui` loops are still the right tool for
 embedded flows and custom event sources.
 
-## App-style applications
+## App-Style Applications
 
 These examples show complete desktop workflows rather than one isolated
 widget. Each has a headless Mock walkthrough where the application logic is
@@ -138,7 +138,7 @@ buttons. Open and Export visible use the existing file choosers; Close
 requests confirmation before discarding unsaved edits. The edit, paging,
 filter, sort, and validation menu commands share the button handlers.
 
-## Application and API demonstrations
+## Application and API Demonstrations
 
 Focused demonstrations for one shared capability each. Capture status and
 five-lane comparisons live in the
@@ -170,7 +170,7 @@ five-lane comparisons live in the
 | [`gui_tray_icon`](../apps/native-gui-examples/examples/gui_tray_icon.rs) | — |
 <!-- END GENERATED:demo-examples -->
 
-## Widget examples
+## Widget Examples
 
 Each widget example is intentionally small and focused. Every `gui_widget_*`
 example has a `mock_widget_*` twin; the per-platform captures are shown in the
@@ -224,7 +224,7 @@ Matrix](screenshot-gallery.md#core-widget-matrix).
 | [`gui_widget_window`](../apps/native-gui-examples/examples/gui_widget_window.rs) | `mock_widget_window` |
 <!-- END GENERATED:widget-examples -->
 
-## Running the examples
+## Running the Examples
 
 Mock examples require no display server and use the default feature set:
 

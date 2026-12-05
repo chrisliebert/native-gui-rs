@@ -1,4 +1,4 @@
-# Benchmark comparators
+# Benchmark Comparators
 
 Reproducible framework comparisons for the project's comparison and marketing
 claims. Every framework renders the **same bare window** and is measured with
@@ -55,7 +55,7 @@ powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
 powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Runs 31 -WarmupRuns 3
 ```
 
-### A second machine (Windows on ARM64)
+### A Second Machine (Windows on ARM64)
 
 `-Label` adds a suffix to the three output files so a second host does not
 overwrite the first. The ARM64 results were measured on a Snapdragon X Elite
@@ -212,7 +212,7 @@ python3 scripts/benchmarks/generate_comparison_charts.py
 On non-Windows hosts the script still regenerates the binary-size column and
 marks window-based cells `not-run (window measurement is Windows-only)`.
 
-## Webview comparator cells
+## Webview Comparator Cells
 
 The report's *Webview comparator cells* section is produced by the same script:
 
@@ -231,7 +231,7 @@ The report's *Webview comparator cells* section is produced by the same script:
 - Cells that cannot run are `not-run` with the reason; `-SkipBuild` sizes
   existing artifacts only. Raw cells land in `comparison-webview.json`.
 
-## Reporting rules
+## Reporting Rules
 
 - Every cell is **measured or `not-run` with a reason** — never estimated.
 - No cross-framework latency comparison: event/layout numbers are only
@@ -249,7 +249,7 @@ The report's *Webview comparator cells* section is produced by the same script:
   packaging beyond npm (electron-builder/forge installers, install-time memory)
   and the Tauri MSI (WiX) bundle stay unmeasured by design.
 
-## Adding a comparator
+## Adding a Comparator
 
 Add a standalone crate under `apps/` that opens a bare window titled
 `Benchmark Comparator` (release profile with `strip = true`), then add a target

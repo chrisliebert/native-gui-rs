@@ -81,7 +81,7 @@ the window open. Without a guard the window closes and you get `WindowClosed`.
 `PropertyGrid` is available on this backend behind the `property-grid` feature
 (off by default). `WebView` is a separate opt-in, described below.
 
-### Menus, dialogs and clipboard
+### Menus, Dialogs and Clipboard
 
 Menus use `gio::Menu` models attached to the window. Shortcuts become GTK
 accelerators. `show_confirm_dialog` runs a modal GTK message dialog. The
@@ -104,7 +104,7 @@ frames win. Padding, gap, direction, wrapping and hide/show follow the same
 shared rules as the other backends so an app does not have to special-case
 Linux.
 
-### System tray
+### System Tray
 
 The tray is a StatusNotifierItem. An attached menu is shown by the host
 shell; clicks and menu commands arrive as `UiEvent`s. Tooltips, visibility,
@@ -119,14 +119,14 @@ read them. `scripts/dump_gtk_atspi_tree.py` walks the AT-SPI tree of a
 running app. The [screen-reader audit](../screen-reader-audit.md) records what
 has been checked with Orca.
 
-### WebView (opt-in)
+### WebView (Opt-In)
 
 With the `webview` feature, a `WebView` widget is a WebKitGTK 6
 `WebKitWebView` filling the host container. The library is loaded dynamically;
 you need `libwebkitgtk-6.0-dev` to compile and the runtime package to run.
 This feature is off by default.
 
-### Display scaling
+### Display Scaling
 
 GTK works in logical pixels and draws text, icons and canvas scenes at the
 monitor's scale. When GTK reports that a window's scale changed, the backend
@@ -134,7 +134,7 @@ emits `DisplayChanged`. On X11, GTK scales by whole numbers only (1x or 2x,
 often set with `GDK_SCALE`). On Wayland, fractional scales come from the
 compositor. See [High-DPI Displays](high-dpi.md).
 
-### What has been verified on Linux
+### What Has Been Verified on Linux
 
 - The `gtk-ubuntu` job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
   builds and tests the backend on `ubuntu-latest` under Xvfb:
@@ -148,7 +148,7 @@ compositor. See [High-DPI Displays](high-dpi.md).
 
 ## Test Plan
 
-### 1. Unit and contract tests
+### 1. Unit and Contract Tests
 
 ```bash
 pkg-config --modversion gtk4
@@ -157,7 +157,7 @@ cargo test --no-default-features --features gtk-backend,e2e
 
 On a machine without a display, wrap the command in `xvfb-run -a`.
 
-### 2. Native smoke and screenshots
+### 2. Native Smoke and Screenshots
 
 ```bash
 bash scripts/run_widget_examples_headless.sh
@@ -185,7 +185,7 @@ Work through these on Linux. Record the exact commands and what each one
 showed. Prefer `xdotool` over `wmctrl` for window discovery: `wmctrl` needs a
 window manager's client list, which a bare Xvfb session does not provide.
 
-### Host setup
+### Host Setup
 
 ```bash
 sudo apt-get update
@@ -198,7 +198,7 @@ rustc -vV
 
 Add `libwebkitgtk-6.0-dev` only when you are working on the `webview` feature.
 
-### Commands to run in order
+### Commands to Run in Order
 
 ```bash
 git pull --ff-only
@@ -208,7 +208,7 @@ xvfb-run -a cargo test --no-default-features --features gtk-backend,e2e
 bash scripts/run_widget_examples_headless.sh
 ```
 
-### Failure triage
+### Failure Triage
 
 - **`pkg-config` cannot find `gtk4`:** install the development package
   (`libgtk-4-dev` or the equivalent) and confirm `pkg-config --modversion gtk4`.

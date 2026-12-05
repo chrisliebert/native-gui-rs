@@ -54,10 +54,10 @@ COOKBOOK_SECTIONS = (
     "## Dialogs",
     "## Menus",
     "## Persistence",
-    "## Background work",
+    "## Background Work",
     "## Theming",
 )
-EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
+EXAMPLES_INDEX_SECTION = "## Authoring Styles: Before and After"
 
 MAIN_RS = Path("starter-template/src/main.rs")
 MANIFEST = Path("starter-template/Cargo.toml")

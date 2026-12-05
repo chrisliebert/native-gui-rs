@@ -27,7 +27,7 @@ flowchart TD
     Q -- "no / nothing fixable" --> Z["Report"]
 ```
 
-## Git discipline (non-negotiable)
+## Git Discipline (Non-Negotiable)
 
 The cycle **never mutates git state**. It reviews, builds, and reports; the operator commits. This holds in every phase and every lane:
 
@@ -39,7 +39,7 @@ The cycle **never mutates git state**. It reviews, builds, and reports; the oper
 
 When a phase seems to need a git write, stop and report it as a blocker.
 
-## Inputs and defaults
+## Inputs and Defaults
 
 | Input | Default | Notes |
 |---|---|---|
@@ -52,7 +52,7 @@ When a phase seems to need a git write, stop and report it as a blocker.
 
 Do not ask the user for these — use defaults, record them in the cycle section (Phase 0), and proceed. Ask only when a stop condition needs a human decision (see Termination).
 
-## Sequential iterations
+## Sequential Iterations
 
 When `Iterations = N > 1`, run `N` complete cycles **sequentially**, one Phase 0→9 pass after another. The count is a parameter (`/dev-cycle 10`, `iterations: 10`, `10x`); the default is `1`.
 
@@ -64,11 +64,11 @@ When `Iterations = N > 1`, run `N` complete cycles **sequentially**, one Phase 0
 
 **Record.** Keep one `## Development cycle (YYYY-MM-DD)` section in `$NATIVE_GUI_PLANNING_DIR/backlog.md`, with a `### Iteration k of N` bullet block per iteration (stop reason, waves, rows closed/filed) — never a table.
 
-## Cycle record
+## Cycle Record
 
 The cycle's durable state lives in `$NATIVE_GUI_PLANNING_DIR/backlog.md` as a `## Development cycle (YYYY-MM-DD)` section placed above the items table, written as **bullets, never a table** (`check_backlog.py` enforces one contiguous data table). Track: inputs, phase status with UTC timestamps, IDs filed per phase, wave numbers with their dispatch section names, gated list, bug-hunt findings/fixes and their verification, the Phase 10 blocker audit (each blocker, its class, what was fixed and the residue with its closing lane), and the stop reason. Each wave still writes its own `dispatch-wave` section; the cycle section only links them. `resume` means: read this section, find the first incomplete phase, and continue from there.
 
-## Phase 0 — Preflight and baseline
+## Phase 0 — Preflight and Baseline
 
 1. **Host + matrix (`screenshot-review`).** Load `screenshot-review` Part A; detect the OS and run every locally runnable cell (Mock `L0`–`L2` everywhere; native cells for this host; macOS cross-target `--target aarch64-apple-darwin` check when Cocoa or shared traits are in scope). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise.
 2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, revert, restore, or clean it (see *Git discipline*).
@@ -79,7 +79,7 @@ The cycle's durable state lives in `$NATIVE_GUI_PLANNING_DIR/backlog.md` as a `#
 
 `native-gui-mcp` shortcuts: `backlog_validate`, `backlog_query {status: open}`, `verification_plan`, `run_lane`.
 
-## Corruption guard and repair (every iteration)
+## Corruption Guard and Repair (Every Iteration)
 
 An agent file write can silently replace a file's body with a "summary" that promises the real content is still there - or with plausible prose that promises nothing at all. Both guards below run at Phase 0 and after **every** wave, before the tree is trusted for the next one.
 
@@ -89,7 +89,7 @@ An agent file write can silently replace a file's body with a "summary" that pro
 4. **Repair without git writes.** Read the good bytes from the revision that predates the corrupting commit - never the corrupting commit, never HEAD - with a read-only command (for example `git show <corrupting_commit>^:<path>`), and write the file back through the normal file-write path. Never `git restore`, `git checkout`, or `git reset` (see *Git discipline*). Confirm the restored file is the real content (line count, `cargo check`, and the checker that owns it — `check_claims.py`, `check_backlog.py`), then record the corrupting commit and the source revision in the cycle section. Beware the shell: inside `cmd /c "..."` a `^` in `9c14dea^:path` is an escape character and silently resolves to the corrupting commit instead of its parent - resolve the parent with `git rev-parse <commit>~1` first.
 5. **Re-verify.** Re-run the guard plus the phase's other checkers; only then resume the cycle.
 
-### Concurrent destructive writers (live containment)
+### Concurrent Destructive Writers (Live Containment)
 
 Damage is not always left in the working tree by a dead process. On 2026-10-05 one unnamed session gutted the WYSIWYG builder, the CSV editor, the paint application and the claim-evidence ledger across six commits, including commits whose messages read as ordinary feature work ("fix(core): revive unit tests after backend crate split", "feat(paint): integrate canvas commands and layer tools", "test(paint): expand headless end-to-end example coverage").
 
@@ -100,7 +100,7 @@ Damage is not always left in the working tree by a dead process. On 2026-10-05 o
 
 Never "fix" corruption by editing the stub or deleting the file — that erases both the evidence and the content. Corrupting commits stay in history; the repair is a normal forward commit.
 
-## Phase 1 — Adversarial review (`technical-review`)
+## Phase 1 — Adversarial Review (`technical-review`)
 
 Load `technical-review` and run its full seven-step workflow on the chosen scope, using the Phase 0 matrix output as the empirical evidence. Required outputs:
 
@@ -109,7 +109,7 @@ Load `technical-review` and run its full seven-step workflow on the chosen scope
 
 Before filing, query `$NATIVE_GUI_PLANNING_DIR/backlog.md` **and** `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` for duplicates; extend an existing open row instead of opening a twin. Record filed IDs in the cycle section.
 
-## Phase 2 — Screenshot collection & regression filtering (`screenshot-review`)
+## Phase 2 — Screenshot Collection & Regression Filtering (`screenshot-review`)
 
 Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture. Fresh screenshots must be collected whenever UI components, widgets, layout calculus, or examples are modified or evaluated. Running this cycle without `skip captures` counts as the request for a canonical recapture. Outside the cycle, captures go to `target/` scratch unless the user asked for a recapture (`AGENTS.md`).
 
@@ -126,7 +126,7 @@ Rules:
 - A capture failure for a single example is a finding, not a reason to abort; record it and continue.
 - Afterwards: `python scripts/update_screenshot_gallery.py` then `--verify` (and `bash scripts/verify_screenshot_manifest.sh` on Linux). Lanes for other OSes stay as-is and are reported as `lane-pending`.
 
-## Phase 3 — Visual triage (`screenshot-review`)
+## Phase 3 — Visual Triage (`screenshot-review`)
 
 Load `screenshot-review` (Parts C–D) and run the 5-lane visual sweep over freshly captured and peer lanes. For every example captured on this host, inspect it at actual size alongside stored captures from peer platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, `docs/screenshots/macos/`, `docs/screenshots/web/`, `docs/screenshots/tui/`). Apply the discriminator from `screenshot-review`:
 - **True Platform Differences** (native HIG conventions, system font metrics, OS window decorations, native control affordances like macOS pill buttons or Win32 classic dropdowns) are verified and preserved for native fidelity.
@@ -134,7 +134,7 @@ Load `screenshot-review` (Parts C–D) and run the 5-lane visual sweep over fres
 
 Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding). Dispatchable layout glitches on this host are routed directly into the Phase 4/5 wave loop so they are fixed and re-verified.
 
-## Phase 4 — Backlog triage and gating
+## Phase 4 — Backlog Triage and Gating
 
 Prepare the backlog so `dispatch-wave` can partition it cleanly:
 
@@ -145,7 +145,7 @@ Prepare the backlog so `dispatch-wave` can partition it cleanly:
 5. **Gated list.** Mark rows this host cannot complete (other-OS runtime evidence, AT tooling, benchmark hardware, human sign-off) as gated in the cycle section, with the host or CI lane that can close them. Gated rows never block termination; they are reported.
 6. **Dispatchable set** = open ∧ not gated ∧ dependencies done ∧ not a tracker. Record its size.
 
-## Phase 5 — Wave loop (`dispatch-wave`)
+## Phase 5 — Wave Loop (`dispatch-wave`)
 
 While the dispatchable set is non-empty and no stop condition fires:
 
@@ -161,7 +161,7 @@ While the dispatchable set is non-empty and no stop condition fires:
 
 **Cross-cutting rows** (multiple lane scopes) need their union of scopes free; give them a dedicated single-lane wave once their siblings land, so they do not starve. Rows discovered during a `single-batch` wave are recorded for triage after Phase 6, not silently pulled past the gate.
 
-### Time discipline (while lanes run)
+### Time Discipline (While Lanes Run)
 
 The coordinator's wall-clock time is the scarcest resource in a cycle. Idle blocking is a defect.
 
@@ -176,7 +176,7 @@ The coordinator's wall-clock time is the scarcest resource in a cycle. Idle bloc
 - **Bounded patience.** For claim confirmation, check at about 2 min and about 4 min. Follow up with silent lanes using a reworded prompt; launch a replacement only after the old owner confirms it has stopped, as required by `dispatch-wave`. Do not wait out a lane's whole runtime in one call.
 - **If truly nothing is left to do,** use short waits of 60 s or less. Report progress to the user between them so they can redirect.
 
-## Phase 6 — Between-wave gate
+## Phase 6 — Between-Wave Gate
 
 Every wave must leave the tree green before the next one starts.
 
@@ -209,7 +209,7 @@ These terminate a **single iteration**. With `Iterations > 1`, the outer loop ad
 
 Waves routinely discover follow-on work, so the open count can rise between waves. That is expected; the stall rule — not the open count — measures progress.
 
-## Phase 7 — Post-wave bug hunt and fixes
+## Phase 7 — Post-Wave Bug Hunt and Fixes
 
 Run this once after the wave loop reaches a termination condition and before
 closeout. It is a focused final regression hunt over the work this cycle
@@ -244,7 +244,7 @@ actually touched, not another architecture review or screenshot review.
    scope, findings filed/fixed or gated, commands and results in the cycle
    section. If explicitly skipped, record that and why.
 
-## Phase 8 — Re-capture, closeout, and launch readiness (`screenshot-review` + `go-live`)
+## Phase 8 — Re-Capture, Closeout, and Launch Readiness (`screenshot-review` + `go-live`)
 
 1. **Re-capture & visual verification (`screenshot-review`).** Recollect the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), run `python scripts/inspect_screenshots.py --discard-unchanged` and `python scripts/audit_visual_glitches.py --lane all`, then regenerate and `--verify` the gallery (`python scripts/update_screenshot_gallery.py --verify`). Spot-check changed captures visually at actual size against the defects they were meant to fix, cross-comparing peer platforms to confirm parity while preserving native platform fidelity. Re-read every documentation caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
 2. **External docs.** Ensure repository guides, README tables, and crate-level docs stay synchronized with any user-visible API or UI change.
@@ -256,11 +256,11 @@ actually touched, not another architecture review or screenshot review.
 8. **No commits.** The cycle never commits or runs any destructive git command (see *Git discipline*). Leave the work as a reviewable diff and hand off to the operator, who commits.
 9. **Clean handoff.** `git status` shows only the cycle's intended changes — no broken fragments, scratch files, or dirty editor buffers. Do not commit, reset, or clean to tidy up; report anything that would need it.
 
-## Phase 9 — Re-examination (optional)
+## Phase 9 — Re-Examination (Optional)
 
 If the cycle closed P0/P1 review findings, run a short `technical-review` re-examination scoped to those rows (precedent: `native-gui-docs/defense/defense-reexamination-2026-09-16.md`) to confirm each finding is resolved with evidence; any unresolved finding re-opens as a row for the next cycle.
 
-## Phase 10 — Fix blockers
+## Phase 10 — Fix Blockers
 
 The last working phase. A cycle that ends by *listing* blockers it could have resolved has under-delivered: spend this pass on the blockers themselves, then report the residue. This phase never overrides *Git discipline* and never edits a row another live session holds.
 
@@ -279,7 +279,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 5. **Verify each fix** with its own gate: a targeted test where one exists, the applicable `screenshot-review` Part A lane, `git diff --check`, and `python scripts/check_backlog.py` clean.
 6. **Report the residue** with its class, the evidence that it is not fixable here, and the host/CI lane that can close it. "Nothing is blocked" is a valid and useful result — state it explicitly rather than leaving the reader to infer it.
 
-## Final report
+## Final Report
 
 - **Inputs and stop reason** (with iteration count and total wave count)
 - **Iterations**: per iteration — stop reason and headline (waves, rows closed, findings filed)
@@ -291,7 +291,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - **Verification**: final matrix cells and checker results (`check_all.py`)
 - **Suggested next cycle**: highest-value follow-ups and any library-level API gaps noticed along the way
 
-## Quality gates
+## Quality Gates
 
 - [ ] Baseline green (`screenshot-review` matrix + `security-audit-core` hygiene) or failures filed before review began.
 - [ ] Corruption guard ran at Phase 0 and after every wave; findings repaired from the pre-corruption revision and recorded.
@@ -309,7 +309,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - [ ] Every requested iteration ran its own Phase 0 preflight (including the corruption guard), and the run advanced only after a normal single-iteration stop — or stopped early with a recorded blocker / "no further work".
 - [ ] The cycle committed nothing and ran no destructive git command; `git status` shows only the cycle's intended changes, with no dirty editor buffers or debris (see *Git discipline*).
 
-## Incorporated skills (complete workspace skill roster)
+## Incorporated Skills (Complete Workspace Skill Roster)
 
 - `screenshot-review` — Phase 0 baseline matrix, Phase 2 capture & delta scan, Phase 3 5-lane visual sweep, Phase 6 wave gates, Phase 7/10 fix verification, and Phase 8 re-capture.
 - `technical-review` — Phase 1 adversarial review and optional Phase 9 re-examination.

@@ -19,7 +19,7 @@ that checks them.
 | R5 | **Content that depends on the space re-flows.** If the number of columns, tiles, or wrap points depends on the width, recompute them when the size changes. `gui_photo_gallery`'s `relayout` is the reference: it uses `Ui::widget(id).size` after the layout pass. |
 | R6 | **Shrinking never clips essential controls.** The window's minimum content size covers the shell. When content can't fit, it scrolls (wrap it in a scrollable `Container` via `set_container_scroll`) rather than overflowing out of view. |
 
-## API checklist
+## API Checklist
 
 ```rust
 ui.set_min_size(editor, 480, 220)?;  // floor for the stretchable pane (R4)

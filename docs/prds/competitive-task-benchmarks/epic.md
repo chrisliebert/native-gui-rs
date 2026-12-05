@@ -74,9 +74,9 @@ performance claim to its workload, version, renderer, platform, host, and date.
 
 ## 5. Business Requirements
 
-### Functional requirements
+### Functional Requirements
 
-#### BENCH-FR-01: Comparison set and version selection
+#### BENCH-FR-01: Comparison Set and Version Selection
 
 | Candidate | Role in the proposed suite | Admission requirement |
 |---|---|---|
@@ -96,7 +96,7 @@ six. A missing implementation is `not-implemented`, not `unsupported`.
 gtk4-rs, and additional renderers are later optional tracks. Existing bare-window
 webview comparisons remain historical evidence, separate from this task suite.
 
-#### BENCH-FR-02: Specific equivalent jobs
+#### BENCH-FR-02: Specific Equivalent Jobs
 
 | ID | Job and fixed workload | Measurable completion / correctness |
 |---|---|---|
@@ -129,7 +129,7 @@ a performance score; W2's common contract does not require an OS-native table.
 An actual capability gap creates an explicit non-ranked cell with evidence and
 a remediation link, never a weakened task just for Native GUI.
 
-#### W2-L: Large-data grid performance and proof-point track
+#### W2-L: Large-Data Grid Performance and Proof-Point Track
 
 W2-L extends W2 rather than replacing it. Test **10,000, 100,000 and 1,000,000
 rows**, each at **8 and 32 columns**, on all six frameworks including Tauri.
@@ -202,7 +202,7 @@ needs the measured curve at multiple row/column scales and cache settings,
 including the same data-storage cost on both sides. Linear/constant-memory
 claims are hypotheses until those curves support them.
 
-#### Documentable, verifiable large-grid proof points
+#### Documentable, Verifiable Large-Grid Proof Points
 
 Every public improvement claim has a stable claim ID and a generated evidence
 manifest that links:
@@ -244,7 +244,7 @@ after the base pilot. BENCH-012 freezes contracts/feasibility, BENCH-013 builds 
 measures the matrix, and BENCH-014 publishes reviewed proof bundles. The base W2
 report may land earlier but must not claim million-row grid performance.
 
-#### Tauri application architecture and fair endpoints
+#### Tauri Application Architecture and Fair Endpoints
 
 The controlled Tauri track keeps filter/sort/search, persistence, and data
 generation in the same Rust core as native-gui; the frontend renders the visible
@@ -278,7 +278,7 @@ Report shared-service accounting and memory double-counting limits; unresolved
 attribution makes total-resource cells invalid, not host-only totals. Never kill
 a shared browser service to clean up a run.
 
-#### BENCH-FR-03: KPI definitions
+#### BENCH-FR-03: KPI Definitions
 
 | KPI | Unit and boundary | Reporting requirement |
 |---|---|---|
@@ -327,7 +327,7 @@ cannot be observed, publish input-to-state/submission as a different diagnostic
 KPI and mark visible latency unavailable; never substitute it in a ranking.
 Counters/timestamps must be equally enabled in all compared adapters.
 
-#### BENCH-FR-04: Fair execution and sampling
+#### BENCH-FR-04: Fair Execution and Sampling
 
 - Use release builds, matched optimization policy, explicit renderer choices,
   display scale/refresh, viewport, font inputs, and dataset hashes. Disclose
@@ -353,7 +353,7 @@ Counters/timestamps must be equally enabled in all compared adapters.
 - Xvfb/offscreen runs establish functional correctness and separately labeled
   offscreen performance; they do not prove real-display presentation latency.
 
-#### BENCH-FR-05: Real deltas, not manufactured wins
+#### BENCH-FR-05: Real Deltas, Not Manufactured Wins
 
 For competitor value `C` and Native GUI value `N`, show:
 
@@ -395,7 +395,7 @@ margin rule as `max(absolute_floor, relative_floor * C)` before measurement.
 No composite overall winner unless a future,
 predeclared user-specific weighting contract justifies it.
 
-#### BENCH-FR-06: Evidence and report shape
+#### BENCH-FR-06: Evidence and Report Shape
 
 Versioned raw JSON and generated Markdown/JSON include:
 
@@ -416,7 +416,7 @@ The report generator rejects schema/provenance gaps, unequal endpoints, unit
 mismatches, and invalid comparisons. Never hand-edit result values or overwrite
 historical bare-window reports with task results.
 
-### Non-functional requirements
+### Non-Functional Requirements
 
 - Comparator crates stay outside the default Native GUI workspace/dependency graph.
   Reuse existing measurement utilities where valid; preserve the legacy
@@ -458,7 +458,7 @@ Tauri lane blocks that acceptance rather than reverting Tauri to optional.
 W4, GPU KPIs, and optional competitors do not block the core pilot. Unsupported
 cells satisfy transparency, not comparative usefulness or measured coverage.
 
-### Delivery slices and gates
+### Delivery Slices and Gates
 
 | Package / backlog | Deliverable | Prerequisites and verification |
 |---|---|---|
@@ -504,7 +504,7 @@ The suite turns an evaluator's question ("is native-gui better for my job?") int
 scoped measured answer and gives maintainers a concrete optimization backlog.
 No adoption/revenue uplift is estimated without behavioral evidence.
 
-### Risks and adversarial review
+### Risks and Adversarial Review
 
 1. **Workload selection bias:** forms favor control-centric implementations and
    canvas favors rendered implementations. Publish all frozen jobs, including
@@ -529,7 +529,7 @@ No adoption/revenue uplift is estimated without behavioral evidence.
    reverses the result. System webview updates invalidate engine-specific claims
    until rerun; the Rust crate lockfile alone cannot freeze the browser runtime.
 
-### Closeout and publication
+### Closeout and Publication
 
 Publish commands, raw data, reviewed task implementations and the generated
 report together under the benchmark documentation surface. Update the
@@ -538,7 +538,7 @@ changelog and README only with supportable scoped claims. Link losses and
 capability gaps as prominently as wins. Freeze a new contract/version rather
 than rewriting methodology to improve a score.
 
-### Existing evidence and boundaries
+### Existing Evidence and Boundaries
 
 - [Framework comparison](../../../BENCHMARKS.md#windows-11-bare-window): measured
   bare-window baseline; not a task-performance result.

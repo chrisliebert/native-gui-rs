@@ -1,4 +1,4 @@
-# Native GUI starter template
+# Native GUI Starter Template
 
 A minimal cross-platform application built with [native-gui](../README.md):
 one `main`, no `#[cfg]`, and no backend types in application code. `app::run`
@@ -6,7 +6,7 @@ selects the compile-time backend and owns the event loop, and the counter
 example wires its button through typed [`Routes`](../docs/guides/cookbook.md#route-events-to-typed-messages)
 messages instead of matching raw events.
 
-## Create a project
+## Create a Project
 
 With [cargo-generate](https://github.com/cargo-generate/cargo-generate)
 (which substitutes `{{project-name}}`):
@@ -31,7 +31,7 @@ checkout, point the dependency at the facade crate inside the workspace
 native-gui = { path = "path/to/native-gui-rs/crates/native-gui", default-features = false, features = ["mock", "routes"] }
 ```
 
-## Run it
+## Run It
 
 ```bash
 cargo run                            # headless Mock backend (no display needed)
@@ -44,7 +44,7 @@ No backend is enabled by default, so `cargo build`, `cargo test`, and CI run
 the same app against the headless Mock backend; one feature flag switches in
 the native window without changing the app code.
 
-## Next steps
+## Next Steps
 
 - [Tutorial](../docs/guides/tutorial.md) — the guided build-up of this code.
 - [Cookbook](../docs/guides/cookbook.md) — dialogs, persistence, background work,

@@ -8,18 +8,18 @@ Example: [`gui_wizard`](../../apps/native-gui-examples/examples/gui_wizard.rs). 
 
 ## Actions
 
-- [Wizard step 1: User details](#overview) — *Launch*
-- [Invalid email validation error](#validation-error) — *Next without valid email*
-- [Wizard step 2: Subscription plan](#fill-details-next) — *Fill valid details › Next*
-- [Wizard step 3: Billing details](#select-plan-next) — *Select Team plan › Next*
-- [Wizard step 4: Review and confirmation](#fill-card-next) — *Enter credit card › Next*
-- [Terms agreement requirement](#terms-validation) — *Finish without agreeing to terms*
-- [Wizard step 5: Setup complete](#complete-wizard) — *Agree to terms › Finish*
-- [Navigate back to previous step](#back-navigation) — *Plan page › Back*
+- [Wizard Step 1: User Details](#overview) — *Launch*
+- [Invalid Email Validation Error](#validation-error) — *Next without valid email*
+- [Wizard Step 2: Subscription Plan](#fill-details-next) — *Fill valid details › Next*
+- [Wizard Step 3: Billing Details](#select-plan-next) — *Select Team plan › Next*
+- [Wizard Step 4: Review and Confirmation](#fill-card-next) — *Enter credit card › Next*
+- [Terms Agreement Requirement](#terms-validation) — *Finish without agreeing to terms*
+- [Wizard Step 5: Setup Complete](#complete-wizard) — *Agree to terms › Finish*
+- [Navigate Back to Previous Step](#back-navigation) — *Plan page › Back*
 
 <a id="overview"></a>
 
-## Wizard step 1: User details
+## Wizard Step 1: User Details
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -31,7 +31,7 @@ Initial page of the setup wizard collecting user name and email.
 
 <a id="validation-error"></a>
 
-## Invalid email validation error
+## Invalid Email Validation Error
 
 **Trigger:** Next without valid email · **Step id:** `validation-error`
 
@@ -43,7 +43,7 @@ Attempting forward navigation with an invalid email shows error status.
 
 <a id="fill-details-next"></a>
 
-## Wizard step 2: Subscription plan
+## Wizard Step 2: Subscription Plan
 
 **Trigger:** Fill valid details › Next · **Step id:** `fill-details-next`
 
@@ -55,7 +55,7 @@ Submits valid user details and advances to the plan selection page.
 
 <a id="select-plan-next"></a>
 
-## Wizard step 3: Billing details
+## Wizard Step 3: Billing Details
 
 **Trigger:** Select Team plan › Next · **Step id:** `select-plan-next`
 
@@ -67,7 +67,7 @@ Selects paid Team plan and transitions to the payment billing page.
 
 <a id="fill-card-next"></a>
 
-## Wizard step 4: Review and confirmation
+## Wizard Step 4: Review and Confirmation
 
 **Trigger:** Enter credit card › Next · **Step id:** `fill-card-next`
 
@@ -79,7 +79,7 @@ Submits card details and advances to the review and confirmation page.
 
 <a id="terms-validation"></a>
 
-## Terms agreement requirement
+## Terms Agreement Requirement
 
 **Trigger:** Finish without agreeing to terms · **Step id:** `terms-validation`
 
@@ -91,7 +91,7 @@ Displays validation requiring agreement before completing setup.
 
 <a id="complete-wizard"></a>
 
-## Wizard step 5: Setup complete
+## Wizard Step 5: Setup Complete
 
 **Trigger:** Agree to terms › Finish · **Step id:** `complete-wizard`
 
@@ -103,7 +103,7 @@ Accepts terms and finishes the flow arriving at the Done page.
 
 <a id="back-navigation"></a>
 
-## Navigate back to previous step
+## Navigate Back to Previous Step
 
 **Trigger:** Plan page › Back · **Step id:** `back-navigation`
 

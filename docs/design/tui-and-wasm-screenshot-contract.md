@@ -1,4 +1,4 @@
-# Specification: TUI and Web screenshot capture contract
+# Specification: TUI and Web Screenshot Capture Contract
 
 > **Spec type:** Capture-lane contract; load-bearing for the generated visual
 > gallery, manifest, and L4 screenshot evidence.
@@ -13,7 +13,7 @@
 > [screenshot manifest](../screenshots/manifest.json), and
 > active backlog.
 
-## 1. Purpose and scope
+## 1. Purpose and Scope
 
 The shared visual gallery must compare every application, demo, and widget
 across five lanes: Windows, macOS, Linux, Web, and TUI. The Web and TUI lanes
@@ -35,7 +35,7 @@ This contract fixes:
 It does not claim that the `tui` lane or its captures exist. The TUI backend,
 headless runner, and capture script are tracked separately. Until they land, every TUI cell remains `in-development`.
 
-## 2. Lane identity and output paths
+## 2. Lane Identity and Output Paths
 
 The generator recognises exactly these two non-desktop lanes:
 
@@ -59,7 +59,7 @@ copy or alias a PNG from another lane, the Mock backend, a design mockup, or
 the action-showcase corpus. A missing file is represented by the lane's
 default status, never by a borrowed image.
 
-## 3. Manifest-driven example selection
+## 3. Manifest-Driven Example Selection
 
 `docs/screenshots/manifest.json` is the sole inventory of example ids and
 categories for capture. Both capture scripts enumerate `entries[]` in that
@@ -78,7 +78,7 @@ The manifest and gallery are outputs, not inputs to be edited by hand. If a
 lane is added or an example moves category, change the generator and
 regenerate.
 
-## 4. Bare-mode capture and fixed viewport
+## 4. Bare-Mode Capture and Fixed Viewport
 
 Every lane captures the real example in bare mode. Bare mode means the
 example's own window/presentation surface is the only content in the image;
@@ -106,13 +106,13 @@ Bare mode still executes the example's normal construction and update code.
 It removes presentation shell only; it does not replace the example with a
 fixture, a screenshot of a different run, or a hand-authored mockup.
 
-## 5. Settle contract
+## 5. Settle Contract
 
 A capture may be taken only after the lane reports that the first frame has
 settled. A fixed sleep is not a settle hook. Both scripts read the same
 timeout setting, `NATIVE_GUI_CAPTURE_SETTLE_TIMEOUT_MS`, default `15000`.
 
-### 5.1 Web settle hook
+### 5.1 Web Settle Hook
 
 The Web shell exposes one page-global boolean:
 
@@ -134,7 +134,7 @@ after observing `true`. It must not infer readiness from a network-idle event,
 a fixed delay, or the presence of a DOM node. A page that never reaches
 `true` is a failed capture; no image is written.
 
-### 5.2 TUI settle hook and exit marker
+### 5.2 TUI Settle Hook and Exit Marker
 
 The headless TUI runner is a process, so its settle signal is stdout plus a
 successful exit. It writes exactly one ready line after the cell grid has been
@@ -157,14 +157,14 @@ written line, a non-zero exit, or any stderr line fails the capture. The
 script must never scrape ANSI escape output, parse a live terminal, or treat
 the ready line alone as a finished image.
 
-### 5.3 Timeout and failure
+### 5.3 Timeout and Failure
 
 On timeout, the script terminates the runner or browser, removes any partial
 PNG for that id, and records the id as failed. It does not retry with a longer
 blind sleep and does not leave a stale image that a later generator run could
 mistake for evidence.
 
-## 6. Serialization of capture runs
+## 6. Serialization of Capture Runs
 
 Capture runs are globally serialized: never two capture runs at once, one
 script at a time. This applies across Web, TUI, and the existing desktop
@@ -181,7 +181,7 @@ exit path via a trap.
 CI must not schedule two capture jobs concurrently. The lock is the local
 safety net; the workflow-level serialization is the authoritative CI rule.
 
-## 7. What a TUI screenshot is
+## 7. What a TUI Screenshot Is
 
 A TUI screenshot is a PNG rasterized by the headless runner from an in-memory
 cell-grid frame buffer. It is produced by the runner's
@@ -199,7 +199,7 @@ host font. A valid TUI PNG has exactly the fixed viewport dimensions
 selection, or scrollback artifacts. Cell content comes from the same
 application code and widget model the interactive TUI backend uses.
 
-## 8. Degradation rules
+## 8. Degradation Rules
 
 A lane that cannot implement a capability must say so in the image. Drawing a
 native-looking control, a fake dialog, a fake tray, or an ASCII imitation of
@@ -219,7 +219,7 @@ All other widget kinds must have a real mapping on the lane. If a new kind
 cannot be represented, its manifest cell is `unsupported` with no PNG; it is
 not added to this placeholder list by a capture script.
 
-### 8.1 Placeholder label format
+### 8.1 Placeholder Label Format
 
 A placeholder is a bordered, non-interactive region inside the widget's
 allocated bounds whose visible text names both the capability and the lane:
@@ -237,7 +237,7 @@ native control decorations, fake menu items, or a simulated dialog result. The
 placeholder is visual evidence of a typed refusal, not evidence of the
 capability.
 
-### 8.2 Tray service exception
+### 8.2 Tray Service Exception
 
 The tray icon is an application-level service, not a `WidgetKind`. It is
 expressed through the `Backend` methods `create_tray_icon`,
@@ -259,7 +259,7 @@ A lane may instead return `GuiError::UnsupportedCapability("tray_icon")`; in
 that case the capture layer must render the refusal as a labeled frame and no
 cell may be counted as captured.
 
-### 8.3 Lane exception register
+### 8.3 Lane Exception Register
 
 The complete non-native capability set for the two lanes is:
 
@@ -279,7 +279,7 @@ No other `WidgetKind` may use a capability placeholder on these lanes. A
 `diagnostic_placeholder: true`, so the `DiagnosticPlaceholder` degradation
 policy mounts the labeled placeholder through the shared `Ui` API.
 
-### 8.4 Manifest and status semantics
+### 8.4 Manifest and Status Semantics
 
 - A PNG containing only real lane content, or a correctly labeled placeholder,
   may be `captured`.
@@ -288,7 +288,7 @@ policy mounts the labeled placeholder through the shared `Ui` API.
   promoted by copying a Web/desktop image or by a hand-written manifest row.
 - No placeholder may be counted as native parity evidence in documentation.
 
-### 8.5 Picker capability progression path
+### 8.5 Picker Capability Progression Path
 
 Under the picker RFC,
 picker dialogs (`FontDialog` on Web; `ColorDialog`, `FontDialog`, `FileChooserDialog`
@@ -309,7 +309,7 @@ standard platform affordances:
    tests, and screenshot gallery baseline are migrated simultaneously in a
    dedicated implementation wave.
 
-## 9. Generated files are never hand-edited
+## 9. Generated Files Are Never Hand-Edited
 
 The following are generated outputs:
 
@@ -330,7 +330,7 @@ python scripts/update_screenshot_gallery.py
 against an in-memory rebuild without rewriting files or bumping
 `last_updated`.
 
-## 10. Verification and acceptance
+## 10. Verification and Acceptance
 
 A lane change is complete only when all of the following pass:
 
@@ -345,7 +345,7 @@ A lane change is complete only when all of the following pass:
 5. The generated gallery and manifest are reproducible from the generator;
    `git diff --check` and `python scripts/check_mojibake.py` pass.
 
-## 11. Non-goals and open items
+## 11. Non-Goals and Open Items
 
 - No live terminal, PTY, ncurses, terminal-emulator, or window-server capture.
 - No terminal-emulator-specific font metrics; the embedded bitmap font is the

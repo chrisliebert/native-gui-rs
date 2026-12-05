@@ -8,22 +8,22 @@ Example: [`gui_job_runner`](../../apps/native-gui-examples/examples/gui_job_runn
 
 ## Actions
 
-- [Build dashboard overview](#overview) — *Launch*
-- [Inspect succeeded build logs](#select-succeeded) — *Configured Jobs › Select cargo-check*
-- [Inspect lint failure stderr](#select-failed) — *Configured Jobs › Select clippy-lint*
-- [Define a new build job](#add-job) — *New › enter job details › Add Job*
-- [Edit a configured job](#edit-job) — *Select a job › edit its fields › Save Changes*
-- [Increase concurrency limit](#inc-concurrency) — *Toolbar › [+]*
-- [Decrease concurrency limit](#dec-concurrency) — *Toolbar › [-]*
-- [Copy the selected job log](#copy-job-log) — *Copy selected log*
-- [Guard rerun while busy](#rerun-job-guard) — *Rerun last job*
-- [Clear all job states](#clear-jobs) — *Toolbar › Clear / Reset*
-- [Stop running jobs](#stop-jobs) — *Toolbar › Stop All*
-- [Run all pending jobs](#run-jobs) — *Toolbar › Run All*
+- [Build Dashboard Overview](#overview) — *Launch*
+- [Inspect Succeeded Build Logs](#select-succeeded) — *Configured Jobs › Select cargo-check*
+- [Inspect Lint Failure Stderr](#select-failed) — *Configured Jobs › Select clippy-lint*
+- [Define a New Build Job](#add-job) — *New › enter job details › Add Job*
+- [Edit a Configured Job](#edit-job) — *Select a job › edit its fields › Save Changes*
+- [Increase Concurrency Limit](#inc-concurrency) — *Toolbar › [+]*
+- [Decrease Concurrency Limit](#dec-concurrency) — *Toolbar › [-]*
+- [Copy the Selected Job Log](#copy-job-log) — *Copy selected log*
+- [Guard Rerun While Busy](#rerun-job-guard) — *Rerun last job*
+- [Clear All Job States](#clear-jobs) — *Toolbar › Clear / Reset*
+- [Stop Running Jobs](#stop-jobs) — *Toolbar › Stop All*
+- [Run All Pending Jobs](#run-jobs) — *Toolbar › Run All*
 
 <a id="overview"></a>
 
-## Build dashboard overview
+## Build Dashboard Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -35,7 +35,7 @@ Dashboard layout with summary stats, job queue pills, and streaming log tail for
 
 <a id="select-succeeded"></a>
 
-## Inspect succeeded build logs
+## Inspect Succeeded Build Logs
 
 **Trigger:** Configured Jobs › Select cargo-check · **Step id:** `select-succeeded`
 
@@ -47,7 +47,7 @@ Inspects output lines and timings from the completed compilation job.
 
 <a id="select-failed"></a>
 
-## Inspect lint failure stderr
+## Inspect Lint Failure Stderr
 
 **Trigger:** Configured Jobs › Select clippy-lint · **Step id:** `select-failed`
 
@@ -59,7 +59,7 @@ Views compiler error diagnostics and status pill for the failed job.
 
 <a id="add-job"></a>
 
-## Define a new build job
+## Define a New Build Job
 
 **Trigger:** New › enter job details › Add Job · **Step id:** `add-job`
 
@@ -71,7 +71,7 @@ Adds a configured command with space-separated arguments to the in-memory queue.
 
 <a id="edit-job"></a>
 
-## Edit a configured job
+## Edit a Configured Job
 
 **Trigger:** Select a job › edit its fields › Save Changes · **Step id:** `edit-job`
 
@@ -83,7 +83,7 @@ Updates a stopped job's name, executable, and arguments, resetting its old statu
 
 <a id="inc-concurrency"></a>
 
-## Increase concurrency limit
+## Increase Concurrency Limit
 
 **Trigger:** Toolbar › [+] · **Step id:** `inc-concurrency`
 
@@ -95,7 +95,7 @@ Increments the parallel execution limit from 2 to 3 workers.
 
 <a id="dec-concurrency"></a>
 
-## Decrease concurrency limit
+## Decrease Concurrency Limit
 
 **Trigger:** Toolbar › [-] · **Step id:** `dec-concurrency`
 
@@ -107,7 +107,7 @@ Decrements the parallel execution limit to 1 worker.
 
 <a id="copy-job-log"></a>
 
-## Copy the selected job log
+## Copy the Selected Job Log
 
 **Trigger:** Copy selected log · **Step id:** `copy-job-log`
 
@@ -119,7 +119,7 @@ Copies stdout and stderr for the selected job.
 
 <a id="rerun-job-guard"></a>
 
-## Guard rerun while busy
+## Guard Rerun While Busy
 
 **Trigger:** Rerun last job · **Step id:** `rerun-job-guard`
 
@@ -131,7 +131,7 @@ Refuses a rerun until active and queued jobs have finished.
 
 <a id="clear-jobs"></a>
 
-## Clear all job states
+## Clear All Job States
 
 **Trigger:** Toolbar › Clear / Reset · **Step id:** `clear-jobs`
 
@@ -143,7 +143,7 @@ Resets all jobs to Pending state and clears log buffers.
 
 <a id="stop-jobs"></a>
 
-## Stop running jobs
+## Stop Running Jobs
 
 **Trigger:** Toolbar › Stop All · **Step id:** `stop-jobs`
 
@@ -155,7 +155,7 @@ Signals all in-flight workers to abort immediately.
 
 <a id="run-jobs"></a>
 
-## Run all pending jobs
+## Run All Pending Jobs
 
 **Trigger:** Toolbar › Run All · **Step id:** `run-jobs`
 

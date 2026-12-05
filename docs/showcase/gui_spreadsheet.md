@@ -8,16 +8,16 @@ Example: [`gui_spreadsheet`](../../apps/native-gui-examples/examples/gui_spreads
 
 ## Actions
 
-- [Procurement budget sheet](#overview) — *Launch*
-- [Select table cell](#select-cell) — *Grid › Click cell A2*
-- [Select quantity cell](#select-qty) — *Grid › Click cell B2*
-- [Select price cell](#select-price) — *Grid › Click cell C2*
-- [Select grand total](#select-total) — *Grid › Click cell E6*
-- [Copy selected cells as TSV](#copy-cells) — *Toolbar › Copy cells*
+- [Procurement Budget Sheet](#overview) — *Launch*
+- [Select Table Cell](#select-cell) — *Grid › Click cell A2*
+- [Select Quantity Cell](#select-qty) — *Grid › Click cell B2*
+- [Select Price Cell](#select-price) — *Grid › Click cell C2*
+- [Select Grand Total](#select-total) — *Grid › Click cell E6*
+- [Copy Selected Cells as TSV](#copy-cells) — *Toolbar › Copy cells*
 
 <a id="overview"></a>
 
-## Procurement budget sheet
+## Procurement Budget Sheet
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -29,7 +29,7 @@ Populated spreadsheet grid with line items, formatted prices, and live totals.
 
 <a id="select-cell"></a>
 
-## Select table cell
+## Select Table Cell
 
 **Trigger:** Grid › Click cell A2 · **Step id:** `select-cell`
 
@@ -41,7 +41,7 @@ Selects the 'Standing desk' line item description cell.
 
 <a id="select-qty"></a>
 
-## Select quantity cell
+## Select Quantity Cell
 
 **Trigger:** Grid › Click cell B2 · **Step id:** `select-qty`
 
@@ -53,7 +53,7 @@ Selects the editable quantity cell for Standing desk.
 
 <a id="select-price"></a>
 
-## Select price cell
+## Select Price Cell
 
 **Trigger:** Grid › Click cell C2 · **Step id:** `select-price`
 
@@ -65,7 +65,7 @@ Selects the unit price cell ($449.00).
 
 <a id="select-total"></a>
 
-## Select grand total
+## Select Grand Total
 
 **Trigger:** Grid › Click cell E6 · **Step id:** `select-total`
 
@@ -77,7 +77,7 @@ Inspects computed grand total cell in the bottom row.
 
 <a id="copy-cells"></a>
 
-## Copy selected cells as TSV
+## Copy Selected Cells as TSV
 
 **Trigger:** Toolbar › Copy cells · **Step id:** `copy-cells`
 

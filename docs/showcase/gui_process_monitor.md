@@ -8,17 +8,17 @@ Example: [`gui_process_monitor`](../../apps/native-gui-examples/examples/gui_pro
 
 ## Actions
 
-- [Process monitor overview](#overview) — *Launch*
-- [Edit command line](#type-command) — *Command input*
-- [Start background process](#start-process) — *Toolbar › Start*
-- [Cancel running process](#cancel-process) — *Toolbar › Cancel*
-- [Select a process in the job tree](#select-process) — *Job process tree*
-- [Kill the selected process](#kill-process) — *Toolbar › Kill*
-- [Kill the selected process tree](#kill-tree) — *Toolbar › Kill tree*
+- [Process Monitor Overview](#overview) — *Launch*
+- [Edit Command Line](#type-command) — *Command input*
+- [Start Background Process](#start-process) — *Toolbar › Start*
+- [Cancel Running Process](#cancel-process) — *Toolbar › Cancel*
+- [Select a Process in the Job Tree](#select-process) — *Job process tree*
+- [Kill the Selected Process](#kill-process) — *Toolbar › Kill*
+- [Kill the Selected Process Tree](#kill-tree) — *Toolbar › Kill tree*
 
 <a id="overview"></a>
 
-## Process monitor overview
+## Process Monitor Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -30,7 +30,7 @@ Populated output console showing captured lines and exited 0 status.
 
 <a id="type-command"></a>
 
-## Edit command line
+## Edit Command Line
 
 **Trigger:** Command input · **Step id:** `type-command`
 
@@ -42,7 +42,7 @@ Updates the subprocess command to execute.
 
 <a id="start-process"></a>
 
-## Start background process
+## Start Background Process
 
 **Trigger:** Toolbar › Start · **Step id:** `start-process`
 
@@ -54,7 +54,7 @@ Spawns worker thread to stream subprocess output.
 
 <a id="cancel-process"></a>
 
-## Cancel running process
+## Cancel Running Process
 
 **Trigger:** Toolbar › Cancel · **Step id:** `cancel-process`
 
@@ -66,7 +66,7 @@ Kills the launched job's whole process tree and reaps the child.
 
 <a id="select-process"></a>
 
-## Select a process in the job tree
+## Select a Process in the Job Tree
 
 **Trigger:** Job process tree · **Step id:** `select-process`
 
@@ -78,7 +78,7 @@ Picks the process that Kill / Kill tree target (default: the job root).
 
 <a id="kill-process"></a>
 
-## Kill the selected process
+## Kill the Selected Process
 
 **Trigger:** Toolbar › Kill · **Step id:** `kill-process`
 
@@ -90,7 +90,7 @@ Confirms, then terminates the selected job process immediately (SIGKILL / Termin
 
 <a id="kill-tree"></a>
 
-## Kill the selected process tree
+## Kill the Selected Process Tree
 
 **Trigger:** Toolbar › Kill tree · **Step id:** `kill-tree`
 

@@ -23,14 +23,14 @@ conformance section below makes them release gates:
 - Accessibility audits outside advanced-control and Canvas semantic contracts
 - Performance benchmarking outside advanced-control and Canvas budgets
 
-## Test levels
+## Test Levels
 
 The L0–L4 taxonomy is defined once in the [testing matrix](testing-matrix.md#test-levels);
 this plan owns the scope, suites, and conventions that apply each level.
 
 Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_text_editor`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
 
-### Example styling contract
+### Example Styling Contract
 
 Widget harnesses (`gui_widget_*` / `mock_widget_*`) stay deliberately minimal: they exist to show one control's native look, so they keep the default theme and default spacing. App-style example pairs (a shared `apps/native-gui-examples/examples/common/` core with `gui_*` and `mock_*` entries) adopt the built-in theme at startup through `Ui::set_theme_mode` and derive their flow insets from the active theme's spacing scale (`Ui::theme().spacing`) through container padding/gaps in the shared core, so one composition reads natively on every backend and stays reproducible for captures. Per-widget `ThemeOverride::Padding` is not part of the contract — Win32 and Cocoa reject it with the typed capability error — and heading/body typography uses `ThemeOverride::FontSize` with the theme scale.
 
@@ -42,7 +42,7 @@ The drawing API migration spike extends the same taxonomy with retained-scene li
 
 The test plan covers Windows, Linux, macOS, and the headless Mock backend.
 
-### 1) Unit tests (`src/**/*.rs`)
+### 1) Unit Tests (`src/**/*.rs`)
 
 Focus:
 - `WidgetSpec` builder behavior
@@ -55,7 +55,7 @@ Focus:
 Success criteria:
 - All unit tests pass on default build (`cargo test`).
 
-### 2) Functional tests (`crates/native-gui/tests/functional_flow.rs`)
+### 2) Functional Tests (`crates/native-gui/tests/functional_flow.rs`)
 
 Focus:
 - Build a realistic widget tree with multiple widget types.
@@ -67,7 +67,7 @@ Focus:
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.
 
-### Feature-gated integration test suites & anti-vacuity contract
+### Feature-Gated Integration Test Suites & Anti-Vacuity Contract
 
 Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
 - `apps/native-gui-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Text Editor, Todo Board, Dialog flows). Requires `--features e2e`.
@@ -97,7 +97,7 @@ A fallback test *inside* the gated file does **not** work and must not be used: 
 
 **Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p native-gui-core --all-features` for the full native-gui-core unit and integration suite, and `cargo test -p native-gui --features e2e` for e2e_gallery_scenarios) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). native-gui-core is now fully covered on all runners.
 
-### 3) Native backend smoke tests (manual)
+### 3) Native Backend Smoke Tests (Manual)
 
 #### Linux (GTK4)
 
@@ -146,7 +146,7 @@ Checks:
 - Menu is attached to window and menu item selection events are produced.
 - Message loop exits cleanly when window closes.
 
-### Headless app walkthroughs
+### Headless App Walkthroughs
 
 Run the application-level workflows without a display:
 
@@ -158,7 +158,7 @@ cargo run --example mock_wysiwyg_editor
 These checks exercise state transitions and shared events; they complement, but
 do not replace, the native smoke checks above.
 
-## Canvas drawing conformance
+## Canvas Drawing Conformance
 
 This section is the canonical test contract for the drawing API.
 The [Canvas API RFC](../design/canvas-api-rfc.md) and architecture spike define intended API
@@ -173,7 +173,7 @@ A renderer matrix cell passes only when it observes commands at the appropriate
 boundary: structural commands in Mock, pixels from the reference renderer, and
 pixels or an equivalent native paint artifact from a native Canvas.
 
-### Portable Canvas contract under test
+### Portable Canvas Contract Under Test
 
 - Drawing is supported on the dedicated `WidgetKind::Canvas`, not by
   intercepting paint for arbitrary native controls.
@@ -194,7 +194,7 @@ pixels or an equivalent native paint artifact from a native Canvas.
 - WYSIWYG grid dots, selection handles, snap guides, and placeholder glyphs are
   application scene content, not backend Canvas policy.
 
-### Canvas test levels
+### Canvas Test Levels
 
 | Level | Canvas evidence | Minimum gate |
 |---|---|---|
@@ -204,7 +204,7 @@ pixels or an equivalent native paint artifact from a native Canvas.
 | L3 | Real native Canvas lifecycle and pixel probes | Initial paint, replacement, expose, resize, DPI, damage, multi-canvas, teardown, and error containment pass on the host backend |
 | L4 | Cross-platform screenshots, interaction, and accessibility | GTK, Win32, and Cocoa captures plus keyboard/focus/screen-reader checks satisfy the documented tolerances and semantics |
 
-### L0 API and compile checks
+### L0 API and Compile Checks
 
 Required checks:
 
@@ -219,7 +219,7 @@ Required checks:
 - Keep reference-rasterizer and optional GPU/native-extension dependencies out
   of default builds unless the accepted RFC explicitly changes that policy.
 
-### L1 recorder and model tests
+### L1 Recorder and Model Tests
 
 The shared drawing module must cover:
 
@@ -241,7 +241,7 @@ The shared drawing module must cover:
 - Fuzz targets for command decoding/validation, paths, gradients, nested state,
   image dimensions/stride, and text length. No generated input may panic.
 
-### L2 Mock and reference-renderer tests
+### L2 Mock and Reference-Renderer Tests
 
 Mock must expose state per `WidgetId`, not only a global last-scene value:
 
@@ -274,7 +274,7 @@ Antialiased fixtures must declare a per-channel tolerance and maximum changed-
 pixel budget. Fixture scenes, expected images, renderer/version metadata, and
 baseline-update instructions are reviewed together.
 
-### L3 native renderer lifecycle tests
+### L3 Native Renderer Lifecycle Tests
 
 The same lifecycle suite runs against GTK, Win32, and Cocoa:
 
@@ -305,7 +305,7 @@ Native comparisons use semantic tolerances for antialiasing and platform text.
 Every native fixture still checks invariant bounds, clipping, command visibility,
 and sampled colors. A scene-map assertion alone cannot satisfy L3.
 
-### L4 visual, interaction, and accessibility checks
+### L4 Visual, Interaction, and Accessibility Checks
 
 CI automates L4 capture on GTK (`ci.yml`) alongside scheduled/manual Web and TUI runs (`screenshots.yml`), while committed baseline captures across all five lanes live under `docs/screenshots/`. Win32 and Cocoa desktop captures are collected on their respective hosts via `scripts/capture_windows_screenshots.ps1` and `scripts/capture_macos_screenshots.sh`; a platform cannot be marked portable from GTK screenshots alone.
 
@@ -324,7 +324,7 @@ CI automates L4 capture on GTK (`ci.yml`) alongside scheduled/manual Web and TUI
 - Run an animation smoke for flicker, tearing, input starvation, and repaint
   after uncover. Buffering remains a backend implementation detail.
 
-### Performance and robustness gates
+### Performance and Robustness Gates
 
 Calibrate numeric budgets on named reference/CI machines before treating them as
 release thresholds. The harness must measure:
@@ -347,7 +347,7 @@ loss, callback panic containment, and repeat create/show/remove cycles. Failures
 must be typed and bounded rather than hangs, aborts, silent output loss, or
 unbounded allocation.
 
-### Portable Canvas release gate
+### Portable Canvas Release Gate
 
 The expanded drawing API is portable only when:
 
@@ -365,7 +365,7 @@ The expanded drawing API is portable only when:
 
 Current backend status since that initial baseline: GTK4 draws `Rect`/`Line`/`Text` via Cairo and `CanvasSurface` (injecting editor grid dots when no `CanvasSurface` is attached) and rejects `Image` primitives with `GuiError::UnsupportedWidget("canvas_image")`; Win32 replays `Rect`/`Line`/`Text` via GDI `WM_PAINT`, composites `CanvasSurface` via DIB blits, runs CI pixel evidence (`canvas_paint_evidence_captures_show_replace_invalidate_resize`), and likewise rejects `CanvasPrimitive::Image` with `UnsupportedWidget("canvas_image")`; Cocoa replays scenes and `CanvasSurface` via `NativeGuiCanvasView`; and Mock validates scene state and revisions headlessly without OS pixels.
 
-## Safety evidence
+## Safety Evidence
 
 The unsafe surface lives in the native backend lanes, not the shared model, so the
 formal tool lanes target it directly: Miri interprets the core + Mock unit tests
@@ -378,7 +378,7 @@ commands, and the recorded findings — including that rustc exposes no UBSan mo
 for which Miri is the substitute — live in
 [docs/quality/safety-evidence.md](safety-evidence.md).
 
-## Regression checklist
+## Regression Checklist
 
 When adding a new shared widget abstraction:
 
@@ -406,7 +406,7 @@ When adding a Canvas command, renderer, resource, or capability:
 6. Update the migration guide, widget reference, testing matrix, screenshots,
   and capability manifest; never document storage-only behavior as rendering.
 
-## Risk areas and mitigations
+## Risk Areas and Mitigations
 
 - **Risk:** Native APIs differ in parenting/layout semantics.
   - **Mitigation:** Keep abstraction minimal; validate parent-child operations with manual smoke tests.

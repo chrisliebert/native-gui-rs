@@ -8,28 +8,28 @@ Example: [`gui_http_inspector`](../../apps/native-gui-examples/examples/gui_http
 
 ## Actions
 
-- [Inspector overview](#overview) — *Launch*
-- [Request headers editor](#tab-headers) — *Request › Headers tab*
-- [Request body payload](#tab-body) — *Request › Body tab*
-- [Saved request collections](#tab-collections) — *Request › Collections tab*
-- [Select saved endpoint](#select-collection) — *Collections › Item pick*
-- [Load selected request](#load-request) — *Collections › Load Selected*
-- [Raw response body](#tab-resp-raw) — *Response › Raw Body tab*
-- [Response headers view](#tab-resp-headers) — *Response › Headers tab*
-- [Network timeline metrics](#tab-resp-timeline) — *Response › Timeline tab*
-- [Add custom request header](#add-header) — *Headers › Add Header*
-- [Clear all request headers](#clear-headers) — *Headers › Clear*
-- [Save request to collection](#save-request) — *Toolbar › Save*
-- [Export collection as JSON](#export-collection) — *Collections › Export JSON*
-- [Duplicate a saved request](#duplicate-request) — *Collections › Duplicate request*
-- [Copy response body](#copy-response) — *Copy response body*
-- [Delete request from collection](#delete-request) — *Collections › Delete Selected*
-- [Change HTTP method](#change-method) — *Toolbar › Method ComboBox*
-- [Send request](#send-request) — *Toolbar › Send*
+- [Inspector Overview](#overview) — *Launch*
+- [Request Headers Editor](#tab-headers) — *Request › Headers tab*
+- [Request Body Payload](#tab-body) — *Request › Body tab*
+- [Saved Request Collections](#tab-collections) — *Request › Collections tab*
+- [Select Saved Endpoint](#select-collection) — *Collections › Item pick*
+- [Load Selected Request](#load-request) — *Collections › Load Selected*
+- [Raw Response Body](#tab-resp-raw) — *Response › Raw Body tab*
+- [Response Headers View](#tab-resp-headers) — *Response › Headers tab*
+- [Network Timeline Metrics](#tab-resp-timeline) — *Response › Timeline tab*
+- [Add Custom Request Header](#add-header) — *Headers › Add Header*
+- [Clear All Request Headers](#clear-headers) — *Headers › Clear*
+- [Save Request to Collection](#save-request) — *Toolbar › Save*
+- [Export Collection as JSON](#export-collection) — *Collections › Export JSON*
+- [Duplicate a Saved Request](#duplicate-request) — *Collections › Duplicate request*
+- [Copy Response Body](#copy-response) — *Copy response body*
+- [Delete Request from Collection](#delete-request) — *Collections › Delete Selected*
+- [Change HTTP Method](#change-method) — *Toolbar › Method ComboBox*
+- [Send Request](#send-request) — *Toolbar › Send*
 
 <a id="overview"></a>
 
-## Inspector overview
+## Inspector Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -41,7 +41,7 @@ Configured API request bar, status 200 OK, latency breakdown, and formatted resp
 
 <a id="tab-headers"></a>
 
-## Request headers editor
+## Request Headers Editor
 
 **Trigger:** Request › Headers tab · **Step id:** `tab-headers`
 
@@ -53,7 +53,7 @@ Shows configured HTTP request headers with name/value inputs.
 
 <a id="tab-body"></a>
 
-## Request body payload
+## Request Body Payload
 
 **Trigger:** Request › Body tab · **Step id:** `tab-body`
 
@@ -65,7 +65,7 @@ Editor for raw request payload and JSON bodies.
 
 <a id="tab-collections"></a>
 
-## Saved request collections
+## Saved Request Collections
 
 **Trigger:** Request › Collections tab · **Step id:** `tab-collections`
 
@@ -77,7 +77,7 @@ Lists stored endpoint templates in the Acme Cloud collection.
 
 <a id="select-collection"></a>
 
-## Select saved endpoint
+## Select Saved Endpoint
 
 **Trigger:** Collections › Item pick · **Step id:** `select-collection`
 
@@ -89,7 +89,7 @@ Highlights the POST /deployments request in the saved list.
 
 <a id="load-request"></a>
 
-## Load selected request
+## Load Selected Request
 
 **Trigger:** Collections › Load Selected · **Step id:** `load-request`
 
@@ -101,7 +101,7 @@ Applies the saved endpoint to the active URL and method inputs.
 
 <a id="tab-resp-raw"></a>
 
-## Raw response body
+## Raw Response Body
 
 **Trigger:** Response › Raw Body tab · **Step id:** `tab-resp-raw`
 
@@ -113,7 +113,7 @@ Unformatted raw response body payload view.
 
 <a id="tab-resp-headers"></a>
 
-## Response headers view
+## Response Headers View
 
 **Trigger:** Response › Headers tab · **Step id:** `tab-resp-headers`
 
@@ -125,7 +125,7 @@ Server response headers table with content types and cache directives.
 
 <a id="tab-resp-timeline"></a>
 
-## Network timeline metrics
+## Network Timeline Metrics
 
 **Trigger:** Response › Timeline tab · **Step id:** `tab-resp-timeline`
 
@@ -137,7 +137,7 @@ DNS, TCP, TLS handshake, and content transfer latency metrics.
 
 <a id="add-header"></a>
 
-## Add custom request header
+## Add Custom Request Header
 
 **Trigger:** Headers › Add Header · **Step id:** `add-header`
 
@@ -149,7 +149,7 @@ Adds a custom X-Trace-Id header to the request.
 
 <a id="clear-headers"></a>
 
-## Clear all request headers
+## Clear All Request Headers
 
 **Trigger:** Headers › Clear · **Step id:** `clear-headers`
 
@@ -161,7 +161,7 @@ Empties the current request's header list.
 
 <a id="save-request"></a>
 
-## Save request to collection
+## Save Request to Collection
 
 **Trigger:** Toolbar › Save · **Step id:** `save-request`
 
@@ -173,7 +173,7 @@ Appends the active request into the collection.
 
 <a id="export-collection"></a>
 
-## Export collection as JSON
+## Export Collection as JSON
 
 **Trigger:** Collections › Export JSON · **Step id:** `export-collection`
 
@@ -185,7 +185,7 @@ Exports the request collection schema to disk.
 
 <a id="duplicate-request"></a>
 
-## Duplicate a saved request
+## Duplicate a Saved Request
 
 **Trigger:** Collections › Duplicate request · **Step id:** `duplicate-request`
 
@@ -197,7 +197,7 @@ Makes an independent copy of the selected saved request.
 
 <a id="copy-response"></a>
 
-## Copy response body
+## Copy Response Body
 
 **Trigger:** Copy response body · **Step id:** `copy-response`
 
@@ -209,7 +209,7 @@ Copies the raw response payload to the clipboard.
 
 <a id="delete-request"></a>
 
-## Delete request from collection
+## Delete Request from Collection
 
 **Trigger:** Collections › Delete Selected · **Step id:** `delete-request`
 
@@ -221,7 +221,7 @@ Removes the selected template from the collection.
 
 <a id="change-method"></a>
 
-## Change HTTP method
+## Change HTTP Method
 
 **Trigger:** Toolbar › Method ComboBox · **Step id:** `change-method`
 
@@ -233,7 +233,7 @@ Switches method from GET to POST.
 
 <a id="send-request"></a>
 
-## Send request
+## Send Request
 
 **Trigger:** Toolbar › Send · **Step id:** `send-request`
 

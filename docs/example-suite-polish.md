@@ -1,4 +1,4 @@
-# Example-suite polish
+# Example-Suite Polish
 
 These additions build on the existing sample controllers; no native backend or third-party service is required for the Mock regression tests.
 

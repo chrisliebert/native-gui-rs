@@ -1,11 +1,11 @@
-# Exporting a design from the WYSIWYG editor
+# Exporting a Design from the WYSIWYG Editor
 
 The WYSIWYG editor can turn the current design into a Rust source file or a
 small runnable native-gui project. The workflow uses the editor's existing
 `.native-gui-design.json` document model and validator; it does not define a second
 design schema.
 
-## Export workflow
+## Export Workflow
 
 1. Edit the design in the existing designer. File > Save and File > Open keep
    the versioned design document, and Edit > Undo/Redo plus the live preview
@@ -50,7 +50,7 @@ README lists the GTK4, Win32, and Cocoa feature commands. Export only writes
 text files: it does not execute commands found in a design, install
 dependencies, or launch the generated project.
 
-## Checkout-local dependency
+## Checkout-Local Dependency
 
 `Cargo.toml` points at the Native GUI checkout from which the export was made. The
 generated project builds against the same version the design was made with. Keep
@@ -58,7 +58,7 @@ that checkout at the recorded path or edit the `native-gui` path dependency if
 you move the project or use another checkout. To use the crates.io release
 instead, replace the path with `version = "1"`.
 
-## Capability diagnostics
+## Capability Diagnostics
 
 Generated code follows the same parent-first create, property-set, attach, and
 show pipeline as the designer's live preview. Design fields without a matching

@@ -14,7 +14,7 @@ Example: [`gui_photo_gallery`](../../apps/native-gui-examples/examples/gui_photo
 - [Sort by Rating](#sort-by-rating) — *Sort combo › Rating*
 - [Select Photo for Inspection](#select-photo) — *Grid tile select*
 - [Start Slideshow](#slideshow-mode) — *Slideshow button*
-- [Toggle photo favorite](#toggle-favorite) — *Favorite button*
+- [Toggle Photo Favorite](#toggle-favorite) — *Favorite button*
 
 <a id="browse-gallery"></a>
 
@@ -90,7 +90,7 @@ Enter full-window presentation slideshow mode with timed interval transitions.
 
 <a id="toggle-favorite"></a>
 
-## Toggle photo favorite
+## Toggle Photo Favorite
 
 **Trigger:** Favorite button · **Step id:** `toggle-favorite`
 

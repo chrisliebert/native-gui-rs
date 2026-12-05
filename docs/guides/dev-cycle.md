@@ -1,4 +1,4 @@
-# Composite development cycle (`/dev-cycle`)
+# Composite Development Cycle (`/dev-cycle`)
 
 `/dev-cycle` is the agent workflow for one full review-and-burn-down loop in Native GUI.
 It runs the project's quality skills in a fixed order and stops once no
@@ -46,7 +46,7 @@ reported; a failed gate or handoff is a partial stop, not completion.
 `/dev-cycle` explicitly invokes `/dispatch-wave single-batch` so its own
 between-wave gates, wave cap, and stall limit remain effective.
 
-## Invoking and steering
+## Invoking and Steering
 
 - `/dev-cycle` runs everything with defaults and does not ask for parameters.
 - Arguments narrow the run, for example:
@@ -59,7 +59,7 @@ between-wave gates, wave cap, and stall limit remain effective.
 - The coordinator never commits. You review the combined diff and commit
   when the cycle reports.
 
-## Ground rules
+## Ground Rules
 
 - **The backlog is the source of truth.**
   - Lanes claim rows through `native-gui-mcp` (`backlog_claim`) before editing anything.

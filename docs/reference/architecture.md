@@ -15,7 +15,7 @@ checked on one screen:
 
 Keep these rules aligned with code assertions and contract tests in `crates/native-gui/tests/`.
 
-## FFI memory boundary and ownership isomorphism
+## FFI Memory Boundary and Ownership Isomorphism
 
 The FFI seam invariant: data handed to a backend must be transferred
 with explicit, lossless ownership rules.
@@ -43,7 +43,7 @@ Evidence lanes: the operational-contract suites in
 Miri/sanitizer lanes recorded in [safety-evidence.md](../quality/safety-evidence.md) exercise
 these assumptions over the safety boundary.
 
-## Coordinate-space isomorphism
+## Coordinate-Space Isomorphism
 
 The model has exactly one coordinate space, and it is logical:
 
@@ -88,7 +88,7 @@ Evidence lanes: the layout and guard-matrix suites in `crates/native-gui/tests/f
 [testing-matrix.md](../quality/testing-matrix.md) owns the cell list and capture workflow for the
 visual lanes.
 
-## Related invariants
+## Related Invariants
 
 These sit beside the two invariants above:
 
@@ -103,7 +103,7 @@ These sit beside the two invariants above:
   recycled and every widget has at most one parent (`crates/native-gui-core/src/ui.rs`);
   checked by the Mock suites in `crates/native-gui/tests/functional_flow.rs`.
 
-## Quick verification map
+## Quick Verification Map
 
 | Invariant | Canonical anchor | Where it is checked |
 |---|---|---|

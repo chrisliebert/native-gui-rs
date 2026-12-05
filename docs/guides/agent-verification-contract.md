@@ -1,4 +1,4 @@
-# Agent verification contract
+# Agent Verification Contract
 
 This is the contract for any agent (or human) who changes code, examples, captions, the book, or backlog status in this repository. It sits on top of `AGENTS.md`, the `backlog-dev` agent, and the `.agents/skills/` workflows (`dev-cycle`, `dispatch-wave`, `screenshot-review`), and it does not replace them. Each section starts with a trigger. Apply a section only when its trigger fires. Small changes do not need every build on every platform.
 
@@ -10,7 +10,7 @@ It exists because rounds r6b–r9 of the book screenshot review kept finding the
 
 The r9 intake in the internal backlog holds the evidence. Following this contract makes each of those failures visible before a row is closed. It does not guarantee that no regressions happen.
 
-## 1. Inventory before you edit
+## 1. Inventory Before You Edit
 
 **Trigger:** before the first edit for any row or request.
 
@@ -22,7 +22,7 @@ The r9 intake in the internal backlog holds the evidence. Following this contrac
 2. Read every assertion near the code you will touch. A test comment such as `// regression: all 6 columns fit within the right pane` is a contract, not an accident.
 3. Shared helpers fan out. For example, `sqlite_explorer.rs` feeds both `mock_sqlite_explorer` and the showcase, and `examples/common/*` feeds `gui_*`, `mock_*` and showcase tours. List every consumer.
 
-## 2. Reproduce on the owning test target
+## 2. Reproduce on the Owning Test Target
 
 **Trigger:** any code or example change, and any claim that tests pass.
 
@@ -43,7 +43,7 @@ Rules:
 - **A filter that matched nothing is not a pass.** `0 passed; … N filtered out` means the test did not run.
 - **Add a regression test** that fails before the fix and passes after it, in the owning target. Re-run the neighbouring tests in that target too, because they hold the contracts from §1.
 
-## 3. Never weaken an expected value to go green
+## 3. Never Weaken an Expected Value to Go Green
 
 **Trigger:** a test, snapshot, visual baseline, threshold or audit count fails or would change.
 
@@ -52,7 +52,7 @@ Rules:
 2. Re-blessing visual baselines follows [the Visual Regression Policy](../quality/visual-regression.md): a human looks at the image first, and you never lower a threshold to pass.
 3. If the old value is wrong, write down why in the row, and keep or replace the invariant check (bounds, sums, fits-in-pane) in the same change.
 
-## 4. Visual evidence
+## 4. Visual Evidence
 
 **Trigger:** a change to layout, widgets, labels, icons, captions or captures.
 
@@ -73,7 +73,7 @@ Rules:
   - Whether `set_icon` already draws a glyph: never also embed the glyph in the label (class).
   - What insets the native control adds, such as cell spacing and borders (class).
 
-## 5. Platform status reporting
+## 5. Platform Status Reporting
 
 **Trigger:** any statement that something works, renders, or is fixed on a platform.
 
@@ -82,7 +82,7 @@ Rules:
   - Example: a MultiSelect that renders a single-select `NSCollectionView` or an HTML `<select>` without `multiple` is not multi-select.
 - An unavailable platform is reported as `not run (<reason>)` or `compile-only`, never as a pass. That is a valid result. It does not block a change whose acceptance does not need that platform. It does block any row whose acceptance names that platform's runtime or pixels.
 
-## 6. Flaky and masked failures
+## 6. Flaky and Masked Failures
 
 **Trigger:** a test that fails and then passes on rerun, or a nextest result marked `FLAKY`. `.config/nextest.toml` sets `retries = 1` for the `ci` profile, so a single green run can hide a failure.
 
@@ -90,13 +90,13 @@ Rules:
 - File or extend a backlog row with the rate (class).
 - Never add retries, sleeps or longer timeouts to make it pass without a root cause.
 
-## 7. Book print and PDF changes (when applicable in external repos)
+## 7. Book Print and PDF Changes (When Applicable in External Repos)
 
 **Trigger:** any change to print CSS, external book layouts, or PDF generation outside this repository.
 
 Verification of external print CSS, layout invariants, and PDF rendering must be performed in that separate repository using its own build and check suite before citing its outputs.
 
-## 8. Status reflects acceptance
+## 8. Status Reflects Acceptance
 
 **Trigger:** setting a backlog row to `done`, reopening one, or writing `Notes / Result`.
 
@@ -112,7 +112,7 @@ Verification of external print CSS, layout invariants, and PDF rendering must be
   - `hypothesis`
 - Reopen rather than edit history. Append dated notes and keep earlier claims.
 
-## 9. Repository state and other people's work
+## 9. Repository State and Other People's Work
 
 **Trigger:** before starting, before pushing, and before merging.
 
@@ -124,7 +124,7 @@ Verification of external print CSS, layout invariants, and PDF rendering must be
 - Merging a PR, tagging and publishing need the owner's explicit request.
 - Re-read the highest `B-` ID on `main` **and** on open PRs before filing new rows.
 
-## 10. Stop and report instead of closing
+## 10. Stop and Report Instead of Closing
 
 Stop, leave the row `open` or released, and report when any of these hold:
 - the owning target fails for reasons you cannot fix in scope;
@@ -133,7 +133,7 @@ Stop, leave the row `open` or released, and report when any of these hold:
 - the PDF scale, cover or page count changed unexpectedly (§7);
 - `main` moved under your scope and the merged tree has not been re-verified.
 
-## 11. Done report
+## 11. Done Report
 
 Every completion report, row result or PR body includes:
 

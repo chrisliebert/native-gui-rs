@@ -1,4 +1,4 @@
-# Shared Rust task computation
+# Shared Rust Task Computation
 
 This standalone crate implements the frozen W1 form computation for
 [BENCH-001/1.0.0](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)

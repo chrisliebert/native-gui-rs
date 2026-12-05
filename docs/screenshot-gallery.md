@@ -15,7 +15,7 @@ Platform backends across native desktop, web, and terminal:
 - **Web**: WebAssembly / HTML5 DOM (`native-gui-web`)
 - **TUI**: Cell-grid terminal substrate (`native-gui-tui`)
 
-### How to read this gallery
+### How to Read This Gallery
 
 - A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.
 - *Pending Capture (lane)* means the example exists but that lane has no committed image yet.
@@ -280,7 +280,7 @@ To capture screenshots using headless browser for Web:
 ./scripts/capture_web_screenshots.sh
 ```
 
-#### TUI (cell grid)
+#### TUI (Cell Grid)
 To capture headless PNGs rasterized from the cell-grid frame buffer:
 ```bash
 ./scripts/capture_tui_screenshots.sh

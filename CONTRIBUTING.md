@@ -2,7 +2,7 @@
 
 Thank you for helping improve native-gui.
 
-## What to work on first
+## What to Work on First
 
 - Backend parity: implement or harden behavior that already exists on another backend.
 - Widget parity: implement one shared widget across Mock, GTK, and Win32.
@@ -19,7 +19,7 @@ If you're new to the project, good first contributions are usually:
 
 Open an issue on GitHub describing what you'd like to work on, or send a small pull request directly. The maintainers will help guide you.
 
-## Developer environment setup
+## Developer Environment Setup
 
 Install Git, a stable Rust toolchain through [rustup](https://rustup.rs/), and
 Python 3 for the repository's documentation and capture scripts. Include Rust's
@@ -92,7 +92,7 @@ Serial `cargo test` threads are not enough, because GTK ties itself to one
 thread per process. If a bare Xvfb display shows no mapped window, start a
 window manager inside that display rather than capturing the whole screen.
 
-### Native unsafe review guard
+### Native Unsafe Review Guard
 
 Every native backend (Cocoa, GTK, Win32) requires an immediately adjacent,
 operation-specific `// SAFETY:` rationale for unsafe blocks and impls. Explain
@@ -156,7 +156,7 @@ sessions. See the [testing matrix](docs/quality/testing-matrix.md) for the
 verification lanes and the [screenshot gallery](docs/screenshot-gallery.md) for
 stored evidence.
 
-## Development workflow
+## Development Workflow
 
 1. Open or reference an issue describing scope and expected behavior.
 2. If introducing a widget or cross-platform API, agree the shared API surface in an issue first.
@@ -168,7 +168,7 @@ stored evidence.
 8. For a full review-and-burn-down loop driven by agents, see the
    [development cycle guide](docs/guides/dev-cycle.md) (`/dev-cycle`).
 
-## The widget model is closed — extend it on purpose
+## The Widget Model Is Closed — Extend It on Purpose
 
 `WidgetKind` (`crates/native-gui-core/src/widgets.rs`) is a deliberately closed enum — 34 variants today,
 listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
@@ -199,7 +199,7 @@ a widget does not break that assumption; bypassing the model does.
   `GuiError::UnsupportedCapability` rather than approximating — and the crate docs and
   `docs/quality/advanced-controls-test-plan.md` document them as explicitly non-portable. Prefer them over quietly diverging per lane.
 
-## Backend work
+## Backend Work
 
 Touching the Win32, GTK4, or Cocoa backends? Start with
 `docs/guides/backend-development.md` for the internal architecture, unsafe FFI
@@ -211,7 +211,7 @@ cross-compile checks you can run without a Mac.
   `crates/native-gui-core/src/ui.rs` (item count and method-group table) in the same
   commit; the maintenance one-liner there prints the expected count.
 
-## Local validation
+## Local Validation
 
 Run commands from the repository root. Default features enable only Mock;
 passing these checks does not compile a native backend.
@@ -252,14 +252,14 @@ unrelated native builds; validate any changed commands or examples separately.
 `examples/*.rs`. After changing an example or `examples/common/*`, also run
 `cargo test -p native-gui-examples --examples` (CI runs `cargo test --examples`).
 
-## Code style
+## Code Style
 
 - Keep public API additions small and backend-agnostic.
 - Prefer additive changes over breaking changes.
 - Keep examples focused on one capability per file.
 - Keep docs and behavior in sync.
 
-## Pull request checklist
+## Pull Request Checklist
 
 - [ ] Scope is described in the PR and linked to an issue when one exists.
 - [ ] Tests added or updated.
@@ -276,6 +276,6 @@ unrelated native builds; validate any changed commands or examples separately.
 - [ ] cargo nextest run --profile ci passes locally.
 - [ ] python scripts/check_example_coverage.py and python scripts/check_claims.py pass.
 
-## Community and sponsorship
+## Community and Sponsorship
 
 If your company depends on Native GUI, consider sponsoring maintenance or contacting Chris via GitHub Issues.

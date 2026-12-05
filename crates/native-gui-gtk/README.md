@@ -4,7 +4,7 @@ Native GTK4 backend implementation for [Native GUI](https://github.com/chrislieb
 
 Typically enabled via `native-gui` with the `gtk-backend` feature rather than depended on directly.
 
-## Renderer and startup
+## Renderer and Startup
 
 By default GTK picks its renderer (OpenGL on most systems). For the fastest first window, draw with GTK's cairo renderer instead:
 

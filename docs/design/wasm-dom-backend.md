@@ -236,7 +236,7 @@ BFF/MCP service layer. MCP is never implemented as a `Backend`: it is an
 asynchronous tool protocol, while `Backend` is a synchronous, local, thread-affine
 rendering contract.
 
-### 8.1 Deployment modes
+### 8.1 Deployment Modes
 
 | Mode | UI / events | Application services | Wasm artifact |
 |---|---|---|---|
@@ -265,7 +265,7 @@ window.nativeGuiHost = {
 interchangeable. When no host is installed, `native-gui-web::js_host()` returns
 `None` and the app can fall back to `LocalHost`.
 
-### 8.3 Events and results
+### 8.3 Events and Results
 
 Host calls return futures. The event handler starts a call and returns; the
 result is mapped to `HostCommand`s (`SetText`, `SetValue`, `SetChecked`,
@@ -275,7 +275,7 @@ callback never touches the `Ui` directly. The runner dispatches events through
 `Ui::dispatch_events_with`, preserving pre-dispatch layout/focus work, async
 command draining, and registered callbacks.
 
-### 8.4 Browser transport
+### 8.4 Browser Transport
 
 The library ships `web/host.js` with a local adapter and an MCP Streamable-HTTP
 adapter (POST JSON-RPC, JSON or SSE responses, `Mcp-Session-Id`, bearer token or
@@ -284,14 +284,14 @@ production, prefer a same-origin BFF that owns auth, CORS/CSRF, rate limits, and
 tool allowlisting, and talks to MCP over stdio or HTTP. Direct browser-to-MCP is
 appropriate for local development or read-only public tools.
 
-### 8.5 Capabilities and degradation
+### 8.5 Capabilities and Degradation
 
 Gate remote-only actions on `HostCapabilities::supports`, not on a compile-time
 flag. Start in standalone mode, enable remote features after the host handshake,
 and show an offline state if the session drops. Do not silently switch to local
 if the remote state may have diverged.
 
-### 8.6 E2E implications
+### 8.6 E2E Implications
 
 Full-stack tests need an additional settle condition: host calls pending must
 reach zero (or the app must emit an explicit settled signal) before assertions.

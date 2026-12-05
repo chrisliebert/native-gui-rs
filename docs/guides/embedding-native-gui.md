@@ -198,7 +198,7 @@ The following table reflects measured Linux x86-64 binary sizes for a probe appl
 | **Release Small (`opt-level = "z"`)** | `opt-level = "z"`, fat LTO, `codegen-units = 1`, `panic = "abort"`, `strip = true` | **0.90 MB** (~920 KB) | −36% | Minimum binary footprint on stable Rust |
 | **Nightly Ultra** | `opt-level = "z"`, fat LTO, `panic=immediate-abort`, `-Zbuild-std` | **0.35 MB** (~360 KB) | −75% | Rebuilt minimal std without panic formatting |
 
-### Code Size Distribution (`.text` section)
+### Code Size Distribution (`.text` Section)
 
 Because `native-gui` links host GUI frameworks (`libgtk-4.so`, `user32.dll`/`gdi32.dll`, `AppKit.framework`) dynamically and runs layout via its zero-dependency pure-Rust layout engine inside `crates/native-gui-core/src/layout`, a stripped `release-small` binary contains only:
 
@@ -210,7 +210,7 @@ Because `native-gui` links host GUI frameworks (`libgtk-4.so`, `user32.dll`/`gdi
 
 Exact section percentages vary by enabled backend, `widgets-*` feature slice, and optimization profile. See Lean Integration Release Plan for historical pre-cutover `cargo bloat` probes (taken before the legacy layout dependency was removed) and isolated module-slicing measurements.
 
-### Why Native Controls are Smaller
+### Why Native Controls Are Smaller
 
 Unlike frameworks that bundle their own rendering engines or web runtimes:
 

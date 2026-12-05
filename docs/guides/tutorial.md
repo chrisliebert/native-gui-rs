@@ -24,7 +24,7 @@ For the full documentation map, see
 
 This tutorial uses desktop filesystem paths, native desktop controls, and standard desktop menu/event-loop semantics.
 
-## Your first app
+## Your First App
 
 This is the whole app — one `main`, no `#[cfg]`, no direct backend setup:
 
@@ -93,7 +93,7 @@ cargo run --features cocoa-backend --example first_app    # macOS
 cargo run --example first_app   # Mock lane: builds the graph and exits
 ```
 
-### Wire the same app into your own crate
+### Wire the Same App into Your Own Crate
 
 For a new crate, use the crates.io dependency below and expose backend features
 in your own manifest. `Cargo.lock` records the resolved 1.0 version:
@@ -128,7 +128,7 @@ cfg-free entry point also constructs the headless fallback. A lean consumer that
 does not need that fallback can omit `mock`; `routes` is required only when you
 use `Routes`. The library's normal defaults select `full`, including both.
 
-## Keeping widgets in sync
+## Keeping Widgets in Sync
 
 Rendering on every event is wasteful: setting a widget to the value it
 already has still costs a native call (and can disturb focus, selection, or
@@ -173,7 +173,7 @@ writes. `bindings.writes()`/`bindings.skipped()` let tests assert that (the
 TODO board walkthrough does), and `bindings.clear()` forces a full refresh
 after changing widgets outside the binding set.
 
-## Step 1: The `Ui` manager underneath
+## Step 1: The `Ui` Manager Underneath
 
 `app::run` owns the window lifecycle; the reactive surface underneath is the
 `Ui` manager. Headless tests, custom loops, and embedded flows drive it
@@ -201,7 +201,7 @@ cargo run --features gtk-backend --example gui_multi_widget
 cargo run --features windows-backend --example gui_multi_widget
 ```
 
-## Step 2: Create a window with two layout sections
+## Step 2: Create a Window with Two Layout Sections
 
 Create a window and root container, then split content into a vertical and a horizontal section.
 
@@ -228,7 +228,7 @@ fn main() -> GuiResult<()> {
 }
 ```
 
-## Step 3: Add controls
+## Step 3: Add Controls
 
 Add a title, a text area, a checkbox, a button, and a status label to the
 layout from Step 2:
@@ -248,14 +248,14 @@ ui.attach(content, run_button)?;
 ui.attach(content, status)?;
 ```
 
-### Text input choices
+### Text Input Choices
 
 - Use `WidgetKind::TextInput` for single-line values (names, short fields, compact forms).
 - Use `WidgetKind::TextArea` for multiline editing (notes, descriptions, larger text blocks).
 - Both widgets are updated through the same API: `Ui::set_text(widget_id, value)`.
 - In event handling, both emit `UiEvent::TextChanged` when their contents change.
 
-## Step 4: Add a native menu
+## Step 4: Add a Native Menu
 
 Add a File menu with a Quit item, and attach it to the window from Step 2:
 
@@ -267,7 +267,7 @@ ui.attach_menu_to_window(window, file_menu)?;
 
 Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 
-## Step 5: Add native dialogs
+## Step 5: Add Native Dialogs
 
 Create file-chooser and alert dialogs, set each alert's severity, and attach
 them to the content column from Step 2:
@@ -309,14 +309,14 @@ ui.run_routed(&routes, |ui, message| {
 
 `AlertDialog` uses system-native info/warning/error icons on GTK and Win32.
 
-### Dialogs quick reference
+### Dialogs Quick Reference
 
 | Widget | Create | Configure | Event | Native behavior |
 |---|---|---|---|---|
 | `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path) }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
 | `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
 
-## Step 6: Register callbacks
+## Step 6: Register Callbacks
 
 Register close, resize, and menu callbacks on the window and Quit item from
 the earlier steps:
@@ -335,7 +335,7 @@ ui.on_menu_item_selected(quit_item, || {
 })?;
 ```
 
-## Step 7: Show the window and run the loop
+## Step 7: Show the Window and Run the Loop
 
 Show the window and park the backend until it closes:
 
@@ -444,7 +444,7 @@ fn main() -> GuiResult<()> {
 }
 ```
 
-## Workflow examples
+## Workflow Examples
 
 Once the small tutorial app works, use the executable examples as your next
 layer of documentation:
@@ -468,7 +468,7 @@ Mock entry point. The [widget reference](../reference/widget-reference.md) docum
 shared setters and events; the [testing matrix](../quality/testing-matrix.md) shows which
 commands belong to compile, Mock, native-smoke, and screenshot validation.
 
-## Complete runnable references
+## Complete Runnable References
 
 - First app from this tutorial: `apps/native-gui-examples/examples/first_app.rs`
 - Project scaffold built on the same APIs: [`starter-template/`](../../starter-template)
@@ -486,7 +486,7 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 - Container directions side-by-side: `apps/native-gui-examples/examples/gui_widget_container_directions.rs`
 - Headless widget coverage: `crates/native-gui/tests/functional_flow.rs` (Mock backend)
 
-### Thumbnail grids and background work
+### Thumbnail Grids and Background Work
 
 `gui_photo_gallery` is the reference pattern for work that is too slow for the
 UI thread: worker threads (`ThumbnailPool`, capped at two decoders) read and
@@ -500,7 +500,7 @@ round-trip through a versioned, atomically written store under
 `cargo run --example mock_photo_gallery`, and pin a folder for screenshot runs
 with `NATIVE_GUI_GALLERY_FOLDER=<dir>`.
 
-### Loading WYSIWYG design documents
+### Loading WYSIWYG Design Documents
 
 Designs saved by the WYSIWYG editor use a versioned `.native-gui-design.json` schema.
 Any app can load one through the backend-agnostic editor core. Depend on that
@@ -565,7 +565,7 @@ cargo run --features windows-backend --example gui_widget_file_chooser_dialog
 cargo run --features windows-backend --example gui_widget_alert_dialog
 ```
 
-### Vulkan renderer integration note
+### Vulkan Renderer Integration Note
 
 If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)` to get backend-native surface data.
 
@@ -576,14 +576,14 @@ If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)
 
 The `gui_widget_vulkan_canvas` example includes a full Vulkan render path under `--features <backend>,vulkan-demo` and animates a colored cube in the canvas.
 
-## Common mistakes
+## Common Mistakes
 
 - Calling native examples without platform feature flags.
 - Attaching children to widgets that are not valid parents.
 - Expecting events before entering a backend loop or dispatch cycle.
 - Registering menu callbacks before creating/adding that menu item.
 
-## Next steps
+## Next Steps
 
 - [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
 - [Widget reference](../reference/widget-reference.md) — every widget, setter, and event with backend notes.

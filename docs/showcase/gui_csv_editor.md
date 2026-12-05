@@ -8,25 +8,25 @@ Example: [`gui_csv_editor`](../../apps/native-gui-examples/examples/gui_csv_edit
 
 ## Actions
 
-- [Open a CSV and preview the import](#open-preview) — *Open CSV…*
-- [Confirm the import](#confirm-import) — *Confirm import*
-- [Next page](#next-page) — *Next / index*
-- [Previous page](#previous-page) — *Previous page*
-- [Inspect a cell](#select-cell) — *Click a grid cell*
-- [Filter records](#filter) — *Filter*
-- [Reset the view](#reset-view) — *Reset view*
-- [Sort by the selected column](#sort) — *Sort col*
-- [Validate a column](#validate) — *Validate*
-- [Edit a cell](#apply-cell) — *Apply cell*
-- [Undo an edit](#undo) — *Undo*
-- [Redo an edit](#redo) — *Redo*
-- [Copy cells](#copy) — *Copy*
-- [Paste cells](#paste) — *Paste*
-- [Export the visible records](#export) — *Export visible…*
+- [Open a CSV and Preview the Import](#open-preview) — *Open CSV…*
+- [Confirm the Import](#confirm-import) — *Confirm import*
+- [Next Page](#next-page) — *Next / index*
+- [Previous Page](#previous-page) — *Previous page*
+- [Inspect a Cell](#select-cell) — *Click a grid cell*
+- [Filter Records](#filter) — *Filter*
+- [Reset the View](#reset-view) — *Reset view*
+- [Sort by the Selected Column](#sort) — *Sort col*
+- [Validate a Column](#validate) — *Validate*
+- [Edit a Cell](#apply-cell) — *Apply cell*
+- [Undo an Edit](#undo) — *Undo*
+- [Redo an Edit](#redo) — *Redo*
+- [Copy Cells](#copy) — *Copy*
+- [Paste Cells](#paste) — *Paste*
+- [Export the Visible Records](#export) — *Export visible…*
 
 <a id="open-preview"></a>
 
-## Open a CSV and preview the import
+## Open a CSV and Preview the Import
 
 **Trigger:** Open CSV… · **Step id:** `open-preview`
 
@@ -38,7 +38,7 @@ The sniffed import proposal: detected delimiter, header row, and a preview page 
 
 <a id="confirm-import"></a>
 
-## Confirm the import
+## Confirm the Import
 
 **Trigger:** Confirm import · **Step id:** `confirm-import`
 
@@ -50,7 +50,7 @@ The confirmed document, indexed and shown one page at a time in the grid.
 
 <a id="next-page"></a>
 
-## Next page
+## Next Page
 
 **Trigger:** Next / index · **Step id:** `next-page`
 
@@ -62,7 +62,7 @@ Page two of the indexed records; indexing continues on demand as you page.
 
 <a id="previous-page"></a>
 
-## Previous page
+## Previous Page
 
 **Trigger:** Previous page · **Step id:** `previous-page`
 
@@ -74,7 +74,7 @@ Back to the first page, header row included.
 
 <a id="select-cell"></a>
 
-## Inspect a cell
+## Inspect a Cell
 
 **Trigger:** Click a grid cell · **Step id:** `select-cell`
 
@@ -86,7 +86,7 @@ Selecting a cell loads its value into the inspector below the grid.
 
 <a id="filter"></a>
 
-## Filter records
+## Filter Records
 
 **Trigger:** Filter · **Step id:** `filter`
 
@@ -98,7 +98,7 @@ Every record that mentions Germany in any column.
 
 <a id="reset-view"></a>
 
-## Reset the view
+## Reset the View
 
 **Trigger:** Reset view · **Step id:** `reset-view`
 
@@ -110,7 +110,7 @@ Clears the filter and sort and returns to all document records.
 
 <a id="sort"></a>
 
-## Sort by the selected column
+## Sort by the Selected Column
 
 **Trigger:** Sort col · **Step id:** `sort`
 
@@ -122,7 +122,7 @@ Deals sorted by stage, the column of the selected cell.
 
 <a id="validate"></a>
 
-## Validate a column
+## Validate a Column
 
 **Trigger:** Validate · **Step id:** `validate`
 
@@ -134,7 +134,7 @@ Validate counts blanks once and applies the type the column fits (number here), 
 
 <a id="apply-cell"></a>
 
-## Edit a cell
+## Edit a Cell
 
 **Trigger:** Apply cell · **Step id:** `apply-cell`
 
@@ -146,7 +146,7 @@ A deal moved to Closed Won through the inspector, committed as an undoable trans
 
 <a id="undo"></a>
 
-## Undo an edit
+## Undo an Edit
 
 **Trigger:** Undo · **Step id:** `undo`
 
@@ -158,7 +158,7 @@ The previous edit rolled back.
 
 <a id="redo"></a>
 
-## Redo an edit
+## Redo an Edit
 
 **Trigger:** Redo · **Step id:** `redo`
 
@@ -170,7 +170,7 @@ The undone edit re-applied.
 
 <a id="copy"></a>
 
-## Copy cells
+## Copy Cells
 
 **Trigger:** Copy · **Step id:** `copy`
 
@@ -182,7 +182,7 @@ The selected cell copied to the clipboard as quoted TSV.
 
 <a id="paste"></a>
 
-## Paste cells
+## Paste Cells
 
 **Trigger:** Paste · **Step id:** `paste`
 
@@ -194,7 +194,7 @@ A copied company name pasted into another deal as one edit transaction.
 
 <a id="export"></a>
 
-## Export the visible records
+## Export the Visible Records
 
 **Trigger:** Export visible… · **Step id:** `export`
 

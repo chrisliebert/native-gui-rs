@@ -1,4 +1,4 @@
-# Canvas API RFC (frozen decisions)
+# Canvas API RFC (Frozen Decisions)
 
 Status: **frozen 2026-09-12**. Derived from
 the drawing API migration spike ("Recommended Public Model"). The
@@ -27,7 +27,7 @@ The compile prototype that fixes the vocabulary in code lives in
 - There is no portable `PaintEvent` callback. Backends replay a retained
   display list without calling application code during OS paint.
 
-## 2. Coordinates and units
+## 2. Coordinates and Units
 
 - Origin: top-left; positive axes: right (x), down (y).
 - Unit: one device-independent pixel (DIP) at 96 DPI; stroke width `1.0` is one
@@ -38,7 +38,7 @@ The compile prototype that fixes the vocabulary in code lives in
   hairline control, if ever needed, is a distinct `StrokeWidth::Hairline`
   capability rather than overloading `0.0`.
 
-## 3. Scene model and ownership
+## 3. Scene Model and Ownership
 
 - A scene is an **immutable display list**: `CanvasScene { content_size,
   commands }`.
@@ -55,7 +55,7 @@ The compile prototype that fixes the vocabulary in code lives in
   scenes are **not** auto-fitted: content is clipped to the viewport and
   applications implement zoom/pan with transforms.
 
-## 4. Geometry: owned, `f32` (decision)
+## 4. Geometry: Owned, `f32` (Decision)
 
 Decision: **owned geometry types with `f32` scalars**; no `kurbo` dependency in
 the portable tier.
@@ -70,7 +70,7 @@ the portable tier.
   `Affine`, and a segmented `Path` (`MoveTo`/`LineTo`/`QuadTo`/`CubicTo`/
   `Close`). Colors are `Rgba8` (straight alpha) in the portable tier.
 
-## 5. Recorder semantics and error timing (decision)
+## 5. Recorder Semantics and Error Timing (Decision)
 
 Decision: **synchronous validation at record time; renderer failures are
 events.**
@@ -88,7 +88,7 @@ events.**
 - Replay errors (`CanvasRenderFailed`) are reserved for runtime failures
   (device loss, resource eviction, native error paths), not for API misuse.
 
-## 6. Command vocabulary (portable tier)
+## 6. Command Vocabulary (Portable Tier)
 
 - Clear/background: explicit `clear(color)` or transparent default (§7).
 - Shapes: fill/stroke for rect, rounded rect, ellipse, and path; fill rules
@@ -107,7 +107,7 @@ events.**
   conveniences lowered to paths or explicit non-goals; do not copy the wxDC
   surface.
 
-## 7. Background and clear policy
+## 7. Background and Clear Policy
 
 - Default: **transparent**; the widget's configured background shows through.
 - `clear(color)` sets an opaque background as an ordinary first command; grid
@@ -115,7 +115,7 @@ events.**
   **application scene content** (the WYSIWYG builder), never backend-injected
   (removes the GTK legacy behavior).
 
-## 8. Images and text as resources
+## 8. Images and Text as Resources
 
 - Images: stable `ImageId` handles minted by `Ui::load_canvas_image(...)`
   (in-memory RGBA first, encoded PNG/JPEG behind the existing image-loading
@@ -130,7 +130,7 @@ events.**
   Text); parity is semantic, not glyph-identical. Deterministic fixtures use a
   bundled test font.
 
-## 9. Viewport, metrics, and invalidation
+## 9. Viewport, Metrics, and Invalidation
 
 - `CanvasMetrics { viewport: Size, scale_factor: f32 }`, reported through
   `UiEvent::CanvasMetricsChanged` after realization, allocation changes, and
@@ -144,7 +144,7 @@ events.**
 - During resize the backend paints the old scene immediately; the application
   may submit a viewport-specific replacement.
 
-## 10. Capability tiers
+## 10. Capability Tiers
 
 - **Portable**: RGBA clear/fill/stroke; rect/ellipse/path geometry; affine
   transforms and intersecting clips; solid paint (+ gradients after the gate);
@@ -160,7 +160,7 @@ events.**
   containment, and prominent non-portability. They never count as portable
   parity.
 
-## 11. Compatibility plan for the current `CanvasScene`
+## 11. Compatibility Plan for the Current `CanvasScene`
 
 The first-cut `CanvasScene { primitives: Vec<CanvasPrimitive>, logical_width,
 logical_height }` is a **legacy scene** until the implementation rows land:
@@ -176,7 +176,7 @@ logical_height }` is a **legacy scene** until the implementation rows land:
    the legacy path is removed.
 4. `logical_width`/`logical_height` map to `content_size`.
 
-## 12. Renderer targets (decision targets, not portable API)
+## 12. Renderer Targets (Decision Targets, Not Portable API)
 
 - GTK4: Cairo (geometry) + Pango (text).
 - Win32: Direct2D + DirectWrite + WIC as the production path; GDI
@@ -185,7 +185,7 @@ logical_height }` is a **legacy scene** until the implementation rows land:
 - Reference rasterizer: `tiny-skia` behind a dev-only feature, gated by the
   two-week prototype (kill criteria in the spike).
 
-## 13. Explicit non-goals
+## 13. Explicit Non-Goals
 
 - Painting over arbitrary native controls; transparent native child surfaces.
 - Portable `PaintEvent`/immediate-mode callbacks.
@@ -203,7 +203,7 @@ logical_height }` is a **legacy scene** until the implementation rows land:
 
 ---
 
-## Superseding note: full-canvas raster surface (2026-09-13)
+## Superseding Note: Full-Canvas Raster Surface (2026-09-13)
 
 The paint application (`docs/prds/prd-paint-app.md`) needs one capability before
 the recorder, native renderer parity and image resources can generalize it: display an application-owned RGBA buffer

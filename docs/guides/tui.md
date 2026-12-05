@@ -9,7 +9,7 @@ The crate is `crates/native-gui-tui/`. Enable it with the `tui-backend`
 feature (that flag also turns on the e2e adapter, the same way `gtk-backend`
 does). It has no third-party dependencies.
 
-## How it works
+## How It Works
 
 Every frame is a `CellGrid`. `TuiBackend::render` draws the widget tree into
 that grid and bumps a frame sequence number. A frame is only treated as
@@ -38,7 +38,7 @@ Default compressed sizes stay small enough for an 80×24 grid
 (`MAX_COMPRESSED_ROWS` is 3, `MAX_COMPRESSED_COLS` is 20) so a fixed footer
 can still fit.
 
-### Interactive terminal
+### Interactive Terminal
 
 `crates/native-gui-tui/src/bin/tui_runner.rs` is an interactive runner for
 showcase scenes. It enters the alternate screen, draws 24-bit ANSI color,
@@ -62,7 +62,7 @@ Without a TTY, that still exercises the in-memory grid. With
 `NATIVE_GUI_TUI_CAPTURE_PATH` set, it can write a PNG instead of (or as well
 as) talking to a terminal.
 
-## Test and capture
+## Test and Capture
 
 ```bash
 cargo test -p native-gui-tui

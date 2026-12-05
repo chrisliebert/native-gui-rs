@@ -8,17 +8,17 @@ Example: [`gui_controls_lab`](../../apps/native-gui-examples/examples/gui_contro
 
 ## Actions
 
-- [Controls catalog overview](#overview) — *Launch*
-- [Filter by Input category](#filter-category) — *Category list › Input*
-- [Select control for live inspection](#select-control) — *Controls list › Slider*
-- [Search catalog by keyword](#search-catalog) — *Search input › Button*
-- [Inspect and update control text](#inspect-text) — *Inspector › Text input*
-- [Disable preview control](#toggle-disabled) — *Inspector › Enabled checkbox*
-- [Reset inspector properties](#reset-preview) — *Inspector › Reset*
+- [Controls Catalog Overview](#overview) — *Launch*
+- [Filter by Input Category](#filter-category) — *Category list › Input*
+- [Select Control for Live Inspection](#select-control) — *Controls list › Slider*
+- [Search Catalog by Keyword](#search-catalog) — *Search input › Button*
+- [Inspect and Update Control Text](#inspect-text) — *Inspector › Text input*
+- [Disable Preview Control](#toggle-disabled) — *Inspector › Enabled checkbox*
+- [Reset Inspector Properties](#reset-preview) — *Inspector › Reset*
 
 <a id="overview"></a>
 
-## Controls catalog overview
+## Controls Catalog Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -30,7 +30,7 @@ Initial catalog listing all 32 portable widgets with category filters.
 
 <a id="filter-category"></a>
 
-## Filter by Input category
+## Filter by Input Category
 
 **Trigger:** Category list › Input · **Step id:** `filter-category`
 
@@ -42,7 +42,7 @@ Filters catalog to show Input controls (TextInput, Slider, DatePicker...).
 
 <a id="select-control"></a>
 
-## Select control for live inspection
+## Select Control for Live Inspection
 
 **Trigger:** Controls list › Slider · **Step id:** `select-control`
 
@@ -54,7 +54,7 @@ Selects Slider displaying its description and inspector properties.
 
 <a id="search-catalog"></a>
 
-## Search catalog by keyword
+## Search Catalog by Keyword
 
 **Trigger:** Search input › Button · **Step id:** `search-catalog`
 
@@ -66,7 +66,7 @@ Filters catalog to controls matching the query 'Button'.
 
 <a id="inspect-text"></a>
 
-## Inspect and update control text
+## Inspect and Update Control Text
 
 **Trigger:** Inspector › Text input · **Step id:** `inspect-text`
 
@@ -78,7 +78,7 @@ Updates preview control text and logs the property change.
 
 <a id="toggle-disabled"></a>
 
-## Disable preview control
+## Disable Preview Control
 
 **Trigger:** Inspector › Enabled checkbox · **Step id:** `toggle-disabled`
 
@@ -90,7 +90,7 @@ Toggles enabled state verifying disabled visual appearance.
 
 <a id="reset-preview"></a>
 
-## Reset inspector properties
+## Reset Inspector Properties
 
 **Trigger:** Inspector › Reset · **Step id:** `reset-preview`
 

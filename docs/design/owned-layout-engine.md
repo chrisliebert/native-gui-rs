@@ -1,4 +1,4 @@
-# Specification: Original Native GUI-owned layout engine
+# Specification: Original Native GUI-Owned Layout Engine
 
 > **Spec type:** Infrastructure/migration; load-bearing F2 (acceptance),
 > F4 (executor context), F5 (failure conditions); supporting F1, F3, F6.
@@ -297,20 +297,20 @@ revalidate before execution if more than 30 days old.
 
 ## Adversarial Self-Critique
 
-### Weakness 1: Public styles are wider than application examples
+### Weakness 1: Public Styles Are Wider than Application Examples
 
 - **Assumption:** inventory can bound required behavior without a silent downgrade.
 - **If wrong:** replacement passes demos but breaks external raw-style callers.
 - **Watch:** any reachable field lacking a fixture and migration classification.
 
-### Weakness 2: Current engine is an imperfect oracle
+### Weakness 2: Current Engine Is an Imperfect Oracle
 
 - **Assumption:** differential failures can be classified against independent rules.
 - **If wrong:** grid display resets or seeded natural-size quirks become permanent.
 - **Watch:** construction-only grid coverage or expected results copied without
   independent reasoning; stop and add runtime geometry cases.
 
-### Weakness 3: Shared rectangles do not prove native allocation
+### Weakness 3: Shared Rectangles Do Not Prove Native Allocation
 
 - **Assumption:** backend mapping can honor the contract without feedback loops.
 - **If wrong:** GTK native packing, Win32 rounding or Cocoa flipped coordinates
@@ -325,7 +325,7 @@ revalidate before execution if more than 30 days old.
 | Independent or native fixtures contradict pinned oracle output | AC-2/AC-3, corpus | Old behavior cannot be assumed correct |
 | Frozen budget/tolerance fails reproducibly | AC-3/AC-6/AC-7 | Fix or approve explicit evidence-backed policy change |
 | Native scale host unavailable or layout seam changes during implementation | Dependencies, native milestones | Cutover evidence remains blocked |
-## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (step 001)
+## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (Step 001)
 
 > **Status:** Frozen 2026-10-08 UTC (step 001 completion gate).
 > **Scope:** Exhaustive inventory of Taffy types/styles/tree interfaces across Native GUI,
@@ -573,7 +573,7 @@ let node = Container::vertical()
     .min_size(200.0, 150.0);
 ```
 
-### 8.7 Frozen Baseline Benchmarks, Oracle Comparison Policy and Immutable Budgets (step 003)
+### 8.7 Frozen Baseline Benchmarks, Oracle Comparison Policy and Immutable Budgets (Step 003)
 
 > **Status:** Frozen 2026-10-08 UTC (step 003 completion gate).
 > **Scope:** Independent geometry corpus frozen in `tests/fixtures/layout/`, Taffy 0.14 oracle comparison tolerance contract, reproducible multi-node benchmark baselines, and performance/allocation budgets for this work.

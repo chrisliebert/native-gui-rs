@@ -75,7 +75,7 @@ portable Vulkan surface; `MetalCanvas` is the GPU surface there. Operations a
 kind doesn't support return `GuiError::UnsupportedWidget` instead of silently
 doing nothing.
 
-#### Menus, dialogs and clipboard
+#### Menus, Dialogs and Clipboard
 Menus map to `NSMenu`. The attached menu becomes the app's menu bar through
 `NSApp.setMainMenu_`, and shortcuts are parsed into key equivalents.
 `show_confirm_dialog` uses an app-modal `NSAlert.runModal`, and the clipboard
@@ -105,7 +105,7 @@ change. `plan_split` places split panes and respects `dividerThickness`. A
 the shared layout engine (`crates/native-gui-core/src/layout`), the computed
 frames win and Cocoa's own flow doesn't overwrite them.
 
-#### Details that keep controls looking right
+#### Details That Keep Controls Looking Right
 - `LinkLabel` uses the system link color (`NSColor linkColor`) with a single
   underline.
 - Toolbar text buttons get a bordered bezel, and the standard roles (New, Open,
@@ -116,7 +116,7 @@ frames win and Cocoa's own flow doesn't overwrite them.
   `Canvas` has an `NSShadow`.
 - `TextArea` paints its background through its `documentView`.
 
-#### System tray
+#### System Tray
 The tray uses `NSStatusItem` with `NSStatusBar` menus. An attached `MenuId`
 becomes an `NSMenu` that dispatches `UiEvent::MenuItemSelected`. An item with a
 menu pops that menu, as AppKit does; an item without one emits
@@ -129,7 +129,7 @@ pixel-readback unit tests in `crates/native-gui-cocoa/src/lib.rs`, and the
 `tray_live_smoke` example in `crates/native-gui-cocoa/examples/` check it on a
 real Mac.
 
-### What has been verified on a Mac
+### What Has Been Verified on a Mac
 
 - The full test suite passes on Apple Silicon, with live AppKit windows, event
   loops and control interactions across the core and collection widgets.
@@ -204,7 +204,7 @@ headless CI result.
 
 This is the working plan for a contributor with a real Mac. Run the lanes in order, record what each one showed, and keep compile-only results separate from AppKit runtime results.
 
-### Session kickoff (run from Terminal.app)
+### Session Kickoff (Run from Terminal.app)
 
 Everything below works from a plain terminal. Start with:
 

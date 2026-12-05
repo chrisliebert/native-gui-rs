@@ -387,7 +387,7 @@ flowchart TD
 - **Attack**: Untrusted `WindowGeometry` or example design JSON files loaded via optional `serde_json` helpers attempting to exhaust memory or place off-screen windows.
 - **Mitigation**: Serialization is opt-in behind the `serde` feature (`crates/native-gui-core/src/window_state.rs`), validates schema structures via `serde_json`, enforces minimum dimensions (`ensure_minimum_size`), and clamps restored frames to live monitor bounds (`clamp_to_displays`).
 
-#### Threat Vector 4: Re-entrancy & Event Flood Exhaustion
+#### Threat Vector 4: Re-Entrancy & Event Flood Exhaustion
 - **Attack**: Simulating thousands of simultaneous click or resize events to trigger re-entrant handler execution and stack exhaustion.
 - **Mitigation**: Staged event dispatch (`Ui::dispatch_events`) with built-in echo suppression (`echo_suppression`) and bounded FIFO queues (`DEFAULT_TASK_QUEUE_CAPACITY`) in `UiProxy`.
 

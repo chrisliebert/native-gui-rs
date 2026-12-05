@@ -22,7 +22,7 @@ First stable release. The 1.0 API is the shared widget model in `native-gui-core
 - The PropertyGrid, StyledText and WebView examples have a menu bar and an art-provider toolbar wired to the widget's own operations, and all three are in the screenshot gallery.
 - Win32 menu shortcuts accept arrow, Home, End, Page Up, Page Down, Insert and Backspace keys (for example `Alt+Left`).
 
-### Changed (breaking relative to 0.1.x)
+### Changed (Breaking Relative to 0.1.x)
 - `gtk-backend` no longer enables `e2e` (and through it the Mock backend). A crate that uses `native_gui::e2e` or Mock types with only `gtk-backend` must add `e2e` (or `mock`) explicitly. `tui-backend` is unchanged.
 - `Routes::on(id, msg)` now fires only for user actions, as defined by `UiEvent::is_action()`: clicks, activation, Enter, toggles, selection, value and date changes, and tool, link and menu acceptance. It no longer fires for focus, key, pointer or text-edit notifications, so a focused Quit button no longer quits and one click gives one message. Use the new `Routes::on_any` for the old every-event behaviour.
 

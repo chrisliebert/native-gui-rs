@@ -2,7 +2,7 @@
 
 Use this checklist before tagging a release.
 
-## 1) Versioning and notes
+## 1) Versioning and Notes
 - [ ] Confirm target version in `Cargo.toml`.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
@@ -10,30 +10,30 @@ Use this checklist before tagging a release.
 - [ ] If adding new widget families, follow the closed-world checklist in `CONTRIBUTING.md` (`ALL_KINDS`, `WidgetSpec`, `WidgetProperty` applicability, `gui_widget_*`/`mock_widget_*` pairs) and update `docs/reference/widget-reference.md` before code/examples/tests.
 - [ ] Update `ADOPTERS.md` if new production adopters are known (PRD metric 7.2).
 
-## 2) Local validation
+## 2) Local Validation
 - [ ] `cargo nextest run --profile ci`
 - [ ] `cargo check --examples`
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --all-targets`
 - [ ] `bash scripts/capture_gui_widget_screenshots.sh` (docs screenshot refresh + manifest)
 
-### Linux native validation
+### Linux Native Validation
 - [ ] `cargo nextest run --profile ci --no-default-features --features gtk-backend`
 - [ ] `cargo check --examples --features gtk-backend`
 - [ ] `bash scripts/run_widget_examples.sh`
 
-### Windows native validation
+### Windows Native Validation
 - [ ] `cargo nextest run --profile ci --no-default-features --features windows-backend`
 - [ ] `cargo check --examples --features windows-backend`
 - [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`
 
-### Builder evidence
+### Builder Evidence
 - [ ] Refresh the builder's editor captures on every lane you can run: `powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor` (Windows) and `bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor` (Linux/Xvfb); macOS stays Mac-gated.
 - [ ] Capture the builder preview on each lane (`View > Run Preview` opens a second window) and keep the editor + preview pair with the release evidence (capture procedure: `docs/quality/testing-matrix.md#screenshots-and-visual-regression`).
 - [ ] View-check every builder capture: panes visible/resizable/DPI-correct, token-correct contrast, no stale frame.
 - [ ] `python scripts/update_screenshot_gallery.py --verify` after the builder captures.
 
-## 3) Feature spot-checks
+## 3) Feature Spot-Checks
 - [ ] Background color + position APIs (`set_background_color`, `set_position`) verified in native examples.
 - [ ] Spin controls verified in native example (`gui_spin_control`, checkbox + combo speed selection).
 - [ ] Data widgets (`DataList`, `DataGrid`) verified in native examples and Mock tests.

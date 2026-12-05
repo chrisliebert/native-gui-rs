@@ -1,4 +1,4 @@
-# Internationalization (i18n) and Localization (l10n) Recipe
+# Internationalization (I18n) and Localization (L10n) Recipe
 
 > Normative specification: Shared Localization Substrate  
 > API Reference: [`crate::i18n`](../../crates/native-gui-core/src/i18n.rs)  
@@ -394,7 +394,7 @@ assert_eq!(da_words, vec!["Æble", "Øl", "Ål"]);
 
 In high-quality native desktop software, users can switch languages on the fly from a Settings dialog or Menu without restarting the process.
 
-### The Re-rendering Pattern
+### The Re-Rendering Pattern
 
 1. **Retain Widget Handles**: Store the `WidgetId`s of controls whose text needs updating.
 2. **Execute Locale Switch**: Call `localizer.set_locale(new_locale)`. This returns `true` only if the locale actually changed.

@@ -491,7 +491,7 @@ echo "==> AppImage created at ${TARGET_DIR}/${APP_NAME}-x86_64.AppImage"
 
 ---
 
-## Part 3: macOS Distribution (.app Bundle & DMG)
+## Part 3: macOS Distribution (.App Bundle & DMG)
 
 On macOS, binaries cannot be distributed as raw Mach-O executables. macOS requires a structured **Application Bundle** (`.app`) directory containing metadata (`Info.plist`), an iconset (`.icns`), and code-signed Mach-O binaries.
 

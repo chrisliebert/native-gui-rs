@@ -10,7 +10,7 @@ build can leave it out; you then have to select a backend explicitly.
 
 The crate is `crates/native-gui-mock/`.
 
-## What it is good for
+## What It Is Good For
 
 - Deterministic tests of layout, property changes, menus, dialogs and event
   flows, without Xvfb, a GPU or a desktop session.
@@ -24,7 +24,7 @@ It models the widget graph and the events an app would see. It does not
 prove that a pixel was drawn by Win32, GTK or AppKit; the native backends
 and their smoke scripts do that.
 
-## Running it
+## Running It
 
 ```bash
 # default features already include mock

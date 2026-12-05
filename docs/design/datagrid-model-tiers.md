@@ -42,7 +42,7 @@ Out of scope (explicit non-goals):
 - No async runtime dependency. Background loading rides the existing
   `UiProxy`/`TaskCommand` substrate (`crates/native-gui-core/src/async_ui.rs`).
 
-## 2. What exists today (grounded source audit)
+## 2. What Exists Today (Grounded Source Audit)
 
 Every line below was read for this record. Anchors name the symbol (or the
 enclosing function) rather than a line number, so an edit above them cannot
@@ -75,7 +75,7 @@ Conclusions that constrain everything below:
 3. Nothing in the trait expresses "this cell may not be resident yet", so a
    lazy model can only block, return a placeholder, or be pre-warmed.
 
-## 3. The `DataGridModel` contract as it stands
+## 3. The `DataGridModel` Contract as It Stands
 
 A conforming model must satisfy, on every lane:
 
@@ -92,12 +92,12 @@ A conforming model must satisfy, on every lane:
   1×1 span"; a lazy model that cannot answer them for an unfetched cell must
   default safely rather than fetch.
 
-## 4. Storage tiers
+## 4. Storage Tiers
 
 The tiers differ in *where a cell's bytes live*, not in the rendering
 contract. All three implement the same `DataGridModel` trait.
 
-### 4.1 T0 — In-memory (shipped)
+### 4.1 T0 — In-Memory (Shipped)
 
 `SimpleDataGridModel` or an app-provided `Vec`-backed model. The whole matrix
 is resident. This is the only tier with real usage today.
@@ -109,7 +109,7 @@ is resident. This is the only tier with real usage today.
 - Contract risk: `col_count` reads the first row only, so a ragged model
   under-reports columns; callers must pre-rectangularise.
 
-### 4.2 T1 — Windowed (bounded resident window)
+### 4.2 T1 — Windowed (Bounded Resident Window)
 
 The model owns a bounded resident window (a row cache) over an addressable
 source, fetching rows on demand and evicting by policy. The source may be an
@@ -124,7 +124,7 @@ in-memory builder, a decoded column store, or the front end of T2.
   window off the UI thread and only ever install a model whose visible band is
   resident. §6 argues for (c) combined with (b).
 
-### 4.3 T2 — File-backed (indexed on disk)
+### 4.3 T2 — File-Backed (Indexed on Disk)
 
 The source is an immutable file plus an index (for example fixed-stride rows,
 or an offset table): the same shape the benchmark contract's "Lazy profile"
@@ -138,7 +138,7 @@ T2 is not a new trait; it is a T1 source.
   AppKit data-source callback. A T2 model that reads the file inside
   `value_at` is a design error.
 
-## 5. Eviction and lifetime rules
+## 5. Eviction and Lifetime Rules
 
 These rules are proposed as the contract (not yet implemented):
 
@@ -171,7 +171,7 @@ These rules are proposed as the contract (not yet implemented):
    "model swap resets the rows baseline" rule on Win32
    (`crates/native-gui-win32/src/lib.rs`, `Backend::set_data_grid_model`).
 
-## 6. Threading: `!Send` model versus background loading
+## 6. Threading: `!Send` Model Versus Background Loading
 
 `Ui<B>` is `!Send`/`!Sync` and a model is moved to the backend on the UI
 thread, so **the model itself may not be shared with a worker**. Two legal
@@ -205,7 +205,7 @@ schedule a repaint, never block the paint.** The exact spelling of that
 signal (a trait method, a `UiEvent`, or a drain-time callback) is an open
 question (§11) and belongs to the implementation row.
 
-## 7. Per-backend feasibility
+## 7. Per-Backend Feasibility
 
 The key finding is that **display-side virtualization already exists on every
 native lane**; the work is provider-side plus, on some lanes, bounding the
@@ -245,7 +245,7 @@ resident metric arrays.
 - Required guarantee: `row_count` is cheap and stable (the extent is computed
   once per install), and `value_at` is non-blocking.
 
-### 7.3 Win32 (`LVS_OWNERDATA` virtual list)
+### 7.3 Win32 (`LVS_OWNERDATA` Virtual List)
 
 - Today: `DataGrid` is **not** a `SysListView32` with `LVS_OWNERDATA`; it is a
   custom window whose `WM_PAINT` (`data_grid_window_proc`) draws cells and
@@ -268,7 +268,7 @@ resident metric arrays.
   scrollbar refresh (Win32 clamps to `row_count - 1` before reading, in
   `data_grid_cell_at`).
 
-### 7.4 Cocoa (NSTableView data source)
+### 7.4 Cocoa (NSTableView Data Source)
 
 - Today: cell-based `NSTableView`; the `NativeGuiTableBridge` data source
   (`crates/native-gui-cocoa/src/lib.rs`) answers
@@ -292,7 +292,7 @@ resident metric arrays.
   into `DataGridModel::set_value_at`. Both paths still await macOS runtime
   evidence.
 
-### 7.5 Per-lane guarantee summary
+### 7.5 Per-Lane Guarantee Summary
 
 | Lane | Display virtualization today | Provider gap | Structural change needed | Host to verify |
 |---|---|---|---|---|
@@ -301,7 +301,7 @@ resident metric arrays.
 | Win32 | yes (`partition_point` cull) | `O(rows)` metric arrays | none | Windows |
 | Cocoa | yes (AppKit data source) | runtime evidence | none | macOS |
 
-## 8. Contract impact
+## 8. Contract Impact
 
 A lazy tier is adoptable **without breaking the current trait** if and only
 if the following hold. These are the guarantees the implementation row must
@@ -324,7 +324,7 @@ Optional, additive (proposed, not implemented): a `DataGridModel::is_row_residen
 repaint precisely on arrival instead of on every drain. This is the one
 trait-surface decision the implementation row owns.
 
-## 9. Verification plan
+## 9. Verification Plan
 
 | Level | What it proves | Where it can run |
 |---|---|---|
@@ -357,7 +357,7 @@ Linux + GTK4) and Cocoa runtime (needs macOS). Those lanes stay gated.
   formatting and model-backed editing; both paths are still
   runtime-unverified, so a Cocoa laziness claim would need a Mac capture.
 
-## 11. Open questions
+## 11. Open Questions
 
 1. Placeholder on a miss (blank cell vs. skeleton) and the exact repaint
    signal: `is_row_resident` on the trait, a `UiEvent::RowsChanged`, or a
@@ -372,9 +372,9 @@ Linux + GTK4) and Cocoa runtime (needs macOS). Those lanes stay gated.
    has no row identity to diff; the design must state that keyed applies are
    outside the lazy contract until a `row_key(row)` hook exists.
 
-## 12. Implementation follow-up
+## 12. Implementation Follow-Up
 
-### 12.1 Landed: core adapter and Mock evidence (2026-10-05)
+### 12.1 Landed: Core Adapter and Mock Evidence (2026-10-05)
 
 The T1 windowed adapter from §11 item 2 is now implemented as a
 library-owned type in `crates/native-gui-core/src/widgets.rs`:
@@ -433,7 +433,7 @@ model-owned slot) is deliberately left open - this record only fixes the
 model-side contract: non-blocking `value_at`, a repaint signal, and an
 apply-through-handle drain path.
 
-### 12.2 Landed: native band bracketing and worker protocol decision (2026-10-05)
+### 12.2 Landed: Native Band Bracketing and Worker Protocol Decision (2026-10-05)
 
 - **Trait surface.** `DataGridModel` gains two defaulted methods:
   `pin_visible_band(first_row, count)` and `clear_pinned_band()`. The

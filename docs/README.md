@@ -7,9 +7,9 @@ Related material is grouped into subfolders: `guides/` (tutorial, cookbook, back
 
 ---
 
-## Choose a starting point
+## Choose a Starting Point
 
-### Try Native GUI before building: run the Example Browser
+### Try Native GUI Before Building: Run the Example Browser
 
 From the repository root, launch the Browser to search the example catalog,
 read each example's description and docs, preview available screenshots, and
@@ -116,7 +116,7 @@ python scripts/update_screenshot_gallery.py
 
 ---
 
-## Platform backends
+## Platform Backends
 
 Each backend has a guide with the widget mapping, build and run commands, tests, and the gaps that are explicit in the code:
 

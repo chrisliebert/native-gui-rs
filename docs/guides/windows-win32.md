@@ -77,7 +77,7 @@ leaves the window open. Without a guard the window closes and you get
 `StyledText` is implemented here behind the `styled-text` feature. `WebView` is
 a separate opt-in (`webview`) and is described below.
 
-### Menus, dialogs and clipboard
+### Menus, Dialogs and Clipboard
 
 Menus are native `HMENU`s. Window menus become the window's menu bar;
 shortcuts are parsed into accelerators. Context menus are supported.
@@ -101,7 +101,7 @@ fill, and reflow when children change. Hidden widgets are skipped, so a
 `hide` frees the slot for siblings. A `(0,0)` position is treated as
 unanchored.
 
-### System tray
+### System Tray
 
 The tray uses the shell notification area (`Shell_NotifyIcon`). A hidden host
 window receives the callbacks. Left-click or keyboard select emits
@@ -119,7 +119,7 @@ and other screen readers can read names, roles and focus. Ordinary Common
 Controls already speak that protocol themselves. The
 [screen-reader audit](../screen-reader-audit.md) records what has been checked.
 
-### WebView (opt-in)
+### WebView (Opt-In)
 
 With the `webview` feature, a `WebView` widget hosts the Microsoft Edge
 WebView2 engine in the container. The Evergreen runtime on the machine is
@@ -129,14 +129,14 @@ used; the backend links the static WebView2 loader, so you do not ship
 fails with a message that tells you to install it. This feature is off by
 default.
 
-### Display scaling
+### Display Scaling
 
 Apps are Per-Monitor DPI aware (v2). When the scale changes, the backend
 takes the new size Windows suggests, rebuilds fonts, icons and toolbars, lays
 the window out again and emits `DisplayChanged`. Details and test steps are
 in [High-DPI Displays](high-dpi.md).
 
-### What has been verified on Windows
+### What Has Been Verified on Windows
 
 - The `win32-windows` job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
   builds and tests the backend on `windows-latest`:
@@ -152,7 +152,7 @@ in [High-DPI Displays](high-dpi.md).
 
 ## Test Plan
 
-### 1. Unit testing
+### 1. Unit Testing
 
 ```powershell
 cargo test -p native-gui-win32 --lib
@@ -163,7 +163,7 @@ These cover widget creation, setter applicability (supported pairs succeed;
 the rest return a typed `UnsupportedWidget` error), message-to-`UiEvent`
 translation, and layout math that does not need a visible window.
 
-### 2. Native smoke
+### 2. Native Smoke
 
 ```powershell
 cargo test --features windows-backend
@@ -189,7 +189,7 @@ Work through these on a real Windows machine. Record the exact commands and
 what each one showed, and keep compile-only results separate from runtime
 results.
 
-### Host setup
+### Host Setup
 
 - A Windows machine with a stable Rust toolchain and, for the CI-equivalent
   command, `cargo-nextest`. CI runs this lane on `windows-latest`.
@@ -201,7 +201,7 @@ rustc -vV
 cargo nextest --version
 ```
 
-### Commands to run in order
+### Commands to Run in Order
 
 ```powershell
 git pull --ff-only
@@ -217,7 +217,7 @@ gallery, pass `-OutputDir` as described in [High-DPI Displays](high-dpi.md)
 and restore `docs/screenshot-gallery.md` and `docs/screenshots/manifest.json`
 afterwards if you did not mean to change them.
 
-### Failure triage
+### Failure Triage
 
 - **Missing `comctl32` visual styles or odd DPI:** check that the example's
   manifest is being embedded (`build.rs`) and that the process is Per-Monitor

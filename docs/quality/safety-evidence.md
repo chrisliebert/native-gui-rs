@@ -5,7 +5,7 @@ defense's Mandatory Revision 2 (which supersedes the earlier Mock-only
 evidence). `scripts/safety_evidence.sh` defines and runs the lanes; this document
 records the results, the exact commands, and what is excluded.
 
-## The safety boundary
+## The Safety Boundary
 
 Unsafe-block counts measured 2026-09-23 (`unsafe {` occurrences; the shared core
 and Mock are written entirely in safe Rust, and all FFI is confined to the
@@ -29,7 +29,7 @@ the lane is compile-verified off-Mac plus runtime-checked in the macOS CI lane
 (tracks that job). Recording that here is part of the evidence: a lane
 without a tool run is labeled, never implied.
 
-## Miri (core + Mock unit tests)
+## Miri (Core + Mock Unit Tests)
 
 Miri interprets the unit tests of the shared core and the Mock backend, which is
 the UB oracle for the Rust code that has no unsafe blocks to begin with — it
@@ -86,7 +86,7 @@ clones, fail-closed posts, bound recovery, FIFO ordering, lifecycle helpers,
 `Send + Sync` assertion, drain totals). Status: recipe defined; awaiting the
 next Linux lane run — record the run here.
 
-## Findings (first Miri run, 2026-09-23)
+## Findings (First Miri Run, 2026-09-23)
 
 The lane is green: 213 core + Mock tests interpreted with zero failures — the
 zero-unsafe shared model and Mock backend hold up under the UB oracle. Two
@@ -109,7 +109,7 @@ things the run documented rather than hid:
   suite); the skipped tests still run in every host lane, so no coverage is
   lost — only the redundant interpreter pass is.
 
-## UBSan: not available for Rust (filed finding)
+## UBSan: Not Available for Rust (Filed Finding)
 
 The review asked for UndefinedBehaviorSanitizer, which does not exist for Rust:
 `rustc -Zsanitizer` supports `address`, `cfi`, `kcfi`, `leak`, `memory`, and
@@ -119,7 +119,7 @@ which checks a superset of the UB categories UBSan covers (plus aliasing,
 uninitialized memory, and interpreter-level model checking). This is recorded as
 a finding rather than silently skipped.
 
-## Unsafe FFI audit (2026-09-25)
+## Unsafe FFI Audit (2026-09-25)
 
 Read-only audit of every `unsafe` block in the two native backends (Concurrency & Async Systems Reviewer Q3.2). No production code was changed. Snapshot: the working tree of
 2026-09-25 01:56 UTC (the Win32 file was being edited at the time, so
@@ -137,7 +137,7 @@ Method: mechanical census of the ownership-relevant calls (`SetPropW` 33 /
 `forget`/`from_raw`/`transmute`) plus a line-by-line review of every ownership
 family below.
 
-### Win32 verdicts
+### Win32 Verdicts
 
 1. **Window properties are the ownership slots.** Every property carrying an
    allocation has exactly one reclamation path: `NATIVE_GUI_A11Y`
@@ -193,7 +193,7 @@ quota the failed replacement leaves the previous, still-live brush attached).
 GDI calls on deleted handles fail softly, so memory safety was never at stake,
 but the degraded-rendering window under GDI exhaustion is now closed.
 
-### Cocoa verdicts
+### Cocoa Verdicts
 
 1. **No pointer laundering:** the file contains zero `from_raw`,
    `mem::forget`, `ManuallyDrop`, or `transmute` sites; all Objective-C interop
@@ -219,7 +219,7 @@ screen observers, while `remove()` uninstalls the observer first. Teardown is
 single-threaded with no event dispatch, so the Drop order is not reachable in
 practice; matching `remove()`'s order would close the last theoretical window.
 
-### Miri availability on this host (2026-09-25)
+### Miri Availability on This Host (2026-09-25)
 
 The nightly toolchain was present but without the `miri` component;
 `rustup component add miri --toolchain nightly` succeeded, so Miri is now

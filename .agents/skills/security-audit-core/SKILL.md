@@ -15,7 +15,7 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 - As the explicit "security audit the core library" task (the prompt that produced this skill).
 - Periodically (e.g., at the start of a dev-cycle Phase 0 or after a wave that touched native code).
 
-## Prerequisites (must be green before starting)
+## Prerequisites (Must Be Green Before Starting)
 
 1. Working tree clean (`git status --porcelain` empty).
 2. `python scripts/check_backlog.py` reports 0 issues.
@@ -70,7 +70,7 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
    - Write the date, scope, commands run and any new lessons in the backlog row's Notes / Result column and in the PR description. `memories/` is gitignored, so don't keep audit notes there.
    - Mark the backlog row `done` with the exact commands and exit codes.
 
-## Quality Gates (must all be green to close)
+## Quality Gates (Must All Be Green to Close)
 
 - `check_safety_comments.py` (default + each `--backend`) → 0 violations.
 - `check_all.py` → 27/27 (or the current total).
@@ -87,7 +87,7 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 - **Host cannot compile a backend**: still run the checker on the sources that exist; note the cross-target verification gap in the row and leave the runtime evidence host-gated.
 - **Live writer detected**: stop, wait for quiescence, then run the recover tool at most once. Never trade edits with a concurrent destructive session.
 
-## Verification Commands (copy-paste)
+## Verification Commands (Copy-Paste)
 
 ```powershell
 # Full matrix (Windows example)

@@ -8,15 +8,15 @@ Example: [`gui_socket_chat`](../../apps/native-gui-examples/examples/gui_socket_
 
 ## Actions
 
-- [Active socket chat session](#overview) — *Launch*
-- [Compose chat message](#type-message) — *Message input › Typing*
-- [Send chat message](#send-message) — *Send button*
-- [Disconnect chat session](#disconnect-session) — *Disconnect button*
-- [Reconnect chat session](#reconnect-session) — *Reconnect button*
+- [Active Socket Chat Session](#overview) — *Launch*
+- [Compose Chat Message](#type-message) — *Message input › Typing*
+- [Send Chat Message](#send-message) — *Send button*
+- [Disconnect Chat Session](#disconnect-session) — *Disconnect button*
+- [Reconnect Chat Session](#reconnect-session) — *Reconnect button*
 
 <a id="overview"></a>
 
-## Active socket chat session
+## Active Socket Chat Session
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -28,7 +28,7 @@ Connected chat session with in-process echo server and populated transcript.
 
 <a id="type-message"></a>
 
-## Compose chat message
+## Compose Chat Message
 
 **Trigger:** Message input › Typing · **Step id:** `type-message`
 
@@ -40,7 +40,7 @@ Composing a message in the input text field.
 
 <a id="send-message"></a>
 
-## Send chat message
+## Send Chat Message
 
 **Trigger:** Send button · **Step id:** `send-message`
 
@@ -52,7 +52,7 @@ Sends chat message, updates transcript history, and clears input.
 
 <a id="disconnect-session"></a>
 
-## Disconnect chat session
+## Disconnect Chat Session
 
 **Trigger:** Disconnect button · **Step id:** `disconnect-session`
 
@@ -64,7 +64,7 @@ Terminates TCP session while preserving conversation transcript.
 
 <a id="reconnect-session"></a>
 
-## Reconnect chat session
+## Reconnect Chat Session
 
 **Trigger:** Reconnect button · **Step id:** `reconnect-session`
 

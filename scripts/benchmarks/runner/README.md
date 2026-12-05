@@ -1,11 +1,11 @@
-# BENCH-002 runner
+# BENCH-002 Runner
 
 This standalone Python runner consumes the frozen
 [`BENCH-001/1.0.0` contract](../../../docs/prds/competitive-task-benchmarks/contract-v1.md)
 as read-only input. It does not build adapters, clear shared caches, start GUI
 examples, or perform a benchmark campaign.
 
-## Current capability boundary
+## Current Capability Boundary
 
 The runner launches one explicitly named argv command per adapter/block, sends
 the frozen task identity and seeded block order as a JSON start request on
@@ -36,7 +36,7 @@ the primary track; dedicated-host cold cache requires explicit host isolation;
 offscreen diagnostics cannot become presentation rankings. The runner never
 flushes or deletes shared caches.
 
-## Commands and adapter protocol
+## Commands and Adapter Protocol
 
 ```text
 python3 scripts/benchmarks/runner/runner.py paired-order --task W1 --block 0 --session 0

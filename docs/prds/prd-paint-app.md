@@ -1,8 +1,8 @@
 # PRD: native-gui Paint Application
 
-## 1. Product overview
+## 1. Product Overview
 
-### 1.1 Document title and version
+### 1.1 Document Title and Version
 
 - PRD: native-gui paint application
 - Version: 1.0
@@ -11,7 +11,7 @@
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), the WYSIWYG editor (`GH-035`), and the photo gallery PRD (`GH-036`–`GH-049`); this epic starts at `GH-050`.
 
-### 1.2 Product summary
+### 1.2 Product Summary
 
 This epic delivers a **Paint application** in the spirit of Microsoft Paint: open an existing image, edit it with familiar tools, and save the result — on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widget controls.
 
@@ -21,7 +21,7 @@ The application ships as a paired native and headless example (`gui_paint` + `mo
 
 The paint app is also the natural consumer and stress case for the drawing API program: it exercises viewport metrics, DPI mapping, image resources, damage rectangles, and retained replay — requirements that vector demos use less aggressively than a stroke-based editor.
 
-### 1.3 Why this epic now
+### 1.3 Why This Epic Now
 
 - **It is the missing "editing" proof for images.** The photo gallery browses photos; the WYSIWYG editor authors widget layouts; no example yet edits pixels. Paint closes the loop: open, mutate, save.
 - **It validates the drawing API against a real workload.** Post-commit raster updates, partial damage, image resources, and pointer coordinate mapping are exactly the parts of the drawing API (recorder, image resources, damage scheduling) that are easy to get subtly wrong; a paint app finds those gaps early.
@@ -30,14 +30,14 @@ The paint app is also the natural consumer and stress case for the drawing API p
 
 ## 2. Goals
 
-### 2.1 Business goals
+### 2.1 Business Goals
 
 - Ship a credible everyday drawing utility, not a demo widget: open, edit, undo, save, repeat.
 - Make the paint example the canonical consumer of the drawing API and a driver of its parity evidence.
 - Strengthen the "build real desktop apps in Rust" story with a third category of application (media viewing, productivity, and now creation/editing).
 - Produce immediately legible screenshots: a real image being edited with a visible toolbar and palette.
 
-### 2.2 User goals
+### 2.2 User Goals
 
 - Open an existing PNG/JPEG/GIF/BMP/WebP image and see it on a canvas.
 - Draw and erase with predictable pixel-accurate behavior and a visible cursor/status feedback.
@@ -47,7 +47,7 @@ The paint app is also the natural consumer and stress case for the drawing API p
 - Undo/redo confidently, including many steps, without the app growing unboundedly.
 - Save over the opened file or Save As, and never lose changes silently.
 
-### 2.3 Non-goals
+### 2.3 Non-Goals
 
 - No layers, blending modes, filters, adjustments, or non-destructive editing; a single raster layer is the v1 contract.
 - No selection tools, move/crop, text tool, or clipboard in v1 (stretch: GH-061).
@@ -57,29 +57,29 @@ The paint app is also the natural consumer and stress case for the drawing API p
 - No custom-drawn widget controls: tool buttons, palette, and dialogs are native controls; only the canvas surface renders pixels.
 - No macOS-specific work beyond the standard Cocoa parity lanes for the consumed drawing-API rows.
 
-## 3. User personas
+## 3. User Personas
 
-### 3.1 Key user types
+### 3.1 Key User Types
 
 - Casual user — screenshot annotation, quick touch-ups, resizing a picture.
 - Teacher/creator — simple diagrams and marked-up images shared as files.
 - Rust developer evaluating the library — studies raster engines, damage-based rendering, and Canvas integration.
 - Library maintainer — uses the app to harden the drawing API with real-world requirements.
 
-### 3.2 Basic persona details
+### 3.2 Basic Persona Details
 
 - **Casual user**: Opens a photo or screenshot, draws an arrow or erases an artifact, saves. Expects MS Paint muscle memory: pencil, eraser, fill, shapes, color, undo, save.
 - **Teacher/creator**: Draws simple diagrams (rectangles, ellipses, lines) over a base image and exports a PNG. Cares about crisp shapes and a readable toolbar.
 - **Rust developer**: Reads `paint_core.rs` and the shell to learn the stroke/history model and how a Canvas is fed from an application-owned raster buffer.
 - **Maintainer**: Watches which drawing-API contracts break under paint-like workloads and files doc-first follow-ups.
 
-### 3.3 Role-based access
+### 3.3 Role-Based Access
 
 - **End user**: Full local file access with OS-user permissions; overwriting the opened file requires an explicit save action.
 - **Developer**: Uses the public backend-agnostic API; the engine is dependency-free apart from the example-level image codec.
 - **Maintainer**: Owns the drawing-API rows the app consumes and any new `Ui`/`Backend` capability discovered; files doc-first gaps rather than patching them in the example (AGENTS.md).
 
-## 4. Functional requirements
+## 4. Functional Requirements
 
 - **Open and display an image** (Priority: P0)
   - Open PNG/JPEG/GIF/BMP/WebP via the native file chooser (open-file mode exists today) or by path; decode failures produce a typed error and leave the current document untouched.
@@ -114,7 +114,7 @@ The paint app is also the natural consumer and stress case for the drawing API p
 - **Canvas integration** (Priority: P0 for the shell)
   - Painting is expressed through Canvas pointer events and the document is displayed as a Canvas image resource; committed strokes update only their damage rectangle.
 
-## 5. User experience
+## 5. User Experience
 
 ### 5.1 Layout
 
@@ -140,7 +140,7 @@ The paint app is also the natural consumer and stress case for the drawing API p
 
 The canvas area is a scrollable container holding the Canvas surface; the toolbar and status bar are native controls. Multi-window is out of scope.
 
-### 5.2 Core flows
+### 5.2 Core Flows
 
 ```mermaid
 flowchart LR
@@ -157,7 +157,7 @@ flowchart LR
     I -- no --> J[Save / Save As PNG or JPEG]
 ```
 
-### 5.3 Canvas interaction specification
+### 5.3 Canvas Interaction Specification
 
 - **Coordinate mapping**: pointer positions arrive in Canvas DIPs; the shell converts them through the viewport transform (offset + zoom) into image pixel coordinates, clamps to bounds, and sends integers to the engine. Out-of-bounds moves are clamped, never dropped, so strokes crossing the edge continue correctly.
 - **Stroke lifecycle**: `PointerDown` begins a stroke (`begin_stroke`), `PointerMove` extends it (`stroke_to`), `PointerUp` commits it (`end_stroke`). Cancelling (`Esc` mid-drag) restores the pre-stroke pixels.
@@ -165,7 +165,7 @@ flowchart LR
 - **Display updates**: commit serializes only the dirty rectangle into the canvas image resource (or re-mints a resource when the row's API requires it) and invalidates that rectangle; during a freehand stroke the shell may coalesce updates per event-loop tick to avoid backpressure.
 - **Cursor affordance**: crosshair cursor on the canvas; status line reflects position and tool; in-progress shape shows start/end coordinates in the status line.
 
-### 5.4 Tool specification
+### 5.4 Tool Specification
 
 | Tool | Begin | Move | End | Notes |
 |------|-------|------|-----|-------|
@@ -177,7 +177,7 @@ flowchart LR
 | Flood fill | single operation at point | — | immediate commit | scanline, 4-connected, exact match |
 | Eyedropper | sample point | — | sets primary color | no history entry |
 
-### 5.5 Keyboard map
+### 5.5 Keyboard Map
 
 | Key | Action |
 |-----|--------|
@@ -204,16 +204,16 @@ flowchart LR
 | Oversized image | Clear rejection message with the size limit |
 | Undo with empty history | No-op; commands greyed out |
 
-### 5.7 Accessibility and visual polish
+### 5.7 Accessibility and Visual Polish
 
 - Every tool button and palette swatch has an accessible name (`Pencil tool`, `Red color`) and appears in the focus order; the canvas has a description that updates with image dimensions and tool.
 - Palette swatches are native buttons with `set_background_color`; selection is indicated by a border plus an addressable name, not color alone.
 - No custom-drawn controls; the canvas is the only pixel surface.
 - Undo depth, save state, and tool state are readable from the status line for both sighted and assistive-technology users.
 
-## 6. User stories
+## 6. User Stories
 
-### 6.1 GH-050 — Open an image and start editing it (P0)
+### 6.1 GH-050 — Open an Image and Start Editing It (P0)
 
 **As a** user, **I want to** open an existing image and paint on it, **so that** I can retouch screenshots and photos with a familiar tool.
 
@@ -225,7 +225,7 @@ Acceptance criteria:
 - Images beyond the safety limit (16,384 px per side or 100 MP total) are rejected with a clear message; the engine never panics on malformed input.
 - The whole loop is proven headlessly: `mock_paint` opens a generated fixture, edits it, saves it, and reopens the file to verify the pixels.
 
-### 6.2 GH-051 — Pencil and eraser with adjustable size (P0)
+### 6.2 GH-051 — Pencil and Eraser with Adjustable Size (P0)
 
 **As a** user, **I want** freehand drawing and erasing with a size control, **so that** I can sketch and clean up precisely.
 
@@ -236,7 +236,7 @@ Acceptance criteria:
 - Brush size 1–32 px applies round stamps; changing the size affects new strokes only (unit test).
 - Strokes are clipped at canvas edges without panics (unit test).
 
-### 6.3 GH-052 — Line, rectangle, and ellipse tools (P0)
+### 6.3 GH-052 — Line, Rectangle, and Ellipse Tools (P0)
 
 **As a** user, **I want** shape tools with outline and filled styles, **so that** I can draw diagrams and annotations.
 
@@ -247,7 +247,7 @@ Acceptance criteria:
 - Ellipse uses the drag bounding box, touches all four extremes, and leaves the center untouched in outline mode.
 - `Esc` during a drag restores the pre-stroke pixels and leaves no history entry.
 
-### 6.4 GH-053 — Flood fill (P0)
+### 6.4 GH-053 — Flood Fill (P0)
 
 **As a** user, **I want** to fill an enclosed area with one click, **so that** I can color regions quickly.
 
@@ -258,7 +258,7 @@ Acceptance criteria:
 - Large regions fill without recursion-depth limits (scanline implementation), proven on a 2000×2000 fixture in tests.
 - Fill respects image edges and enclosed boundaries (unit test with two regions separated by a barrier).
 
-### 6.5 GH-054 — Palette and eyedropper (P0)
+### 6.5 GH-054 — Palette and Eyedropper (P0)
 
 **As a** user, **I want** a color palette and a way to pick colors from the image, **so that** my edits match existing content.
 
@@ -268,7 +268,7 @@ Acceptance criteria:
 - The eyedropper samples the exact RGBA under the pointer, including transparent pixels, and makes it the primary color (`0` alpha is shown but painted as fully transparent only for the eraser; the picker reports the sampled value).
 - Picking does not modify the document and creates no history entry (unit test).
 
-### 6.6 GH-055 — Undo and redo with bounded memory (P0)
+### 6.6 GH-055 — Undo and Redo with Bounded Memory (P0)
 
 **As a** user, **I want** reliable undo/redo, **so that** I can experiment without fear.
 
@@ -279,7 +279,7 @@ Acceptance criteria:
 - History bytes are capped (default 64 MB) with oldest-first eviction; the app reports how many steps remain available; eviction never corrupts the document (unit test with a small cap).
 - Undo/redo while a stroke is in progress is ignored safely.
 
-### 6.7 GH-056 — Save, Save As, and dirty tracking (P0)
+### 6.7 GH-056 — Save, Save As, and Dirty Tracking (P0)
 
 **As a** user, **I want** to save my edits back to disk safely, **so that** my work persists.
 
@@ -291,7 +291,7 @@ Acceptance criteria:
 - Save failures (read-only path, missing directory) are reported in-window and leave the document dirty; the pixel buffer is never lost.
 - PNG save preserves alpha; JPEG export composites transparent pixels onto white (unit test reads the saved file back).
 
-### 6.8 GH-057 — New, clear, and canvas size (P1)
+### 6.8 GH-057 — New, Clear, and Canvas Size (P1)
 
 **As a** user, **I want** to start a fresh canvas or clear the current one, **so that** I can begin a new drawing without restarting the app.
 
@@ -301,7 +301,7 @@ Acceptance criteria:
 - "Clear" resets the canvas to white as a single undoable operation.
 - Opening a new document with unsaved changes goes through the same unsaved-changes guard as closing.
 
-### 6.9 GH-058 — Status and pointer feedback (P1)
+### 6.9 GH-058 — Status and Pointer Feedback (P1)
 
 **As a** user, **I want** to see where I am and what will happen, **so that** editing feels precise.
 
@@ -311,7 +311,7 @@ Acceptance criteria:
 - During a shape drag the status line shows the drag dimensions (`w × h`).
 - The canvas pointer is a crosshair; toolbar tooltips carry the tool name and shortcut (`Pencil (P)`).
 
-### 6.10 GH-059 — Keyboard-first editing (P1)
+### 6.10 GH-059 — Keyboard-First Editing (P1)
 
 **As a** power user, **I want** tool and command shortcuts, **so that** I can edit without menus.
 
@@ -321,7 +321,7 @@ Acceptance criteria:
 - Tool shortcuts switch tools without touching menus; `[`/`]` change the brush size and the toolbar reflects it.
 - Shortcuts do not fire while a modal dialog is open (shortcut precedence per the keyboard contract).
 
-### 6.11 GH-060 — Headless proof (P0)
+### 6.11 GH-060 — Headless Proof (P0)
 
 **As a** maintainer, **I want** the editor proven without a display, **so that** CI covers every commit.
 
@@ -331,7 +331,7 @@ Acceptance criteria:
 - `paint_core.rs` has at least 20 unit tests; `cargo test` and `cargo check --examples` pass with default features.
 - The walkthrough is wired into `scripts/run_mock_widget_examples.sh`.
 
-### 6.12 GH-061 — Stretch: selection, text, and view navigation (P2)
+### 6.12 GH-061 — Stretch: Selection, Text, and View Navigation (P2)
 
 **As a** user, **I want** crop/selection, a text tool, and zoom/pan, **so that** the editor covers more of MS Paint's daily surface.
 
@@ -343,7 +343,7 @@ Acceptance criteria:
 
 ## 7. Architecture
 
-### 7.1 Module layout
+### 7.1 Module Layout
 
 ```
 apps/native-gui-examples/examples/common/paint_core.rs   — RGBA document, tools, stroke sessions, history, raster ops, file I/O
@@ -353,7 +353,7 @@ apps/native-gui-examples/examples/mock_paint.rs          — headless open-edit-
 
 The shell owns no pixel logic: it translates events into engine calls and renders the engine's result.
 
-### 7.2 Data model (sketch)
+### 7.2 Data Model (Sketch)
 
 ```rust
 pub struct Rgba8Image { width: u32, height: u32, pixels: Vec<u8> } // row-major RGBA8
@@ -384,21 +384,21 @@ struct StrokeSession {
 
 Public operations: `begin_stroke`, `stroke_to`, `end_stroke`, `cancel_stroke`, `undo`, `redo`, `clear`, `open`, `save_png`, `save_jpeg`, plus tool/color/size setters and read-only access to the buffer for display and tests.
 
-### 7.3 Stroke and history model
+### 7.3 Stroke and History Model
 
 - **Before-pixel capture**: the session records each pixel's original RGBA the first time a stroke touches it. Freehand tools append pixels; shape tools restore the previous preview (writing originals back) and repaint the new preview, so dragging a shape is O(perimeter) per move and never needs a full-canvas snapshot.
 - **Commit**: on release, the session's bounds define one history `Patch { x, y, w, h, before, after }`; `after` is copied from the live buffer, `before` is densified from the capture map (untouched rect pixels are identical in both).
 - **Eviction**: the history is capped by total patch bytes (default 64 MB, configurable for tests); oldest entries are dropped first. Undo/redo touches only the patch rect.
 - **Undo/redo**: applying a patch copies the appropriate side of the rect into the buffer and moves the patch between the undo and redo stacks; the display update invalidates exactly that rect.
 
-### 7.4 Raster operations
+### 7.4 Raster Operations
 
 - Bresenham line segments; round brush stamps via an offset table (no per-pixel square roots in the inner loop).
 - Midpoint ellipse over the drag bounding box; rectangle outlines; both clip via the shared pixel-access path.
 - Scanline (stack-based) flood fill over 4-connected exact RGBA matches, bounded by a visited bitmap to avoid revisits.
 - All writes flow through `set_pixel_if_changed` so no-op writes never mark pixels or the document dirty by accident.
 
-### 7.5 Canvas integration
+### 7.5 Canvas Integration
 
 ```mermaid
 sequenceDiagram
@@ -433,7 +433,7 @@ sequenceDiagram
 
 The engine deliberately has **no** library dependency: the engine is pure Rust and fully headless.
 
-### 7.7 Performance budgets
+### 7.7 Performance Budgets
 
 | Scenario | Target | Verification |
 |----------|--------|--------------|
@@ -444,21 +444,21 @@ The engine deliberately has **no** library dependency: the engine is pure Rust a
 | PNG save 12 MP | ≤ 1.5 s | walkthrough timing note |
 | History memory | ≤ 64 MB default cap; one patch per operation | unit test with small cap |
 
-### 7.8 Platform notes
+### 7.8 Platform Notes
 
 - **GTK4**: Canvas is the drawing surface; pointer events arrive through the existing canvas gesture/controller path; brush cursor is a CSS cursor on the canvas widget.
 - **Win32**: Canvas pointer events are bridged from the custom window class; damage uses the existing invalidate path.
 - **Cocoa**: consumes the same rows; verification follows the standard compile-only lane until a macOS runtime lane exists.
 - **No paint-over-controls**: all drawing happens inside the Canvas surface; the app never draws controls (canvas-api-rfc scope).
 
-## 8. Library deltas required
+## 8. Library Deltas Required
 
 1. **Canvas image resource updates** (part of image resources and damage scheduling): either `update_canvas_image(id, rect, rgba)` or documented resource re-minting plus rect damage. The native shell must not invent a temp-file workaround; if the landed API lacks an update path, file a follow-up row under the drawing program and gate the native shell on it.
 2. **Canvas rect damage on retained scenes**: required for stroke-rate updates without full-scene replacement.
 3. **GTK image primitive replay**: required for the Linux lane to show the document at all.
 4. **No new widget kinds**: the toolbar, palette, and status bar compose existing widgets only.
 
-## 9. Delivery plan
+## 9. Delivery Plan
 
 | Phase | Work | Content | Gate |
 |-------|-----------|---------|------|
@@ -469,29 +469,29 @@ The engine deliberately has **no** library dependency: the engine is pure Rust a
 
 The epic closes when Phases A–C land and GH-050–GH-060 pass; Phase D is optional.
 
-## 10. Success metrics
+## 10. Success Metrics
 
-### 10.1 User-centric metrics
+### 10.1 User-Centric Metrics
 
 - Open → first stroke under 3 s for a 12 MP photo (cold), under 1 s for a typical 1080p screenshot.
 - 60 Hz pointer feedback during freehand strokes and shape drags on the reference machine.
 - Save preserves exactly what the user saw (pixel-verified round trip).
 - Zero data-loss paths: every destructive action is undoable or confirmed.
 
-### 10.2 Business metrics
+### 10.2 Business Metrics
 
 - The paint example appears in the README example matrix with Linux and Windows screenshots.
 - At least one external demo/article/social post shows an image being edited.
 - The drawing API program gains one real consumer, with gaps filed as doc-first rows.
 
-### 10.3 Technical metrics
+### 10.3 Technical Metrics
 
 - `cargo test` and `cargo check --examples` pass with default features; the walkthrough runs headlessly in CI.
 - ≥ 20 engine unit tests and ≥ 12 walkthrough scenarios.
 - No `unwrap`/`expect` on user-controlled data in the engine; malformed inputs return typed errors.
 - No new runtime dependencies; the only new dependency is the example-level `image` codec crate.
 
-## 11. Risks and mitigations
+## 11. Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
@@ -503,7 +503,7 @@ The epic closes when Phases A–C land and GH-050–GH-060 pass; Phase D is opti
 | Scope creep (layers, filters, selections) | Epic never closes | Non-goals explicit; stretch items only in Phase D |
 | Preview/commit divergence for shapes | User commits something other than the preview | Preview pixels and commit use the same drawing routine; unit test asserts equality |
 
-## 12. Open decisions
+## 12. Open Decisions
 
 - **Resource update strategy**: in-place `update_canvas_image` vs re-mint per commit — decide when image resources land; the PRD requires one documented path.
 - **Zoom/pan in v1 or stretch**: currently stretch (GH-061); fit-to-window ships first.

@@ -1,8 +1,8 @@
 # PRD: native-gui Photo Gallery Example
 
-## 1. Product overview
+## 1. Product Overview
 
-### 1.1 Document title and version
+### 1.1 Document Title and Version
 
 - PRD: native-gui photo gallery example
 - Version: 1.0
@@ -11,7 +11,7 @@
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), and the WYSIWYG editor (`GH-035`); this epic starts at `GH-036`.
 
-### 1.2 Product summary
+### 1.2 Product Summary
 
 This epic delivers a third flagship application example for `native-gui`: a **photo gallery / lighttable** that turns any folder of images into a fast, beautiful, keyboard-first browsing experience. The user opens a folder, watches thumbnails stream in without ever blocking the window, selects and rates photos, opens a distraction-free viewer, and runs a slideshow — all on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn controls.
 
@@ -23,7 +23,7 @@ The application is built exclusively on the shared, backend-agnostic API (`Widge
 
 Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ships as a paired native and headless example (`gui_photo_gallery` + `mock_photo_gallery`). All application logic (library scanning, filtering, sorting, selection, viewer/slideshow state, ratings, thumbnail cache keying, grid layout math) lives in a backend-agnostic core under `apps/native-gui-examples/examples/common/photo_gallery/`, so the complete workflow is unit-testable and CI-testable through the Mock backend without a display.
 
-### 1.3 Why this epic now
+### 1.3 Why This Epic Now
 
 - **It is the missing "visual media" proof.** The portfolio covers productivity (file manager, notepad), authoring (WYSIWYG, preferences), and data (DataGrid demo, controls lab). A photo gallery proves the library on image-heavy, asynchronous, keyboard-first consumer UX — the category where most GUI toolkits show their seams.
 - **It stress-tests three platform-wide systems at once:** the async UI-thread proxy (`UiProxy`), image rendering/decoding parity (Image), and keyboard/focus navigation. Bugs found here are bugs every image or media app would hit.
@@ -32,14 +32,14 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 
 ## 2. Goals
 
-### 2.1 Business goals
+### 2.1 Business Goals
 
 - Ship a daily-drivable, delightful gallery application that a user could adopt as their default folder viewer for photos.
 - Become the README's lead visual example with screenshots in the widget/app galleries and launch materials.
 - Exercise the Image widget, scrollable containers, the async proxy, menus/shortcuts, focus/keyboard navigation, persistence, and accessibility in one realistic app, exposing gaps as prioritized doc-first items.
 - Attract adopters and contributors by showing that native Rust GUI applications can be both fast and polished.
 
-### 2.2 User goals
+### 2.2 User Goals
 
 - Open a folder and immediately *see* their photos, not filenames.
 - Never wait on an unresponsive window: scanning and thumbnail generation happen in the background with visible progress.
@@ -48,7 +48,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 - Mark favorites and rate photos, and have those choices survive restarts.
 - Operate entirely from the keyboard if desired, with sensible defaults and zero configuration.
 
-### 2.3 Non-goals
+### 2.3 Non-Goals
 
 - No editing: crop, rotate, red-eye, filters, and non-destructive RAW development are out of scope. (A zoom/pan viewer is a stretch row on top of the Canvas program.)
 - No cloud, network, or remote library integration; no import/export pipeline.
@@ -59,9 +59,9 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 - No packaged installer; the app ships as a cargo example.
 - No macOS-specific work in this epic beyond the standard Cocoa parity lanes for the new library APIs.
 
-## 3. User personas
+## 3. User Personas
 
-### 3.1 Key user types
+### 3.1 Key User Types
 
 - Family archivist — tens of thousands of photos in dated folders.
 - Laptop user — wants a quick slideshow or a browse of the last trip.
@@ -69,7 +69,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 - Rust developer evaluating the library — reads the example to learn async pipelines and image composition.
 - Library maintainer and contributor — uses the epic to drive doc-first library additions through the parity gate.
 
-### 3.2 Basic persona details
+### 3.2 Basic Persona Details
 
 - **Family archivist**: Has 10k–50k photos organized in nested folders. Cares about scan speed, not freezing the UI, browsing by folder, and favoriting a few hundred keepers. Will not tolerate a window that hangs while thumbnails build.
 - **Laptop user**: Opens the app occasionally, browses one folder, double-clicks a photo, hits Space and lets it play. Cares that it looks native and starts instantly.
@@ -77,7 +77,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 - **Rust developer evaluating the library**: Studies how the fixed-size tile grid is composed from `Container` + `Image`, how the async proxy keeps the UI thread free, and how ratings persist — then copies the patterns.
 - **Maintainer**: Watches for parity gaps discovered by the example and files/consumes them as doc-first backlog items.
 
-### 3.3 Role-based access
+### 3.3 Role-Based Access
 
 - **End user**: Full access to their own folders with OS-user permissions; no elevation.
 - **Developer**: Uses the public backend-agnostic API; can substitute `MockPhotoSource` and a fake clock in tests.
@@ -85,7 +85,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 
 There is no authentication model. The application inherits the operating system account's permissions and performs no destructive action without a confirmation (the optional organize actions in GH-049 are the only writes outside the app data directory).
 
-## 4. Functional requirements
+## 4. Functional Requirements
 
 - **Open a folder and scan it** (Priority: P0)
   - "Open Folder…" from the File menu (`Ctrl+O`) and from the empty-state button; remember the last folder and restore it on launch if it still exists, otherwise start in the OS Pictures directory.
@@ -133,7 +133,7 @@ There is no authentication model. The application inherits the operating system 
 - **Headless Mock and testable core** (Priority: P0)
   - All logic behind a `PhotoSource` trait with real and in-memory implementations, exercised through `mock_photo_gallery` with deterministic fixtures and a fake clock.
 
-## 5. User experience
+## 5. User Experience
 
 ### 5.1 Layout
 
@@ -161,7 +161,7 @@ Three panes plus shell controls, sized for a 1100×750 default window:
 
 The viewer replaces the grid area in place (grid hidden, viewer container shown — no re-parenting), keeping the menu bar and status bar visible; the slideshow additionally hides the sidebar, inspector, and toolbar.
 
-### 5.2 Primary flows
+### 5.2 Primary Flows
 
 ```mermaid
 flowchart LR
@@ -178,7 +178,7 @@ flowchart LR
     J --> K[Slideshow: play / pause / loop]
 ```
 
-### 5.3 Grid interaction specification
+### 5.3 Grid Interaction Specification
 
 - **Tile**: 160×120 thumbnail area + one caption line; 8 px gap; selection = 2 px accent border plus a subtle background tint; hover = tooltip (`IMG_1234.jpg — 4000×3000 — double-click to open`).
 - **Loading tile**: neutral placeholder (dimmed rectangle, filename caption, trailing `…`); replaced in place when the thumbnail arrives. No layout shift: geometry is fixed before the image loads.
@@ -187,21 +187,21 @@ flowchart LR
 - **Paging**: the first 120 photos render; "Show more…" (and PageDown at the last row) appends the next page. Moving the selection beyond the rendered page extends it automatically.
 - **Scrolling**: one vertically scrollable container holds row containers (horizontal) of image cells; explicit child sizes keep GTK and Win32 consistent (Win32 automatic child layout is needed for correct reflow).
 
-### 5.4 Viewer specification
+### 5.4 Viewer Specification
 
 - Backdrop: near-black (`Color::rgb(16, 16, 18)`) regardless of theme, applied with `set_background_color`; the image is centered and letterboxed.
 - Overlay: filename + `42 / 310` in the status line; prev/next as toolbar buttons with tooltips (`← Previous (Left arrow)`); `Fit` and `1:1` toggle; rating keys active.
 - Navigation wraps at both ends in the viewer (photo 310 → 1 and back), independent of the slideshow loop setting.
 - `Esc` returns to the grid with the *currently viewed* photo selected and, if necessary, its page rendered.
 
-### 5.5 Slideshow specification
+### 5.5 Slideshow Specification
 
 - Controls: play/pause button (toolbar + `Space`), interval selection (2/5/10 s) and loop checkbox in the inspector (also reachable from the View menu).
 - Behavior: starts at the current photo; advances one photo per interval; with loop off, stops at the last photo and shows `End of album — Space to replay`; `Esc` exits the slideshow (first press) — a second `Esc` closes the viewer.
 - Timing: ticks are produced by a background thread (cancellable) and applied on the UI thread through `UiProxy`. On GTK/Cocoa, prompt wake-up depends on the backend wake handle; until it is available, the slideshow uses a bounded polling fallback loop and documents the difference.
 - During playback the sidebar/inspector/toolbar are hidden; user input (any navigation key) pauses playback rather than fighting the timer.
 
-### 5.6 Keyboard map
+### 5.6 Keyboard Map
 
 | Key | Grid | Viewer | Slideshow |
 |-----|------|--------|-----------|
@@ -219,7 +219,7 @@ flowchart LR
 | `F5` | rescan folder | rescan folder | rescan folder |
 | `Tab` / `Shift+Tab` | cycle panes | cycle viewer controls | — |
 
-### 5.7 Empty, loading, and error states
+### 5.7 Empty, Loading, and Error States
 
 | State | Presentation |
 |-------|--------------|
@@ -232,7 +232,7 @@ flowchart LR
 | Folder unreadable | In-window alert/status message; previous album stays loaded |
 | Rating/favorites write failure | Status line reports "Could not save ratings"; the in-memory state remains correct |
 
-### 5.8 Accessibility and inclusivity
+### 5.8 Accessibility and Inclusivity
 
 - Every tile, button, and menu item gets an accessible name/description (`set_accessible_name`); tiles announce `"<filename>, <n> stars"` and update when the rating changes.
 - Focus is visible and native; the grid participates in the tab order with a clear focus indication on the focused tile.
@@ -240,16 +240,16 @@ flowchart LR
 - Keyboard-only operation reaches every core action; no action is mouse-only.
 - Large text/DPI: fixed tile geometry scales with the window; the grid recomputes columns rather than clipping.
 
-### 5.9 Visual polish rules
+### 5.9 Visual Polish Rules
 
 - Zero custom drawing: everything visible is a native control; the only styling is background colors and spacing.
 - Consistent 8 px spacing rhythm; one accent color for selection; muted placeholders that never flash white.
 - No layout shift when thumbnails arrive: reserve geometry first, replace pixels second.
 - No animation in v1 (fade/transitions belong to the motion program); the app is smooth by virtue of never blocking.
 
-## 6. User stories
+## 6. User Stories
 
-### 6.1 GH-036 — Open and browse a folder of photos (P0)
+### 6.1 GH-036 — Open and Browse a Folder of Photos (P0)
 
 **As a** user with a folder of photos, **I want to** open it and see my pictures as a grid of thumbnails, **so that** I can find images visually instead of by filename.
 
@@ -263,7 +263,7 @@ Acceptance criteria:
 
 Work: gallery core, native shell, mock walkthrough.
 
-### 6.2 GH-037 — Thumbnails build in the background and are cached (P0)
+### 6.2 GH-037 — Thumbnails Build in the Background and Are Cached (P0)
 
 **As a** user opening a large folder, **I want** thumbnails to build in the background and be remembered, **so that** the window never freezes and the second visit is instant.
 
@@ -277,7 +277,7 @@ Acceptance criteria:
 
 Work: thumbnail pipeline, mock walkthrough.
 
-### 6.3 GH-038 — Select a photo and inspect its details (P0)
+### 6.3 GH-038 — Select a Photo and Inspect Its Details (P0)
 
 **As a** photographer, **I want** to select a photo and see a larger preview with its details, **so that** I can decide what to rate or open.
 
@@ -290,7 +290,7 @@ Acceptance criteria:
 
 Work: gallery core, native shell.
 
-### 6.4 GH-039 — View a photo large and navigate with the keyboard (P0)
+### 6.4 GH-039 — View a Photo Large and Navigate with the Keyboard (P0)
 
 **As a** user, **I want** to open a photo, see it undistorted, and step through the album with the arrow keys, **so that** browsing feels immediate.
 
@@ -304,7 +304,7 @@ Acceptance criteria:
 
 Work: clickable Image, `ImageFit`, viewer and slideshow.
 
-### 6.5 GH-040 — Run a slideshow hands-free (P1)
+### 6.5 GH-040 — Run a Slideshow Hands-Free (P1)
 
 **As a** laptop user, **I want** to start a slideshow and have the app advance photos for me, **so that** I can enjoy an album without clicking.
 
@@ -318,7 +318,7 @@ Acceptance criteria:
 
 Work: gallery core, depends on the GTK/Cocoa wake handle.
 
-### 6.6 GH-041 — Rate and favorite photos that are remembered (P1)
+### 6.6 GH-041 — Rate and Favorite Photos That Are Remembered (P1)
 
 **As an** archivist, **I want to** rate photos and mark favorites, **so that** I can find my keepers later.
 
@@ -331,7 +331,7 @@ Acceptance criteria:
 
 Work: gallery core, mock walkthrough.
 
-### 6.7 GH-042 — Find photos with search, filter, and sort (P0)
+### 6.7 GH-042 — Find Photos with Search, Filter, and Sort (P0)
 
 **As a** user with a large album, **I want to** filter by name and sort by date, size, or rating, **so that** I can find a photo without scrolling.
 
@@ -344,7 +344,7 @@ Acceptance criteria:
 
 Work: gallery core, native shell, mock walkthrough.
 
-### 6.8 GH-043 — Browse albums from the collections sidebar (P1)
+### 6.8 GH-043 — Browse Albums from the Collections Sidebar (P1)
 
 **As an** archivist, **I want** a sidebar of places and folders, **so that** I can move between collections quickly.
 
@@ -356,7 +356,7 @@ Acceptance criteria:
 
 Work: gallery core, native shell.
 
-### 6.9 GH-044 — Operate entirely from the keyboard (P1)
+### 6.9 GH-044 — Operate Entirely from the Keyboard (P1)
 
 **As a** power user, **I want** every core action on a key, **so that** I never need the mouse.
 
@@ -369,7 +369,7 @@ Acceptance criteria:
 
 Work: native shell, viewer and slideshow.
 
-### 6.10 GH-045 — Fail gracefully and never lose work (P0)
+### 6.10 GH-045 — Fail Gracefully and Never Lose Work (P0)
 
 **As a** user, **I want** errors to be contained and explained, **so that** one bad file cannot break my session.
 
@@ -382,7 +382,7 @@ Acceptance criteria:
 
 Work: gallery core, thumbnail pipeline, native shell.
 
-### 6.11 GH-046 — Stay responsive with very large libraries (P1)
+### 6.11 GH-046 — Stay Responsive with Very Large Libraries (P1)
 
 **As an** archivist with tens of thousands of photos, **I want** the app to stay responsive and bounded in memory, **so that** a big folder is not a problem.
 
@@ -395,7 +395,7 @@ Acceptance criteria:
 
 Work: gallery core, thumbnail pipeline, native shell, mock walkthrough.
 
-### 6.12 GH-047 — Native fidelity, accessibility, and theming (P1)
+### 6.12 GH-047 — Native Fidelity, Accessibility, and Theming (P1)
 
 **As a** user, **I want** the gallery to feel like a real native application, **so that** it is pleasant and usable for everyone.
 
@@ -408,7 +408,7 @@ Acceptance criteria:
 
 Work: native shell, consumes the accessibility and focus APIs where available.
 
-### 6.13 GH-048 — Prove the workflow headlessly in CI (P0)
+### 6.13 GH-048 — Prove the Workflow Headlessly in CI (P0)
 
 **As a** maintainer, **I want** the complete workflow exercised without a display, **so that** CI proves the app on every commit.
 
@@ -420,7 +420,7 @@ Acceptance criteria:
 
 Work: mock walkthrough, docs and screenshots.
 
-### 6.14 GH-049 — Ship docs, screenshots, and release evidence (P2)
+### 6.14 GH-049 — Ship Docs, Screenshots, and Release Evidence (P2)
 
 **As a** maintainer, **I want** the gallery documented and captured like the other flagship examples, **so that** adopters and the launch material can rely on it.
 
@@ -436,7 +436,7 @@ Work: docs and screenshots.
 
 ## 7. Architecture
 
-### 7.1 Module layout
+### 7.1 Module Layout
 
 ```
 apps/native-gui-examples/examples/common/photo_gallery/
@@ -452,7 +452,7 @@ apps/native-gui-examples/examples/mock_photo_gallery.rs   — headless scenario 
 
 The thin entries contain no application logic; the native shell translates `UiEvent`s into `GalleryModel` actions and renders the model.
 
-### 7.2 Data model (sketch)
+### 7.2 Data Model (Sketch)
 
 ```rust
 pub trait PhotoSource {
@@ -479,7 +479,7 @@ pub enum ThumbState { Pending, Ready(PathBuf), Failed(String) }
 
 `visible()` applies filter + search + sort and returns indices; selection stores a `PhotoId` (stable path), never a row index.
 
-### 7.3 Async pipeline
+### 7.3 Async Pipeline
 
 ```mermaid
 sequenceDiagram
@@ -499,7 +499,7 @@ sequenceDiagram
 - Queue capacity is the `UiProxy` default (256); workers coalesce duplicate thumbnail requests and skip work whose generation is stale.
 - Scanning uses a cancel token checked between directory entries; progress is posted at most every 250 ms.
 
-### 7.4 Thumbnail cache
+### 7.4 Thumbnail Cache
 
 - Target geometry: 320×240 source pixels (2× the 160×120 display tile), cover-cropped via `resize_to_fill`, encoded JPEG (quality 82) for opacity-free formats; PNG with alpha is letterboxed onto a neutral background before encoding so tiles are uniform.
 - Cache path: `<app_data_dir>/native-gui/photo-gallery/cache/<key>.jpg` where `<key>` is a documented, dependency-free FNV-1a hash over `canonical_path | modified_ns | size | "320x240"`. No crypto dependency; stability is unit-tested.
@@ -524,7 +524,7 @@ sequenceDiagram
 - Save: atomic temp + rename, driven by a dirty flag; failures surface in the status line.
 - Missing-file entries are pruned on load when the source no longer exists.
 
-### 7.6 Performance budgets
+### 7.6 Performance Budgets
 
 | Scenario | Target | Verification |
 |----------|--------|--------------|
@@ -535,14 +535,14 @@ sequenceDiagram
 | Widget count with a 50k-file library | bounded (≤ ~300 tiles live) | paged-grid unit test + Mock assertion |
 | UI responsiveness | no single event-loop callback exceeds 50 ms | structural review + Mock timing assertion for apply steps |
 
-### 7.7 Platform notes
+### 7.7 Platform Notes
 
 - **GTK4**: tiles are `gtk::Picture` cells inside nested Box row containers; the grid container is a `ScrolledWindow`. Clickable images use a `GestureClick`. Folder picking uses `FileChooserAction::SelectFolder`.
 - **Win32**: tiles are the owner-drawn `Image` control; fitting uses the shared `ImageFit` math; click events come from `SS_NOTIFY`/`STN_CLICKED` bridged into the event queue. Correct child reflow depends on Win32 automatic child layout; the native shell is verified on Windows.
 - **Cocoa**: the new library APIs ship with Cocoa mappings in their rows (compile-verified cross-target from Windows per the `macos-verify` skill); the gallery example itself remains in the normal example lanes and does not block on live macOS evidence.
 - **No custom drawing**: the app never uses `Canvas` in v1; the zoom/pan stretch row consumes the drawing program instead of inventing app-level rendering.
 
-## 8. Library gaps (doc-first)
+## 8. Library Gaps (Doc-First)
 
 | Gap | Why the gallery needs it | Proposed API | Parity plan |
 |-----|--------------------------|--------------|-------------|
@@ -555,7 +555,7 @@ sequenceDiagram
 
 Interim fallbacks if a library row is not yet done: folder picking can fall back to choosing any photo and scanning its parent folder (works on GTK/Win32 today); tile selection can be approximated by a `ListView` filmstrip; the viewer's `1:1` toggle degrades to `Fit`-only. The epic should land the clickable `Image`, `ImageFit`, and the folder picker before the native shell and the viewer so the fallbacks stay unused.
 
-## 9. Delivery plan
+## 9. Delivery Plan
 
 | Phase | Work | Content | Gate |
 |-------|-----------|---------|------|
@@ -567,22 +567,22 @@ Interim fallbacks if a library row is not yet done: folder picking can fall back
 
 Phase E is explicitly optional: the epic closes when Phases A–D land and GH-036–GH-048 pass.
 
-## 10. Success metrics
+## 10. Success Metrics
 
-### 10.1 User-centric metrics
+### 10.1 User-Centric Metrics
 
 - Open a folder → recognizable photos on screen in under 2 s for a 100-photo folder (cold cache), under 500 ms warm.
 - Zero window-freeze reports in the native smoke: no scan or thumbnail operation blocks input.
 - Every core action (open, select, rate, favorite, view next, play/pause) takes two interactions or fewer; all have keyboard equivalents.
 - A returning user's favorites/ratings and last folder are restored on launch 100% of the time in tests.
 
-### 10.2 Business metrics
+### 10.2 Business Metrics
 
 - The gallery becomes the README's lead visual example with screenshots in the Linux and Windows galleries.
 - At least one external demo, article, or social post features the gallery.
 - The three library gaps land with Mock + GTK + Win32 parity and paired tests, with Cocoa mappings compile-verified.
 
-### 10.3 Technical metrics
+### 10.3 Technical Metrics
 
 - `cargo test` and `cargo check --examples` pass with default features; GTK lanes pass on Linux.
 - `mock_photo_gallery` runs headlessly with ≥ 15 scenarios; the core has ≥ 25 unit tests.
@@ -590,7 +590,7 @@ Phase E is explicitly optional: the epic closes when Phases A–D land and GH-03
 - No new runtime dependencies; dev-dependencies stay limited to `image` (decode/resize), reusing existing `dirs`/`open`/`trash`.
 - The app uses no `#[cfg(target_os = ...)]` workarounds inside the shared example code (AGENTS.md rule).
 
-## 11. Risks and mitigations
+## 11. Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
@@ -604,7 +604,7 @@ Phase E is explicitly optional: the epic closes when Phases A–D land and GH-03
 | `image` dev-dependency adds build weight | Slower example builds | Dev-dependency only (never the library); feature-minimal default formats |
 | Scope creep toward editing/organizing | Epic never closes | Non-goals are explicit; organize actions capped at open/reveal/trash; editing has no row |
 
-## 12. Open decisions
+## 12. Open Decisions
 
 - **Multi-select** (P2): v1 is single-selection. The model keeps identity-based selection so Ctrl/Shift click can be added in a native-shell follow-up without reworking state.
 - **Caption visibility**: always-visible single-line caption is the default; a "captions off" toggle can be added if the inspector proves sufficient.

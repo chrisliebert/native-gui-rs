@@ -1,4 +1,4 @@
-# End-to-end testing framework
+# End-to-End Testing Framework
 
 `native-gui` ships an end-to-end (E2E) testing framework behind the `e2e`
 Cargo feature. A test builds a real `Ui`, hands it to a `Driver` together with
@@ -11,7 +11,7 @@ This page explains how the framework is put together and why. For a hands-on
 introduction with runnable snippets, start with the
 [E2E testing guide](../guides/e2e-guide.md).
 
-## Design principles
+## Design Principles
 
 - **In-process first.** The driver owns the `Ui` and the event handler in the
   test's own process and thread. There is no accessibility bridge, no
@@ -30,7 +30,7 @@ introduction with runnable snippets, start with the
   replayed after a timeout, so a flaky step fails clearly rather than running
   twice.
 
-## Where the code lives
+## Where the Code Lives
 
 | Piece | Location |
 |---|---|
@@ -50,7 +50,7 @@ whichever native backend is selected, so `--features gtk-backend,e2e` gives you
 the driver plus the GTK adapter. A plain `gtk-backend` build does not pull in
 the driver or Mock; CI checks that.
 
-## Driver, sessions and elements
+## Driver, Sessions and Elements
 
 `Driver::new(ui, handler)` takes ownership of the `Ui` and of the handler the
 application would normally pass to its event loop. Tests can still reach the
@@ -67,7 +67,7 @@ ID that also remembers which driver created it:
 Once the application handler returns `LoopFlow::Exit`, the session is over and
 further actions report that the application has exited.
 
-## Finding widgets with locators
+## Finding Widgets with Locators
 
 A `Locator` combines one or more selectors with optional relations to other
 locators. All selectors must match.
@@ -88,7 +88,7 @@ Relations narrow the search: `child_of`, `descendant_of` and `in_window`. The
 the locator is ambiguous. `expect_one` requires exactly one. The driver never
 picks "the first" of several matches, because that hides mistakes in a test.
 
-## Capabilities and input modes
+## Capabilities and Input Modes
 
 `driver.capability(&element, operation)` answers "can this backend do this
 operation on this widget, and how?" without changing anything. The answer is
@@ -103,7 +103,7 @@ operation fails before any side effect.
 `InputMode::SemanticNative` pinned, an operation that is only available as
 `Simulated` fails instead of falling back.
 
-## Actions, readiness and waits
+## Actions, Readiness and Waits
 
 The `Element` methods are `click`, `type_text`, `check`, `press` (a key chord
 such as `"Ctrl+S"`), `select`, `select_text`, `set_value`, `scroll`, `drag_to`
@@ -136,7 +136,7 @@ For anything else, use explicit waits:
 `WaitOptions` defaults to a 5 second timeout and a 10 ms poll interval. Sleeps
 between checks are capped at 25 ms, and a zero poll interval is rejected.
 
-## What each backend supports
+## What Each Backend Supports
 
 The table shows what the driver can do on each backend today. "Mock only" means
 the action returns `UnsupportedWidget` on native backends.
@@ -156,7 +156,7 @@ text APIs, so application signal handlers run as they would for a user, but
 they do not move the mouse or type on the keyboard. Keyboard-layout, IME and
 hardware-input behaviour are outside what this framework can show.
 
-## Capture and visual comparison
+## Capture and Visual Comparison
 
 `driver.screenshot(target)` returns an RGBA8 `CaptureImage`. Targets are a
 window (`CaptureTarget::Window`), an element found by locator
@@ -180,7 +180,7 @@ baseline PNG stored per backend under `tests/e2e-baselines/<backend>/`
 deliberate step. Failed comparisons write a diff image under
 `target/native-gui-e2e/diffs/<backend>/`.
 
-## Dialogs and secondary windows
+## Dialogs and Secondary Windows
 
 `driver.windows()` and `driver.dialogs()` list top-level surfaces.
 `find_dialog`, `expect_dialog` and `wait_for_dialog` return a `DialogHandle`,
@@ -190,7 +190,7 @@ tracked by the token `Ui::show_confirm_dialog` returns: on Mock,
 `pending_confirm_requests()` lists them and `respond_confirm_dialog(token,
 confirmed)` answers one.
 
-## Scenario harness
+## Scenario Harness
 
 `ScenarioRegistry` runs named scenarios, each on a fresh Mock `Driver`, records
 steps and events, and produces a `HarnessReport` that can be written as JUnit
@@ -211,7 +211,7 @@ The default scenario timeout is 30 seconds and the default step timeout is
 `NATIVE_GUI_E2E_BACKEND` names the backend a scenario asks for; the registry
 only executes Mock.
 
-## Remote driver
+## Remote Driver
 
 `RemoteDriverServer` wraps a `Driver` and answers one request per line, in
 either JSON-RPC 2.0 or a simpler line-delimited JSON form. It supports
@@ -225,7 +225,7 @@ The `native-gui-mcp` tool exposes `e2e_run`, `e2e_scenarios`, `e2e_screenshot`,
 `e2e_tree` and `e2e_artifacts` on top of the test suites and their artifacts;
 see [tools/mcp/README.md](../../tools/mcp/README.md).
 
-## The TUI lane
+## The TUI Lane
 
 The headless TUI backend (`crates/native-gui-tui`) draws into an in-memory
 cell grid and needs no terminal or display. It supports the simulated
@@ -237,7 +237,7 @@ cell grids are identical. Its default budget is 64 events, 8 render passes and
 partial frame. Captures from this lane are images of the cell grid, not of a
 desktop window.
 
-## How it is tested
+## How It Is Tested
 
 - The Mock CI cells run `cargo test --features e2e`, which covers the driver's
   unit tests, the app scenarios in `apps/native-gui-examples/tests/*_e2e.rs`,
@@ -251,7 +251,7 @@ desktop window.
 - The guide's code samples are compiled by `cargo test -p native-gui --doc
   --features e2e`.
 
-## Current limits
+## Current Limits
 
 - Only Mock implements `press`, `select`, `select_text`, `set_value`, `scroll`
   and `drag_to`.
@@ -260,7 +260,7 @@ desktop window.
 - Native system prompts cannot be captured.
 - The Win32 and Cocoa adapters have no CI run.
 
-## Related documents
+## Related Documents
 
 - [E2E testing guide](../guides/e2e-guide.md)
 - [Testing matrix](../quality/testing-matrix.md)

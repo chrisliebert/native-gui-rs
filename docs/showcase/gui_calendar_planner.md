@@ -8,17 +8,17 @@ Example: [`gui_calendar_planner`](../../apps/native-gui-examples/examples/gui_ca
 
 ## Actions
 
-- [Booked sample appointments](#overview) — *Launch*
-- [Inspect appointment details](#select-appointment) — *Appointments list › Row 1*
-- [Book new appointment](#add-appointment) — *Add appointment form › Add or update*
-- [Appointment title validation error](#validation-error) — *Add with empty title*
-- [Switch calendar date](#switch-date) — *Date picker › 2026-09-16*
-- [Delete selected appointment](#delete-appointment) — *Delete selected*
-- [Save appointments to store](#save-planner) — *Save*
+- [Booked Sample Appointments](#overview) — *Launch*
+- [Inspect Appointment Details](#select-appointment) — *Appointments list › Row 1*
+- [Book New Appointment](#add-appointment) — *Add appointment form › Add or update*
+- [Appointment Title Validation Error](#validation-error) — *Add with empty title*
+- [Switch Calendar Date](#switch-date) — *Date picker › 2026-09-16*
+- [Delete Selected Appointment](#delete-appointment) — *Delete selected*
+- [Save Appointments to Store](#save-planner) — *Save*
 
 <a id="overview"></a>
 
-## Booked sample appointments
+## Booked Sample Appointments
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -30,7 +30,7 @@ Initial planner view on 2026-09-15 showing 4 scheduled appointments.
 
 <a id="select-appointment"></a>
 
-## Inspect appointment details
+## Inspect Appointment Details
 
 **Trigger:** Appointments list › Row 1 · **Step id:** `select-appointment`
 
@@ -42,7 +42,7 @@ Selecting Design Review loads its title and notes into the edit inputs.
 
 <a id="add-appointment"></a>
 
-## Book new appointment
+## Book New Appointment
 
 **Trigger:** Add appointment form › Add or update · **Step id:** `add-appointment`
 
@@ -54,7 +54,7 @@ Adds a team dinner appointment to the current date schedule.
 
 <a id="validation-error"></a>
 
-## Appointment title validation error
+## Appointment Title Validation Error
 
 **Trigger:** Add with empty title · **Step id:** `validation-error`
 
@@ -66,7 +66,7 @@ Attempting to add an appointment without a title triggers validation feedback.
 
 <a id="switch-date"></a>
 
-## Switch calendar date
+## Switch Calendar Date
 
 **Trigger:** Date picker › 2026-09-16 · **Step id:** `switch-date`
 
@@ -78,7 +78,7 @@ Switches calendar date to 2026-09-16 displaying 2 booked appointments.
 
 <a id="delete-appointment"></a>
 
-## Delete selected appointment
+## Delete Selected Appointment
 
 **Trigger:** Delete selected · **Step id:** `delete-appointment`
 
@@ -90,7 +90,7 @@ Deletes the selected appointment from the schedule.
 
 <a id="save-planner"></a>
 
-## Save appointments to store
+## Save Appointments to Store
 
 **Trigger:** Save · **Step id:** `save-planner`
 

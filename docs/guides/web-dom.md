@@ -62,13 +62,13 @@ and font-dialog affordances are built as small HTML composites in
 `crates/native-gui-web/src/lib.rs` and `widgets_remaining.rs`. Clipboard
 read and write use the Web Clipboard API.
 
-### What it does not do
+### What It Does Not Do
 
 - It does not host a nested WebView or a browser-inside-the-browser.
 - `VulkanCanvas` and `MetalCanvas` are placeholders, not GPU contexts.
 - There is no system tray on the web.
 
-## Build, test and capture
+## Build, Test and Capture
 
 Typecheck and build the crate for wasm:
 

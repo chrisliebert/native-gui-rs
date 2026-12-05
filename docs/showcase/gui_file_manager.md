@@ -14,8 +14,8 @@ Example: [`gui_file_manager`](../../apps/native-gui-examples/examples/gui_file_m
 - [Select File Entry](#select-file) — *File Grid click*
 - [Navigate to Photos](#navigate-photos) — *Places › Photos*
 - [Navigate to Source](#navigate-source) — *Places › Source*
-- [Navigate to parent folder](#navigate-up) — *Toolbar › Up*
-- [Refresh folder contents](#refresh-folder) — *Toolbar › Refresh*
+- [Navigate to Parent Folder](#navigate-up) — *Toolbar › Up*
+- [Refresh Folder Contents](#refresh-folder) — *Toolbar › Refresh*
 
 <a id="browse-root"></a>
 
@@ -91,7 +91,7 @@ Navigate to the Source subfolder containing Rust and Cargo configuration files.
 
 <a id="navigate-up"></a>
 
-## Navigate to parent folder
+## Navigate to Parent Folder
 
 **Trigger:** Toolbar › Up · **Step id:** `navigate-up`
 
@@ -103,7 +103,7 @@ Returns from Documents to the workspace root using the Up control.
 
 <a id="refresh-folder"></a>
 
-## Refresh folder contents
+## Refresh Folder Contents
 
 **Trigger:** Toolbar › Refresh · **Step id:** `refresh-folder`
 

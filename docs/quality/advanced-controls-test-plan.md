@@ -18,7 +18,7 @@ This plan verifies the portable equivalents of:
 
 The plan covers the Mock, GTK4, Win32, and Cocoa backends. It verifies behavioral equivalence by capability group, not method-for-method compatibility with wxWidgets.
 
-### Implementation state & historical conformance specification
+### Implementation State & Historical Conformance Specification
 
 This document originated in September 2026 as the conformance specification for six control families. Their state in `native-gui` v1.0.0:
 - `ColorDialog`, `FontDialog`, and `Toolbar` are implemented, with runtime coverage tracked in [Platform Testing Matrix](testing-matrix.md) and [Widget Reference](../reference/widget-reference.md).
@@ -47,7 +47,7 @@ Rules:
 
 ## 3. Entry and Exit Criteria
 
-### Entry criteria for an implementation slice
+### Entry Criteria for an Implementation Slice
 
 1. Its capability group is specified in a design document.
 2. The public model, error semantics, backend mappings, and events are documented in the widget expansion roadmap.
@@ -55,7 +55,7 @@ Rules:
 4. Required provider SDK/runtime versions and licences are pinned or bounded.
 5. The owning backlog row is claimed according to the backlog rules.
 
-### Exit criteria for each capability group
+### Exit Criteria for Each Capability Group
 
 - L0 compile checks pass for default features and every applicable optional feature.
 - L1 model/unit tests and L2 Mock conformance tests pass.
@@ -64,7 +64,7 @@ Rules:
 - Error, cancellation, teardown, reentrancy, accessibility, and performance cases for the slice pass.
 - Native and Mock examples, API reference, support matrix, and changelog are synchronized.
 
-### Family GA exit criteria
+### Family GA Exit Criteria
 
 - 100% of the family's portable capability rows below pass on Mock, GTK4, Win32, and Cocoa.
 - Zero severity-1 accessibility defects, critical/high security findings, known crashes, or undocumented provider differences remain.
@@ -141,7 +141,7 @@ Every pairwise family combination compiles in CI. The full Cartesian feature set
 | P9 Extensibility/appearance | PG-P9-001..006 | L1/L2/L3/L4 | Custom codec/editor registration, attributes, swatches/images, theme changes, unsupported editor fallback, and extension teardown are deterministic and panic-free. |
 | P10 Production quality | PG-P10-001..008 | L2-L4/A11Y/PERF/STRESS/COMPAT | 10,000-property fixture, state serialization, diagnostics, accessibility, repeated rebuild, schema migration, examples, and WYSIWYG migration pass on every backend. |
 
-### Current PropertyGrid coverage
+### Current PropertyGrid Coverage
 
 The shipped grid covers part of this specification. Unit tests live in `crates/native-gui-core/src/property_grid.rs`; the cross-backend contract is `crates/native-gui/tests/property_grid_native.rs`, which runs the same assertions on Mock and on the host's native backend (GTK under Xvfb, Win32, or Cocoa) and can save a window capture.
 
@@ -184,7 +184,7 @@ Initial performance targets to ratify on the first reference run: populate 10,00
 
 Fixed performance fixture: UTF-8 source corpus of at least 5 MiB and 200,000 logical lines with long lines, mixed EOLs, combining marks, emoji, CJK, and foldable syntax. Initial targets to ratify: load at most 2 seconds, visible edit-to-paint p95 at most 50 ms, incremental style request p95 at most 100 ms, and resident memory at most 10 times UTF-8 input size excluding the shared provider binary.
 
-### Current StyledText coverage
+### Current StyledText Coverage
 
 The shipped editor covers part of this specification. Unit tests live in `crates/native-gui-core/src/styled_text.rs`; the cross-backend contract is `crates/native-gui/tests/styled_text_native.rs`, which runs the same assertions on Mock and on the host's native backend (GTK under Xvfb, Win32, or Cocoa) and can save a window capture.
 
@@ -226,7 +226,7 @@ All network-independent CI cases use a repository-owned local HTTP fixture bound
 
 Initial local-fixture targets to ratify: created-to-ready p95 at most 3 seconds, local simple-page load p95 at most 2 seconds after provider warm-up, script and host-message round-trip p95 at most 100 ms for a 1 KiB payload, and no unbounded queue growth during a 10,000-message flood test.
 
-### Current WebView coverage
+### Current WebView Coverage
 
 The shipped WebView covers part of this specification. Unit tests live in `crates/native-gui-core/src/webview.rs`; the cross-backend contract is `crates/native-gui/tests/webview_native.rs`, which runs the same assertions on Mock and on the host's engine (WebKitGTK under Xvfb, WebView2, or `WKWebView`) and reports the engine and version it ran against. The contract loads `data:` URLs and inline HTML only, so it needs no network; a refused loopback port stands in for an offline server.
 
@@ -278,7 +278,7 @@ GTK4 has no `GtkToolbar`; a composition of GTK native controls is conforming if 
 
 ## 13. Cross-Cutting Fixtures and Oracles
 
-### Required fixtures
+### Required Fixtures
 
 - `property_grid_10k.json`: deterministic nested categories, all built-in values, disabled/read-only/hidden items, invalid candidates, and stable IDs.
 - `styled_text_unicode.txt`: mixed EOL, tabs, combining marks, bidi samples, emoji, CJK, NUL-policy case, long lines, and invalid range corpus.
@@ -287,7 +287,7 @@ GTK4 has no `GtkToolbar`; a composition of GTK native controls is conforming if 
 - `dialog_choices.json`: deterministic color palettes, RGBA edge values, synthetic Mock font catalogue, options, preview sequences, accept/cancel/errors.
 - `toolbar_model.json`: every tool kind, duplicate/stale ID errors, image variants, embedded controls, separators, stretch spaces, dropdowns, and dynamic mutations.
 
-### Oracle precedence
+### Oracle Precedence
 
 1. Shared Rust model and documented portable contract.
 2. Mock event/state trace generated from that contract.
@@ -296,7 +296,7 @@ GTK4 has no `GtkToolbar`; a composition of GTK native controls is conforming if 
 
 Native behavior never overrides the portable contract silently. If all native providers disagree with the model, revise the doc and tests through an explicit API decision.
 
-### Determinism controls
+### Determinism Controls
 
 - Freeze locale, time zone, scale factor, theme, fixture fonts, random seeds, and local-server responses where the provider permits.
 - Never require internet access or third-party pages.
@@ -1193,7 +1193,7 @@ Each executable test function begins with its lowercase capability test ID, for 
 | MATRIX-005 | Win32 | L1-L2 | pass | `cargo nextest run --profile ci --no-default-features --features windows-backend`: 73 passed. |
 | CI-PARITY-FMT/CLIPPY | Shared | Quality | pass | Clean formatting and clippy gates. |
 
-### Advanced-Control Program Updates (2026-09-14 through 2026-09-28)
+### Advanced-Control Program Updates (2026-09-14 Through 2026-09-28)
 
 1. **Substrate spike (2026-09-14):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/native-gui-core/src/ui.rs` and `crates/native-gui-mock/src/lib.rs` / `windows_win32.rs`.
 2. **Property model (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.

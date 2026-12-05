@@ -8,16 +8,16 @@ Example: [`gui_wysiwyg_editor`](../../apps/native-gui-examples/examples/gui_wysi
 
 ## Actions
 
-- [Design document overview](#overview) — *Launch*
-- [Select node in widget tree](#select-node) — *Tree selection click*
-- [Place widget from palette](#place-widget) — *Palette click + Canvas click*
-- [Undo placement](#undo-placement) — *Edit › Undo*
-- [Load template](#load-template) — *File › Templates › Calculator grid*
-- [View tutorial tip](#tutorial-tip) — *View › Tutorial Tip*
+- [Design Document Overview](#overview) — *Launch*
+- [Select Node in Widget Tree](#select-node) — *Tree selection click*
+- [Place Widget from Palette](#place-widget) — *Palette click + Canvas click*
+- [Undo Placement](#undo-placement) — *Edit › Undo*
+- [Load Template](#load-template) — *File › Templates › Calculator grid*
+- [View Tutorial Tip](#tutorial-tip) — *View › Tutorial Tip*
 
 <a id="overview"></a>
 
-## Design document overview
+## Design Document Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -29,7 +29,7 @@ The visual designer opened with a populated dialog form template, showing contai
 
 <a id="select-node"></a>
 
-## Select node in widget tree
+## Select Node in Widget Tree
 
 **Trigger:** Tree selection click · **Step id:** `select-node`
 
@@ -41,7 +41,7 @@ Selects a node from the document tree; property inspector updates with the node 
 
 <a id="place-widget"></a>
 
-## Place widget from palette
+## Place Widget from Palette
 
 **Trigger:** Palette click + Canvas click · **Step id:** `place-widget`
 
@@ -53,7 +53,7 @@ Arms the Button widget kind in the palette and clicks the canvas to place it at 
 
 <a id="undo-placement"></a>
 
-## Undo placement
+## Undo Placement
 
 **Trigger:** Edit › Undo · **Step id:** `undo-placement`
 
@@ -65,7 +65,7 @@ Undoes the last action, restoring the document canvas and tree hierarchy.
 
 <a id="load-template"></a>
 
-## Load template
+## Load Template
 
 **Trigger:** File › Templates › Calculator grid · **Step id:** `load-template`
 
@@ -77,7 +77,7 @@ Loads the calculator keypad template into a new tab.
 
 <a id="tutorial-tip"></a>
 
-## View tutorial tip
+## View Tutorial Tip
 
 **Trigger:** View › Tutorial Tip · **Step id:** `tutorial-tip`
 

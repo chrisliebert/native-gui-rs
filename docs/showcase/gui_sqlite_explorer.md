@@ -8,31 +8,31 @@ Example: [`gui_sqlite_explorer`](../../apps/native-gui-examples/examples/gui_sql
 
 ## Actions
 
-- [Database overview](#overview) — *Query › Sample: Join*
-- [Browse a table](#browse-table) — *Tables list › products*
-- [Open sample database](#open-sample) — *File › Open Sample Database*
-- [Refresh data](#refresh) — *File › Refresh Data (Ctrl+R)*
-- [Export results as CSV](#export-csv) — *File › Export Results as CSV… (Ctrl+E)*
-- [Schema details](#schema-details) — *View › Schema Details*
-- [ER diagram](#er-diagram) — *View › ER Diagram*
-- [SELECT * on the selected table](#select-all) — *View › SELECT **
+- [Database Overview](#overview) — *Query › Sample: Join*
+- [Browse a Table](#browse-table) — *Tables list › products*
+- [Open Sample Database](#open-sample) — *File › Open Sample Database*
+- [Refresh Data](#refresh) — *File › Refresh Data (Ctrl+R)*
+- [Export Results as CSV](#export-csv) — *File › Export Results as CSV… (Ctrl+E)*
+- [Schema Details](#schema-details) — *View › Schema Details*
+- [ER Diagram](#er-diagram) — *View › ER Diagram*
+- [SELECT * on the Selected Table](#select-all) — *View › SELECT **
 - [PRAGMA table_info](#pragma-info) — *View › PRAGMA info*
-- [Run a custom query](#run-query) — *Query › Run Query (F5)*
-- [Clear the query editor](#clear-query) — *Query › Clear (Ctrl+L)*
-- [Cancel a query](#cancel-query) — *Query › Cancel (Esc)*
-- [Sample join](#sample-join) — *Query › Sample: Join*
-- [Tricky identifiers](#sample-tricky) — *Query › Sample: Tricky IDs*
-- [Next page](#next-page) — *Navigate › Next Page*
-- [Last page](#last-page) — *Navigate › Last Page*
-- [Previous page](#previous-page) — *Navigate › Previous Page*
-- [First page](#first-page) — *Navigate › First Page*
-- [Cycle page size](#page-size) — *Navigate › Cycle Page Size*
-- [Sort by a column](#sort-column) — *Click a results column header*
+- [Run a Custom Query](#run-query) — *Query › Run Query (F5)*
+- [Clear the Query Editor](#clear-query) — *Query › Clear (Ctrl+L)*
+- [Cancel a Query](#cancel-query) — *Query › Cancel (Esc)*
+- [Sample Join](#sample-join) — *Query › Sample: Join*
+- [Tricky Identifiers](#sample-tricky) — *Query › Sample: Tricky IDs*
+- [Next Page](#next-page) — *Navigate › Next Page*
+- [Last Page](#last-page) — *Navigate › Last Page*
+- [Previous Page](#previous-page) — *Navigate › Previous Page*
+- [First Page](#first-page) — *Navigate › First Page*
+- [Cycle Page Size](#page-size) — *Navigate › Cycle Page Size*
+- [Sort by a Column](#sort-column) — *Click a results column header*
 - [About](#about) — *Help › About SQLite Explorer*
 
 <a id="overview"></a>
 
-## Database overview
+## Database Overview
 
 **Trigger:** Query › Sample: Join · **Step id:** `overview`
 
@@ -44,7 +44,7 @@ A sample orders-and-users join, so this shot is not the same as the first-launch
 
 <a id="browse-table"></a>
 
-## Browse a table
+## Browse a Table
 
 **Trigger:** Tables list › products · **Step id:** `browse-table`
 
@@ -56,7 +56,7 @@ Picking a table shows its schema and runs SELECT * on it.
 
 <a id="open-sample"></a>
 
-## Open sample database
+## Open Sample Database
 
 **Trigger:** File › Open Sample Database · **Step id:** `open-sample`
 
@@ -68,7 +68,7 @@ Reloads the bundled sample database and returns to the first table.
 
 <a id="refresh"></a>
 
-## Refresh data
+## Refresh Data
 
 **Trigger:** File › Refresh Data (Ctrl+R) · **Step id:** `refresh`
 
@@ -80,7 +80,7 @@ Re-reads the schema and re-runs the current query from the first page.
 
 <a id="export-csv"></a>
 
-## Export results as CSV
+## Export Results as CSV
 
 **Trigger:** File › Export Results as CSV… (Ctrl+E) · **Step id:** `export-csv`
 
@@ -92,7 +92,7 @@ Writes every matched row, in display order, to a CSV file and reports the path.
 
 <a id="schema-details"></a>
 
-## Schema details
+## Schema Details
 
 **Trigger:** View › Schema Details · **Step id:** `schema-details`
 
@@ -104,7 +104,7 @@ Column names, types, keys, and foreign keys for the selected table.
 
 <a id="er-diagram"></a>
 
-## ER diagram
+## ER Diagram
 
 **Trigger:** View › ER Diagram · **Step id:** `er-diagram`
 
@@ -116,7 +116,7 @@ The entity-relationship diagram of the whole database, with primary keys and for
 
 <a id="select-all"></a>
 
-## SELECT * on the selected table
+## SELECT * on the Selected Table
 
 **Trigger:** View › SELECT * · **Step id:** `select-all`
 
@@ -140,7 +140,7 @@ SQLite's column metadata for the selected table, as a result set.
 
 <a id="run-query"></a>
 
-## Run a custom query
+## Run a Custom Query
 
 **Trigger:** Query › Run Query (F5) · **Step id:** `run-query`
 
@@ -152,7 +152,7 @@ A filtered, ordered SELECT typed into the editor and executed read-only.
 
 <a id="clear-query"></a>
 
-## Clear the query editor
+## Clear the Query Editor
 
 **Trigger:** Query › Clear (Ctrl+L) · **Step id:** `clear-query`
 
@@ -164,7 +164,7 @@ Empties the query editor and keeps the previous results on screen.
 
 <a id="cancel-query"></a>
 
-## Cancel a query
+## Cancel a Query
 
 **Trigger:** Query › Cancel (Esc) · **Step id:** `cancel-query`
 
@@ -176,7 +176,7 @@ Signals the running query to stop; the status bar confirms the cancellation.
 
 <a id="sample-join"></a>
 
-## Sample join
+## Sample Join
 
 **Trigger:** Query › Sample: Join · **Step id:** `sample-join`
 
@@ -188,7 +188,7 @@ Orders joined to the customers who placed them.
 
 <a id="sample-tricky"></a>
 
-## Tricky identifiers
+## Tricky Identifiers
 
 **Trigger:** Query › Sample: Tricky IDs · **Step id:** `sample-tricky`
 
@@ -200,7 +200,7 @@ Bracketed, quoted, and back-ticked identifiers with Unicode data, quoted correct
 
 <a id="next-page"></a>
 
-## Next page
+## Next Page
 
 **Trigger:** Navigate › Next Page · **Step id:** `next-page`
 
@@ -212,7 +212,7 @@ Page two of the 79 order line items.
 
 <a id="last-page"></a>
 
-## Last page
+## Last Page
 
 **Trigger:** Navigate › Last Page · **Step id:** `last-page`
 
@@ -224,7 +224,7 @@ Jumps to the final, partially filled page.
 
 <a id="previous-page"></a>
 
-## Previous page
+## Previous Page
 
 **Trigger:** Navigate › Previous Page · **Step id:** `previous-page`
 
@@ -236,7 +236,7 @@ Steps back one page from the end.
 
 <a id="first-page"></a>
 
-## First page
+## First Page
 
 **Trigger:** Navigate › First Page · **Step id:** `first-page`
 
@@ -248,7 +248,7 @@ Returns to the first page from deep in the result set.
 
 <a id="page-size"></a>
 
-## Cycle page size
+## Cycle Page Size
 
 **Trigger:** Navigate › Cycle Page Size · **Step id:** `page-size`
 
@@ -260,7 +260,7 @@ Switches from 10 to 25 rows per page.
 
 <a id="sort-column"></a>
 
-## Sort by a column
+## Sort by a Column
 
 **Trigger:** Click a results column header · **Step id:** `sort-column`
 

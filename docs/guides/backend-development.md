@@ -1,4 +1,4 @@
-# Backend development guide
+# Backend Development Guide
 
 This guide is for contributors maintaining the native backends of `native-gui`: **Win32** (Windows), **GTK4** (Linux), **Cocoa** (macOS), and
 the **Mock** backend that serves as the semantic reference. It documents the
@@ -12,7 +12,7 @@ Related reading: [contribution workflow](../../CONTRIBUTING.md),
 [platform matrix and visual checks](../../.github/skills/screenshot-review/SKILL.md), and
 [drawing model](../design/canvas-api-rfc.md).
 
-## 1. The shared seam
+## 1. The Shared Seam
 
 The library is split into a backend-agnostic model and thin native adapters:
 
@@ -37,7 +37,7 @@ additive API does not automatically imply native support.
 
 To add a widget kind or an accessor, start by updating the API/design documentation (`docs/reference/widget-reference.md` or `docs/design/`), then implement **Mock + at least one native backend** with a `gui_*` example and Mock tests. The `add-widget` skill lists the exact steps.
 
-## 2. Mock: the reference backend
+## 2. Mock: The Reference Backend
 
 `crates/native-gui-mock/src/lib.rs` stores created `WidgetSpec`s, the `shown` list, and an
 event queue. Tests push synthetic events with `push_event` and assert against
@@ -194,7 +194,7 @@ provable on a macOS host or CI. Selector-sensitive work — the Cocoa
 current example — must be paired with a live macOS smoke rather than trusted
 from a compile-only pass.
 
-## 6. Unsafe FFI boundary rules
+## 6. Unsafe FFI Boundary Rules
 
 1. **No backend access from native callbacks.** Bridge through per-backend
    queues, properties, or thread-local registries; never smuggle a `&mut Ui`
@@ -215,7 +215,7 @@ from a compile-only pass.
    the operation. Silent skips are defects: stored scenes without paint paths
    once lied about what was drawn.
 
-## 7. Platform quirks checklist
+## 7. Platform Quirks Checklist
 
 - **Win32**: a parent window must exist before children; child notifications
   need the parent's `WM_COMMAND` forwarding; `WM_CTLCOLOR*` brushes must be
@@ -229,7 +229,7 @@ from a compile-only pass.
   `setReleasedWhenClosed:NO`; registries must be cleared on `remove`; any new
   selector-based class deserves a macOS smoke before being trusted.
 
-## 8. Verification lanes (any host)
+## 8. Verification Lanes (Any Host)
 
 | Lane | Command | Runs where |
 |---|---|---|
@@ -250,7 +250,7 @@ lanes. Select the feature matching your target OS; enabling another host's
 feature does not exercise its backend. Cross-target checks need the target
 installed and do not link or run AppKit.
 
-## 9. Working agreements
+## 9. Working Agreements
 
 - **Mock first, then parity.** New behavior lands in Mock plus at least one
   native backend; a widget is "done" with Mock + GTK + Win32 parity
@@ -263,7 +263,7 @@ installed and do not link or run AppKit.
 - **Tracked coordination.** Work on one issue or pull request at a time:
   plan it, verify it, and record evidence before starting the next.
 
-## 10. Backend trait expansion governance
+## 10. Backend Trait Expansion Governance
 
 The trait has more than a hundred methods, and every new capability adds
 more. To keep that manageable, **every new `Backend` method arrives with five

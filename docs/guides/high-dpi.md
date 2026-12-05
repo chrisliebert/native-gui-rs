@@ -1,4 +1,4 @@
-# High-DPI displays
+# High-DPI Displays
 
 Many screens pack far more pixels into each inch than older monitors did.
 Laptops, 4K monitors, phones and Retina Macs all do this. If an app drew
@@ -8,7 +8,7 @@ draw bigger, using more pixels for the same thing. That is display scaling,
 and this guide covers how Native GUI handles it on each platform and what
 you need to do in your own app.
 
-## The idea in one minute
+## The Idea in One Minute
 
 Think of a pixel as a single tile in a mosaic. A 100% screen uses big tiles.
 A 200% screen uses tiles half as wide, so it needs four tiles to cover the
@@ -37,7 +37,7 @@ denser ones look bigger.
 
 ![Controls Lab at 100%, 150% and 200%: the same area uses more pixels as the scale goes up](../images/dpi/windows-same-area-100-150-200.png)
 
-## What your app needs to do
+## What Your App Needs to Do
 
 Mostly nothing, as long as you stick to logical pixels.
 
@@ -64,7 +64,7 @@ Mostly nothing, as long as you stick to logical pixels.
   tells you the new scale. Re-render anything you cached at a fixed pixel
   size. `Ui::displays()` lists the scale of every connected screen.
 
-## How each platform handles it
+## How Each Platform Handles It
 
 ### Windows
 
@@ -142,7 +142,7 @@ stretched by the browser.
 The terminal backend draws in character cells, so display scaling does not
 apply; the terminal's own font size decides how big things look.
 
-## How to test
+## How to Test
 
 Check at least 100%, 150% and 200%. 125% is worth a look too, because odd
 scales are where rounding shows up.
@@ -179,7 +179,7 @@ What to look for:
 - controls that overlap or leave odd gaps;
 - a canvas whose drawing does not line up with the mouse.
 
-## Known limits
+## Known Limits
 
 - Canvas surfaces and other bitmaps are stretched on scaled screens and look
   soft. Vector content (scenes, text, stock icons) stays sharp.

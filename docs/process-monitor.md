@@ -1,4 +1,4 @@
-# Process Monitor: launched-job termination
+# Process Monitor: Launched-Job Termination
 
 The Process Monitor displays only the job it launches, not a machine-wide task manager. Start runs the entered command through `sh -c` (Unix) or `cmd /C` (Windows). The process list refreshes while the job runs.
 

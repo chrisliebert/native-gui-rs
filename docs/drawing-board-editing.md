@@ -1,4 +1,4 @@
-# Drawing Board editing
+# Drawing Board Editing
 
 - **Image → Crop to selection** uses the Select-tool marquee. No selection reports an error.
 - **Image → Resize…** accepts `width x height` in pixels (1–8192 per dimension), scales pixels with Triangle filtering, and scales live text origins. Font sizes remain unchanged.

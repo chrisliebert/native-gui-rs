@@ -1,4 +1,4 @@
-# `native-gui-mcp` — MCP stdio server for Native GUI tooling
+# `native-gui-mcp` — MCP Stdio Server for Native GUI Tooling
 
 A small Model Context Protocol server that lets agent tooling inspect
 Native GUI repository knowledge, coordinate through the shared backlog,
@@ -71,7 +71,7 @@ cargo test -p native-gui-mcp
 python3 scripts/mcp_stdio_smoke.py
 ```
 
-### Editor wiring and portability
+### Editor Wiring and Portability
 
 The repository's committed `.vscode/mcp.json` is host-portable: it starts
 `rust-analyzer-mcp` by name and starts the workspace server from the checkout.
@@ -155,7 +155,7 @@ to the checkout that contains this crate). The first three are read-only; the
 | `design_to_rust` | `path` or `design` | `generated`, `node_count`, `widgets`, `warnings`, and `code` — a statement block mirroring the WYSIWYG preview pipeline (`create` → `set_*` → `attach` → `show`). Pure; invalid designs are refused with the first validation error. |
 | `new_example_pair` | `name` (snake_case), optional `title` | `files` (gui/mock skeletons), `existing` (already on disk), `runner_checklist`, `doc_checklist`, `verification` commands, `notes`. Pure; never writes files. |
 
-### Verification lanes
+### Verification Lanes
 
 The lane table in `src/verify.rs` encodes the `screenshot-review` skill's matrix rules as
 data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
@@ -245,7 +245,7 @@ MCP tool errors (`isError: true`) whose text is
 `invalid_arguments`, `conflict`, `locked`, and `io`. stdout carries protocol
 messages only; diagnostics go to stderr.
 
-## Backlog coordination: markdown stays the source of truth
+## Backlog Coordination: Markdown Stays the Source of Truth
 
 Decision: the internal backlog remains the single shared medium instead of a JSON
 index with generated markdown. Humans and concurrent agents already review and
@@ -283,7 +283,7 @@ validate → claim → competing claim → update through the stdio session; and
 `mcp` CI job runs `backlog_validate` as the hook that fails when a new
 malformed row appears.
 
-## Security and consent model
+## Security and Consent Model
 
 Three tool classes, each with enforced defaults (design source:
 the internal `mcp-development-acceleration` doc section 5):
@@ -319,7 +319,7 @@ identity (`agent` on claims), so the audit trail mirrors the backlog's
 `Claimed by` convention. CI runs the scripted smoke (`mcp` job) so a
 regression in the refusal paths fails the build.
 
-## Adopter guide: use Native GUI from your agent
+## Adopter Guide: Use Native GUI from Your Agent
 
 Application developers get the same server that maintains this repository's
 knowledge tools: point an MCP-capable agent at a checkout and let it answer
@@ -352,7 +352,7 @@ widget/parity questions and run the verification lanes CI uses.
    no separate distribution repository - until the tool schemas get a
    stability pass (the authoring tools have landed); revisit then.
 
-## Design decision: hand-rolled JSON-RPC instead of `rmcp`
+## Design Decision: Hand-Rolled JSON-RPC Instead of `rmcp`
 
 When this decision was made, the official Rust SDK `rmcp` (3.3.0) required
 **Rust 1.88**, above the repository's MSRV at the time (the MSRV is now
@@ -391,7 +391,7 @@ registry and dispatcher in `src/lib.rs` are shaped so that swap stays local.
 - End-to-end lane: `scripts/mcp_stdio_smoke.py`, wired into CI as the `mcp`
   job along with the `backlog_validate` malformed-row hook.
 
-## Authoring and scaffolding
+## Authoring and Scaffolding
 
 Five read-only tools cover the authoring loop; all answer from library
 metadata and the checkout, and all return text the caller applies:
@@ -432,7 +432,7 @@ tool output, and the harnesses are compiled and executed by the test crate.
 Generated blocks assume `ui` is a `&mut Ui<B>` (for example `App::build`'s
 parameter).
 
-## Verification lanes
+## Verification Lanes
 
 - `cargo test -p native-gui-mcp` — protocol, registry parity canary, knowledge tools,
   custom-repo-root fixtures, backlog validation and serialized writes,

@@ -8,17 +8,17 @@ Example: [`gui_example_browser`](../../apps/native-gui-examples/examples/gui_exa
 
 ## Actions
 
-- [Example catalog overview](#overview) — *Launch*
-- [Filter to App examples](#filter-apps) — *Category chips › Apps*
-- [Search for calculator example](#search-example) — *Search input › calculator*
-- [Inspect example details](#select-detail) — *Examples list › Row 0*
-- [Copy launch command to clipboard](#copy-command) — *Action buttons › Copy command*
-- [Filter to Widget demos](#filter-widgets) — *Category chips › Widgets*
-- [Reset filter to All examples](#reset-filter) — *Category chips › All*
+- [Example Catalog Overview](#overview) — *Launch*
+- [Filter to App Examples](#filter-apps) — *Category chips › Apps*
+- [Search for Calculator Example](#search-example) — *Search input › calculator*
+- [Inspect Example Details](#select-detail) — *Examples list › Row 0*
+- [Copy Launch Command to Clipboard](#copy-command) — *Action buttons › Copy command*
+- [Filter to Widget Demos](#filter-widgets) — *Category chips › Widgets*
+- [Reset Filter to All Examples](#reset-filter) — *Category chips › All*
 
 <a id="overview"></a>
 
-## Example catalog overview
+## Example Catalog Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -30,7 +30,7 @@ Initial catalog listing all native apps and demos with category chips.
 
 <a id="filter-apps"></a>
 
-## Filter to App examples
+## Filter to App Examples
 
 **Trigger:** Category chips › Apps · **Step id:** `filter-apps`
 
@@ -42,7 +42,7 @@ Filters catalog display strictly to end-to-end applications.
 
 <a id="search-example"></a>
 
-## Search for calculator example
+## Search for Calculator Example
 
 **Trigger:** Search input › calculator · **Step id:** `search-example`
 
@@ -54,7 +54,7 @@ Filters example catalog locating the Calculator application.
 
 <a id="select-detail"></a>
 
-## Inspect example details
+## Inspect Example Details
 
 **Trigger:** Examples list › Row 0 · **Step id:** `select-detail`
 
@@ -66,7 +66,7 @@ Loads the Calculator detail card with screenshot preview and description.
 
 <a id="copy-command"></a>
 
-## Copy launch command to clipboard
+## Copy Launch Command to Clipboard
 
 **Trigger:** Action buttons › Copy command · **Step id:** `copy-command`
 
@@ -78,7 +78,7 @@ Copies cargo run command to clipboard in dry run mode.
 
 <a id="filter-widgets"></a>
 
-## Filter to Widget demos
+## Filter to Widget Demos
 
 **Trigger:** Category chips › Widgets · **Step id:** `filter-widgets`
 
@@ -90,7 +90,7 @@ Filters catalog to individual widget reference examples.
 
 <a id="reset-filter"></a>
 
-## Reset filter to All examples
+## Reset Filter to All Examples
 
 **Trigger:** Category chips › All · **Step id:** `reset-filter`
 

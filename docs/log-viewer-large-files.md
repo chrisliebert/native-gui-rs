@@ -1,4 +1,4 @@
-# Log Viewer large-file windows
+# Log Viewer Large-File Windows
 
 The viewer opens at EOF instead of replaying the whole log. It scans backward
 in 4 KiB chunks to find the last 256 complete physical lines, then reads forward

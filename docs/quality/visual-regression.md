@@ -20,7 +20,7 @@ clipped text, or with wrong colors.
 | CI job | `visual-regression` in `.github/workflows/ci.yml` |
 | Failure artifacts | `target/visual-regression/report.md` / `report.json` |
 
-## Scope and lanes
+## Scope and Lanes
 
 The checker compares one *lane* at a time - a directory under
 `docs/screenshots/` - against that lane's baseline JSON.
@@ -72,7 +72,7 @@ Known limitations:
   distance plus the exact dimension gate covers the regression classes named
   in the defense findings.
 
-## Result vocabulary
+## Result Vocabulary
 
 | Status | Meaning | Fails CI |
 |---|---|---|
@@ -88,7 +88,7 @@ new example, renamed asset - must update the baseline in the same change (see
 the update review flow). `--allow-new` only suppresses that gate for local
 scratch runs; CI never passes it.
 
-## Baseline update review flow
+## Baseline Update Review Flow
 
 1. **Capture or change intentionally.** Re-captures come from the owning
    capture lane (`scripts/capture_gui_widget_screenshots.sh`,
@@ -113,7 +113,7 @@ scratch runs; CI never passes it.
    change should be explained in the commit message.
 6. **CI confirms** the `visual-regression` job is green.
 
-## Failure response runbook
+## Failure Response Runbook
 
 1. Read `target/visual-regression/report.md` (CI uploads it as the
    `visual-regression-report` artifact): it names the lane, file, status,
@@ -130,7 +130,7 @@ scratch runs; CI never passes it.
 3. Never lower a threshold or delete a baseline to make a run green. Threshold
    changes are policy changes (see Scope and lanes).
 
-## Artifact retention
+## Artifact Retention
 
 | Artifact | Retention | Where |
 |---|---|---|
@@ -142,7 +142,7 @@ scratch runs; CI never passes it.
 Reports are rewritten by every run; the committed baseline diff is the durable
 evidence of what changed when.
 
-## Per-platform exceptions
+## Per-Platform Exceptions
 
 | Lane / directory | Status | Rationale | Re-instatement |
 |---|---|---|---|
@@ -156,7 +156,7 @@ Each exemption is named here deliberately: `--self-test` fails if an exempt
 lane disappears from this document, so the list cannot drift away from the
 checker's `EXEMPT_LANES`.
 
-## CI wiring
+## CI Wiring
 
 The `visual-regression` job in `.github/workflows/ci.yml` runs on every push
 and pull request:
@@ -172,7 +172,7 @@ captures and baselines, so it is fast and cannot interfere with the native
 test lanes. Add it to the required status checks in the repository settings
 alongside the other CI jobs.
 
-## Fresh captures on every backend (manual workflow)
+## Fresh Captures on Every Backend (Manual Workflow)
 
 `.github/workflows/screenshots.yml` ("Screenshots") re-captures the gallery on
 hosted runners and builds a cross-backend report. It only runs when started by
@@ -201,7 +201,7 @@ fresh PNGs and merged `baselines/<lane>.json` laid out like `docs/screenshots/`,
 plus `APPLY.md`. Applying it is the reviewed commit described in the update
 review flow above; the workflow never pushes.
 
-## Local usage
+## Local Usage
 
 ```bash
 python scripts/visual_regression.py                    # check blocking lanes
@@ -215,7 +215,7 @@ python scripts/visual_regression.py --candidate-dir target/scratch
 `--threshold N` overrides the hamming threshold for local experiments only;
 CI always uses the policy table above.
 
-## Evidence and verification
+## Evidence and Verification
 
 - **Self-test**: `python scripts/visual_regression.py --self-test` builds
   synthetic PNGs in memory (all three committed color types), checks decode
@@ -230,7 +230,7 @@ CI always uses the policy table above.
 - **Manifest complement**: `scripts/verify_screenshot_manifest.sh` still owns
   existence/size/gallery integrity; this policy owns content drift.
 
-## Related documents
+## Related Documents
 
 - `docs/quality/testing-matrix.md` - the live CI matrix and capture workflow this
   policy plugs into.

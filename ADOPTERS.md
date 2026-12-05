@@ -14,6 +14,6 @@ Reference applications that ship in this repository, and external applications b
 
 None listed yet. Yours could be the first.
 
-## Add your project
+## Add Your Project
 
 Open a PR adding one row under **External Production Adopters** with project name, one-line description, shipped backends (`Mock`, `GTK`, `Win32`, `Cocoa`, `Web`, `TUI`), link, and ship date. Maintainers review entries.

@@ -8,16 +8,16 @@ Example: [`gui_todo_board`](../../apps/native-gui-examples/examples/gui_todo_boa
 
 ## Actions
 
-- [Board overview](#overview) — *Launch*
-- [Add task](#add-task) — *Type task + Click Add Task*
-- [Move task to In Progress](#move-task-forward) — *Select card in To Do › Click →*
-- [Move task to Done](#move-task-to-done) — *Select card in In Progress › Click →*
-- [Delete task](#delete-task) — *Select card › Click ×*
-- [Clear completed tasks](#clear-done) — *Click Clear Done*
+- [Board Overview](#overview) — *Launch*
+- [Add Task](#add-task) — *Type task + Click Add Task*
+- [Move Task to In Progress](#move-task-forward) — *Select card in To Do › Click →*
+- [Move Task to Done](#move-task-to-done) — *Select card in In Progress › Click →*
+- [Delete Task](#delete-task) — *Select card › Click ×*
+- [Clear Completed Tasks](#clear-done) — *Click Clear Done*
 
 <a id="overview"></a>
 
-## Board overview
+## Board Overview
 
 **Trigger:** Launch · **Step id:** `overview`
 
@@ -29,7 +29,7 @@ The Kanban board opens with 8 populated tasks across columns and progress indica
 
 <a id="add-task"></a>
 
-## Add task
+## Add Task
 
 **Trigger:** Type task + Click Add Task · **Step id:** `add-task`
 
@@ -41,7 +41,7 @@ Adds a new task to the To Do column.
 
 <a id="move-task-forward"></a>
 
-## Move task to In Progress
+## Move Task to In Progress
 
 **Trigger:** Select card in To Do › Click → · **Step id:** `move-task-forward`
 
@@ -53,7 +53,7 @@ Moves a selected task from To Do to In Progress.
 
 <a id="move-task-to-done"></a>
 
-## Move task to Done
+## Move Task to Done
 
 **Trigger:** Select card in In Progress › Click → · **Step id:** `move-task-to-done`
 
@@ -65,7 +65,7 @@ Moves a task from In Progress to Done.
 
 <a id="delete-task"></a>
 
-## Delete task
+## Delete Task
 
 **Trigger:** Select card › Click × · **Step id:** `delete-task`
 
@@ -77,7 +77,7 @@ Deletes a task from the board.
 
 <a id="clear-done"></a>
 
-## Clear completed tasks
+## Clear Completed Tasks
 
 **Trigger:** Click Clear Done · **Step id:** `clear-done`
 

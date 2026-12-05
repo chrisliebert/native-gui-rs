@@ -1,4 +1,4 @@
-# Security checklist
+# Security Checklist
 
 - [ ] Secrets only via env / Secret Storage
 - [ ] No credentials in repo history

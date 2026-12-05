@@ -1,4 +1,4 @@
-# Isolated lean consumer and size probe
+# Isolated Lean Consumer and Size Probe
 
 This fixture has its own workspace and no dev-dependencies. A root workspace
 build can unify `full` through other members, so it is **not** evidence of a
